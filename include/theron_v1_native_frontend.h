@@ -1,0 +1,61 @@
+#ifndef THERON_V1_NATIVE_FRONTEND_H
+#define THERON_V1_NATIVE_FRONTEND_H
+#include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_host_scene_scan.h"
+#include "theron_v1_cd_drive.h"
+#include "theron_v1_scene_physical_pad.h"
+
+/* Stable-address native session. All media bytes, TOC, storage, peripheral
+ * callbacks and viewport are supplied by the host. Storage and viewport must
+ * remain live until close. The initialized viewport owns a heap-allocated
+ * framebuffer, which scanout publication may replace. Track bytes and
+ * descriptor paths remain live until close. No firmware image is required. */
+typedef struct TheronV1NativeFrontend TheronV1NativeFrontend;
+typedef struct {
+    const uint8_t *track02, *track19;
+    size_t size02, size19;
+    const char *md5_02, *md5_19;
+    const TheronV1CdToc *toc;
+    TheronV1SceneColdBusStorage storage;
+    Theron_V1_Viewport *viewport;
+    unsigned audio_rate;
+    bool direct_start, mouse;
+    /* Optional original audio track descriptors, paired by region. */
+    const char *cue, *ccd, *img;
+} TheronV1NativeFrontendConfig;
+
+typedef enum {
+    THERON_FRONTEND_ERROR=-1,
+    THERON_FRONTEND_STEP=0,
+    THERON_FRONTEND_FRAME,
+    THERON_FRONTEND_AUDIO,
+    THERON_FRONTEND_BOUNDARY
+} TheronV1NativeFrontendResult;
+
+TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFrontendConfig *);
+/* Advance one source instruction or drain clock debt. On FRAME, drain audio
+ * and call next_frame before stepping again. The budget must be at least
+ * 200 scanlines for bounded source block transfers. On AUDIO, drain the
+ * scheduled samples and retry the same step. A boundary preserves live state
+ * for inspection and cannot be resumed by this owner. */
+TheronV1NativeFrontendResult theron_v1_native_frontend_step(
+    TheronV1NativeFrontend *,uint64_t scanline_budget);
+bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *);
+/* The selected mouse attaches at the live game handoff. Firmware uses a
+ * standard pad; motion before handoff is discarded. */
+TheronV1ScenePhysicalPad *theron_v1_native_frontend_port(TheronV1NativeFrontend *);
+uint64_t theron_v1_native_frontend_master(const TheronV1NativeFrontend *);
+bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
+/* Publish held physical buttons (I, II, Select, Run, Up, Right, Down, Left).
+ * Mouse deltas are accumulated by the live serial port. Unfocused samples
+ * release buttons and discard incoming motion. */
+bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool focused);
+bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t dy,
+    uint8_t buttons,bool focused);
+/* Mix scheduled stereo into an existing interleaved S16 host buffer. */
+size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t frames);
+/* Number of live guest PSG writes observed since power-on. */
+uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *);
+uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
+void theron_v1_native_frontend_close(TheronV1NativeFrontend *);
+#endif

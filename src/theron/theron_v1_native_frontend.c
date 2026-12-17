@@ -1,0 +1,286 @@
+#include "theron_v1_native_frontend.h"
+#include "theron_v1_huc_timer.h"
+#include "theron_v1_psg.h"
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_track02.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* Register events are retained until the matching host sample is mixed.
+ * A block transfer can issue up to 65536 writes before the next step. */
+#define PSG_EVENT_CAPACITY 131072u
+typedef struct { uint64_t tick; uint16_t offset; uint8_t value; } PsgEvent;
+struct TheronV1NativeFrontend {
+    Theron_V1_BootProfile profile;
+    TheronV1CdMedia *track02,*track19;
+    TheronV1CdDrive cd;
+    Theron_V1_VdcDevice vdc;
+    TheronV1VdcDisplayClock display;
+    TheronV1VcePalettePorts vce;
+    TheronV1AdpcmSchedule audio;
+    TheronV1Psg psg;
+    TheronV1SceneColdBusStorage storage;
+    PsgEvent *psg_events;
+    unsigned psg_head,psg_count;
+    uint64_t psg_clock,sample_tick,sample_fraction,psg_writes;
+    TheronV1HucTimer timer;
+    TheronV1NativePowerOn power;
+    TheronV1NativePowerMachine machine;
+    TheronV1NativeBootBridge *bridge;
+    Theron_V1_Viewport *viewport;
+    uint32_t *pixels;
+    const uint8_t *source;
+    size_t source_size;
+    const char *cue,*ccd,*img;
+    uint16_t vector;
+    uint8_t control;
+    bool mouse,frame,scan,boundary,failed;
+};
+
+static bool frontend_read(void *context,uint32_t address,uint8_t *value)
+{
+    TheronV1NativeFrontend *s=context;
+    return s->storage.read_other(s->storage.other_context,address,value);
+}
+static bool frontend_write(void *context,uint32_t address,uint8_t value)
+{
+    TheronV1NativeFrontend *s=context;
+    if (address>=0x1fe800u && address<=0x1febffu) {
+        if (!s->power.io_line || s->psg_count>=PSG_EVENT_CAPACITY) return false;
+        unsigned tail=(s->psg_head+s->psg_count)%PSG_EVENT_CAPACITY;
+        s->psg_events[tail]=(PsgEvent){s->power.io_line->master.elapsed_master,
+            (uint16_t)(address-0x1fe800u),value};
+        ++s->psg_count; ++s->psg_writes;
+        return true;
+    }
+    return s->storage.write_other(s->storage.other_context,address,value);
+}
+static void psg_advance_to(TheronV1NativeFrontend *s,uint64_t tick)
+{
+    uint64_t target=tick/6u;
+    while (s->psg_clock<target) {
+        uint64_t delta=target-s->psg_clock;
+        uint32_t part=delta>UINT32_MAX ? UINT32_MAX : (uint32_t)delta;
+        theron_v1_psg_advance(&s->psg,part);
+        s->psg_clock+=part;
+    }
+}
+static int16_t mix_sample(int16_t a,int16_t b)
+{
+    int sum=(int)a+b;
+    return (int16_t)(sum>32767 ? 32767 : sum< -32768 ? -32768 : sum);
+}
+
+static bool scan_event(void *context,TheronV1HostScanEvent event,unsigned line,int flags)
+{
+    (void)context; (void)event; (void)line; (void)flags;
+    return true;
+}
+
+TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFrontendConfig *c)
+{
+    if (!c || !c->track02 || !c->track19 || !c->md5_02 || !c->md5_19 ||
+        !c->toc || !c->viewport || !c->audio_rate ||
+        !c->storage.main_ram || !c->storage.cd_ram || !c->storage.backup_ram ||
+        !c->storage.read_other || !c->storage.write_other ||
+        ((c->ccd!=NULL)!=(c->img!=NULL)) || (c->cue && c->ccd)) return NULL;
+    TheronV1NativeFrontend *s=calloc(1,sizeof *s);
+    if (!s) return NULL;
+    s->viewport=c->viewport; s->mouse=c->mouse;
+    s->storage=c->storage;
+    s->psg_events=calloc(PSG_EVENT_CAPACITY,sizeof *s->psg_events);
+    if (!s->psg_events) goto fail;
+    theron_v1_psg_init(&s->psg);
+    TheronV1SceneColdBusStorage storage=c->storage;
+    storage.read_other=frontend_read;
+    storage.write_other=frontend_write;
+    storage.other_context=s;
+    s->source=c->track02; s->source_size=c->size02;
+    s->cue=c->cue; s->ccd=c->ccd; s->img=c->img;
+    s->track02=theron_v1_cd_media_open(c->track02,c->size02,c->md5_02);
+    s->track19=theron_v1_cd_media_open_track19(c->track19,c->size19,c->md5_19);
+    if (!s->track02 || !s->track19 ||
+        !theron_v1_scene_cold_bootstrap_read(c->track02 ? c->track02 : NULL,
+            c->size02,c->md5_02,&s->profile.scene_cold_bootstrap)) goto fail;
+    s->profile.assets_verified=1;
+    memcpy(s->profile.graphics_md5,c->md5_02,33);
+    if (!theron_v1_cd_drive_bind_disc(&s->cd,s->track02,s->track19,c->toc)) goto fail;
+    theron_v1_vdc_device_init(&s->vdc);
+    theron_v1_vce_palette_init(&s->vce);
+    theron_v1_huc_timer_init(&s->timer);
+    if (!theron_v1_vdc_display_frame_begin(&s->display,&s->vdc) ||
+        !theron_v1_adpcm_schedule_init(&s->audio,c->audio_rate) ||
+        !theron_v1_native_power_on_bind(&s->power,&storage,&s->cd,&s->display,
+            &s->vce,&s->control,&s->audio,scan_event,s) ||
+        !theron_v1_native_power_on_attach_timer(&s->power,&s->timer) ||
+        !theron_v1_native_power_machine_bind(&s->machine,&s->power) ||
+        (c->direct_start && !theron_v1_native_power_machine_enable_direct_start(&s->machine)))
+        goto fail;
+    s->pixels=calloc(1024u*512u,sizeof *s->pixels);
+    if (!s->pixels) goto fail;
+    /* CD-DA is bound after the live $4002 handoff, before the first game step. */
+    return s;
+fail:
+    theron_v1_native_frontend_close(s);
+    return NULL;
+}
+
+static TheronV1ScenePhysicalPad *pad(TheronV1NativeFrontend *s)
+{
+    if (!s || s->failed) return NULL;
+    return s->bridge ? theron_v1_native_boot_bridge_pad(s->bridge) :
+        theron_v1_native_power_on_pad(&s->power);
+}
+
+bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool focused)
+{
+    TheronV1ScenePhysicalPad *p=pad(s);
+    if (p && !s->bridge && s->machine.direct_start_phase==1) {
+        if (!focused) held=0;
+        held|=THERON_PAD_RUN;
+        focused=true; /* The opt-in firmware Run pulse owns this bit. */
+    }
+    return p && theron_v1_host_physical_pad_publish(p,held,focused);
+}
+
+bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,
+    uint8_t buttons,bool focused)
+{
+    TheronV1ScenePhysicalPad *p=pad(s);
+    if (!p || !s->mouse) return false;
+    /* Firmware starts with a standard pad. Attach the selected mouse at
+     * the live game handoff, after the physical Run has been accepted. */
+    if (!s->bridge) return true;
+    return theron_v1_scene_physical_pad_mouse_update(p,
+        focused ? dx : 0,focused ? dy : 0,focused ? buttons : 0);
+}
+
+size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *s,int16_t *out,size_t frames)
+{
+    if (!s || s->failed || !out) return 0;
+    size_t count=theron_v1_adpcm_schedule_mix(&s->audio,out,frames);
+    uint64_t denominator=(uint64_t)s->audio.rate*THERON_V1_MASTER_HZ_DEN;
+    for (size_t i=0;i<count;i++) {
+        s->sample_fraction+=THERON_V1_MASTER_HZ_NUM;
+        s->sample_tick+=s->sample_fraction/denominator;
+        s->sample_fraction%=denominator;
+        uint64_t tick=s->sample_tick+(s->sample_fraction!=0);
+        while (s->psg_count && s->psg_events[s->psg_head].tick<=tick) {
+            PsgEvent e=s->psg_events[s->psg_head];
+            psg_advance_to(s,e.tick);
+            (void)theron_v1_psg_write(&s->psg,e.offset,e.value);
+            s->psg_head=(s->psg_head+1u)%PSG_EVENT_CAPACITY;
+            --s->psg_count;
+        }
+        psg_advance_to(s,tick);
+        int16_t left,right;
+        theron_v1_psg_sample(&s->psg,&left,&right);
+        out[2*i]=mix_sample(out[2*i],left);
+        out[2*i+1]=mix_sample(out[2*i+1],right);
+    }
+    return count;
+}
+
+static TheronV1NativeFrontendResult failed(TheronV1NativeFrontend *s)
+{
+    s->failed=true; return THERON_FRONTEND_ERROR;
+}
+
+TheronV1NativeFrontendResult theron_v1_native_frontend_step(
+    TheronV1NativeFrontend *s,uint64_t budget)
+{
+    if (!s || s->failed || budget<200) return THERON_FRONTEND_ERROR;
+    if (s->boundary) return THERON_FRONTEND_BOUNDARY;
+    if (s->frame) return THERON_FRONTEND_FRAME;
+    if (s->psg_count>=4096u && s->audio.pending) return THERON_FRONTEND_AUDIO;
+    if (!s->bridge) {
+        TheronV1PowerMachineResult r=theron_v1_native_power_machine_step(&s->machine,budget);
+        if (r==THERON_POWER_MACHINE_STEP) return THERON_FRONTEND_STEP;
+        if (r==THERON_POWER_MACHINE_BLOCKED) return THERON_FRONTEND_AUDIO;
+        if (r==THERON_POWER_MACHINE_FRAME) { s->frame=true; return THERON_FRONTEND_FRAME; }
+        if (r!=THERON_POWER_MACHINE_BOUNDARY) return failed(s);
+        if (s->power.cpu.pc!=0x4002 || s->machine.vector) {
+            s->vector=s->machine.vector; s->boundary=true; return THERON_FRONTEND_BOUNDARY;
+        }
+        if (s->mouse && !theron_v1_native_power_on_enable_mouse(&s->power))
+            return failed(s);
+        s->bridge=theron_v1_native_boot_bridge_open_power(&s->machine,&s->profile);
+        if (!s->bridge || !theron_v1_native_boot_bridge_enable_game_sources(
+                s->bridge,s->source,s->source_size,s->profile.graphics_md5))
+            return failed(s);
+        if ((s->cue && !theron_v1_native_boot_bridge_bind_cdda_cue(s->bridge,s->cue)) ||
+            (s->ccd && !theron_v1_native_boot_bridge_bind_cdda_clonecd(s->bridge,s->ccd,s->img)))
+            return failed(s);
+        return THERON_FRONTEND_STEP;
+    }
+    TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(s->bridge,budget);
+    if (r==THERON_BOOT_BRIDGE_STEP) return THERON_FRONTEND_STEP;
+    if (r==THERON_BOOT_BRIDGE_FRAME) {
+        if (s->scan && !theron_v1_native_boot_bridge_scanout_finish(s->bridge)) return failed(s);
+        s->scan=false; s->frame=true; return THERON_FRONTEND_FRAME;
+    }
+    if (r==THERON_BOOT_BRIDGE_BOUNDARY) {
+        s->vector=theron_v1_native_boot_bridge_vector(s->bridge);
+        s->boundary=true; return THERON_FRONTEND_BOUNDARY;
+    }
+    return failed(s);
+}
+
+bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
+{
+    if (!s || s->failed || s->boundary || !s->frame) return false;
+    bool ok=s->bridge ? theron_v1_native_boot_bridge_next_frame(s->bridge) :
+        theron_v1_native_power_machine_next_frame(&s->machine);
+    if (!ok) return false;
+    s->frame=false;
+    if (s->bridge) {
+        TheronV1HostScanout scan={
+            .viewport=s->viewport,.vce=&s->vce,.vce_control=&s->control,
+            .background_y=&s->vdc.ports.registers[8],.staging_rgba=s->pixels,
+            .stride=1024,.capacity=1024u*512u,
+            .width=((s->vdc.ports.registers[0x0b]&0x7fu)+1u)*8u,
+            .height=(s->vdc.ports.registers[0x0d]&0x1ffu)+1u
+        };
+        if (!theron_v1_native_boot_bridge_scanout_begin(s->bridge,&scan)) {
+            s->failed=true; return false;
+        }
+        s->scan=true;
+    }
+    return true;
+}
+
+uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *s)
+{ return s ? s->psg_writes : 0; }
+
+uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *s)
+{ return s ? s->vector : 0; }
+
+void theron_v1_native_frontend_close(TheronV1NativeFrontend *s)
+{
+    if (!s) return;
+    if (s->bridge) {
+        if (s->scan) theron_v1_native_boot_bridge_scanout_abort(s->bridge);
+        theron_v1_native_boot_bridge_close(s->bridge);
+    }
+    theron_v1_cd_media_close(s->track19);
+    theron_v1_cd_media_close(s->track02);
+    free(s->psg_events);
+    free(s->pixels);
+    free(s);
+}
+
+bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *s)
+{ return s && s->bridge; }
+
+TheronV1ScenePhysicalPad *theron_v1_native_frontend_port(TheronV1NativeFrontend *s)
+{ return pad(s); }
+uint64_t theron_v1_native_frontend_master(const TheronV1NativeFrontend *s)
+{
+    if (!s) return 0;
+    if (s->bridge) {
+        TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(s->bridge);
+        return stage ? stage->runtime.line.master.elapsed_master : 0;
+    }
+    return s->power.line.master.elapsed_master;
+}

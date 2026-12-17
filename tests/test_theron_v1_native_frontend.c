@@ -1,0 +1,86 @@
+#include "theron_v1_native_frontend.h"
+#include "theron_v1_cd_toc.h"
+#include "theron_v1_track19_inventory.h"
+#include "theron_v1_track02.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Test-only open bus and unimplemented external peripheral registers. */
+static bool io_read(void *ctx,uint32_t a,uint8_t *v)
+{ (void)ctx; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+static bool io_write(void *ctx,uint32_t a,uint8_t v)
+{ (void)ctx; (void)v; return a>=0x1fe000u && a<=0x1fffffu; }
+static uint8_t *load(const char *path,size_t *size)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long n=ftell(f); assert(n>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *p=malloc((size_t)n); assert(p && fread(p,1,(size_t)n,f)==(size_t)n);
+    fclose(f); *size=(size_t)n; return p;
+}
+int main(int argc,char **argv)
+{
+    assert(argc==6);
+    size_t n2,n19;
+    uint8_t *t2=load(argv[1],&n2),*t19=load(argv[3],&n19);
+    TheronV1CdToc toc={0}; FILE *f=fopen(argv[5],"r"); assert(f);
+    assert(fscanf(f,"%u %u",&toc.count,&toc.leadout)==2 && toc.count<=99);
+    for (unsigned i=0;i<toc.count;i++) {
+        unsigned n,c,l; assert(fscanf(f,"%u %u %u",&n,&c,&l)==3);
+        toc.tracks[i]=(TheronV1CdTocTrack){n,c,l};
+    }
+    fclose(f);
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    Theron_V1_Viewport vp={0}; vp.initialized=1;
+    vp.fb.data=malloc(1); assert(vp.fb.data);
+    vp.fb.w=vp.fb.h=vp.fb.stride=1;
+    TheronV1NativeFrontendConfig c={
+        .track02=t2,.track19=t19,.size02=n2,.size19=n19,
+        .md5_02=argv[2],.md5_19=argv[4],.toc=&toc,
+        .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
+        .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
+    };
+    bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
+    if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
+    else {
+        c.ccd=getenv("FIRESTAFF_THERON_US_CCD"); c.img=getenv("FIRESTAFF_THERON_US_IMG");
+        if (c.ccd) assert(theron_v1_cd_toc_resolve_us_clonecd(c.ccd,&toc));
+    }
+    TheronV1NativeFrontendConfig invalid=c; invalid.md5_02="invalid";
+    assert(!theron_v1_native_frontend_open(&invalid));
+    TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    assert(theron_v1_native_frontend_pad(s,0,true));
+    assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
+    unsigned frames=0,game_frames=0,steps=0;
+    TheronV1NativeFrontendResult r=THERON_FRONTEND_STEP;
+    while (steps++<600000000 && r==THERON_FRONTEND_STEP) {
+        r=theron_v1_native_frontend_step(s,200);
+        if (r==THERON_FRONTEND_AUDIO) {
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
+            assert(theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX));
+            r=THERON_FRONTEND_STEP;
+        }
+        if (r==THERON_FRONTEND_FRAME) {
+            frames++;
+            if (theron_v1_native_frontend_game_started(s)) {
+                game_frames++;
+                assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
+            }
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
+            while (theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX)) {}
+            if (game_frames>=2) break; /* One complete live scanout frame. */
+            assert(theron_v1_native_frontend_next_frame(s));
+            r=THERON_FRONTEND_STEP;
+        }
+    }
+    assert(theron_v1_native_frontend_psg_writes(s)>0);
+    fprintf(stderr,"native frontend result=%d frames=%u steps=%u vector=%04x\n",
+        r,frames,steps,theron_v1_native_frontend_vector(s));
+    assert(r==THERON_FRONTEND_FRAME && game_frames>=2 &&
+        theron_v1_native_frontend_game_started(s));
+    theron_v1_native_frontend_close(s);
+    free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+    return 0;
+}

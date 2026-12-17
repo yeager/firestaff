@@ -1,4 +1,5 @@
 #include "theron_v1_native_cold_stage2.h"
+#include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_physical_pad.h"
@@ -436,13 +437,48 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x45ce && host->cpu.sp==0xfb);
         host->cpu.sp=0xfb;
-        /* Controlled entry into the format fallback. Stop before BM_FORMAT. */
+        /* Controlled entry into the format fallback using blank physical BRAM. */
         host->cpu.pc=0x42ee;
         r=THERON_STAGE2_TIMED_STEP;
         for (unsigned i=0;i<8 && host->cpu.pc!=0x42fa && r==THERON_STAGE2_TIMED_STEP;i++)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x42fa);
         assert(ram[0xf8]==0x0c && ram[0xf9]==0x43 && host->cpu.sp==0xf9);
+        memset(backup,0,sizeof backup);
+        /* The controlled bootstrap does not load the later game sector. */
+        static const char confirmation[]="!BM FORMAT!";
+        for (unsigned i=0;i<sizeof confirmation-1u;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x430cu+i),
+                (uint8_t)confirmation[i]));
+        r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xe048 &&
+            host->waiting && timed->service_wait && host->external_resume==0x42fd);
+        TheronV1NativeBmCoordinator format={0};
+        assert(theron_v1_native_startup_bm_begin(&format,timed,THERON_CPU_CLOCK_HIGH));
+        TheronV1CpuIrqSample no_irq={0};
+        TheronV1NativeBmResult fr=THERON_NATIVE_BM_STEP;
+        for (unsigned i=0;i<50000 && fr==THERON_NATIVE_BM_STEP;i++) {
+            fr=theron_v1_native_bm_step(&format,no_irq,speed,NULL,8);
+            if (fr==THERON_NATIVE_BM_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                fr=THERON_NATIVE_BM_STEP;
+            }
+        }
+        assert(fr==THERON_NATIVE_BM_WAIT && timed->startup_service_active);
+        assert(!memcmp(backup,"HUBM",4) && backup[4]==0 && backup[5]==0x88 &&
+            backup[6]==0x10 && backup[7]==0x80 && !backup[16] && !backup[17]);
+        assert(!host->bus.backup_enabled && host->cpu.pc==0xfcb8);
+        uint8_t previous=host->cpu.p;
+        TheronV1ColdStage2TimedResult wr=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<50000 && wr!=THERON_STAGE2_TIMED_READY;i++) {
+            wr=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);
+            if (wr==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            else assert(wr==THERON_STAGE2_TIMED_STEP || wr==THERON_STAGE2_TIMED_READY);
+        }
+        assert(wr==THERON_STAGE2_TIMED_READY && host->cpu.pc==0x42fd &&
+            !host->waiting && !timed->service_wait);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x476f);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }

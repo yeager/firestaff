@@ -92,6 +92,7 @@
 #include "fs_gesture_navigation_gate.h"
 #include "theron_v1_world.h"
 #include "theron_v1_native_cold_runtime.h"
+#include "m11_theron_native.h"
 #include "theron_v1_host_held_direction.h"
 #include "m11_theron_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
@@ -4029,6 +4030,15 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
         return;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        if (M11_GameView_TheronNative(state)) {
+            if (g_m11_theron_event_stream_debug_launch_serial !=
+                g_m11_sync_launch_serial) {
+                fprintf(stderr, "firestaff: theron-native-session active=1\n");
+                g_m11_theron_event_stream_debug_launch_serial =
+                    g_m11_sync_launch_serial;
+            }
+            return;
+        }
         /* Theron emits individual input receipts at the host boundary.
          * Its compatibility tick does not provide a complete event stream.
          * Report that limitation once per launch instead of every frame. */
@@ -13230,6 +13240,16 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
 static void m11_theron_observe_host_motion(M11_GameViewState *view,
     const M12_GamepadStatus *gamepad,const M12_GamepadMap *map)
 {
+    TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
+    if (native) {
+        TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
+        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+        (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,port);
+        if (port) (void)theron_v1_native_frontend_pad(native,port->held,
+            SDL_GetKeyboardFocus()!=NULL);
+        return;
+    }
     if (!m11_game_view_is_theron(view)) {
         M11_GameView_TheronObserveHostMotion(view, 0, 0, 0);
         return;
@@ -17303,6 +17323,11 @@ native_end_return_to_menu:
             }
         }
         m11_theron_observe_host_motion(&gameView,&gamepadStatus,&gamepadMap);
+        if (M11_GameView_TheronNativeAdvance(&gameView)) {
+            m11_draw_game_frame_for_loop(&gameView,o->debug,
+                &perfLoopDrawMs,&perfLoopDrawCount);
+            gameFrameNeedsPresent=1;
+        }
         if (input == M12_MENU_INPUT_NONE &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&

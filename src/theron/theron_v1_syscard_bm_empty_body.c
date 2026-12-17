@@ -28,9 +28,10 @@ bool theron_v1_syscard_bm_empty_body_begin(TheronV1BmEmptyBody *s,
     const TheronV1BmPrefix *p,TheronV1SceneColdHost *h)
 {
     if (!s || s->host || !p || !p->bound || !p->ready || p->draining ||
-        p->faulted || (p->startup_target!=0xe057 && p->startup_target!=0xe04b && p->startup_target!=0xe051) ||
+        p->faulted || (p->startup_target!=0xe057 && p->startup_target!=0xe04b && p->startup_target!=0xe051 && p->startup_target!=0xe048) ||
         !h || !h->bound || !h->waiting || p->bus!=&h->bus ||
-        h->cpu.pc!=0xfc78 || !(h->cpu.p&4u) || h->cpu.sp!=(uint8_t)(p->initial.sp-5u) ||
+        h->cpu.pc!=0xfc78 || !(h->cpu.p&4u) ||
+        h->cpu.sp!=(uint8_t)(p->initial.sp-(p->startup_target==0xe048 ? 3u : 5u)) ||
         h->bus.mpr[4]!=0xf7 || p->speed!=THERON_CPU_CLOCK_LOW) return false;
     *s=(TheronV1BmEmptyBody){.host=h,.pc=0xfc78,.speed=p->speed,.bound=true};
     return true;
@@ -97,6 +98,65 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
         c.pc=0xfc7f; n=8; break;
     case 0xfc3e: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
     case 0xfc3f: c.pc=(c.p&0x80u) ? 0xfc41 : 0xfc36; n=(c.p&0x80u)?2:4; break;
+    /* $E048 BM_FORMAT, after its confirmation and live mapping prefix.
+     * The source probes by writing and reading each byte. The physical
+     * 2 KiB window returns $FF at $8800, terminating the probe. */
+    case 0xf867: c.a=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf869: case 0xf86b:
+        if (!wr(b,pc==0xf869 ? 0x20edu : 0x20ecu,pc==0xf869 ? c.a : 0)) return false;
+        c.pc+=2; n=4; break;
+    case 0xf86d: c.x=0x20; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0xf86f: c.y=0; ++c.pc; n=2; break; /* CLY */
+    case 0xf870: c.a=0; ++c.pc; n=2; break; /* CLA */
+    case 0xf871: case 0xf873: {
+        uint8_t lo,hi;
+        if (!rd(b,0x20ec,&lo) || !rd(b,0x20ed,&hi)) return false;
+        uint16_t at=(uint16_t)(((uint16_t)hi<<8|lo)+c.y);
+        if (pc==0xf871) {
+            if (!wr(b,at,c.a)) return false;
+        } else {
+            if (!rd(b,at,&v)) return false;
+            cmp(&c,v);
+        }
+        c.pc+=2; n=7; break;
+    }
+    case 0xf875: c.pc=(c.p&2u) ? 0xf877 : 0xf87f; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf877: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xf878: c.pc=(c.p&2u) ? 0xf87a : 0xf871; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf87a:
+        if (!rd(b,0x20ed,&v)) return false;
+        ++v; if (!wr(b,0x20ed,v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0xf87c: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xf87d: c.pc=(c.p&2u) ? 0xf87f : 0xf86f; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf87f:
+        if (!wr(b,0x8004,c.y)) return false;
+        c.pc+=3; n=5; break;
+    case 0xf882:
+        if (!rd(b,0x20ed,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xf884:
+        if (!wr(b,0x8005,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xf887: c.x=3; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0xf889: {
+        static const uint8_t signature[]={'H','U','B','M'};
+        if (c.x>3) return false;
+        c.a=signature[c.x]; nz(&c,c.a); c.pc+=3; n=5; break;
+    }
+    case 0xf88c:
+        if (!wr(b,(uint16_t)(0x8000u+c.x),c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xf88f: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xf890: c.pc=(c.p&0x80u) ? 0xf892 : 0xf889; n=(c.p&0x80u) ? 2 : 4; break;
+    case 0xf892: case 0xf897:
+        c.a=pc==0xf892 ? 0x10 : 0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf894: case 0xf899: case 0xf89c: case 0xf89f:
+        if (!wr(b,pc==0xf894 ? 0x8006 : pc==0xf899 ? 0x8007 :
+            pc==0xf89c ? 0x8010 : 0x8011,pc>=0xf89c ? 0 : c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xf8a2: c.a=0; ++c.pc; n=2; break;
+    case 0xf8a3: c.pc=0xfc7f; n=4; break;
     case 0xfa75: c.a=0x10; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xfa77: case 0xfa7b:
         if (!wr(b,pc==0xfa77 ? 0x20f0 : 0x20f1,c.a)) return false;

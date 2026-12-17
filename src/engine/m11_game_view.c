@@ -167,6 +167,7 @@ enum {
 #include "m11_game_text_utf8_decoder_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include <SDL3/SDL.h>
+#include "m11_theron_native.inc"
 #include "vga_palette_pc34_compat.h"
 #include "m11_high_contrast_overlay_pc34_compat.h"
 #include "fs_gesture_navigation_gate.h"
@@ -35551,6 +35552,11 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
         m11_dm2_mve_presenter_close(&state->dm2DosMvePresenter);
         dm2_v1_mac_movie_decoder_close(&state->dm2MacMovieDecoder);
     }
+    if (state->theronNativeFrontend) {
+        m11_theron_native_close((M11_TheronNativeOwner *)state->theronNativeFrontend);
+        state->theronNativeFrontend=NULL;
+        state->theronViewport=NULL;
+    }
     theron_v1_track01_cdda_stream_stop(&state->theronTrack01CddaStream);
     free(state->theronTrack01CddaAudioBytes);
     state->theronTrack01CddaAudioBytes = NULL;
@@ -42039,8 +42045,45 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
     char cdda_search_root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY] = {0};
     int savedDebugHUD;
 
-    if (!state || !dataDir || !dataDir[0]) {
+    if (!state || !dataDir || !dataDir[0] || !verifiedPath || !verifiedMd5) {
         return 0;
+    }
+    /* Ordinary launches use the native cold machine. Explicit historical
+     * capture receipts remain available to their dedicated inspection route. */
+    if (!srmCampaignReplay && !srmLaunchDiscovery && !launchTraceIdentity &&
+        !traceBundle && !sectorRecordCorpus &&
+        (!captureManifestPath || !captureManifestPath[0])) {
+        const char *cue=NULL;
+        FirestaffTheronMediaStatus media;
+        char root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0};
+        if (campaignMedia &&
+            campaignMedia->source==THERON_V1_TRACK02_CAMPAIGN_MEDIA_SOURCE_CUE)
+            cue=campaignMedia->candidate_path;
+        else if (FSP_ParentDir(root,sizeof root,verifiedPath) &&
+            FirestaffTheronMedia_FindCuePairForTrack02(root,verifiedPath,&media)==0 &&
+            media.has_cue && media.paired_track01_track02 &&
+            !strcmp(media.track02_path,verifiedPath))
+            cue=media.cue_path;
+        M11_TheronNativeOwner *native=m11_theron_native_open(
+            verifiedPath,verifiedMd5,cue,dataDir);
+        if (!native) {
+            fprintf(stderr,"Theron: authenticated native media unavailable\n");
+            return 0;
+        }
+        int hud=state->showDebugHUD;
+        M11_GameView_Shutdown(state);
+        M11_GameView_Init(state);
+        state->showDebugHUD=hud;
+        state->theronNativeFrontend=native;
+        state->theronViewport=native->viewport;
+        state->active=1;
+        state->startedFromLauncher=1;
+        state->sourceKind=M11_GAME_SOURCE_THERON_TRACK02;
+        snprintf(state->sourceId,sizeof state->sourceId,"%s",
+            launcherSourceId && launcherSourceId[0] ? launcherSourceId : "theron");
+        snprintf(state->title,sizeof state->title,"%s","Theron's Quest");
+        snprintf(state->bootAssetMd5,sizeof state->bootAssetMd5,"%s",verifiedMd5);
+        return 1;
     }
     if (srmLaunchDiscovery &&
         (srmLaunchDiscovery->status != THERON_V1_SRM_LAUNCH_DISCOVERY_READY ||
@@ -44436,6 +44479,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (state && state->theronNativeFrontend) return M11_GAME_INPUT_IGNORED;
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->dm1Pc34F0446Phase) return M11_GAME_INPUT_IGNORED;
     M11_GameInputResult result;
@@ -51026,6 +51070,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    if (state && state->theronNativeFrontend && !state->graphicsPopupActive &&
+        !state->dialogOverlayActive) return M11_GAME_INPUT_IGNORED;
     M11_GameInputResult result;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
@@ -95746,6 +95792,20 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         g_m11_font_scale_override = 0;
         return;
         }
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+        state->theronNativeFrontend) {
+        Theron_V1_Viewport *viewport=state->theronViewport;
+        if (viewport) {
+            m11_theron_native_present(viewport,framebuffer,
+                framebufferWidth,framebufferHeight);
+            (void)m11_theron_install_vce_palette(viewport);
+        }
+        m11_draw_ra_overlay(state,framebuffer,framebufferWidth,framebufferHeight);
+        g_drawState=NULL;
+        g_activeOriginalFont=NULL;
+        g_m11_font_scale_override=0;
+        return;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
         Theron_V1_World* world = (Theron_V1_World*)state->theronWorld;

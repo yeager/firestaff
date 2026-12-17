@@ -1,4 +1,5 @@
 #include "theron_v1_cd_toc.h"
+#include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_track19_inventory.h"
 #include <ctype.h>
@@ -264,4 +265,64 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
     toc.leadout=position; *out=toc; valid=1;
 done:
     free(text); fclose(f); return valid!=0;
+}
+
+bool theron_v1_cd_toc_resolve_us_clonecd(const char *path,TheronV1CdToc *out)
+{
+    if (!path || !out) return false;
+    FILE *f=fopen(path,"rb");
+    if (!f) return false;
+    char text[65537];
+    size_t n=fread(text,1,sizeof text-1,f);
+    bool ok=!ferror(f) && fgetc(f)==EOF &&
+        theron_v1_track02_raw_bytes_match_md5((const uint8_t *)text,n,
+            "e0f4423bae78518365e0760057ad4640");
+    fclose(f);
+    if (!ok) return false;
+    text[n]=0;
+    TheronV1CdToc result={0};
+    unsigned point=0,control=0,seen=0;
+    bool entry=false,have_point=false,have_control=false,have_lba=false;
+    uint32_t lba=0;
+    /* The authenticated descriptor has one entry per track plus A0/A1/A2. */
+    for (char *line=text;line<text+n;) {
+        char *next=line;
+        while (next<text+n && *next!='\r' && *next!='\n') ++next;
+        if (next<text+n) *next++=0;
+        while (next<text+n && (*next=='\r' || *next=='\n')) ++next;
+        if (!strncmp(line,"[Entry ",7)) {
+            if (entry && (!have_point || !have_control || !have_lba)) return false;
+            if (entry) {
+                if (point>=1u && point<=19u) {
+                    if (point!=result.count+1u || control>15u) return false;
+                    result.tracks[result.count++]=(TheronV1CdTocTrack){point,control,lba};
+                } else if (point==0xa2u) result.leadout=lba;
+                else if (point!=0xa0u && point!=0xa1u) return false;
+                ++seen;
+            }
+            entry=true; have_point=have_control=have_lba=false;
+        } else if (entry && !strncmp(line,"Point=",6)) {
+            unsigned value; char extra;
+            if (sscanf(line+6,"%x%c",&value,&extra)!=1) return false;
+            point=value; have_point=true;
+        } else if (entry && !strncmp(line,"Control=",8)) {
+            unsigned value; char extra;
+            if (sscanf(line+8,"%x%c",&value,&extra)!=1) return false;
+            control=value; have_control=true;
+        } else if (entry && !strncmp(line,"PLBA=",5)) {
+            unsigned value; char extra;
+            if (sscanf(line+5,"%u%c",&value,&extra)!=1) return false;
+            lba=value; have_lba=true;
+        }
+        line=next;
+    }
+    if (!entry || !have_point || !have_control || !have_lba ||
+        point!=19u || point!=result.count+1u || control>15u) return false;
+    result.tracks[result.count++]=(TheronV1CdTocTrack){point,control,lba};
+    ++seen;
+    if (seen!=22u || result.count!=19u || result.leadout<=lba) return false;
+    for (unsigned i=1;i<result.count;i++)
+        if (result.tracks[i].start_lba<=result.tracks[i-1].start_lba) return false;
+    *out=result;
+    return true;
 }

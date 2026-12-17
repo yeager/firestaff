@@ -124,9 +124,7 @@ clock advancement across frame boundaries. These continuations are
 opt-in and require matching original Track 02 data.
 
 Focused JP and US tests exercise the timed IRQ return and game paths.
-The frontend boot probe verifies the original media. The complete native
-machine is still unbound in the frontend and a playable Theron session
-has not yet been verified. Unsupported source boundaries remain explicit.
+The frontend boot probe verifies the original media. A playable Theron session has not yet been verified. Unsupported source boundaries remain explicit.
 
 ## Direct game entry bridge
 
@@ -140,8 +138,7 @@ authentic media.
 The separate capture-based bridge entry requires the caller's verified $4002
 horizontal phase, IRQ mask, prior pad samples and VBlank counters. Its tests
 use values from a specific held-RUN capture. The live power-machine entry
-passes its own state at $4002. Frontend binding and complete interactive
-gameplay remain open.
+passes its own state at $4002. Complete interactive gameplay remains open.
 
 The reset splash reads System Card data whose effects have not been proven
 unobservable before the game clears VRAM. The offline verifier
@@ -151,3 +148,29 @@ source and payload identity. The runtime has no firmware dependency.
 The startup backup RAM read path now clocks the interruptible prefix,
 masked body and VBlank wait. The write path still needs its full timed
 body. JP and US tests exercise the read calls with original media.
+
+## Native session and audio
+
+The native session owns the power machine, live device clocks, scanout and
+physical input port. It accepts authenticated Track 02 and Track 19 data and
+the resolved disc TOC. A JP CUE or US CloneCD descriptor and IMG can bind
+original CD audio. The US CloneCD TOC includes the final 150 sectors absent
+from the older CUE test layout.
+
+The HuC6280 PSG consumes live register writes and mixes its six channels at
+the host sample rate. Register events retain their master-clock timestamps
+until the corresponding audio is mixed. The PSG implementation adapts the
+[ISC-licensed hes-js PSG](https://github.com/digital-sound-antiques/hes-js/blob/9b9d20cd1b445e3376bea7e8c6b8a052e80a2386/src/psg.ts).
+The source file retains its license notice. Waveform, DDA, noise and LFO
+behavior have unit coverage. Hardware-exact audio and complete interactive
+gameplay remain unverified.
+
+The session reports an explicit boundary when it encounters unsupported
+source execution. The session tests cover cold startup, live input ownership
+and frame advancement with original JP and US media. They do not establish
+a playable dungeon or a complete campaign.
+
+The M11 launch path now owns the native session and presents its indexed
+scanout, physical input and mixed audio. Historical capture inspection remains
+available separately. Native execution can still stop at an unsupported source
+boundary, so this binding does not establish full gameplay.

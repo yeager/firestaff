@@ -321,7 +321,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_GAME_TIMED_SERVICE) {
             uint16_t pc=h->cpu.pc;
             b->previous=b->game.previous_p;
-            if (pc==0xe057 || pc==0xe04b || pc==0xe051) {
+            if (pc==0xe057 || pc==0xe04b || pc==0xe051 || pc==0xe048) {
                 if (!theron_v1_native_startup_bm_begin(&b->bm,t,b->speed)) return fail(b);
                 b->phase=BOOT_BM;
             } else if (pc==0xe07b) b->phase=BOOT_COLORS;

@@ -1,0 +1,215 @@
+/* M11 host ownership for the native Theron machine. Included by
+ * m11_game_view.c after the palette helper. */
+#include "m11_theron_native.h"
+#include "theron_v1_cd_toc.h"
+#include "theron_v1_cd_transfer.h"
+#include "theron_v1_track19_inventory.h"
+#include "firestaff_audio_device.h"
+#include <limits.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    TheronV1NativeFrontend *session;
+    Theron_V1_Viewport *viewport;
+    uint8_t *track02,*track19,*ram,*cd,*backup;
+    size_t size02,size19;
+    char cue[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    char ccd[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    char img[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    SDL_AudioStream *stream;
+    uint64_t epoch_ns,deadline_ns;
+    uint8_t open_bus;
+    bool started,frame_waiting,stopped;
+} M11_TheronNativeOwner;
+
+static bool m11_theron_native_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    M11_TheronNativeOwner *o=ctx;
+    if (!o || !v || a<0x1fe000u || a>0x1fffffu) return false;
+    *v=o->open_bus;
+    return true;
+}
+static bool m11_theron_native_write(void *ctx,uint32_t a,uint8_t v)
+{
+    M11_TheronNativeOwner *o=ctx;
+    if (!o || a<0x1fe000u || a>0x1fffffu) return false;
+    o->open_bus=v;
+    return true;
+}
+static uint8_t *m11_theron_native_load(const char *path,size_t *size)
+{
+    FILE *f=path ? fopen(path,"rb") : NULL;
+    if (!f) return NULL;
+    if (fseek(f,0,SEEK_END)) { fclose(f); return NULL; }
+    long n=ftell(f);
+    if (n<=0 || n>128L*1024L*1024L || fseek(f,0,SEEK_SET)) { fclose(f); return NULL; }
+    uint8_t *p=malloc((size_t)n);
+    if (!p || fread(p,1,(size_t)n,f)!=(size_t)n) { free(p); fclose(f); return NULL; }
+    fclose(f); *size=(size_t)n; return p;
+}
+static void m11_theron_native_close(M11_TheronNativeOwner *o)
+{
+    if (!o) return;
+    if (o->stream) SDL_DestroyAudioStream(o->stream);
+    theron_v1_native_frontend_close(o->session);
+    if (o->viewport) { theron_vp_free(o->viewport); free(o->viewport); }
+    free(o->track02); free(o->track19); free(o->ram); free(o->cd); free(o->backup);
+    free(o);
+}
+static M11_TheronNativeOwner *m11_theron_native_open(
+    const char *path,const char *md5,const char *cue,const char *data_dir)
+{
+    if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
+    bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+        !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
+    const char *names_jp[]={"Dungeon Master - Theron's Quest (Japan) (Rev 1) (Track 19).bin","TQJP19.iso"};
+    const char *names_us[]={"Dungeon Master - Theron's Quest (USA) (Track 19).bin","TQUS19.iso"};
+    const char **names=jp ? names_jp : names_us;
+    const char *ids_jp[]={THERON_V1_TRACK19_JP_REV1_RAW_MD5,"f9f069a5e489b91207f3156059b756f1"};
+    const char *ids_us[]={THERON_V1_TRACK19_US_RAW_MD5,"51b40a17b92a30339957ba564aa0015c"};
+    const char **ids=jp ? ids_jp : ids_us;
+    char root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0},cue_root[sizeof root]={0};
+    char candidate[sizeof root]={0};
+    if (!FSP_ParentDir(root,sizeof root,path)) return NULL;
+    if (cue && !FSP_ParentDir(cue_root,sizeof cue_root,cue)) return NULL;
+    M11_TheronNativeOwner *o=calloc(1,sizeof *o);
+    if (!o) return NULL;
+    o->track02=m11_theron_native_load(path,&o->size02);
+    const char *id19=NULL;
+    const char *roots[]={root,cue_root,data_dir};
+    for (unsigned r=0;r<3 && !o->track19;r++) for (unsigned i=0;i<2 && !o->track19;i++) {
+        if (!roots[r][0] || !FSP_JoinPath(candidate,sizeof candidate,roots[r],names[i])) continue;
+        size_t n=0;
+        uint8_t *bytes=m11_theron_native_load(candidate,&n);
+        if (!bytes) continue;
+        TheronV1CdMedia *verified=theron_v1_cd_media_open_track19(bytes,n,ids[i]);
+        if (!verified) { free(bytes); continue; }
+        theron_v1_cd_media_close(verified);
+        o->track19=bytes; o->size19=n; id19=ids[i];
+    }
+    if (!o->track02 || !o->track19) goto fail;
+    TheronV1CdToc toc={0};
+    TheronV1CdMedia *m2=theron_v1_cd_media_open(o->track02,o->size02,md5);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(o->track19,o->size19,id19);
+    bool toc_ok=false;
+    if (m2 && m19 && jp && cue && strlen(cue)<sizeof o->cue &&
+        theron_v1_cd_toc_resolve(cue,cue_root,m2,m19,&toc)) {
+        strcpy(o->cue,cue); toc_ok=true;
+    }
+    if (m2 && m19 && !jp) {
+        /* Prefer the original descriptor adjacent to the selected media.
+         * The CloneCD resolver authenticates it before accepting the TOC. */
+        const char *search[]={cue_root,root,data_dir};
+        const char *leaves[]={"TQUS.ccd","Dungeon Master - Theron's Quest (USA).ccd"};
+        for (unsigned r=0;r<3 && !toc_ok;r++) for (unsigned i=0;i<2 && !toc_ok;i++) {
+            if (!search[r][0] || !FSP_JoinPath(o->ccd,sizeof o->ccd,search[r],leaves[i]) ||
+                !FSP_JoinPath(o->img,sizeof o->img,search[r],i ?
+                    "Dungeon Master - Theron's Quest (USA).img" : "TQUS.img")) continue;
+            FILE *f=fopen(o->img,"rb");
+            if (!f) continue;
+            fclose(f);
+            toc_ok=theron_v1_cd_toc_resolve_us_clonecd(o->ccd,&toc);
+        }
+    }
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+    if (!toc_ok) goto fail;
+    o->ram=calloc(1,8192); o->cd=calloc(1,262144); o->backup=calloc(1,2048);
+    o->viewport=calloc(1,sizeof *o->viewport);
+    if (!o->ram || !o->cd || !o->backup || !o->viewport ||
+        !theron_vp_init(o->viewport)) goto fail;
+    TheronV1NativeFrontendConfig c={
+        .track02=o->track02,.track19=o->track19,.size02=o->size02,.size19=o->size19,
+        .md5_02=md5,.md5_19=id19,.toc=&toc,.viewport=o->viewport,.audio_rate=44100,
+        .storage={o->ram,8192,o->cd,262144,o->backup,2048,NULL,0,
+            m11_theron_native_read,m11_theron_native_write,o},
+        .direct_start=true,.mouse=true,
+        .cue=jp ? o->cue : NULL,.ccd=jp ? NULL : o->ccd,.img=jp ? NULL : o->img
+    };
+    o->session=theron_v1_native_frontend_open(&c);
+    if (!o->session) goto fail;
+    if (Firestaff_AudioDevice_PreparePlayback()) {
+        SDL_AudioSpec spec={SDL_AUDIO_S16,2,44100};
+        o->stream=SDL_OpenAudioDeviceStream(Firestaff_AudioDevice_ResolvePlayback(),&spec,NULL,NULL);
+        if (o->stream && !SDL_ResumeAudioStreamDevice(o->stream)) {
+            SDL_DestroyAudioStream(o->stream); o->stream=NULL;
+        }
+    }
+    if (!o->stream) fprintf(stderr,"Theron: audio output unavailable\n");
+    return o;
+fail:
+    m11_theron_native_close(o); return NULL;
+}
+static M11_TheronNativeOwner *m11_theron_native_owner(const M11_GameViewState *v)
+{ return v ? v->theronNativeFrontend : NULL; }
+TheronV1NativeFrontend *M11_GameView_TheronNative(const M11_GameViewState *v)
+{
+    M11_TheronNativeOwner *o=m11_theron_native_owner(v);
+    return o ? o->session : NULL;
+}
+TheronV1ScenePhysicalPad *M11_GameView_TheronNativePort(const M11_GameViewState *v)
+{ return theron_v1_native_frontend_port(M11_GameView_TheronNative(v)); }
+
+static void m11_theron_native_audio(M11_TheronNativeOwner *o)
+{
+    int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+    size_t n;
+    do {
+        memset(samples,0,sizeof samples);
+        n=theron_v1_native_frontend_mix(o->session,samples,THERON_V1_ADPCM_MIX_MAX);
+        if (n && o->stream && !SDL_PutAudioStreamData(o->stream,samples,(int)(n*2*sizeof *samples))) {
+            SDL_DestroyAudioStream(o->stream); o->stream=NULL;
+            fprintf(stderr,"Theron: audio output stopped\n");
+        }
+    } while (n);
+}
+bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
+{
+    M11_TheronNativeOwner *o=m11_theron_native_owner(v);
+    if (!o || o->stopped || v->pauseReasons || v->graphicsPopupActive) return false;
+    uint64_t now=SDL_GetTicksNS();
+    if (!o->started) { o->epoch_ns=now; o->started=true; }
+    if (o->frame_waiting) {
+        if (now-o->epoch_ns<o->deadline_ns) return false;
+        if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return false; }
+        o->frame_waiting=false;
+    }
+    for (unsigned i=0;i<1000000u;i++) {
+        TheronV1NativeFrontendResult r=theron_v1_native_frontend_step(o->session,200);
+        if (r==THERON_FRONTEND_STEP) continue;
+        if (r==THERON_FRONTEND_AUDIO) { m11_theron_native_audio(o); continue; }
+        if (r==THERON_FRONTEND_FRAME) {
+            m11_theron_native_audio(o);
+            uint64_t master=theron_v1_native_frontend_master(o->session);
+            o->deadline_ns=(master/THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)+
+                (master%THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)/THERON_V1_MASTER_HZ_NUM;
+            o->frame_waiting=true;
+            return true;
+        }
+        o->stopped=true;
+        fprintf(stderr,"Theron: native session stopped (%d, vector %04x)\n",
+            (int)r,theron_v1_native_frontend_vector(o->session));
+        return false;
+    }
+    return false;
+}
+
+/* Native scanout uses compact 8-bit palette indices. The legacy Theron
+ * presenter masks indices to four bits and letterboxes a fixed-size surface.
+ * Scale the published raster to the M11 surface while retaining every index. */
+static void m11_theron_native_present(const Theron_V1_Viewport *vp,
+    unsigned char *dst,int width,int height)
+{
+    if (!dst || width<=0 || height<=0) return;
+    if (!vp || !vp->native_vdc_frame_ready || !vp->fb.data ||
+        vp->fb.w<=0 || vp->fb.h<=0 || vp->fb.stride<vp->fb.w) {
+        memset(dst,0,(size_t)width*height);
+        return;
+    }
+    for (int y=0;y<height;y++) {
+        const uint8_t *row=vp->fb.data+(size_t)((uint64_t)y*vp->fb.h/height)*vp->fb.stride;
+        for (int x=0;x<width;x++)
+            dst[(size_t)y*width+x]=row[(uint64_t)x*vp->fb.w/width];
+    }
+}

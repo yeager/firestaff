@@ -207,7 +207,7 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 || h->bus.mpr[2]!=0x80 ||
         h->bus.mpr[7]!=0 || (h->cpu.p&0x28u) ||
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
-        (h->cpu.pc!=0xe057 && h->cpu.pc!=0xe04b && h->cpu.pc!=0xe051) || h->cpu.pc!=h->external_target ||
+        (h->cpu.pc!=0xe057 && h->cpu.pc!=0xe04b && h->cpu.pc!=0xe051 && h->cpu.pc!=0xe048) || h->cpu.pc!=h->external_target ||
         h->cpu.sp!=(uint8_t)(h->external_sp-2u) ||
         !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
         !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
@@ -216,6 +216,18 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         return false;
     const uint8_t *ram=h->bus.storage.backup_ram;
     if (!ram || h->bus.storage.backup_size<2048) return false;
+    if (h->cpu.pc==0xe048) {
+        /* BM_FORMAT is destructive. Admit only genuinely blank backing and
+         * the source's explicit confirmation string. Never erase a save. */
+        uint8_t lo,hi,v;
+        static const char confirm[]="!BM FORMAT!";
+        if (!rd(&h->bus,0x20f8,&lo) || !rd(&h->bus,0x20f9,&hi) ||
+            lo!=0x0c || hi!=0x43) return false;
+        for (unsigned i=0;i<sizeof confirm-1u;i++)
+            if (!rd(&h->bus,(uint16_t)(0x430cu+i),&v) || v!=(uint8_t)confirm[i])
+                return false;
+        for (unsigned i=0;i<2048u;i++) if (ram[i]) return false;
+    }
     /* An unformatted physical backup reaches the source signature failure
      * path. A formatted directory still requires the bounded empty layout. */
     if (!memcmp(ram,"HUBM",4)) {
@@ -261,7 +273,15 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
         entry==0xe051u ? 0xf955u : 0xf8b8u) :
         s->deleting ? 0xfa1au : 0xf8e3u;
     unsigned cycles=0;
-    if (pc==entry) cycles=4; /* JMP */
+    if (s->startup_target==0xe048 && pc==0xe048) cycles=4;
+    else if (s->startup_target==0xe048 && pc==0xf858) cycles=2;
+    else if (s->startup_target==0xe048 && pc==0xf85a) cycles=5;
+    else if (s->startup_target==0xe048 && pc==0xf85d) cycles=7;
+    else if (s->startup_target==0xe048 && pc==0xf85f) cycles=2; /* mismatch unsupported */
+    else if (s->startup_target==0xe048 && pc==0xf861) cycles=2;
+    else if (s->startup_target==0xe048 && pc==0xf862) cycles=(cpu->p&0x80u) ? 2 : 4;
+    else if (s->startup_target==0xe048 && pc==0xf864) cycles=7;
+    else if (pc==entry) cycles=4; /* JMP */
     else if (pc==routine) cycles=7; /* JSR */
     else if (pc==0xfc32) cycles=8; /* BSR */
     else if (pc==0xfc49) cycles=3; /* PHA */
@@ -279,7 +299,27 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
     if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
         return THERON_BM_PREFIX_ERROR;
     TheronV1ColdCpu c=*cpu;
-    if (pc==entry) c.pc=routine;
+    if (s->startup_target==0xe048 && pc==0xe048) c.pc=0xf858;
+    else if (s->startup_target==0xe048 && pc==0xf858) { c.y=10; nz(&c,c.y); c.pc+=2; }
+    else if (s->startup_target==0xe048 && pc==0xf85a) {
+        static const char confirm[]="!BM FORMAT!";
+        if (c.y>=sizeof confirm-1u) goto fault;
+        c.a=(uint8_t)confirm[c.y]; nz(&c,c.a); c.pc+=3;
+    } else if (s->startup_target==0xe048 && pc==0xf85d) {
+        uint8_t lo,hi,v;
+        if (!rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) ||
+            !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&v)) goto fault;
+        uint8_t diff=(uint8_t)(c.a-v);
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u)); nz(&c,diff); c.pc+=2;
+    } else if (s->startup_target==0xe048 && pc==0xf85f) {
+        if (!(c.p&2u)) goto fault;
+        c.pc+=2;
+    } else if (s->startup_target==0xe048 && pc==0xf861) { --c.y; nz(&c,c.y); ++c.pc; }
+    else if (s->startup_target==0xe048 && pc==0xf862) c.pc=(c.p&0x80u) ? 0xf864 : 0xf85a;
+    else if (s->startup_target==0xe048 && pc==0xf864) {
+        if (!subcall(b,&c,0xf866)) goto fault;
+        c.pc=0xfc49;
+    } else if (pc==entry) c.pc=routine;
     else if (pc==routine) {
         if (!subcall(b,&c,(uint16_t)(pc+2u))) goto fault;
         c.pc=0xfc32;

@@ -488,6 +488,84 @@ int main(int argc,char **argv)
         else assert(r==THERON_BOOT_BRIDGE_STEP);
     }
     assert(stage->runtime.host.cpu.pc==(jp ? 0x5599 : 0x551f) && stage->runtime.host.cpu.sp==0xec);
+    uint8_t prior,lo6,hi7;
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f9c,&prior));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x52c6 : 0x526d); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x52c6 : 0x526d) &&
+        stage->runtime.host.cpu.sp==0xe8);
+    assert(ram[0x1e9]==(uint8_t)(jp ? 0xac : 0x32) && ram[0x1ea]==(jp ? 0x55 : 0x55));
+    assert(ram[0x1eb]==(uint8_t)(jp ? 0x9a : 0x20) && ram[0x1ec]==0x55);
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f9c,&lo6) && lo6==(uint8_t)(prior+1u));
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f9d,&lo6) &&
+        theron_v1_scene_cold_bus_read(bus,0x4f9e,&hi7));
+    assert(ram[6]==lo6 && ram[7]==hi7);
+    uint8_t scale_lo,scale_hi;
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8b,&scale_lo));
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8c,&scale_hi));
+    uint16_t service_scaled=(uint16_t)(((uint16_t)scale_hi<<8)/4u+scale_lo);
+    uint16_t result=(uint16_t)(((uint16_t)(ram[6]|((uint16_t)ram[7]<<8))>>4)|0xf000u);
+    for (unsigned extra=0; extra<10000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x55ad : 0x5533); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x55ad : 0x5533) &&
+        stage->runtime.host.cpu.sp==0xea);
+    assert(ram[6]==(uint8_t)result && ram[7]==(uint8_t)(result>>8));
+    assert(ram[14]==(uint8_t)service_scaled && ram[15]==(uint8_t)(service_scaled>>8));
+    uint8_t patch_lo,patch_hi,saved[]={ram[14],ram[15],ram[6],ram[7]};
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8d,&patch_lo) &&
+        theron_v1_scene_cold_bus_read(bus,0x4f8e,&patch_hi));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=0x4f7a; extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==0x4f7a && stage->runtime.host.cpu.sp==0xe4);
+    uint8_t v;
+    assert(theron_v1_scene_cold_bus_read(bus,jp ? 0x5607 : 0x558d,&v) && v==patch_lo);
+    assert(theron_v1_scene_cold_bus_read(bus,jp ? 0x5608 : 0x558e,&v) && v==patch_hi);
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8d,&v) && v==4);
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8e,&v) && v==4);
+    assert(ram[0x1e5]==(uint8_t)(jp ? 0x55cf : 0x5555) && ram[0x1e6]==0x55);
+    for (unsigned j=0;j<4;j++) assert(ram[0x1e7+j]==saved[3u-j]);
+    uint8_t callback_x=stage->runtime.host.cpu.x, callback_y=stage->runtime.host.cpu.y;
+    uint8_t delay_count;
+    assert(theron_v1_scene_cold_bus_read(bus,0x4fd4,&delay_count));
+    bool outer_seen[256]={0};
+    for (unsigned extra=0; extra<3000000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x55d0 : 0x5556); extra++) {
+        if (stage->runtime.host.cpu.pc==0x4f7fu)
+            outer_seen[stage->runtime.host.cpu.x]=true;
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x55d0 : 0x5556) &&
+        stage->runtime.host.cpu.sp==0xe6 && stage->runtime.host.cpu.x==callback_x &&
+        stage->runtime.host.cpu.y==callback_y);
+    for (unsigned x=0;x<256;x++)
+        assert(outer_seen[x]==(delay_count ? x>0 && x<=delay_count : true));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x5630 : 0x55b6); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5630 : 0x55b6) &&
+        stage->runtime.host.cpu.sp==0xe2);
+    assert(ram[0x1e3]==(uint8_t)(jp ? 0x560a : 0x5590) &&
+        ram[0x1e4]==(uint8_t)(jp ? 0x56 : 0x55) &&
+        ram[0x1e5]==(uint8_t)(jp ? 0x55d1 : 0x5557) && ram[0x1e6]==0x55);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

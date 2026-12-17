@@ -1559,6 +1559,7 @@ typedef struct M11_GameViewState {
     /* Theron's Quest V1 runtime — active when sourceKind ==
      * M11_GAME_SOURCE_THERON_TRACK02. Opaque here so the public M11 state
      * does not expose Theron-private implementation headers. */
+    void *theronNativeFrontend; /* M11-owned native session and host resources */
     void *theronBootProfile;  /* Theron_V1_BootProfile* */
     void *theronWorld;        /* Theron_V1_World* */
     void *theronViewport;     /* Theron_V1_Viewport* */
