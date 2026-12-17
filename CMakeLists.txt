@@ -70157,7 +70157,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_direction_display scene_clip_finish scene_clip_pipeline scene_object_pipeline scene_bitmap scene_activation_refresh scene_row_callback scene_object_render scene_visibility scene_object_entry scene_visibility_sample scene_visibility_follow scene_gate_owner scene_visibility_descriptor scene_visibility_walk scene_visibility_adjacent scene_square_scan scene_visibility_target scene_square_dispatch scene_visibility_adjacent_bridge boot_scene_cold_shadows_us boot_scene_present_us scene_open_scan scene_open_scan_step scene_open_project scene_direct)
+    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_direction_display scene_direction_sub312 scene_clip_finish scene_clip_pipeline scene_object_pipeline scene_bitmap scene_activation_refresh scene_row_callback scene_object_render scene_visibility scene_object_entry scene_visibility_sample scene_visibility_follow scene_gate_owner scene_visibility_descriptor scene_visibility_walk scene_visibility_adjacent scene_square_scan scene_visibility_target scene_square_dispatch scene_visibility_adjacent_bridge boot_scene_cold_shadows_us boot_scene_present_us scene_open_scan scene_open_scan_step scene_open_project scene_direct)
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
             add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
             target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
@@ -70169,7 +70169,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
             else()
                 target_compile_options(test_theron_v1_${scene_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
             endif()
-            add_test(NAME theron_v1_${scene_test} COMMAND test_theron_v1_${scene_test})
+            if(scene_test STREQUAL "scene_direction_display" OR scene_test STREQUAL "scene_direction_sub312")
+                add_test(NAME theron_v1_${scene_test} COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.py"
+                    "$<TARGET_FILE:test_theron_v1_${scene_test}>")
+            else()
+                add_test(NAME theron_v1_${scene_test} COMMAND test_theron_v1_${scene_test})
+            endif()
             set_tests_properties(theron_v1_${scene_test} PROPERTIES
                 LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
         endif()
@@ -70185,6 +70191,41 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_display.py"
         "$<TARGET_FILE:test_theron_v1_scene_motion_commit>")
     set_tests_properties(theron_v1_scene_motion_commit PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_scene_direction_follow tests/test_theron_v1_scene_direction_follow.c)
+    target_link_libraries(test_theron_v1_scene_direction_follow PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_follow PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_follow PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_follow COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_follow.py"
+        "$<TARGET_FILE:test_theron_v1_scene_direction_follow>")
+    set_tests_properties(theron_v1_scene_direction_follow PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_scene_direction_flow tests/test_theron_v1_scene_direction_flow.c)
+    target_link_libraries(test_theron_v1_scene_direction_flow PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_flow PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_flow PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_flow COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_display.py"
+        "$<TARGET_FILE:test_theron_v1_scene_direction_flow>")
+    set_tests_properties(theron_v1_scene_direction_flow PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_scene_ground_draw_step tests/test_theron_v1_scene_ground_draw_step.c)
+    target_link_libraries(test_theron_v1_scene_ground_draw_step PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_ground_draw_step PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_ground_draw_step PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_draw_step PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_ground_draw_step COMMAND test_theron_v1_scene_ground_draw_step)
+    set_tests_properties(theron_v1_scene_ground_draw_step PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_scene_bitmap_loop_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_bitmap_loop_trace.py")
@@ -72391,6 +72432,18 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_m11_theron_host_physical_pad tests/theron/test_theron_v1_host_live_pad.c)
+    target_compile_definitions(test_m11_theron_host_physical_pad PRIVATE THERON_M11_PAD_TEST=1)
+    target_link_libraries(test_m11_theron_host_physical_pad PRIVATE
+        firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
+    if(MSVC)
+        target_compile_options(test_m11_theron_host_physical_pad PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_m11_theron_host_physical_pad PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_theron_host_physical_pad COMMAND test_m11_theron_host_physical_pad)
+    set_tests_properties(m11_theron_host_physical_pad PROPERTIES
+        LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_m11_theron_host_motion tests/test_m11_theron_host_motion.c)
     target_link_libraries(test_m11_theron_host_motion PRIVATE
         firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)

@@ -66,6 +66,8 @@ enum {
 #include "theron_v1_srm_classifier.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_host_held_direction.h"
+#include "m11_theron_host_physical_pad.h"
+#include "theron_v1_host_pad_port.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_m11_scene_scan.h"
 #include "theron_v1_timing_debug.h"
@@ -50126,6 +50128,20 @@ TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPad(
         !state->theronHostMotionSampleValid)
         return THERON_LIVE_IRQ_INVALID;
     return theron_v1_host_irq_sample_pad(irq,state->theronHostMotionPad);
+}
+
+TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPhysicalPad(
+    const M11_GameViewState *state,TheronV1SceneLiveIrq *irq,
+    const TheronV1HostPadSource *pad_source,const TheronV1HostIrqTailSource *tail,
+    TheronV1SystemIrq1Cpu *cpu,uint8_t mpr[8],const TheronV1HostCpuIrqBus *memory)
+{
+    if (!m11_theron_host_motion_available(state) ||
+        !state->theronHostMotionSampleValid) return THERON_LIVE_IRQ_INVALID;
+    TheronV1HostPadPort port;
+    TheronV1HostCpuIrqBus bus;
+    if (!theron_v1_host_pad_port_bind(&port,mpr,memory,state->theronHostMotionPad,&bus))
+        return THERON_LIVE_IRQ_INVALID;
+    return theron_v1_scene_live_irq_host_pad(irq,pad_source,tail,cpu,&bus);
 }
 
 TheronV1HostIrqQueueRoute M11_GameView_TheronPollHostQueue(

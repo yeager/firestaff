@@ -1,13 +1,15 @@
 #include "theron_v1_scene_direction_display.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_scene_direction_sub312.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static void integrated(const TheronV1SceneDirectionQueueSource *queue,
-    const TheronV1SceneDirectionDisplaySource *display)
+    const TheronV1SceneDirectionDisplaySource *display,
+    const TheronV1SceneDirectionSub312Source *sub)
 {
     unsigned calls=0;
     for (unsigned held=0;held<16;++held) {
@@ -38,7 +40,10 @@ static void integrated(const TheronV1SceneDirectionQueueSource *queue,
                 uint8_t page[8192]={0},count=0;
                 assert(++n<=2);
                 assert(theron_v1_scene_direction_refresh_begin(display,&irq,&call,&refresh));
-                /* The external D312 returns without changing the mode here. */
+                TheronV1SceneDirectionSub312State substate={.queue_a_2e02=1};
+                TheronV1SceneDirectionSub312Continuation subcall={0};
+                assert(theron_v1_scene_direction_sub312_begin(sub,&irq,&substate,&subcall)==
+                    THERON_SUB312_RETURN);
                 assert(theron_v1_scene_direction_refresh_finish(display,&irq,&call,
                     &refresh,page,sizeof page,&count));
                 r=theron_v1_scene_direction_display_resume(display,&irq,&state,&parent,&call);
@@ -67,7 +72,9 @@ static void check(const char *path,const char *md5,bool jp)
     assert(src.ready && src.jp==jp);
     TheronV1SceneDirectionQueueSource queue={0};
     assert(theron_v1_scene_direction_queue_read(raw,(size_t)len,md5,&queue));
-    integrated(&queue,&src);
+    TheronV1SceneDirectionSub312Source sub={0};
+    assert(theron_v1_scene_direction_sub312_read(raw,(size_t)len,md5,&sub));
+    integrated(&queue,&src,&sub);
     raw[0]^=1;
     assert(!theron_v1_scene_direction_display_read(raw,(size_t)len,md5,&src));
     free(raw);

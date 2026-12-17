@@ -13581,3 +13581,18 @@ native scene or timing parity.
 - Added a bounded ordinary-floor world commit for source-staged movement.
   Its live coordinate producer remains unconnected. See
   [floor commit](docs/source-lock/theron-disassembly/theron-native-floor-commit.md).
+
+## 2026-12-17 — composed directional and ground continuations
+
+- Composed the mode-zero IRQ, display and $D312 handoffs in the
+  [direction flow](docs/theron-v1-scene-direction-flow.md). External
+  source work remains caller-owned.
+- Added the [D312](docs/source-lock/theron-disassembly/scene-direction-sub312.md)
+  and [direction follow](docs/source-lock/theron-disassembly/scene-direction-follow.md)
+  projections with authenticated regional tests.
+- Connected ground DRAW to the tile and row callback in the
+  [ground draw step](docs/theron-v1-ground-draw-step.md).
+  Live scene RAM and CPU scheduling are still required.
+
+- Added the M11 physical-pad entry for a valid held keyboard/mouse
+  observation. The source IRQ scheduler still owns when to invoke it.

@@ -61,4 +61,13 @@ TheronV1SceneGroundCommandsAction theron_v1_scene_ground_commands_continue(
  * to the parser). The parser restores its saved Y. */
 bool theron_v1_scene_ground_commands_rts(const TheronV1SceneGroundCommandsSource *,
     uint16_t returned_pc,TheronV1SceneGroundCommands *);
+/* Execute one tile of the pending DRAW, including its supported row
+ * callback. A finished renderer is handed back to the ground command
+ * owner. DRAW may be returned again for another tile or another draw.
+ * The caller supplies live MPR6 and owns timing and IRQs. Failures after
+ * execution starts can leave partial bus/device effects. */
+TheronV1SceneGroundCommandsAction theron_v1_scene_ground_commands_draw_step(
+    const TheronV1SceneGroundCommandsSource *,const TheronV1BitmapBlockBus *,
+    TheronV1SceneMapMpr,Theron_V1_VdcDevice *,uint8_t mpr6,bool decimal_mode,
+    TheronV1SceneGroundCommands *,uint16_t *pc);
 #endif

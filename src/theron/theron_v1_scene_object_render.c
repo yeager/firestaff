@@ -80,3 +80,36 @@ TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_callback(
                                        decimal,result)) return THERON_OBJECT_RENDER_INVALID;
     return theron_v1_scene_object_render_row_resume(s,b,decimal,state,next);
 }
+
+TheronV1SceneObjectRenderAction theron_v1_scene_object_render_step(
+    const TheronV1SceneObjectRenderSource *s,Theron_V1_VdcDevice *vdc,
+    const TheronV1BitmapBlockBus *b,TheronV1SceneBitmapMapMpr map,uint8_t mpr6,
+    bool decimal,TheronV1SceneObjectRender *state,uint16_t *next)
+{
+    if (!s || s->tag!=RENDER_TAG || !b || !b->read || !b->write ||
+        !b->map_mpr5 || !vdc || !map || mpr6!=0x69u || decimal || !state ||
+        !next || !state->object.pending || !state->object.awaiting_draw ||
+        !state->bitmap.active || state->bitmap.row_pending)
+        return THERON_OBJECT_RENDER_INVALID;
+    static const uint8_t loop[]={0x20,0x18,0xc6,0xc6,0xc4,0xd0,0xf9,0x20};
+    for (unsigned i=0;i<sizeof loop;++i)
+        if (b->read(b->context,(uint16_t)(0xc522u+i))!=loop[i])
+            return THERON_OBJECT_RENDER_INVALID;
+    uint16_t p=(uint16_t)(b->read(b->context,0x20a0u) |
+        ((unsigned)b->read(b->context,0x20a1u)<<8));
+    uint8_t cursor=b->read(b->context,0x2020u);
+    bool empty=b->read(b->context,(uint16_t)(p+cursor))==0;
+    TheronV1SceneObjectRenderAction a=theron_v1_scene_object_render_tile(
+        s,vdc,b,map,false,state);
+    if (a==THERON_OBJECT_RENDER_ROW_CALL) {
+        /* $C721 leaves A=$21. The last VDC lookup loads Y=$81;
+         * the empty $C612 path leaves Y=$20. */
+        uint8_t caller_a=b->read(b->context,0x2021u);
+        uint8_t caller_y=b->read(b->context,empty?0x2020u:0x2081u);
+        TheronV1SceneRowCallbackResult result;
+        a=theron_v1_scene_object_render_row_callback(s,vdc,b,map,mpr6,
+            caller_a,caller_y,false,state,&result,next);
+    }
+    if (a==THERON_OBJECT_RENDER_TILE) *next=0xc522u;
+    return a;
+}

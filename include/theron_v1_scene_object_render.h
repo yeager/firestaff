@@ -55,4 +55,13 @@ TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_callback(
     const TheronV1BitmapBlockBus *,TheronV1SceneBitmapMapMpr,uint8_t mpr6,
     uint8_t caller_a,uint8_t caller_y,bool decimal_mode,
     TheronV1SceneObjectRender *,TheronV1SceneRowCallbackResult *,uint16_t *next_pc);
+/* Execute one $C522 tile and the supported $C529 callback when the row
+ * ends. This projects the source A/Y handoff using the live bus. On TILE,
+ * next_pc is $C522; on RETURN it is the caller continuation. The caller
+ * owns CPU timing and IRQs. A failure after execution starts may leave
+ * partial bus/device effects. */
+TheronV1SceneObjectRenderAction theron_v1_scene_object_render_step(
+    const TheronV1SceneObjectRenderSource *,Theron_V1_VdcDevice *,
+    const TheronV1BitmapBlockBus *,TheronV1SceneBitmapMapMpr,uint8_t mpr6,
+    bool decimal_mode,TheronV1SceneObjectRender *,uint16_t *next_pc);
 #endif

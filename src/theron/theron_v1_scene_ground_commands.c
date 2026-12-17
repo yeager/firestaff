@@ -177,3 +177,25 @@ bool theron_v1_scene_ground_commands_rts(const TheronV1SceneGroundCommandsSource
         returned!=(s->dispatch.jp?0xb06du:0xb0f0u)) return false;
     st->phase=READY; return true;
 }
+
+TheronV1SceneGroundCommandsAction theron_v1_scene_ground_commands_draw_step(
+    const TheronV1SceneGroundCommandsSource *s,const TheronV1BitmapBlockBus *b,
+    TheronV1SceneMapMpr map,Theron_V1_VdcDevice *vdc,uint8_t mpr6,bool decimal,
+    TheronV1SceneGroundCommands *st,uint16_t *pc)
+{
+    if (!s || s->tag!=TAG || !b || !b->read || !b->write || !b->map_mpr5 ||
+        !map || !vdc || !st || !pc || st->phase!=DRAW || decimal || mpr6!=0x69u)
+        return THERON_COMMANDS_INVALID;
+    TheronV1SceneObjectRender *render;
+    if (st->mode==SIMPLE) render=&st->simple.render;
+    else if (st->mode==LOOKUP_MODE) render=&st->lookup.render;
+    else return THERON_COMMANDS_INVALID;
+    uint16_t next;
+    TheronV1SceneObjectRenderAction a=theron_v1_scene_object_render_step(
+        &s->handlers.handler.render,vdc,b,map,mpr6,false,render,&next);
+    if (a==THERON_OBJECT_RENDER_TILE) { *pc=next; return THERON_COMMANDS_DRAW; }
+    if (a!=THERON_OBJECT_RENDER_RETURN) return THERON_COMMANDS_INVALID;
+    /* The object return restored its saved MPR5 through the bus. */
+    return theron_v1_scene_ground_commands_draw_return(s,b,map,
+        render->object.saved_mpr5,false,next,st,pc);
+}

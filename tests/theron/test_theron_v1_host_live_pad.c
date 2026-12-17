@@ -1,6 +1,10 @@
 #include "theron_v1_host_live_pad.h"
 #include "theron_v1_host_pad_port.h"
 #include "theron_v1_track02.h"
+#ifdef THERON_M11_PAD_TEST
+#include "m11_theron_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
+#endif
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,10 +56,30 @@ static void exercise(const char *file,const char *md5,bool jp,bool iso)
         TheronV1HostPadPort port; uint8_t mpr[8]={0xff};
         uint8_t held=scenario==2?0x0f:scenario==4?0x01:0x12;
         assert(theron_v1_host_pad_port_bind(&port,mpr,&mem,held,&bus));
+#ifdef THERON_M11_PAD_TEST
+        M11_GameViewState *view=calloc(1,sizeof *view); assert(view);
+        view->active=1; view->sourceKind=M11_GAME_SOURCE_THERON_TRACK02;
+        view->theronState.startup_phase=THERON_STARTUP_PHASE_IN_DUNGEON;
+        view->theronState.level_loaded=1;
+        M11_GameView_TheronObserveHostMotion(view,held,0,0);
+        assert(M11_GameView_TheronPollHostPhysicalPad(view,&irq,&ps,&ts,&cpu,mpr,&mem)==
+            THERON_LIVE_IRQ_INVALID && b.cycles==0);
+        if (scenario==1 || scenario==3) {
+            view->pointerPositionKnown=1; view->pointerX=248; view->pointerY=130;
+            M11_GameView_TheronObserveHostMotion(view,(uint8_t)(held&~THERON_PAD_UP),1,1);
+        } else M11_GameView_TheronObserveHostMotion(view,held,0,1);
+        assert(view->theronHostMotionSampleValid && view->theronHostMotionPad==held);
+#endif
         TheronV1HostIrqTailSource wrong=ts; wrong.jp=!wrong.jp;
         assert(theron_v1_scene_live_irq_host_pad(&irq,&ps,&wrong,&cpu,&bus)==THERON_LIVE_IRQ_INVALID);
         assert(b.cycles==0 && b.timer_writes==0 && b.latch_writes==0);
+#ifdef THERON_M11_PAD_TEST
+        TheronV1SceneLiveIrqResult route=M11_GameView_TheronPollHostPhysicalPad(
+            view,&irq,&ps,&ts,&cpu,mpr,&mem);
+        free(view);
+#else
         TheronV1SceneLiveIrqResult route=theron_v1_scene_live_irq_host_pad(&irq,&ps,&ts,&cpu,&bus);
+#endif
         assert(pad.input_28b8==held && b.latch_writes==2);
         if (scenario==2) {
             assert(route==THERON_LIVE_IRQ_RESET_E000 && b.timer_writes==0 && clock.irq.stage==2);
