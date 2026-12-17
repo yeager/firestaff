@@ -26,8 +26,8 @@ handlers; those handlers have focused compatibility coverage but not an
 end-to-end retail test. A source comparison found the callbacks were using the
 merchant's current tile instead of CAII `w24`, the `Ax3` barter target read by
 `PROCEED_CCM`. The runtime now decodes that target and uses it for accepted
-item placement/retrieval, with invalid `Ax3` rejected before the transaction.
-The focused Ax3 test passes and the DM2 library builds. The fixed-catalog
+item placement/retrieval, with invalid or cross-map `Ax3` rejected before the
+transaction. The focused Ax3 test passes and the DM2 library builds. The fixed-catalog
 `buy_from_shop`/`sell_to_shop` API stubs are not original-game interactions.
 Next verify actual player movement, table ownership, merchant AI transfer,
 payment/change, rejected items, and save/runtime ownership on authentic

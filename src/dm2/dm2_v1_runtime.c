@@ -9645,17 +9645,17 @@ static int dm2_runtime_think_body(
             /* PROCEED_CCM sets glbCreatureTempTargetX/Y from
              * CreatureInfoData::w24 before dispatch. Merchant callbacks use
              * that barter-table tile, which differs from the creature's
-             * current map position in ordinary trading. */
+             * current map position in ordinary trading. Its map component
+             * must match this active map because the source callbacks query
+             * GET_CREATURE_AT(X,Y) against the current map. */
             {
-                uint8_t target_map = 0u;
                 uint8_t target_x = 0u, target_y = 0u;
-                goal_context.table_position_valid = dm2_v1_caii_decode_ax3(
+                goal_context.table_position_valid = dm2_v1_caii_decode_ax3_on_map(
                     (uint16_t)slot[0x24] |
                         ((uint16_t)slot[0x25] << 8),
-                    &target_map, &target_x, &target_y);
+                    (uint8_t)map, &target_x, &target_y);
                 goal_context.table_x = target_x;
                 goal_context.table_y = target_y;
-                (void)target_map; /* PROCEED_CCM uses the active map. */
             }
             /* Extract adj pair from CAII slot at offset 0x0e-0x11 */
             adj[0] = (int16_t)((uint16_t)slot[0x0e] |

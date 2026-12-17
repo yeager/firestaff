@@ -12,6 +12,12 @@ int main(void)
         fputs("FAIL: CAII Ax3 target decode\n", stderr);
         return 1;
     }
+    if (!dm2_v1_caii_decode_ax3_on_map(packed, 17u, &x, &y) ||
+        x != 7u || y != 19u ||
+        dm2_v1_caii_decode_ax3_on_map(packed, 18u, &x, &y)) {
+        fputs("FAIL: CAII Ax3 active-map admission\n", stderr);
+        return 1;
+    }
     if (dm2_v1_caii_decode_ax3(0xffffu, &map, &x, &y)) {
         fputs("FAIL: CAII Ax3 Invalid sentinel\n", stderr);
         return 1;

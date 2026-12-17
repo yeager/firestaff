@@ -16,6 +16,17 @@ static inline int dm2_v1_caii_decode_ax3(uint16_t packed,
     return packed != 0xffffu && map && x && y;
 }
 
+/* Merchant CCM reads target X/Y from PROCEED_CCM's active map context, so a
+ * cross-map w24 target cannot be used as a table coordinate on that map. */
+static inline int dm2_v1_caii_decode_ax3_on_map(
+    uint16_t packed, uint8_t active_map,
+    uint8_t *x, uint8_t *y)
+{
+    uint8_t target_map = 0u;
+    return dm2_v1_caii_decode_ax3(packed, &target_map, x, y) &&
+        target_map == active_map;
+}
+
 /*
  * DM2 v1 PC 3.4 CAII (creature-array) slot allocator — bounded slice.
  *
