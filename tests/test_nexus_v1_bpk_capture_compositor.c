@@ -73,6 +73,27 @@ static int verify_retail_load_base(void)
             } else if (value != 0x7f) return 0;
         }
     }
+    /* Optional retained Ymir VRAM snapshot, with a 512-byte row stride.
+     * Compare the exact source-owned rectangle against the runtime output. */
+    {
+        const char *capture_path = getenv("FIRESTAFF_NEXUS_LOAD_VRAM_FILE");
+        if (capture_path && *capture_path) {
+            uint8_t row[512];
+            FILE *capture = fopen(capture_path, "rb");
+            if (!capture) return 0;
+            for (y = 0; y < 212; ++y) {
+                if (fread(row, 1, sizeof(row), capture) != sizeof(row)) {
+                    fclose(capture);
+                    return 0;
+                }
+                if (y >= 112 && memcmp(row + 16, plane + y * 320 + 16, 228)) {
+                    fclose(capture);
+                    return 0;
+                }
+            }
+            fclose(capture);
+        }
+    }
     /* Independent Python PRS3 decoder over the SHA-256-pinned retail file. */
     if (hash != UINT64_C(0x04dc06047450a7e9)) return 0;
     memset(plane, 0x7f, sizeof(plane));

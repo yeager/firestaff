@@ -2317,7 +2317,9 @@ Japanese archive's entry 60 directly into the 320x224 NBG0 index plane at
 (16,112). It preserves pixels outside the rectangle and follows the retail
 zero-index skip. The real-data test compares the complete 22,800-byte plane
 with the independent PRS3 decoder's fingerprint and checks rejection of a
-modified archive. Set `FIRESTAFF_NEXUS_MENU_BPK_FILE` to the Japanese
+modified archive. Set `FIRESTAFF_NEXUS_LOAD_VRAM_FILE` to the retained frame-659
+VDP2 VRAM image to compare the rectangle against Ymir as well. Set
+`FIRESTAFF_NEXUS_MENU_BPK_FILE` to the Japanese
 `MENU.BPK` when running `test_nexus_v1_bpk_capture_compositor`. The adapter
 provides the panel base only. Text, animated CRAM, other layers and the live
 Continue transition still require their own source bindings.
