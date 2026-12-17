@@ -5,7 +5,8 @@ bool theron_v1_scene_direction_queue_read(const uint8_t *track,size_t size,
 {
     TheronV1SceneDirectionQueueSource result={0};
     if (!out || !theron_v1_scene_direction_return_read(track,size,md5,&result.direction) ||
-        !theron_v1_scene_queue_read(track,size,md5,&result.queue)) return false;
+        !theron_v1_scene_queue_read(track,size,md5,&result.queue) ||
+        !theron_v1_scene_direction_zero_read(track,size,md5,&result.zero)) return false;
     result.ready=true; *out=result;
     return true;
 }
@@ -60,4 +61,88 @@ TheronV1SceneDirectionQueueRoute theron_v1_scene_direction_queue_return(
     *live_pad=pad; *live_sprites=sprites;
     *irq=next; *pending=p; *queue=q;
     return THERON_DIRECTION_QUEUE_IRQ_DONE;
+}
+
+/* Validate the suspended $D26B return without advancing the live IRQ. */
+static bool zero_irq_ready(const TheronV1SceneLiveIrq *irq)
+{
+    if (!irq || !irq->pad || !irq->sprites || irq->pad->mode_290d ||
+        (irq->pad->input_28b8&15u) || irq->sprites->gate_2922)
+        return false;
+    TheronV1SceneLiveIrq next=*irq;
+    TheronV1SceneJoypadIrq pad=*irq->pad;
+    TheronV1SceneSpriteIrq sprites=*irq->sprites;
+    next.pad=&pad; next.sprites=&sprites;
+    TheronV1SceneLiveIrqResult route=theron_v1_scene_live_irq_after_d26b(&next);
+    return route==THERON_LIVE_IRQ_DONE || route==THERON_LIVE_IRQ_CALL_CC4D;
+}
+
+TheronV1SceneDirectionZeroRoute theron_v1_scene_direction_queue_zero_begin(
+    const TheronV1SceneDirectionQueueSource *source,TheronV1SceneLiveIrq *irq,
+    TheronV1SceneDirectionZeroState *state,TheronV1SceneDirectionZeroContinuation *call,
+    bool decimal_mode)
+{
+    if (!source || !source->ready || !state || !call || call->stage || call->irq ||
+        !zero_irq_ready(irq)) return THERON_DIRECTION_ZERO_INVALID;
+    TheronV1SceneDirectionZeroState s=*state;
+    s.input_28b8=irq->pad->input_28b8;
+    s.phase_2920=irq->pad->byte_2920;
+    s.step_2921=irq->pad->byte_2921;
+    s.partial_2927=irq->sprites->partial_2927;
+    s.x_2e7a=irq->sprites->x_low[0];
+    s.y_2e3a=irq->sprites->y_low[0];
+    s.flags_2eba=irq->sprites->flags[0];
+    TheronV1SceneDirectionZeroRoute route=theron_v1_scene_direction_zero_begin(
+        &source->zero,&s,decimal_mode);
+    if (route==THERON_DIRECTION_ZERO_INVALID) return route;
+    irq->pad->byte_2920=s.phase_2920;
+    irq->pad->byte_2921=s.step_2921;
+    irq->sprites->x_low[0]=s.x_2e7a;
+    irq->sprites->y_low[0]=s.y_2e3a;
+    irq->sprites->flags[0]=s.flags_2eba;
+    *state=s;
+    call->irq=irq;
+    call->stage=route==THERON_DIRECTION_ZERO_CALL_D5C1?1u:2u;
+    return route;
+}
+
+TheronV1SceneDirectionQueueRoute theron_v1_scene_direction_queue_zero_finish(
+    const TheronV1SceneDirectionQueueSource *source,TheronV1SceneLiveIrq *irq,
+    const TheronV1SceneDirectionZeroState *state,TheronV1SceneDirectionZeroContinuation *call,
+    TheronV1ScenePendingInput *pending,TheronV1SceneCc88Queue *queue,bool binary_mode,
+    TheronV1SceneCcbeEntry *entry)
+{
+    if (!source || !source->ready || !irq || !state || !call ||
+        call->irq!=irq || (call->stage!=1u && call->stage!=2u) ||
+        !irq->pad || !irq->sprites || !pending || !queue || !entry)
+        return THERON_DIRECTION_QUEUE_INVALID;
+    TheronV1SceneLiveIrq next=*irq;
+    TheronV1SceneJoypadIrq pad=*irq->pad;
+    TheronV1SceneSpriteIrq sprites=*irq->sprites;
+    TheronV1ScenePendingInput p=*pending;
+    TheronV1SceneCc88Queue q=*queue;
+    TheronV1SceneCcbeEntry e={0};
+    next.pad=&pad; next.sprites=&sprites;
+    /* $D2EA is reached only after the external display call. */
+    if (call->stage==1u) ++sprites.partial_2927;
+    TheronV1SceneLiveIrqResult route=theron_v1_scene_live_irq_after_d26b(&next);
+    TheronV1SceneDirectionQueueRoute result=THERON_DIRECTION_QUEUE_IRQ_DONE;
+    if (route==THERON_LIVE_IRQ_CALL_CC4D) {
+        p.zp_cb=pad.zp_cb; p.pending_2e06=pad.gate_2e06;
+        p.count_2922=sprites.gate_2922;
+        p.sprite_x_2e7a=sprites.x_low[0]; p.sprite_y_2e3a=sprites.y_low[0];
+        TheronV1SceneQueueRoute qr=theron_v1_scene_queue_dispatch(
+            &source->queue,&next,&p,&q,state->last_2911,binary_mode,&e);
+        if (qr==THERON_QUEUE_INVALID) return THERON_DIRECTION_QUEUE_INVALID;
+        if (qr==THERON_QUEUE_CONTINUE_CCBE)
+            result=THERON_DIRECTION_QUEUE_CONTINUE_CCBE;
+    } else if (route!=THERON_LIVE_IRQ_DONE) return THERON_DIRECTION_QUEUE_INVALID;
+    TheronV1SceneJoypadIrq *live_pad=irq->pad;
+    TheronV1SceneSpriteIrq *live_sprites=irq->sprites;
+    *live_pad=pad; *live_sprites=sprites;
+    if (next.stage) { next.pad=live_pad; next.sprites=live_sprites; }
+    *irq=next; *pending=p; *queue=q;
+    if (result==THERON_DIRECTION_QUEUE_CONTINUE_CCBE) *entry=e;
+    *call=(TheronV1SceneDirectionZeroContinuation){0};
+    return result;
 }

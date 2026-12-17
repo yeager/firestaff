@@ -1,10 +1,12 @@
 #ifndef THERON_V1_SCENE_DIRECTION_QUEUE_H
 #define THERON_V1_SCENE_DIRECTION_QUEUE_H
 #include "theron_v1_scene_direction_return.h"
+#include "theron_v1_scene_direction_zero.h"
 #include "theron_v1_scene_queue_dispatch.h"
 
 typedef struct {
     TheronV1SceneDirectionReturnSource direction;
+    TheronV1SceneDirectionZeroSource zero;
     TheronV1SceneQueueSource queue;
     bool ready;
 } TheronV1SceneDirectionQueueSource;
@@ -32,6 +34,32 @@ typedef enum {
 TheronV1SceneDirectionQueueRoute theron_v1_scene_direction_queue_return(
     const TheronV1SceneDirectionQueueSource *,TheronV1SceneLiveIrq *,
     const TheronV1SceneInputDispatchState *,const TheronV1SceneDirectionSprite *,
+    TheronV1ScenePendingInput *,TheronV1SceneCc88Queue *,bool binary_mode,
+    TheronV1SceneCcbeEntry *);
+/* Mode-zero $D26B path. Begin at $D280 after the caller has executed
+ * $44E7 and confirmed $290D=0. The active IRQ owns $28B8, $2911,
+ * $2920/$2921 and sprite 0 coordinates/flags/$2927. The remaining
+ * zero-state bytes are caller-owned live source shadows. A successful
+ * begin projects the changes back to the IRQ objects. CALL_D5C1 leaves
+ * that external call to the caller. RETURN needs no external call.
+ * The continuation token must be zero initialized and kept with this IRQ. */
+typedef struct {
+    TheronV1SceneLiveIrq *irq;
+    unsigned stage;
+} TheronV1SceneDirectionZeroContinuation;
+TheronV1SceneDirectionZeroRoute theron_v1_scene_direction_queue_zero_begin(
+    const TheronV1SceneDirectionQueueSource *,TheronV1SceneLiveIrq *,
+    TheronV1SceneDirectionZeroState *,TheronV1SceneDirectionZeroContinuation *,
+    bool decimal_mode);
+
+/* After the indicated $D5C1/$D5CF has returned, or immediately after
+ * RETURN, resume $D26B and IRQ post-processing. The caller must apply
+ * external call writes to the live IRQ objects and zero-state shadows
+ * before finishing. Queue handling follows the existing $CC4D bridge.
+ * INVALID leaves all inputs and the continuation token unchanged. */
+TheronV1SceneDirectionQueueRoute theron_v1_scene_direction_queue_zero_finish(
+    const TheronV1SceneDirectionQueueSource *,TheronV1SceneLiveIrq *,
+    const TheronV1SceneDirectionZeroState *,TheronV1SceneDirectionZeroContinuation *,
     TheronV1ScenePendingInput *,TheronV1SceneCc88Queue *,bool binary_mode,
     TheronV1SceneCcbeEntry *);
 #endif
