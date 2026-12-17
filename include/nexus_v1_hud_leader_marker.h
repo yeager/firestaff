@@ -14,7 +14,7 @@ typedef struct {
     int valid;
 } Nexus_V1_HudLeaderMarker;
 
-/* The caller must authenticate the Japanese retail MENU.BPK before loading.
+/* The caller must authenticate the retail MENU.BPK before loading.
  * The size and byte fingerprint are checked again before decoding entry 144.
  * Failure leaves the output unchanged. */
 int nexus_v1_hud_leader_marker_load(const uint8_t *menu, size_t size,

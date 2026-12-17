@@ -31,6 +31,8 @@ def main():
     parser.add_argument("capture", type=Path)
     parser.add_argument("slots", type=Path)
     parser.add_argument("fourth", type=Path)
+    parser.add_argument("--regions", type=Path,
+                        help="Directory with English/French BPK and DM.BIN files")
     args = parser.parse_args()
     data = {name: checked(args.capture / name, digest)
             for name, digest in CAPTURE_HASHES.items()}
@@ -88,6 +90,25 @@ def main():
                 raise ValueError(f"Unexpected opaque pixel count {count}")
         print(f"PASS slot {slot}: {count} source pixels")
     print("PASS VDP1 command 0xcd80, source entry 144 and CRAM")
+    if args.regions:
+        expected = {
+            "English": ("e118b99ae895bbc8333a60da25842e20bf4f1d9b7faa0675d005cca625b3a03f", 431),
+            "French": ("353b31a7261d8309c1894cbd8b48b3983a21e50b6633a39ffb8a75d11b98c67e", 302),
+        }
+        for region, (sprite_hash, opaque) in expected.items():
+            package = checked(args.regions / f"{region}.bpk", RETAIL_MENU_BPK_SHA256[region])
+            checked(args.regions / f"{region}-DM.BIN",
+                    "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124")
+            _, w, h, sprite = next(row for row in entries(package) if row[0] == 144)
+            if ((w, h) != (16, 41) or hashlib.sha256(sprite).hexdigest() != sprite_hash
+                    or sum(index != 0 for index in sprite) != opaque):
+                raise ValueError(f"Unexpected {region} marker")
+            for index in set(sprite) - {0}:
+                start = len(package) - 512 + 2*index
+                if package[start:start+2] != cram[2*index:2*index+2]:
+                    raise ValueError(f"Unexpected {region} palette index {index}")
+            print(f"PASS {region} source entry 144, palette and identical DM.BIN")
+
 
 
 if __name__ == "__main__":

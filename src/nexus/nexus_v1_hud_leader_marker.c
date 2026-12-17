@@ -10,13 +10,26 @@ int nexus_v1_hud_leader_marker_load(const uint8_t *menu, size_t size,
     Nexus_V1_BpkSurfaceEntry surface;
     uint64_t fingerprint = UINT64_C(1469598103934665603);
     size_t i, written = 0;
-    if (!menu || !out || !source_hash_verified || size != NEXUS_V1_MENU_BPK_SIZE)
+    uint64_t expected;
+    if (!menu || !out || !source_hash_verified) return 0;
+    switch (size) {
+    case NEXUS_V1_MENU_BPK_SIZE:
+        expected = UINT64_C(0x40203424894456e6);
+        break;
+    case NEXUS_V1_MENU_BPK_ENGLISH_SIZE:
+        expected = UINT64_C(0xc66099d17e9ca77f);
+        break;
+    case NEXUS_V1_MENU_BPK_FRENCH_SIZE:
+        expected = UINT64_C(0x9d21a7fbe744fef6);
+        break;
+    default:
         return 0;
+    }
     for (i = 0; i < size; ++i) {
         fingerprint ^= menu[i];
         fingerprint *= UINT64_C(1099511628211);
     }
-    if (fingerprint != UINT64_C(0x40203424894456e6)) return 0;
+    if (fingerprint != expected) return 0;
     memset(&candidate, 0, sizeof(candidate));
     if (nexus_v1_bpk_archive_decode_surface(menu, size, 144, candidate.pixels,
             sizeof(candidate.pixels), &surface, &written) != 0 ||

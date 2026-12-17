@@ -196,6 +196,13 @@ Run `scripts/verify_nexus_hud_leader_marker.py` with the retained capture
 directory, the three-slot screenshot directory, and the fourth screenshot.
 The verifier requires Pillow and checks the original archive, capture hashes,
 VDP1 command and framebuffer, palette, and all four screenshots. Original
-media and captures remain outside the repository. The host marker supports
-the verified Japanese archive only. Other retail regions require their own
-source and capture binding.
+media and captures remain outside the repository. The English archive
+contains the identical entry 144 and used palette words. The French archive
+has a localized 16×41 entry with 302 opaque pixels and the same used palette
+words. All three retail discs contain the identical DM.BIN, including the
+leader-selection routine. The host accepts each authenticated archive with
+its own byte fingerprint and decodes its own sprite. Native placement has
+been captured for the Japanese version. English and French placement still
+await independent emulator captures. Pass `--regions` to the verifier with
+the extracted English and French BPK and DM.BIN files to check the regional
+source identities and palette words.

@@ -11,11 +11,12 @@ int main(void)
     Nexus_V1_HudLeaderMarker marker, unchanged;
     uint8_t menu[89060], frame[320 * 224 * 4], before[sizeof(frame)];
     FILE *f;
-    size_t i, n, drawn;
+    size_t i, n, drawn, expected_drawn;
     int slot;
     if (!path || !(f = fopen(path, "rb"))) return 77;
     n = fread(menu, 1, sizeof(menu), f);
-    CHECK(n == sizeof(menu) && fgetc(f) == EOF);
+    CHECK((n == 89060 || n == 87684 || n == 87820) && fgetc(f) == EOF);
+    expected_drawn = n == 87820 ? 302 : 431;
     fclose(f);
     memset(&marker, 0x55, sizeof(marker));
     unchanged = marker;
@@ -50,7 +51,7 @@ int main(void)
                 ++drawn;
             } else CHECK(!memcmp(frame + i*4, before + i*4, 4));
         }
-        CHECK(drawn == 431);
+        CHECK(drawn == expected_drawn);
     }
     puts("PASS retail Nexus leader marker, four slots");
     return 0;

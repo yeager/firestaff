@@ -3311,7 +3311,7 @@ int nexus_v1_menu_bpk_prs3_execution_evidence_receipt(
 int nexus_v1_menu_bpk_decode_receipt(
     const Nexus_V1_Engine *engine,
     Nexus_V1_BpkRuntimeDecodeReceipt *out_receipt);
-/* Lazily load the source-bound Japanese retail HUD marker. */
+/* Lazily load the source-bound retail HUD marker. */
 const Nexus_V1_HudLeaderMarker *nexus_v1_engine_hud_leader_marker(
     Nexus_V1_Engine *engine);
 /* Decode one hash-authenticated MENU.BPK surface into its exact source
