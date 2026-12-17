@@ -47,3 +47,12 @@ IRQ1 can reuse the reset controller poll and execute the mapped-memory
 prefix through $E732. The $E8DF–$E8E2 epilogue restores registers and
 the interrupted PC with a resumable clock. The intervening IRQ services
 and other interrupt branches still need integration.
+
+## Power-on controller
+
+The power machine advances the reset projection, samples the live interrupt
+lines, executes the supported IRQ1 path and restores the interrupted CPU.
+Call `next_frame` when it reports a frame boundary. Other vectors and
+unimplemented service targets remain explicit boundaries with the live
+machine state preserved. JP and US tests exercise the reset/IRQ/RTI path
+using original media.

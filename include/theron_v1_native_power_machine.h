@@ -1,0 +1,34 @@
+#ifndef THERON_V1_NATIVE_POWER_MACHINE_H
+#define THERON_V1_NATIVE_POWER_MACHINE_H
+#include "theron_v1_native_reset_irq.h"
+
+/* Stable-address controller for the source-backed power-on path. The power
+ * owner and its devices remain borrowed. A boundary leaves the live CPU and
+ * bus available to the caller. */
+typedef struct {
+    TheronV1NativePowerOn *owner;
+    TheronV1NativeResetIrqEntry irq;
+    uint64_t restore_remaining;
+    unsigned phase;
+    bool bound, boundary;
+    uint16_t vector;
+} TheronV1NativePowerMachine;
+
+typedef enum {
+    THERON_POWER_MACHINE_FAILED=-3,
+    THERON_POWER_MACHINE_INVALID=-2,
+    THERON_POWER_MACHINE_BLOCKED=-1,
+    THERON_POWER_MACHINE_STEP=0,
+    THERON_POWER_MACHINE_FRAME,
+    THERON_POWER_MACHINE_BOUNDARY
+} TheronV1PowerMachineResult;
+
+bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *,
+    TheronV1NativePowerOn *);
+/* Advance one source instruction or drain pending clock time. At FRAME call
+ * next_frame before continuing. BOUNDARY preserves the live target and, for
+ * an unsupported interrupt, records its vector in machine->vector. */
+TheronV1PowerMachineResult theron_v1_native_power_machine_step(
+    TheronV1NativePowerMachine *,uint64_t boundary_budget);
+bool theron_v1_native_power_machine_next_frame(TheronV1NativePowerMachine *);
+#endif

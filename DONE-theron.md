@@ -1,3 +1,10 @@
+## 2026-12-17 — connect the power-on controller
+
+The power machine connects timed reset, live IRQ sampling, the supported
+IRQ1 handler and RTI restoration. Original JP/US media tests exercise
+the combined path on trv2. Other interrupt services and subsequent
+bootstrap calls remain open.
+
 ## 2026-12-17 — continue graphics calls and IRQ vectors
 
 The startup projection follows the regional graphics calls to their next

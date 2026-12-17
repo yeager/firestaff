@@ -1,4 +1,4 @@
-#include "theron_v1_native_power_on.h"
+#include "theron_v1_native_power_machine.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -82,6 +82,23 @@ int main(int argc,char **argv)
             r=theron_v1_native_reset_timed_drain(&owner->reset,200);
         }
         if (r==THERON_RESET_TIMED_IRQ) {
+            if (getenv("THERON_TEST_POWER_MACHINE")) {
+                display.status=0x20; display.irq_asserted=true;
+                TheronV1NativePowerMachine machine={0};
+                assert(theron_v1_native_power_machine_bind(&machine,owner));
+                for (unsigned j=0;;j++) {
+                    assert(j<12000);
+                    TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
+                    if (mr==THERON_POWER_MACHINE_BOUNDARY) break;
+                    if (mr==THERON_POWER_MACHINE_FRAME)
+                        assert(theron_v1_native_power_machine_next_frame(&machine));
+                    else assert(mr==THERON_POWER_MACHINE_STEP);
+                }
+                assert(owner->cpu.pc==0xcbc3 && !owner->reset.reset.irq_window);
+                assert(owner->line.master.elapsed_master==drive.now);
+                free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+                free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+            }
             uint16_t vector;
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x0c00,0x35));
             assert(timer.load==0x35);
