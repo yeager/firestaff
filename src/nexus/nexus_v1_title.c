@@ -1,4 +1,5 @@
 #include "nexus_v1_title.h"
+#include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_res_corpus_receipt.h"
 #include "nexus_v1_title_sequence.h"
 #include "nexus_v1_ui_surfaces.h"
@@ -292,6 +293,14 @@ static void nexus_title_load_japanese_menu_layout(
     }
     memcpy(title->retail_menu_layout, layout, sizeof(layout));
     title->retail_menu_layout_valid = 1;
+    title->retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+    if (title->retail_menu_nbg0_bitmap &&
+        !nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
+            title->retail_menu_source_size, title->retail_menu_nbg0_bitmap,
+            NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) {
+        free(title->retail_menu_nbg0_bitmap);
+        title->retail_menu_nbg0_bitmap = NULL;
+    }
     free(dm);
 }
 
@@ -413,6 +422,7 @@ void nexus_title_free(Nexus_TitleScreen *title) {
         free(title->decoded_map_pixels[map]);
         title->decoded_map_pixels[map] = NULL;
     }
+    free(title->retail_menu_nbg0_bitmap);
     free(title->retail_menu_source_bytes);
     title->retail_menu_source_bytes = NULL;
     title->retail_menu_source_size = 0;

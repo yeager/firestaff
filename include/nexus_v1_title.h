@@ -82,6 +82,8 @@ typedef struct {
     Nexus_V1_TitleMenuLayoutSprite
         retail_menu_layout[3][NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
     int retail_menu_layout_valid;
+    /* Authenticated Japanese NBG0 endpoint, in Saturn byte order. */
+    uint8_t *retail_menu_nbg0_bitmap;
 } Nexus_TitleScreen;
 
 enum {

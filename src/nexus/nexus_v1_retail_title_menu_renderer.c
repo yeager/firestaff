@@ -1,4 +1,5 @@
 #include "nexus_v1_retail_title_menu_renderer.h"
+#include "nexus_v1_title_nbg0_source.h"
 
 #include <string.h>
 
@@ -34,7 +35,8 @@ static void load_capture_palette(const uint8_t *source,
 static int draw_sprite(const uint8_t *source,
                        size_t source_size,
                        const Nexus_V1_RetailTitleMenuSprite *sprite,
-                       Nexus_Framebuffer *framebuffer);
+                       Nexus_Framebuffer *framebuffer,
+                       const uint8_t *colour_map);
 
 typedef struct {
     uint32_t source_offset;
@@ -196,7 +198,7 @@ static int render_retail_configuration_page(
         }
         load_capture_palette(source, sprites[index].palette_offset,
                              sprites[index].colour_base, framebuffer->palette);
-        if (!draw_sprite(source, source_size, &sprites[index], framebuffer)) {
+        if (!draw_sprite(source, source_size, &sprites[index], framebuffer, NULL)) {
             return 0;
         }
     }
@@ -270,7 +272,8 @@ static void load_capture_palette(const uint8_t *source,
 static int draw_sprite(const uint8_t *source,
                        size_t source_size,
                        const Nexus_V1_RetailTitleMenuSprite *sprite,
-                       Nexus_Framebuffer *framebuffer)
+                       Nexus_Framebuffer *framebuffer,
+                       const uint8_t *colour_map)
 {
     size_t byte_count;
     const uint8_t *pixels;
@@ -310,10 +313,95 @@ static int draw_sprite(const uint8_t *source,
             if (texel != 0) {
                 framebuffer->color_buffer[(size_t)screen_y * NEXUS_FB_W +
                                           (size_t)screen_x] =
-                    (uint8_t)(colour_base + texel);
+                    colour_map ? colour_map[texel] : (uint8_t)(colour_base + texel);
             }
         }
     }
+    return 1;
+}
+
+
+/* The host framebuffer is indexed. Preserve the observed NBG0 colours and
+ * the active menu's sprite colours in a single palette when they fit.
+ * This reconstructs the NBG0 endpoint over black. Other VDP1 scene draws
+ * and intermediate VDP2 writes remain independently owned.
+ */
+static int intern_title_colour(uint32_t colour, uint32_t palette[256],
+                               size_t *count, uint8_t *index)
+{
+    size_t i;
+    for (i = 0; i < *count; ++i) {
+        if (palette[i] == colour) {
+            *index = (uint8_t)i;
+            return 1;
+        }
+    }
+    if (*count == 256U) return 0;
+    palette[*count] = colour;
+    *index = (uint8_t)(*count);
+    ++*count;
+    return 1;
+}
+
+static uint32_t title_colour(uint16_t word)
+{
+    return UINT32_C(0xff000000) |
+        ((uint32_t)blend_channel_over_black(word, 0) << 16U) |
+        ((uint32_t)blend_channel_over_black(word, 5) << 8U) |
+        blend_channel_over_black(word, 10);
+}
+
+static int render_japanese_nbg0_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuSprite *sprites, size_t count,
+    Nexus_Framebuffer *framebuffer)
+{
+    uint8_t cram[NEXUS_V1_TITLE_NBG0_PALETTE_BYTES];
+    uint8_t background_map[256] = {0}, seen[256] = {0};
+    uint8_t sprite_map[NEXUS_V1_TITLE_MENU_SPRITE_COUNT][16] = {{0}};
+    uint32_t palette[256] = {0};
+    size_t used = 0, x, y, i;
+    unsigned colour;
+    uint8_t black;
+    if (!title->retail_menu_nbg0_bitmap ||
+        count > NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+        !nexus_v1_title_nbg0_build_palette(title->retail_menu_source_bytes,
+            title->retail_menu_source_size, cram, sizeof(cram)) ||
+        !intern_title_colour(UINT32_C(0xff000000), palette, &used, &black))
+        return 0;
+    background_map[0] = black;
+    seen[0] = 1;
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            uint8_t texel = title->retail_menu_nbg0_bitmap[y * 512U + x];
+            if (!seen[texel]) {
+                if (!intern_title_colour(title_colour(read_be16(cram + texel * 2U)),
+                        palette, &used, &background_map[texel])) return 0;
+                seen[texel] = 1;
+            }
+        }
+    }
+    for (i = 0; i < count; ++i) {
+        const Nexus_V1_RetailTitleMenuSprite *sprite = &sprites[i];
+        if ((size_t)sprite->source_offset +
+                (size_t)sprite->width * sprite->height / 2U >
+                title->retail_menu_source_size ||
+            (size_t)sprite->palette_offset + 32U > title->retail_menu_source_size)
+            return 0;
+        for (colour = 1; colour < 16; ++colour) {
+            uint16_t word = read_be16(title->retail_menu_source_bytes +
+                sprite->palette_offset + colour * 2U);
+            if (!intern_title_colour(title_colour(word), palette, &used,
+                                     &sprite_map[i][colour])) return 0;
+        }
+    }
+    memcpy(framebuffer->palette, palette, sizeof(palette));
+    for (y = 0; y < NEXUS_FB_H; ++y)
+        for (x = 0; x < NEXUS_FB_W; ++x)
+            framebuffer->color_buffer[y * NEXUS_FB_W + x] =
+                background_map[title->retail_menu_nbg0_bitmap[y * 512U + x]];
+    for (i = 0; i < count; ++i)
+        if (!draw_sprite(title->retail_menu_source_bytes, title->retail_menu_source_size,
+                         &sprites[i], framebuffer, sprite_map[i])) return 0;
     return 1;
 }
 
@@ -423,13 +511,17 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         }
         sprites = resolved;
     }
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+        title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap &&
+        sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT)
+        return render_japanese_nbg0_menu(title, sprites, sprite_count, framebuffer);
     for (index = 0; index < sprite_count; ++index) {
         if (source_size < (size_t)sprites[index].palette_offset + 32U) {
             return 0;
         }
         load_capture_palette(source, sprites[index].palette_offset,
                              sprites[index].colour_base, framebuffer->palette);
-        if (!draw_sprite(source, source_size, &sprites[index], framebuffer)) {
+        if (!draw_sprite(source, source_size, &sprites[index], framebuffer, NULL)) {
             return 0;
         }
     }

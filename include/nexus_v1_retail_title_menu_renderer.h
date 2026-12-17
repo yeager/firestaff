@@ -12,9 +12,10 @@ extern "C" {
 /* Draw only the Japanese and English title-menu layouts and the regional
  * Configuration foreground authenticated against retail TITLE.BIN, captured
  * CRAM, placement and screenshot pixels. The Configuration text spans are
- * byte-identical in both admitted regional files. This deliberately does not
- * draw the unbound NBG0/background. Returns 1 only when a retained layout was
- * consumed. */
+ * byte-identical in both admitted regional files. The authenticated Japanese
+ * layout can also draw the retained NBG0 endpoint over black. Other VDP1
+ * scene draws and intermediate VDP2 state remain unbound. Returns 1 only when
+ * a retained layout was consumed. */
 int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                      const Nexus_V1_RetailTitleMenuState *state,
                                      Nexus_Framebuffer *framebuffer,

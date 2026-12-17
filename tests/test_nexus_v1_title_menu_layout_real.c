@@ -1,4 +1,5 @@
 #include "nexus_v1_title_menu_layout.h"
+#include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_vdp1_bank.h"
 #include "firestaff_x68k_media_receipt.h"
@@ -279,6 +280,69 @@ static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
     return 1;
 }
 
+static uint32_t expected_nbg_colour(const uint8_t *word)
+{
+    unsigned v = ((unsigned)word[0] << 8) | word[1];
+    unsigned r = (((v & 31U) << 3U) * 31U) >> 5U;
+    unsigned g = ((((v >> 5U) & 31U) << 3U) * 31U) >> 5U;
+    unsigned b = ((((v >> 10U) & 31U) << 3U) * 31U) >> 5U;
+    return UINT32_C(0xff000000) | (r << 16U) | (g << 8U) | b;
+}
+
+/* Compare every host pixel against the independently rendered sprite mask
+ * and the authenticated NBG0 bitmap and CRAM source. */
+static int check_indexed_nbg0_menu(const uint8_t *dm, size_t dm_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+    static uint8_t source[112216], bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+    static Nexus_Framebuffer foreground, composed;
+    Nexus_TitleScreen title;
+    Nexus_V1_RetailTitleMenuState state;
+    unsigned row, frame, x, y;
+    if (!path) return 1;
+    if (!read_pinned(path, source, sizeof(source),
+            "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3") ||
+        !nexus_v1_title_nbg0_build_bitmap(source, sizeof(source), bitmap, sizeof(bitmap)))
+        return 0;
+    memset(&title, 0, sizeof(title));
+    title.retail_menu_source_bytes = source;
+    title.retail_menu_source_size = sizeof(source);
+    title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+    for (row = 0; row < 3; ++row)
+        if (!nexus_v1_title_menu_layout(dm, dm_size, row, 0,
+                                         title.retail_menu_layout[row], 5)) return 0;
+    title.retail_menu_layout_valid = 1;
+    nexus_v1_retail_title_menu_init(&state);
+    state.menu_active = 1;
+    for (row = 0; row < 3; ++row) {
+        state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
+        for (frame = 0; frame < 15; ++frame) {
+            state.marker_clock.frame = (uint16_t)frame;
+            memset(&foreground, 0, sizeof(foreground));
+            memset(&composed, 0, sizeof(composed));
+            title.retail_menu_nbg0_bitmap = NULL;
+            if (!nexus_v1_retail_title_menu_render(&title, &state, &foreground, 0))
+                return 0;
+            title.retail_menu_nbg0_bitmap = bitmap;
+            if (!nexus_v1_retail_title_menu_render(&title, &state, &composed, 0))
+                return 0;
+            for (y = 0; y < NEXUS_FB_H; ++y) {
+                for (x = 0; x < NEXUS_FB_W; ++x) {
+                    size_t p = (size_t)y * NEXUS_FB_W + x;
+                    uint8_t fg = foreground.color_buffer[p];
+                    uint8_t bg = bitmap[(size_t)y * 512U + x];
+                    uint32_t expected = fg ? foreground.palette[fg] :
+                        (bg ? expected_nbg_colour(source + 0x2326U + bg * 2U) :
+                              UINT32_C(0xff000000));
+                    if (composed.palette[composed.color_buffer[p]] != expected)
+                        return 0;
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
@@ -329,7 +393,8 @@ int main(void)
     }
     if (!check_marker_renderer(dm, sizeof(dm)) ||
         !check_command_prefixes(dm, sizeof(dm)) || !check_palette_uploads() ||
-        !check_assembled_menu(dm, sizeof(dm))) return 1;
+        !check_assembled_menu(dm, sizeof(dm)) ||
+        !check_indexed_nbg0_menu(dm, sizeof(dm))) return 1;
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))

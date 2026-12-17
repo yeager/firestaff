@@ -87,3 +87,17 @@ uploads. It requires the caller's live free-list head and colour-bank
 allocation. Tests exercise the retained VRAM free node and reconstruct each
 of the 21 sprite payloads. The host startup route still needs to bind the
 allocator lifetime and command submission to the same scene.
+
+
+## Indexed menu background
+
+For the authenticated Japanese layout, the host title loader retains the
+reconstructed NBG0 bitmap from the frame-8037 endpoint. The menu renderer
+combines its visible colors with the active menu sprite palettes in the
+256-entry host palette. It draws NBG0 over black, then the menu sprites.
+The renderer rejects a palette overflow before changing the framebuffer.
+
+This path does not yet include the other VDP1 scene draws or intermediate
+VDP2 writes. The real-data test compares every indexed output pixel for all
+three selections and fifteen marker frames against the NBG0 source and the
+separately rendered menu foreground.
