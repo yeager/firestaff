@@ -16529,6 +16529,8 @@ typedef struct {
     uint16_t floor_w4;
     uint16_t current_item;
     uint16_t records_scanned;
+    uint8_t shop_x;
+    uint8_t shop_y;
     uint8_t soldout_icon_required;
     uint32_t identity_hash;
 } DM2_V1_ShopGlassActuatorPair;
@@ -16955,50 +16957,44 @@ static int dm2_runtime_shop_glass_transition(
     return 1;
 }
 
-/* SkWinCore.cpp::_32cb_0f82_SHOP_GLASS starts from the wall actuator tile,
- * finds the first floor shop actuator (0x30), and reads the wall shop-panel
- * actuator (0x3f). Preserve chain order and the original words before item
- * selection or any actuator mutation. */
-static int dm2_runtime_shop_glass_actuator_pair_at(
+/* GET_TILE_RECORD_LINK(ref->Xcoord(), ref->Ycoord()) follows the wall
+ * actuator's embedded tile coordinates, which are not necessarily the map
+ * tile whose rendered wall owns the panel. */
+static int dm2_runtime_shop_find_actuator_at(
     DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
-    int level, int x, int y, DM2_V1_ShopGlassActuatorPair *out)
+    int level, int x, int y, uint8_t wanted_type,
+    uint16_t *out_handle, uint16_t *out_w2, uint16_t *out_w4,
+    uint16_t *out_w6, uint16_t *io_records_scanned)
 {
-    DM2_V1_ShopGlassActuatorPair candidate;
     int link;
-    int wall_found = 0;
-    int floor_found = 0;
     int use_pools;
-
-    if (!out) return -1;
-    memset(out, 0, sizeof(*out));
-    if (!rt || !dungeon || !dungeon->raw_data ||
-        !dungeon->record_graph_complete || dungeon->g1_w0_chains_disabled ||
-        level < 0 || level >= dungeon->level_count || x < 0 || y < 0 ||
-        x >= dungeon->level_widths[level] || y >= dungeon->level_heights[level])
-        return -1;
+    if (out_handle) *out_handle = 0xffffu;
+    if (out_w2) *out_w2 = 0u;
+    if (out_w4) *out_w4 = 0u;
+    if (out_w6) *out_w6 = 0u;
+    if (!rt || !dungeon || level < 0 || level >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[level] ||
+        y >= dungeon->level_heights[level]) return -1;
     use_pools = rt->record_pools_valid && rt->record_pools.valid &&
         rt->record_pools.record_graph_complete &&
         rt->record_pools.source_words_big_endian ==
             dungeon->source_words_big_endian &&
         rt->record_pools.words_big_endian == dungeon->words_big_endian;
-    if (dungeon->source_words_big_endian && !use_pools)
-        return -1;
-
-    memset(&candidate, 0, sizeof(candidate));
+    if (dungeon->source_words_big_endian && !use_pools) return -1;
     link = dm2_v1_dungeon_get_first_thing(dungeon, level, x, y);
     if (link < 0) return -1;
     if (link == (int)DM2_THING_END_MARKER ||
         link == (int)DM2_THING_NULL_MARKER) return 0;
-
     for (unsigned steps = 0u; steps < 256u; ++steps) {
-        int type = (link >> 10) & 0x0f;
+        int type = dm2_v1_record_handle_pool((int16_t)(uint16_t)link);
         int record_type = -1;
         int record_size = 0;
         const uint8_t *record;
         uint16_t next;
-
+        uint16_t w2, w4, w6;
         if (link == (int)DM2_THING_END_MARKER) break;
-        if (link == (int)DM2_THING_NULL_MARKER || type > 3) break;
+        if (link == (int)DM2_THING_NULL_MARKER || type > DM2_DB_ACTUATOR)
+            break;
         if (use_pools) {
             record = dm2_v1_record_pool_address(
                 &rt->record_pools, (int16_t)(uint16_t)link);
@@ -17018,40 +17014,68 @@ static int dm2_runtime_shop_glass_actuator_pair_at(
         } else {
             next = dm2_v1_dungeon_read_record_u16(dungeon, record);
         }
-        ++candidate.records_scanned;
-        if (type == 3) {
-            uint16_t w2;
-            uint16_t w4;
+        if (io_records_scanned && *io_records_scanned < UINT16_MAX)
+            ++*io_records_scanned;
+        if (type == DM2_DB_ACTUATOR) {
             if (record_size < 8) return -1;
             if (use_pools) {
-                w2 = dm2_runtime_missile_rd16(&rt->record_pools,
-                                               record + 2);
-                w4 = dm2_runtime_missile_rd16(&rt->record_pools,
-                                               record + 4);
+                w2 = dm2_runtime_missile_rd16(&rt->record_pools, record + 2);
+                w4 = dm2_runtime_missile_rd16(&rt->record_pools, record + 4);
+                w6 = dm2_runtime_missile_rd16(&rt->record_pools, record + 6);
             } else {
                 w2 = dm2_v1_dungeon_read_record_u16(dungeon, record + 2);
                 w4 = dm2_v1_dungeon_read_record_u16(dungeon, record + 4);
+                w6 = dm2_v1_dungeon_read_record_u16(dungeon, record + 6);
             }
-            if (!wall_found && (w2 & 0x007fu) == 0x3fu) {
-                wall_found = 1;
-                candidate.wall_object = (uint16_t)link;
-                candidate.wall_w2 = w2;
-                candidate.wall_w4 = w4;
-            }
-            if (!floor_found && (w2 & 0x007fu) == 0x30u) {
-                floor_found = 1;
-                candidate.floor_object = (uint16_t)link;
-                candidate.floor_w2 = w2;
-                candidate.floor_w4 = w4;
-                candidate.current_item = (uint16_t)((w2 >> 7) & 0x01ffu);
+            if ((w2 & 0x007fu) == wanted_type) {
+                if (out_handle) *out_handle = (uint16_t)link;
+                if (out_w2) *out_w2 = w2;
+                if (out_w4) *out_w4 = w4;
+                if (out_w6) *out_w6 = w6;
+                return 1;
             }
         }
         link = (int)next;
     }
     if (link != (int)DM2_THING_END_MARKER &&
-        link != (int)DM2_THING_NULL_MARKER && ((link >> 10) & 0x0f) <= 3)
+        link != (int)DM2_THING_NULL_MARKER &&
+        dm2_v1_record_handle_pool((int16_t)(uint16_t)link) <=
+            DM2_DB_ACTUATOR) return -1;
+    return 0;
+}
+
+static int dm2_runtime_shop_glass_actuator_pair_at(
+    DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
+    int level, int x, int y, DM2_V1_ShopGlassActuatorPair *out)
+{
+    DM2_V1_ShopGlassActuatorPair candidate;
+    uint16_t wall_w6 = 0u;
+    int result;
+
+    if (!out) return -1;
+    memset(out, 0, sizeof(*out));
+    if (!rt || !dungeon || !dungeon->raw_data ||
+        !dungeon->record_graph_complete || dungeon->g1_w0_chains_disabled ||
+        level < 0 || level >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[level] || y >= dungeon->level_heights[level])
         return -1;
-    if (!wall_found || !floor_found) return 0;
+    memset(&candidate, 0, sizeof(candidate));
+    result = dm2_runtime_shop_find_actuator_at(
+        rt, dungeon, level, x, y, DM2_ACTUATOR_TYPE_SHOP_PANEL,
+        &candidate.wall_object, &candidate.wall_w2, &candidate.wall_w4,
+        &wall_w6, &candidate.records_scanned);
+    if (result != 1) return result;
+    candidate.shop_x = (uint8_t)((wall_w6 >> 6) & 0x1fu);
+    candidate.shop_y = (uint8_t)((wall_w6 >> 11) & 0x1fu);
+    if (candidate.shop_x >= dungeon->level_widths[level] ||
+        candidate.shop_y >= dungeon->level_heights[level]) return 0;
+    result = dm2_runtime_shop_find_actuator_at(
+        rt, dungeon, level, candidate.shop_x, candidate.shop_y,
+        DM2_ACTUATOR_FLOOR_TYPE_SHOP,
+        &candidate.floor_object, &candidate.floor_w2, &candidate.floor_w4,
+        NULL, &candidate.records_scanned);
+    if (result != 1) return result;
+    candidate.current_item = (uint16_t)((candidate.floor_w2 >> 7) & 0x01ffu);
 
     candidate.identity_hash = 2166136261u;
 #define DM2_SHOP_PAIR_MIX(value) do { \
@@ -17061,6 +17085,8 @@ static int dm2_runtime_shop_glass_actuator_pair_at(
     DM2_SHOP_PAIR_MIX((uint16_t)level);
     DM2_SHOP_PAIR_MIX((uint16_t)x);
     DM2_SHOP_PAIR_MIX((uint16_t)y);
+    DM2_SHOP_PAIR_MIX(candidate.shop_x);
+    DM2_SHOP_PAIR_MIX(candidate.shop_y);
     DM2_SHOP_PAIR_MIX(candidate.wall_object);
     DM2_SHOP_PAIR_MIX(candidate.wall_w2);
     DM2_SHOP_PAIR_MIX(candidate.wall_w4);
@@ -17679,7 +17705,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
             } else {
                 if (!dm2_runtime_shop_glass_transition(
                         rt, dungeon, loader, viewport->dungeon_level,
-                        surface->source_map_x, surface->source_map_y,
+                        pair.shop_x, pair.shop_y,
                         surface->wall_ornate_gfx_index, &pair)) {
                     viewport->wall_ornament_plan_status_code = 13u;
                     viewport->wall_ornament_plan_status_square =

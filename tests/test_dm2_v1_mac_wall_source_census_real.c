@@ -543,6 +543,70 @@ static int exercise_authentic_mac_shop_panel_click(
     return 0;
 }
 
+static int authentic_mac_shop_floor_links_follow_wall_coordinates(
+    const DM2_V1_DungeonData *dungeon)
+{
+    unsigned panels = 0u;
+    unsigned linked = 0u;
+    unsigned remote = 0u;
+    if (!dungeon || !dungeon->record_graph_complete) return 0;
+    for (int map = 0; map < dungeon->level_count; ++map)
+        for (int y = 0; y < dungeon->level_heights[map]; ++y)
+            for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                int walk = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                int budget = 256;
+                while (walk != DM2_V1_RECORD_HANDLE_END &&
+                       walk != DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+                    int type = -1;
+                    const uint8_t *record = dm2_v1_dungeon_get_thing_record(
+                        dungeon, (uint16_t)walk, &type, NULL, NULL);
+                    if (type == 3 && record &&
+                        (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
+                            0x7fu) == DM2_ACTUATOR_SHOP_PANEL) {
+                        uint16_t w6 = dm2_v1_dungeon_read_record_u16(
+                            dungeon, record + 6);
+                        int shop_x = (w6 >> 6) & 0x1f;
+                        int shop_y = (w6 >> 11) & 0x1f;
+                        int shop = dm2_v1_dungeon_get_first_thing(
+                            dungeon, map, shop_x, shop_y);
+                        int found_floor = 0;
+                        ++panels;
+                        if (shop_x != x || shop_y != y) ++remote;
+                        for (int steps = 0; shop >= 0 && steps < 256; ++steps) {
+                            int shop_type = -1;
+                            const uint8_t *shop_record =
+                                dm2_v1_dungeon_get_thing_record(
+                                    dungeon, (uint16_t)shop, &shop_type,
+                                    NULL, NULL);
+                            if (shop_type == 3 && shop_record &&
+                                (dm2_v1_dungeon_read_record_u16(
+                                    dungeon, shop_record + 2) & 0x7fu) ==
+                                    DM2_FLOOR_SHOP) {
+                                found_floor = 1;
+                                break;
+                            }
+                            shop = dm2_v1_dungeon_get_next_thing(
+                                dungeon, (uint16_t)shop);
+                            if (shop == DM2_V1_RECORD_HANDLE_END ||
+                                shop == DM2_V1_RECORD_HANDLE_NULL) break;
+                        }
+                        if (found_floor) ++linked;
+                    }
+                    walk = dm2_v1_dungeon_get_next_thing(
+                        dungeon, (uint16_t)walk);
+                }
+            }
+    if (panels != 8u || linked != panels || remote == 0u) {
+        fprintf(stderr,
+                "Mac shop actuator coordinates mismatch: panels=%u linked=%u remote=%u\n",
+                panels, linked, remote);
+        return 0;
+    }
+    printf("authenticated Mac shop panel coordinates resolve %u remote floor actuators\n",
+           remote);
+    return 1;
+}
+
 static int authentic_mac_false_switch_word_is_source_type(
     const DM2_V1_DungeonData *dungeon)
 {
@@ -782,7 +846,9 @@ static int run_one(const char *zip, const char *source_id)
         return 1;
     }
     if (getenv("FIRESTAFF_DM2_TEST_SHOP_PANEL_ONLY")) {
-        int accepted = exercise_authentic_mac_shop_panel_click(&state, dungeon);
+        int accepted =
+            authentic_mac_shop_floor_links_follow_wall_coordinates(dungeon) &&
+            exercise_authentic_mac_shop_panel_click(&state, dungeon);
         if (accepted)
             puts("authenticated Mac retail shop panel click accepted");
         else
