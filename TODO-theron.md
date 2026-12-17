@@ -1,3 +1,9 @@
+## 2026-12-17 — bind adjacent visibility calls
+
+Establish the live $6C:$CC2B call ownership and return state for the
+adjacent visibility path. Connect the resulting masks to the scene
+walk and its drawing trampoline. See [adjacent path](docs/source-lock/theron-disassembly/theron-scene-visibility-adjacent.md).
+
 ## 2026-12-17 — connect live gate execution
 
 Bind the source-owned $5527 scan and drawing entries to the gate owner,

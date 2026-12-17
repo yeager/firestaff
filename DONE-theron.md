@@ -1,3 +1,11 @@
+## 2026-12-17 — join visibility traversal and adjacent masks
+
+The visibility walk joins descriptor resolution and record continuation
+until the finish or trampoline boundary. The adjacent path projects
+the source call arguments and post-call direction masks. The external
+call remains caller-owned. See [visibility walk](docs/theron-scene-visibility-walk.md)
+and [adjacent path](docs/source-lock/theron-disassembly/theron-scene-visibility-adjacent.md).
+
 ## 2026-12-17 — resolve scene gates and regional lookup candidates
 
 The gate owner projects the inline dispatch and its return, with an

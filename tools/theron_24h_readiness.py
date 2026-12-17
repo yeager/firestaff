@@ -130,6 +130,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_gate_owner_trace",
     "theron_v1_scene_visibility_descriptor",
     "theron_v1_scene_visibility_walk",
+    "theron_v1_scene_visibility_adjacent",
     "theron_v1_scene_direction_zero_queue",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
