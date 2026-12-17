@@ -14044,3 +14044,7 @@ abort. Paired boot tests attach and abort scanout on the stage-two clock.
 
 Loaded startup now executes $804A RTS and the resumed $8009 JSR through
 $800C. Paired boot tests verify the live stack frame.
+
+The paired boot bridge tests now advance an entire live scanout frame and
+finish it while boot VRAM remains unavailable. Frame advancement is rejected
+until scanout finishes.

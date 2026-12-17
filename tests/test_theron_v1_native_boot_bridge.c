@@ -101,6 +101,10 @@ int main(int argc,char **argv)
     }
     assert(theron_v1_native_boot_bridge_step(bridge,1)==THERON_BOOT_BRIDGE_ERROR);
     unsigned frames=0,steps=0;
+    Theron_V1_Viewport scan_viewport={0};
+    uint16_t background_y=0;
+    uint32_t *pixels=NULL;
+    bool scan_active=false;
     bool mouse_checked=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
@@ -121,26 +125,31 @@ int main(int argc,char **argv)
                 assert(theron_v1_scene_cold_bus_write(bus,0x1000,select));
                 mouse_checked=true;
             }
+            if (scan_active) {
+                assert(!theron_v1_native_boot_bridge_next_frame(bridge));
+                assert(theron_v1_native_boot_bridge_scanout_finish(bridge));
+                scan_active=false;
+                free(pixels); pixels=NULL;
+                free(scan_viewport.fb.data); scan_viewport.fb.data=NULL;
+            }
             assert(theron_v1_native_boot_bridge_next_frame(bridge));
             if (frames==1) {
-                /* The bridge must attach scanout to the same live clock and
-                 * devices used by the timed game after the first wrap. */
-                Theron_V1_Viewport viewport={0};
-                viewport.initialized=1;
-                viewport.fb.data=malloc(1); assert(viewport.fb.data);
-                viewport.fb.w=viewport.fb.h=viewport.fb.stride=1;
-                uint16_t background_y=0;
-                uint32_t *pixels=calloc(1024u*512u,sizeof *pixels); assert(pixels);
-                TheronV1HostScanout scanout={.viewport=&viewport,.vce=&vce,
+                /* Boot VRAM is initially unavailable. Scanout must still
+                 * follow the live clock and finish without publishing it. */
+                scan_viewport.initialized=1;
+                scan_viewport.fb.data=malloc(1); assert(scan_viewport.fb.data);
+                scan_viewport.fb.w=scan_viewport.fb.h=scan_viewport.fb.stride=1;
+                pixels=calloc(1024u*512u,sizeof *pixels); assert(pixels);
+                TheronV1HostScanout scanout={.viewport=&scan_viewport,.vce=&vce,
                     .vce_control=&control,.background_y=&background_y,.staging_rgba=pixels,
                     .stride=1024,.capacity=1024u*512u,
                     .width=((vdc->ports.registers[0x0b]&0x7fu)+1u)*8u,
                     .height=(vdc->ports.registers[0x0d]&0x1ffu)+1u};
                 assert(theron_v1_native_boot_bridge_scanout_begin(bridge,&scanout));
                 assert(!theron_v1_native_boot_bridge_scanout_finish(bridge));
-                assert(theron_v1_native_boot_bridge_scanout_abort(bridge));
-                free(pixels); free(viewport.fb.data);
+                scan_active=true;
             }
+
         } else if (r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
             fprintf(stderr,"bridge error=%d pc=%04x steps=%u\n",r,stage->runtime.host.cpu.pc,steps);
             abort();
