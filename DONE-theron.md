@@ -13474,3 +13474,11 @@ native scene or timing parity.
 - Added the $C529 row callback with 55 cold JP port/state comparisons.
 - Added the source $DC09 refresh eligibility check. It does not execute
   the later visibility and scene dispatch gates.
+
+## 2026-12-17 — native scanout and wait boundaries
+
+- Added an M11 cold scanout bridge with active-view and viewport checks.
+  JP and US host scan tests exercise publication and rejection paths.
+- Added bounded CMP and BEQ source wait steps with hardware-owned cycle
+  and interrupt sampling. See [wait steps](docs/theron-wait-step.md).
+  Interrupt entry and live scene scheduling remain caller-owned.

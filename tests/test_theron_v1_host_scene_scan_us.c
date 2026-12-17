@@ -8,6 +8,9 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_draw_gate_source.h"
 #include "theron_v1_startup_runtime_entry.h"
+#ifdef THERON_TEST_M11_BRIDGE
+#include "theron_v1_m11_scene_scan.h"
+#endif
 #ifdef NDEBUG
 #error This test requires assertions
 #endif
@@ -218,8 +221,29 @@ static void run(const char *path,const char *md5)
     assert(present.drawn && receipt.viewport->fb.data==old_fb);
     memset(&scan,0,sizeof scan);
     live=(ColdAudit){.clock=&scan,.world=receipt.world,.background_y=&background_y};
+#ifdef THERON_TEST_M11_BRIDGE
+    M11_GameViewState *view=calloc(1,sizeof *view); assert(view);
+    view->active=1;
+    view->sourceKind=M11_GAME_SOURCE_THERON_TRACK02;
+    view->theronState.startup_phase=THERON_STARTUP_PHASE_IN_DUNGEON;
+    view->theronState.level_loaded=1;
+    view->theronWorld=receipt.world; view->theronViewport=receipt.viewport;
+    view->theronBootProfile=receipt.profile; view->theronAssets=receipt.assets;
+    view->pauseReasons=1;
+    assert(!M11_GameView_TheronPublishColdScanout(view,&scene,&scanout,&scan,
+        &vdc,cold_audit,&live,&publication));
+    assert(publication==THERON_HOST_SCENE_NO_PUBLICATION && !scan.device);
+    view->pauseReasons=0; view->theronViewport=NULL;
+    assert(!M11_GameView_TheronPublishColdScanout(view,&scene,&scanout,&scan,
+        &vdc,cold_audit,&live,&publication));
+    view->theronViewport=receipt.viewport;
+    assert(M11_GameView_TheronPublishColdScanout(view,&scene,&scanout,&scan,
+        &vdc,cold_audit,&live,&publication));
+    free(view);
+#else
     assert(theron_v1_host_cold_scanout_frame(&scene,&scanout,&scan,&vdc,
         cold_audit,&live,&publication));
+#endif
     assert(publication==THERON_HOST_SCENE_PUBLISHED && !present.drawn && live.active==200);
     free(staging);
     assert(receipt.viewport->native_vdc_frame_ready);

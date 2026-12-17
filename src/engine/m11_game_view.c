@@ -67,6 +67,7 @@ enum {
 #include "theron_v1_track02.h"
 #include "theron_v1_host_held_direction.h"
 #include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_m11_scene_scan.h"
 #include "theron_v1_timing_debug.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
@@ -50129,6 +50130,54 @@ TheronV1HostIrqQueueRoute M11_GameView_TheronPollHostQueue(
         return THERON_HOST_QUEUE_INVALID;
     return theron_v1_host_irq_poll_queue(source,irq,state->theronHostMotionPad,
         pending,queue,value_2911,binary_mode,entry);
+}
+
+typedef struct {
+    const M11_GameViewState *view;
+    const TheronV1HostSceneScan *scene;
+    const TheronV1HostScanout *scanout;
+    TheronV1HostScanCallback callback;
+    void *context;
+} M11TheronColdScan;
+
+static bool m11_theron_cold_scan_current(const M11TheronColdScan *c)
+{
+    const M11_GameViewState *v=c->view;
+    if (!m11_theron_host_motion_available(v) || !c->scene || !c->scanout ||
+        c->scanout->viewport!=v->theronViewport) return false;
+    if (c->scene->region==THERON_HOST_SCENE_JP) {
+        const TheronV1BootScenePresentationJP *p=c->scene->presentation.jp;
+        return p && p->world==v->theronWorld && p->viewport==v->theronViewport &&
+            p->profile==v->theronBootProfile && p->assets==v->theronAssets;
+    }
+    if (c->scene->region==THERON_HOST_SCENE_US) {
+        const TheronV1BootScenePresentationUS *p=c->scene->presentation.us;
+        return p && p->world==v->theronWorld && p->viewport==v->theronViewport &&
+            p->profile==v->theronBootProfile && p->assets==v->theronAssets;
+    }
+    return false;
+}
+
+static bool m11_theron_cold_scan_event(void *opaque,TheronV1HostScanEvent event,
+    unsigned line,int flags)
+{
+    M11TheronColdScan *c=opaque;
+    return m11_theron_cold_scan_current(c) &&
+        c->callback(c->context,event,line,flags) && m11_theron_cold_scan_current(c);
+}
+
+bool M11_GameView_TheronPublishColdScanout(const M11_GameViewState *view,
+    const TheronV1HostSceneScan *scene,const TheronV1HostScanout *scanout,
+    TheronV1VdcDisplayClock *clock,Theron_V1_VdcDevice *device,
+    TheronV1HostScanCallback callback,void *context,
+    TheronV1HostScenePublication *publication)
+{
+    if (!publication) return false;
+    *publication=THERON_HOST_SCENE_NO_PUBLICATION;
+    M11TheronColdScan c={view,scene,scanout,callback,context};
+    if (!callback || !m11_theron_cold_scan_current(&c)) return false;
+    return theron_v1_host_cold_scanout_frame(scene,scanout,clock,device,
+        m11_theron_cold_scan_event,&c,publication);
 }
 
 /* The window mapper returns an index in the configured content target, while

@@ -37,3 +37,9 @@ throughout the callbacks. On successful publication it binds the viewport to
 the pose and consumes the pending draw. On failure it leaves the draw pending
 and the viewport unchanged by the helper. Device and clock progress still
 require caller recovery. Source draw and CPU scheduling remain caller-owned.
+
+The M11 cold scanout bridge binds the active game view, Theron profile,
+viewport and world pose to the host scanout adapter. It checks these
+bindings during callbacks and rejects publication while paused or when
+the viewport does not match. Source execution and clock scheduling remain
+owned by the caller.

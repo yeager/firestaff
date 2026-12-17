@@ -95,3 +95,50 @@ size_t theron_v1_scene_vblank_wait_advance(
     h->other_event_cycles-=used;
     return used;
 }
+
+static uint8_t wait_cmp_flags(uint8_t p,uint8_t a,uint8_t b)
+{
+    uint8_t difference=(uint8_t)(a-b);
+    return (uint8_t)((p&~0x83u)|(difference&0x80u)|
+                     (difference?0u:2u)|(a>=b?1u:0u));
+}
+
+TheronV1SceneWaitStep theron_v1_scene_vblank_wait_step(
+    const TheronV1SceneVblankWaitSource *source,TheronV1SceneVblankWait *wait,
+    const TheronV1SceneClock *clock,TheronV1VdcDisplayClock *video,
+    TheronV1SceneHostIrq *host,TheronV1SceneWaitCpu *cpu,
+    const TheronV1SceneWaitHardware *hw,uint16_t *vector)
+{
+    if (!source || !source->ready || !wait || wait->phase!=POLL ||
+        !clock || clock->irq.stage || !video || !video->device || !host ||
+        host->accepted || !cpu || (cpu->p&0x24u) || cpu->a!=wait->first ||
+        !hw || !hw->advance || !hw->last_cycle || !vector)
+        return THERON_WAIT_STEP_INVALID;
+    uint16_t cmp=source->jp?0x452bu:0x4531u;
+    bool compare=cpu->pc==cmp;
+    bool taken=(cpu->p&2u)!=0;
+    if (!compare && (cpu->pc!=(uint16_t)(cmp+3u) ||
+        (cpu->p&0x83u)!=(wait_cmp_flags(0,cpu->a,wait->last)&0x83u)))
+        return THERON_WAIT_STEP_INVALID;
+
+    /* CMP absolute: 5 cycles. BEQ: 4 taken, 2 not taken.
+     * LastCycle samples IRQ before the final cycle. */
+    unsigned cycles=compare?5u:(taken?4u:2u);
+    hw->advance(hw->context,cycles-1u);
+    TheronV1CpuIrqSample sample=hw->last_cycle(hw->context,cpu->p);
+    if (compare) {
+        wait->last=clock->timer_28b7;
+        cpu->p=wait_cmp_flags(cpu->p,cpu->a,wait->last);
+        cpu->pc=(uint16_t)(cmp+3u);
+    } else {
+        cpu->pc=taken?cmp:(uint16_t)(cmp+5u);
+    }
+    *vector=theron_v1_cpu_irq_vector(sample);
+    if (*vector) {
+        if (*vector==0xfff8u && theron_v1_scene_host_irq_accept(host,video,true)
+            ==THERON_HOST_IRQ_ACCEPTED)
+            return THERON_WAIT_STEP_VDC_IRQ;
+        return THERON_WAIT_STEP_OTHER_IRQ;
+    }
+    return !compare && !taken?THERON_WAIT_STEP_PLP:THERON_WAIT_STEP_CONTINUE;
+}

@@ -2,6 +2,7 @@
 #define THERON_V1_SCENE_VBLANK_WAIT_H
 #include "theron_v1_scene_clock_source.h"
 #include "theron_v1_vdc_display_clock.h"
+#include "theron_v1_scene_host_irq.h"
 #include <stddef.h>
 
 typedef struct { bool ready,jp; } TheronV1SceneVblankWaitSource;
@@ -69,4 +70,33 @@ size_t theron_v1_scene_vblank_wait_advance(
     const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
     const TheronV1VdcDisplayClock *video,TheronV1SceneWaitCpu *cpu,
     TheronV1SceneWaitHorizon *horizon);
+/* Hardware owner advances actual CPU cycles, including any intervening
+ * device events. last_cycle samples IRQ latches with the supplied pre-
+ * instruction P, advances the final cycle and returns the arbitration sample
+ * at the next instruction boundary. Neither callback may execute a CPU IRQ
+ * handler or alter the CPU/wait. The live clock supplies the timer read. */
+typedef struct {
+    void *context;
+    void (*advance)(void *context,unsigned cpu_cycles);
+    TheronV1CpuIrqSample (*last_cycle)(void *context,uint8_t p);
+} TheronV1SceneWaitHardware;
+
+typedef enum {
+    THERON_WAIT_STEP_INVALID=-1,
+    THERON_WAIT_STEP_CONTINUE,
+    THERON_WAIT_STEP_PLP,
+    THERON_WAIT_STEP_VDC_IRQ,
+    THERON_WAIT_STEP_OTHER_IRQ
+} TheronV1SceneWaitStep;
+
+/* Execute one source CMP absolute or BEQ. On IRQ, PC is the interrupted
+ * next instruction; the caller owns CPU interrupt entry and its stack.
+ * VDC_IRQ reserves the live VDC on host for later status dispatch. PLP
+ * stops before restoring P. Invalid preflight performs no hardware work.
+ * The callback owns timing, speed, bus stalls and all hardware events. */
+TheronV1SceneWaitStep theron_v1_scene_vblank_wait_step(
+    const TheronV1SceneVblankWaitSource *source,TheronV1SceneVblankWait *wait,
+    const TheronV1SceneClock *clock,TheronV1VdcDisplayClock *video,
+    TheronV1SceneHostIrq *host,TheronV1SceneWaitCpu *cpu,
+    const TheronV1SceneWaitHardware *hardware,uint16_t *vector);
 #endif

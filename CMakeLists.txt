@@ -70985,6 +70985,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
         add_executable(test_theron_v1_host_scene_scan_${region}
             tests/test_theron_v1_host_scene_scan_${region}.c)
         target_link_libraries(test_theron_v1_host_scene_scan_${region} PRIVATE firestaff_theron)
+        if(TARGET SDL3::SDL3)
+            target_compile_definitions(test_theron_v1_host_scene_scan_${region} PRIVATE THERON_TEST_M11_BRIDGE)
+            target_link_libraries(test_theron_v1_host_scene_scan_${region} PRIVATE
+                firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+        endif()
         if(MSVC)
             target_compile_options(test_theron_v1_host_scene_scan_${region} PRIVATE /UNDEBUG)
         else()
