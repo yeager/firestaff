@@ -53,7 +53,17 @@ int main(int argc, char **argv)
         assert(ports.colors[0x10u + i] == color(first + 2u*i));
         uint16_t expected = i == 8u ? 0x82u : color(second + 2u*i);
         assert(ports.colors[0x20u + i] == expected);
-        assert(ports.colors[0x30u + i] == expected);
+        uint16_t repeated = i == 9u ? 0x82u : color(first + 2u*i);
+        assert(ports.colors[0x30u + i] == repeated);
+    }
+    if (us) {
+        /* Frame 5135, $68:4375-owned colors $10..$3F. */
+        uint64_t hash = UINT64_C(14695981039346656037);
+        for (unsigned i = 0x10u; i < 0x40u; ++i) {
+            hash = (hash ^ (uint8_t)ports.colors[i]) * UINT64_C(1099511628211);
+            hash = (hash ^ (uint8_t)(ports.colors[i] >> 8u)) * UINT64_C(1099511628211);
+        }
+        assert(hash == UINT64_C(0x8b2be51770c29df1));
     }
     assert(ports.colors[0] == 0x1ffu && ports.colors[0x40] == 0x1ffu);
     assert(theron_v1_scene_base_palette_to_vce(&ports, first));

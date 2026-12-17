@@ -21,3 +21,11 @@ The private frame 3800 and 4300 regressions publish authentic device state
 through the runtime viewport and compare all 64,000 active pixels with the
 source capture and the independent indexed conversion. The tests also
 exercise the boot presentation path and rejection of an invalid frame.
+
+
+The US frame 5135 regression also checks 64,000 active pixels against
+a hash-verified reference surface. Set
+`FIRESTAFF_THERON_FRAME5135_PREFIX` to the private capture prefix and
+run `theron_v1_frame5135_surface` through CTest. The comparison supplies
+captured VDC/VCE state and verifies display conversion. Native scene
+production remains a separate requirement.

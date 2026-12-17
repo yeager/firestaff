@@ -1,5 +1,13 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron source projection and display checks
+
+Corrected the ground projection to use live source index $29 and
+comparison byte $BB. Corrected the repeated background palette upload
+and verified 48 US colors against the captured owner. The US frame
+5135 display regression matches all 64,000 active pixels from captured
+device state. Live scene ownership remains open.
+
 ## 2026-12-17 — Theron open-scan projection
 
 Added the bounded $5764 projection through the $570D call and return

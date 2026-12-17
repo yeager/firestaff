@@ -70,6 +70,16 @@ static const uint8_t divide_jp[]={
 };
 #define divide_us divide_jp
 
+/* $4F6E/$4F73 stores the index and reads the two dimension tables. */
+static const uint8_t dimensions_jp[]={
+    0xe4,0x29,0xf0,0x34,0xa9,0x0c,0x20,0xe7,0x44,0x86,0x29,
+    0xbd,0x1d,0x69,0x85,0x2d,0xbd,0x21,0x69,0x85,0x2e,
+};
+static const uint8_t dimensions_us[]={
+    0xe4,0x29,0xf0,0x34,0xa9,0x0c,0x20,0xed,0x44,0x86,0x29,
+    0xbd,0xf1,0x68,0x85,0x2d,0xbd,0xf5,0x68,0x85,0x2e,
+};
+
 typedef struct { unsigned pc; size_t length; const uint8_t *jp,*us; } Span;
 static const Span spans[]={
     {0x5678,sizeof entry_jp,entry_jp,entry_us},
@@ -96,6 +106,9 @@ bool theron_v1_scene_ground_projection_read(const uint8_t *track,size_t size,
         if (!scene_media_copy_user(track,size,md5,base+(pc&8191u),actual,s->length) ||
             memcmp(actual,jp?s->jp:s->us,s->length)) return false;
     }
+    if (!scene_media_copy_user(track,size,md5,base+(jp?0xf6eu:0xf73u),
+                               actual,sizeof dimensions_jp) ||
+        memcmp(actual,jp?dimensions_jp:dimensions_us,sizeof dimensions_jp)) return false;
     TheronV1SceneGroundProjectionSource r={.jp=jp,.tag=PROJECTION_TAG};
     memcpy(r.track02_md5,md5,33); *out=r;
     return true;
@@ -103,40 +116,41 @@ bool theron_v1_scene_ground_projection_read(const uint8_t *track,size_t size,
 
 bool theron_v1_scene_ground_project(const TheronV1SceneGroundProjectionSource *source,
     const TheronV1SceneTileSetup *setup,const Theron_V1_World *world,
-    uint8_t base,TheronV1SceneGroundBankView view,void *context,bool binary_mode,
+    const TheronV1SceneGroundLive *live,uint8_t base,TheronV1SceneGroundBankView view,
+    void *context,bool binary_mode,
     TheronV1SceneGroundProjection *out)
 {
-    if (!source || source->tag!=PROJECTION_TAG || !setup || !world || !view ||
+    if (!source || source->tag!=PROJECTION_TAG || !setup || !world || !live || !view ||
         !out || !binary_mode || setup->route!=THERON_TILE_SETUP_EXTERNAL_5678 ||
         setup->next_pc!=(source->jp ? 0x5678u : 0x567au) ||
         !theron_scene_world_source_matches(world,source->track02_md5) ||
         world->current_dungeon<1 || world->current_dungeon>THERON_DUNGEON_COUNT ||
-        world->current_level<0 || world->current_level>=THERON_MAX_LEVELS_PER_DUNGEON ||
-        world->party.leader_dir<0 || world->party.leader_dir>=4) return false;
+        world->current_level<0 || world->current_level>=THERON_MAX_LEVELS_PER_DUNGEON) return false;
     int dungeon=world->current_dungeon-1, level=world->current_level;
     const Theron_V1_Level *map=&world->levels[dungeon][level];
     if (!world->level_loaded[dungeon][level] || !map->source_header_verified ||
-        map->width<=0 || map->height<=0 || map->width>255 || map->height>255)
+        map->width<=0 || map->height<=0 || map->width>255 || map->height>255 ||
+        map->width!=live->width_2d || map->height!=live->height_2e)
         return false;
     uint8_t bank=(uint8_t)(base+12u);
     TheronV1SceneGroundBank table;
-    unsigned facing=(unsigned)world->party.leader_dir;
-    unsigned offset=(source->jp ? 0x931u : 0x905u)+facing;
+    unsigned offset=(source->jp ? 0x931u : 0x905u)+live->index_29;
     if (!view(context,bank,&table) || table.bank!=bank || !table.bytes ||
         table.size>8192u || offset>=table.size) return false;
     TheronV1SceneGroundProjection r={0};
     r.sample=table.bytes[offset]; r.mpr3=bank;
     /* $5764 forms the two 16-bit operands in $B6/$B7 and $B8/$B9.
-     * Each addition and multiplication wraps as in the source. */
+     * $29 is shifted six times. Each addition and multiplication
+     * wraps as in the source. */
     r.b8_word=(uint16_t)(32u*setup->gate.target.x+setup->gate.target.y+0x7d0u);
-    r.b6_word=(uint16_t)(32u*facing+(unsigned)map->width+(unsigned)map->height+0xbb8u);
+    r.b6_word=(uint16_t)(64u*live->index_29+live->width_2d+live->height_2e+0xbb8u);
     uint16_t first=(uint16_t)((uint16_t)((uint32_t)r.b8_word*0x7ab9u)>>1u);
     uint16_t sum=(uint16_t)(first+(uint16_t)((uint32_t)r.b6_word*11u));
     r.dividend=(uint16_t)((uint16_t)(sum+8u)>>2u);
     (void)theron_v1_source_divide_u16_u8(r.dividend,30u,&r.remainder_0b);
-    /* $57C4 compares the remainder to the table sample, then increments.
+    /* $57C3 compares the remainder to live $BB, then increments.
      * The $FF branch wraps to zero. */
-    r.value_4d=r.remainder_0b<r.sample ? (uint8_t)(r.remainder_0b+1u) : 0u;
+    r.value_4d=r.remainder_0b<live->threshold_bb ? (uint8_t)(r.remainder_0b+1u) : 0u;
     r.scan_setup=*setup;
     r.scan_setup.route=THERON_TILE_SETUP_GROUND_SCAN;
     r.scan_setup.next_pc=(uint16_t)(source->jp ? 0x568du : 0x568fu);

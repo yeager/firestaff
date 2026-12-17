@@ -21,9 +21,9 @@ bool theron_v1_scene_background_palette_to_vce(TheronV1VcePalettePorts *ports,
 {
     if (!ports || !first || !second || ports->address >= THERON_V1_VCE_COLORS)
         return false;
-    /* $D9BC copies $6BF7 and $6C57, then $D9CC/$D9D1 replace
-     * scratch $28EC/$28ED. $D9D6 schedules 32 words at $010.
-     * $D9EB/$D9F0 repeat the replacement before 16 at $030. */
+    /* The source copies $6BF7/$6C57 into $28BC/$28DC and
+     * replaces $28EC/$28ED before scheduling 32 words at $010.
+     * $D9E9/$DA24 replace $28CE/$28CF before 16 at $030. */
     uint8_t scratch[64];
     for (unsigned i = 0; i < 32u; ++i) {
         scratch[i] = first[i];
@@ -31,8 +31,12 @@ bool theron_v1_scene_background_palette_to_vce(TheronV1VcePalettePorts *ports,
     }
     scratch[48] = 0x82u;
     scratch[49] = 0u;
-    return upload(ports, 0x10u, scratch, 32u) &&
-           upload(ports, 0x30u, scratch + 32u, 16u);
+    if (!upload(ports, 0x10u, scratch, 32u)) return false;
+    /* $D9EB/$DA24 replace $28CE/$28CF. The source pointer remains
+     * $28BC for the second wait, so the first block is uploaded again. */
+    scratch[18] = 0x82u;
+    scratch[19] = 0u;
+    return upload(ports, 0x30u, scratch, 16u);
 }
 
 bool theron_v1_scene_base_palette_to_vce(TheronV1VcePalettePorts *ports,

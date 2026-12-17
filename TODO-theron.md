@@ -1,3 +1,9 @@
+## 2026-12-17 — bind live ground projection state
+
+Supply the live $29, $2D, $2E and post-far-call $BB to the ground
+projection. The source index differs from party facing. Verify the
+far-call return and remaining scratch ownership in a live scene.
+
 ## 2026-12-17 — bind adjacent visibility calls
 
 The bounded adjacent call, target and masks now compose. Bind their inputs,
@@ -8,8 +14,8 @@ result against an authentic live scene. See [adjacent bridge](docs/source-lock/t
 
 The bounded $5527 square scan, dispatch, and $55B1 open scan now have
 source projections. Connect their caller-owned trampolines, live bus and
-$5764 return to the scene owner. Verify the US runtime RAM-page provenance
-and remaining live drawing state. See [square scan](docs/theron-scene-square-scan.md),
+$5764 return to the scene owner. Verify the remaining live drawing state. US cold scan boundaries now
+match the captured live RAM and bank state. See [square scan](docs/theron-scene-square-scan.md),
 [open scan](docs/theron-scene-open-scan.md) and [US candidate](docs/theron-us-ground-candidate.md).
 
 ## 2026-12-17 — bind live scene dispatch

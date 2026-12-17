@@ -16,7 +16,11 @@ static bool code(const uint8_t *track, size_t size, const char *md5,
 bool theron_v1_scene_palette_owner_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1ScenePaletteOwnerSource *out)
 {
-    uint8_t entry[19], bg[12], select[45], map[10];
+    uint8_t entry[19], bg[12], select[45], map[10], bg_tail[22];
+    static const uint8_t tail[] = {
+        0xa9,0x82,0x8d,0xce,0x28,0xa9,0x00,0x8d,0xcf,0x28,0xa9,
+        0x30,0x85,0xd1,0xa9,0x10,0x85,0xd3,0x20,0x00,0x45
+    };
     if (!track || !md5 || !out ||
         !theron_v1_track02_raw_bytes_match_md5(track, size, md5)) return false;
     bool jp = scene_media_jp(md5);
@@ -26,10 +30,15 @@ bool theron_v1_scene_palette_owner_read(const uint8_t *track, size_t size,
     size_t base = jp ? 0x81800u : 0x82000u;
     if (!code(track,size,md5,base,0x6a,0xc1d1,entry,sizeof entry) ||
         !code(track,size,md5,base,0x6d,jp ? 0xd9b5 : 0xd9f0,bg,sizeof bg) ||
+        !code(track,size,md5,base,0x6d,jp ? 0xd9e9 : 0xda24,bg_tail,sizeof tail) ||
         !code(track,size,md5,base,0x6d,jp ? 0xd9ff : 0xda3a,select,sizeof select) ||
         !code(track,size,md5,base,0x68,jp ? 0x44e7 : 0x44ed,map,sizeof map))
         return false;
-    if (entry[0] != 0xdau || entry[1] != 0xa9u || entry[2] != 12u ||
+    uint8_t expected_tail[sizeof tail];
+    memcpy(expected_tail,tail,sizeof tail);
+    expected_tail[19]=jp ? 0x26u : 0x2cu;
+    if (memcmp(bg_tail,expected_tail,sizeof tail) ||
+        entry[0] != 0xdau || entry[1] != 0xa9u || entry[2] != 12u ||
         entry[6] != 0xa6u || entry[7] != 0x29u || entry[8] != 0xbdu ||
         entry[9] != (jp ? 0x3du : 0x11u) || entry[10] != 0x69u ||
         entry[11] != 0xd0u || entry[12] != 6u ||

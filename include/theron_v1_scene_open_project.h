@@ -20,12 +20,13 @@ bool theron_v1_scene_open_project_begin(const TheronV1SceneOpenProjectSource *,
     const TheronV1SceneOpenScanStep *,TheronV1SceneOpenProject *,
     TheronV1SceneOpenProjectCall *);
 
-/* Enter $576A after the far return. x/y are its actual returned X/Y.
+/* Enter $5768/$576A after the far return. a/x/y are its actual
+ * returned registers.
  * Project source writes through the $570D call, using live $42/$43,
  * $29/$2D/$2E. Decimal arithmetic is excluded. The caller executes
  * $570D with the returned call registers and applies all effects. */
 bool theron_v1_scene_open_project_after_far(const TheronV1SceneOpenProjectSource *,
-    TheronV1SceneOpenProject *,uint8_t *ram,size_t,uint8_t x,uint8_t y,bool decimal,
+    TheronV1SceneOpenProject *,uint8_t *ram,size_t,uint8_t a,uint8_t x,uint8_t y,bool decimal,
     TheronV1SceneOpenProjectCall *);
 
 /* Enter $57C3 with A returned by $570D. Project the comparison and

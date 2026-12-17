@@ -66,7 +66,8 @@ int main(int argc, char **argv) {
     Theron_V1_World *world = calloc(1, sizeof(*world));
     TrAssetBundle *assets = calloc(1, sizeof(*assets));
     int result = 1;
-    int gameplay = argc == 3 && !strcmp(argv[2], "--gameplay-4300");
+    int us = argc == 3 && !strcmp(argv[2], "--us-5135");
+    int gameplay = us || (argc == 3 && !strcmp(argv[2], "--gameplay-4300"));
     if ((argc != 2 && !gameplay) || !vp || !live || !world || !assets) {
         fprintf(stderr, "usage: frame3800_surface CAPTURE_PREFIX\n");
         free(vp); free(live); free(world); free(assets);
@@ -161,8 +162,8 @@ int main(int argc, char **argv) {
                 ++mismatches;
         }
     }
-    printf("JP frame %u: %zu / 64000 active pixels differ\n",
-           gameplay ? 4300u : 3800u, mismatches);
+    printf("%s frame %u: %zu / 64000 active pixels differ\n",
+           us ? "US" : "JP", us ? 5135u : gameplay ? 4300u : 3800u, mismatches);
     result = mismatches ? 1 : 0;
 done:
     vp->vdc_sat_trace_data = NULL;

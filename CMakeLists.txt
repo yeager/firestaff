@@ -49683,6 +49683,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
             --gameplay-4300 - $<TARGET_FILE:test_theron_v1_frame3800_surface>)
+    add_test(NAME theron_v1_frame5135_surface
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
+            --us-5135 - $<TARGET_FILE:test_theron_v1_frame3800_surface>)
+    set_tests_properties(theron_v1_frame5135_surface PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
     set_tests_properties(theron_v1_frame4300_surface PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
     set_tests_properties(theron_v1_frame3800_surface PROPERTIES

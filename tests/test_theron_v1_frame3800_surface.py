@@ -26,20 +26,33 @@ GAMEPLAY_4300_HASHES = {
 }
 
 
+US_5135_HASHES = {
+    "receipt": "cbf19e54909df36f078d83e1a23af6e40ef2c0b7bcfdd5daf52b591fdf949833",
+    "vdc-state": "2390ae5ddbd036b47bfbb5b64d497327169ab9528e2f9207232b68aaaf69e1f8",
+    "vram": "0c979e0a5f2262f0d015241775adfcca43a46a6349a8f31451535756433f5c7e",
+    "vce": "ba02dbd8f03665cce75dae462f53c0120757adc5864d751693d0744e2d0b2875",
+    "sat": "6b4de261bda7304f4f8e4669931412561a8be0d8bec9385199062bcdc83f2e36",
+    "surface": "4a7fd19f03e9a644957559b2b2c372c2ab8ae006c34a4aeee1ee5ac5bc092fc5",
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix", help="capture path without suffix, or - for the CTest environment")
     parser.add_argument("executable", type=Path, help="compiled C regression")
-    parser.add_argument("--gameplay-4300", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--gameplay-4300", action="store_true")
+    modes.add_argument("--us-5135", action="store_true")
     args = parser.parse_args()
     if args.prefix == "-":
-        variable = ("FIRESTAFF_THERON_FRAME4300_PREFIX" if args.gameplay_4300
+        variable = ("FIRESTAFF_THERON_FRAME5135_PREFIX" if args.us_5135 else
+                    "FIRESTAFF_THERON_FRAME4300_PREFIX" if args.gameplay_4300
                     else "FIRESTAFF_THERON_FRAME3800_PREFIX")
         args.prefix = os.environ.get(variable)
         if not args.prefix:
             print(f"SKIP: private Theron capture is not staged ({variable})")
             return 77
-    hashes = GAMEPLAY_4300_HASHES if args.gameplay_4300 else HASHES
+    hashes = US_5135_HASHES if args.us_5135 else GAMEPLAY_4300_HASHES if args.gameplay_4300 else HASHES
     for suffix, expected in hashes.items():
         path = Path(f"{args.prefix}.{suffix}")
         try:
@@ -49,7 +62,9 @@ def main():
         if actual != expected:
             parser.exit(1, f"SHA-256 mismatch: {path}\n")
     command = [str(args.executable.resolve()), str(args.prefix)]
-    if args.gameplay_4300:
+    if args.us_5135:
+        command.append("--us-5135")
+    elif args.gameplay_4300:
         command.append("--gameplay-4300")
     return subprocess.run(command, check=False).returncode
 

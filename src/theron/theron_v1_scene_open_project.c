@@ -50,13 +50,14 @@ bool theron_v1_scene_open_project_begin(const TheronV1SceneOpenProjectSource *s,
 }
 
 bool theron_v1_scene_open_project_after_far(const TheronV1SceneOpenProjectSource *s,
-    TheronV1SceneOpenProject *state,uint8_t *ram,size_t size,uint8_t x,uint8_t y,
+    TheronV1SceneOpenProject *state,uint8_t *ram,size_t size,uint8_t a,uint8_t x,uint8_t y,
     bool decimal,TheronV1SceneOpenProjectCall *out)
 {
     if (!s || s->tag!=PROJECT_TAG || !state || state->phase!=1 ||
         !ram || size<8192u || decimal || !out) return false;
-    /* $576A..$57BE. Each source ADC starts with CLC. */
-    ram[0xba]=x; ram[0xb9]=0;
+    /* $5768/$576A begins with STA $BB, then STX $BA and STZ $B9.
+     * Each subsequent source ADC starts with CLC. */
+    ram[0xbb]=a; ram[0xba]=x; ram[0xb9]=0;
     uint16_t p=(uint16_t)(32u*ram[0x42]+ram[0x43]+0x7d0u);
     ram[0xb8]=(uint8_t)p; ram[0xb9]=(uint8_t)(p>>8);
     ram[0xb7]=0;

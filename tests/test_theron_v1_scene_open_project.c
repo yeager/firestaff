@@ -8,7 +8,7 @@
 typedef struct { uint8_t ram[8192],a,x,y; bool c,z; } Cpu;
 static uint8_t fetch(const uint8_t *code,uint16_t *pc)
 { assert(*pc>=0x4000 && *pc<0x6000); return code[(*pc)++-0x4000u]; }
-/* Execute only the regional $576A..$57C0 or $57C3..$57CA source.
+/* Execute only the regional $5768..$57BE or $57C3..$57CA source.
  * The $570D call is a boundary and is never simulated here. */
 static void reference(Cpu *c,const uint8_t *code,uint16_t pc,uint16_t stop)
 {
@@ -76,8 +76,9 @@ static int run(const char *path,const char *md5)
         assert(theron_v1_scene_open_project_begin(&source,&step,&state,&call));
         assert(call.pc==step.next_pc && call.a==a.a && call.x==a.x && call.y==a.y);
         assert(theron_v1_scene_open_project_after_far(&source,&state,b.ram,
-            sizeof b.ram,b.x,b.y,false,&call));
-        reference(&a,code,(uint16_t)(0x576au+shift),(uint16_t)(0x57c0u+shift));
+            sizeof b.ram,b.a,b.x,b.y,false,&call));
+        reference(&a,code,(uint16_t)(0x5768u+shift),(uint16_t)(0x57c0u+shift));
+        assert(b.ram[0xbb]==(uint8_t)(y+variant));
         assert(call.pc==0x570du+shift && call.a==a.a && call.x==a.x && call.y==a.y);
         if (memcmp(a.ram,b.ram,sizeof a.ram)) {
             fprintf(stderr,"x=%u y=%u variant=%u\n",x,y,variant);
