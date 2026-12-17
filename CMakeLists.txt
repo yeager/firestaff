@@ -72265,3 +72265,12 @@ if(BUILD_TESTING AND TARGET firestaff_nexus)
         tests/test_nexus_v1_scene_project_node_retail_probe.c)
     target_link_libraries(nexus_v1_scene_project_node_retail_probe PRIVATE firestaff_nexus)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_nexus_v1_scene_clip_face
+        tests/test_nexus_v1_scene_clip_face.c
+        src/nexus/nexus_v1_scene_clip_face.c)
+    target_include_directories(test_nexus_v1_scene_clip_face PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_v1_scene_clip_face COMMAND test_nexus_v1_scene_clip_face)
+    set_tests_properties(nexus_v1_scene_clip_face PROPERTIES LABELS "nexus;projection")
+endif()

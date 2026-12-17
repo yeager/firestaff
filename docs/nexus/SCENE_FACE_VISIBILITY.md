@@ -152,3 +152,24 @@ Build the `nexus_v1_scene_project_node_retail_probe` target and run
 DM.BIN, DGN, repository, scene helper shared library and probe executable.
 The script verifies the DGN hash against the repository manifest before
 passing the captured scene transforms to the probe.
+
+## Screen-bound tests and corner reordering
+
+`nexus_v1_scene_clip_face` reproduces the screen-bound branches and
+corner permutations at SH-2 `0x0608f37e..0x0608f4cc`. It returns
+the reordered packed words and the pre-material control value in R13.
+The routine includes the original sentinel and signed product branches.
+The returned control still needs the subsequent material processing.
+
+The verifier compares identical staging-write sequences across two Ymir
+runs, using one run for the bounds and the other for the result control.
+All 138 frame-1605 records matched the reordered words and control.
+The capture covers 123 zero controls, four `0x4000`, ten `0xc000`
+and one `0x8000` across both CPUs. The counts are limited to this frame.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_clip_face.c -o clip.so
+python3 scripts/verify_nexus_ymir_scene_clip_face.py \
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
+  --library ./clip.so --frame 1605 --require-matches 138
+```
