@@ -326,3 +326,12 @@ rejects ceiling-marked cells and non-flat corners, including the adjoining
 corner row and column. The title test verifies the captured header and rejects
 a source cell with the ceiling bit set. Windows containing ceiling cells require
 the separate ceiling face generation path.
+
+## Title scene selection from an entity pose
+
+The live transform adapter derives the radius-five title window from the
+normalized entity X/Z coordinates and updates the camera from the same pose.
+The caller supplies the source-owned entity and configuration values.
+The real-data test reconstructs the captured camera origin and compares all
+61 transforms with the explicit-window route. It also checks rejection of
+an out-of-range position. Binding the live entity owner remains open.

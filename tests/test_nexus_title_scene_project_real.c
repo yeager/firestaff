@@ -99,6 +99,30 @@ int main(int argc, char **argv)
         !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size, 32, 31, 5,
             &camera, dm, (size_t)dm_size, parent, parent, transformed, 128, &count))
         return 10;
+    {
+        static Nexus_V1_TitleSceneTransform live[128];
+        Nexus_V1_SceneCamera next;
+        Nexus_V1_SceneWindow window;
+        size_t live_count = 0;
+        /* Rebind the captured normalized origin as an entity pose. The
+         * vertical adjustment is already included in this origin. */
+        if (!nexus_v1_title_scene_live_transforms(dgn, (size_t)dgn_size, &camera,
+                camera.origin_translation, camera.angles, 0, 0, dm, (size_t)dm_size,
+                parent, parent, &next, &window, live, 128, &live_count) ||
+            live_count != count || window.x != 27 || window.z != 26 ||
+            window.width != 11 || window.height != 11 ||
+            memcmp(live, transformed, count * sizeof(*live))) return 33;
+        {
+            int32_t invalid[3] = {-1, 0, 0};
+            Nexus_V1_SceneCamera before = next;
+            Nexus_V1_SceneWindow before_window = window;
+            if (nexus_v1_title_scene_live_transforms(dgn, (size_t)dgn_size, &camera,
+                    invalid, camera.angles, 0, 0, dm, (size_t)dm_size, parent, parent,
+                    &next, &window, live, 128, &live_count) ||
+                memcmp(&next, &before, sizeof(next)) ||
+                memcmp(&window, &before_window, sizeof(window))) return 34;
+        }
+    }
     if (!nexus_v1_scene_node_transforms(ram, (size_t)ram_size, 0x06000000, 0x06049b10,
             dm, (size_t)dm_size, parent, captured, 62, &count) || count != 62) return 13;
     /* Reconstruct the pre-bank free list, then load the source textures.

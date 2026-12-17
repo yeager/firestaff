@@ -2,6 +2,8 @@
 #include "nexus_v1_scene_placement_list.h"
 #include "nexus_v1_scene_node.h"
 #include "nexus_v1_fixed_projection.h"
+#include "nexus_v1_live_scene_pose.h"
+#include "nexus_v1_live_grid_center.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -54,4 +56,31 @@ done:
     free(result);
     free(nodes);
     return ok;
+}
+
+int nexus_v1_title_scene_live_transforms(const uint8_t *dgn, size_t size,
+    const Nexus_V1_SceneCamera *previous, const int32_t position[3],
+    const uint16_t angles[3], int32_t height, int16_t step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count)
+{
+    Nexus_V1_SceneCamera next;
+    Nexus_V1_SceneWindow selected;
+    int32_t xz[2];
+    int16_t center[2];
+    if (!position || !camera || !window || !count) return 0;
+    xz[0] = position[0];
+    xz[1] = position[2];
+    /* The supported title call selects radius five on the 64 by 64 map. */
+    if (!nexus_v1_live_grid_center(xz, 64, 64, center) ||
+        !nexus_v1_scene_window(center[0], center[1], 5, 64, 64, &selected) ||
+        !nexus_v1_live_scene_pose(previous, position, angles, height, step, &next) ||
+        !nexus_v1_title_scene_transforms(dgn, size, center[0], center[1], 5,
+            &next, dm, dm_size, camera_parent, scene_parent, output, capacity, count))
+        return 0;
+    *camera = next;
+    *window = selected;
+    return 1;
 }
