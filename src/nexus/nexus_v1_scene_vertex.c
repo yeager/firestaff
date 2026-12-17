@@ -36,11 +36,19 @@ int nexus_v1_scene_vertex_transform(const int32_t matrix[12],
 
     /* The depth branch can leave the prior X/Y workspace words untouched. */
     result.xyz[2] = position[2];
-    if (depth_min > position[2]) goto done;
+    /* SH-2 0608ed3c..0608ed50 writes the far marker 1 or the
+     * near marker 0 before returning without writing X and Y. */
+    if (depth_min > position[2]) {
+        result.xyz[2] = 1;
+        goto done;
+    }
     if (position[2] > depth_max) {
         int32_t sum = signed_bits((uint32_t)position[2] + (uint32_t)depth_max);
         result.xyz[2] = depth_max;
-        if (sum > 0) goto done;
+        if (sum > 0) {
+            result.xyz[2] = 0;
+            goto done;
+        }
     }
     depth_limit = signed_bits((uint32_t)depth_max << 2);
     result.xyz[0] = position[0];

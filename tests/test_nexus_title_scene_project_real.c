@@ -706,7 +706,7 @@ int main(int argc, char **argv)
                         rs.vram_verified = 1;
                         work.clear_projection_per_node = 0;
                         if (!nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
-                            rendered.queued != 138 ||
+                            rendered.queued != 132 ||
                             !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue, scene.shading) ||
                             !dump_frame(getenv("FIRESTAFF_NEXUS_RETAINED_SCENE_DEBUG_PPM"),
                                         &pipeline_frame)) return 62;

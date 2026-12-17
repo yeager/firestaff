@@ -19,9 +19,9 @@ int main(void)
     assert(nexus_v1_scene_vertex_transform(m, inside, -1000000, -1000, -65536, -65536, &r));
     assert(r.written == 7 && r.xyz[2] == -65536);
     assert(nexus_v1_scene_vertex_transform(m, far, -1000000, -1000, -65536, -65536, &r));
-    assert(r.written == 4 && r.xyz[2] == -2000000);
+    assert(r.written == 4 && r.xyz[2] == 1);
     assert(nexus_v1_scene_vertex_transform(m, near, -1000000, -1000, -65536, -65536, &r));
-    assert(r.written == 4 && r.xyz[2] == -1000);
+    assert(r.written == 4 && r.xyz[2] == 0);
     assert(nexus_v1_scene_vertex_transform(m, clipped, -1000000, -1000, -65536, -65536, &r));
     assert(r.written == 5 && r.xyz[2] == 0);
     assert(nexus_v1_scene_vertex_transform(m, clipped_y, -1000000, -1000, -65536, -65536, &r));

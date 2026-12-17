@@ -7,6 +7,13 @@ static int coordinate(uint32_t word, unsigned low)
     return v >= 0x8000u ? (int)v - 65536 : (int)v;
 }
 
+static int64_t screen_distance(uint32_t word)
+{
+    int64_t x = coordinate(word, 0), y = coordinate(word, 1);
+    int64_t distance = x * x + y * y;
+    return distance > INT32_MAX ? distance - INT64_C(4294967296) : distance;
+}
+
 static void reorder(uint32_t w[4], const unsigned order[4])
 {
     uint32_t copy[4];
@@ -40,6 +47,7 @@ int nexus_v1_scene_clip_face(const uint32_t input[4],
             }
         }
         {
+            /* SH-2 0608f418..0608f43a combines the low Y words. */
             unsigned sign = (w[0] >> 15) & 1u, same = 1;
             for (i = 1; i < 4; ++i)
                 if (((w[i] >> 15) & 1u) != sign) same = 0;
@@ -49,11 +57,11 @@ int nexus_v1_scene_clip_face(const uint32_t input[4],
             }
         }
         {
-            int32_t minimum = coordinate(w[0], 0) * coordinate(w[0], 1);
+            int64_t minimum = screen_distance(w[0]);
             unsigned rank = 0;
             /* The third comparison in the original rereads corner 2. */
             for (i = 1; i <= 2; ++i) {
-                int32_t product = coordinate(w[i], 0) * coordinate(w[i], 1);
+                int64_t product = screen_distance(w[i]);
                 if (minimum > product) { ++rank; minimum = product; }
             }
             ctl = controls[rank];
