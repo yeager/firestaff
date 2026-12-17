@@ -1,3 +1,7 @@
+## 2026-12-17 — execute main palette initialization
+
+- Extend $411F through the live palette loop and mapper to the next regional far call.
+
 ## 2026-12-17 — verify scene main initialization
 
 - Add source-owned $411F initialization and far-wrapper steps through the first palette and nested service boundaries. The helper is standalone until timed service integration.

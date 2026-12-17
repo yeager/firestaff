@@ -1,5 +1,6 @@
 #include "theron_v1_native_scene_main_init.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,10 +16,14 @@ static void test(const char *path,const char *md5,bool jp)
     assert(theron_v1_native_main_init_read(media,(size_t)len,md5,&s));
     media[0]^=1;
     assert(!theron_v1_native_main_init_read(media,(size_t)len,md5,&s));
-    free(media);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
+    size_t base=jp?0x81800u:0x82000u;
+    assert(scene_media_copy_user(media,(size_t)len,md5,base+12u*8192u,cd+12u*8192u,8192u));
+    free(media);
     memcpy(cd+0x11f,s.main,sizeof s.main);
+    memcpy(cd+(s.palette_pc&8191u),s.palette,sizeof s.palette);
+    memcpy(cd+(s.mapper_pc&8191u),s.mapper,sizeof s.mapper);
     memcpy(cd+(s.wrapper_pc&8191u),s.wrapper,sizeof s.wrapper);
     memcpy(cd+7u*8192u+0x1570,s.first,sizeof s.first);
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
@@ -36,11 +41,11 @@ static void test(const char *path,const char *md5,bool jp)
         TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles);
         assert(r!=THERON_MAIN_INIT_INVALID && cycles && cycles<=7);
         if(pc==0xd570) { child=true; assert(bus.mpr[6]==0x6f); }
-        if(r==THERON_MAIN_INIT_PALETTE) {
-            assert(cpu.pc==(jp?0x4f6e:0x4f73) && bus.mpr[6]==0x6b &&
-                cpu.sp==0xfb && ram[0x3e]==3 && ram[0x29]==0xff);
-            assert(ram[0x1fc]==0x2e && ram[0x1fd]==0x41);
-            palette=true; break;
+        if(pc==s.palette_pc) palette=true;
+        if(r==THERON_MAIN_INIT_FAR_CHILD) {
+            assert(cpu.pc==(jp?0xdbfc:0xddae) && bus.mpr[6]==0x6d &&
+                bus.mpr[3]==0x74 && cpu.sp==0xf8 && ram[0x3e]==3 && ram[0x29]==3);
+            break;
         }
     }
     assert(child && palette);

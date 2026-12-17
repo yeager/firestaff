@@ -3,8 +3,8 @@
 #include "theron_v1_scene_cold_host.h"
 
 typedef struct {
-    uint8_t main[32], wrapper[0x4d], first[15];
-    uint16_t wrapper_pc, palette_pc;
+    uint8_t main[32], wrapper[0x4d], first[15], palette[0x44], mapper[10];
+    uint16_t wrapper_pc, palette_pc, mapper_pc;
     uint32_t tag;
 } TheronV1NativeMainInitSource;
 
