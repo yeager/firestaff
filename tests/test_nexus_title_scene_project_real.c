@@ -164,6 +164,26 @@ static int retail_extended_meshes(const char *directory)
     return checked != 0;
 }
 
+/* Export the native word surface for local capture comparison. The file is
+ * explicitly requested by the test caller and is never part of the repository. */
+static int dump_word_surface(const char *path, const Nexus_V1_SceneVdp1WordSurface *surface,
+                             int owners)
+{
+    FILE *file;
+    size_t i;
+    if (!path || !*path) return 1;
+    file = fopen(path, "wb");
+    if (!file) return 0;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint16_t word = owners ? surface->command_owner[i] : surface->words[i];
+        if (fputc(word >> 8, file) == EOF || fputc(word & 255, file) == EOF) {
+            fclose(file);
+            return 0;
+        }
+    }
+    return fclose(file) == 0;
+}
+
 static int dump_frame(const char *path, const Nexus_V1_Vdp2SceneFrame *frame)
 {
     FILE *f;
@@ -1370,7 +1390,13 @@ int main(int argc, char **argv)
                                                                sizeof(captured_camera.origin_translation)))
                                                         return 111;
                                                     if (!dump_queue(getenv("FIRESTAFF_NEXUS_NEW_GAME_QUEUE_CSV"),
+                                                                    &queue, &shade) ||
+                                                        !dump_queue(getenv("FIRESTAFF_NEXUS_NEW_GAME_DEBUG_QUEUE"),
                                                                     &queue, &shade)) return 115;
+                                                    if (!dump_word_surface(getenv("FIRESTAFF_NEXUS_NEW_GAME_WORDS"),
+                                                                           &raster_b, 0) ||
+                                                        !dump_word_surface(getenv("FIRESTAFF_NEXUS_NEW_GAME_OWNERS"),
+                                                                           &raster_b, 1)) return 116;
                                                     {
                                                         uint8_t *fbs;
                                                         size_t bank_index, pixel;

@@ -633,3 +633,23 @@ The caller supplies the remaining tilt angles and vertical offsets. The
 LEV01 test compares the resulting scene with the world-position route and
 rejects mismatched levels and invalid directions. This adapter prepares
 transforms and does not authorize presentation of an incomplete frame.
+
+## Comparing the New Game word surface
+
+The real-data scene test can export its native VDP1 words, last-writer IDs and
+queue to explicitly selected local files using `FIRESTAFF_NEXUS_NEW_GAME_WORDS`,
+`FIRESTAFF_NEXUS_NEW_GAME_OWNERS` and `FIRESTAFF_NEXUS_NEW_GAME_DEBUG_QUEUE`.
+The word files contain 320 by 224 big-endian words. Keep these files outside
+Git because they contain game-derived data.
+
+Run `scripts/compare_nexus_vdp1_surface.py WORDS VDP1_FBS --rows` to compare
+against a Ymir capture. Add `--owners OWNERS --queue QUEUE` to attribute
+differing nonzero words to native source faces. The default first command is 7
+for the New Game fixture. Use `--first-command` for other command offsets.
+The comparison accounts for the 512-word hardware framebuffer stride.
+
+For the LEV01 frame-1605 capture, 63,153 nonzero words match and 7,373 differ.
+There are 1,154 capture-only words and no native-only words. The largest two
+native owners are ground faces 14 and 13 with 1,270 and 1,236 differing words.
+Their packets match the captured packets. The comparison identifies where to
+investigate rasterization and ordering and does not establish the cause.
