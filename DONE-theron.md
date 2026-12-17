@@ -14041,3 +14041,6 @@ The paired prelude test checks every address and rejects an invalid frame.
 
 The native boot bridge exposes live incremental scanout begin, finish and
 abort. Paired boot tests attach and abort scanout on the stage-two clock.
+
+Loaded startup now executes $804A RTS and the resumed $8009 JSR through
+$800C. Paired boot tests verify the live stack frame.

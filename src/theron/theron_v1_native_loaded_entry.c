@@ -284,7 +284,7 @@ static TheronV1LoadedEntryResult startup_wait_call(TheronV1SceneColdMappedBus *b
     if (lo!=0x49 || hi!=0x80 ||
         !theron_v1_syscard_vblank_wait_step(b,&c,cycles)) return THERON_LOADED_ENTRY_INVALID;
     *cpu=c;
-    return c.pc==0x804a ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+    return THERON_LOADED_ENTRY_STEP;
 }
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -298,6 +298,21 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     for (unsigned i=0;i<sizeof code;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+i),&v) ||
             v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    /* The VBlank service returns to $804A. Execute its RTS using the
+     * live $8009 JSR frame, leaving the next caller instruction unexecuted. */
+    if (cpu->pc==0x804a) {
+        uint8_t lo,hi;
+        if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84 ||
+            !theron_v1_scene_cold_bus_read(b,0x804a,&v) || v!=0x60 ||
+            !theron_v1_scene_cold_bus_read(b,0x8009,&v) || v!=0x20 ||
+            !theron_v1_scene_cold_bus_read(b,0x800a,&v) || v!=0x2b ||
+            !theron_v1_scene_cold_bus_read(b,0x800b,&v) || v!=0x80 ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi) ||
+            lo!=0x0b || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
+        cpu->sp=(uint8_t)(cpu->sp+2u); cpu->pc=0x800c; *cycles=7;
+        return THERON_LOADED_ENTRY_RETURN;
+    }
     if (cpu->pc==0x8047 || cpu->pc==0xe07b ||
         (cpu->pc>=0xe3b5 && cpu->pc<=0xe3c6) ||
         (cpu->pc>=0xe3cf && cpu->pc<=0xe3d3))

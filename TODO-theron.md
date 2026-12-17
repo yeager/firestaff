@@ -3348,3 +3348,5 @@ complete native path from startup.
 ## 2026-12-17 — tile lookup
 
 Execute the tile lookup callees and connect the gate to timed scene execution.
+
+Continue the loaded startup at $800C through $8243.
