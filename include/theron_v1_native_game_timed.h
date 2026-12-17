@@ -4,6 +4,8 @@
 #include "theron_v1_native_reset_irq.h"
 #include "theron_v1_native_game_raster.h"
 #include "theron_v1_native_game_palette.h"
+#include "theron_v1_native_game_display_call.h"
+#include "theron_v1_native_game_sprite.h"
 #include "theron_v1_host_pad_irq.h"
 #include "theron_v1_host_irq_tail.h"
 #include "theron_v1_native_pad_irq.h"
@@ -22,6 +24,10 @@ typedef struct {
     TheronV1NativeGameRaster raster;
     TheronV1NativeGamePaletteSource palette_source;
     TheronV1NativeGamePalette palette;
+    TheronV1NativeGameDisplaySource display_source;
+    TheronV1NativeGameDisplayCall display_call;
+    TheronV1NativeGameSpriteSource sprite_source;
+    TheronV1NativeGameSprite sprite;
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
     uint64_t joy_remaining;
@@ -34,7 +40,7 @@ typedef struct {
     uint16_t game_irq_base;
     unsigned game_irq_end;
     uint8_t previous_p;
-    bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done;
+    bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done,display_enabled,display_done;
 } TheronV1NativeGameTimed;
 
 typedef enum {
@@ -72,6 +78,10 @@ bool theron_v1_native_game_timed_enable_joypad(TheronV1NativeGameTimed *,
  * continuation at $42E9 JP/$42EC US. */
 bool theron_v1_native_game_timed_enable_palette(TheronV1NativeGameTimed *,
     const TheronV1NativeGamePaletteSource *);
+/* Continue the palette return through the live MPR helper and $D6ED
+ * game-bank sprite service. The next boundary is the caller's $05 test. */
+bool theron_v1_native_game_timed_enable_display(TheronV1NativeGameTimed *,
+    const TheronV1NativeGameDisplaySource *,const TheronV1NativeGameSpriteSource *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1

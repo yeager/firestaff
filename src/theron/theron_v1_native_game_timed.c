@@ -33,6 +33,16 @@ bool theron_v1_native_game_timed_enable_palette(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_display(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGameDisplaySource *display,const TheronV1NativeGameSpriteSource *sprite)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->palette_enabled ||
+        !display || !display->ready || !display->map.ready || !sprite || !sprite->ready ||
+        display->jp!=g->palette_source.jp || sprite->jp!=display->jp) return false;
+    g->display_source=*display; g->sprite_source=*sprite; g->display_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->service_pending ||
@@ -460,6 +470,38 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         }
         return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
     }
+    if (g->display_done) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+    if (g->sprite.active) {
+        bool instruction=!g->sprite.remaining_master && !g->sprite.returned;
+        uint8_t p=cpu->p;
+        if (speed!=g->sprite.speed) goto fault;
+        TheronV1NativeGameSpriteResult r=theron_v1_native_game_sprite_step(&g->sprite,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_SPRITE_ERROR) goto fault;
+        if (r==THERON_GAME_SPRITE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_SPRITE_RETURN) {
+            g->sprite.active=false; g->display_done=true;
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->display_call.active) {
+        bool instruction=!g->display_call.remaining_master &&
+            (g->display_call.phase!=2 || !g->display_call.map.remaining_master);
+        uint8_t p=cpu->p;
+        if (speed!=g->display_call.speed) goto fault;
+        TheronV1NativeGameDisplayResult r=theron_v1_native_game_display_step(
+            &g->display_call,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_DISPLAY_ERROR) goto fault;
+        if (r==THERON_GAME_DISPLAY_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_DISPLAY_BOUNDARY) {
+            if (!theron_v1_native_game_sprite_begin(&g->sprite,&g->sprite_source,
+                t->host,t->audio,speed)) goto fault;
+            g->display_call.active=false;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->palette_done) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
     if (g->palette.active) {
         bool instruction=!g->palette.remaining_master && !g->palette.returned;
@@ -470,7 +512,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_GAME_PALETTE_ERROR) goto fault;
         if (r==THERON_GAME_PALETTE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==THERON_GAME_PALETTE_RETURN) {
-            g->palette.active=false; g->palette_done=true;
+            g->palette.active=false;
+            if (g->display_enabled) {
+                if (!theron_v1_native_game_display_begin(&g->display_call,&g->display_source,
+                    t->host,t->audio,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            g->palette_done=true;
             return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
         }
         return THERON_NATIVE_GAME_TIMED_STEP;
