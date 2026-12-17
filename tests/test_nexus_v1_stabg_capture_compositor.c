@@ -154,6 +154,10 @@ static int test_retail_maps(void)
         }
         nexus_ui_surface_free(&manager, NEXUS_SURFACE_STABG);
         if (nexus_ui_stabg_panel_pixels(&manager, 1)) ok = 0;
+        source[size - 1U] ^= 1U;
+        if (nexus_ui_load_stabg(&manager, source, (int)size, NULL) <= 0 ||
+            nexus_ui_stabg_panel_pixels(&manager, 1)) ok = 0;
+        source[size - 1U] ^= 1U;
         nexus_ui_manager_free(&manager);
         if (!ok) { fprintf(stderr, "STABG panel cache mismatch\n"); return 0; }
     }

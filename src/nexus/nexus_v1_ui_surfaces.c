@@ -903,7 +903,10 @@ int nexus_ui_load_stabg(Nexus_UI_Manager *mgr,
     surface->source_palette_loaded = 1;
     free(mgr->stabg_panel_maps);
     mgr->stabg_panel_maps = NULL;
-    if (dmweb_receipt.map_count >= 9) {
+    /* Panel indices are retail-specific. Keep generic STMP decoding available
+     * while admitting cached HUD maps only from the catalogued STABG bytes. */
+    if (dmweb_receipt.map_count >= 9 && data_size == 53744 &&
+        surface->source_bytes_fnv1a64 == UINT64_C(0xe6db639420cb1033)) {
         uint8_t *panels = (uint8_t *)malloc(8U * 64U * 48U);
         int map;
         if (panels) {

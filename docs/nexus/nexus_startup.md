@@ -2578,3 +2578,7 @@ Loading STABG also retains the eight decoded panel maps in the UI manager.
 `nexus_ui_stabg_panel_pixels` exposes each 64x48 indexed map alongside the
 STABG surface palette. The retail test compares each cached map with a fresh
 decode and checks that freeing the surface invalidates the cache.
+The cache is restricted to the catalogued retail STABG byte fingerprint.
+`nexus_ui_stabg_composite_panel_rgba` draws a selected map at an explicit
+position using its source palette and transparent index zero. It checks the
+destination bounds before writing. The helper does not select live HUD state.
