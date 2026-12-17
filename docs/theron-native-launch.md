@@ -392,3 +392,6 @@ state on JP and US.
 The bounded System Card CD-DA transaction helper covers track-mode play,
 conditional pause and fade. It does not own CPU timing or subchannel reads.
 The live CPU service handoff remains to be connected.
+
+The native boot bridge now enables the guarded game-owned $4050 handoff.
+The observed startup still stops in bank $82 before reaching that handoff.

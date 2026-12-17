@@ -145,6 +145,10 @@ bool theron_v1_native_game_timed_enable_scene_main(TheronV1NativeGameTimed *,
  * the next IRQ sample. No service is executed by this function. */
 bool theron_v1_native_game_timed_scene_main_resume(TheronV1NativeGameTimed *,
     uint8_t previous_p);
+/* Transfer a drained, externally executed live game to $4050. The caller
+ * supplies P from before the last instruction for IRQ sampling. */
+bool theron_v1_native_game_timed_scene_main_handoff(TheronV1NativeGameTimed *,
+    uint8_t previous_p);
 
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
     TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);

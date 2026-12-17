@@ -1,3 +1,7 @@
+## 2026-12-17 — enable the guarded scene main handoff
+
+- Bind authenticated scene-main source in the native boot bridge. The actual startup currently stops before the game-owned $4050 mapping.
+
 ## 2026-12-17 — verify System Card CD-DA device transactions
 
 - Add bounded track-mode play, conditional pause and fade device transactions, with original-media tests and pinned firmware source checks. CPU timing and authentic subchannel reads remain open.

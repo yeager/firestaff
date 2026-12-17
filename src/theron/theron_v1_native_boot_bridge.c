@@ -207,6 +207,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         memcmp(b->track_md5,md5,33)) return false;
     TheronV1GameRamIrqSource ram_irq_source={0};
     TheronV1NativeScenePreludeSource prelude={0};
+    TheronV1NativeSceneMainSource scene_main={0};
     TheronV1NativeSceneA000ReturnSource scene_return={0};
     TheronV1NativeSceneFlagMapSource scene_flag_map={0};
     TheronV1NativeSceneA000Source a000={0};
@@ -244,6 +245,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeJoypadSource joy={0};
     if (!theron_v1_native_game_ram_irq_source(track,n,md5,&ram_irq_source) ||
         !theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
+        !theron_v1_native_scene_main_read(track,n,md5,&scene_main) ||
         !theron_v1_native_scene_a000_read(track,n,md5,&a000) ||
         !theron_v1_native_scene_a000_return_read(track,n,md5,&scene_return) ||
         !theron_v1_native_scene_flag_map_read(track,n,md5,&scene_flag_map) ||
@@ -281,6 +283,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
     TheronV1NativeGameTimed game=b->game;
     if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
+        !theron_v1_native_game_timed_enable_scene_main(&game,&scene_main) ||
         !theron_v1_native_game_timed_enable_scene_chain(&game,&a000,&camera,&gate,&lookup) ||
         !theron_v1_native_game_timed_enable_scene_tail(&game,&scene_return) ||
         !theron_v1_native_game_timed_enable_scene_setup(&game,&scene_flag_map) ||
@@ -366,6 +369,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (r==THERON_NATIVE_GAME_TIMED_SCENE_CALL) return boundary(b,0);
+        /* The main-loop service body is still an external owner. Preserve
+         * its live JSR frame and expose the existing boundary. */
+        if (r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) return boundary(b,0);
         if (r==THERON_NATIVE_GAME_TIMED_UNSUPPORTED || r==THERON_NATIVE_GAME_TIMED_IRQ_OTHER ||
             r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) return boundary(b,vec);
         return fail(b);
@@ -500,6 +506,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
+        /* A loaded routine may return to the game-owned main loop.
+         * MPR2 distinguishes it from the startup loader at the same PC. */
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x4050u &&
+            theron_v1_native_scene_main_owns(&b->game.scene_main_source,&h->bus,h->cpu.pc)) {
+            if (!theron_v1_native_game_timed_scene_main_handoff(&b->game,b->previous))
+                return fail(b);
+            b->phase=BOOT_GAME;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         uint8_t p=h->cpu.p;
         if (b->phase==BOOT_LOADED && h->cpu.pc==0xe009u) {
             uint8_t v[4];
@@ -561,6 +576,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining-=used;
             if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
+        }
+        if (h->cpu.pc==0x4050u &&
+            theron_v1_native_scene_main_owns(&b->game.scene_main_source,&h->bus,h->cpu.pc)) {
+            if (!theron_v1_native_game_timed_scene_main_handoff(&b->game,b->previous))
+                return fail(b);
+            b->phase=BOOT_GAME;
+            return THERON_BOOT_BRIDGE_STEP;
         }
         return boundary(b,0);
     }

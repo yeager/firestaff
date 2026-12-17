@@ -643,6 +643,10 @@ int main(int argc,char **argv)
     TheronV1NativeSceneMainSource invalid_main={0};
     assert(!theron_v1_native_game_timed_enable_scene_main(&game,&invalid_main));
     assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+    host->bus.mpr[2]=0x80;
+    assert(!theron_v1_native_game_timed_scene_main_handoff(&game,host->cpu.p));
+    host->bus.mpr[2]=0x68;
+    assert(theron_v1_native_game_timed_scene_main_handoff(&game,host->cpu.p));
     bool main_reached=false;
     for (unsigned i=0;i<1000;i++) {
         uint16_t vector=0;

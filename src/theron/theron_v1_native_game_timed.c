@@ -104,6 +104,23 @@ bool theron_v1_native_game_timed_scene_main_resume(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_scene_main_handoff(TheronV1NativeGameTimed *g,
+    uint8_t previous_p)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_main_enabled ||
+        g->scene_main_active || g->scene_main_waiting || g->scene_prelude_remaining ||
+        !g->timed || g->timed->busy || g->timed->faulted ||
+        g->timed->pending_master || g->timed->service_wait || !g->timed->host ||
+        g->timed->audio->line->between_frames) return false;
+    TheronV1SceneColdHost *host=g->timed->host;
+    if (host->cpu.pc!=0x4050u ||
+        !theron_v1_native_scene_main_owns(&g->scene_main_source,&host->bus,host->cpu.pc))
+        return false;
+    g->service_pending=false;
+    g->previous_p=previous_p;
+    return true;
+}
+
 bool theron_v1_native_game_timed_enable_scene_chain(TheronV1NativeGameTimed *g,
     const TheronV1NativeSceneA000Source *a,const TheronV1NativeSceneCameraSource *c,
     const TheronV1NativeSceneTileGateSource *gate,const TheronV1NativeSceneTileLookupSource *lookup)
