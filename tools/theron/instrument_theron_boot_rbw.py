@@ -117,6 +117,8 @@ def main():
                         help="disposable mednafen-1.32.1 source directory")
     parser.add_argument("--replay-input", action="store_true",
                         help="also apply the reference I/I/RUN input plan")
+    parser.add_argument("--through-first-irq", action="store_true",
+                        help="capture through the first System Card $E8E2 RTI")
     args = parser.parse_args()
     file = args.source_root / "src/pce_fast/huc6280.cpp"
     data = file.read_bytes()
@@ -124,6 +126,19 @@ def main():
         parser.exit(1, "source SHA-256 does not match unmodified Mednafen 1.32.1\n")
     try:
         result = instrument(data.decode("latin1"))
+        if args.through_first_irq:
+            replacements = [
+                ("static bool boot_active;", "static bool boot_active, boot_irq_return;"),
+                ("} else if(boot_active && pc==0x4511 && HuCPU.MPR[2]==0x80) {",
+                 "} else if(boot_active && pc==0xe8e2 && HuCPU.MPR[7]==0) {\n"
+                 "  boot_irq_return=true;\n"
+                 " } else if(boot_active && boot_irq_return) {"),
+                ('fputs("pc=4511\\n",f)', 'fputs("first_irq_return\\n",f)'),
+            ]
+            for old, new in replacements:
+                if result.count(old) != 1:
+                    raise ValueError("first IRQ instrumentation anchor mismatch: " + old)
+                result = result.replace(old, new)
         input_file = args.source_root / "src/pce_fast/input.cpp"
         input_data = replay_input(input_file.read_bytes()) if args.replay_input else None
         file.write_bytes(result.encode("latin1"))
