@@ -13556,3 +13556,7 @@ native scene or timing parity.
 - Added bounded source-backed pad subroutine and raster register restoration.
   See [host pad IRQ](docs/source-lock/theron-disassembly/theron-host-pad-irq.md).
   The nonraster timer and $4701/$4707 continuation remain caller-owned.
+
+- Added the source-backed nonraster IRQ timer and first joypad gate.
+  See [IRQ tail](docs/source-lock/theron-disassembly/theron-host-irq-tail.md).
+  The remaining joypad work and IRQ return remain explicit continuations.

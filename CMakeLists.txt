@@ -72831,3 +72831,17 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_host_pad_irq PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_host_irq_tail tests/theron/test_theron_v1_host_irq_tail.c)
+    target_link_libraries(test_theron_v1_host_irq_tail PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_host_irq_tail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_irq_tail PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_irq_tail PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_irq_tail COMMAND test_theron_v1_host_irq_tail)
+    set_tests_properties(theron_v1_host_irq_tail PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

@@ -1,5 +1,6 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_host_pad_irq.h"
+#include "theron_v1_host_pad_port.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,6 +66,32 @@ static void exercise(const char *file,const char *md5,bool jp,bool iso)
             assert(theron_v1_host_pad_irq(&s,&c,&bus,&out)==THERON_HOST_PAD_INVALID);
             assert(b.cycles==cycles);
         }
+    }
+    /* Execute the real pad routine through a host-held standard pad port.
+     * The two reads arise from the source's selector writes. */
+    for (unsigned held=0;held<256u;++held) {
+        Bus b={0}; uint8_t mpr[8]={0xff};
+        uint16_t pc=jp?0x44b0u:0x44b6u,ret=jp?0x4348u:0x434bu;
+        memcpy(b.mem+pc,t+off,55);
+        b.mem[0x21ff]=(uint8_t)ret; b.mem[0x2100]=(uint8_t)(ret>>8);
+        TheronV1HostCpuIrqBus raw={&b,adv,rd,peek,wr,last},bus;
+        TheronV1HostPadPort port;
+        assert(theron_v1_host_pad_port_bind(&port,mpr,&raw,(uint8_t)held,&bus));
+        TheronV1SystemIrq1Cpu c={{pc,4,0xfe},0,0x32,0x54};
+        TheronV1HostPadResult result={0};
+        TheronV1HostPadRoute route=theron_v1_host_pad_irq(&s,&c,&bus,&result);
+        assert(result.first==(uint8_t)(0x30u|((~(held>>4))&15u)));
+        assert(result.second==(uint8_t)(0x30u|((~held)&15u)));
+        assert(result.latched==(uint8_t)held);
+        assert(route==(held==15u?THERON_HOST_PAD_RESET:THERON_HOST_PAD_RETURN));
+        assert(port.select==0 && port.index==0 && !b.nw && !b.nr);
+        assert(b.mem[0x28b8]==held);
+        /* Peeks do not advance the selector. An unmapped page delegates. */
+        bus.write(bus.context,0x1000,1);
+        assert(port.index==1 && bus.peek(bus.context,0x1000)==0x3f && port.index==1);
+        mpr[0]=0;
+        b.first=0x5a;
+        assert(bus.read(bus.context,0x1000)==0x5a && b.nr==1);
     }
     {
         Bus b={0}; uint16_t pc=jp?0x42c6u:0x42c9u;

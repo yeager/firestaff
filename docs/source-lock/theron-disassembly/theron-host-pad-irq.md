@@ -28,3 +28,8 @@ registers from caller-owned stack RAM and delegates RTI to the existing
 CPU boundary. The caller must establish the actual IRQ frame and
 branch provenance. Tests use an explicit synthetic stack frame, including
 wraparound. No live IRQ scheduling or pad-to-RTI path is implied.
+
+The host pad port supplies a single standard CD-machine gamepad on mapped
+$1000. Selector writes control the active-low direction and button nibbles.
+The host can update the held byte before each read. Other addresses delegate
+to the underlying bus. Multitap and six-button pads are outside this adapter.
