@@ -14094,3 +14094,6 @@ tests cover the timed dispatch and the source-backed clipping bounds.
 
 Loaded CD hardware probing executes through $E95A with live drive ports
 and nested caller frames. The remaining hardware service is a boundary.
+
+The loaded CD status selection executes to the $E985 handshake call with
+the live nested stack. Paired boot tests verify the boundary.

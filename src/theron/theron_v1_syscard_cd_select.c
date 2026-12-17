@@ -28,7 +28,9 @@ TheronV1CdSelectResult theron_v1_syscard_cd_select_step(
         b->mpr[1]!=0xf8 || b->mpr[7]!=0 || (cpu->p&0x28u) ||
         !frame(b,cpu->sp,0,0x50,0xec) ||
         !((frame(b,cpu->sp,2,0xcf,0x40) && frame(b,cpu->sp,4,0x6b,0x40)) ||
-          (frame(b,cpu->sp,2,0xf7,0xeb) && frame(b,cpu->sp,4,0xa6,0x40))))
+          (frame(b,cpu->sp,2,0xf7,0xeb) && frame(b,cpu->sp,4,0xa6,0x40)) ||
+          (frame(b,cpu->sp,2,0xe2,0x81) && frame(b,cpu->sp,4,0x11,0x80) &&
+           frame(b,cpu->sp,6,0x13,0x40))))
         return THERON_CD_SELECT_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint8_t v;
