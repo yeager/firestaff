@@ -45,6 +45,7 @@ REPORT = ROOT / "parity-evidence" / f"{PASS}.md"
 SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direct",
     "theron_v1_scene_plane",
+    "theron_v1_scene_row_prefix",
     "theron_v1_scene_initial_slots_jp",
     "theron_v1_scene_initial_slots_trace",
     "theron_v1_scene_cold_camera_trace",
@@ -152,6 +153,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_stage2_dispatch",
     "theron_v1_host_cpu_irq",
     "theron_v1_host_cpu_irq_source",
+    "theron_v1_system_irq1_dispatch",
+    "theron_v1_system_irq1_dispatch_source",
     "theron_v1_stage3_brk",
     "theron_v1_irq2_prefix",
     "theron_v1_irq2_prefix_source",

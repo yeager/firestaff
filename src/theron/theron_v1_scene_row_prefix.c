@@ -1,0 +1,180 @@
+#include "theron_v1_scene_row_prefix.h"
+#include "theron_v1_scene_media_internal.h"
+#include <string.h>
+#define TAG UINT32_C(0x52504631)
+static const uint8_t entry_jp[]={
+    0xa5,0x9f,0x20,0xe7,0x44,0x1a,0x20,0xf1,0x44,0x64,0x9b,0xa5,
+    0x9d,0xf0,0x60,0xa4,0x20,0xb1,0xa0,0xf0,0xe0,0x85,0x9e,0xc8,
+    0x62,0x5f,0x9e,0x26,0xa5,0x9e,0x29,0x1f,0xaa,0xb1,0xa0,0xc8,
+    0x5a,0xa4,0xa0,0x5a,0xa4,0xa1,0x5a,0x18,0x69,0x00,0x85,0xa0,
+    0x8a,0x69,0x63,0x85,0xa1,0xa9,0x0c,0x20,0xe7,0x44,0xc2,0xb1,
+    0xa0,0x85,0x9e,0xc8,0xa9,0x01,0x48,0x4f,0x9d,0x15,0xef,0x9e,
+    0x12,0x20,0x38,0xcc,0x8e,0xee,0xcc,0x8d,0xef,0xcc,0x73,0x00,
+    0xa0,0x82,0x20,0x08,0x00,0xe6,0x9b,0x20,0x70,0xc5,0x68,0xf0,
+    0x0c,0xa5,0x9f,0x20,0xe7,0x44,0x68,0x85,0xa1,0x68,0x85,0xa0,
+    0x7a,0x84,0x20,
+};
+static const uint8_t entry_us[]={
+    0xa5,0x9f,0x20,0xed,0x44,0x1a,0x20,0xf7,0x44,0x64,0x9b,0xa5,
+    0x9d,0xf0,0x60,0xa4,0x20,0xb1,0xa0,0xf0,0xe0,0x85,0x9e,0xc8,
+    0x62,0x5f,0x9e,0x26,0xa5,0x9e,0x29,0x1f,0xaa,0xb1,0xa0,0xc8,
+    0x5a,0xa4,0xa0,0x5a,0xa4,0xa1,0x5a,0x18,0x69,0x00,0x85,0xa0,
+    0x8a,0x69,0x63,0x85,0xa1,0xa9,0x0c,0x20,0xed,0x44,0xc2,0xb1,
+    0xa0,0x85,0x9e,0xc8,0xa9,0x01,0x48,0x4f,0x9d,0x15,0xef,0x9e,
+    0x12,0x20,0x38,0xcc,0x8e,0xee,0xcc,0x8d,0xef,0xcc,0x73,0x00,
+    0xa0,0x82,0x20,0x08,0x00,0xe6,0x9b,0x20,0x70,0xc5,0x68,0xf0,
+    0x0c,0xa5,0x9f,0x20,0xed,0x44,0x68,0x85,0xa1,0x68,0x85,0xa0,
+    0x7a,0x84,0x20,
+};
+static const uint8_t resolve_jp[]={
+    0x8f,0x9e,0x1a,0xb1,0xa0,0xc8,0x85,0x14,0xb1,0xa0,0x88,0xaa,
+    0x29,0x03,0x18,0x69,0x0a,0x20,0xfb,0x44,0x8a,0x29,0xfc,0xaa,
+    0xa5,0x14,0x69,0xa0,0x60,0x98,0x18,0x65,0xa0,0xaa,0xa5,0xa1,
+    0x69,0x00,0x60,
+};
+static const uint8_t resolve_us[]={
+    0x8f,0x9e,0x1a,0xb1,0xa0,0xc8,0x85,0x14,0xb1,0xa0,0x88,0xaa,
+    0x29,0x03,0x18,0x69,0x0a,0x20,0x01,0x45,0x8a,0x29,0xfc,0xaa,
+    0xa5,0x14,0x69,0xa0,0x60,0x98,0x18,0x65,0xa0,0xaa,0xa5,0xa1,
+    0x69,0x00,0x60,
+};
+static const uint8_t skip_jp[]={
+    0x5f,0x9e,0x03,0xc8,0x80,0x11,0xa5,0x9e,0x29,0x1f,0x42,0x18,
+    0x79,0x47,0xc5,0xef,0x9e,0x02,0x1a,0x1a,0x65,0x9c,0xa8,0xc0,
+    0xc8,0x90,0x0b,0x18,
+};
+static const uint8_t skip_us[]={
+    0x5f,0x9e,0x03,0xc8,0x80,0x11,0xa5,0x9e,0x29,0x1f,0x42,0x18,
+    0x79,0x47,0xc5,0xef,0x9e,0x02,0x1a,0x1a,0x65,0x9c,0xa8,0xc0,
+    0xc8,0x90,0x0b,0x18,
+};
+static bool check(const uint8_t *data,size_t size,const char *md5,size_t base,
+    unsigned pc,const uint8_t *expected,size_t n)
+{
+    uint8_t bytes[128];
+    return n<=sizeof bytes && scene_media_copy_user(data,size,md5,
+        base+8192u+(pc&8191u),bytes,n) && !memcmp(bytes,expected,n);
+}
+bool theron_v1_scene_row_prefix_read(const uint8_t *data,size_t size,const char *md5,
+    TheronV1SceneRowPrefixSource *out)
+{
+    if (!out || !md5 || strlen(md5)!=32u ||
+        !theron_v1_track02_raw_bytes_match_md5(data,size,md5)) return false;
+    bool jp=scene_media_jp(md5);
+    bool us=!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5);
+    if (!jp && !us) return false;
+    size_t base=jp?0x81800u:0x82000u;
+    if (!check(data,size,md5,base,0xcc9bu,jp?entry_jp:entry_us,sizeof entry_jp) ||
+        !check(data,size,md5,base,0xcc38u,jp?resolve_jp:resolve_us,sizeof resolve_jp) ||
+        !check(data,size,md5,base,0xc570u,jp?skip_jp:skip_us,sizeof skip_jp))
+        return false;
+    *out=(TheronV1SceneRowPrefixSource){TAG,jp}; return true;
+}
+static uint8_t rd(const TheronV1BitmapBlockBus *b,unsigned a)
+{ return b->read(b->context,(uint16_t)a); }
+static void wr(const TheronV1BitmapBlockBus *b,unsigned a,uint8_t v)
+{ b->write(b->context,(uint16_t)a,v); }
+static uint8_t z(const TheronV1BitmapBlockBus *b,unsigned a) { return rd(b,0x2000u+a); }
+static void put(const TheronV1BitmapBlockBus *b,unsigned a,uint8_t v) { wr(b,0x2000u+a,v); }
+static uint16_t ptr(const TheronV1BitmapBlockBus *b,unsigned a)
+{ return (uint16_t)(z(b,a)|((unsigned)z(b,a+1u)<<8)); }
+static void setptr(const TheronV1BitmapBlockBus *b,unsigned a,uint16_t p)
+{ put(b,a,(uint8_t)p); put(b,a+1u,(uint8_t)(p>>8)); }
+static bool valid(const TheronV1SceneRowPrefixSource *s,
+    const TheronV1BitmapBlockBus *b,TheronV1SceneMapMpr map,
+    const TheronV1SceneRowPrefix *st,const TheronV1SceneRowPrefixCall *out)
+{
+    return s && s->tag==TAG && b && b->read && b->write && b->map_mpr5 &&
+        map && st && out;
+}
+/* $C570..$C591. CLC/ADC carry survives the two INA instructions. */
+static uint8_t skip(const TheronV1BitmapBlockBus *b,uint8_t y)
+{
+    uint8_t flag=z(b,0x9e);
+    if (flag&0x20u) ++y;
+    else {
+        unsigned sum=(unsigned)y+rd(b,0xc547u+(flag&31u));
+        unsigned carry=sum>>8; uint8_t a=(uint8_t)sum;
+        if (!(flag&0x40u)) { ++a; ++a; }
+        y=(uint8_t)(a+z(b,0x9c)+carry);
+    }
+    if (y>=0xc8u) {
+        setptr(b,0xa0,(uint16_t)(ptr(b,0xa0)+y)); y=0;
+    }
+    return y;
+}
+static TheronV1SceneRowPrefixAction finish_mask(const TheronV1BitmapBlockBus *b,
+    TheronV1SceneMapMpr map,uint8_t y,TheronV1SceneRowPrefix *st,
+    TheronV1SceneRowPrefixCall *out)
+{
+    y=skip(b,y);
+    if (st->shared) {
+        map(b->context,3,(uint8_t)(z(b,0)+z(b,0x9f)));
+        setptr(b,0xa0,st->saved_pointer); y=st->saved_y;
+    }
+    put(b,0x20,y);
+    *out=(TheronV1SceneRowPrefixCall){.pc=0xcd0a};
+    return THERON_ROW_PREFIX_NEXT;
+}
+TheronV1SceneRowPrefixAction theron_v1_scene_row_prefix_begin(
+    const TheronV1SceneRowPrefixSource *s,const TheronV1BitmapBlockBus *b,
+    TheronV1SceneMapMpr map,uint8_t mpr6,bool decimal,TheronV1SceneRowPrefix *st,
+    TheronV1SceneRowPrefixCall *out)
+{
+    if (!valid(s,b,map,st,out) || mpr6!=0x69u || decimal)
+        return THERON_ROW_PREFIX_INVALID;
+    const uint8_t *code=s->jp?entry_jp:entry_us;
+    /* The TII source operand $CCEE/$CCEF is writable. */
+    for (unsigned i=0;i<sizeof entry_jp;++i)
+        if (i!=(0xcceeu-0xcc9bu) && i!=(0xccefu-0xcc9bu) && rd(b,0xcc9bu+i)!=code[i]) return THERON_ROW_PREFIX_INVALID;
+    const uint8_t *resolve=s->jp?resolve_jp:resolve_us;
+    const uint8_t *skip_code=s->jp?skip_jp:skip_us;
+    for (unsigned i=0;i<sizeof resolve_jp;++i)
+        if (rd(b,0xcc38u+i)!=resolve[i]) return THERON_ROW_PREFIX_INVALID;
+    for (unsigned i=0;i<sizeof skip_jp;++i)
+        if (rd(b,0xc570u+i)!=skip_code[i]) return THERON_ROW_PREFIX_INVALID;
+    uint8_t base=z(b,0),bank=z(b,0x9f);
+    map(b->context,3,(uint8_t)(base+bank));
+    map(b->context,4,(uint8_t)(base+(uint8_t)(bank+1u)));
+    put(b,0x9b,0); *st=(TheronV1SceneRowPrefix){0};
+    if (!z(b,0x9d)) {
+        *out=(TheronV1SceneRowPrefixCall){.pc=0xcd0a};
+        return THERON_ROW_PREFIX_NEXT;
+    }
+    uint8_t y=z(b,0x20);
+    uint16_t p=ptr(b,0xa0);
+    uint8_t flag=rd(b,(uint16_t)(p+y));
+    if (!flag) {
+        *out=(TheronV1SceneRowPrefixCall){.pc=0xcc90,.y=y};
+        return THERON_ROW_PREFIX_EMPTY;
+    }
+    put(b,0x9e,flag); ++y;
+    if (flag&0x20u) {
+        uint8_t low=rd(b,(uint16_t)(p+y)); ++y;
+        st->shared=true; st->saved_pointer=p; st->saved_y=y;
+        setptr(b,0xa0,(uint16_t)(low|((unsigned)(0x63u+(flag&31u))<<8)));
+        map(b->context,3,(uint8_t)(base+0x0cu));
+        y=0; flag=rd(b,ptr(b,0xa0)); put(b,0x9e,flag); ++y;
+    }
+    if (!(z(b,0x9d)&0x10u) || (flag&0x40u))
+        return finish_mask(b,map,y,st,out);
+    /* $CC38 resolves the first eight-byte source. */
+    p=ptr(b,0xa0);
+    uint16_t source;
+    if (flag&1u) source=(uint16_t)(p+y);
+    else {
+        uint8_t low=rd(b,(uint16_t)(p+y));
+        put(b,0x14,low);
+        uint8_t high=rd(b,(uint16_t)(p+(uint8_t)(y+1u)));
+        b->map_mpr5(b->context,(uint8_t)(base+0x0au+(high&3u)));
+        source=(uint16_t)(((unsigned)(uint8_t)(low+0xa0u)<<8)|(high&0xfcu));
+    }
+    wr(b,0xccee,(uint8_t)source); wr(b,0xccef,(uint8_t)(source>>8));
+    for (unsigned i=0;i<8u;++i) wr(b,0x2082u+i,rd(b,(uint16_t)(source+i)));
+    /* $CCED is TII $A000,$2082,$0008. $CCF4 is INC $9B;
+     * $CCF6 calls $C570 with Y unchanged by TII. */
+    put(b,0x9b,(uint8_t)(z(b,0x9b)+1u));
+    TheronV1SceneRowPrefixAction action=finish_mask(b,map,y,st,out);
+    out->source=source; out->staged=true;
+    return action;
+}

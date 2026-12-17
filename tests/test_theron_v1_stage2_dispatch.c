@@ -23,6 +23,47 @@ static uint64_t fnv(const uint8_t *p,size_t n)
     return h;
 }
 
+static void loop_test(Bank *bank)
+{
+    uint8_t ram[8192]={0}, mpr[8]={0};
+    mpr[1]=0xf8; mpr[2]=0x80;
+    ram[0x1c]=0; ram[0x1d]=0x21; ram[0x227]=0x1f;
+    /* Controlled live stream with two verified ID $0B handlers. */
+    ram[0x100]=0x0b; ram[0x101]=0x0a; ram[0x102]=0xfe;
+    ram[0x103]=0x0b; ram[0x104]=0x0b; ram[0x105]=0x11;
+    ram[0x106]=0;
+    TheronV1Stage2PadRead pads[5];
+    for (unsigned i=0;i<5;i++) pads[i]=(TheronV1Stage2PadRead){15,15};
+    TheronV1Stage2Step step={0};
+    assert(theron_v1_stage2_loop_step(mpr,ram,sizeof ram,false,pads,
+           read_bank,bank,&step)==THERON_STAGE2_STEP_ID0B);
+    assert(step.next_pc==0x40cc && mpr[3]==0x81 && ram[0x78a]==0xfe &&
+           ram[0x1c]==3 && ram[0x1d]==0x21);
+    pads[0].second=14;
+    assert(theron_v1_stage2_loop_step(mpr,ram,sizeof ram,false,pads,
+           read_bank,bank,&step)==THERON_STAGE2_STEP_ID0B);
+    assert(ram[0x78b]==0x11 && ram[0x1c]==6 && ram[0x22d]==1);
+    assert(theron_v1_stage2_loop_step(mpr,ram,sizeof ram,false,pads,
+           read_bank,bank,&step)==THERON_STAGE2_STEP_OTHER);
+    assert(step.next_pc==0x41c5 && ram[0x1c]==6 && ram[0x22d]==0);
+    /* Poll completes before a missing code-bank view blocks dispatch. */
+    ram[0x1c]=0; bank->available=false; pads[0].second=15;
+    assert(theron_v1_stage2_loop_step(mpr,ram,sizeof ram,false,pads,
+           read_bank,bank,&step)==THERON_STAGE2_STEP_DISPATCH_BLOCKED);
+    assert(step.next_pc==0x40dc && step.gate.gate_executed &&
+           ram[0x228]==0 && ram[0x1c]==0);
+    bank->available=true;
+    TheronV1Stage2Handler handler;
+    assert(theron_v1_stage2_dispatch_id0b(&step.gate,mpr,ram,sizeof ram,false,
+           read_bank,bank,&handler)==THERON_STAGE2_HANDLER_ID0B);
+    /* Callback stops before dispatch, preserving the cursor. */
+    ram[0x1c]=0; ram[0x228]=8; ram[0x284]=0x67; ram[0x285]=0x45;
+    pads[0].second=3;
+    assert(theron_v1_stage2_loop_step(mpr,ram,sizeof ram,false,pads,
+           read_bank,bank,&step)==THERON_STAGE2_STEP_CALLBACK);
+    assert(step.next_pc==0x4567 && !step.gate.gate_executed && ram[0x1c]==0);
+}
+
 static void test(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -38,6 +79,7 @@ static void test(const char *path,const char *md5,bool jp)
     free(p);
     assert(fnv(b.bytes+0xdc,8)==UINT64_C(0x820a12ee9c7b1d3b));
     assert(fnv(b.bytes+0x10d,0xb8)==UINT64_C(0xc914d0846b43c530));
+    loop_test(&b);
     static const uint8_t id0b[]={0x20,0xf8,0x41,0xb1,0x1c,0x9d,0x80,
                                  0x27,0x80,0x1a};
     static const uint8_t tail[]={0x4c,0xf9,0x40};

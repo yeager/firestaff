@@ -59,3 +59,34 @@ TheronV1Stage2HandlerRoute theron_v1_stage2_dispatch_id0b(
     *out=result;
     return THERON_STAGE2_HANDLER_ID0B;
 }
+
+TheronV1Stage2StepRoute theron_v1_stage2_loop_step(
+    uint8_t mpr[8], uint8_t *ram, size_t size, bool decimal_mode,
+    const TheronV1Stage2PadRead samples[5], TheronV1Stage2BankRead read_bank,
+    void *context, TheronV1Stage2Step *out)
+{
+    if (!mpr || !out) return THERON_STAGE2_STEP_INVALID;
+    TheronV1Stage2Step result={0};
+    TheronV1Stage2PollRoute poll=theron_v1_stage2_poll_gate(
+        ram,size,&mpr[3],decimal_mode,samples,&result.gate);
+    if (poll==THERON_STAGE2_POLL_INVALID) return THERON_STAGE2_STEP_INVALID;
+    result.next_pc=result.gate.next_pc;
+    if (poll==THERON_STAGE2_POLL_CALLBACK) {
+        *out=result;
+        return THERON_STAGE2_STEP_CALLBACK;
+    }
+    TheronV1Stage2HandlerRoute handler=theron_v1_stage2_dispatch_id0b(
+        &result.gate,mpr,ram,size,decimal_mode,read_bank,context,&result.handler);
+    if (handler==THERON_STAGE2_HANDLER_INVALID) {
+        *out=result;
+        return THERON_STAGE2_STEP_DISPATCH_BLOCKED;
+    }
+    if (handler==THERON_STAGE2_HANDLER_OTHER) {
+        result.next_pc=result.handler.dispatch.target;
+        *out=result;
+        return THERON_STAGE2_STEP_OTHER;
+    }
+    result.next_pc=result.handler.advance.next_pc;
+    *out=result;
+    return THERON_STAGE2_STEP_ID0B;
+}

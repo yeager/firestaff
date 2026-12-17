@@ -1,0 +1,35 @@
+#ifndef THERON_V1_SYSTEM_IRQ1_DISPATCH_H
+#define THERON_V1_SYSTEM_IRQ1_DISPATCH_H
+#include "theron_v1_host_cpu_irq.h"
+#include <stddef.h>
+
+typedef struct { bool ready,jp; } TheronV1SystemIrq1Source;
+typedef struct { TheronV1HostCpuIrq core; uint8_t a,x,y; } TheronV1SystemIrq1Cpu;
+typedef enum {
+    THERON_SYSTEM_IRQ1_INVALID=-1,
+    THERON_SYSTEM_IRQ1_WORK,
+    THERON_SYSTEM_IRQ1_OTHER_VECTOR,
+    THERON_SYSTEM_IRQ1_CONTINUE,
+    THERON_SYSTEM_IRQ1_GAME_STATUS
+} TheronV1SystemIrq1Route;
+
+/* Authenticate the regional game IRQ prologue from original Track 02. */
+bool theron_v1_system_irq1_source_read(const uint8_t *track,size_t size,
+    const char *md5,TheronV1SystemIrq1Source *out);
+
+/* At $E870, project BBS1 and the normal PHA/PHX/PHY prefix. Stops at
+ * $E86D (alternate vector) or $E876 (system work). The caller executes
+ * system work before calling the dispatch continuation. Stack and mapping
+ * must remain stable during each bounded fragment. */
+TheronV1SystemIrq1Route theron_v1_system_irq1_enter(
+    const TheronV1SystemIrq1Source *,const TheronV1SceneHostIrq *,
+    TheronV1SystemIrq1Cpu *,const TheronV1HostCpuIrqBus *);
+
+/* At $E8B4 after real system work, project BBR4 and, when selected,
+ * BSR/JMP ($2208) plus game PHA/PHY/PHX. The mapped pointer and code
+ * must match the authenticated regional game entry. Stops before the
+ * VDC status read; the host IRQ reservation remains active. */
+TheronV1SystemIrq1Route theron_v1_system_irq1_dispatch(
+    const TheronV1SystemIrq1Source *,const TheronV1SceneHostIrq *,
+    TheronV1SystemIrq1Cpu *,const TheronV1HostCpuIrqBus *);
+#endif

@@ -1,0 +1,19 @@
+# System Card IRQ1 dispatch boundaries
+
+System Card $E870 tests $F5 bit 1. The clear path saves A/X/Y
+and reaches $E876 for system work. The set path reaches $E86D
+and its separate $2202 vector. The helper stops at both boundaries.
+
+After the caller executes the actual system work, $E8B4 tests
+$F5 bit 4. The clear path reaches $E8B9. The set path calls
+through $E86A and the live $2208 pointer, saving $E8B8 on the
+stack. The authenticated game entry is $42BC JP / $42BF US.
+Its PHA/PHY/PHX leave PC at the status read $42BF/$42C2.
+
+The caller supplies stable mapped source code and RAM, the live
+CPU registers and stack, and hardware cycle callbacks. The helpers
+project instruction boundaries and cycle totals. They do not model
+individual bus subcycles, run System Card CD work, or assert that
+the $2208 pointer has been installed. The existing host status
+dispatch performs the later VDC acknowledgement. The original
+System Card ROM is needed only for the optional source test.

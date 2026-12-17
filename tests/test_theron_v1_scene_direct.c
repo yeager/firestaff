@@ -1,6 +1,7 @@
 #include "theron_v1_scene_post_commands.h"
 #include "theron_v1_scene_direct.h"
 #include "theron_v1_scene_plane.h"
+#include "theron_v1_scene_row_prefix.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_media_internal.h"
 #ifdef NDEBUG
@@ -68,7 +69,13 @@ static int run(const char *path,const char *md5,bool jp)
                 &direct,&plane,&bus,map,0x70,0x69,false,st.display_saved_pointer,
                 &ds,&dc);
             assert(da==THERON_DIRECT_ROWS && dc.pc==0xcc9b && ds.remaining==0);
-            /* The source row routine is caller-owned in this test. */
+            TheronV1SceneRowPrefixSource row;
+            TheronV1SceneRowPrefix rs={0};
+            TheronV1SceneRowPrefixCall rc;
+            assert(theron_v1_scene_row_prefix_read(data,(size_t)n,md5,&row));
+            assert(theron_v1_scene_row_prefix_begin(&row,&bus,map,0x69,false,
+                &rs,&rc)==THERON_ROW_PREFIX_NEXT && rc.pc==0xcd0a);
+            /* The remaining row routine is caller-owned in this test. */
             map(m,5,0x72);
             assert(theron_v1_scene_direct_finish(&direct,&bus,m->ram,sizeof m->ram,
                 0xc1d3,false,&ds,&dc)==THERON_DIRECT_RETURN);

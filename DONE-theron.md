@@ -13514,3 +13514,19 @@ native scene or timing parity.
 - Connected the live wait instruction boundary to IRQ1 entry on the
   same hardware bus. The focused test checks the pushed return PC and
   status and the subsequent RTI.
+
+- Added a bounded stage-two loop step from $40CC through poll, dispatch
+  and the $0B cursor update. Callback and other handler boundaries remain
+  explicit, and blocked dispatch resumes without repeating the poll.
+
+## 2026-12-17 — System Card IRQ dispatch
+
+- Added bounded System Card IRQ1 entry and regional game dispatch.
+  See [System Card dispatch](docs/theron-system-irq1-dispatch.md).
+  Intervening system work remains caller-owned.
+
+## 2026-12-17 — direct row prefix
+
+- Added the source-backed $CC9B prefix and shared-record restoration.
+  See [row prefix](docs/theron-scene-row-prefix.md). The source TII
+  stages eight bytes at $2082. Subsequent row rendering remains a handoff.

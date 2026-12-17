@@ -71198,6 +71198,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_row_prefix tests/test_theron_v1_scene_row_prefix.c)
+    target_link_libraries(test_theron_v1_scene_row_prefix PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_row_prefix PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_row_prefix PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_row_prefix PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_row_prefix COMMAND test_theron_v1_scene_row_prefix)
+    set_tests_properties(theron_v1_scene_row_prefix PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_host_cpu_irq tests/test_theron_v1_host_cpu_irq.c)
     target_link_libraries(test_theron_v1_host_cpu_irq PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_host_cpu_irq PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -71210,6 +71224,24 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_host_cpu_irq_source COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_cpu_irq_source.py")
     set_tests_properties(theron_v1_host_cpu_irq theron_v1_host_cpu_irq_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_system_irq1_dispatch tests/test_theron_v1_system_irq1_dispatch.c)
+    target_link_libraries(test_theron_v1_system_irq1_dispatch PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_system_irq1_dispatch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_system_irq1_dispatch PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_system_irq1_dispatch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_system_irq1_dispatch COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_system_irq1_dispatch_source.py"
+        --test "$<TARGET_FILE:test_theron_v1_system_irq1_dispatch>")
+    add_test(NAME theron_v1_system_irq1_dispatch_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_system_irq1_dispatch_source.py")
+    set_tests_properties(theron_v1_system_irq1_dispatch theron_v1_system_irq1_dispatch_source PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
