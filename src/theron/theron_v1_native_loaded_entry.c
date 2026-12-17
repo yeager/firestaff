@@ -45,6 +45,43 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             !theron_v1_scene_cold_bus_read(b,0x8002,&v) || v!=0x80 ||
             !push(b,&c,0x40) || !push(b,&c,0x13)) return THERON_LOADED_ENTRY_INVALID;
         c.pc=0x8000; *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_CALL;
+    case 0x8000:
+        if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84 ||
+            !theron_v1_scene_cold_bus_read(b,0x8000,&v) || v!=0x20 ||
+            !theron_v1_scene_cold_bus_read(b,0x8001,&v) || v!=0x4b ||
+            !theron_v1_scene_cold_bus_read(b,0x8002,&v) || v!=0x80 ||
+            !push(b,&c,0x80) || !push(b,&c,0x02))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x804b; n=7; break;
+    case 0x804b: case 0x804c: case 0x804e:
+    case 0x8050: case 0x8052: case 0x8053: {
+        static const uint8_t setup[]={0x78,0x64,0xf5,0x77,0xf3,0x67,0xf3,0x58,0x60};
+        if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84) return THERON_LOADED_ENTRY_INVALID;
+        for (unsigned i=0;i<sizeof setup;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x804bu+i),&v) ||
+                v!=setup[i]) return THERON_LOADED_ENTRY_INVALID;
+        uint8_t lo,hi;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
+            lo!=0x02 || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
+        switch (c.pc) {
+        case 0x804b: c.p|=4u; ++c.pc; n=2; break;
+        case 0x804c:
+            if (!theron_v1_scene_cold_bus_write(b,0x20f5,0)) return THERON_LOADED_ENTRY_INVALID;
+            c.pc=0x804e; n=4; break;
+        case 0x804e: case 0x8050:
+            if (!theron_v1_scene_cold_bus_read(b,0x20f3,&v) ||
+                !theron_v1_scene_cold_bus_write(b,0x20f3,
+                    (uint8_t)(v & (c.pc==0x804e ? 0x7fu : 0xbfu))))
+                return THERON_LOADED_ENTRY_INVALID;
+            c.pc+=2; n=7; break;
+        case 0x8052: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+        default:
+            c.sp=(uint8_t)(c.sp+2u); c.pc=0x8003;
+            *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_RETURN;
+        }
+        break;
+    }
     default: return THERON_LOADED_ENTRY_INVALID;
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;

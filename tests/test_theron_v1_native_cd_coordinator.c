@@ -72,6 +72,12 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x21fd,&lo) && lo==0x13);
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x21fe,&hi) && hi==0x40);
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x21ff,&saved) && saved==0x84);
+        }
+        if (r==THERON_LOADED_ENTRY_RETURN) {
+            uint8_t cr,mask;
+            assert(h->cpu.pc==0x8003 && h->cpu.sp==0xfc);
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f3,&cr) && !(cr&0xc0));
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f5,&mask) && !mask);
             return;
         }
     }

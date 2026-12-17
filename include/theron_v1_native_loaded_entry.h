@@ -5,10 +5,12 @@
 typedef enum {
     THERON_LOADED_ENTRY_INVALID=-1,
     THERON_LOADED_ENTRY_STEP,
-    THERON_LOADED_ENTRY_CALL
+    THERON_LOADED_ENTRY_CALL,
+    THERON_LOADED_ENTRY_RETURN
 } TheronV1LoadedEntryResult;
 /* Source-checked CD_EXEC entry through the JSR $8000. CALL leaves the
  * destination unexecuted with the source return frame on the live stack.
+ * The same owner executes the $8000 call and $804B through RTS, returning RETURN at $8003.
  * The caller owns instruction timing and interrupt sampling between steps.
  * $FFF5 is the verified System Card 3 vector-bank byte for this boot ABI. */
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
