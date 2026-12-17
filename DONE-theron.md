@@ -1,3 +1,9 @@
+## 2026-12-17 — verify startup marker checks
+
+The timed startup owner now checks the live regional marker, advances
+the source pointer on a match and returns carry on a mismatch. JP/US
+tests cover both outcomes and pointer page carry through $47E9.
+
 ## 2026-12-17 — execute the reset pad scan
 
 The native reset owner executes the five indexed System Card pad samples

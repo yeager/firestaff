@@ -308,6 +308,27 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         assert(after_hi==0x13 && after_lo==(region==0xbc ? 0 : 1));
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
         assert(host->cpu.pc==0x47cf && !(host->cpu.p&1u));
+        /* The carry path checks the live marker, then advances the pointer. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,region==0xbc ? 3 : 0x50));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f9,0x81));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0xff));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x12));
+        host->cpu.pc=0x47e4; host->cpu.p|=1u; host->cpu.sp=0xf7;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<20 && host->cpu.pc!=0x47e9 && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x47e9 && host->cpu.sp==0xf7);
+        assert(!(host->cpu.p&1u));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2000,&v) && v==(region==0xbc ? 0 : 1));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&v) && v==0x13);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,region==0xbc ? 0x4872 : 0x4896,&v) && v==0xff);
+        /* A mismatching marker returns carry set without advancing. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,0));
+        host->cpu.pc=0x47e4; host->cpu.p|=1u; host->cpu.sp=0xf7;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<12 && host->cpu.pc!=0x47e9 && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x47e9 && (host->cpu.p&1u));
         host->cpu.sp=0xf7;
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,0));
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f9,0));

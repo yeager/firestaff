@@ -19,5 +19,5 @@ media and drive. It requires the caller's completed bootstrap state and
 resolved original TOC. Advance the drive through the runtime clock.
 
 The timed startup owner covers the two button waits and the post-draw
-return through $47D4. Focused JP/US tests verify source paths using original
+return and marker check through $47E9. Focused JP/US tests verify source paths using original
 media. These boundaries do not establish complete native gameplay.
