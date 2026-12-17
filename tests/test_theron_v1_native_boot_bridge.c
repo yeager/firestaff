@@ -647,7 +647,6 @@ int main(int argc,char **argv)
     for (unsigned j=0;j<4;j++) assert(ram[tail_zp[j]]==saved_tail[j]);
     uint16_t old_row=(uint16_t)(ram[14]|((uint16_t)ram[15]<<8));
     uint16_t old_addr=(uint16_t)(ram[6]|((uint16_t)ram[7]<<8));
-    uint8_t row_count;
     assert(theron_v1_scene_cold_bus_read(bus,0x4f8e,&count));
     for (unsigned extra=0; extra<1000 &&
          stage->runtime.host.cpu.pc!=(jp ? 0x5630 : 0x55b6); extra++) {
@@ -687,6 +686,24 @@ int main(int argc,char **argv)
     }
     assert(stage->runtime.host.cpu.pc==(jp ? 0x55d2 : 0x5558) &&
         stage->runtime.host.cpu.sp==0xe6);
+    unsigned loops=0;
+    for (; loops<30000000 && !(stage->runtime.host.cpu.pc==(jp ? 0x5609 : 0x558f) &&
+        ram[0x1e9]==(uint8_t)(jp ? 0x5605 : 0x558b)); loops++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    uint8_t final_lo,final_hi;
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8d,&final_lo));
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8e,&final_hi));
+    uint8_t target_lo,target_hi;
+    assert(theron_v1_scene_cold_bus_read(bus,jp ? 0x5607 : 0x558d,&target_lo));
+    assert(theron_v1_scene_cold_bus_read(bus,jp ? 0x5608 : 0x558e,&target_hi));
+    assert(loops>100 && loops<30000000 && final_lo==target_lo && final_hi==target_hi);
+    assert(stage->runtime.host.cpu.sp==0xe8);
+    assert(ram[0x1e9]==(uint8_t)(jp ? 0x5605 : 0x558b));
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
