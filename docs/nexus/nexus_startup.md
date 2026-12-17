@@ -2741,6 +2741,9 @@ capture directory when running the New Game scene test. The test
 authenticates the six capture files and checks the angle before using
 the continuous-pose route.
 
-The comparison uses captured VDP2 state and a captured camera pose.
-The live input, camera and display state still need to be connected
-to the production viewport.
+The test derives the camera yaw from the native speed accumulator,
+turn initialization and turn step, using the observed eight left inputs,
+increment and tick values. The computed yaw is checked against the
+captured camera and used to render both banks. Position, tilt and VDP2
+state still come from the capture. The production viewport still needs
+the live input, camera and display state connected.

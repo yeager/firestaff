@@ -1553,6 +1553,7 @@ int main(int argc, char **argv)
                                                         if (moved_root && *moved_root) {
                                                             uint8_t *moved_ram, *moved_vram, *moved_display[3];
                                                             Nexus_V1_SceneCamera moved_camera;
+                                                            uint16_t moved_angles[3];
                                                             size_t moved_first;
                                                             written = snprintf(path, sizeof(path), "%s/wram-hi.bin", moved_root);
                                                             if (written < 0 || (size_t)written >= sizeof(path) ||
@@ -1568,6 +1569,24 @@ int main(int argc, char **argv)
                                                                 !nexus_v1_scene_camera_decode(moved_ram + 0x9707c,
                                                                     (size_t)ram_bytes - 0x9707c, &moved_camera))
                                                                 return 121;
+                                                            memcpy(moved_angles, moved_camera.angles, sizeof(moved_angles));
+                                                            if (getenv("FIRESTAFF_NEXUS_TURN_CAPTURE_DIR")) {
+                                                                /* The paired input capture records eight left turns,
+                                                                 * with this accumulator increment and one tick each. */
+                                                                Nexus_V1_SaturnTurnState turn = {captured_camera.angles[1], 0};
+                                                                int32_t accumulator = 0x0a0000;
+                                                                unsigned tick;
+                                                                for (tick = 0; tick < 8; ++tick) {
+                                                                    int16_t speed, rate;
+                                                                    if (nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) != 1 ||
+                                                                        !nexus_v1_saturn_turn_begin(&turn, speed, 1, 0, &rate) ||
+                                                                        !nexus_v1_saturn_turn_step(&turn, rate, 1))
+                                                                        return 130;
+                                                                }
+                                                                if (turn.angle != moved_camera.angles[1] || turn.remaining)
+                                                                    return 131;
+                                                                moved_angles[1] = turn.angle;
+                                                            }
                                                             {
                                                                 uint32_t address = longword(moved_ram + 0x64564);
                                                                 size_t offset;
@@ -1614,7 +1633,7 @@ int main(int argc, char **argv)
                                                             game_display.registers = moved_display[2];
                                                             if (nexus_v1_game_scene_render_pose(&pipeline_frame,
                                                                     &game_scene, &work, &game, 2, 5, &moved_camera,
-                                                                    moved_camera.origin_translation, moved_camera.angles,
+                                                                    moved_camera.origin_translation, moved_angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay))
                                                                 return 127;
@@ -1622,7 +1641,7 @@ int main(int argc, char **argv)
                                                                     queue_tails, 512, queue_links, queued_faces, 8192) ||
                                                                 !nexus_v1_game_scene_render_pose(&pipeline_frame,
                                                                     &game_scene, &work, &game, 1, 5, &moved_camera,
-                                                                    moved_camera.origin_translation, moved_camera.angles,
+                                                                    moved_camera.origin_translation, moved_angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay) ||
                                                                 !gameplay.composition.valid ||
