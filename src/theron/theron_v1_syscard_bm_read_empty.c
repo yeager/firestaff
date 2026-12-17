@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_bm_read_empty.h"
+#include "theron_v1_syscard_bm_write.h"
 #include <string.h>
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -194,11 +195,13 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 || h->bus.mpr[2]!=0x80 ||
         h->bus.mpr[7]!=0 || (h->cpu.p&0x28u) ||
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
-        (h->cpu.pc!=0xe057 && h->cpu.pc!=0xe04b) || h->cpu.pc!=h->external_target ||
+        (h->cpu.pc!=0xe057 && h->cpu.pc!=0xe04b && h->cpu.pc!=0xe051) || h->cpu.pc!=h->external_target ||
         h->cpu.sp!=(uint8_t)(h->external_sp-2u) ||
         !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
         !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
         (uint16_t)(((uint16_t)hi<<8|lo)+1u)!=h->external_resume) return false;
+    if (h->cpu.pc==0xe051 && !theron_v1_syscard_bm_write_supported(0xe051,&h->bus))
+        return false;
     const uint8_t *ram=h->bus.storage.backup_ram;
     if (!ram || h->bus.storage.backup_size<2048 || memcmp(ram,"HUBM",4) ||
         ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17]) return false;
@@ -238,7 +241,8 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
     }
     uint16_t pc=cpu->pc;
     uint16_t entry=s->startup_target ? s->startup_target : s->deleting ? 0xe054u : 0xe04eu;
-    uint16_t routine=s->startup_target ? (entry==0xe057u ? 0xfa72u : 0xf8b8u) :
+    uint16_t routine=s->startup_target ? (entry==0xe057u ? 0xfa72u :
+        entry==0xe051u ? 0xf955u : 0xf8b8u) :
         s->deleting ? 0xfa1au : 0xf8e3u;
     unsigned cycles=0;
     if (pc==entry) cycles=4; /* JMP */

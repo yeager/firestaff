@@ -28,7 +28,7 @@ bool theron_v1_syscard_bm_empty_body_begin(TheronV1BmEmptyBody *s,
     const TheronV1BmPrefix *p,TheronV1SceneColdHost *h)
 {
     if (!s || s->host || !p || !p->bound || !p->ready || p->draining ||
-        p->faulted || (p->startup_target!=0xe057 && p->startup_target!=0xe04b) ||
+        p->faulted || (p->startup_target!=0xe057 && p->startup_target!=0xe04b && p->startup_target!=0xe051) ||
         !h || !h->bound || !h->waiting || p->bus!=&h->bus ||
         h->cpu.pc!=0xfc78 || !(h->cpu.p&4u) || h->cpu.sp!=(uint8_t)(p->initial.sp-5u) ||
         h->bus.mpr[4]!=0xf7 || p->speed!=THERON_CPU_CLOCK_LOW) return false;
@@ -162,6 +162,7 @@ TheronV1BmBodyResult theron_v1_syscard_bm_empty_body_step(TheronV1BmEmptyBody *s
         return THERON_BM_BODY_STEP;
     }
     if (s->pc==0xfcb8) return THERON_BM_BODY_READY;
+    if (s->pc==0xf958) return THERON_BM_BODY_WRITE;
     uint64_t max=7u*(s->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
     if (!theron_v1_host_line_clock_can_advance(audio->line,max,budget)) goto fault;
     TheronV1AdpcmSchedule probe=*audio->audio;

@@ -4,6 +4,7 @@
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_native_reset_irq.h"
 #include "theron_v1_syscard_bm_empty_body.h"
+#include "theron_v1_syscard_bm_write_body.h"
 
 /* Exclusive owner of the source BM prefix and any IRQ it accepts. Keep the
  * timed stage, its bus and clock at stable addresses until the service
@@ -15,7 +16,7 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     TheronV1ColdCpu interrupted;
     uint8_t mpr[8];
-    bool active,irq_active,external,faulted;
+    bool active,irq_active,external,faulted,write_body;
 } TheronV1NativeBmCoordinator;
 
 typedef enum {

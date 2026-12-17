@@ -1,5 +1,6 @@
 #include "theron_v1_system_irq1_dispatch.h"
 #include "theron_v1_native_bm_coordinator.h"
+#include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_timed.h"
@@ -16,6 +17,8 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)v; return a>=0x1fe800u && a<0x1ff000u; }
+static bool projection_write_io(void *c,uint32_t a,uint8_t v)
+{ (void)c; (void)v; return a==0x1ff807u; }
 static bool sample_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
 {
     TheronV1SceneColdMappedBus *bus=context;
@@ -327,6 +330,67 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(wait==THERON_STAGE2_TIMED_READY && host->cpu.pc==0x4515 && host->cpu.a==0);
+    assert(theron_v1_native_game_timed_service_resume(&game,previous));
+    /* Execute the real startup BM_WRITE. Compare its live backup writes
+     * against the independently implemented formatted-directory projection. */
+    next=THERON_NATIVE_GAME_TIMED_STEP;
+    for (unsigned i=0;i<100 && next==THERON_NATIVE_GAME_TIMED_STEP;i++) {
+        next=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (next==THERON_NATIVE_GAME_TIMED_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            next=THERON_NATIVE_GAME_TIMED_STEP;
+        }
+    }
+    assert(next==THERON_NATIVE_GAME_TIMED_SERVICE && host->cpu.pc==0xe051);
+    assert(theron_v1_syscard_bm_write_supported(0xe051,&host->bus));
+    uint8_t expected_backup[2048], expected_ram[8192];
+    uint8_t *expected_cd=malloc(262144); assert(expected_cd);
+    memcpy(expected_backup,backup,sizeof expected_backup);
+    memcpy(expected_ram,ram,sizeof expected_ram);
+    memcpy(expected_cd,cd,262144);
+    TheronV1SceneColdMappedBus expected_bus=host->bus;
+    expected_bus.storage.backup_ram=expected_backup;
+    expected_bus.storage.main_ram=expected_ram;
+    expected_bus.storage.cd_ram=expected_cd;
+    expected_bus.validity=NULL;
+    expected_bus.storage.read_other=read_io;
+    expected_bus.storage.write_other=projection_write_io;
+    expected_bus.storage.other_context=NULL;
+    TheronV1BmWriteHandoff handoff;
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&expected_bus,&handoff)==THERON_V1_BM_WRITE_WAIT);
+    free(expected_cd);
+    speeds=0; bm=(TheronV1NativeBmCoordinator){0};
+    assert(theron_v1_native_startup_bm_begin(&bm,timed,THERON_CPU_CLOCK_HIGH));
+    prefix_p=host->cpu.p; br=THERON_NATIVE_BM_STEP;
+    bool saw_write=false,saw_checksum=false,saw_copy=false;
+    for (unsigned i=0;i<300000 && br!=THERON_NATIVE_BM_WAIT;i++) {
+        saw_write |= host->cpu.pc==0xf958;
+        saw_checksum |= host->cpu.pc==0xfa03;
+        saw_copy |= host->cpu.pc==0xfd2c;
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(&host->bus,prefix_p,&sample));
+        uint16_t pc=host->cpu.pc;
+        uint8_t p=host->cpu.p;
+        br=theron_v1_native_bm_step(&bm,sample,speed_probe,&speeds,8);
+        if (host->cpu.pc!=pc) prefix_p=p;
+        if (br==THERON_NATIVE_BM_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else if (br!=THERON_NATIVE_BM_STEP && br!=THERON_NATIVE_BM_WAIT) {
+            fprintf(stderr,"write result=%d pc=%04x step=%u\n",br,host->cpu.pc,i); abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(br==THERON_NATIVE_BM_WAIT && speeds==2 && saw_write && saw_checksum && saw_copy);
+    assert(!host->bus.backup_enabled && !memcmp(backup,expected_backup,sizeof expected_backup));
+    wait=THERON_STAGE2_TIMED_STEP; previous=host->cpu.p;
+    for (unsigned i=0;i<100000 && wait!=THERON_STAGE2_TIMED_READY;i++) {
+        wait=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);
+        if (wait==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(wait==THERON_STAGE2_TIMED_STEP || wait==THERON_STAGE2_TIMED_READY);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(wait==THERON_STAGE2_TIMED_READY && host->cpu.a==0);
     assert(theron_v1_native_game_timed_service_resume(&game,previous));
     /* Restore the isolated controlled-test coordinator configuration. */
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));

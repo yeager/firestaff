@@ -75,11 +75,17 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
     if (c->external) return THERON_NATIVE_BM_IRQ_EXTERNAL;
     t->busy=true;
     if (c->body.bound) {
-        TheronV1BmBodyResult r=theron_v1_syscard_bm_empty_body_step(
-            &c->body,t->audio,speed,context,budget);
+        TheronV1BmBodyResult r=c->write_body ?
+            theron_v1_syscard_bm_write_body_step(&c->body,t->audio,budget) :
+            theron_v1_syscard_bm_empty_body_step(&c->body,t->audio,speed,context,budget);
         t->busy=false;
         if (r==THERON_BM_BODY_FRAME) return THERON_NATIVE_BM_FRAME;
         if (r==THERON_BM_BODY_STEP) return THERON_NATIVE_BM_STEP;
+        if (r==THERON_BM_BODY_WRITE) { c->write_body=true; return THERON_NATIVE_BM_STEP; }
+        if (r==THERON_BM_BODY_READY && c->write_body) {
+            c->write_body=false; c->body.pc=0xfc7f;
+            return THERON_NATIVE_BM_STEP;
+        }
         if (r!=THERON_BM_BODY_READY) goto fault;
         t->startup_service=(TheronV1ColdService){.host=t->host,.speed=speed,
             .context=context,.phase=THERON_COLD_SERVICE_HIGH};
