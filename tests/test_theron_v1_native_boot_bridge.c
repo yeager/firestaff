@@ -42,6 +42,7 @@ int main(int argc,char **argv)
         toc.tracks[i]=(TheronV1CdTocTrack){n,c,l};
     }
     fclose(f);
+    for (unsigned mouse_mode=0;mouse_mode<2;mouse_mode++) {
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile); assert(profile);
     assert(theron_v1_scene_cold_bootstrap_read(t2,n2,argv[2],&profile->scene_cold_bootstrap));
     profile->assets_verified=1; memcpy(profile->graphics_md5,argv[2],33);
@@ -63,6 +64,10 @@ int main(int argc,char **argv)
     assert(theron_v1_native_power_on_bind(power,&storage,&drive,&display,&vce,
         &control,&audio,scan,NULL));
     assert(theron_v1_host_physical_pad_publish(&power->pad,8,true));
+    if (mouse_mode) {
+        assert(theron_v1_native_power_on_enable_mouse(power));
+        assert(theron_v1_scene_physical_pad_mouse_update(&power->pad,20,-35,1));
+    }
     bool jp=strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0;
     TheronV1NativeGameEntryIo io={jp ? 0x57 : 0x58,jp ? 0x57 : 0x58,{8,0,0,0,0}};
     assert(!theron_v1_native_boot_bridge_open(power,profile,&io,1365,0));
@@ -73,14 +78,49 @@ int main(int argc,char **argv)
     assert(theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(bridge);
     assert(stage && stage->runtime.host.cpu.pc==0x4002);
-    assert(theron_v1_native_boot_bridge_pad(bridge)==&stage->runtime.pad);
+    TheronV1ScenePhysicalPad *pad=theron_v1_native_boot_bridge_pad(bridge);
+    assert(pad==&stage->runtime.pad);
+    /* Exercise the live mapped guest port after the power-to-stage handoff.
+     * Entry shadows remain the supplied capture values throughout. */
+    uint8_t port=0;
+    TheronV1SceneColdMappedBus *bus=&stage->runtime.host.bus;
+    if (mouse_mode) {
+        assert(pad->mouse_clock_context==&stage->runtime.line.master.elapsed_master);
+        assert(pad->mouse.pending_x==20 && pad->mouse.pending_y==-35);
+        assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x3e);
+        assert(theron_v1_scene_physical_pad_mouse_update(pad,0,0,0));
+    } else {
+        assert(theron_v1_host_physical_pad_publish(pad,0x91,true));
+        assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x3e);
+        assert(theron_v1_scene_cold_bus_write(bus,0x1000,1));
+        assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x36);
+        assert(theron_v1_scene_cold_bus_write(bus,0x1000,0));
+        assert(theron_v1_host_physical_pad_publish(pad,0x91,false));
+        assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x3f);
+        assert(theron_v1_host_physical_pad_publish(pad,8,true));
+    }
     assert(theron_v1_native_boot_bridge_step(bridge,1)==THERON_BOOT_BRIDGE_ERROR);
     unsigned frames=0,steps=0;
+    bool mouse_checked=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
         r=theron_v1_native_boot_bridge_step(bridge,32);
         if (r==THERON_BOOT_BRIDGE_FRAME) {
             ++frames;
+            uint64_t now=stage->runtime.line.master.elapsed_master/3u;
+            if (mouse_mode && !mouse_checked && now>pad->mouse.last_latch+30000u) {
+                /* Mouse timing must follow the advancing stage clock. */
+                uint8_t select=pad->select;
+                assert(theron_v1_scene_physical_pad_mouse_update(pad,0,0,1));
+                assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x3e);
+                assert(theron_v1_scene_physical_pad_mouse_update(pad,0,0,0));
+                assert(theron_v1_scene_cold_bus_write(bus,0x1000,0));
+                assert(theron_v1_scene_cold_bus_write(bus,0x1000,3));
+                assert(pad->mouse.last_latch==now);
+                assert(pad->mouse.pending_x==0 && pad->mouse.pending_y==0);
+                assert(theron_v1_scene_cold_bus_write(bus,0x1000,select));
+                mouse_checked=true;
+            }
             assert(theron_v1_native_boot_bridge_next_frame(bridge));
         } else if (r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
             fprintf(stderr,"bridge error=%d pc=%04x steps=%u\n",r,stage->runtime.host.cpu.pc,steps);
@@ -89,6 +129,7 @@ int main(int argc,char **argv)
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
+    assert(!mouse_mode || mouse_checked);
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
     assert(stage->runtime.host.cpu.pc==0x803f && stage->runtime.host.cpu.sp==0xfa);
@@ -104,6 +145,8 @@ int main(int argc,char **argv)
     fprintf(stderr,"Native boot bridge reached $803F after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
-    free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
+    free(power); free(vdc); free(ram); free(cd); free(profile);
+    }
+    free(t2); free(t19);
     return 0;
 }
