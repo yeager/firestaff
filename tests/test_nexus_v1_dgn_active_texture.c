@@ -47,6 +47,9 @@ int main(void)
                 if (raw.indexed4) {
                     if (!surface->pixels || memcmp(surface->pixels, reference, pixel_count))
                         goto shutdown;
+                    for (i = 0; i < 16; ++i)
+                        if (surface->palette[i] != nexus_v1_saturn_15bit_to_rgba(reference_palette[i]))
+                            goto shutdown;
                 } else {
                     if (!surface->direct_pixels || surface->direct_pixel_count != pixel_count)
                         goto shutdown;
