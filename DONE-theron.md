@@ -1,3 +1,10 @@
+## 2026-12-17 — route live power-on IRQ sources
+
+The power-on owner routes the optional timer and samples the live timer,
+VDC and CD interrupt lines with the controller mask. JP/US tests verify
+priority, acknowledgement and masked reset resumption on trv2. Executing
+and returning from the selected handler remains open.
+
 ## 2026-12-17 — continue the nested graphics and IRQ calls
 
 The startup projection executes the nested regional graphics prefix

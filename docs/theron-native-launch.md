@@ -31,5 +31,7 @@ The shared line clock can attach a HuC6280 timer at its current epoch.
 The timer advances in master oscillator ticks and exposes a latched IRQ
 with explicit acknowledgement. Its divider and reload phase follow
 [HuC6280::TimerSync and TimerWrite](https://github.com/libretro/beetle-pce-libretro/blob/master/mednafen/pce/huc6280.cpp).
-The power-on owner must route the timer registers and IRQ controller
-before this optional device participates in CPU execution.
+The power-on owner can attach the timer before execution and routes its
+registers and acknowledgement. IRQ arbitration samples live timer, VDC and
+CD lines with the controller mask. Handler completion and reset resumption
+remain separate operations.

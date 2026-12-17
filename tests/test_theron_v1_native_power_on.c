@@ -5,8 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+static uint8_t irq_mask,irq_status;
 static bool read_io(void *c,uint32_t a,uint8_t *v)
-{ (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+{ (void)c; if (a<0x1fe000u || a>0x1fffffu) return false;
+  *v=a==0x1ff402u ? irq_mask : a==0x1ff403u ? irq_status : 0; return true; }
 static uint32_t last_write_address;
 static uint8_t last_write_value;
 static bool write_io(void *c,uint32_t a,uint8_t v)
@@ -66,6 +68,10 @@ int main(int argc,char **argv)
     TheronV1NativePowerOn *owner=calloc(1,sizeof *owner); assert(owner);
     assert(!theron_v1_native_power_on_bind(owner,&storage,NULL,&display,&vce,&control,&audio,scan,NULL));
     assert(theron_v1_native_power_on_bind(owner,&storage,&drive,&display,&vce,&control,&audio,scan,NULL));
+    TheronV1HucTimer timer;
+    theron_v1_huc_timer_init(&timer);
+    assert(theron_v1_native_power_on_attach_timer(owner,&timer));
+    assert(!theron_v1_native_power_on_attach_timer(owner,&timer));
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
     unsigned irq=0;
     for (unsigned i=0;i<6000;i++) {
@@ -75,8 +81,21 @@ int main(int argc,char **argv)
             r=theron_v1_native_reset_timed_drain(&owner->reset,200);
         }
         if (r==THERON_RESET_TIMED_IRQ) {
-            TheronV1CpuIrqSample sample={.previous_p=owner->cpu.p,.mask_delay=7};
-            assert(theron_v1_native_reset_irq_resume(&owner->reset.reset,sample));
+            uint16_t vector;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x0c00,0x35));
+            assert(timer.load==0x35);
+            display.irq_asserted=true;
+            timer.irq_pending=true;
+            assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_HANDLER);
+            assert(vector==0xfffa && owner->reset.reset.irq_window);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1403,0));
+            assert(!theron_v1_huc_timer_pending(&timer));
+            assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_HANDLER);
+            assert(vector==0xfff8 && owner->reset.reset.irq_window && owner->cpu.pc==0xcb27);
+            irq_mask=2;
+            assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_RESUMED);
+            assert(vector==0 && !owner->reset.reset.irq_window);
+            display.irq_asserted=false; irq_mask=0;
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
