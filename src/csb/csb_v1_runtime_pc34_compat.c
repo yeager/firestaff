@@ -23697,19 +23697,25 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     if (energy < (step << 2)) { energy += 3; --step; }
     (void)csb_v1_runtime_f0406_face_party_pc34_compat(staged, champion_index);
     action = champion->ActionIndex;
-    (void)csb_v1_runtime_spawn_champion_projectile(staged, champion_index,
-        action, spell_id == UINT32_C(0x006b0000) ? PROJECTILE_SUBTYPE_OPEN_DOOR :
-            weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
-            poison_bolt ? PROJECTILE_SUBTYPE_POISON_BOLT :
-            poison_cloud ? PROJECTILE_SUBTYPE_POISON_CLOUD :
-            lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
-        PROJECTILE_CATEGORY_MAGICAL, energy, 90,
-        (weaken || poison_bolt || poison_cloud ||
-         spell_id == UINT32_C(0x006b0000)) ? COMBAT_ATTACK_MAGIC :
-            lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
-        step, THING_NONE, 0, 0, &slot);
-    /* F0326 does not modify ActionIndex; the shared action launcher does. */
-    champion->ActionIndex = (uint8_t)action;
+    /* CHAMPION.C F0327:2088-2093 rejects insufficient mana before
+     * marking statistics or calling F0326. F0412 passes zero mana but
+     * still awards XP and disables the action if F0327 returns false. */
+    if (champion->CurrentMana >= 0) {
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        (void)csb_v1_runtime_spawn_champion_projectile(staged, champion_index,
+            action, spell_id == UINT32_C(0x006b0000) ? PROJECTILE_SUBTYPE_OPEN_DOOR :
+                weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
+                poison_bolt ? PROJECTILE_SUBTYPE_POISON_BOLT :
+                poison_cloud ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+                lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
+            PROJECTILE_CATEGORY_MAGICAL, energy, 90,
+            (weaken || poison_bolt || poison_cloud ||
+             spell_id == UINT32_C(0x006b0000)) ? COMBAT_ATTACK_MAGIC :
+                lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
+            step, THING_NONE, 0, 0, &slot);
+        /* F0326 does not modify ActionIndex; the shared action launcher does. */
+        champion->ActionIndex = (uint8_t)action;
+    }
     if (csb_v1_runtime_add_skill_experience_pc34(
             staged, champion_index, skill_index, experience) < 0 ||
         !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, (attributes >> 10) & 63))
@@ -23717,11 +23723,30 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     receipt.result = 1;
     receipt.experience = experience;
     receipt.projectile_slot = slot;
-    receipt.kinetic_energy = energy;
-    receipt.step_energy = step;
+    if (champion->CurrentMana >= 0) {
+        receipt.kinetic_energy = energy;
+        receipt.step_energy = step;
+    }
     receipt.disabled_ticks = (attributes >> 10) & 63;
-    receipt.movement_disabled_ticks = 4;
-    receipt.movement_direction = champion->Direction;
+    /* CHAMPION.C F0326:2066-2069, CHANGE8_07_FIX. The
+     * movement lock is absent in S20 and F20; S21 and later supported
+     * A31/A35/F31 editions include it. */
+    if (champion->CurrentMana >= 0) switch (staged->variant_id) {
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_REFERENCE_I34_EN:
+    case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+        receipt.movement_disabled_ticks = 4;
+        receipt.movement_direction = champion->Direction;
+        break;
+    default:
+        break;
+    }
 finish_projectile_spell:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;

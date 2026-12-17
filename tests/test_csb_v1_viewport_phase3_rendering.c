@@ -4464,12 +4464,12 @@ static void test_csb_f0115_separate_cell_piles(void)
         &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
     check_int("csb.f0115.piles.count", (int)count, 2);
     if (count < 2) return;
-    /* The second thing is in absolute cell 1, so its first shift is
-     * G0217[8], regardless of the preceding absolute-cell-0 object. */
+    /* F0124 visits relative cell 0 before cell 3. With direction 1,
+     * these correspond to absolute cells 1 and 0 respectively. */
     check_int("csb.f0115.piles.first_shift",
-              overlays[0].object_placement.sprite_pile_index, 0);
+              overlays[0].object_placement.sprite_pile_index, 8);
     check_int("csb.f0115.piles.other_cell_shift",
-              overlays[1].object_placement.sprite_pile_index, 8);
+              overlays[1].object_placement.sprite_pile_index, 0);
 }
 
 static void test_csb_f0115_native_object_graphic_mapping(void)
@@ -5913,6 +5913,39 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.f0115.depth_order.near_kind", overlays[2].kind,
                   CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
         check_int("csb.f0115.depth_order.near_forward", overlays[2].forward, 1);
+        /* F0124's 0x3421 processes view cells 0, 1, 3, 2
+         * independently of the linked-list order. */
+        raw[72] = 0;
+        write_fixture_u16(raw, 64, 0u);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (3u << 14)));
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.center_cell_order.count", (int)overlay_count, 2);
+        check_int("csb.f0115.center_cell_order.first_cell",
+                  overlays[0].object_info.relative_cell, 0);
+        check_int("csb.f0115.center_cell_order.last_cell",
+                  overlays[1].object_info.relative_cell, 2);
+        /* F0124 calls F0115 with 0x0218 before the door and
+         * 0x0349 afterwards. A closed door hides the back-row object. */
+        raw[72] = 0;
+        write_fixture_u16(raw, 64, 0u);
+        raw[69] = (uint8_t)((4u << 5) | 0x10u | 4u);
+        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.closed_door.front_only_count", (int)overlay_count, 1);
+        check_int("csb.f0115.closed_door.front_cell",
+                  overlays[0].object_placement.sprite_relative_cell, 0);
+        check_int("csb.f0115.closed_door.front_thing", overlays[0].thing,
+                  bow | (1u << 14));
+        raw[69] |= 8u; /* Side door for east-facing party. */
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.side_door.no_overlay", (int)overlay_count, 0);
         check_int("csb.runtime_thing_overlay_plan.null_runtime",
                   (int)csb_v1_viewport_runtime_collect_thing_overlays(
                       NULL, overlays, sizeof(overlays) / sizeof(overlays[0])),

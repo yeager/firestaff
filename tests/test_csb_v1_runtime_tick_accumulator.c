@@ -1311,7 +1311,9 @@ static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
  * through the full light duration. */
 static void test_csb_f0412_torch(void)
 {
-    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN};
     for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_Champion *c;
@@ -1428,12 +1430,15 @@ static void test_csb_f0412_fireball(void)
                   receipt.result == 1 && receipt.experience == 80 &&
                   receipt.kinetic_energy == (mana_max ? 36 : 39) &&
                   receipt.step_energy == (mana_max ? 2 : 9) &&
-                  receipt.disabled_ticks == 42 && receipt.movement_disabled_ticks == 4 &&
-                  receipt.movement_direction == 1 && c->Direction == 1 &&
+                  receipt.disabled_ticks == 42 &&
+                  receipt.movement_disabled_ticks == ((v == 0 || v == 2 || v == 3) ? 0 : 4) &&
+                  ((v == 0 || v == 2 || v == 3) || receipt.movement_direction == 1) &&
+                  c->Direction == 1 &&
                   c->CurrentMana == 17 && !c->Incantation[0] && !c->SymbolStep &&
                   c->SkillExperience[16] == 4080 && c->SkillExperience[3] == 80 &&
-                  c->ActionIndex == CSB_V1_ACTION_NONE,
-                  "F0412 Fireball commits native XP, direction and source energy");
+                  c->ActionIndex == CSB_V1_ACTION_NONE &&
+                  (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+                  "F0412 Fireball commits native XP, direction, statistics and source energy");
             slot = receipt.projectile_slot;
             CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
                   p.projectiles.entries[slot].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
@@ -1457,6 +1462,32 @@ static void test_csb_f0412_fireball(void)
             }
             csb_v1_runtime_cleanup(&p);
         }
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_dir = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->CurrentMana = -1;
+        c->SkillExperienceValid = 1; c->SkillExperience[16] = 4000;
+        c->EnableActionEventIndex = -1; c->Direction = 2;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x69;
+        c->Incantation[2] = 0x6f; c->SymbolStep = 3;
+        for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j) c->Slots[j] = THING_NONE;
+        CHECK(csb_v1_runtime_cast_fireball_pc34(&p, 0, 0x00696f00u, 3, 16, 0xa802, &receipt) &&
+              receipt.result == 1 && receipt.projectile_slot == -1 &&
+              !receipt.movement_disabled_ticks && !p.projectiles.count &&
+              c->CurrentMana == -1 && c->Direction == 1 &&
+              !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS) &&
+              c->SkillExperience[16] > 4000 && c->EnableActionEventIndex >= 0 &&
+              !c->Incantation[0] && !c->SymbolStep,
+              "F0327 mana rejection still completes F0412 XP/C11 and clears symbols");
+        csb_v1_runtime_cleanup(&p);
     }
     {
         CSB_V1_RuntimeProfile p;
@@ -1514,8 +1545,8 @@ static void test_csb_f0412_lightning(void)
                   receipt.result == 1 && receipt.experience == 107 &&
                   receipt.kinetic_energy == (mana_max ? 36 : 39) &&
                   receipt.step_energy == (mana_max ? 2 : 9) &&
-                  receipt.disabled_ticks == 30 && receipt.movement_disabled_ticks == 4 &&
-                  receipt.movement_direction == 1 && c->Direction == 1 &&
+                  receipt.disabled_ticks == 30 && receipt.movement_disabled_ticks == (v ? 4 : 0) &&
+                  (!v || receipt.movement_direction == 1) && c->Direction == 1 &&
                   c->CurrentMana == 17 && !c->Incantation[0] && !c->SymbolStep &&
                   c->SkillExperience[17] == 4107 && c->SkillExperience[3] == 107 &&
                   c->ActionIndex == CSB_V1_ACTION_NONE,
@@ -1658,7 +1689,7 @@ static void test_csb_f0412_weaken(void)
         CHECK(csb_v1_runtime_cast_weaken_pc34(&p, 0, 0x006a6d00u, 1, 18, 0x5032, &receipt) &&
               receipt.result == 1 && receipt.experience == 38 &&
               receipt.kinetic_energy == 36 && receipt.step_energy == 2 &&
-              receipt.disabled_ticks == 20 && receipt.movement_disabled_ticks == 4 &&
+              receipt.disabled_ticks == 20 && receipt.movement_disabled_ticks == (v ? 4 : 0) &&
               c->CurrentMana == 17 && c->Direction == 1 &&
               !c->Incantation[0] && !c->SymbolStep && c->SkillExperience[18] == 4038,
               "F0412 Weaken commits native Earth XP, facing and source energy");

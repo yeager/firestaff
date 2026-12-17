@@ -31728,8 +31728,9 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 source_spell.skill_kind, source_spell.descriptor, &fireball)) &&
               (receipt.result = fireball.result,
                receipt.experience = fireball.experience, 1)))) {
-            if (fireball.result == 1) {
-                /* CHAMPION.C F0326:2070-2074 gates movement after firing. */
+            if (fireball.result == 1 && fireball.movement_disabled_ticks > 0) {
+                /* CHAMPION.C F0326:2066-2069 gates movement only on
+                 * editions that own CHANGE8_07_FIX. */
                 state->world.projectileDisabledMovementTicks = fireball.movement_disabled_ticks;
                 state->world.lastProjectileDisabledMovementDirection = fireball.movement_direction;
             }
@@ -72619,8 +72620,8 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
     }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
-        const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-        const CSB_V1_Champion *champion;
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        CSB_V1_Champion *champion;
         DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
         DM1_V1_ActionListBuildReceiptPc34 receipt;
         uint16_t hand;
@@ -72635,6 +72636,11 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
             csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
         if (set <= 0 || !m11_csb_fmtowns_build_action_list_f0383(
                 profile, championIndex, (unsigned int)set, &list, &receipt)) return 0;
+        /* MENU.C F0389 sets G0506 and ACTION_HAND after F0383. The
+         * source tick and F0388 consume the native owner as well as M11. */
+        if (csb_v1_runtime_set_acting_champion_ordinal(
+                &profile->runtime, championIndex + 1) != 0) return 0;
+        champion->Attributes |= 0x8000u;
         state->dm1ActingActionList = list;
         state->dm1ActingActionCount = receipt.actionCount;
         state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
@@ -72712,6 +72718,18 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
 
 void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
     if (!state) return;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        int ordinal = profile->runtime.acting_champion_ordinal;
+        /* F0390 can clear G0506 during the tick before the UI consumes
+         * its F0388 receipt. The presentation still holds the old owner. */
+        if (!ordinal) ordinal = (int)state->actingChampionOrdinal;
+        if (profile->runtime.party_state_valid && ordinal > 0 &&
+            ordinal <= profile->runtime.party_state.ChampionCount && ordinal <= 4)
+            profile->runtime.party_state.Champions[ordinal - 1].Attributes |= 0x8000u;
+        (void)csb_v1_runtime_set_acting_champion_ordinal(&profile->runtime, 0);
+    }
     if (m11_csb_is_atari_st_action_owner(state)) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         int ordinal = profile->runtime.acting_champion_ordinal;

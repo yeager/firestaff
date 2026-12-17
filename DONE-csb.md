@@ -2589,3 +2589,7 @@ Light and darkness casts and C70 decay now refresh the native F0337 viewport pal
 ## CSB depth order and spell controls (2026-12-17)
 
 F0115 overlays now follow square depth and native side order. Eligible D1C scenes draw the teleporter after the square's objects. F31 action rows use source charge and skill filtering; a dead caster clears runes without spending mana or RNG. The first invisibility cast marks champion icons for refresh. Complex field composition and original-media interaction checks remain open.
+
+## CSB cell order, doors and cast ownership (2026-12-17)
+
+Center-square objects follow F0115 cell order. Closed front doors admit the front object pass while hiding rear objects and groups. Projectile casts respect edition-specific movement locks, mana rejection and statistics refresh. F31 action selection publishes the native acting owner and clears it on exit. Focused source tests cover these routes; partial door clipping and complete original-frame comparison remain open.

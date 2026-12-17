@@ -10408,8 +10408,97 @@ static void expect_csb_dead_caster_clears_symbols(void)
     free(view);
 }
 
+/* Exercise the public M11 F0389 selection and G0713 readback without media.
+ * F0383 always admits the first action, then filters the optional rows. */
+static void test_fmtowns_action_snapshot_without_media(void) {
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char actions[3] = {0};
+    if (!view || !profile) {
+        expect_true(0, "F31 synthetic action fixture allocated");
+        free(view); free(profile); return;
+    }
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    profile->runtime.action_set_table_valid = 1;
+    /* Bare hand selects G0489 set 2. Reject the middle row by its
+     * impossible skill threshold, retaining and compacting the last. */
+    profile->runtime.action_sets[2][0] = 6;
+    profile->runtime.action_sets[2][1] = 7;
+    profile->runtime.action_sets[2][2] = 8;
+    profile->runtime.action_sets[2][3] = 127;
+    profile->runtime.action_sets[2][4] = 0;
+    for (int language = 0; language < 2; ++language) {
+        profile->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        expect_true(M11_GameView_SetActingChampion(view, 0) &&
+                    view->dm1ActingActionCount == 2 &&
+                    M11_GameView_GetActingActionIndices(view, actions) &&
+                    actions[0] == 6 && actions[1] == 8 && actions[2] == 255,
+                    "F31 F0383 filters and compacts action rows");
+        profile->runtime.action_sets[2][1] = 9;
+        expect_true(M11_GameView_GetActingActionIndices(view, actions) &&
+                    actions[0] == 6 && actions[1] == 8 && actions[2] == 255,
+                    "F31 action readback uses the selected snapshot");
+        M11_GameView_ClearActingChampion(view);
+        expect_true(!M11_GameView_GetActingActionIndices(view, actions),
+                    "F31 cleared action snapshot is unavailable");
+        profile->runtime.action_sets[2][1] = 7;
+    }
+    free(profile); free(view);
+}
+
+
+/* MENU.C F0389/F0388 publish G0506 and mark ACTION_HAND in
+ * CHARDESC. Exercise both F31 languages without requiring game data. */
+static void test_fmtowns_native_acting_owner_without_media(void) {
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "F31 acting owner fixture allocated");
+        free(view); free(profile); return;
+    }
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    profile->runtime.action_set_table_valid = 1;
+    profile->runtime.action_sets[2][0] = 6;
+    profile->runtime.action_sets[2][1] = 255;
+    profile->runtime.action_sets[2][2] = 255;
+    for (int language = 0; language < 2; ++language) {
+        profile->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        profile->runtime.party_state.Champions[0].Attributes = 0;
+        expect_true(M11_GameView_SetActingChampion(view, 0) &&
+                    profile->runtime.acting_champion_ordinal == 1 &&
+                    (profile->runtime.party_state.Champions[0].Attributes & 0x8000u),
+                    "F31 F0389 publishes native acting owner and action hand");
+        profile->runtime.party_state.Champions[0].Attributes = 0;
+        M11_GameView_ClearActingChampion(view);
+        expect_true(profile->runtime.acting_champion_ordinal == 0 &&
+                    (profile->runtime.party_state.Champions[0].Attributes & 0x8000u),
+                    "F31 F0388 marks the hand and clears native G0506");
+        if (M11_GameView_SetActingChampion(view, 0)) {
+            profile->runtime.acting_champion_ordinal = 0; /* F0390 tick */
+            profile->runtime.party_state.Champions[0].Attributes = 0;
+            M11_GameView_ClearActingChampion(view);
+            expect_true((profile->runtime.party_state.Champions[0].Attributes & 0x8000u) != 0,
+                        "F31 deferred F0388 retains the previous action hand owner");
+        } else expect_true(0, "F31 second selection succeeds");
+    }
+    free(profile); free(view);
+}
+
+
 int main(void) {
     expect_csb_dead_caster_clears_symbols();
+    test_fmtowns_native_acting_owner_without_media();
     const char *atari_only = getenv("FIRESTAFF_CSB_ATARI_ST_ONLY");
     const char *amiga31_only = getenv("FIRESTAFF_CSB_AMIGA31_ONLY");
     const char *amiga_only = getenv("FIRESTAFF_CSB_AMIGA_ONLY");
@@ -10418,6 +10507,7 @@ int main(void) {
         getenv("FIRESTAFF_CSB_AMIGA35_EN_ONLY");
     const char *amiga31_english_only =
         getenv("FIRESTAFF_CSB_AMIGA31_EN_ONLY");
+    test_fmtowns_action_snapshot_without_media();
     printf("=== CSB V1 M12/M11 launcher handoff boundary ===\n");
     expect_true(csb_v1_startup_sequence_source_order_valid_pc34(),
                 "CSB launcher startup sequence contract is source-ordered");
