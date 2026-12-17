@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Store and read CSB poison continuations in the native timeline attack field.
+
 - Preserve source Luck values in CSB combat snapshots.
 - Include Ninja defense in DM1 self-damage calculations.
 

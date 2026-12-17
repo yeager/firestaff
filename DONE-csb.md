@@ -1,3 +1,11 @@
+## CSB native poison timeline (2026-12-17)
+
+ReDMCSB CHAMPION.C F0322:1954–1960 writes the continuation to
+EVENT.B.Attack, and TIMELINE.C:1991–1993 reads it from that field.
+The runtime now preserves the native word byte order in both directions.
+Focused tests cover both byte orders, unrelated C bytes and continued
+poison damage. This does not establish full encounter or save parity.
+
 ## CSB floor ornament clipping (2026-12-17)
 
 F0635 retains bitmap origins that overlap the viewport even when the anchor lies outside it. Both byte orders and fully clipped bitmaps have regression coverage.

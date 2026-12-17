@@ -1117,16 +1117,20 @@ static void test_csb_f0322_native_poison_words(void)
         memset(&event, 0, sizeof(event));
         event.type = DM1_EVENT_POISON_CHAMPION;
         event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
-        event.c_cell = i == 0 ? 3 : 1;
-        event.c_effect = i == 0 ? 1 : 3;
+        /* F0322 uses EVENT.B.Attack. Deliberately poison C with unrelated
+         * bytes to ensure a native save's unused C field is ignored. */
+        event.b_mapX = i == 0 ? 3 : 1;
+        event.b_mapY = i == 0 ? 1 : 3;
+        event.c_cell = 0x55;
+        event.c_effect = 0x66;
         CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
               csb_v1_runtime_tick_v1(&p) == 1 &&
               p.party_state.Champions[0].CurrentHealth == 96 &&
               p.party_state.Champions[0].PoisonEventCount == 1,
               "C75 reads full native 0x0103 attack before F0320");
         next = find_queued_event_type(&p, DM1_EVENT_POISON_CHAMPION);
-        CHECK(next >= 0 && p.timeline_queue.events[next].c_cell == (i == 0 ? 2 : 1) &&
-              p.timeline_queue.events[next].c_effect == (i == 0 ? 1 : 2),
+        CHECK(next >= 0 && p.timeline_queue.events[next].b_mapX == (i == 0 ? 2 : 1) &&
+              p.timeline_queue.events[next].b_mapY == (i == 0 ? 1 : 2),
               "C75 writes native 0x0102 continuation for saving");
         if (next >= 0) {
             p.timeline_queue.events[next].map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
@@ -6689,8 +6693,9 @@ static void test_c38_poison_followup_and_c75_tick(void)
                   profile.timeline_queue.events[poison_event_index].map_time) ==
                   poison_c38_time + 36u &&
               profile.timeline_queue.events[poison_event_index].priority == 0u &&
-              profile.timeline_queue.events[poison_event_index].c_effect ==
-                  (uint8_t)(expected_poison - 1),
+              (((unsigned)profile.timeline_queue.events[poison_event_index].b_mapX << 8) |
+               profile.timeline_queue.events[poison_event_index].b_mapY) ==
+                  (unsigned)(expected_poison - 1),
           "poison C38 schedules C75 with Attack-1 after 36 ticks");
 
     csb_v1_runtime_init(&profile, NULL);
@@ -6712,9 +6717,14 @@ static void test_c38_poison_followup_and_c75_tick(void)
         5,
         1,
         2);
-    profile.timeline_queue.events[
-        find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION)]
-        .priority = 0;
+    {
+        int index = find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION);
+        if (index >= 0) {
+            profile.timeline_queue.events[index].priority = 0;
+            profile.timeline_queue.events[index].b_mapX = 0;
+            profile.timeline_queue.events[index].b_mapY = 5;
+        }
+    }
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C75 poison event dispatches on the current tick");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 49,
@@ -9015,8 +9025,8 @@ static void test_csb_swamp_slime_c49_poison_effect(void)
                 CHECK(profile.party_state.Champions[0].PoisonEventCount == 1u &&
                           DM1_MAP_TIME_TIME(event->map_time) == hit_time + 36u &&
                           event->priority == 0u &&
-                          event->c_effect ==
-                              (uint8_t)(expected_poison_attack - 1u) &&
+                          (((unsigned)event->b_mapX << 8) | event->b_mapY) ==
+                              (unsigned)(expected_poison_attack - 1u) &&
                           profile.csbwin_poison_event_attack[poison_event] ==
                               expected_poison_attack - 1u,
                       "F0217 poison chance schedules the authentic C75 continuation");

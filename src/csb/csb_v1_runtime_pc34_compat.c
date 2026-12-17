@@ -10585,17 +10585,15 @@ static void csb_v1_runtime_schedule_poison_champion_event(
         profile->game_time + 36u);
     event.type = DM1_EVENT_POISON_CHAMPION;
     event.priority = (uint8_t)champion_index;
-    event.b_mapX = (uint8_t)profile->party_x;
-    event.b_mapY = (uint8_t)profile->party_y;
-    /* EVENT.B.Attack is a word in the edition's native byte order.
-     * The two shared event bytes also pass through native save writers. */
-    if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
-        !csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
-        event.c_cell = (uint8_t)poison_attack;
-        event.c_effect = (uint8_t)((unsigned)poison_attack >> 8);
+    /* CHAMPION.C F0322:1954-1960 writes B.Attack. TIMELINE.C
+     * C75 reads that word. C is unrelated to the poison payload. */
+    if (profile->variant_id == CSB_V1_VARIANT_UNKNOWN ||
+        csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        event.b_mapX = (uint8_t)((unsigned)poison_attack >> 8);
+        event.b_mapY = (uint8_t)poison_attack;
     } else {
-        event.c_cell = (uint8_t)((unsigned)poison_attack >> 8);
-        event.c_effect = (uint8_t)poison_attack;
+        event.b_mapX = (uint8_t)poison_attack;
+        event.b_mapY = (uint8_t)((unsigned)poison_attack >> 8);
     }
     event_index = csb_v1_runtime_add_timeline_event(profile, &event);
     if (event_index >= 0 && event_index < DM1_EVENT_MAX_COUNT) {
@@ -10772,11 +10770,12 @@ static void csb_v1_runtime_apply_poison_event_record(
         0u) {
         profile->party_state.Champions[champion_index].PoisonEventCount--;
     }
-    if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
-        !csb_v1_runtime_native_words_are_big_endian(profile->variant_id))
-        poison_attack = (record->effect << 8) | record->cell;
+    /* C75 reads EVENT.B.Attack in the edition's native word order. */
+    if (profile->variant_id == CSB_V1_VARIANT_UNKNOWN ||
+        csb_v1_runtime_native_words_are_big_endian(profile->variant_id))
+        poison_attack = (record->mapX << 8) | record->mapY;
     else
-        poison_attack = (record->cell << 8) | record->effect;
+        poison_attack = (record->mapY << 8) | record->mapX;
     if (event_index < DM1_EVENT_MAX_COUNT &&
         profile->csbwin_poison_event_attack_valid[event_index]) {
         poison_attack = profile->csbwin_poison_event_attack[event_index];
@@ -38120,9 +38119,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
          * PoisonCharacter; ReDMCSB TIMELINE.C F0261 lines 1991-1993 then
          * decrements PoisonEventCount before CHAMPION.C F0322 applies the
          * Attack damage and source +36 requeue. The restored TIMER owns its
-         * champion priority and little-endian Attack word. The runtime C75
-         * continuation currently retains only an 8-bit attack, so reject a
-         * wider saved word rather than truncate it into a synthetic chain. */
+         * champion priority and little-endian Attack word. Preserve the
+         * complete word through the runtime C75 continuation. */
         poison_attack = (uint16_t)timer->ubyte6 |
             ((uint16_t)timer->ubyte7 << 8);
         champion_index = (int)timer->ubyte5;
