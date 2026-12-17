@@ -26831,7 +26831,9 @@ int dm2_v1_runtime_select_spell_champion(int hero_index)
         rt->source_party.hero[hero_index].curHP == 0) return 0;
     /* SKW_SET_SPELLING_CHAMPION, SKWINDOS/dm2byb.cpp:1019-1032,
      * publishes the spell sentinel before updating the right panel.
-     * Preserve curactmode as the physical hand for the M11 cast owner. */
+     * SKWINSPX/v5/skhero.cpp:2973-2997 sets both curactmode fields to 2. */
+    rt->source_curactmode = 2;
+    rt->source_party.curactmode = 2;
     rt->source_curacthero = (int16_t)(hero_index + 1);
     rt->source_selected_hand_action = 2;
     rt->source_selected_hand_2 = 2;

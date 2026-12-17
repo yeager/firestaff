@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Publish the DM2 spell selection mode to the native party state.
+
 - Preserve the shared random stream through CSB group fall damage.
 
 - Preserve zero F0191 damage rolls in CSB group attacks.

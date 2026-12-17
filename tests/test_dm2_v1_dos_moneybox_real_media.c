@@ -1399,6 +1399,26 @@ done:
     return ok;
 }
 
+static int test_spell_hand_mode(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate) goto done;
+    candidate->party.curactmode = 0;
+    candidate->party.hero[0].curHP = 100;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_select_spell_champion(0)) goto done;
+    ok = dm2_v1_runtime_get_active_champion_index() == 0 &&
+         dm2_v1_runtime_get_active_hand() == -1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1554,6 +1574,10 @@ done:
     }
     if (!test_turn_panel(archive, path)) {
         fprintf(stderr, "FAIL: DM2 turn panel redraw\n");
+        return 1;
+    }
+    if (!test_spell_hand_mode(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 spell selection leaves physical hand mode active\n");
         return 1;
     }
     if (!test_pending_leader_flags(archive, path, 1) ||

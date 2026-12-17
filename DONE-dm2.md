@@ -1,3 +1,8 @@
+## DM2 spell selection mode (2026-12-17)
+
+Spell selection now publishes the source mode in both runtime and party state.
+A DOS-save regression checks that the active physical hand is cleared.
+
 ## DM2 rune removal redraw (2026-12-17)
 
 Removing a rune now requests a panel redraw as in SKProject. A DOS-media runtime regression covers the change.
