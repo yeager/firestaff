@@ -27,6 +27,13 @@ static void map(void *p,unsigned n,uint8_t v)
 static void advance(void *p,unsigned n) { (void)p; (void)n; }
 static TheronV1CpuIrqSample last(void *p,uint8_t flags)
 { (void)p; return (TheronV1CpuIrqSample){.previous_p=flags}; }
+typedef struct { unsigned count; uint16_t address[16],word[16]; } VwrWrites;
+static void observe_vwr(void *p,uint16_t address,uint16_t word)
+{
+    VwrWrites *w=p;
+    assert(w->count<16);
+    w->address[w->count]=address; w->word[w->count++]=word;
+}
 static int run(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); if (!f || fseek(f,0,SEEK_END)) return 1;
@@ -95,6 +102,27 @@ static int run(const char *path,const char *md5,bool jp)
             assert(theron_v1_scene_row_staging_begin(&staging,&bus,
                 theron_v1_host_vdc_map_mpr,0x69,false)==THERON_ROW_STAGING_ADVANCE);
             assert(m->ram[0xc0]==1);
+            /* Feed a real regional inline record through the same mapped
+             * CPU/VDC bus. Its placement in RAM is controlled here. */
+            unsigned offset=jp?0xc0cu:0xc2du;
+            memcpy(m->ram+0x300,m->banks[15]+offset,41);
+            m->ram[0xc0]=0; m->ram[0xc2]=0x1f; m->ram[0x9b]=0;
+            m->ram[0x21]=0; m->ram[0x22]=0x10;
+            m->ram[0x24]=0; m->ram[0x92]=0;
+            assert(theron_v1_scene_row_staging_begin(&staging,&bus,
+                theron_v1_host_vdc_map_mpr,0x69,false)==THERON_ROW_STAGING_VDC);
+            VwrWrites writes={0};
+            theron_v1_vdc_device_set_vwr_observer(&device,observe_vwr,&writes);
+            assert(theron_v1_scene_row_staging_transfer(&staging,&bus,&device,0x69,false));
+            assert(writes.count==16 && m->mpr[5]==0x69);
+            for(unsigned i=0;i<16;++i) {
+                unsigned half=i/8,x=i%8;
+                uint8_t lo=m->banks[1][m->ram[0x62+16*half+x]];
+                uint8_t hi=m->banks[1][m->ram[0x6a+16*half+x]];
+                assert(writes.address[i]==0x1000+i &&
+                    writes.word[i]==(uint16_t)(lo|((unsigned)hi<<8)));
+            }
+            theron_v1_vdc_device_set_vwr_observer(&device,NULL,NULL);
             /* The remaining row routine is caller-owned in this test. */
             map(m,5,0x72);
             assert(theron_v1_scene_direct_finish(&direct,&bus,m->ram,sizeof m->ram,
