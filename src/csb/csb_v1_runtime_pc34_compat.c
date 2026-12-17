@@ -27258,13 +27258,14 @@ static void csb_v1_runtime_apply_door_timeline_record(
          (effect == DM1_EFFECT_SET && door_state == 0))) return;
     if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
         profile->current_level == record->mapIndex &&
-        profile->party_x == record->mapX && profile->party_y == record->mapY &&
-        profile->party_state_valid && profile->party_state.ChampionCount > 0) {
-        *square = (uint8_t)(*square & (uint8_t)~0x07u);
-        if (csb_v1_runtime_door_hits_party(profile))
-            csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
-        /* TIMELINE.C F0241: the source first increments Map_Time,
-         * then increments it again when reopening on the party. */
+        profile->party_x == record->mapX && profile->party_y == record->mapY) {
+        /* F0241 retries even with no champions. Only a nonempty
+         * party reopens the door and receives collision damage. */
+        if (profile->party_state_valid && profile->party_state.ChampionCount > 0) {
+            *square = (uint8_t)(*square & (uint8_t)~0x07u);
+            if (csb_v1_runtime_door_hits_party(profile))
+                csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
+        }
         csb_v1_runtime_schedule_door_animation_followup(
             profile, record, effect, source_map_time, 2u);
         return;

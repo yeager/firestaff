@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB door retries on the empty party square.
+
 - Preserve the CSB random stream through smoke and poison-cloud ticks.
 
 - Run CSB group behavior before the first champion joins.

@@ -3325,6 +3325,39 @@ static void test_csb_f0311_dexterity(void)
     }
 }
 
+static void test_csb_door_empty_party_retries(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    int event_index;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 2u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = 1;
+    p.party_y = 0;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 0;
+    queue_square_event(&p, DM1_EVENT_DOOR_ANIMATION, DM1_EFFECT_CLEAR, 1, 0);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 2u,
+          "F0241 holds a partially closed door at the empty party square");
+    event_index = find_queued_event_type(&p, DM1_EVENT_DOOR_ANIMATION);
+    CHECK(event_index >= 0 &&
+          DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 2u,
+          "F0241 retries after two ticks without reopening");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 2u,
+          "F0241 continues retrying while the empty party occupies the square");
+    CHECK(p.audio_runtime.totalRequests == 0,
+          "F0241 does not request collision sound for the empty party");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_door_crush_reopens_on_party(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -18340,6 +18373,7 @@ int main(void)
     test_csb_invisibility_expiry_marks_champion_icons();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
+    test_csb_door_empty_party_retries();
     test_csb_door_crush_reopens_on_party();
     test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();

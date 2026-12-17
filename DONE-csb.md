@@ -1,3 +1,10 @@
+## CSB door retries on an empty party square (2026-12-17)
+
+ReDMCSB TIMELINE.C F0241:751–773 retries a closing door when the party
+coordinates occupy its square. Only a nonempty party reopens the door
+and receives damage. A focused runtime test covers the empty-party
+retry alongside the existing nonempty-party test.
+
 ## CSB explosion random stream (2026-12-17)
 
 ReDMCSB PROJEXPL.C F0220:813–819 draws attack on every C25, including
