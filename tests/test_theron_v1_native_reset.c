@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool saw_vdc_low_three;
+
 static bool io_read(void *ctx,uint32_t a,uint8_t *v)
 {
     if (a<0x1fe000u || a>0x1fffffu) return false;
@@ -11,6 +13,7 @@ static bool io_read(void *ctx,uint32_t a,uint8_t *v)
 static bool io_write(void *ctx,uint32_t a,uint8_t v)
 {
     if (a<0x1fe000u || a>0x1fffffu) return false;
+    if (a==0x1fe002u && v==3u) saw_vdc_low_three=true;
     ((uint8_t *)ctx)[a-0x1fe000u]=v; return true;
 }
 int main(void)
@@ -67,6 +70,7 @@ int main(void)
     for (unsigned i=0;i<12;i++) assert(main_ram[0x200+i]==(i%2 ? 0xe8 : 0xe2));
     assert(backup[0]==0x66 && total>0);
     /* Exercise the alternate width range with the same mapped source state. */
+    saw_vdc_low_three=false;
     cpu.pc=0xe2fe;
     for (unsigned n=0;;n++) {
         unsigned cycles; bool speed;
@@ -74,6 +78,7 @@ int main(void)
         if (result==THERON_NATIVE_RESET_BOUNDARY) break;
         assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<1000);
     }
+    assert(saw_vdc_low_three);
     assert(cpu.pc==0xe33c && cpu.a==0x0a && cpu.x==0x1f);
     assert(control[0]==0x0b && control[2]==0x1f && control[3]==0x0c);
     cpu.pc=0xdead;
