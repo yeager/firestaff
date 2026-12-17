@@ -5129,7 +5129,6 @@ int nexus_v1_load_level(Nexus_V1_Engine *engine, int level) {
     /* Only hash-bound canonical bytes may cross this point. */
     nexus_v1_load_item_ibs_runtime_source(engine);
     nexus_v1_load_shop_catalog(engine);
-    (void)nexus_v1_decode_structure2_animation_materials(engine, data, size);
 
     /* LEV00 is title-only.  The first playable map is LEV01, but the Saturn
      * start selector still has no source-bound pose.  Keep both the title
@@ -5151,6 +5150,9 @@ int nexus_v1_load_level(Nexus_V1_Engine *engine, int level) {
     }
     nexus_v1_sync_dgn_runtime_pose(engine, level, engine->game.party_x,
                                    engine->game.party_y, engine->game.party_dir);
+    /* The source gate also checks game.current_level, established by the
+     * runtime pose synchronization above. */
+    (void)nexus_v1_decode_structure2_animation_materials(engine, data, size);
 
     snprintf(script_name, sizeof(script_name), "SLEV%02d.BIN", level);
     memset(&engine->level_aux_runtime_receipt, 0,
@@ -5919,7 +5921,8 @@ int nexus_v1_current_level_decode_structure2_textures(
 
         if (tex->encoding == 0x0008U) {
             uint32_t palette_bytes = 16U * 2U;
-            uint32_t image_bytes = (pixel_count + 1U) / 2U;
+            uint32_t row_bytes = ((uint32_t)tex->width + 1U) / 2U;
+            uint32_t image_bytes = row_bytes * tex->height;
             uint32_t image_abs;
             uint32_t palette_abs;
             uint32_t palette_rel = tex->palette_relative_offset;
@@ -5967,9 +5970,13 @@ int nexus_v1_current_level_decode_structure2_textures(
                     pal_src[c * 2 + 1]);
                 surface->palette[c] = nexus_v1_saturn_15bit_to_rgba(raw);
             }
-            for (i = 0; i < image_bytes; ++i) {
-                indices[i * 2] = (src[i] >> 4) & 0x0FU;
-                indices[i * 2 + 1] = src[i] & 0x0FU;
+            /* Each row starts on a byte boundary. The low nibble of
+             * an odd-width row is padding and has no output pixel. */
+            for (i = 0; i < pixel_count; ++i) {
+                uint32_t x = i % tex->width;
+                uint32_t y = i / tex->width;
+                uint8_t packed = src[y * row_bytes + x / 2U];
+                indices[i] = (uint8_t)((x & 1U) ? packed & 15U : packed >> 4U);
             }
             surface->pixels = indices;
             surface->width = tex->width;

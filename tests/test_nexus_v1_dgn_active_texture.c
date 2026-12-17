@@ -37,6 +37,25 @@ int main(void)
             if (bytes > (size_t)capacity || memcmp(pixels, reference, bytes) ||
                 (raw.indexed4 && memcmp(palette, reference_palette, sizeof(palette))))
                 goto shutdown;
+            {
+                const Nexus_DMDFTextureSurface *surface =
+                    &engine->structure2_surfaces[image];
+                size_t pixel_count = (size_t)raw.width * raw.height;
+                size_t i;
+                if (!surface->valid || surface->width != raw.width ||
+                    surface->height != raw.height) goto shutdown;
+                if (raw.indexed4) {
+                    if (!surface->pixels || memcmp(surface->pixels, reference, pixel_count))
+                        goto shutdown;
+                } else {
+                    if (!surface->direct_pixels || surface->direct_pixel_count != pixel_count)
+                        goto shutdown;
+                    for (i = 0; i < pixel_count; ++i)
+                        if (surface->direct_pixels[i] !=
+                            (uint16_t)((reference[i * 2] << 8) | reference[i * 2 + 1]))
+                            goto shutdown;
+                }
+            }
             ++count;
         }
     }
