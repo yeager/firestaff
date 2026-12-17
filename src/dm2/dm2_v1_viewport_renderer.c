@@ -44,6 +44,7 @@
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v1_world_model.h"
 #include "dm2_v1_wall_ornament.h"
+#include "dm2_v1_skproject_core.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -9654,6 +9655,97 @@ static int dm2_v1_render_hud_champion_name(
     return 1;
 }
 
+/* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
+ * 3-stat rows into the active viewport bitmap. This is separate from the
+ * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
+ * advance from the source string table. */
+static int dm2_v1_render_hud_local_stat_string(
+    DM2_V1_ViewportState *s, uint16_t rect_id, const char *text)
+{
+    DM2_V1_SkprojectTextMetricsReceipt metrics;
+    DM2_V1_InterfaceRect rect;
+    const int glyph_height = 5;
+    const int glyph_width = 5;
+    const int glyph_advance = 6;
+    const int top_adjust = 1; /* baseline y+4, then gfxstrw3(1)-height+1(-4) */
+    size_t length = 0u;
+    if (!s || !text || !s->asset_profile || !s->gdat_interface_font_rows ||
+        !s->gdat_interface_font_hash) return 0;
+    while (length < 16u && text[length]) ++length;
+    if (!length || length >= 16u ||
+        !dm2_v1_skproject_query_str_metrics(text, &metrics) ||
+        !metrics.valid || metrics.width != (int)(length * glyph_advance - 1) ||
+        metrics.height != glyph_height ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
+            metrics.width, metrics.height, &rect) ||
+        rect.w != metrics.width || rect.h != metrics.height) return 0;
+
+    /* DRAW_STRONG_TEXT's two offset palette-0 passes precede the palette-13
+     * foreground pass. The RAW7 font uses bits 0x10..0x01 for five pixels;
+     * every glyph advances six pixels, leaving the source spacing column. */
+    for (int pass = 0; pass < 3; ++pass) {
+        const int dx = pass == 1 ? 1 : 0;
+        const int dy = pass == 0 ? 1 : 0;
+        const uint8_t color = dm2_v1_hud_text_palette_color(
+            s, pass < 2 ? 0u : 13u);
+        for (size_t glyph = 0u; glyph < length; ++glyph) {
+            const uint8_t ch = (uint8_t)text[glyph];
+            for (int row = 0; row < glyph_height; ++row) {
+                const uint8_t bits = s->gdat_interface_font_rows[
+                    row * 128 + ch];
+                for (int column = 0; column < glyph_width; ++column) {
+                    if (bits & (0x10u >> column)) {
+                        DM2_V1_ViewportRect pixel = {
+                            rect.x + (int)glyph * glyph_advance + column + dx,
+                            rect.y + top_adjust + row + dy, 1, 1 };
+                        dm2_v1_fill_rect(s, &pixel, color);
+                    }
+                }
+            }
+        }
+    }
+    s->gdat_interface_font_consumed_count += (int)length;
+    return 1;
+}
+
+static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
+{
+    DM2_V1_SkprojectChampion3StatValues stats;
+    DM2_V1_SkprojectDrawPlayer3StatTextReceipt draw;
+    const DM2_V1_HudChampionState *hero;
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->source_materials_required || !s->asset_profile) return 1;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    if (profile->platform != DM2_PLATFORM_PC_EN &&
+        profile->platform != DM2_PLATFORM_PC_FR) return 1;
+    if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
+        s->hud_party.status_hero_index < 0) return 1;
+    if (s->hud_party.status_hero_index >= s->hud_party.champion_count ||
+        s->hud_party.status_hero_index >= DM2_V1_HUD_CHAMPION_SLOT_COUNT)
+        return 0;
+    hero = &s->hud_party.champions[s->hud_party.status_hero_index];
+    if (!hero->occupied || !hero->current_hp_source_bound ||
+        !hero->stats_text_source_bound) return 0;
+    memset(&stats, 0, sizeof(stats));
+    stats.cur_hp = hero->current_hp;
+    stats.max_hp = hero->max_hp;
+    stats.cur_stamina = hero->current_stamina;
+    stats.max_stamina = hero->max_stamina;
+    stats.cur_mana = hero->current_mana;
+    stats.max_mana = hero->max_mana;
+    memset(&draw, 0, sizeof(draw));
+    if (!dm2_v1_skproject_draw_player_3stat_text(&stats, &draw) ||
+        !draw.valid ||
+        !dm2_v1_render_hud_local_stat_string(s, draw.hp.rect_no,
+                                              draw.hp.text) ||
+        !dm2_v1_render_hud_local_stat_string(s, draw.stamina.rect_no,
+                                              draw.stamina.text) ||
+        !dm2_v1_render_hud_local_stat_string(s, draw.mana.rect_no,
+                                              draw.mana.text)) return 0;
+    return 1;
+}
+
 static const DM2_V1_GdatHudM11Command *dm2_v1_hud_plan_command(
     DM2_V1_ViewportState *s, int gdat_index,
     const DM2_V1_ViewportRect *rect, int kind)
@@ -11748,6 +11840,11 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 }
             }
+        }
+        if (!dm2_v1_render_hud_selected_status_text(s) &&
+            s->source_materials_required) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
         }
     }
 }

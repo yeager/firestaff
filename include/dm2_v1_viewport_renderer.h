@@ -1072,6 +1072,12 @@ typedef struct {
     int state_source_bound;
     int current_hp_source_bound;
     int16_t current_hp;
+    int stats_text_source_bound;
+    int16_t max_hp;
+    int16_t current_stamina;
+    int16_t max_stamina;
+    int16_t current_mana;
+    int16_t max_mana;
     uint8_t hp_pct;
     uint8_t stamina_pct;
     uint8_t mana_pct;

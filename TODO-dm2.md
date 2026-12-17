@@ -210,15 +210,23 @@ rectangles to `(3,4,95,115)`, `(3,4,95,123)`, and `(3,4,95,131)` under the
 same `INTERFACE_GENERAL/0` RAW4 hash `67fa6c8c`. A diagnostic
 `QUERY_BLIT_RECT` for a 30x7 string returns `(66,109,30,7)`, `(66,117,30,7)`,
 and `(66,125,30,7)` respectively; 30x7 is only a probe size, not yet the
-measured source font metric for the formatted value. M11 already carries
-source `v1e0976` into `status_hero_index` and uses it to select the status-panel
-image state, but it does not draw the three source local-text rows in the
-production DOS HUD. Rectangle 549 `(104,222,45,25)` is an image-blit query
-outside the `224x136` `INTERFACE_CHARSHEET/0/0` image and is not the placement
-owner for `DM2_DRAW_LOCAL_TEXT`; do not crop that image or put the values into
-the compact HUD. Next bind authentic string metrics/font bytes and render the
-three rows only for the selected source status pane, then verify a same-state
-DOS capture against the original.
+measured source font metric for the formatted value. Follow-up against the
+retail DOS `INTERFACE_GENERAL/0 RAW7` font (hash `a4ae36ab`) confirmed five
+visible digit columns and the `DM2_QUERY_STR_METRICS` receipt's `6*n-1` width,
+five-pixel height. The exact `41x5` `QUERY_BLIT_RECT` results for the seven
+characters in `000/000` are `(55,111,41,5)`, `(55,119,41,5)`, and
+`(55,127,41,5)`. M11 carries source `v1e0976` into `status_hero_index` and uses
+it to select the status-panel image state. Rectangle 549
+`(104,222,45,25)` is an image-blit query outside the `224x136`
+`INTERFACE_CHARSHEET/0/0` image and is not the placement owner for
+`DM2_DRAW_LOCAL_TEXT`; do not crop that image or put the values into the
+compact HUD. M11 now binds the authenticated font and source text metrics to
+the selected status pane on its PC DOS English/French route. The DOS-English
+M11 real-media test selects the source status pane, checks that all 21 source
+glyphs are consumed, and confirms pixels change in the queried RAW4 text
+region. This is local runtime coverage, not an original same-state screenshot
+comparison; DOS-French and the other native platform font/display routes
+remain unverified.
 
 2026-12-16 H2313 DOS capture retry: two additional DOSBox-X attempts against
 the local English retail archive were rejected by the raw-frame health gate.

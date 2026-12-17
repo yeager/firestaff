@@ -2140,6 +2140,48 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    {
+        DM2_V1_RuntimeFrameOwnershipReceipt before_ownership;
+        DM2_V1_RuntimeFrameOwnershipReceipt after_ownership;
+        uint8_t before_frame[sizeof(framebuffer)];
+        int changed_text_pixels = 0;
+        if (!dm2_v1_runtime_last_frame_ownership(&before_ownership)) {
+            fputs("FAIL: DM2 DOS status text lacks prior frame ownership\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        memcpy(before_frame, framebuffer, sizeof(before_frame));
+        if (!dos_click_source_event(&view, &input_owner, 7u, 0) ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != 0) {
+            fputs("FAIL: authentic DM2 DOS status selection did not choose hero 0\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!view.dm2LastRuntimeFrameAccepted ||
+            !dm2_v1_runtime_last_frame_ownership(&after_ownership) ||
+            after_ownership.gdat_interface_font_consumed <
+                before_ownership.gdat_interface_font_consumed + 21) {
+            fputs("FAIL: selected DM2 DOS status panel did not draw all three source stat strings\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        for (int y = 112; y < 132; ++y)
+            for (int x = 55; x < 96; ++x)
+                changed_text_pixels += before_frame[y * M11_FB_WIDTH + x] !=
+                    framebuffer[y * M11_FB_WIDTH + x];
+        if (changed_text_pixels == 0) {
+            fputs("FAIL: selected DM2 DOS source stat text changed no RAW4 placement pixels\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: selected DOS status pane draws HP/stamina/mana with source RAW4 and RAW7 metrics");
+    }
     if (!dos_new_game_spell_input(&view, &input_owner)) {
         fputs("FAIL: new-game DOS spell panel input\n", stderr);
         M11_GameView_Shutdown(&view);

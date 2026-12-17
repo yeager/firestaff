@@ -16334,6 +16334,12 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         dst->state_source_bound = 0;
         dst->current_hp_source_bound = 0;
         dst->current_hp = 0;
+        dst->stats_text_source_bound = 0;
+        dst->max_hp = 0;
+        dst->current_stamina = 0;
+        dst->max_stamina = 0;
+        dst->current_mana = 0;
+        dst->max_mana = 0;
         dst->portrait_index = 0u;
         /* SKWINDOS/src/c_hero.h places herotype at byte 257 of the PC-DOS
          * 0x107-byte c_hero record.  REVIVE_PLAYER writes it from the source
@@ -16393,6 +16399,12 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         if (dst->occupied && stat_inputs_valid) {
             const uint8_t *raw = rt->session_snapshot
                 .original_champion_records[slot];
+            dst->stats_text_source_bound = 1;
+            dst->max_hp = (int16_t)stat_inputs[slot].max_hp;
+            dst->current_stamina = (int16_t)stat_inputs[slot].cur_stamina;
+            dst->max_stamina = (int16_t)stat_inputs[slot].max_stamina;
+            dst->current_mana = (int16_t)stat_inputs[slot].cur_mp;
+            dst->max_mana = (int16_t)stat_inputs[slot].max_mp;
             /* Bridge receipts index the complete source party. */
             dst->hp_pct = stat_receipt.champions[slot].hp_pct;
             dst->stamina_pct = stat_receipt.champions[slot].stamina_pct;
