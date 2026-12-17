@@ -1,5 +1,12 @@
 # Theron's Quest — Keyboard and Mouse Controls
 
+The native physical-port adapter supports the standard pad and an opt-in PCE
+mouse. The SDL sampler forwards relative motion and left/right buttons when
+the mouse is selected. Standard pad mode retains keyboard and control-panel
+mouse bindings. The port state survives the stage-two handoff. This adapter
+has not yet been connected to a complete native game launch or verified for
+world-click parity.
+
 **Status reviewed 2026-12-04.** These controls describe Firestaff's native
 desktop mapping. SDL regression coverage verifies command dispatch, US
 sandals pickup/reselect/drop, and a JP source-backed wooden-shield

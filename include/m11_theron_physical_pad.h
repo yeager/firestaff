@@ -7,7 +7,9 @@
 
 /* Opt-in SDL sample for a bound native physical port. Call after SDL event
  * pumping. mode comes from the live native state. This does not execute the
- * game, dispatch commands or change the compatibility input path. */
+ * game, dispatch commands or change the compatibility input path. When the
+ * port has explicitly selected a PCE mouse, sample relative SDL motion and
+ * left/right buttons instead. The caller must sample once per event pump. */
 bool M11_TheronSamplePhysicalPad(const M11_GameViewState *,
     const M12_GamepadStatus *,const M12_GamepadMap *,TheronV1HostPadMode,
     TheronV1ScenePhysicalPad *);

@@ -13121,6 +13121,13 @@ uint8_t M11_TheronHeldGamepadPad(const M12_GamepadStatus *status,
     return held;
 }
 
+static int16_t m11_theron_mouse_delta(float value)
+{
+    if (value >= INT16_MAX) return INT16_MAX;
+    if (value <= INT16_MIN) return INT16_MIN;
+    return (int16_t)value;
+}
+
 bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     const M12_GamepadStatus *gamepad,const M12_GamepadMap *map,
     TheronV1HostPadMode mode,TheronV1ScenePhysicalPad *port)
@@ -13133,7 +13140,24 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         view->dialogOverlayActive || view->mapOverlayActive ||
         view->inventoryPanelActive || view->graphicsPopupActive || !SDL_GetKeyboardFocus()) {
         (void)theron_v1_host_physical_pad_publish(port,0,false);
+        if (port->mouse_clock)
+            (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
         return false;
+    }
+    if (port->mouse_clock) {
+        if (!SDL_GetMouseFocus())
+            return theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        float dx=0,dy=0;
+        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
+#else
+        int dx=0,dy=0;
+        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
+#endif
+        uint8_t raw=(buttons&SDL_BUTTON_LMASK ? 1u : 0u) |
+            (buttons&SDL_BUTTON_RMASK ? 2u : 0u);
+        return theron_v1_scene_physical_pad_mouse_update(port,
+            m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     const bool *keys=SDL_GetKeyboardState(&count);

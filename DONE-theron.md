@@ -1,3 +1,7 @@
+## 2026-12-17 — carry native mouse port through handoff
+
+- Preserve the opt-in PCE mouse serial state and its master-clock reference across stage two. The SDL physical sampler forwards relative motion and buttons when selected. Port and handoff tests pass on trv2. Complete launch and world-click parity remain open.
+
 ## 2026-12-17 — initialize traced video and clock audio fades
 
 - Add a direct-entry video initializer for the traced VDC timing, VCE control and IRQ shadows. The test verifies register writes and preserves unknown VRAM. Full direct boot still requires CPU, clock and service state.
