@@ -43,6 +43,14 @@ typedef struct {
     int16_t remaining;
 } Nexus_V1_SaturnTurnState;
 
+/* Initialize the turn branch at SH-2 0x06019058..0x060190c0.
+ * direction_bit is the low input-selector byte (0 or 1 for the
+ * observed left and right branches). Speed and scale are the signed
+ * low words of the source r12 and r11. The source stores the same
+ * product word as remaining and rate. The angle is preserved. */
+int nexus_v1_saturn_turn_begin(Nexus_V1_SaturnTurnState *state,
+    int16_t speed, int16_t scale, unsigned direction_bit, int16_t *rate);
+
 /* Apply the active turn branch at SH-2 0x06018bfc..0x06018c36.
  * The signed low-word product of rate and ticks is limited by the
  * magnitude of remaining. The caller owns the active flag and tick count.

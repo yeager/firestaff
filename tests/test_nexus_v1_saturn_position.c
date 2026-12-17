@@ -46,12 +46,17 @@ int main(void)
     }
     {
         /* Paired retail input writes at frames 1307 and 1407. */
-        Nexus_V1_SaturnTurnState turn = {0x8000, 100};
-        CHECK(nexus_v1_saturn_turn_step(&turn, 100, 1));
+        Nexus_V1_SaturnTurnState turn = {0x8000, 0};
+        int16_t rate = 0;
+        CHECK(nexus_v1_saturn_turn_begin(&turn, 100, 1, 0, &rate));
+        CHECK(turn.angle == 0x8000 && turn.remaining == 100 && rate == 100);
+        CHECK(nexus_v1_saturn_turn_step(&turn, rate, 1));
         CHECK(turn.angle == 0x8064 && turn.remaining == 0);
-        turn.remaining = -100;
-        CHECK(nexus_v1_saturn_turn_step(&turn, -100, 1));
+        CHECK(nexus_v1_saturn_turn_begin(&turn, 100, 1, 1, &rate));
+        CHECK(turn.angle == 0x8064 && turn.remaining == -100 && rate == -100);
+        CHECK(nexus_v1_saturn_turn_step(&turn, rate, 1));
         CHECK(turn.angle == 0x8000 && turn.remaining == 0);
+        CHECK(!nexus_v1_saturn_turn_begin(&turn, 100, 1, 2, &rate));
         CHECK(!nexus_v1_saturn_turn_step(NULL, 100, 1));
     }
     CHECK(!nexus_v1_saturn_position(0, 0, 0, 0, NULL));

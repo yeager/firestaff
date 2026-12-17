@@ -17,6 +17,14 @@ contains 16 turn events, with source rates 100 through 127 and -100 through
 for these events. The verifier checks the rate, multiplication result and
 both source writes for each event using the paired snapshots.
 
+The initialization branch at 0x06019058 through 0x060190c0 selects the
+turn sign from the low input-selector byte, multiplies the signed speed
+by the signed scale and stores the low word as both remaining turn and
+rate. The native `nexus_v1_saturn_turn_begin` implements the observed
+left and right branches. The paired initialization register capture
+checks all 16 events, including the changing speed during the holds.
+The upstream speed producer and input timing remain unbound.
+
 Build the position library and run the verifier with a complete scoped
 placement-write capture containing high WRAM and its trace receipt.
 
@@ -27,5 +35,6 @@ python3 -B scripts/verify_nexus_turn_step.py /path/to/capture --position-library
 
 For a capture with the paired active-turn register trace, add
 `--read-dump /path/to/capture` to validate the observed tick counts.
+Add `--init-dump /path/to/capture` for the paired initialization registers.
 
 Retail memory and captures remain outside the repository.

@@ -24,6 +24,8 @@ def main():
     parser.add_argument("--position-library", type=Path, required=True)
     parser.add_argument("--read-dump", type=Path,
                         help="paired active-turn register capture for tick counts")
+    parser.add_argument("--init-dump", type=Path,
+                        help="paired turn initialization register capture")
     args = parser.parse_args()
     receipt, rows = read_rows(args.capture)
     if (receipt.get("trace_file_complete") != "1" or receipt.get("master_dropped") != "0"
@@ -93,6 +95,48 @@ def main():
         if set(ticks_by_frame) != set(rates):
             parser.error("turn register and write frames differ")
     lib = ctypes.CDLL(str(args.position_library.resolve()))
+    if args.init_dump:
+        receipt = read_receipt_file(args.init_dump / "sh2-memory-read-trace-bundle.txt",
+                                    "ymir-sh2-memory-read-trace-bundle-v3")
+        if (receipt.get("trace_file_complete") != "1" or
+                receipt.get("register_snapshot_file_complete") != "1" or
+                receipt.get("master_dropped") != "0" or
+                receipt.get("slave_dropped") != "0" or
+                int(receipt.get("instruction_pc", "0"), 0) != 0x601905e):
+            parser.error("turn initialization capture is incomplete")
+        with (args.init_dump / "sh2-memory-read-register-snapshots.csv").open(newline="") as stream:
+            snapshots = list(csv.DictReader(stream))
+        if len(snapshots) != int(receipt["register_snapshot_rows"]):
+            parser.error("turn initialization register count differs from receipt")
+        fields_by_frame = dict(events)
+        seen = set()
+        begin = lib.nexus_v1_saturn_turn_begin
+        begin.argtypes = [ctypes.POINTER(TurnState), ctypes.c_int16, ctypes.c_int16,
+                          ctypes.c_uint, ctypes.POINTER(ctypes.c_int16)]
+        begin.restype = ctypes.c_int
+        for row in snapshots:
+            frame = int(row["vdp1_frame"])
+            if (row["sh2"] != "master" or row["origin"] != "cpu" or
+                    row["registers_available"] != "1" or row["width"] != "1" or
+                    int(row["instruction_pc"], 0) != 0x601905e or
+                    int(row["address"], 0) != 0x60746c3 or
+                    int(row["r14"], 0) != 0x60746c0 or
+                    int(row["r4"], 0) != 2 or frame not in fields_by_frame or frame in seen):
+                parser.error("unexpected turn initialization snapshot")
+            selector = int(row["r5"], 0)
+            if selector not in (0x200, 0x201):
+                parser.error("unverified turn selector")
+            speed = signed_word(int(row["r12"], 0) & 0xffff)
+            scale = signed_word(int(row["r11"], 0) & 0xffff)
+            state, rate = TurnState(0x8000, 0), ctypes.c_int16()
+            if (not begin(ctypes.byref(state), speed, scale, selector & 1, ctypes.byref(rate)) or
+                    state.angle != 0x8000 or
+                    (state.remaining & 0xffff) != fields_by_frame[frame]["initial_remaining"] or
+                    (rate.value & 0xffff) != fields_by_frame[frame]["rate"]):
+                parser.error(f"native turn initialization differs at frame {frame}")
+            seen.add(frame)
+        if seen != set(fields_by_frame):
+            parser.error("turn initialization and write frames differ")
     step = lib.nexus_v1_saturn_turn_step
     step.argtypes = [ctypes.POINTER(TurnState), ctypes.c_int16, ctypes.c_int16]
     step.restype = ctypes.c_int

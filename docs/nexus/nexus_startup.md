@@ -2723,3 +2723,10 @@ The associated read trace identifies the temporary at 0x060ffeb4.
 The external evidence directory includes the stack and read receipts.
 The captured transition exercises the lower Z boundary. Other boundaries
 are derived from the SH-2 instructions and need additional captures.
+
+The analyzer also applies the native vector to the preceding placement and
+normalizes the result. All 98 transitions match the captured grid and both
+offset longs. The separate middle placement word has its own source path.
+
+The paired turn initialization and active-step checks are described in
+[the Saturn turn-step notes](../nexus_saturn_turn_step.md).

@@ -130,6 +130,21 @@ static int16_t signed_half(uint16_t word)
     return word < 0x8000u ? (int16_t)word : (int16_t)((int32_t)word - 65536);
 }
 
+int nexus_v1_saturn_turn_begin(Nexus_V1_SaturnTurnState *state,
+    int16_t speed, int16_t scale, unsigned direction_bit, int16_t *rate)
+{
+    int32_t signed_speed;
+    int16_t product;
+    if (!state || !rate || direction_bit > 1u) return 0;
+    /* The source selects the sign before muls.w and stores the low word. */
+    signed_speed = direction_bit ? -(int32_t)speed : (int32_t)speed;
+    signed_speed = signed_half((uint16_t)signed_speed);
+    product = signed_half((uint16_t)(signed_speed * scale));
+    state->remaining = product;
+    *rate = product;
+    return 1;
+}
+
 int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
                               int16_t rate, int16_t ticks)
 {
