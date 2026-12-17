@@ -1,3 +1,9 @@
+## 2026-12-17 — advance native CD startup and raster IRQs
+
+- Coordinate source-timed Backup RAM and CD service prefixes with live IRQ1 handling. The paired startup tests reach the next game boundary at $40D0 and compare transferred sectors with authenticated media.
+- Create the first Backup RAM record from the decoded System Card rules. Original Track 02 data supplies the request. An independent reference BRAM byte comparison remains open.
+- Execute the regional game IRQ status test, raster prefix and palette service through their source boundaries. The raster and palette owners remain opt-in and downstream rendering remains open.
+
 ## 2026-12-17 — coordinate native startup and input ownership
 
 - Execute the first source IRQ1 and RTI on the timed game bus. Paired JP/US tests verify restoration of the interrupted CPU. Entry counters and previous pad samples are explicit inputs to the direct-entry contract.
