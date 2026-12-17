@@ -1,3 +1,8 @@
+## 2026-12-17 — initialize traced video and clock audio fades
+
+- Add a direct-entry video initializer for the traced VDC timing, VCE control and IRQ shadows. The test verifies register writes and preserves unknown VRAM. Full direct boot still requires CPU, clock and service state.
+- Clock ADPCM fade control using the pinned Ares timing and apply timestamped gain during native mixing. JP/US power-on tests pass on trv2. Analog filtering remains unverified.
+
 ## 2026-12-17 — clock native ADPCM playback
 
 - Execute register-triggered playback using the shared decoder and master-clock sample events. JP/US native tests and stage handoffs pass on trv2. Analog filtering and fading remain open.
