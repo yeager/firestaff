@@ -22,6 +22,9 @@ void m11_csb_draw_amiga_champion_bars(
 static void put16_be(unsigned char *p, unsigned int v)
 { p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
 
+int m11_csb_paint_amiga_status_box(const M11_AssetSlot *, unsigned char *,
+                                    int, int, int, int);
+
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 int main(void)
@@ -52,6 +55,23 @@ int main(void)
     m11_csb_draw_amiga_inventory_status_portrait(view, profile, frame, 320, 200);
     CHECK(frame[76] == 12 && frame[77] == 5);
     CHECK(frame[320 + 76] == 10 && frame[320 + 77] == 12);
+    memset(frame, 0xEE, sizeof(frame));
+    {
+        M11_AssetSlot dead = {0};
+        unsigned char pixels[67 * 29];
+        memset(pixels, 5, sizeof(pixels));
+        dead.loaded = 1; dead.width = 67; dead.height = 29; dead.pixels = pixels;
+        memset(frame, 0xEE, sizeof(frame));
+        CHECK(m11_csb_paint_amiga_status_box(NULL, frame, 320, 200, 1, 1));
+        CHECK(frame[69] == 12 && frame[28 * 320 + 135] == 12);
+        CHECK(frame[68] == 0xEE && frame[136] == 0xEE && frame[29 * 320 + 69] == 0xEE);
+        CHECK(m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 2, 0));
+        CHECK(frame[138] == 5 && frame[28 * 320 + 204] == 5 && frame[205] == 0xEE);
+        CHECK(!m11_csb_paint_amiga_status_box(NULL, frame, 320, 200, 0, 0));
+        CHECK(!m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 4, 0));
+        dead.width = 66;
+        CHECK(!m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 0, 0));
+    }
     memset(frame, 0xEE, sizeof(frame));
     view->candidateMirrorPanelActive = 1;
     m11_csb_draw_amiga_inventory_status_portrait(view, profile, frame, 320, 200);

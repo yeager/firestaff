@@ -13400,6 +13400,25 @@ void m11_csb_draw_amiga_champion_bars(
     }
 }
 
+/* CHAMDRAW.C F0292 fills the living C151..C154 status zone with
+ * C12, or blits the opaque C008 dead-champion graphic into that zone. */
+int m11_csb_paint_amiga_status_box(const M11_AssetSlot *dead,
+    unsigned char *fb, int width, int height, int champion, int alive)
+{
+    if (!fb || width < 320 || height < 200 || champion < 0 || champion >= 4)
+        return 0;
+    if (alive) {
+        m11_fill_rect(fb, width, height, 69 * champion, 0, 67, 29, 12u);
+        return 1;
+    }
+    if (!dead || !dead->loaded || !dead->pixels ||
+        dead->width != 67u || dead->height != 29u) return 0;
+    for (int row = 0; row < 29; ++row)
+        memcpy(fb + (size_t)row * (size_t)width + 69u * (unsigned)champion,
+               dead->pixels + (size_t)row * 67u, 67u);
+    return 1;
+}
+
 /* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
  * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
  * C151+n, a 43x7 name box, and an x=1 text origin. */
@@ -13416,11 +13435,10 @@ static void m11_csb_draw_amiga_status_names(
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
         unsigned char color;
-        if (!champ->CurrentHealth ||
-            (state->inventoryPanelActive && i == m11_inventory_champion_index(state)))
+        if (champ->CurrentHealth &&
+            state->inventoryPanelActive && i == m11_inventory_champion_index(state))
             continue;
-        color = i == m11_csb_hud_leader_index(state) ? 9u : 13u;
-        m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
+        color = champ->CurrentHealth && i == m11_csb_hud_leader_index(state) ? 9u : 13u;
         for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                 69 * i + 1 + c * 6, 1, (unsigned char)champ->Name[c], color, 1, 1);
@@ -13844,6 +13862,16 @@ static int m11_csb_present_amiga_runtime_surface(
         m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
                       outer_rect.x, outer_rect.y, outer_rect.w, outer_rect.h,
                       0u);
+    }
+    /* F0292 status boxes precede the portrait, name and F0287 bars. */
+    if (profile->runtime.party_state_valid) {
+        for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i) {
+            const int alive = profile->runtime.party_state.Champions[i].CurrentHealth != 0;
+            const M11_AssetSlot *dead = alive ? NULL :
+                M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 8u);
+            if (!m11_csb_paint_amiga_status_box(dead, framebuffer, framebuffer_width,
+                                                framebuffer_height, i, alive)) goto done;
+        }
     }
     for (row = 0; row < expected_height; ++row) {
         unsigned char *destination = framebuffer +

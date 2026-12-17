@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore Amiga CSB status boxes and correct creature immobility and door visibility.
+
 - Restore native Amiga CSB champion health, stamina and mana bars.
 
 - Restore native Amiga movement controls alongside the CSB action panel.

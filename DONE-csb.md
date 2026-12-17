@@ -1,3 +1,9 @@
+## Amiga status boxes and creature sight (2026-12-17)
+
+F0292 restores native living and dead champion status boxes. F0202 rejects
+immobile creatures before movement checks, and F0197 resolves closed-door
+visibility from the map door set. Controlled CSB fixtures cover these routes.
+
 ## Amiga champion status bars (2026-12-17)
 
 F0287 now resolves the native C195 to C206 bar zones from C696 and draws

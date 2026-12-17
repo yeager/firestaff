@@ -5068,7 +5068,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
     test_put_le16(raw, 60, 0u);
     test_put_le16(raw, 66, (uint16_t)(4u << 10));
     test_put_le16(raw, 84, 0xfffeu);
-    raw[88] = 11u; /* Side-attacking creature makes diagonal sight stable. */
+    raw[88] = 11u; /* G0243 C255_IMMOBILE cannot take an F0202 step. */
     raw[89] = 0xffu;
     test_put_le16(raw, 90, 40u);
     test_put_le16(raw, 98, (uint16_t)(0x0100u | (1u << 5))); /* C0, one creature, east. */
@@ -5136,8 +5136,8 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
             ? queued_group_behavior_deadline(
                   &profile.timeline_queue.events[c37_index]) - profile.game_time
             : 0u;
-        CHECK(c37_index >= 0 && c37_delay >= 23u && c37_delay <= 26u,
-              "visible C7 schedules its remaining quarter interval plus jitter");
+        CHECK(c37_index >= 0 && c37_delay >= 49u && c37_delay <= 50u,
+              "immobile visible C7 schedules its halved fallback interval");
         CHECK(c37_index >= 0 &&
                   profile.timeline_queue.events[c37_index].type ==
                       DM1_EVENT_UPDATE_ASPECT_GROUP &&
@@ -5145,6 +5145,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
               "F0208 selects the earlier C32 aspect boundary and carries C37 ticks");
     }
 }
+
 
 static void test_c32_visible_adjacent_party_enters_attack(void)
 {
@@ -9985,6 +9986,77 @@ static void test_c38_rechecks_group_sight_before_turning(void)
     CHECK(p.party_state.Champions[0].CurrentHealth == 500 &&
               (test_get_le16(raw, 96) & 15u) == 7u,
           "C38 enters C7 when the source whole-group sight recheck fails");
+}
+
+static void test_c38_closed_door_visibility_uses_map_door_set(void)
+{
+    int door_type;
+    for (door_type = 0; door_type < 4; ++door_type) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[256];
+        int i;
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 5;
+        dungeon.level_heights[0] = 5;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        for (i = 0; i < 25; ++i) raw[i] = (uint8_t)(1u << 5);
+        dungeon.square_first_thing_base = 40;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 100;
+        dungeon.thing_type_counts[4] = 1;
+        dungeon.thing_data_bases[0] = 130;
+        dungeon.thing_type_counts[0] = 1;
+        dungeon.map_door_set0[0] = 1; /* Wooden */
+        dungeon.map_door_set1[0] = door_type;
+        raw[2 * 5 + 2] |= 0x10u;
+        raw[2 * 5 + 3] = (uint8_t)((4u << 5) | 0x10u | 4u);
+        test_put_le16(raw, 40, (uint16_t)(4u << 10));
+        test_put_le16(raw, 42, 0u);
+        test_put_le16(raw, 100, THING_ENDOFLIST);
+        test_put_le16(raw, 102, THING_ENDOFLIST);
+        raw[104] = 17u;
+        raw[105] = 0u;
+        test_put_le16(raw, 106, 200u);
+        test_put_le16(raw, 114, (uint16_t)((2u << 8) | 6u));
+        test_put_le16(raw, 130, THING_ENDOFLIST);
+        test_put_le16(raw, 132, 1u); /* Select DoorSet1. */
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 2;
+        profile.party_y = 4;
+        profile.champion_count = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderIndex = 0;
+        profile.party_state.Champions[0].CurrentHealth = 500;
+        profile.party_state.Champions[0].MaximumHealth = 500;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 1u;
+        profile.active_group_state_count = 1;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 2;
+        profile.active_group_state[0].map_y = 2;
+        profile.active_group_state[0].directions = 2u;
+        profile.active_group_state[0].target_map_x = 0;
+        profile.active_group_state[0].target_map_y = 0;
+        queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+                           DM1_EFFECT_SET, 2, 2);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "C38 closed-door sight fixture dispatches");
+        CHECK((profile.active_group_state[0].target_map_x == 2 &&
+               profile.active_group_state[0].target_map_y == 4) ==
+                  (door_type == 0 || door_type == 3),
+              "F0197 sight uses the selected map door material");
+    }
 }
 
 static void test_c38_hidden_party_returns_to_group_approach(void)
@@ -16624,6 +16696,7 @@ int main(void)
     test_c38_quarter_square_repositions_before_melee();
     test_c38_invisibility_media_sight();
     test_c38_rechecks_group_sight_before_turning();
+    test_c38_closed_door_visibility_uses_map_door_set();
     test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation();
     test_c37_group_stair_transition();

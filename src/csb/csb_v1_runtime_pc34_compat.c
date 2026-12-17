@@ -6664,6 +6664,11 @@ static int csb_v1_runtime_f0202_destination_is_blocked(
 
     if (!dungeon || !creature || level < 0 || level >= dungeon->level_count)
         return 1;
+    /* GROUP.C F0202 rejects C255_IMMOBILE before any terrain or party
+     * checks. Use the variant's G0243 table, not the scheduling fallback
+     * of 100 ticks used by F0209. */
+    if (csb_v1_runtime_creature_movement_ticks(profile, creature->creatureType) == 255)
+        return 1;
     raw_square = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
     if (raw_square < 0) return 1;
     square_type = (dungeon->square_bytes == 1)
@@ -7757,6 +7762,28 @@ static int csb_v1_runtime_f0199_square_blocks_view(
     memset(&sight, 0, sizeof(sight));
     sight.elementType = type;
     sight.doorState = *square & 0x07;
+    if (type == 4 && (sight.doorState == 3 || sight.doorState == 4)) {
+        const CSB_V1_DungeonData *dungeon = context->profile->dungeon_handle;
+        const uint8_t *door;
+        int thing_type, thing_size;
+        int first = csb_v1_dungeon_get_first_thing(
+            dungeon, context->level, map_x, map_y);
+        door = first < 0 ? NULL : csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)first, &thing_type, NULL, &thing_size);
+        /* GROUP.C F0197 uses G0275[door->Type], which F0174 binds
+         * from the map's DoorSet0/1. Portcullis and Ra doors are
+         * transparent even when closed. An invalid C00 stays opaque. */
+        if (door && thing_type == 0 && thing_size >= 4 &&
+            context->level >= 0 && context->level < dungeon->level_count) {
+            int door_set = (csb_v1_runtime_read_u16(door + 2) & 1u)
+                ? dungeon->map_door_set1[context->level]
+                : dungeon->map_door_set0[context->level];
+            if (door_set >= 0 && door_set < 4)
+                sight.creaturesCanSeeThrough =
+                    (CSB_doorInfo[door_set].flags &
+                     CSB_MASK_DOOR_CREATURES_CAN_SEE_THROUGH) != 0;
+        }
+    }
     sight.fakeWallOpen = (*square & 0x04) != 0;
     sight.fakeWallImaginary = (*square & 0x01) != 0;
     return F0817d_DM1_GROUP_IsViewPartyBlocked_Compat(&sight);
@@ -7955,6 +7982,8 @@ static int csb_v1_runtime_c7_direction_is_possible(
     int levitates;
 
     if (out_flux_cage) *out_flux_cage = 0;
+    if (!creature || csb_v1_runtime_creature_movement_ticks(
+            profile, creature->creatureType) == 255) return 0;
     raw_square = csb_v1_dungeon_get_raw_square(
         dungeon, level, destination_x, destination_y);
     if (raw_square < 0) return 0;
