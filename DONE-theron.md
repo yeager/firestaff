@@ -14083,3 +14083,7 @@ The clip entry JSR uses seven HuC6280 cycles.
 Loaded CD_READ now executes through the command setup at $EC1D.
 The clip descriptor owner executes $C247 through the live RTS. Paired
 source tests cover 52 descriptor flag and parity combinations.
+
+The loaded CD read prefix now executes through $EC4E to the $E900 hardware
+service boundary. Paired boot tests check the nested stack and live command
+state.

@@ -180,16 +180,18 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=0xec1d || stage->runtime.host.cpu.sp!=0xf8)
+    if (stage->runtime.host.cpu.pc!=0xe900 || stage->runtime.host.cpu.sp!=0xf6)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(stage->runtime.host.cpu.pc==0xec1d && stage->runtime.host.cpu.sp==0xf8);
-    assert(ram[0xfb]==0x80 && ram[0xf8]==0x19 && ram[0xfc]==2);
+    assert(stage->runtime.host.cpu.pc==0xe900 && stage->runtime.host.cpu.sp==0xf6);
+    assert(ram[0xfb]==0x80 && ram[0xf8]==0 && ram[0xfc]==2);
     assert(ram[0x24c]==8 && ram[0x24d]==ram[0xfc] &&
         ram[0x24e]==ram[0xfd] && ram[0x24f]==ram[0xfe]);
-    for (unsigned i=0x250;i<=0x255;i++) assert(ram[i]==0);
-    for (unsigned i=0;i<5;i++) assert(ram[0x260+i]==ram[0xf8+i]);
+    for (unsigned i=0x251;i<=0x255;i++) assert(ram[i]==0);
+    for (unsigned i=2;i<5;i++) assert(ram[0x260+i]==ram[0xf8+i]);
     assert(ram[0x267]==ram[0xff] && ram[0xfc]==2 && ram[0xff]==1);
+    assert(ram[0x280]==0x19 && ram[0x250]==0x19 && ram[0xf9]==0xc8);
+    assert(ram[0x1f7]==0x50 && ram[0x1f8]==0xec);
     assert(ram[0x1f9]==0xe2 && ram[0x1fa]==0x81);
     assert(ram[0x1fb]==0x11 && ram[0x1fc]==0x80);
     assert(ram[0x1fd]==0x13 && ram[0x1fe]==0x40);
@@ -205,7 +207,7 @@ int main(int argc,char **argv)
     assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $EC1D after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $E900 after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

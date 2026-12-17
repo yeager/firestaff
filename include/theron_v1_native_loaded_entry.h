@@ -12,8 +12,8 @@ typedef enum {
  * destination unexecuted with the source return frame on the live stack.
  * The same owner executes the $804B and $823F calls and the live
  * VBlank wait, $8243 table copy and $81D4 setup. The $E006 CD_READ
- * initializer and command preparation run through $F336. RETURN leaves
- * $EC1D unexecuted with the source CD_READ arguments and frames live.
+ * initializer, command preparation and read prefix run through $EC4E.
+ * RETURN leaves $E900 unexecuted with the CD_READ hardware frame live.
  * The caller owns instruction timing and interrupt sampling between steps.
  * $FFF5 is the verified System Card 3 vector-bank byte for this boot ABI. */
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
