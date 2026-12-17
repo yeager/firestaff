@@ -14097,3 +14097,7 @@ and nested caller frames. The remaining hardware service is a boundary.
 
 The loaded CD status selection executes to the $E985 handshake call with
 the live nested stack. Paired boot tests verify the boundary.
+
+The loaded CD handshake now executes $EA27/$EA35 and resumes after $E988.
+The native scene draw prefix executes the source branches to $C2EB or
+returns through the original rejection path.

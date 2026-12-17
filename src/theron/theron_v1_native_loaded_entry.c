@@ -5,6 +5,7 @@
 #include "theron_v1_syscard_cd_read_prefix.h"
 #include "theron_v1_syscard_cd_hw_prefix.h"
 #include "theron_v1_syscard_cd_select.h"
+#include "theron_v1_syscard_cd_handshake.h"
 
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
@@ -383,11 +384,19 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         if (r==THERON_CD_HW_PREFIX_INVALID) return THERON_LOADED_ENTRY_INVALID;
         return r==THERON_CD_HW_PREFIX_BOUNDARY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
     }
-    if ((cpu->pc>=0xe95au && cpu->pc<=0xe985u) || cpu->pc==0xe98au ||
+    if ((cpu->pc>=0xe95au && cpu->pc<0xe985u) || cpu->pc==0xe98au ||
         cpu->pc==0xe908u || cpu->pc==0xe933u) {
         TheronV1CdSelectResult r=theron_v1_syscard_cd_select_step(b,cpu,cycles);
         if (r==THERON_CD_SELECT_INVALID) return THERON_LOADED_ENTRY_INVALID;
         return r==THERON_CD_SELECT_BOUNDARY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+    }
+    if (cpu->pc==0xe985u || cpu->pc==0xe988u ||
+        (cpu->pc>=0xea27u && cpu->pc<=0xea3au)) {
+        bool returning_to_probe=cpu->pc==0xe988u;
+        TheronV1CdHandshakeResult r=theron_v1_syscard_cd_handshake_step(b,cpu,cycles);
+        if (r==THERON_CD_HANDSHAKE_INVALID) return THERON_LOADED_ENTRY_INVALID;
+        return (r==THERON_CD_HANDSHAKE_BOUNDARY || returning_to_probe) ?
+            THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc==0x800cu || cpu->pc==0x8243u || cpu->pc==0x8246u ||
         cpu->pc==0x8249u || cpu->pc==0x824cu || cpu->pc==0x824fu ||

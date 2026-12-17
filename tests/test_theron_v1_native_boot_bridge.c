@@ -122,9 +122,12 @@ int main(int argc,char **argv)
     uint32_t *pixels=NULL;
     bool scan_active=false;
     bool mouse_checked=false;
+    bool handshake_seen=false, handshake_return_seen=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
         r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (stage->runtime.host.cpu.pc==0xea35) handshake_seen=true;
+        if (handshake_seen && stage->runtime.host.cpu.pc==0xe988) handshake_return_seen=true;
         if (r==THERON_BOOT_BRIDGE_FRAME) {
             ++frames;
             uint64_t now=stage->runtime.line.master.elapsed_master/3u;
@@ -173,6 +176,7 @@ int main(int argc,char **argv)
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
+    assert(handshake_seen && handshake_return_seen);
     assert(!mouse_mode || mouse_checked);
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     if (r!=THERON_BOOT_BRIDGE_BOUNDARY)
@@ -180,10 +184,10 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=0xe985 || stage->runtime.host.cpu.sp!=0xf6)
+    if (stage->runtime.host.cpu.pc!=0xe95e || stage->runtime.host.cpu.sp!=0xf6)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(stage->runtime.host.cpu.pc==0xe985 && stage->runtime.host.cpu.sp==0xf6);
+    assert(stage->runtime.host.cpu.pc==0xe95e && stage->runtime.host.cpu.sp==0xf6);
     assert(ram[0xfb]==0x80 && ram[0xf8]==0 && ram[0xfc]==2);
     assert(ram[0x24c]==8 && ram[0x24d]==ram[0xfc] &&
         ram[0x24e]==ram[0xfd] && ram[0x24f]==ram[0xfe]);
@@ -207,7 +211,7 @@ int main(int argc,char **argv)
     assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $E985 after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $E95E after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
