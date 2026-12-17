@@ -90,8 +90,10 @@ RLOWFIX, BKR, write trace, trace bundle and VRAM snapshot as arguments.
 The first-slot selection outline is drawn by the retail byte writer at
 `0x060232b4`. Its frame-6 trace covers the 108x14 outline at (26,56).
 The frame-659 snapshot contains index `0x83` on all 240 edge pixels.
-The outline adapter accepts the current source-bound colour index from its
-caller. The animation state that selects that index remains unbound.
+Ghidra decompilation of Japanese DM.BIN `FUN_0603242c` and
+`FUN_06032162` shows both callers pass `0xffffff83` to the outline writer
+`FUN_060232b4`. The index is fixed and its CRAM colour changes. The
+source-bound outline adapter uses 0x83 for this observed selection.
 
 ## Complete observed Load-panel NBG0 plane
 
@@ -102,22 +104,23 @@ bus traces record all 1,728 source pixels. The six Japanese heading glyphs
 match 299 writes from FONT012 bank 1 at (111,30). The source glyph order is
 bound to this observed heading.
 
-With the captured outline index 0x83, the composed 320x224 NBG0 plane matches
+With the retail outline index 0x83, the composed 320x224 NBG0 plane matches
 all 71,680 indices in the retained frame-659 VRAM snapshot. The test checks
 the entire plane and rejects modified source data atomically. Run
 `scripts/verify_nexus_load_heading.py` with the original MENU.BPK, RLOWFIX.BIN
 and capture directory to reproduce the heading join. The caller must provide
-the outline index for the current state. Other VDP layers, input ownership
-and the live Continue transition remain separate work.
+the authenticated sources and first selected card. Other VDP layers, input
+ownership and the live Continue transition remain separate work.
 
 ## Observed Load-panel NBG0 palette
 
 `nexus_v1_saturn_bkr_load_nbg0_palette` reads the Japanese MENU.BPK PALT
 and replaces index 0x83 with the caller-selected word from RHIFIX.BIN PALT
 version 0. Retail `FUN_06038e30` and the SH-2/VDP2 trace establish the
-four-frame sequence described in `nexus_startup.md`. The caller must supply
-the animation index. This helper does not reconstruct the complete CRAM or
-establish the animation scheduler.
+four-frame sequence described in `nexus_startup.md`. The caller supplies the animation index. The adjacent palette clock models
+the four active calls between writes and wraps the index modulo 32. It
+initializes after a known write and leaves activation and call timing to
+the caller. This helper does not reconstruct the complete CRAM.
 
 Set `FIRESTAFF_NEXUS_RHIFIX_FILE` to the authenticated Japanese RHIFIX.BIN
 and `FIRESTAFF_NEXUS_LOAD_CRAM_FILE` to the frame-659 CRAM snapshot when
@@ -125,3 +128,7 @@ running the real-card test with the MENU.BPK and VRAM variables above.
 The test checks all 32 source words and compares every nonzero pixel in the
 composed plane with captured CRAM at index 31. Unused palette entries can
 differ from the live CRAM. The helper is not yet connected to the live menu.
+
+The outline immediate can be checked against the authenticated Japanese
+DM.BIN with `scripts/verify_nexus_load_outline_source.py`. The Ghidra
+callers pass the sign-extended immediate to the border writer.

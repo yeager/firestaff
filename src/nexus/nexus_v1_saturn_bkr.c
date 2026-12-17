@@ -292,6 +292,30 @@ int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
     return 1;
 }
 
+int nexus_v1_saturn_bkr_load_palette_clock_after_write(
+    Nexus_V1_LoadPaletteClock *clock, unsigned int index)
+{
+    if (!clock || index >= 32U) return 0;
+    clock->displayed_index = (uint8_t)index;
+    clock->calls_until_write = 3U;
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_load_palette_clock_step(Nexus_V1_LoadPaletteClock *clock)
+{
+    if (!clock || clock->displayed_index >= 32U || clock->calls_until_write > 3U)
+        return -1;
+    /* FUN_06038e30 sets the countdown to 4, then decrements it on
+     * the same active call. PALT v0 advances modulo 32 at each write. */
+    if (clock->calls_until_write) {
+        --clock->calls_until_write;
+        return 0;
+    }
+    clock->displayed_index = (uint8_t)((clock->displayed_index + 1U) & 31U);
+    clock->calls_until_write = 3U;
+    return 1;
+}
+
 int nexus_v1_saturn_bkr_load_nbg0_palette(
     const uint8_t *menu_bpk, size_t menu_size,
     const uint8_t *rhifix, size_t rhifix_size, unsigned int animation_index,
@@ -328,7 +352,7 @@ int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
     const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *menu_bpk, size_t menu_size,
     const uint8_t *rlowfix, size_t rlowfix_size,
-    uint8_t outline_index, uint8_t *nbg0, size_t nbg0_size)
+    uint8_t *nbg0, size_t nbg0_size)
 {
     const size_t plane_size = 320U * 224U;
     uint8_t *scratch;
@@ -341,8 +365,10 @@ int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
             rlowfix, rlowfix_size, scratch, plane_size) &&
         nexus_v1_saturn_bkr_render_slot_label_nbg0(
             entry, rlowfix, rlowfix_size, scratch, plane_size) &&
+        /* FUN_0603242c and FUN_06032162 pass 0xffffff83 to the
+         * border writer. FUN_06038e30 animates CRAM word 0x83. */
         nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
-            outline_index, scratch, plane_size);
+            0x83U, scratch, plane_size);
     if (ok) memcpy(nbg0, scratch, plane_size);
     free(scratch);
     return ok;

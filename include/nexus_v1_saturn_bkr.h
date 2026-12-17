@@ -120,14 +120,14 @@ int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
     uint8_t color_index, uint8_t *nbg0, size_t nbg0_size);
 
 /* Compose the observed Japanese Load panel's NBG0 plane with the first
- * selected card. The caller supplies the current source-bound outline index.
- * This replaces the 320x224 plane atomically. Other VDP layers, CRAM and
- * the live Continue transition remain separate. */
+ * selected card. Retail FUN_0603242c supplies outline index 0x83; its
+ * visible colour is animated through CRAM. This replaces the 320x224 plane
+ * atomically. Other VDP layers and the live Continue transition are separate. */
 int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
     const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *menu_bpk, size_t menu_size,
     const uint8_t *rlowfix, size_t rlowfix_size,
-    uint8_t outline_index, uint8_t *nbg0, size_t nbg0_size);
+    uint8_t *nbg0, size_t nbg0_size);
 
 /* Palette for the observed Japanese Load NBG0 plane. The retail animation
  * writes PALT v0's current word to CRAM index 0x83. The caller supplies the
@@ -137,6 +137,18 @@ int nexus_v1_saturn_bkr_load_nbg0_palette(
     const uint8_t *menu_bpk, size_t menu_size,
     const uint8_t *rhifix, size_t rhifix_size, unsigned int animation_index,
     uint16_t *out, size_t out_count);
+
+/* FUN_06038e30 advances the PALT v0 index every four active calls.
+ * Initialize after a known write. The caller owns activation and call timing. */
+typedef struct {
+    uint8_t displayed_index;
+    uint8_t calls_until_write;
+} Nexus_V1_LoadPaletteClock;
+
+int nexus_v1_saturn_bkr_load_palette_clock_after_write(
+    Nexus_V1_LoadPaletteClock *clock, unsigned int index);
+/* Returns 1 on a palette write, 0 between writes, or -1 for invalid state. */
+int nexus_v1_saturn_bkr_load_palette_clock_step(Nexus_V1_LoadPaletteClock *clock);
 
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size

@@ -131,18 +131,18 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
             memset(plane, 0, sizeof(plane));
             if (!read_file(menu_path, &menu, &menu_size) ||
                 !nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
-                    entry, menu, menu_size, font, size, 0x83U,
+                    entry, menu, menu_size, font, size,
                     plane, sizeof(plane))) ok = 0;
             if (menu && menu_size) {
                 menu[0] ^= 1U;
                 memset(plane, 0x7f, sizeof(plane));
                 if (nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
-                        entry, menu, menu_size, font, size, 0x83U,
+                        entry, menu, menu_size, font, size,
                         plane, sizeof(plane))) ok = 0;
                 for (i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7f) ok = 0;
                 menu[0] ^= 1U;
                 if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
-                        entry, menu, menu_size, font, size, 0x83U,
+                        entry, menu, menu_size, font, size,
                         plane, sizeof(plane))) ok = 0;
             }
             if (menu && !verify_load_palette(menu, menu_size, plane, sizeof(plane)))
@@ -190,8 +190,27 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
     return ok;
 }
 
+static int verify_load_palette_clock(void)
+{
+    Nexus_V1_LoadPaletteClock clock;
+    unsigned index, tick;
+    if (!nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 23U)) return 0;
+    /* The captured writes at frames 623..655 advance 23..31 in steps of four. */
+    for (index = 24U; index <= 32U; ++index) {
+        for (tick = 0; tick < 3U; ++tick)
+            if (nexus_v1_saturn_bkr_load_palette_clock_step(&clock) != 0 ||
+                clock.displayed_index != ((index - 1U) & 31U)) return 0;
+        if (nexus_v1_saturn_bkr_load_palette_clock_step(&clock) != 1 ||
+            clock.displayed_index != (index & 31U)) return 0;
+    }
+    clock.calls_until_write = 4U;
+    return nexus_v1_saturn_bkr_load_palette_clock_step(&clock) == -1 &&
+        !nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 32U);
+}
+
 int main(void)
 {
+    if (!verify_load_palette_clock()) return 1;
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     uint8_t *payloads[sizeof(corpus) / sizeof(corpus[0])] = {0};
     size_t payload_sizes[sizeof(corpus) / sizeof(corpus[0])] = {0};
