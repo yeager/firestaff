@@ -125,6 +125,27 @@ int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
     return changed;
 }
 
+static int16_t signed_half(uint16_t word)
+{
+    return word < 0x8000u ? (int16_t)word : (int16_t)((int32_t)word - 65536);
+}
+
+int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
+                              int16_t rate, int16_t ticks)
+{
+    int32_t step, remaining, step_magnitude, remaining_magnitude;
+    if (!state) return 0;
+    /* muls.w followed by exts.w keeps the low product word. */
+    step = signed_half((uint16_t)((int32_t)rate * ticks));
+    remaining = state->remaining;
+    step_magnitude = step < 0 ? -step : step;
+    remaining_magnitude = remaining < 0 ? -remaining : remaining;
+    if (remaining_magnitude < step_magnitude) step = remaining;
+    state->angle = (uint16_t)((uint32_t)state->angle + (uint32_t)step);
+    state->remaining = signed_half((uint16_t)((uint32_t)remaining - (uint32_t)step));
+    return 1;
+}
+
 /* 0601ac24 adds sin(angle) to X and cos(angle) to Z. The retail
  * North and East captures establish the signs of the grid axes. */
 int nexus_v1_saturn_heading_direction(uint16_t heading, int *direction)

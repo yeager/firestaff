@@ -38,6 +38,18 @@ int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_
 int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, uint8_t *output, size_t capacity);
 
+typedef struct {
+    uint16_t angle;
+    int16_t remaining;
+} Nexus_V1_SaturnTurnState;
+
+/* Apply the active turn branch at SH-2 0x06018bfc..0x06018c36.
+ * The signed low-word product of rate and ticks is limited by the
+ * magnitude of remaining. The caller owns the active flag and tick count.
+ * Angle and remaining wrap as source word stores do. */
+int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
+                              int16_t rate, int16_t ticks);
+
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
  * source angles and cannot be represented by a grid direction.
