@@ -1183,6 +1183,23 @@ static void test_native_d2_side_ceiling_pits(void)
     check_int("ceiling.d2_left.last", screen[19 * 320 + 69], 6);
     check_int("ceiling.d2_right.first_flipped", screen[19 * 320 + 154], 6);
     check_int("ceiling.d2_right.last_flipped", screen[19 * 320 + 223], 5);
+    {
+        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        for (size_t i = 0; i < sizeof(corridors); ++i) {
+            raw[2 * 7 + 1] = raw[4 * 7 + 1] = corridors[i];
+            calls = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2_sides.normalized", calls, 3);
+            check_int("ceiling.d2_sides.normalized_left", screen[19 * 320], 5);
+            check_int("ceiling.d2_sides.normalized_right", screen[19 * 320 + 154], 6);
+        }
+        raw[2 * 7 + 1] = 0xc0;
+        raw[4 * 7 + 1] = 0xac;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d2_sides.closed_fakewall_visible_field", calls, 0);
+        raw[4 * 7 + 1] = 0x20;
+    }
     raw[2 * 7 + 1] = 0x00;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -1256,6 +1273,23 @@ static void test_native_d1_side_ceiling_pits(void)
     check_int("ceiling.d1_left.last", screen[8 * 320 + 51], 6);
     check_int("ceiling.d1_right.first_flipped", screen[8 * 320 + 172], 6);
     check_int("ceiling.d1_right.last_flipped", screen[8 * 320 + 223], 5);
+    {
+        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        for (size_t i = 0; i < sizeof(corridors); ++i) {
+            raw[2 * 7 + 2] = raw[4 * 7 + 2] = corridors[i];
+            calls = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d1_sides.normalized", calls, 3);
+            check_int("ceiling.d1_sides.normalized_left", screen[8 * 320], 5);
+            check_int("ceiling.d1_sides.normalized_right", screen[8 * 320 + 172], 6);
+        }
+        raw[2 * 7 + 2] = 0xc0;
+        raw[4 * 7 + 2] = 0xac;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d1_sides.closed_fakewall_visible_field", calls, 0);
+        raw[4 * 7 + 2] = 0x20;
+    }
     raw[2 * 7 + 2] = 0x00;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -1330,6 +1364,25 @@ static void test_native_d2c_ceiling_pit(void)
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d2c.closed", calls, 1);
     raw[49 + 3 * 7 + 1] = 0x48;
+    {
+        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        for (size_t i = 0; i < sizeof(corridors); ++i) {
+            raw[3 * 7 + 1] = corridors[i];
+            calls = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.normalized", calls, 1);
+            check_int("ceiling.d2c.normalized_pixel", screen[19 * 320 + 67], 7);
+        }
+        raw[3 * 7 + 1] = 0xc0;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d2c.closed_fakewall", calls, 0);
+        raw[3 * 7 + 1] = 0xac;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d2c.visible_field", calls, 0);
+        raw[3 * 7 + 1] = 0x20;
+        calls = 1;
+    }
     raw[3 * 7 + 3] |= 0x10;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d2c.foreground_unsupported", calls, 1);

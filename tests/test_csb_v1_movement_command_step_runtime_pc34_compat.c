@@ -392,8 +392,34 @@ static void test_second_step_waits_for_first_resolution(void)
     CHECK_EQ(queue.count, 0, "queue is empty after second resolved step");
 }
 
+static void test_exhaustion_respects_f0321_guards(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    CSB_V1_MovementCommandStepRuntimeResultPc34Compat result;
+    for (int guard = 0; guard < 2; ++guard) {
+        seed_profile(&profile, &party, 10, 10, CSB_V1_DIR_NORTH);
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.Champions[0].CurrentHealth = 10;
+        profile.party_state.Champions[0].CurrentStamina = 1;
+        profile.party_state.Champions[0].MaximumStamina = 100;
+        profile.party_state.Champions[0].Load = 100;
+        if (guard == 0) profile.victory = 1;
+        else profile.candidate_champion_ordinal = 1;
+        csb_v1_movement_command_step_runtime_apply_pc34_compat(
+            &profile, DM1_V1_COMMAND_MOVE_FORWARD, NULL, NULL, &result);
+        CHECK_EQ(profile.party_state.Champions[0].CurrentStamina, 0,
+                 "F0325 still consumes stamina when F0321 rejects damage");
+        CHECK_EQ(profile.champion_pending_damage[0], 0,
+                 "F0321 guard rejects movement exhaustion damage");
+        CHECK_EQ(result.stamina_pending_damage[0], 0,
+                 "movement receipt reports no rejected damage");
+    }
+}
+
 int main(void)
 {
+    test_exhaustion_respects_f0321_guards();
     printf("=== CSB V1 Movement Command Step Runtime Gate ===\n\n");
     test_source_evidence();
     test_party_movement_ticks_uses_slowest_living_champion();

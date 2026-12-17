@@ -14050,8 +14050,11 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
               profile.csbwin_random_seed == 0xC050u,
           "C05 projectile defers champion collision and F0216 draws until current-square C49");
+    profile.csbwin_party_sleeping = 1;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "second C49 resolves the authenticated C05 champion hit");
+    CHECK(!profile.csbwin_party_sleeping,
+          "F0217 non-normal projectile damage wakes the sleeping party via F0321");
     CHECK(profile.projectiles.count == 0 &&
               profile.party_state.Champions[0].CurrentHealth < 100 &&
               profile.csbwin_random_seed != 0xC050u,

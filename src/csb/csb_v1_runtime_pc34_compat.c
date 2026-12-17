@@ -5189,6 +5189,21 @@ static int csb_v1_runtime_stage_openroom_text_message(
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
     }
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        uint8_t unpacked[sizeof(out_receipt->text)];
+        size_t unpacked_size = 0u;
+        /* DUNGEON.C F0168:2353-2369 performs a second pass for
+         * MESSAGE text, including its initial newline. F0508 above
+         * supplies only the packed A..P nibble stream. */
+        if (!csb_v1_f31j_unpack_f0168_text(
+                (const uint8_t *)out_receipt->text, (size_t)decoded + 1u,
+                unpacked, sizeof(unpacked), &unpacked_size) ||
+            unpacked_size <= 1u || unpacked[0] != '\n') {
+            memset(out_receipt, 0, sizeof(*out_receipt));
+            return 0;
+        }
+        memcpy(out_receipt->text, unpacked, unpacked_size + 1u);
+    }
     memmove(out_receipt->text, out_receipt->text + 1,
             strlen(out_receipt->text));
     out_receipt->valid = 1;
@@ -10548,7 +10563,7 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
     /* F0322 continues after F0321 rejects a dead champion. Only F0321's
      * damage is suppressed; the statistics flag and C75 remain owned by
      * F0322 (also CSBWin PoisonCharacter). */
-    if (champion->CurrentHealth > 0) {
+    if (champion->CurrentHealth > 0 && !profile->victory) {
         poison_damage = poison_attack >> 6;
         if (poison_damage < 1) poison_damage = 1;
         if (poison_damage > UINT16_MAX -
@@ -10558,7 +10573,7 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
     }
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 
-    if (champion->CurrentHealth > 0) {
+    if (champion->CurrentHealth > 0 && !profile->victory) {
         dose = (unsigned int)champion->PoisonDose +
                (unsigned int)poison_attack;
         if (dose > 0xffffu) dose = 0xffffu;
@@ -14102,14 +14117,16 @@ static int csb_v1_runtime_apply_projectile_champion_action(
         return 0;
     }
     if (scaled_attack <= 0) return 1;
-    if (!F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
-            scaled_attack,
-            action->allowedWounds,
-            &defender,
-            rng,
-            &selected_wounds,
-            NULL)) {
-        return 0;
+    /* F0321 skips wound selection and waking for C0_ATTACK_NORMAL.
+     * Other projectile hits use the source-complete RNG path and F0314
+     * wakes the party before F0321 returns to F0217. */
+    if (action->attackTypeCode != COMBAT_ATTACK_NORMAL) {
+        if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+                scaled_attack, action->allowedWounds, &defender, rng,
+                &selected_wounds, NULL)) return 0;
+        if (profile->csbwin_party_sleeping &&
+            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+            profile->csbwin_party_sleeping = 0;
     }
 
     if (scaled_attack > (int)(UINT16_MAX -
@@ -39429,13 +39446,13 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         }
         before = &profile->party_state.Champions[cause_poison_selector];
         after = &profile_candidate.party_state.Champions[cause_poison_selector];
-        /* F0321 rejects dead champions, but F0322 still schedules C75.
-         * Validate the two source outcomes independently. */
+        /* F0321 rejects dead champions and a won game, but F0322
+         * still schedules C75. Validate the source outcomes independently. */
         if (after->CurrentHealth != before->CurrentHealth ||
-            (before->CurrentHealth > 0 &&
+            (before->CurrentHealth > 0 && !profile->victory &&
              profile_candidate.champion_pending_damage[cause_poison_selector] <=
                  profile->champion_pending_damage[cause_poison_selector]) ||
-            (before->CurrentHealth <= 0 &&
+            ((before->CurrentHealth <= 0 || profile->victory) &&
              profile_candidate.champion_pending_damage[cause_poison_selector] !=
                  profile->champion_pending_damage[cause_poison_selector])) {
             free(dungeon_raw_candidate);

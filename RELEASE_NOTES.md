@@ -9046,3 +9046,5 @@ does not switch to a neighboring copy.
 - Route CSB projectile damage and poison through the native champion rules.
 - Select the F31J ROM font for Japanese champion status names.
 - Restore CSB side fluxcage ordering in supported D0 scenes and render mixed F31J labels.
+- Correct CSB D1/D2 corridor ceilings, F31J creature text, MESSAGE decoding and native ANK placement.
+- Match CSB movement stamina and poison damage handling after victory, and wake sleeping parties on projectile damage.

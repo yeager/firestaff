@@ -178,6 +178,27 @@ static void check_f31j_message_geometry(M11_GameViewState *view)
           "F31J C015 draws source ANK on the bottom 6-pixel glyph row");
     CHECK(right_changed == 0,
           "F31J C015 leaves the adjacent movement controls untouched");
+    /* F0046/F0644: the last row's baseline is 199 and its M653
+     * cell starts at 195. The screen clips the sixth row. */
+    {
+        const char *label = "TEST MESSAGE";
+        int mismatches = 0, above_changed = 0;
+        for (int col = 0; label[col]; ++col) {
+            for (int dy = 0; dy < 5; ++dy) {
+                for (int dx = 0; dx < 6; ++dx) {
+                    int bit = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)label[col] * 8 + 3 + dx, dy);
+                    if ((rendered[(195 + dy) * 320 + col * 6 + dx] & 15u) !=
+                        (bit ? 15u : 0u)) ++mismatches;
+                }
+            }
+        }
+        for (int x = 0; x < 72; ++x)
+            if (empty[194 * 320 + x] != rendered[194 * 320 + x]) ++above_changed;
+        CHECK(mismatches == 0 && above_changed == 0,
+              "F31J C015 uses opaque M653 cells at the F0644 baseline");
+    }
+
     strcpy(profile->runtime.csbwin_text_message_receipt.text, "\x82\xa0");
     M11_GameView_Draw(view, rendered, 320, 200);
     CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
@@ -2518,6 +2539,105 @@ static int f31_arrow_area(const CSB_V1_BootProfile *bp, int x, int y)
         h = receipt.height;
     }
     return valid && x >= ax && x < ax + w && y >= ay && y < ay + h;
+}
+
+/* F0805 -> F0175 -> F0161: a square beyond the map has no group.
+ * The scroll still opens and substitutes NO CREATURE at the map edge.
+ * Only the scroll text is synthetic; C023 and the layout are original. */
+static void check_f31j_creature_scroll_edge(M11_GameViewState *view, int saved_session)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_DungeonData *d;
+    CSB_V1_Champion *champ;
+    M11_GameViewState *saved;
+    CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+    uint8_t panel[144 * 73], frame[320 * 200], old_scroll[2], old_text[2], old_words[12];
+    uint8_t *scroll, *text, *words;
+    char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    int ss = 0, ts = 0, vx, vy, wrong = 0, checked = 0;
+    int old_x, old_y, old_dir;
+    uint16_t old_slot;
+    static const char marker[] = "CREANAME";
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    d = bp->runtime.dungeon_handle;
+    /* A saved game may legitimately have no remaining scroll/text records. */
+    if (saved_session && d && (d->thing_type_counts[THING_TYPE_SCROLL] <= 0 ||
+        d->thing_type_counts[THING_TYPE_TEXTSTRING] <= 0 || d->text_word_count < 6)) return;
+    CHECK(d && bp->runtime.party_state_valid &&
+          bp->runtime.party_state.ChampionCount > 0 &&
+          d->raw_data && d->text_data_base >= 0 &&
+          d->raw_size >= 12 && d->text_data_base <= d->raw_size - 12 &&
+          d->thing_type_counts[THING_TYPE_SCROLL] > 0 &&
+          d->thing_type_counts[THING_TYPE_TEXTSTRING] > 0 &&
+          d->text_word_count >= 6, "F31J creature-scroll fixture is available");
+    if (!d || !bp->runtime.party_state_valid ||
+        bp->runtime.party_state.ChampionCount <= 0 ||
+        !d->raw_data || d->text_data_base < 0 || d->raw_size < 12 ||
+        d->text_data_base > d->raw_size - 12 ||
+        d->thing_type_counts[THING_TYPE_SCROLL] <= 0 ||
+        d->thing_type_counts[THING_TYPE_TEXTSTRING] <= 0 ||
+        d->text_word_count < 6) return;
+    scroll = (uint8_t *)csb_v1_dungeon_get_thing_record(d, 0x1c00u, NULL, NULL, &ss);
+    text = (uint8_t *)csb_v1_dungeon_get_thing_record(d, 0x0800u, NULL, NULL, &ts);
+    CHECK(scroll && text && ss >= 4 && ts >= 4, "F31J scroll records exist");
+    if (!scroll || !text || ss < 4 || ts < 4) return;
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+          bp->fmtowns_graphics_size, 23u, panel, sizeof(panel), &receipt) &&
+          receipt.valid && receipt.width == 144 && receipt.height == 73,
+          "F31J original C023 scroll panel");
+    if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31J allocate view snapshot");
+    if (!saved) return;
+    *saved = *view;
+    words = d->raw_data + d->text_data_base;
+    memcpy(old_scroll, scroll + 2, 2); memcpy(old_text, text + 2, 2);
+    memcpy(old_words, words, sizeof(old_words));
+    old_x = bp->runtime.party_x; old_y = bp->runtime.party_y; old_dir = bp->runtime.party_dir;
+    champ = &bp->runtime.party_state.Champions[0];
+    old_slot = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
+    memset(scroll + 2, 0, 2); memset(text + 2, 0, 2);
+    /* F0168 first pass: A..P nibble pairs, then code 31. */
+    {
+        unsigned codes[18];
+        for (int i = 0; i < 8; ++i) {
+            unsigned c = (unsigned char)marker[i];
+            codes[2*i] = c >> 4;
+            codes[2*i+1] = c & 15u;
+        }
+        codes[16] = codes[17] = 31u;
+        for (int i = 0; i < 6; ++i) {
+            unsigned word = (codes[3*i] << 10) | (codes[3*i+1] << 5) | codes[3*i+2];
+            words[2*i] = (uint8_t)word; words[2*i+1] = (uint8_t)(word >> 8);
+        }
+    }
+    CHECK(csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, 0x1c00u,
+          decoded, sizeof(decoded)) && !strcmp(decoded, marker),
+          "F31J synthetic CREANAME decodes through F0168");
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = 0x1c00u;
+    bp->runtime.party_x = bp->runtime.party_y = bp->runtime.party_dir = 0;
+    view->inventoryPanelActive = 1; view->dm1InventoryChampionOrdinal = 1;
+    if (view->world.party.championCount < 1) view->world.party.championCount = 1;
+    view->world.party.champions[0].present = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1EyePressActive = view->v1FoodWaterPanelActive = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    memset(frame, 0x5a, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    /* The first five panel rows precede the C503 arrow/eye overlay. */
+    for (int y = 0; y < 5; ++y) for (int x = 0; x < 144; ++x) {
+        uint8_t c = panel[y * 144 + x];
+        if (c == 8u) continue;
+        ++checked;
+        if (frame[(vy + 52 + y) * 320 + vx + 80 + x] != c) ++wrong;
+    }
+    CHECK(checked > 50 && !wrong, "F31J map-edge CREANAME retains C023");
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old_slot;
+    bp->runtime.party_x = old_x; bp->runtime.party_y = old_y; bp->runtime.party_dir = old_dir;
+    memcpy(scroll + 2, old_scroll, 2); memcpy(text + 2, old_text, 2);
+    memcpy(words, old_words, sizeof(old_words));
+    *view = *saved; free(saved);
 }
 
 static void check_f31_english_scroll(M11_GameViewState *view)
@@ -7776,6 +7896,7 @@ int main(void)
     check_f31_eye_button(&view);
     check_f31_chest_pixels(&view, user_save_path && user_save_path[0]);
     check_f31_english_scroll(&view);
+    check_f31j_creature_scroll_edge(&view, user_save_path && user_save_path[0]);
     check_f31_damage_pixels(&view);
 
     /* Real F31 scroll, native C012/C024, and the M11 inventory dispatch. */

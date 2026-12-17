@@ -3938,7 +3938,18 @@ static void csb_v1_viewport_draw_native_d2_side_ceiling_pits(
             csb_v1_viewport_runtime_map_from_relative(
                 dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+            if (raw < 0 || (raw & 0x10)) return;
+            /* F0119/F0120 reach F0112 through the corridor branch.
+             * F0172 DUNGEON.C:2628-2692 normalizes closed pits,
+             * open fakewalls and invisible/closed teleporters to corridors.
+             * Only the side targets may differ; keep foreground clear. */
+            if (((raw >> 5) & 7) != 1) {
+                int type = (raw >> 5) & 7;
+                if (forward != 2 || side == 0 ||
+                    ((type != 2 || (raw & 0x08)) &&
+                     (type != 6 || !(raw & 0x04)) &&
+                     (type != 5 || (raw & 0x0c) == 0x0c))) return;
+            }
         }
     }
     if (cfg->runtime_explosions) {
@@ -4007,7 +4018,17 @@ static void csb_v1_viewport_draw_native_d1_side_ceiling_pits(
             csb_v1_viewport_runtime_map_from_relative(
                 dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+            if (raw < 0 || (raw & 0x10)) return;
+            /* F0122/F0123 reach F0112 through the corridor branch.
+             * F0172 DUNGEON.C:2628-2692 normalizes closed pits,
+             * open fakewalls and invisible/closed teleporters to corridors.
+             * Keep visible fields and things in the per-square compositor. */
+            if (((raw >> 5) & 7) != 1) {
+                int type = (raw >> 5) & 7;
+                if (!forward || ((type != 2 || (raw & 0x08)) &&
+                    (type != 6 || !(raw & 0x04)) &&
+                    (type != 5 || (raw & 0x0c) == 0x0c))) return;
+            }
         }
     }
     if (cfg->runtime_explosions) {
@@ -4077,7 +4098,17 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
             csb_v1_viewport_runtime_map_from_relative(
                 dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+            if (raw < 0 || (raw & 0x10)) return;
+            /* F0121 reaches F0112 through the corridor branch. F0172
+             * DUNGEON.C:2628-2692 normalizes closed pits, open fakewalls
+             * and invisible/closed teleporters to corridors. Only the
+             * D2C target may differ; keep foreground rows unobstructed. */
+            if (((raw >> 5) & 7) != 1) {
+                int type = (raw >> 5) & 7;
+                if (forward != 2 || ((type != 2 || (raw & 0x08)) &&
+                    (type != 6 || !(raw & 0x04)) &&
+                    (type != 5 || (raw & 0x0c) == 0x0c))) return;
+            }
         }
     }
     if (cfg->runtime_explosions) {

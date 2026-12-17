@@ -2571,3 +2571,7 @@ side-field combinations and original-frame comparisons remain open.
 F31 action icons now use the native MEDIA609 G0498 palette mapping rather
 than the DM1 action mapping. A focused test checks all source color values;
 the original-media final-pixel test is updated but still requires F31 media.
+
+## CSB corridor composition, text and stamina (2026-12-17)
+
+D1 and D2 side and center ceiling composition now follows native corridor classification for eligible squares. F31J creature scrolls handle map boundaries and use the native ANK baseline and background; MESSAGE performs the second source decoding pass. Movement stamina and poison follow the native damage gate after victory. Projectile damage wakes the sleeping party through the native champion damage path. Focused viewport and movement checks passed on trv2; the original-media handoff check was skipped there.

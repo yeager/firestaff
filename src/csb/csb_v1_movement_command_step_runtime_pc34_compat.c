@@ -66,36 +66,24 @@ void csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
             csb_v1_runtime_champion_maximum_load_pc34_compat(
                 profile, champion_index);
         int cost;
-        int stamina_after;
+        uint16_t pending_before;
+        uint16_t pending_after;
 
         if (champion->CurrentHealth == 0) continue;
 
-        /* A real CHAMPION has nonzero maximum load. Keep malformed imported
-         * records safe without manufacturing a divide-by-zero host path. */
+        /* F0325 delegates exhaustion to F0321, which rejects a
+         * candidate or a won game before changing G0409. */
         if (maximum_load == 0u) maximum_load = 1u;
         cost = (int)(((unsigned long)champion->Load * 3ul) /
                      (unsigned long)maximum_load) + 1;
-        stamina_after = (int)champion->CurrentStamina - cost;
+        pending_before = profile->champion_pending_damage[champion_index];
+        if (!csb_v1_runtime_decrement_stamina_pc34(profile, champion_index, cost))
+            continue;
+        pending_after = profile->champion_pending_damage[champion_index];
         result->stamina_affected_count++;
         result->stamina_cost[champion_index] = cost;
-        if (stamina_after <= 0) {
-            unsigned int damage = (unsigned int)(-stamina_after) >> 1;
-            unsigned int pending = profile->champion_pending_damage[champion_index];
-            champion->CurrentStamina = 0;
-            if (damage > 0u) {
-                pending += damage;
-                if (pending > 0xffffu) pending = 0xffffu;
-                profile->champion_pending_damage[champion_index] =
-                    (uint16_t)pending;
-                result->stamina_pending_damage[champion_index] = (int)damage;
-            }
-        } else if (stamina_after > champion->MaximumStamina) {
-            champion->CurrentStamina = champion->MaximumStamina;
-        } else {
-            champion->CurrentStamina = (int16_t)stamina_after;
-        }
-        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
-                                CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        result->stamina_pending_damage[champion_index] =
+            (uint16_t)(pending_after - pending_before);
     }
 }
 

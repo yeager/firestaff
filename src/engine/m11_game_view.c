@@ -11675,6 +11675,17 @@ static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
     direction = runtime->party_dir & 3;
     x = runtime->party_x + dx[direction];
     y = runtime->party_y + dy[direction];
+    /* F0805 calls F0175 -> F0161/F0160. An adjacent coordinate
+     * outside the map returns ENDOFLIST, selecting NO CREATURE.
+     * Invalid map data remains a failed transaction. */
+    {
+        const CSB_V1_DungeonData *d = runtime->dungeon_handle;
+        int level = runtime->current_level;
+        if (level < 0 || level >= d->level_count) return 0;
+        if (x < 0 || y < 0 || x >= d->level_widths[level] ||
+            y >= d->level_heights[level])
+            return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+    }
     {
         int square = csb_v1_dungeon_get_raw_square(runtime->dungeon_handle,
                                                     runtime->current_level, x, y);
@@ -92512,6 +92523,20 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
 /* F31J C014/C015 and TEXT.C F0047/F0046/F0646. Only the
  * source's single-byte ANK subset is rendered here. JIS requires the Towns
  * ROM font and must never be substituted with host glyphs. */
+/* TEXT.C F0046:1640 -> F0053 -> TEXT2.C F0644. C015 starts
+ * at y=167, with 17px rows. F0644's M653 baseline is top+15;
+ * its six-pixel cell begins four pixels above that baseline.
+ * F0132 copies the background as well as the foreground. */
+static void m11_csb_f31j_draw_ank_row(
+    unsigned char *fb, int width, int height, const char *text, int row, int color)
+{
+    if (!fb || !text || !g_activeOriginalFont || row < 0 || row >= 2) return;
+    for (int col = 0; col < 37 && text[col]; ++col)
+        (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+            g_activeOriginalFont, fb, width, height, col * 6, 182 + row * 17,
+            (unsigned char)text[col], (unsigned char)color, 0, 0, 167, 224, 33);
+}
+
 static void m11_csb_f31j_draw_ascii_message(
     unsigned char *fb, int width, int height,
     const char *text, int color)
@@ -92522,10 +92547,7 @@ static void m11_csb_f31j_draw_ascii_message(
         !M11_Font_IsLoaded(g_activeOriginalFont)) return;
     count = csb_v1_runtime_format_f31j_ank_rows_pc34(text, rows);
     for (int row = 0; row < count; ++row)
-        for (int col = 0; rows[row][col] && col < 37; ++col)
-            (void)M11_Font_DrawChar(g_activeOriginalFont, fb, width, height,
-                                   col * 6, 177 + (2 - count + row) * 17,
-                                   (unsigned char)rows[row][col], color, -1, 1);
+        m11_csb_f31j_draw_ank_row(fb, width, height, rows[row], 2 - count + row, color);
 }
 
 static void m11_clear_csb_v1_message_area_source_owned(
@@ -92586,11 +92608,9 @@ static void m11_clear_csb_v1_message_area_source_owned(
                 const char *line = party_rows->rows[row + 2];
                 if (!csb_v1_runtime_f31j_text_row_active_pc34(
                         &boot_profile->runtime, row + 2)) continue;
-                for (int col = 0; line[col] && col < 37; ++col)
-                    (void)M11_Font_DrawChar(g_activeOriginalFont, framebuffer,
-                        framebufferWidth, framebufferHeight, col * 6, 177 + row * 17,
-                        (unsigned char)line[col],
-                        boot_profile->runtime.csb_party_text_row_colors[row + 2] & 15u, -1, 1);
+                m11_csb_f31j_draw_ank_row(framebuffer, framebufferWidth,
+                    framebufferHeight, line, row,
+                    boot_profile->runtime.csb_party_text_row_colors[row + 2] & 15u);
             }
         } else if (csb_v1_runtime_text_message_active_pc34(&boot_profile->runtime)) {
             m11_csb_f31j_draw_ascii_message(

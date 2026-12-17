@@ -118,6 +118,23 @@ static void check_long_message(void)
           "F0646 splits long words and F0047 indents continuation rows");
 }
 
+/* Encode the F31J F0168 second-pass bytes into F0508's five-bit codes. */
+static void put_f31j_text(unsigned char *raw, int offset,
+                          const unsigned char *text, size_t length)
+{
+    unsigned codes[128];
+    size_t n = 0;
+    for (size_t i = 0; i < length && n + 4 < 128; ++i) {
+        codes[n++] = text[i] >> 4;
+        codes[n++] = text[i] & 15u;
+    }
+    do { codes[n++] = 31u; } while (n % 3u);
+    for (size_t i = 0; i < n; i += 3) {
+        unsigned word = (codes[i] << 10) | (codes[i+1] << 5) | codes[i+2];
+        put_le16(raw, offset + (int)(i / 3u) * 2, (unsigned short)word);
+    }
+}
+
 /* F0044 tests each row's F0046 timestamp independently. A later
  * message cannot extend the earlier row's lifetime. */
 static void check_f31j_row_expiry(void)
@@ -126,9 +143,12 @@ static void check_f31j_row_expiry(void)
     CSB_V1_DungeonData dungeon;
     unsigned char raw[256];
     make_dungeon(&dungeon, raw, 1);
-    put_le16(raw, 70, (2u << 3) | 1u);
-    put_le16(raw, 74, 2u << 3);
+    dungeon.text_word_count = 8;
+    put_le16(raw, 70, (4u << 3) | 1u);
+    put_le16(raw, 74, 4u << 3);
     put_le16(raw, 78, 1u);
+    put_f31j_text(raw, 160, (const unsigned char *)"HEL", 3);
+    put_f31j_text(raw, 168, (const unsigned char *)"TWO", 3);
     prepare_party(&profile, &dungeon);
     profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
     profile.game_time = 10u;
@@ -138,6 +158,29 @@ static void check_f31j_row_expiry(void)
           profile.csb_party_text_row_game_times[2] == 10u &&
           profile.csb_party_text_row_game_times[3] == 10u,
           "F31J F0276 publishes each source row with its own timestamp");
+    /* A Japanese double-byte glyph must survive F0168's second pass
+     * even when the display has no ROM to render it. */
+    {
+        static const unsigned char jis[] = {0x82u, 0xa0u};
+        put_f31j_text(raw, 160, jis, sizeof(jis));
+        put_le16(raw, 70, 1u);
+        put_le16(raw, 66, (2u << 10) | 0u);
+        prepare_party(&profile, &dungeon);
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        CHECK(move_forward(&profile) && profile.csbwin_text_message_receipt.valid &&
+              (unsigned char)profile.csbwin_text_message_receipt.text[0] == 0x82u &&
+              (unsigned char)profile.csbwin_text_message_receipt.text[1] == 0xa0u &&
+              profile.csbwin_text_message_receipt.text[2] == 0,
+              "F31J F0168 preserves native Shift-JIS bytes in the message receipt");
+        /* Recreate the two-row receipt for the expiry checks below. */
+        put_f31j_text(raw, 160, (const unsigned char *)"HEL", 3);
+        put_le16(raw, 70, (4u << 3) | 1u);
+        put_le16(raw, 66, (2u << 10) | 2u);
+        prepare_party(&profile, &dungeon);
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        profile.game_time = 10u;
+        CHECK(move_forward(&profile), "F31J rebuilds native rows for expiry");
+    }
     /* Model a subsequent F0046 print at tick 40. */
     profile.csb_party_text_row_game_times[3] = 40u;
     profile.csb_party_text_rows_receipt.source_game_time = 40u;
