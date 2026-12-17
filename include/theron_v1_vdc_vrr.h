@@ -10,9 +10,9 @@ typedef struct {
 } Theron_V1_VdcVrr;
 
 void theron_v1_vdc_vrr_init(Theron_V1_VdcVrr *vrr);
-/* Call after writing the high byte of MARR ($01). */
+/* Call after writing the high byte of MARR ($01). Prefetch and advance MARR. */
 void theron_v1_vdc_vrr_marr_loaded(Theron_V1_VdcVrr *vrr,
-    const Theron_V1_VdcWriteTransport *ports, const uint8_t vram[65536]);
+    Theron_V1_VdcWriteTransport *ports, const uint8_t vram[65536]);
 /* Read port 2 or 3. A high-byte read with VWR/VRR selected advances MARR
  * and prefetches the next word. An invalid initial unmapped read is rejected. */
 bool theron_v1_vdc_vrr_read(Theron_V1_VdcVrr *vrr,

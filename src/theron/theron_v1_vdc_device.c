@@ -72,8 +72,8 @@ bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
     }
     if (load_marr) {
         unsigned a=device->ports.registers[1];
+        theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
         if (a<THERON_V1_VDC_VRAM_WORDS && unavailable(device,a)) device->vrr.valid=false;
-        else theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
     }
     return committed;
 }
@@ -82,9 +82,10 @@ bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
                                     uint8_t port, uint8_t *value)
 {
     if (!device) return false;
+    unsigned prefetch=device->ports.registers[1]&0x7fffu;
     bool ok=theron_v1_vdc_vrr_read(&device->vrr, &device->ports, device->vram, port, value);
     if (ok && (port&3u)==3u && device->ports.selected==2u &&
-        unavailable(device,device->ports.registers[1]&0x7fffu)) device->vrr.valid=false;
+        unavailable(device,prefetch)) device->vrr.valid=false;
     return ok;
 }
 

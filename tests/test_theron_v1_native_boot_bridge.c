@@ -364,7 +364,8 @@ int main(int argc,char **argv)
     unsigned words=loop_x ? loop_x : 256u, iterations=saved_x ? saved_x : 256u;
     uint16_t last=(uint16_t)(total+64u*(iterations-1u));
     uint16_t next=(uint16_t)(total+64u*iterations);
-    assert(before_vdc_selected==2 && before_vdc_address==(uint16_t)(last+words) && ram[0x5a]==0);
+    /* MARR advances once on its high-byte write and once per VRR high read. */
+    assert(before_vdc_selected==2 && before_vdc_address==(uint16_t)(last+words+1u) && ram[0x5a]==0);
     uint8_t published_lo,published_hi;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd5,&published_lo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd6,&published_hi));
