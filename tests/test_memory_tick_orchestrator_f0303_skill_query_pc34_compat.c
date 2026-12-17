@@ -6253,6 +6253,14 @@ static void run_live_cmd_attack_closed_door_attempt(int doorSet,
 
     assert(F0888_ORCH_ApplyPlayerInput_Compat(&world, &input, &result) == 1);
     *outSquare = squareData[(2 * 3) + 1];
+    /* MENU.C F0407:1312 requests the combat sound immediately. The
+     * wooden thud remains a separate one-tick timeline event. */
+    if (result.emissionCount) {
+        assert(result.emissionCount == 1);
+        assert(result.emissions[0].kind == EMIT_SOUND_REQUEST);
+        assert(result.emissions[0].payload[0] == DM1_SND_COMBAT);
+        assert(result.emissions[0].payload[1] == 1);
+    }
     *outEmissionCount = result.emissionCount;
     *outTimelineCount = world.timeline.count;
 
@@ -6289,7 +6297,7 @@ static void test_orch_cmd_attack_f0407_closed_door_attack(void) {
         1, 1, DM1_ACTION_SWING, &square, &emissions, &timelineCount,
         &dispatchSquare, &dispatchEmissions);
     assert((square & 0x07) == 4);
-    assert(emissions == 0);
+    assert(emissions == 1);
     assert(timelineCount == 2);
     assert((dispatchSquare & 0x07) == 5);
     assert(dispatchEmissions == 2);
@@ -6298,7 +6306,7 @@ static void test_orch_cmd_attack_f0407_closed_door_attack(void) {
         2, 1, DM1_ACTION_SWING, &square, &emissions, &timelineCount,
         &dispatchSquare, &dispatchEmissions);
     assert((square & 0x07) == 4);
-    assert(emissions == 0);
+    assert(emissions == 1);
     assert(timelineCount == 1);
     assert((dispatchSquare & 0x07) == 4);
     assert(dispatchEmissions == 1);
@@ -6307,7 +6315,7 @@ static void test_orch_cmd_attack_f0407_closed_door_attack(void) {
         1, 0, DM1_ACTION_SWING, &square, &emissions, &timelineCount,
         &dispatchSquare, &dispatchEmissions);
     assert((square & 0x07) == 4);
-    assert(emissions == 0);
+    assert(emissions == 1);
     assert(timelineCount == 1);
     assert((dispatchSquare & 0x07) == 4);
     assert(dispatchEmissions == 1);
@@ -6319,7 +6327,7 @@ static void test_orch_cmd_attack_f0407_closed_door_attack(void) {
             1, 1, doorHitActions[i], &square, &emissions, &timelineCount,
             &dispatchSquare, &dispatchEmissions);
         assert((square & 0x07) == 4);
-        assert(emissions == 0);
+        assert(emissions == 1);
         assert(timelineCount == 2);
         assert((dispatchSquare & 0x07) == 5);
         assert(dispatchEmissions == 2);
