@@ -742,7 +742,9 @@ set_tests_properties(nexus_v1_champion_plrd PROPERTIES
 
 add_executable(test_nexus_v1_saturn_position
     tests/test_nexus_v1_saturn_position.c
-    src/nexus/nexus_v1_saturn_position.c)
+    src/nexus/nexus_v1_saturn_position.c
+    src/nexus/nexus_v1_saturn_motion.c
+    src/nexus/nexus_v1_sh2_trig.c)
 target_include_directories(test_nexus_v1_saturn_position PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(NOT MSVC)

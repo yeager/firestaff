@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <stddef.h>
+#include <string.h>
 
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "check failed at line %d\n", __LINE__); return 1; \
@@ -43,6 +44,29 @@ int main(void)
         CHECK(!nexus_v1_saturn_direction_heading(-1, &heading) && heading == 123);
         CHECK(!nexus_v1_saturn_direction_heading(4, &heading) && heading == 123);
         CHECK(!nexus_v1_saturn_heading_direction(0, NULL));
+    }
+    {
+        Nexus_V1_SaturnTravelStep step;
+        /* Captured player travel consumes the entire 0x400 scale. */
+        CHECK(nexus_v1_saturn_travel_step(0x400, 0x400, 1, &step));
+        CHECK(step.scale == 0x400 && step.remaining == 0 && step.complete);
+        CHECK(nexus_v1_saturn_travel_step(0x800, 0x400, 1, &step));
+        CHECK(step.scale == 0x400 && step.remaining == 0x400 && !step.complete);
+        CHECK(nexus_v1_saturn_travel_step(0x300, 0x400, 1, &step));
+        CHECK(step.scale == 0x300 && step.remaining == 0 && step.complete);
+        CHECK(nexus_v1_saturn_travel_step(0x7fffffff, 0x40000000, 4, &step));
+        CHECK(step.scale == 0 && step.remaining == 0x7fffffff && !step.complete);
+        CHECK(!nexus_v1_saturn_travel_step(0, 0, 0, NULL));
+        {
+            uint8_t record[16] = {0}, output[16] = {0};
+            step.remaining = 7;
+            step.scale = 8;
+            step.complete = 9;
+            CHECK(nexus_v1_saturn_travel_placement(record, sizeof(record), 64, 64,
+                  NULL, 0, 0, 1, 1, 1, output, sizeof(output), &step) == -1);
+            CHECK(step.remaining == 7 && step.scale == 8 && step.complete == 9);
+            CHECK(memcmp(record, output, sizeof(output)) == 0);
+        }
     }
     {
         /* Paired retail input writes at frames 1307 and 1407. */

@@ -54,6 +54,27 @@ int nexus_v1_saturn_move_scaled_placement(const uint8_t *record, size_t size,
     uint16_t angle, int32_t scale, uint8_t *output, size_t capacity);
 
 typedef struct {
+    int32_t remaining;
+    int32_t scale;
+    int complete;
+} Nexus_V1_SaturnTravelStep;
+
+/* Execute the travel scale consumption at 0x06018c4c..0x06018c64.
+ * The low long of rate * ticks is compared with signed remaining.
+ * complete indicates the source clears the active travel flag.
+ * Return 1 on success, 0 for a null output. */
+int nexus_v1_saturn_travel_step(int32_t remaining, int32_t rate,
+    int32_t ticks, Nexus_V1_SaturnTravelStep *output);
+
+/* Consume the travel scale and apply it to a placement. Both outputs
+ * remain unchanged on failure. The placement may alias the input.
+ * The travel result must occupy separate storage. */
+int nexus_v1_saturn_travel_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t remaining, int32_t rate, int32_t ticks,
+    uint8_t *output, size_t capacity, Nexus_V1_SaturnTravelStep *travel);
+
+typedef struct {
     uint16_t angle;
     int16_t remaining;
 } Nexus_V1_SaturnTurnState;

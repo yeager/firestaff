@@ -19,6 +19,11 @@ def signed(value):
     return ctypes.c_int32(value).value
 
 
+class TravelStep(ctypes.Structure):
+    _fields_ = [("remaining", ctypes.c_int32), ("scale", ctypes.c_int32),
+                ("complete", ctypes.c_int)]
+
+
 def rows(directory, kind):
     stem = "sh2-memory-" + kind + "-trace"
     version = "v2" if kind == "write" else "v3"
@@ -119,6 +124,58 @@ def main():
         stores[frame][pc] = int(row["value"], 0)
     check(set(stores) == set(player) and all(len(v) == 4 for v in stores.values()),
           "player placement frames differ")
+    step = lib.nexus_v1_saturn_travel_step
+    step.argtypes = [ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+                     ctypes.POINTER(TravelStep)]
+    step.restype = ctypes.c_int
+    travel_move = lib.nexus_v1_saturn_travel_placement
+    travel_move.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint8, ctypes.c_uint8,
+                            ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint16,
+                            ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+                            ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(TravelStep)]
+    travel_move.restype = ctypes.c_int
+    travel = {}
+    travel_inputs = {}
+    travel_pcs = {0x601903c: 28, 0x6019048: 24, 0x6018c64: 24, 0x6018c5e: 3}
+    for row in rows(args.vector / "travel", "write"):
+        pc = int(row["instruction_pc"], 0)
+        if pc not in travel_pcs:
+            continue
+        frame = int(row["vdp1_frame"])
+        check(row["sh2"] == "master" and row["origin"] == "cpu"
+              and int(row["address"], 0) == 0x60746c0 + travel_pcs[pc]
+              and row["width"] == ("1" if pc == 0x6018c5e else "4")
+              and pc not in travel.setdefault(frame, {}), "unexpected travel store")
+        travel[frame][pc] = signed(int(row["value"], 0))
+    state_fields = receipt(args.vector / "travel/sh2-memory-read-trace-bundle.txt",
+                           "ymir-sh2-memory-read-trace-bundle-v3")
+    check(state_fields["trace_file_complete"] == state_fields["register_snapshot_file_complete"] == "1"
+          and state_fields["master_dropped"] == state_fields["slave_dropped"] == "0"
+          and int(state_fields["instruction_pc"], 0) == 0x6018c50, "incomplete travel reads")
+    with (args.vector / "travel/sh2-memory-read-register-snapshots.csv").open(newline="") as stream:
+        state_reads = list(csv.DictReader(stream))
+    check(len(state_reads) == int(state_fields["register_snapshot_rows"]) == len(player)
+          and set(travel) == set(player), "travel frame count differs")
+    seen = set()
+    for row in state_reads:
+        frame = int(row["vdp1_frame"])
+        check(frame in travel and frame not in seen, "duplicate or unknown travel frame")
+        seen.add(frame)
+        values = travel[frame]
+        check(row["sh2"] == "master" and row["origin"] == "cpu"
+              and row["registers_available"] == "1" and row["width"] == "4"
+              and int(row["instruction_pc"], 0) == 0x6018c50
+              and int(row["address"], 0) == int(row["r14"], 0) + 24
+              and set(values) == set(travel_pcs), "unexpected travel snapshot")
+        rate, ticks = signed(int(row["r5"], 0)), signed(int(row["r10"], 0))
+        travel_inputs[frame] = (values[0x6019048], rate, ticks)
+        check(rate == values[0x601903c] and signed(rate * ticks) == signed(int(row["macl"], 0)),
+              "travel rate or product differs")
+        result = TravelStep()
+        check(step(values[0x6019048], rate, ticks, ctypes.byref(result)) == 1
+              and result.remaining == values[0x6018c64]
+              and result.scale == player[frame][1]["scale"]
+              and (not result.complete or not (values[0x6018c5e] & 1)), "travel scale differs")
     records = {frame: struct.pack(">4I", *(values[pc] for pc in placement_pcs))
                for frame, values in stores.items()}
     transitions = 0
@@ -131,8 +188,13 @@ def main():
         check((signed(old[2]), signed(old[3])) == (group[pcs[0]][1], group[pcs[1]][1]),
               "player input offsets differ")
         output = ctypes.create_string_buffer(16)
-        check(move(previous, 16, 64, 64, dm, len(dm), angle, group["scale"], output, 16) >= 0,
-              "native placement rejected")
+        result = TravelStep()
+        check(travel_move(previous, 16, 64, 64, dm, len(dm), angle, *travel_inputs[frame],
+                          output, 16, ctypes.byref(result)) >= 0
+              and result.scale == group["scale"], "native travel placement rejected")
+        separate = ctypes.create_string_buffer(16)
+        check(move(previous, 16, 64, 64, dm, len(dm), angle, group["scale"], separate, 16) >= 0
+              and separate.raw == output.raw, "composed travel differs")
         actual, expected = struct.unpack(">4I", output.raw), struct.unpack(">4I", records[frame])
         check((actual[0], actual[2], actual[3]) == (expected[0], expected[2], expected[3]),
               "native placement differs")

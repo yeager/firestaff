@@ -2778,3 +2778,22 @@ Verify its SHA-256 manifest and run
 `scripts/verify_nexus_scaled_motion.py --help` for the paired trace
 and native-library arguments. The placement trace comes from the
 separate `nexus_placement_rebase_20261217` capture.
+
+The source consumes the travel scale at 0x06018c4c..0x06018c64.
+The rate is multiplied by the tick count using the low 32 bits. The
+signed remaining distance limits the step, and completion clears the
+travel flag. The native `nexus_v1_saturn_travel_step` exposes the
+selected scale, remaining distance and completion result.
+
+A third deterministic capture records the source rate and distance
+stores, the multiply register snapshot and the consumed distance.
+All 99 player frames match the scale passed to the placement vector.
+In this capture the movement command reinitializes the distance each
+frame and the step completes immediately. Other tick schedules and
+collision decisions still need independent capture verification.
+
+The combined `nexus_v1_saturn_travel_placement` applies the consumed
+scale to the source vector and normalizes the record. It publishes the
+travel result and placement only on success. The verifier checks the
+combined entry point against the separate operations and the captured
+player records.
