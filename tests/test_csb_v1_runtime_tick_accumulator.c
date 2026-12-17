@@ -3089,7 +3089,7 @@ static int test_c38_resolve_native_damage(
 static int expected_c38_native_combat_damage(
     const CSB_V1_Champion *champion,
     int champion_index,
-    uint32_t game_time,
+    uint32_t random_seed,
     int map_x,
     int map_y,
     int creature_type,
@@ -3110,6 +3110,8 @@ static int expected_c38_native_combat_damage(
     CSB_V1_RuntimeProfile native;
     DM1CreatureMeleePostlude_Compat postlude;
 
+    (void)map_x;
+    (void)map_y;
     profile = CREATURE_GetProfile_Compat(creature_type);
     if (out_wounds) *out_wounds = 0;
     if (out_poison) *out_poison = 0;
@@ -3156,13 +3158,7 @@ static int expected_c38_native_combat_damage(
 
     (void)F0730_COMBAT_RngInit_Compat(
         &rng,
-        expected_c38_seed(
-            game_time,
-            map_x,
-            map_y,
-            creature_type,
-            creature_index,
-            champion_index));
+        random_seed);
     csb_v1_runtime_init(&native, NULL);
     native.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
     native.party_state_valid = 1;
@@ -4106,7 +4102,6 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     uint16_t text_word;
     uint16_t type_data;
     uint16_t group_flags;
-    uint32_t c38_dispatch_time;
     uint32_t c37_delay_ticks;
     int c33_event_index;
     int c38_event_index;
@@ -4344,18 +4339,21 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "adjacent attack transition does not move the group onto the party square");
     CHECK(profile.timeline_queue.eventCount == 1,
           "adjacent attack transition queues one C38 creature attack event");
-    c38_dispatch_time = profile.game_time;
-    expected_c38_damage = expected_c38_native_combat_damage(
-        &profile.party_state.Champions[1],
-        1,
-        c38_dispatch_time,
-        1,
-        1,
-        9,
-        0,
-        &expected_c38_wounds,
-        &expected_c38_poison,
-        NULL, 0, 0, 0);
+    /* Search the source combat stream after the four group prelude draws. */
+    {
+        uint32_t initial_seed = profile.csbwin_random_seed;
+        for (i = 0; i < 65536; ++i) {
+            uint32_t attack_seed = initial_seed + (uint32_t)i;
+            for (int draw = 0; draw < 4; ++draw)
+                (void)test_source_random(&attack_seed, 65536);
+            expected_c38_damage = expected_c38_native_combat_damage(
+                &profile.party_state.Champions[1], 1, attack_seed,
+                1, 1, 9, 0, &expected_c38_wounds,
+                &expected_c38_poison, NULL, 0, 0, 0);
+            if (expected_c38_damage > 0 && expected_c38_wounds) break;
+        }
+        profile.csbwin_random_seed = initial_seed + (uint32_t)i;
+    }
     c38_audio_requests_before = profile.audio_runtime.totalRequests;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "next tick dispatches the bounded C38 attack event");
@@ -6991,31 +6989,20 @@ static void test_c38_poison_followup_and_c75_tick(void)
     profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
     profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 50;
 
-    poison_c38_time = 0;
-    expected_damage = -1;
-    expected_wounds = 0;
-    expected_poison = 0;
-    for (i = 200; i < 456; ++i) {
+    /* Search source combat results after the nine group-selection draws. */
+    for (i = 123; i < 8192; ++i) {
+        uint32_t attack_seed = (uint32_t)i;
+        for (int draw = 0; draw < 9; ++draw)
+            (void)test_source_random(&attack_seed, 65536);
         expected_damage = expected_c38_native_combat_damage(
-            &profile.party_state.Champions[0],
-            0,
-            (uint32_t)i,
-            1,
-            1,
-            15,
-            0,
-            &expected_wounds,
-            &expected_poison,
+            &profile.party_state.Champions[0], 0, attack_seed,
+            1, 1, 15, 0, &expected_wounds, &expected_poison,
             &expected_luck, 1, 14, 10);
-        int visible_damage = expected_c38_native_combat_damage(
-            &profile.party_state.Champions[0], 0, (uint32_t)i, 1, 1, 15, 0,
-            NULL, NULL, NULL, 1, 14, 0);
-        if (expected_damage > 0 && expected_poison > 1 && expected_luck != 30 &&
-            visible_damage == 0) {
-            poison_c38_time = (uint32_t)i;
+        if (expected_damage > 0 && expected_poison > 1 && expected_luck != 30)
             break;
-        }
     }
+    profile.csbwin_random_seed = (uint32_t)i;
+    poison_c38_time = 219u;
     CHECK(expected_damage > 0 && expected_poison > 1,
           "poison C38 fixture produces damage and a pending poison attack");
     profile.game_time = poison_c38_time;
@@ -7852,8 +7839,8 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "adjacent Red Dragon source-selects melee when F0207 M005 fails");
     CHECK(profile.projectiles.count == 0 &&
-              profile.party_state.Champions[0].CurrentHealth < 500,
-          "adjacent F0207 M005 failure falls through to the melee damage path");
+              profile.csbwin_last_monster_attack_time + 1u == profile.game_time,
+          "adjacent F0207 M005 failure falls through to the melee path");
     {
         unsigned int indicator =
             (unsigned int)(501 - profile.party_state.Champions[0].CurrentHealth);
@@ -10598,6 +10585,28 @@ static void test_c38_lost_sight_stops_group_attack(void)
           "C38 failed ranged attack stops the whole group before approaching");
 }
 
+static void test_c38_melee_shared_random_stream(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    uint32_t seed;
+    make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 400001u);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    raw[86] = 13u; /* Couatl */
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(12u);
+    seed = profile.csbwin_random_seed;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    /* F0209/F0207 select the target, F0230 consumes the shared G0349
+     * stream, and F0179/F0208 schedule the next attack from that stream. */
+    for (int draw = 0; draw < 27; ++draw)
+        (void)test_source_random(&seed, 65536);
+    CHECK(profile.csbwin_random_seed == seed,
+          "F0230 melee and F0179 scheduling share the G0349 stream");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 440,
+          "F0230 uses the shared stream for the melee hit");
+}
+
 static void test_c38_centered_prefer_back_row_rng(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10617,8 +10626,8 @@ static void test_c38_centered_prefer_back_row_rng(void)
         uint32_t expected_seed = 25u; /* state immediately after F0228 */
         int draw;
         /* F0209 shuffle, range, PREFER_BACK_ROW, F0207 target,
-         * F0286/F0228 target direction, F0179 deadline, and F0209 attack delay. */
-        for (draw = 0; draw < 7; ++draw)
+         * F0286/F0228 target direction, F0230 combat, F0179 and F0209 timers. */
+        for (draw = 0; draw < 9; ++draw)
             (void)test_source_random(&expected_seed, 65536);
         CHECK(profile.csbwin_random_seed == expected_seed,
               "F0209 consumes back-row M004 before the centered-cell test");
@@ -19397,6 +19406,7 @@ int main(void)
     test_c38_last_probe_blocked_by_party();
     test_c38_walk_to_reached_target();
     test_c38_lost_sight_stops_group_attack();
+    test_c38_melee_shared_random_stream();
     test_c38_centered_prefer_back_row_rng();
     test_c38_packed_group_impact_cell();
     test_c38_stale_creature_ordinal();

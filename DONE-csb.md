@@ -2902,3 +2902,10 @@ F0245 now publishes newly visible corridor text at the party square
 through the same scrolling message rows as F0276. Repeated SET and
 off-party events do not print. F0248 changes wall text visibility
 without printing. Tick tests cover these routes and edition formatting.
+
+## CSB melee random stream (2026-12-17)
+
+F0230 and its combat helpers now consume the persisted G0349 stream
+before F0209 schedules its follow-up timer. The bounded fallback remains
+for profiles without a valid stream. Tick fixtures now derive expected
+combat results from the source-ordered draws, including poison.

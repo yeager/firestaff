@@ -15518,12 +15518,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             }
             (void)F0730_COMBAT_RngInit_Compat(
                 &rng,
-                csb_v1_runtime_creature_attack_seed(
-                    profile,
-                    record,
-                    attacker.creatureType,
-                    creature_index,
-                    champion_index));
+                profile->csbwin_random_seed_valid
+                    ? profile->csbwin_random_seed
+                    : csb_v1_runtime_creature_attack_seed(
+                        profile, record, attacker.creatureType,
+                        creature_index, champion_index));
             /* F0230 calls F0321 for every attack type, including
              * source-owned equipment defense and wound selection. */
             {
@@ -15555,6 +15554,10 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         &attacker, &defender, &rng, &combat,
                         csb_v1_runtime_resolve_native_f0321_pc34,
                         &ctx, &postlude)) return;
+                /* F0230 and its combat helpers consume the same G0349
+                 * stream as F0179 and F0209's following timer draws. */
+                if (profile->csbwin_random_seed_valid)
+                    profile->csbwin_random_seed = rng.seed;
                 /* F0308 may change Luck even when the champion evades.
                  * The melee snapshot is mutable, so publish that source
                  * statistic before handling either the hit or the miss. */

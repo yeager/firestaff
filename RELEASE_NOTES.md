@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB melee random stream through follow-up scheduling.
+
 - Show newly visible CSB corridor messages at the party square.
 
 - Compose CSB F31 door ornaments and masks using native coordinates.
