@@ -76,3 +76,19 @@ parent outputs. The initial parent matrix is taken from the first scene DMA
 read. Observed nonzero rotations cover operation 5. Operations 4 and 6 follow
 the DSP instruction interpretation and still need nonzero retail captures.
 The capture does not establish visibility or rendering admission.
+
+## Source mesh matching
+
+`nexus_v1_scene_mesh_match` compares a captured mesh against a single
+Structure3 payload. The caller must verify the DGN source identity. The
+comparison uses all vertex bytes and the first eight bytes of each face.
+The loader changes the remaining four face bytes. A match identifies
+geometry only. Multiple matches are reported as ambiguous, and material,
+visibility and instance ownership remain unproven.
+
+Build a shared library from `src/nexus/nexus_v1_scene_mesh_bind.c` with
+`include` on the include path. Pass `--native-library PATH` to
+`scripts/analyze_nexus_ymir_scene_nodes.py` to compare native results
+against the independently indexed and hash-verified retail files.
+Japanese retail frame 1605 has 15 matching meshes among 18 nodes.
+The remaining three do not match the retail index.

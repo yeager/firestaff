@@ -2,6 +2,7 @@
 """Join observed Nexus scene nodes to retail Structure3 meshes by geometry."""
 import argparse
 import csv
+import ctypes
 import hashlib
 import json
 import struct
@@ -50,8 +51,42 @@ def retail_index(data_dir, repo):
     return index
 
 
-def analyze(dump, data_dir, repo, frame, bind_calls=False):
+def native_matcher(library, data_dir):
+    """Compare native results against the independently hashed Python index."""
+    class Match(ctypes.Structure):
+        _fields_ = [("count", ctypes.c_size_t), ("entry", ctypes.c_uint32)]
+
+    lib = ctypes.CDLL(str(library.resolve()))
+    match = lib.nexus_v1_scene_mesh_match
+    match.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+                      ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t,
+                      ctypes.POINTER(Match)]
+    match.restype = ctypes.c_int
+    payloads = []
+    for level in range(16):
+        raw = (data_dir / f"LEV{level:02d}.DGN").read_bytes()
+        offset, size = be16(raw, 0x1C) * 2048, be16(raw, 0x1E) * 2048
+        payloads.append(raw[offset:offset + size])
+
+    def compare(ram, mesh, expected):
+        actual = []
+        for level, payload in enumerate(payloads):
+            result = Match()
+            if not match(ram, len(ram), WRAM_BASE, mesh, payload, len(payload),
+                         ctypes.byref(result)):
+                raise ValueError(f"Native mesh framing rejected {mesh:#x} in level {level}")
+            if result.count > 1:
+                raise ValueError(f"Ambiguous native mesh in level {level}")
+            if result.count:
+                actual.append({"file": f"LEV{level:02d}.DGN", "entry": result.entry})
+        if actual != expected:
+            raise ValueError(f"Native mesh mismatch at {mesh:#x}: {actual} != {expected}")
+    return compare
+
+
+def analyze(dump, data_dir, repo, frame, bind_calls=False, native_library=None):
     index = retail_index(data_dir, repo)
+    compare = native_matcher(native_library, data_dir) if native_library else None
     ram = (dump / "wram-hi.bin").read_bytes()
     receipt = dict(line.split("=", 1) for line in
                    (dump / "sh2-memory-read-trace-bundle.txt").read_text().splitlines() if "=" in line)
@@ -124,15 +159,15 @@ def analyze(dump, data_dir, repo, frame, bind_calls=False):
             if key in seen:
                 continue
             seen.add(key)
-            records.append(node_record(node, row["sh2"], ram, index, calls.get(node, [])))
+            records.append(node_record(node, row["sh2"], ram, index, calls.get(node, []), compare))
     if bind_calls:
         for node, destinations in calls.items():
-            records.append(node_record(node, "master", ram, index, destinations))
+            records.append(node_record(node, "master", ram, index, destinations, compare))
     return {"frame": frame, "nodes": records,
             "limits": "Node and mesh values are from capture-end WRAM. Face material bytes are excluded."}
 
 
-def node_record(node, cpu, ram, index, destinations):
+def node_record(node, cpu, ram, index, destinations, compare=None):
     def span(address, length):
         offset = address - WRAM_BASE
         if offset < 0 or offset + length > len(ram):
@@ -154,6 +189,9 @@ def node_record(node, cpu, ram, index, destinations):
                              for name, entry in index.get(signature(vertices, faces), [])]
     except ValueError:
         record["mesh_unavailable"] = True
+        return record
+    if compare:
+        compare(ram, mesh, record["matches"])
     return record
 
 
@@ -165,8 +203,11 @@ def main():
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--bind-calls", action="store_true",
                         help="Join matrix calls at 0x06089c64 to preceding node updates at 0x06089cd8")
+    parser.add_argument("--native-library", type=Path,
+                        help="Verify native geometry matches against the retail index")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.dump, args.retail, args.repo, args.frame, args.bind_calls), indent=2))
+    print(json.dumps(analyze(args.dump, args.retail, args.repo, args.frame, args.bind_calls,
+                             args.native_library), indent=2))
 
 
 if __name__ == "__main__":
