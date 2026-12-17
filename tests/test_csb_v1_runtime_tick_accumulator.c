@@ -4544,6 +4544,24 @@ static void test_csb_f0245_generator_shared_stream(void)
             direction = test_source_random(&expected, 4);
             jitter = test_source_random(&expected, (creature->baseHealth >> 2) + 1);
             (void)direction;
+            if (scenario == 2 || scenario == 3) {
+                struct DM1ActiveGroup_Compat active;
+                struct DungeonGroup_Compat group;
+                struct DM1CreatureInfo_Compat info;
+                struct RngState_Compat rng;
+                DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+                memset(&active, 0, sizeof(active));
+                memset(&group, 0, sizeof(group));
+                group.creatureType = 9;
+                group.count = 0;
+                rng.seed = expected;
+                CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(9, &info) &&
+                          F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                              &active, &group, &info, -1, 0, p.game_time,
+                              &rng, &aspect),
+                      "F0185 source aspect oracle succeeds");
+                expected = rng.seed;
+            }
         }
         if (scenario == 0) d.thing_type_counts[4] = 0;
         if (scenario == 1 || scenario == 3) {
@@ -4755,6 +4773,21 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
               &generationHealthCalls) == 1,
           "C006 expected health uses the source multiplier field");
 
+    {
+        struct DM1ActiveGroup_Compat active;
+        struct DungeonGroup_Compat group;
+        struct DM1CreatureInfo_Compat info;
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        memset(&active, 0, sizeof(active));
+        memset(&group, 0, sizeof(group));
+        group.creatureType = 9;
+        CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(9, &info) &&
+                  F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                      &active, &group, &info, -1, 0, profile.game_time,
+                      &generationRng, &aspect),
+              "F0185 placement initializes the generated group's source aspect");
+    }
+
     queue_square_event(
         &profile,
         DM1_EVENT_CORRIDOR,
@@ -4773,6 +4806,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "C05 C006 generator links the materialized group at the square head");
     CHECK((uint16_t)(raw[82] | ((uint16_t)raw[83] << 8)) == (uint16_t)(2u << 10),
           "materialized group preserves the previous textstring chain as Next");
+    CHECK(profile.csbwin_random_seed == generationRng.seed,
+          "generated group consumes F0183/F0179 draws after health");
     CHECK(raw[86] == 9u,
           "materialized group writes creature type from sensor data");
     CHECK(raw[87] == 0xffu,
@@ -4943,10 +4978,12 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     } else if (c38_event_index >= 0) {
         const struct DM1_Event_V1 *event =
             &profile.timeline_queue.events[c38_event_index];
+        /* F0208 selects C38 when the behavior deadline is equal to
+         * the aspect deadline. This source seed yields equal deadlines. */
         CHECK(DM1_MAP_TIME_TIME(event->map_time) > profile.game_time &&
                   event->priority == (uint8_t)(255 - 21) &&
-                  event->c_effect > 0,
-              "C38 stores the remaining aspect delay and source priority");
+                  event->c_effect == 0,
+              "C38 preserves the coincident source aspect deadline");
     }
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "next tick advances the source-timed C38 continuation");

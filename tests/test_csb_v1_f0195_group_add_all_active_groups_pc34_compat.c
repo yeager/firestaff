@@ -1,4 +1,8 @@
 #include "csb_v1_runtime_pc34_compat.h"
+#include "dm1_v1_group_active_state_pc34_compat.h"
+#include "memory_creature_ai_pc34_compat.h"
+#include "memory_combat_pc34_compat.h"
+#include "memory_tick_orchestrator_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -64,6 +68,8 @@ int main(void)
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.game_time = 200u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x12345678u;
 
     CHECK(csb_v1_runtime_f0183_active_group_receipt_pc34(
               &profile, group1, 0, 1, 0, &receipt) == 1,
@@ -78,8 +84,31 @@ int main(void)
               &profile, group1, 0, 0, 0, &receipt) == 0 && !receipt.valid,
           "F0183 rejects a C04 that is not linked to its claimed square");
 
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat expected[2];
+    rng.seed = profile.csbwin_random_seed;
+    memset(expected, 0, sizeof(expected));
+    for (int i = 0; i < 2; ++i) {
+        struct DungeonGroup_Compat group;
+        struct DM1CreatureInfo_Compat info;
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        memset(&group, 0, sizeof(group));
+        group.creatureType = i == 0 ? 9 : 7;
+        group.count = i == 0 ? 1 : 0;
+        expected[i].groupThingIndex = i;
+        CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(group.creatureType, &info) &&
+                  F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                      &expected[i], &group, &info, -1, 0, profile.game_time,
+                      &rng, &aspect),
+              "F0183 initial F0179 source oracle succeeds");
+    }
     CHECK(csb_v1_runtime_f0195_group_add_all_active_groups(&profile) == 2,
           "F0195 activates each C04 group on the current map");
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "F0195 consumes F0183/F0179 draws in map scan order");
+    for (int i = 0; i < 2; ++i)
+        CHECK(profile.active_group_state[i].aspect[0] == expected[i].aspect[0],
+              "F0195 publishes the initial source aspect");
     CHECK(profile.active_group_state_count == 2u,
           "F0195 records both active groups");
     CHECK(profile.active_group_state[0].valid &&

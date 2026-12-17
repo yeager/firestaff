@@ -3200,3 +3200,7 @@ including all-black portraits that the compatibility mirror marks invalid.
 A focused HUD test covers black pixels, nibble order and hatching.
 The original-media integration check is compiled and awaits a matching
 local runtime build for execution.
+
+F0195 map activation and F0185 creature generation now initialize aspects
+through F0183/F0179 on the party map. Source-oracle tests check draw order
+and the generated group's first aspect. Off-party groups remain inactive.

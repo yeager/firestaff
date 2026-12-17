@@ -13205,6 +13205,22 @@ int csb_v1_runtime_f0195_group_add_all_active_groups(
                         map_y,
                         0,
                         0);
+                    if (!was_active) {
+                        /* GROUP.C F0195 calls F0183 for each group on
+                         * the map. F0183 clears the aspects and calls
+                         * F0179(false) before F0180 schedules C37. */
+                        CSB_V1_RuntimeActiveGroupState *active =
+                            csb_v1_runtime_active_group_state_for_thing(
+                                profile, (uint16_t)thing);
+                        struct DM1CreatureInfo_Compat info;
+                        if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
+                                mutable_record[4], &info)) {
+                            memset(active->aspect, 0, sizeof(active->aspect));
+                            (void)csb_v1_runtime_update_creature_aspect_source(
+                                profile, active, (uint16_t)thing, mutable_record,
+                                active_receipt.creature_count, -1, &info, 0);
+                        }
+                    }
                     {
                         uint16_t flags = csb_v1_runtime_read_u16(
                             mutable_record + 14);
@@ -28647,15 +28663,24 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
                              ((result.spawnedDirection & 0x03) << 8));
     csb_v1_runtime_write_u16(group_record + 14, group_flags);
     csb_v1_runtime_write_u16(first_thing_ptr, group_thing);
-    csb_v1_runtime_sync_active_group_state_from_record(
-        profile,
-        group_thing,
-        group_record,
-        record->mapIndex,
-        record->mapX,
-        record->mapY,
-        0,
-        0);
+    if (record->mapIndex == profile->current_level) {
+        CSB_V1_RuntimeActiveGroupState *active;
+        struct DM1CreatureInfo_Compat info;
+        /* GROUP.C F0185 places the new group through F0267. On the party
+         * map F0267 calls F0183, which runs F0179(false) before F0180. */
+        csb_v1_runtime_sync_active_group_state_from_record(
+            profile, group_thing, group_record,
+            record->mapIndex, record->mapX, record->mapY, 0, 0);
+        active = csb_v1_runtime_active_group_state_for_thing(
+            profile, group_thing);
+        if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
+                group_record[4], &info)) {
+            memset(active->aspect, 0, sizeof(active->aspect));
+            (void)csb_v1_runtime_update_creature_aspect_source(
+                profile, active, group_thing, group_record,
+                result.spawnedCreatureCount + 1, -1, &info, 0);
+        }
+    }
     /* ReDMCSB GROUP.C F0180 lines 311-340 starts wandering by scheduling
      * C37 at game_time + 1 and prioritizes faster creatures as
      * 255 - MovementTicks. */
