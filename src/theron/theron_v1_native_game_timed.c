@@ -21,6 +21,110 @@ bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8
     return true;
 }
 
+/* Regional Track 02 game IRQ1 entry, authenticated by
+ * theron_v1_system_irq1_source_read. Execute the live prologue and the
+ * VDC status test. The status read acknowledges the live VDC once.
+ * A clear bit transfers ownership to the next game handler. */
+static bool game_irq_code(TheronV1SceneColdMappedBus *bus,uint16_t base)
+{
+    static const uint8_t code[]={0x48,0x5a,0xda,0xad,0,0,0x29,4,
+        0xf0,4,0xfa,0x7a,0x68,0x40};
+    uint8_t v;
+    if ((base!=0x42bcu && base!=0x42bfu) || bus->mpr[0]!=0xffu ||
+        bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u) return false;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(base+i),&v) ||
+            v!=code[i]) return false;
+    return true;
+}
+
+/* Return 0 after a step, 1 at the unimplemented branch target, 2 after
+ * RTI, and -1 on failure. Clock remainders survive frame boundaries. */
+static int game_irq_step(TheronV1NativeGameTimed *g,
+    TheronV1CpuClockSpeed speed,uint64_t budget)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *bus=&t->host->bus;
+    TheronV1ColdCpu *cpu=&t->host->cpu;
+    if (g->game_irq_remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            t->audio,g->game_irq_remaining,budget,&used);
+        g->game_irq_remaining-=used;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+            return -1;
+        if (g->game_irq_remaining) return 0;
+    }
+    if (g->game_irq_end) return (int)g->game_irq_end;
+    if (!g->game_irq_base) {
+        if (!game_irq_code(bus,cpu->pc)) return 1;
+        g->game_irq_base=cpu->pc;
+    }
+    unsigned offset=(unsigned)(uint16_t)(cpu->pc-g->game_irq_base);
+    unsigned cycles;
+    switch (offset) {
+    case 0: case 1: case 2: cycles=3; break;
+    case 3: cycles=5; break;
+    case 6: cycles=2; break;
+    case 8: cycles=(cpu->p&2u) ? 4 : 2; break;
+    case 10: case 11: case 12: cycles=4; break;
+    case 13: cycles=7; break;
+    default: return -1;
+    }
+    uint64_t ticks=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!theron_v1_host_line_clock_can_advance(t->audio->line,ticks,budget))
+        return -1;
+    TheronV1AdpcmSchedule probe=*t->audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return -1;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v;
+    if (offset<=2) {
+        v=offset==0 ? c.a : offset==1 ? c.y : c.x;
+        if (!theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x2100u|c.sp),v))
+            return -1;
+        c.sp--; c.pc++;
+    } else if (offset==3) {
+        if (!theron_v1_scene_cold_bus_read(bus,0,&c.a)) return -1;
+        c.p=(uint8_t)((c.p&~0x82u)|(c.a&0x80u)|(c.a ? 0u : 2u));
+        c.pc+=3;
+    } else if (offset==6) {
+        c.a&=4u;
+        c.p=(uint8_t)((c.p&~0x82u)|(c.a ? 0u : 2u));
+        c.pc+=2;
+    } else if (offset==8) {
+        if (c.p&2u) {
+            c.pc=(uint16_t)(g->game_irq_base+14u);
+            g->game_irq_end=1;
+        } else c.pc+=2;
+    } else if (offset<=12) {
+        c.sp++;
+        if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|c.sp),&v))
+            return -1;
+        if (offset==10) c.x=v; else if (offset==11) c.y=v; else c.a=v;
+        c.p=(uint8_t)((c.p&~0x82u)|(v&0x80u)|(v ? 0u : 2u));
+        c.pc++;
+    } else {
+        uint8_t p,lo,hi;
+        if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|++c.sp),&p) ||
+            !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|++c.sp),&lo) ||
+            !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|++c.sp),&hi))
+            return -1;
+        c.p=p; c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
+        g->game_irq_end=2;
+    }
+    g->previous_p=cpu->p;
+    *cpu=c;
+    g->game_irq_remaining=ticks;
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        t->audio,ticks,budget,&used);
+    g->game_irq_remaining-=used;
+    if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+        return -1;
+    return g->game_irq_remaining ? 0 : (int)g->game_irq_end;
+}
+
 TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint64_t budget,uint16_t *vector)
 {
@@ -32,6 +136,17 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
     if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->irq.entered && g->irq.dispatched && !g->irq.remaining_master) {
+        int r=game_irq_step(g,speed,budget);
+        if (r<0) goto fault;
+        if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==1) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        if (r==2) {
+            memset(&g->irq,0,sizeof g->irq);
+            g->game_irq_base=0; g->game_irq_end=0;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->irq.entered) {
         bool instruction=!g->irq.remaining_master && !g->irq.completed && !g->irq.dispatched;
         uint8_t p=cpu->p;
@@ -40,7 +155,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (instruction) g->previous_p=p;
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==1) {
-            if (g->irq.dispatched) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+            if (g->irq.dispatched) return THERON_NATIVE_GAME_TIMED_STEP;
             if (!g->irq.completed) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
             memset(&g->irq,0,sizeof g->irq);
         }

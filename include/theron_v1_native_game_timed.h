@@ -12,6 +12,9 @@ typedef struct {
     TheronV1NativeGameIrqSample sample;
     void *context;
     TheronV1NativeResetIrqEntry irq;
+    uint64_t game_irq_remaining;
+    uint16_t game_irq_base;
+    unsigned game_irq_end;
     uint8_t previous_p;
     bool bound,service_pending,faulted;
 } TheronV1NativeGameTimed;
@@ -33,7 +36,8 @@ bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
     TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
- * leave the CPU at the respective boundary. A completed IRQ is resumed
+ * leave the CPU at the respective boundary. The authenticated game IRQ1
+ * prologue executes internally before IRQ_HANDLER, when recognized. A completed IRQ is resumed
  * internally. budget is the maximum scanlines advanced by this call. */
 TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1NativeGameTimed *,TheronV1CpuClockSpeed,uint64_t budget,uint16_t *vector);
