@@ -1,3 +1,11 @@
+## Atari action eligibility (2026-12-17)
+
+The Atari action panel and click routes now share the F0383 compacted
+action list from native C560, champion skill levels and F0382 hand charges.
+The native acting champion owns the selection. A synthetic C560 regression
+covers charge and skill gates; the original-media launcher test covers the
+active panel. Interactive comparison remains necessary for full parity.
+
 ## CSB Fuse sensors and projectile cell matching (2026-12-17)
 
 Atari F0387 draws C010 and native text using the runtime acting champion

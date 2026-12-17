@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Filter Atari CSB action choices by native skill and hand charge requirements.
+
 - Restore the Atari CSB active action panel and test the selected Amiga portrait route.
 
 - Restore the selected Amiga CSB inventory portrait and invisibility hatch.

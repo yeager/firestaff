@@ -7734,6 +7734,12 @@ static void expect_atari_native_active_action_menu(M11_GameViewState *view)
     unsigned int acting, bad = 0;
     int count, inventory, candidate, resting, native_acting;
     CSB_V1_Champion native_saved;
+    DM1_V1_ActionListPc34 saved_list = view->dm1ActingActionList;
+    unsigned int saved_owner = view->dm1ActingActionListOwnerOrdinal;
+    int saved_count = view->dm1ActingActionCount;
+    int saved_box[4];
+    unsigned char actions[3];
+    memcpy(saved_box, view->dm1ActingNativeMenuBox, sizeof(saved_box));
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 ||
         view->world.party.championCount < 1 || !frame) {
@@ -7755,13 +7761,19 @@ static void expect_atari_native_active_action_menu(M11_GameViewState *view)
      * native CHAMPION must select the menu independently of the mirror. */
     view->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = 0;
     view->actingChampionOrdinal = 0;
-    profile->runtime.acting_champion_ordinal = 1;
+    profile->runtime.acting_champion_ordinal = 0;
     profile->runtime.party_state.Champions[0].CurrentHealth = 100;
     profile->runtime.party_state.Champions[0].Attributes &= (uint16_t)~0x0008u;
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
     view->inventoryPanelActive = 0;
     view->candidateMirrorPanelActive = 0;
     view->resting = 0;
+    if (!M11_GameView_SetActingChampion(view, 0) ||
+        profile->runtime.acting_champion_ordinal != 1) ++bad;
+    /* The native owner is authoritative even when the M11 mirror lags. */
+    view->actingChampionOrdinal = 0;
+    if (!M11_GameView_GetActingActionIndices(view, actions) ||
+        actions[0] == 0xffu) ++bad;
     memset(frame, 0xff, 320u * 200u);
     M11_GameView_Draw(view, frame, 320, 200);
     panel = M11_AssetLoader_Load(&view->assetLoader, 10u);
@@ -7782,6 +7794,10 @@ static void expect_atari_native_active_action_menu(M11_GameViewState *view)
     view->world.party.champions[0] = saved;
     view->world.party.championCount = count;
     view->actingChampionOrdinal = acting;
+    view->dm1ActingActionList = saved_list;
+    view->dm1ActingActionListOwnerOrdinal = saved_owner;
+    view->dm1ActingActionCount = saved_count;
+    memcpy(view->dm1ActingNativeMenuBox, saved_box, sizeof(saved_box));
     view->inventoryPanelActive = inventory;
     view->candidateMirrorPanelActive = candidate;
     view->resting = resting;

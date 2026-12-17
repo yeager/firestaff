@@ -6939,14 +6939,90 @@ static void m11_csb_atari_st_action_text(
     }
 }
 
+/* MENU.C F0382 reads the action hand's native charge field. Dungeon
+ * records are normalized to little-endian words by the CSB loader. */
+static int m11_csb_atari_st_action_charge_f0382(
+    const CSB_V1_BootProfile *profile, uint16_t hand, int *out_count)
+{
+    const uint8_t *record;
+    int type, size, shift, mask;
+    unsigned word;
+    if (!profile || !out_count) return 0;
+    *out_count = 1;
+    if (hand == THING_NONE) return 1;
+    record = csb_v1_dungeon_get_thing_record(profile->runtime.dungeon_handle,
+                                             hand, &type, NULL, &size);
+    if (!record || size < 4) return 0;
+    if (type == THING_TYPE_WEAPON) { shift = 10; mask = 15; }
+    else if (type == THING_TYPE_ARMOUR) { shift = 9; mask = 15; }
+    else if (type == THING_TYPE_JUNK) { shift = 14; mask = 3; }
+    else return 1;
+    word = (unsigned)record[2] | ((unsigned)record[3] << 8);
+    *out_count = (int)((word >> shift) & (unsigned)mask);
+    return 1;
+}
+
+/* F0389/F0383: read the selected Atari C560, then compact the two
+ * optional rows using F0382 and the native champion's F0303 levels.
+ * The same source snapshot drives both F0387 and the click handlers. */
+static int m11_csb_atari_st_build_action_list_f0383(
+    const CSB_V1_BootProfile *profile, int actor, unsigned int set,
+    DM1_V1_ActionListPc34 *list, DM1_V1_ActionListBuildReceiptPc34 *receipt,
+    int box[4])
+{
+    CSB_AtariStLoader loader;
+    uint8_t raw[1356], skills[44];
+    unsigned short levels[44] = {0};
+    DM1_V1_ActionSetPc34 action_set;
+    DM1_V1_ActionListBuildInputPc34 input;
+    uint16_t hand;
+    int size, ok = 0;
+    if (!profile || !list || !receipt || !box || !profile->runtime.party_state_valid ||
+        actor < 0 || actor >= profile->runtime.party_state.ChampionCount ||
+        actor >= 4 || set == 0 || set >= 44u) return 0;
+    hand = profile->runtime.party_state.Champions[actor].Slots[CSB_V1_SLOT_ACTION_HAND];
+    csb_atari_st_graphics_loader_init(&loader);
+    if (!csb_atari_st_graphics_loader_open(&loader, profile->graphics_path)) goto done;
+    size = csb_atari_st_graphics_loader_read_item(&loader, 560u, raw, sizeof(raw));
+    if (size <= 0 || !dm1_v1_action_list_read_atari_c560_pc34(
+            raw, (size_t)size, set, &action_set, skills)) goto done;
+    memset(&input, 0, sizeof(input));
+    input.actionObjectChargeCountKnown = m11_csb_atari_st_action_charge_f0382(
+        profile, hand, &input.actionObjectChargeCount);
+    for (unsigned i = 1; i < 3; ++i) {
+        unsigned action = action_set.actionIndices[i];
+        int level;
+        if (action == 255u) continue;
+        if (action >= 44u || skills[action] >= 20u) goto done;
+        if (action_set.actionProperties[i - 1] & DM1_V1_ACTION_REQUIRES_CHARGE_PC34) {
+            if (!input.actionObjectChargeCountKnown) goto done;
+            if (input.actionObjectChargeCount <= 0) continue;
+        }
+        level = csb_v1_runtime_get_champion_skill_level(
+            &profile->runtime, actor, skills[action]);
+        if (level < 0 || level > 65535) goto done;
+        levels[action] = (unsigned short)level;
+    }
+    input.actionSet = &action_set;
+    input.actionSkillLevels = levels;
+    input.actionSkillLevelCount = 44;
+    if (!dm1_v1_action_list_set_f0383_pc34(list, &input, receipt) ||
+        !dm1_v1_action_list_read_atari_c560_menu_box_pc34(
+            raw, (size_t)size, receipt->actionCount, box)) goto done;
+    ok = 1;
+done:
+    csb_atari_st_graphics_loader_close(&loader);
+    return ok;
+}
+
+
 static int m11_csb_atari_st_draw_active_action_menu(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *pixels)
 {
     const uint8_t *source = NULL;
     unsigned char actions[3];
-    int width = 0, height = 0, rows, crop, actor, y, set;
-    uint16_t hand;
+    int width = 0, height = 0, rows, crop, actor, y;
     const CSB_V1_Champion *champion;
     if (!state || !profile || !pixels || !state->originalFontAvailable ||
         !M11_Font_IsLoaded(&state->originalFont) ||
@@ -6960,11 +7036,7 @@ static int m11_csb_atari_st_draw_active_action_menu(
         actor >= 4) return 0;
     champion = &profile->runtime.party_state.Champions[actor];
     if (!champion->CurrentHealth || (champion->Attributes & 0x0008u)) return 0;
-    hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
-    set = hand == THING_NONE ? 2 :
-        csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
-    if (set <= 0 || !csb_v1_runtime_action_set_indices_g0489(
-            &profile->runtime, (unsigned int)set, actions)) return 0;
+    if (!M11_GameView_GetActingActionIndices(state, actions)) return 0;
     rows = m11_count_source_action_menu_rows(actions);
     if (rows < 1 || rows > 3) return 0;
     crop = 9 + 12 * rows;
@@ -71170,6 +71242,15 @@ static int m11_action_menu_resting_f0390(const M11_GameViewState *state)
            state->world.lifecycle.rest.isResting;
 }
 
+static int m11_csb_is_atari_st_action_owner(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+}
+
 int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) {
     unsigned int setIdx;
     unsigned char csb_action_indices[3];
@@ -71188,6 +71269,34 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
          * next refresh would immediately clear. */
         M11_GameView_ClearActingChampion(state);
         return 0;
+    }
+    if (m11_csb_is_atari_st_action_owner(state)) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        const CSB_V1_Champion *champion;
+        DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
+        DM1_V1_ActionListBuildReceiptPc34 receipt;
+        int box[4], set;
+        uint16_t hand;
+        if (!profile->runtime.party_state_valid || championIndex < 0 ||
+            championIndex >= profile->runtime.party_state.ChampionCount ||
+            championIndex >= 4) return 0;
+        champion = &profile->runtime.party_state.Champions[championIndex];
+        if (!champion->CurrentHealth || (champion->Attributes & 0x0008u)) return 0;
+        hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
+        set = hand == THING_NONE ? 2 :
+            csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
+        if (set <= 0 || !m11_csb_atari_st_build_action_list_f0383(
+                profile, championIndex, (unsigned int)set, &list, &receipt, box) ||
+            csb_v1_runtime_set_acting_champion_ordinal(
+                &profile->runtime, championIndex + 1) != 0) return 0;
+        /* F0389 sets MASK0x8000_ACTION_HAND after F0383. */
+        profile->runtime.party_state.Champions[championIndex].Attributes |= 0x8000u;
+        memcpy(state->dm1ActingNativeMenuBox, box, sizeof(box));
+        state->dm1ActingActionList = list;
+        state->dm1ActingActionCount = receipt.actionCount;
+        state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
+        state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
+        return 1;
     }
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
     if (championIndex >= state->world.party.championCount) return 0;
@@ -71232,6 +71341,15 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
 
 void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
     if (!state) return;
+    if (m11_csb_is_atari_st_action_owner(state)) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        int ordinal = profile->runtime.acting_champion_ordinal;
+        /* F0388 marks the previous champion's action hand before clearing G0506. */
+        if (profile->runtime.party_state_valid && ordinal > 0 &&
+            ordinal <= profile->runtime.party_state.ChampionCount && ordinal <= 4)
+            profile->runtime.party_state.Champions[ordinal - 1].Attributes |= 0x8000u;
+        (void)csb_v1_runtime_set_acting_champion_ordinal(&profile->runtime, 0);
+    }
     state->actingChampionOrdinal = 0;
     state->dm1ActingActionListOwnerOrdinal = 0;
     state->dm1ActingActionCount = 0;
@@ -71251,6 +71369,18 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
          * read-side action-row helpers from exposing stale menu rows before
          * the next refresh/trigger path clears Firestaff's mirror. */
         return 0;
+    }
+    if (m11_csb_is_atari_st_action_owner(state)) {
+        csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+        idx = csb_profile->runtime.acting_champion_ordinal - 1;
+        if (!csb_profile->runtime.party_state_valid || idx < 0 || idx >= 4 ||
+            idx >= csb_profile->runtime.party_state.ChampionCount ||
+            !csb_profile->runtime.party_state.Champions[idx].CurrentHealth ||
+            (csb_profile->runtime.party_state.Champions[idx].Attributes & 0x0008u) ||
+            state->dm1ActingActionListOwnerOrdinal != (unsigned int)(idx + 1) ||
+            state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
+        memcpy(outIndices, state->dm1ActingActionList.actionIndices, 3);
+        return 1;
     }
     if (state->actingChampionOrdinal == 0) return 0;
     idx = (int)state->actingChampionOrdinal - 1;
