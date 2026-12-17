@@ -99,7 +99,7 @@ int main(int argc,char **argv)
     unsigned steps=0, services=0;
     bool saw_irq=false, returned=false;
     TheronV1ColdCpu interrupted={0};
-    bool cd_done=false;
+    bool cd_done=false; unsigned reads=0;
     while (steps++<20000000 && !cd_done) {
         uint16_t vector=0;
         TheronV1ColdCpu before=host->cpu;
@@ -177,7 +177,7 @@ int main(int argc,char **argv)
 
                 continue;
             }
-            if (host->cpu.pc==0xe009) {
+            if (host->cpu.pc==0xe009 || host->cpu.pc==0xe00f) {
                 TheronV1NativeCdCoordinator cd_owner={0};
                 assert(theron_v1_native_cd_begin(&cd_owner,timed));
                 uint8_t prev=game.previous_p;
@@ -193,6 +193,26 @@ int main(int argc,char **argv)
                     if (instruction) prev=p;
                     if (r==THERON_NATIVE_CD_FRAME) {
                         assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                    } else if (r==THERON_NATIVE_CD_HANDOFF) {
+                        assert(host->cpu.pc==0x4000 && host->cpu.sp==0xff && !timed->service_wait);
+                        assert(drive.phase==THERON_CD_BUS_FREE && !drive.unsupported);
+                        /* CD_EXEC loads the 17-sector executable into the
+                         * live MPR window before resetting SP and jumping. */
+                        uint8_t expected[2048], actual;
+                        unsigned lba=((unsigned)(drive.command[1]&31u)<<16) |
+                            ((unsigned)drive.command[2]<<8) | drive.command[3];
+                        unsigned count=drive.command[4] ? drive.command[4] : 256u;
+                        assert(count==17 && drive.active_media==m2);
+                        for (unsigned k=0;k<count;k++) {
+                            assert(theron_v1_cd_media_read_sector(m2,lba-drive.active_start+k,expected));
+                            for (unsigned j=0;j<2048;j++) {
+                                assert(theron_v1_scene_cold_bus_read(&host->bus,
+                                    (uint16_t)(0x4000u+k*2048u+j),&actual));
+                                assert(actual==expected[j]);
+                            }
+                        }
+                        assert(reads==1);
+                        cd_done=true; break;
                     } else if (r==THERON_NATIVE_CD_READY) {
                         assert(host->cpu.pc==0x40d0 && !timed->service_wait);
                         assert(drive.phase==THERON_CD_BUS_FREE && !drive.unsupported);
@@ -220,7 +240,7 @@ int main(int argc,char **argv)
                             }
                         }
                         assert(theron_v1_native_game_timed_service_resume(&game,prev));
-                        cd_done=true; break;
+                        ++reads; break;
                     } else if (r!=THERON_NATIVE_CD_STEP) {
                         fprintf(stderr,"CD result=%d PC=%04x vector=%04x phase=%u drive=%u\n",
                             r,host->cpu.pc,vec,timed->cd_prefix_phase,drive.phase);
@@ -229,7 +249,7 @@ int main(int argc,char **argv)
                     int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
                     while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
                 }
-                assert(cd_done); continue;
+                assert(cd_done || reads==1); continue;
             }
             services++;
             TheronV1ColdStage2TimedResult (*poll)(TheronV1ColdStage2Timed *);
@@ -280,7 +300,7 @@ int main(int argc,char **argv)
     assert(cd_done && saw_irq && returned && services==2 && interrupted.pc==0x40f1);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
     assert((unsigned)(backup[6]|((unsigned)backup[7]<<8))==0x81b9u);
-    fprintf(stderr,"Native CD_READ returned at $40D0 after %u steps\n",steps);
+    fprintf(stderr,"Native CD_EXEC handed off at $4000 after %u steps\n",steps);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);

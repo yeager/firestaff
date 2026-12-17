@@ -19,9 +19,11 @@ typedef enum {
     THERON_NATIVE_CD_STEP=0,
     THERON_NATIVE_CD_FRAME,
     THERON_NATIVE_CD_IRQ_EXTERNAL,
-    THERON_NATIVE_CD_READY
+    THERON_NATIVE_CD_READY,
+    THERON_NATIVE_CD_HANDOFF
 } TheronV1NativeCdResult;
-/* Begin at a pending $E009/$EC05/$F104 CD_READ. */
+/* Begin at a pending $E009/$EC05/$F104 CD_READ or $E00F CD_EXEC.
+ * CD_EXEC owns its nested read and returns HANDOFF at the loaded entry. */
 bool theron_v1_native_cd_begin(TheronV1NativeCdCoordinator *,TheronV1ColdStage2Timed *);
 TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *,
     TheronV1CpuClockSpeed,TheronV1CpuIrqSample,uint64_t budget,uint16_t *vector);

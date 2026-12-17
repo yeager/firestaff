@@ -15,7 +15,7 @@ bool theron_v1_native_cd_begin(TheronV1NativeCdCoordinator *c,TheronV1ColdStage2
         t->bm_active || t->startup_service_active || t->cd_prefix_phase ||
         (t->cd_exec_active && !t->cd_exec_read_wait)) return false;
     uint16_t pc=t->host->cpu.pc;
-    if (pc!=0xe009 && pc!=0xec05 && pc!=0xf104) return false;
+    if (pc!=0xe009 && pc!=0xec05 && pc!=0xf104 && pc!=0xe00f) return false;
     *c=(TheronV1NativeCdCoordinator){.stage=t,.active=true};
     return true;
 }
@@ -84,10 +84,20 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
         c->irq_active=true;
         return t->audio->line->between_frames ? THERON_NATIVE_CD_FRAME : THERON_NATIVE_CD_STEP;
     }
-    TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_cd_prefix_step(t,speed,budget);
+    bool executing=t->cd_exec_active && !t->cd_exec_read_wait && !t->cd_prefix_phase;
+    if (!t->cd_exec_active && t->host->cpu.pc==0xe00fu) executing=true;
+    TheronV1ColdStage2TimedResult r=executing ?
+        theron_v1_cold_stage2_timed_cd_exec_step(t,speed,budget) :
+        theron_v1_cold_stage2_timed_cd_prefix_step(t,speed,budget);
+    if (r==THERON_STAGE2_TIMED_SERVICE && t->cd_exec_read_wait)
+        return THERON_NATIVE_CD_STEP;
+    if (r==THERON_STAGE2_TIMED_HANDOFF) {
+        c->active=false; return THERON_NATIVE_CD_HANDOFF;
+    }
     if (r==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_CD_FRAME;
     if (r==THERON_STAGE2_TIMED_STEP) return THERON_NATIVE_CD_STEP;
     if (r==THERON_STAGE2_TIMED_READY) {
+        if (t->cd_exec_active) return THERON_NATIVE_CD_STEP;
         c->active=false; return THERON_NATIVE_CD_READY;
     }
     if (r==THERON_STAGE2_TIMED_UNSUPPORTED || r==THERON_STAGE2_TIMED_CD_HARDWARE)
