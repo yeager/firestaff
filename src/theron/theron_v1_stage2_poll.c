@@ -36,3 +36,27 @@ TheronV1Stage2PollRoute theron_v1_stage2_syscard3_poll(
     *out=(TheronV1Stage2Poll){0x40d2u,a,5u,0x81u,THERON_STAGE2_POLL_RETURN};
     return THERON_STAGE2_POLL_RETURN;
 }
+
+TheronV1Stage2PollRoute theron_v1_stage2_poll_gate(
+    uint8_t *ram, size_t size, uint8_t *mpr3, bool decimal_mode,
+    const TheronV1Stage2PadRead samples[5], TheronV1Stage2PollGate *out)
+{
+    if (!out) return THERON_STAGE2_POLL_INVALID;
+    TheronV1Stage2PollGate result={0};
+    TheronV1Stage2PollRoute route=theron_v1_stage2_syscard3_poll(
+        ram,size,mpr3,decimal_mode,samples,&result.poll);
+    if (route==THERON_STAGE2_POLL_INVALID) return route;
+    result.next_pc=result.poll.next_pc;
+    result.a=result.poll.a;
+    result.y=result.poll.y;
+    if (route==THERON_STAGE2_POLL_RETURN) {
+        /* 0D2..0DB: both paths converge at 0DC. */
+        result.gate_executed=true;
+        result.a=ram[0x228u]&0x0cu;
+        result.zero=result.a==0;
+        result.branch_taken=result.zero;
+        result.next_pc=0x40dcu;
+    }
+    *out=result;
+    return route;
+}

@@ -11,3 +11,7 @@ The test checks the original stage-two call site and the authenticated System
 Card instruction spans. Controlled samples cover rising edges, held buttons,
 masked slots and callback selection. The private ROM is supplied to the test
 through FIRESTAFF_THERON_TEST_SYSCARD_PATH.
+
+The normal return also projects the $40D2 input gate to $40DC, including
+the branch or three NOPs. Callback returns retain their original target.
+The source test checks both regional gate instruction windows.

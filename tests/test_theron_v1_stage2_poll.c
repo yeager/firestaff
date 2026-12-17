@@ -49,6 +49,12 @@ static void game(const char *path,const char *md5,bool jp)
     uint8_t calls[sizeof call_site];
     assert(scene_media_copy_user(p,n,md5,sector*2048u+0xccu,calls,sizeof calls));
     assert(!memcmp(calls,call_site,sizeof calls));
+    static const uint8_t gate[]={0xad,0x28,0x22,0x29,0x0c,0xf0,0x03,
+                                 0xea,0xea,0xea,0xc2};
+    uint8_t gate_code[sizeof gate];
+    assert(scene_media_copy_user(p,n,md5,sector*2048u+0xd2u,
+                                 gate_code,sizeof gate_code));
+    assert(!memcmp(gate_code,gate,sizeof gate_code));
     free(p);
 }
 
@@ -77,6 +83,21 @@ static void exercise(void)
     ram[0x229]=8; ram[0x227]=1;
     assert(theron_v1_stage2_syscard3_poll(ram,sizeof ram,&mpr3,false,samples,&out)
            ==THERON_STAGE2_POLL_RETURN);
+    TheronV1Stage2PollGate gate={0};
+    assert(theron_v1_stage2_poll_gate(ram,sizeof ram,&mpr3,false,samples,&gate)
+           ==THERON_STAGE2_POLL_RETURN);
+    assert(gate.gate_executed && gate.zero && gate.branch_taken &&
+           gate.next_pc==0x40dc && gate.a==0);
+    /* Held direction bits take the NOP path and converge at $40DC. */
+    samples[0].second=3; /* current $0C, rising $0C */
+    assert(theron_v1_stage2_poll_gate(ram,sizeof ram,&mpr3,false,samples,&gate)
+           ==THERON_STAGE2_POLL_RETURN);
+    assert(gate.gate_executed && !gate.zero && !gate.branch_taken &&
+           gate.next_pc==0x40dc && gate.a==0x0c);
+    ram[0x228]=8; ram[0x227]=1;
+    assert(theron_v1_stage2_poll_gate(ram,sizeof ram,&mpr3,false,samples,&gate)
+           ==THERON_STAGE2_POLL_CALLBACK);
+    assert(!gate.gate_executed && gate.next_pc==0x4567 && gate.a==0x80);
     uint8_t before[8192]; memcpy(before,ram,sizeof ram); mpr3=0x42;
     assert(theron_v1_stage2_syscard3_poll(ram,sizeof ram,&mpr3,true,samples,&out)
            ==THERON_STAGE2_POLL_INVALID);

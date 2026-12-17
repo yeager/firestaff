@@ -28,4 +28,20 @@ typedef struct {
 TheronV1Stage2PollRoute theron_v1_stage2_syscard3_poll(
     uint8_t *work_ram, size_t size, uint8_t *mpr3, bool decimal_mode,
     const TheronV1Stage2PadRead samples[5], TheronV1Stage2Poll *out);
+
+typedef struct {
+    TheronV1Stage2Poll poll;
+    uint16_t next_pc;
+    uint8_t a, y;
+    bool gate_executed, zero, branch_taken;
+} TheronV1Stage2PollGate;
+
+/* Continue the normal $E063 return through $40D2 LDA $2228,
+ * AND #$0C, BEQ $40DC (or three NOPs). Stops before CLY at $40DC.
+ * A callback stops at its original target without executing the gate.
+ * The poll contract and caller-owned timing restrictions still apply.
+ * zero and branch_taken describe the gate only when gate_executed. */
+TheronV1Stage2PollRoute theron_v1_stage2_poll_gate(
+    uint8_t *work_ram, size_t size, uint8_t *mpr3, bool decimal_mode,
+    const TheronV1Stage2PadRead samples[5], TheronV1Stage2PollGate *out);
 #endif
