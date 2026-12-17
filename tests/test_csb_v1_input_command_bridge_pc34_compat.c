@@ -518,69 +518,8 @@ static void test_null_arguments_return_error(void)
              0, "NULL profile in enqueue helper is rejected");
 }
 
-static void test_atari_st_native_key_queue(void)
-{
-    static const int keys[] = {
-        0xb1, 0xb2, 0xb3, 0xb4, 0x13, 0x1b, 0x88, 0x0b, 0x95, 0x08, 0x0a, 0x15
-    };
-    static const int commands[] = {
-        DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_0,
-        DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_1,
-        DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_2,
-        DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_3,
-        DM1_V1_COMMAND_SAVE_GAME, DM1_V1_COMMAND_FREEZE_GAME,
-        DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_MOVE_FORWARD,
-        DM1_V1_COMMAND_TURN_RIGHT, DM1_V1_COMMAND_MOVE_LEFT,
-        DM1_V1_COMMAND_MOVE_BACKWARD, DM1_V1_COMMAND_MOVE_RIGHT
-    };
-    for (int v = 0; v < 2; ++v) {
-        static const int variants[] = { CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN };
-        CSB_V1_RuntimeProfile profile;
-        init_runtime_with_party(&profile);
-        profile.variant_id = variants[v];
-        for (int i = 0; i < 12; ++i) {
-            DM1_V1_InputCommandQueue_InitPc34Compat(&profile.input_command_queue);
-            CHECK(CSB_V1_InputCommandBridge_EnqueueAtariStKeyPc34Compat(
-                      &profile, keys[i], 17, 23), "Atari ST native key queues");
-            CHECK_EQ(profile.input_command_queue.commands[0].command, commands[i],
-                     "Atari ST native key resolves to source command");
-        }
-        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-        CHECK_NULL(CSB_V1_InputCommandBridge_EnqueueAtariStKeyPc34Compat(
-                       &profile, 0x0b, 0, 0), "Atari codes do not leak to FM Towns");
-        csb_v1_runtime_cleanup(&profile);
-    }
-}
-
-static void test_atari_st_movement_key_codes(void)
-{
-    static const M12_MenuInput inputs[] = {
-        M12_MENU_INPUT_TURN_LEFT, M12_MENU_INPUT_UP, M12_MENU_INPUT_TURN_RIGHT,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_RIGHT
-    };
-    static const int codes[] = { 0x0088, 0x000b, 0x0095, 0x0008, 0x000a, 0x0015 };
-    for (int v = 0; v < 2; ++v) {
-        static const int variants[] = { CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN };
-        for (int i = 0; i < 6; ++i) {
-            CSB_V1_RuntimeProfile profile;
-            CSB_V1_InputCommandBridgeResult result;
-            init_runtime_with_party(&profile);
-            profile.variant_id = variants[v];
-            CSB_V1_InputCommandBridge_ProcessMenuInputPc34Compat(
-                &profile, inputs[i], 0, 0, 0, 0, -1, &result);
-            CHECK_EQ(result.event.keyCode, codes[i],
-                     "Atari ST keyboard bridge preserves the native F0361 code");
-            CHECK(result.queue_result.dequeued,
-                  "Atari ST native movement key reaches F0380");
-            csb_v1_runtime_cleanup(&profile);
-        }
-    }
-}
-
 int main(void)
 {
-    test_atari_st_movement_key_codes();
-    test_atari_st_native_key_queue();
     printf("=== CSB V1 Input Command Bridge Gate (startup-adjacent) ===\n\n");
     test_source_evidence();
     test_original_skill_query_contract();

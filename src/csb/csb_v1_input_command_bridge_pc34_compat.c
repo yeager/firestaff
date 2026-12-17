@@ -77,64 +77,6 @@ int CSB_V1_InputCommandBridge_MenuInputToEventPc34Compat(
     }
 }
 
-static int csb_v1_bridge_is_atari_st(const CSB_V1_RuntimeProfile *profile)
-{
-    return profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                       profile->variant_id == CSB_V1_VARIANT_ST21_EN);
-}
-
-int CSB_V1_InputCommandBridge_EnqueueAtariStKeyPc34Compat(
-    CSB_V1_RuntimeProfile *profile, int key_code, int x, int y)
-{
-    int command;
-    if (!csb_v1_bridge_is_atari_st(profile)) return 0;
-    /* COMMAND.C:243-261 (MEDIA351 G14ED/G20E/G21E) and
-     * F0361:1709-1813. These are normalized Atari codes, including keypad control
-     * characters. The shared PC34 key decoder uses different codes. */
-    switch (key_code) {
-    case 0x00b1: command = DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_0; break;
-    case 0x00b2: command = DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_1; break;
-    case 0x00b3: command = DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_2; break;
-    case 0x00b4: command = DM1_V1_COMMAND_TOGGLE_INVENTORY_CHAMPION_3; break;
-    case 0x0013: command = DM1_V1_COMMAND_SAVE_GAME; break;
-    case 0x001b: command = DM1_V1_COMMAND_FREEZE_GAME; break;
-    case 0x0088: command = DM1_V1_COMMAND_TURN_LEFT; break;
-    case 0x000b: command = DM1_V1_COMMAND_MOVE_FORWARD; break;
-    case 0x0095: command = DM1_V1_COMMAND_TURN_RIGHT; break;
-    case 0x0008: command = DM1_V1_COMMAND_MOVE_LEFT; break;
-    case 0x000a: command = DM1_V1_COMMAND_MOVE_BACKWARD; break;
-    case 0x0015: command = DM1_V1_COMMAND_MOVE_RIGHT; break;
-    default: return 0;
-    }
-    return csb_v1_runtime_enqueue_input_command(profile, command, x, y);
-}
-
-static void csb_v1_bridge_use_atari_st_key(
-    const CSB_V1_RuntimeProfile *profile, struct Dm1V1InputEventPc34Compat *event)
-{
-    if (!csb_v1_bridge_is_atari_st(profile)) return;
-    switch (event->keyCode) {
-    case CSB_V1_BRIDGE_PC34_KEY_TURN_L: event->keyCode = 0x0088; break;
-    case CSB_V1_BRIDGE_PC34_KEY_FORWARD: event->keyCode = 0x000b; break;
-    case CSB_V1_BRIDGE_PC34_KEY_TURN_R: event->keyCode = 0x0095; break;
-    case CSB_V1_BRIDGE_PC34_KEY_LEFT: event->keyCode = 0x0008; break;
-    case CSB_V1_BRIDGE_PC34_KEY_BACKWARD: event->keyCode = 0x000a; break;
-    case CSB_V1_BRIDGE_PC34_KEY_RIGHT: event->keyCode = 0x0015; break;
-    default: break;
-    }
-}
-
-static int csb_v1_bridge_enqueue_event(
-    CSB_V1_RuntimeProfile *profile, struct Dm1V1InputEventPc34Compat event)
-{
-    if (csb_v1_bridge_is_atari_st(profile)) {
-        return CSB_V1_InputCommandBridge_EnqueueAtariStKeyPc34Compat(
-            profile, event.keyCode, event.x, event.y);
-    }
-    return DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
-        &profile->input_command_queue, event);
-}
-
 int CSB_V1_InputCommandBridge_EnqueueMenuInputPc34Compat(
     CSB_V1_RuntimeProfile* profile,
     M12_MenuInput menuInput,
@@ -154,8 +96,8 @@ int CSB_V1_InputCommandBridge_EnqueueMenuInputPc34Compat(
      * C001..C006 bursts at the source C5 (5) cap of
      * DEFS.H:3507-3509.  The shared V1 input command queue helper
      * mirrors that cap exactly. */
-    csb_v1_bridge_use_atari_st_key(profile, &event);
-    return csb_v1_bridge_enqueue_event(profile, event);
+    return DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+        &profile->input_command_queue, event);
 }
 
 int CSB_V1_InputCommandBridge_ProcessMenuInputPc34Compat(
@@ -184,7 +126,6 @@ int CSB_V1_InputCommandBridge_ProcessMenuInputPc34Compat(
         if (outResult) *outResult = local;
         return 0;
     }
-    csb_v1_bridge_use_atari_st_key(profile, &event);
     local.mapped = 1;
     local.event = event;
 
@@ -193,7 +134,8 @@ int CSB_V1_InputCommandBridge_ProcessMenuInputPc34Compat(
      * is rejected by the shared V1 input command queue helper and the
      * bridge surfaces that as `mapped=1, dispatched=0` so the caller
      * can decide whether to drain. */
-    enqueued = csb_v1_bridge_enqueue_event(profile, event);
+    enqueued = DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+        &profile->input_command_queue, event);
     if (!enqueued) {
         if (outResult) *outResult = local;
         return 0;

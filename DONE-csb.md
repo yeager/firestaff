@@ -2986,4 +2986,5 @@ handoff on the existing 20 ms VBlank clock. A targeted idle-tick test
 covers ST 2.0 and 2.1. Exact moving-door pixels and the separate F31
 VBlank schedule remain unverified.
 
-- Atari ST 2.0/2.1 input uses native normalized key codes. The input bridge regression test covers movement, inventory, save and freeze. Verified on trv2.
+The Atari keyboard mapping requires further source verification. The Macintosh
+G20/G21 table does not establish the S20/S21 input mapping.
