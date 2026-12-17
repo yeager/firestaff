@@ -28,6 +28,7 @@ typedef struct {
     uint8_t flip_x;
 } Nexus_V1_RetailTitleMenuSprite;
 
+static uint16_t read_be16(const uint8_t *bytes);
 static void load_capture_palette(const uint8_t *source,
                                  size_t source_offset,
                                  uint8_t colour_base,
@@ -188,6 +189,32 @@ static int render_retail_configuration_page(
 
     if (count > sizeof(sprites) / sizeof(sprites[0])) {
         return 0;
+    }
+    /* CNFD records precede each configuration image by 46 bytes. The
+     * Japanese, English and French retail files share these record IDs and
+     * dimensions while their image pixels may differ. Verify the source
+     * headers before modifying the framebuffer. */
+    {
+        static const uint32_t record_ids[] = {
+            32U, 1U, 2U, 4U, 7U, 8U, 10U, 13U, 14U, 16U, 19U, 20U, 22U, 31U
+        };
+        if (count != sizeof(record_ids) / sizeof(record_ids[0]) + 2U)
+            return 0;
+        for (index = 0; index < sizeof(record_ids) / sizeof(record_ids[0]); ++index) {
+            const size_t image = sprites[index].source_offset;
+            const uint8_t *header;
+            uint32_t id;
+            if (image < 46U || image > source_size) return 0;
+            header = source + image - 46U;
+            id = ((uint32_t)header[4] << 24U) |
+                 ((uint32_t)header[5] << 16U) |
+                 ((uint32_t)header[6] << 8U) | header[7];
+            if (memcmp(header, "CNFD", 4U) != 0 ||
+                id != record_ids[index] || memcmp(header + 8U, "pp", 2U) != 0 ||
+                read_be16(header + 10U) != sprites[index].width ||
+                read_be16(header + 12U) != sprites[index].height)
+                return 0;
+        }
     }
     for (index = 0; index < count; ++index) {
         if ((size_t)sprites[index].source_offset +

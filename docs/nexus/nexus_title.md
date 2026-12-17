@@ -909,3 +909,21 @@ of NBG0. The source and transfer evidence are described in
 The real-data test can be run with
 `FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN` pointing to the extracted Japanese
 retail file. The test is skipped when that file is unavailable.
+
+### Retail title mouse dispatch and configuration records
+
+The SDL mouse-down path now sends left clicks on the Nexus title to the same
+source-backed handler used by direct input tests. The native title uses the
+full 320×224 coordinate space. A TRV2 X11 run confirmed that clicking the
+Configuration row opens the page, and the SDL regression
+`nexus_v1_runtime_title_mouse` exercises the route with the Japanese retail
+CUE. Startup save and champion selection retain their separate capture gates.
+
+Configuration images are checked against the CNFD record IDs and dimensions
+before drawing. The Japanese, English and French retail files share the
+checked record offsets and dimensions, while some localized pixel data differs.
+The regional title rendering test was run with all three original title files.
+This verifies source record selection and menu input, including the host
+handoff tests. The dungeon viewport and HUD still require their own
+source-owned composition evidence, and configuration persistence and effects
+remain separate work.
