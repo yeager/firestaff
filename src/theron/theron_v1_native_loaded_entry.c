@@ -2885,10 +2885,98 @@ static TheronV1LoadedEntryResult loaded_item_plane(TheronV1SceneColdMappedBus *b
 #undef CHECK
     return THERON_LOADED_ENTRY_STEP;
 }
+/* Transfer the composed row to the VDC and advance the live row pointer. */
+static TheronV1LoadedEntryResult loaded_item_vdc_row(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xc6,0x5a,0x03,0x00,0xa5,0x06,0x8d,0x02,0x00,
+        0xa5,0x07,0x8d,0x03,0x00,0x03,0x02,0xc2,0xa2,0x10,0x44,0x11,0x18,
+        0xa5,0x06,0x69,0x10,0x85,0x06,0x90,0x02,0xe6,0x07,0x64,0x5a,0x68,0x85,0x10,0x60};
+    static const uint8_t transfer[]={0xb1,0x04,0xc8,0x8d,0x02,0x00,0xb1,0x04,0xc8,
+        0x8d,0x03,0x00,0xca,0xd0,0xf1,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+#define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define WRITE(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    uint8_t v,lo,hi;
+    CHECK(READ(0x831f,&v) && (v==0x57 || v==0x27));
+    bool jp=v==0x57;
+    uint16_t base=jp ? 0x53b2 : 0x5338;
+    unsigned off=(uint16_t)(cpu->pc-base);
+    bool inner=off>=38u && off<38u+sizeof transfer;
+    CHECK(!inner || dir_frame(b,cpu->sp,0,(uint16_t)(base+20u)));
+    unsigned depth=inner ? 2u : 0u;
+    unsigned outer=jp ? 3u : 2u;
+    if (off<35u || inner) {
+        CHECK(dir_frame(b,cpu->sp,depth+1u,jp ? 0x534e : 0x52d8) &&
+            dir_frame(b,cpu->sp,depth+outer+1u,jp ? 0x56ac : 0x5632) &&
+            dir_frame(b,cpu->sp,depth+outer+6u,jp ? 0x5598 : 0x551e) &&
+            dir_frame(b,cpu->sp,depth+outer+8u,jp ? 0x555b : 0x54e1));
+    } else {
+        CHECK(dir_frame(b,cpu->sp,depth,jp ? 0x534e : 0x52d8) &&
+            dir_frame(b,cpu->sp,depth+outer,jp ? 0x56ac : 0x5632) &&
+            dir_frame(b,cpu->sp,depth+outer+5u,jp ? 0x5598 : 0x551e));
+    }
+    for (unsigned j=0;j<sizeof code;j++) CHECK(READ((uint16_t)(base+j),&v) && v==code[j]);
+    for (unsigned j=0;j<sizeof transfer;j++) CHECK(READ((uint16_t)(base+38u+j),&v) && v==transfer[j]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    if (inner) {
+        switch (off-38u) {
+        case 0: case 6: CHECK(READ(0x2004,&lo) && READ(0x2005,&hi) &&
+            READ((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a));
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        case 2: case 8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 3: case 9: CHECK(WRITE(off==41u ? 2 : 3,c.a)); c.pc+=3; n=5; break;
+        case 12: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 13: c.pc=(uint16_t)(base+((c.p&2u) ? 53u : 38u)); n=(c.p&2u) ? 2 : 4; break;
+        case 15: CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+            c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+        default: return THERON_LOADED_ENTRY_INVALID;
+        }
+    } else switch (off) {
+    case 0: CHECK(READ(0x205a,&v)); --v; CHECK(WRITE(0x205a,v)); nz(&c,v); c.pc+=2; n=6; break;
+    case 2: case 14: CHECK(WRITE(0,off==2 ? 0 : 2)); c.pc+=2; n=4; break;
+    case 4: case 9: case 22: CHECK(READ(off==9 ? 0x2007 : 0x2006,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 6: case 11: CHECK(WRITE(off==6 ? 2 : 3,c.a)); c.pc+=3; n=5; break;
+    case 16: c.y=0; ++c.pc; n=2; break;
+    case 17: c.x=16; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 19: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        CHECK(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=(uint16_t)(base+38u); n=8; break;
+    }
+    case 21: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 24: adc(&c,0x10); c.pc+=2; n=2; break;
+    case 26: CHECK(WRITE(0x2006,c.a)); c.pc+=2; n=4; break;
+    case 28: c.pc=(uint16_t)(base+((c.p&1u) ? 30u : 32u)); n=(c.p&1u) ? 2 : 4; break;
+    case 30: CHECK(READ(0x2007,&v)); ++v; CHECK(WRITE(0x2007,v)); nz(&c,v); c.pc+=2; n=6; break;
+    case 32: CHECK(WRITE(0x205a,0)); c.pc+=2; n=4; break;
+    case 34: CHECK(dir_pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+    case 35: CHECK(WRITE(0x2010,c.a)); c.pc+=2; n=4; break;
+    case 37: CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef WRITE
+#undef READ
+#undef CHECK
+    return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    uint8_t vdc_region;
+    if (b && theron_v1_scene_cold_bus_read(b,0x831f,&vdc_region) &&
+        ((vdc_region==0x57 && cpu->pc>=0x53b2 && cpu->pc<=0x53e7) ||
+         (vdc_region==0x27 && cpu->pc>=0x5338 && cpu->pc<=0x536d)))
+        return loaded_item_vdc_row(b,cpu,cycles);
+
     uint8_t plane_region;
     if (b && theron_v1_scene_cold_bus_read(b,0x831f,&plane_region) &&
         ((plane_region==0x57 && cpu->pc>=0x537c && cpu->pc<=0x53b0) ||

@@ -125,6 +125,20 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_power(
     const TheronV1SceneColdBootstrap *receipt=theron_v1_boot_cold_bootstrap(profile);
     if (!receipt || !receipt->ready) return NULL;
     TheronV1NativePowerOn *power=machine->owner;
+    /* A profile from another disc must never authorize the live handoff.
+     * Verify the loaded bootstrap before transferring any device ownership. */
+    const char *id=receipt->track02_md5;
+    unsigned region=(!strcmp(id,THERON_TRACK02_MD5_JP_BIN) ||
+        !strcmp(id,THERON_TRACK02_MD5_JP_ISO)) ? 1u :
+        (!strcmp(id,THERON_TRACK02_MD5_US_BIN) ||
+         !strcmp(id,THERON_TRACK02_MD5_US_ISO)) ? 2u : 0u;
+    if (!region || !power->line.cd ||
+        theron_v1_cd_media_region(power->line.cd->media)!=region) return NULL;
+    for (unsigned i=0;i<sizeof receipt->bytes;i++) {
+        uint8_t byte;
+        if (!theron_v1_scene_cold_bus_read(&power->bus,(uint16_t)(0x4000u+i),&byte) ||
+            byte!=receipt->bytes[i]) return NULL;
+    }
     TheronV1NativeBootBridge *b=calloc(1,sizeof *b);
     if (!b) return NULL;
     b->power=power; b->speed=power->reset.speed;

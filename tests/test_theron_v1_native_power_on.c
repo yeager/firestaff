@@ -273,6 +273,10 @@ int main(int argc,char **argv)
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        p->scene_cold_bootstrap.bytes[1234]^=1u;
+                        assert(!theron_v1_native_boot_bridge_open_power(&machine,p));
+                        assert(!owner->handed_off);
+                        p->scene_cold_bootstrap.bytes[1234]^=1u;
                         TheronV1NativeBootBridge *bridge=
                             theron_v1_native_boot_bridge_open_power(&machine,p);
                         assert(bridge);
