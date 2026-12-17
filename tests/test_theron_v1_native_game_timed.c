@@ -248,7 +248,14 @@ int main(int argc,char **argv)
     assert(theron_v1_native_startup_bm_begin(&bm,timed,THERON_CPU_CLOCK_HIGH));
     uint8_t prefix_p=host->cpu.p;
     TheronV1NativeBmResult br=THERON_NATIVE_BM_STEP;
+    bool saw_body=false,saw_files=false,saw_restore=false,saw_high=false;
+    uint64_t body_clock=0;
     for (unsigned i=0;i<1000 && br!=THERON_NATIVE_BM_WAIT;i++) {
+        saw_body |= host->cpu.pc==0xfc78;
+        saw_files |= host->cpu.pc==0xfa75;
+        saw_restore |= host->cpu.pc==0xfc7f;
+        saw_high |= host->cpu.pc==0xfcab;
+        if (host->cpu.pc==0xfc78) body_clock=timed->audio->line->master.elapsed_master;
         TheronV1CpuIrqSample sample;
         assert(sample_irq(&host->bus,prefix_p,&sample));
         uint16_t pc=host->cpu.pc;
@@ -261,6 +268,8 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(br==THERON_NATIVE_BM_WAIT && speeds==2 && host->cpu.pc==0xfcb8 && (host->cpu.p&4));
+    assert(saw_body && saw_files && saw_restore && saw_high &&
+        timed->audio->line->master.elapsed_master>body_clock && !host->bus.backup_enabled);
     uint64_t before_wait=timed->audio->line->master.elapsed_master;
     uint8_t previous=host->cpu.p;
     TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
@@ -290,7 +299,12 @@ int main(int argc,char **argv)
     speeds=0; bm=(TheronV1NativeBmCoordinator){0};
     assert(theron_v1_native_startup_bm_begin(&bm,timed,THERON_CPU_CLOCK_HIGH));
     prefix_p=host->cpu.p; br=THERON_NATIVE_BM_STEP;
+    saw_body=false; saw_restore=false; saw_high=false; bool saw_free=false;
     for (unsigned i=0;i<1000 && br!=THERON_NATIVE_BM_WAIT;i++) {
+        saw_body |= host->cpu.pc==0xfc78;
+        saw_free |= host->cpu.pc==0xf8bb;
+        saw_restore |= host->cpu.pc==0xfc7f;
+        saw_high |= host->cpu.pc==0xfcab;
         TheronV1CpuIrqSample sample;
         assert(sample_irq(&host->bus,prefix_p,&sample));
         uint16_t pc=host->cpu.pc;
@@ -303,6 +317,7 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(br==THERON_NATIVE_BM_WAIT && speeds==2 && host->cpu.pc==0xfcb8);
+    assert(saw_body && saw_free && saw_restore && saw_high && !host->bus.backup_enabled);
     wait=THERON_STAGE2_TIMED_STEP; previous=host->cpu.p;
     for (unsigned i=0;i<100000 && wait!=THERON_STAGE2_TIMED_READY;i++) {
         wait=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);

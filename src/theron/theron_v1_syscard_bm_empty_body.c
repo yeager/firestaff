@@ -1,0 +1,182 @@
+#include "theron_v1_syscard_bm_empty_body.h"
+
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u)); }
+static void cmp(TheronV1ColdCpu *c,uint8_t v)
+{
+    uint8_t d=(uint8_t)(c->a-v);
+    c->p=(uint8_t)((c->p&~1u)|(c->a>=v ? 1u : 0u)); nz(c,d);
+}
+static void sbc(TheronV1ColdCpu *c,uint8_t v)
+{
+    int d=(int)c->a-(int)v-((c->p&1u)?0:1);
+    uint8_t r=(uint8_t)d;
+    c->p=(uint8_t)((c->p&~0x41u)|(d>=0 ? 1u : 0u)|
+        (((c->a^v)&(c->a^r)&0x80u) ? 0x40u : 0u));
+    c->a=r; nz(c,r);
+}
+static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{ ++c->sp; return rd(b,(uint16_t)(0x2100u|c->sp),v); }
+static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{ if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false; --c->sp; return true; }
+
+bool theron_v1_syscard_bm_empty_body_begin(TheronV1BmEmptyBody *s,
+    const TheronV1BmPrefix *p,TheronV1SceneColdHost *h)
+{
+    if (!s || s->host || !p || !p->bound || !p->ready || p->draining ||
+        p->faulted || (p->startup_target!=0xe057 && p->startup_target!=0xe04b) ||
+        !h || !h->bound || !h->waiting || p->bus!=&h->bus ||
+        h->cpu.pc!=0xfc78 || !(h->cpu.p&4u) || h->cpu.sp!=(uint8_t)(p->initial.sp-5u) ||
+        h->bus.mpr[4]!=0xf7 || p->speed!=THERON_CPU_CLOCK_LOW) return false;
+    *s=(TheronV1BmEmptyBody){.host=h,.pc=0xfc78,.speed=p->speed,.bound=true};
+    return true;
+}
+
+/* Source paths are bounded to the validated HUBM empty first entry.
+ * Each operation uses the live bus, stack and MPRs. */
+static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
+    void *context,unsigned *cycles)
+{
+    TheronV1SceneColdMappedBus *b=&s->host->bus;
+    TheronV1ColdCpu c=s->host->cpu;
+    uint8_t v,lo,hi;
+    unsigned n=0;
+    uint16_t pc=c.pc;
+    if (pc>=0xfc80 && pc<=0xfca6 && (pc-0xfc80)%5u<=3u) {
+        unsigned index=(pc-0xfc80)/5u, off=(pc-0xfc80)%5u;
+        if (index>=8) return false;
+        if (!off) {
+            if (!rd(b,(uint16_t)(0x22b5u+index),&c.a)) return false;
+            nz(&c,c.a); c.pc+=3; n=5;
+        } else if (off==3) {
+            b->mpr[index]=c.a; c.pc+=2; n=5;
+        } else return false;
+    } else switch (pc) {
+    case 0xfc78: c.a=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfc7a:
+        if (!wr(b,0x1807,c.a) || !theron_v1_scene_cold_bus_set_backup(b,true)) return false;
+        c.pc+=3; n=5; break;
+    case 0xfc7d: case 0xfcd0:
+        if (!pop(b,&c,&c.a)) return false;
+        nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xfc7e: case 0xfc41:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;
+    case 0xfc34: c.x=3; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0xfc36:
+        if (!rd(b,(uint16_t)(0x8000u+c.x),&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfc39: {
+        static const uint8_t signature[]={'H','U','B','M'};
+        if (c.x>3) return false;
+        cmp(&c,signature[c.x]); c.pc+=3; n=5; break;
+    }
+    case 0xfc3c: if (!(c.p&2u)) return false; c.pc+=2; n=2; break;
+    case 0xfc3e: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xfc3f: c.pc=(c.p&0x80u) ? 0xfc41 : 0xfc36; n=(c.p&0x80u)?2:4; break;
+    case 0xfa75: c.a=0x10; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfa77: case 0xfa7b:
+        if (!wr(b,pc==0xfa77 ? 0x20f0 : 0x20f1,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xfa79: c.a=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfa7d:
+        if (!rd(b,0x20f8,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfa7f:
+        if (!wr(b,0x22b3,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xfa82:
+        if (!wr(b,0x20f8,0)) return false;
+        c.pc+=2; n=4; break;
+    case 0xfa84: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0xfa86: case 0xfa88: {
+        if (!rd(b,0x20f0,&lo) || !rd(b,0x20f1,&hi) ||
+            !rd(b,(uint16_t)(((uint16_t)hi<<8|lo)+(pc==0xfa88 ? c.y : 0u)),&v))
+            return false;
+        c.a=pc==0xfa86 ? v : (uint8_t)(c.a|v);
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0xfa8a: if (!(c.p&2u)) return false; c.pc=0xfadd; n=4; break;
+    case 0xfadd: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfadf: c.pc=0xfc7f; n=4; break;
+    case 0xf8bb: case 0xf8c4: {
+        uint16_t a=pc==0xf8bb ? 0x8004 : 0x8005;
+        if (!rd(b,a,&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    }
+    case 0xf8be: case 0xf8ce: c.p|=1u; ++c.pc; n=2; break;
+    case 0xf8bf: case 0xf8c7:
+        if (!rd(b,pc==0xf8bf ? 0x8006 : 0x8007,&v)) return false;
+        sbc(&c,v); c.pc+=3; n=5; break;
+    case 0xf8c2: case 0xf8ca: case 0xf8d1: case 0xf8d7:
+        if (!wr(b,(pc==0xf8c2 || pc==0xf8d1) ? 0x20fc : 0x20fd,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xf8cc: case 0xf8d3:
+        if (!rd(b,pc==0xf8cc ? 0x20fc : 0x20fd,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xf8cf: case 0xf8d5: sbc(&c,pc==0xf8cf ? 0x12 : 0); c.pc+=2; n=2; break;
+    case 0xf8d9: if (c.p&0x80u) return false; c.pc=0xf8df; n=4; break;
+    case 0xf8df: c.a=0; ++c.pc; n=2; break; /* CLA */
+    case 0xf8e0: c.pc=0xfc7f; n=4; break;
+    case 0xfc7f:
+        if (!push(b,&c,c.a)) return false;
+        ++c.pc; n=3; break;
+    case 0xfca8:
+        if (!rd(b,0x1803,&c.a) || !theron_v1_scene_cold_bus_set_backup(b,false))
+            return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfcab:
+        if (!speed(context,true)) return false;
+        s->speed=THERON_CPU_CLOCK_HIGH; ++c.pc; n=3; break;
+    case 0xfcac: c.a=5; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfcae: case 0xfcb5:
+        if (!wr(b,pc==0xfcae ? 0 : 2,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xfcb1:
+        if (!rd(b,0x20f3,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfcb3: c.a|=8u; nz(&c,c.a); c.pc+=2; n=2; break;
+    default: return false;
+    }
+    s->host->cpu=c; s->pc=c.pc; *cycles=n; return true;
+}
+
+TheronV1BmBodyResult theron_v1_syscard_bm_empty_body_step(TheronV1BmEmptyBody *s,
+    TheronV1HostAudioClockBridge *audio,TheronColdServiceSpeed speed,void *context,uint64_t budget)
+{
+    if (!s || !s->bound || s->faulted || !s->host || !speed || !audio ||
+        !audio->line || !audio->audio || s->host->cpu.pc!=s->pc ||
+        !(s->host->cpu.p&4u)) return THERON_BM_BODY_ERROR;
+    if (audio->line->between_frames) return THERON_BM_BODY_FRAME;
+    if (s->remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(audio,s->remaining,budget,&used);
+        if (used>s->remaining) goto fault;
+        s->remaining-=used;
+        if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BM_BODY_FRAME;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED || s->remaining) goto fault;
+        return THERON_BM_BODY_STEP;
+    }
+    if (s->pc==0xfcb8) return THERON_BM_BODY_READY;
+    uint64_t max=7u*(s->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!theron_v1_host_line_clock_can_advance(audio->line,max,budget)) goto fault;
+    TheronV1AdpcmSchedule probe=*audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,max)!=THERON_V1_ADPCM_ADVANCE_OK) goto fault;
+    unsigned cycles;
+    unsigned ratio=s->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+    if (!execute(s,speed,context,&cycles)) goto fault;
+    s->remaining=(uint64_t)cycles*ratio;
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(audio,s->remaining,budget,&used);
+    if (used>s->remaining) goto fault;
+    s->remaining-=used;
+    if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BM_BODY_FRAME;
+    if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED || s->remaining) goto fault;
+    return THERON_BM_BODY_STEP;
+fault:
+    s->faulted=true; return THERON_BM_BODY_ERROR;
+}
