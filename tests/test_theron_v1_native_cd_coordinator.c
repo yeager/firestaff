@@ -3,6 +3,7 @@
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_boot.h"
@@ -35,6 +36,46 @@ static uint8_t *load(const char *path,size_t *size)
     uint8_t *p=malloc((size_t)n); assert(p);
     assert(fread(p,1,(size_t)n,f)==(size_t)n); fclose(f);
     *size=(size_t)n; return p;
+}
+/* The caller owns clock advancement and IRQ sampling at each source
+ * instruction boundary. This capture has no interrupt during the short
+ * entry prefix; fail if that changes instead of masking it. */
+static void loaded_entry(TheronV1ColdStage2Timed *t)
+{
+    TheronV1SceneColdHost *h=t->host;
+    uint8_t previous=h->cpu.p;
+    for (unsigned i=0;i<32;i++) {
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(&h->bus,previous,&sample));
+        assert(!theron_v1_cpu_irq_vector(sample));
+        uint8_t p=h->cpu.p;
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);
+        assert(r!=THERON_LOADED_ENTRY_INVALID && cycles);
+        previous=p;
+        uint64_t remaining=(uint64_t)cycles*3u;
+        while (remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(t->audio,remaining,8,&used);
+            assert(used<=remaining); remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME)
+                assert(theron_v1_cold_stage2_timed_next_frame(t));
+            else assert(z==THERON_V1_CLOCK_BRIDGE_ADVANCED && !remaining);
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        if (r==THERON_LOADED_ENTRY_CALL) {
+            uint8_t lo,hi,saved;
+            assert(h->cpu.pc==0x8000 && h->cpu.sp==0xfc);
+            assert(h->bus.mpr[3]==0x81 && h->bus.mpr[4]==0x84);
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x21fd,&lo) && lo==0x13);
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x21fe,&hi) && hi==0x40);
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x21ff,&saved) && saved==0x84);
+            return;
+        }
+    }
+    assert(!"loaded entry did not reach JSR");
 }
 int main(int argc,char **argv)
 {
@@ -212,6 +253,7 @@ int main(int argc,char **argv)
                             }
                         }
                         assert(reads==1);
+                        loaded_entry(timed);
                         cd_done=true; break;
                     } else if (r==THERON_NATIVE_CD_READY) {
                         assert(host->cpu.pc==0x40d0 && !timed->service_wait);
