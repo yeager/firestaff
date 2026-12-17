@@ -14209,3 +14209,7 @@ executable and JP/US power and boot-bridge tests pass on trv2.
 Cold JP and US runs now cross the physical Run signal and CD startup
 handshake. Forced opaque IRQ1/RTI and Select paths pass. Timed tile kernel
 execution reaches the live projection service call.
+
+The CD completion handshake reaches $E118 on the successful cold path.
+The timed tile projection executes live multiplication through the divide
+call. Loaded item services advance the source-backed pointer and word copy.

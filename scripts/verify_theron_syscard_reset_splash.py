@@ -24,6 +24,10 @@ def main():
     # This verifies the bounded source and the bank $16 payload identity only.
     # It does not establish that the transferred pixels are unobservable.
     for lo, hi, digest in (
+        (0x19c5, 0x1a27, "efc8a526874551cd9504650b180d59cc503420c52b8144b1010741f007b1873d"),
+        (0x109b, 0x10a9, "e30b3b9e48e0cffc9b322e52dad7137ab851b9874b511e403ff96a7ce6f0b4c2"),
+        (0x28e6, 0x28ed, "05e4a1511914427c36bc96bb6a0ad98df4e52e8462f134fb71c40f12fa50102a"),
+        (0x10c, 0x119, "2f68a05901b2ee52959e63ea6e349f60df2d5100a0c4e8b64d898f4d2c8d979b"),
         (0x1091, 0x10f9, "85a9b8912a5f4a9c92b4f5f46bc7418cdf45b4c9c9a0921a3795c96b14300ef2"),
         (0x1900, 0x19c5, "2d843d8969a48029db50e42246bd17f92b20f2fc5feeea664e0f91778f870113"),
         (0x1a27, 0x1a3b, "2637f6be96dad3eb03288f8722fb8069b2620e46ba44c95cad48b390d2fdde8d"),

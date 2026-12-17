@@ -1045,7 +1045,81 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xf09b:
         if (!call(r,&c,0xf09d,0xe9c5)) goto fault;
         *cycles=7; break;
-    case 0xc922: case 0xc950: case 0xc96a: case 0xe9c5: case 0xe10f: case 0xe118:
+    /* $E9C5: TEST UNIT READY completion. The status/message bytes and
+     * interrupt acknowledge are live bus operations. */
+    case 0xe9c5:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x229b,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe9c8: c.pc=(c.p&2u) ? 0xe9d3 : 0xe9ca; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xe9ca:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x229b,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9cd:
+        if (!call(r,&c,0xe9cf,0xe8e3)) goto fault;
+        *cycles=7; break;
+    case 0xe9d0: c.a=6; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe9d2: case 0xe9db: case 0xea26: case 0xf0a8: case 0xc8ec:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xe9d3:
+        if (!call(r,&c,0xe9d5,0xe9dc)) goto fault;
+        *cycles=7; break;
+    case 0xe9d6: c.pc=(c.p&2u) ? 0xe9d8 : 0xe9db; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe9d8:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227c,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9dc:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227b,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9df: case 0xe9fb:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe9e2: case 0xe9fe:
+        c.a&=0xf8u; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe9e4: case 0xea00: case 0xea10:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9e7: case 0xea03: case 0xea07:
+        compare(&c,c.a,c.pc==0xea03 ? 0xf8 : 0xd8); c.pc+=2; *cycles=2; break;
+    case 0xe9e9: case 0xea05: case 0xea09: {
+        uint16_t pc=c.pc;
+        c.pc=(c.p&2u) ? (pc==0xe9e9 ? 0xe9eb : pc==0xea05 ? 0xea0d : 0xe9fb) :
+            (pc==0xe9e9 ? 0xe9df : pc+2u);
+        *cycles=((c.p&2u) == (pc==0xea09 ? 0u : 2u)) ? 4 : 2; break;
+    }
+    case 0xe9eb: case 0xea0d:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1801,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe9ee:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227b,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9f1: case 0xea13:
+        if (!call(r,&c,(uint16_t)(c.pc+1u),0xea35)) goto fault;
+        *cycles=8; break;
+    case 0xe9f3: case 0xea15: case 0xea1d:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&lo)) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|
+            ((lo&(c.pc==0xea1d ? 0x80u : 0x40u)) ? 0u : 2u));
+        c.pc+=4; *cycles=8; break;
+    case 0xe9f7: case 0xea19: case 0xea21: {
+        uint16_t pc=c.pc;
+        c.pc=(c.p&2u) ? pc+2u : (pc==0xe9f7 ? 0xe9f3 : pc==0xea19 ? 0xea15 : 0xea1d);
+        *cycles=(c.p&2u) ? 2 : 4; break;
+    }
+    case 0xe9f9: case 0xea1b:
+        if (!call(r,&c,(uint16_t)(c.pc+1u),0xea2f)) goto fault;
+        *cycles=8; break;
+    case 0xea0b: c.pc=0xe9df; *cycles=4; break;
+    case 0xea23:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x227b,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xf09e: compare(&c,c.a,0); c.pc+=2; *cycles=2; break;
+    case 0xf0a0: c.pc=(c.p&2u) ? 0xf0a7 : 0xf0a2; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xf0a5: c.p|=1u; c.pc++; *cycles=2; break;
+    case 0xf0a7: c.p&=(uint8_t)~1u; c.pc++; *cycles=2; break;
+    case 0xc8e9: c.pc=(c.p&1u) ? 0xc8ed : 0xc8eb; *cycles=(c.p&1u) ? 4 : 2; break;
+    case 0xc8eb: c.a=0; c.pc++; *cycles=2; break; /* CLA preserves P */
+    case 0xc922: case 0xc950: case 0xc96a: case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xe118:
         return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }

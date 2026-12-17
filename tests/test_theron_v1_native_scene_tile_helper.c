@@ -207,6 +207,32 @@ static void run(const char *path,const char *md5,bool jp)
         assert(r==THERON_NATIVE_TILE_HELPER_KERNEL_CALL &&
             cpu.pc==(jp ? 0x570du : 0x570fu) && cpu.sp==0xea && tdd==1);
     }
+    memset(ram,0,8192);
+    ram[0x36]=0x12; ram[0x37]=0x34; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+    TheronV1ColdCpu clear={.pc=s.projection_pc,.sp=0xee};
+    TheronV1NativeSceneTileHelperResult cr=THERON_NATIVE_TILE_HELPER_STEP;
+    unsigned n=0,steps=0;
+    while (cr==THERON_NATIVE_TILE_HELPER_STEP && steps++<8)
+        cr=theron_v1_native_scene_tile_helper_step(&s,&bus,&clear,&n);
+    assert(cr==THERON_NATIVE_TILE_HELPER_PROJECT_RETURN && clear.pc==0x9000 &&
+        clear.sp==0xf0 && ram[0x4b]==0x12 && ram[0x4c]==0x34);
+    for (unsigned a=0;a<32;a++) for (unsigned b=0;b<32;b++) {
+        memset(ram,0,8192);
+        unsigned first=(a*1879u+0x8000u)&65535u, second=(b*239u+0x7000u)&65535u;
+        ram[0xb8]=(uint8_t)first; ram[0xb9]=(uint8_t)(first>>8);
+        ram[0xb6]=(uint8_t)second; ram[0xb7]=(uint8_t)(second>>8);
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.projection_pc+8u),.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<1000)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (r==THERON_NATIVE_TILE_HELPER_INVALID)
+            fprintf(stderr,"project invalid a=%u b=%u pc=%04x\n",a,b,cpu.pc);
+        assert(r==THERON_NATIVE_TILE_HELPER_PROJECT_DIVIDE && cpu.sp==0xec);
+        uint16_t p=(uint16_t)((uint16_t)(first*0x7ab9u)>>1u);
+        uint16_t dividend=(uint16_t)((uint16_t)(p+(uint16_t)(second*11u)+8u)>>2u);
+        assert(cpu.x==(uint8_t)dividend && cpu.y==(uint8_t)(dividend>>8));
+    }
     free(track); free(ram); free(cd);
 }
 int main(void)
