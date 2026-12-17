@@ -473,5 +473,12 @@ sampled cells have no shape flags. The SH-2 extracts the signed low ten bits
 of the word at cell offset 2 and scales the value by 4096. The optional
 `FIRESTAFF_NEXUS_GRID_LEVEL01` test checks a hash-verified elevated LEV01
 cell and its Structure1A placement. Material selection is independent of the
-height. Sloped cells, other elevated placement families and live dungeon
+height. Sloped face projection, other elevated placement families and live dungeon
 scene admission remain unimplemented.
+
+`nexus_v1_grid_cell_vertices` now decodes the directional height steps
+selected by bits 5 and 4 of the source cell. The branch follows
+`06012d78..06012e5c` and retains the current height at the grid edge.
+The LEV01 checks cover both directions and signed heights. The slope
+vertices are available for further work. Sloped face normals and the
+complete scene projection still require implementation and capture comparison.

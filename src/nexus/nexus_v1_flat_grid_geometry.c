@@ -11,6 +11,51 @@ static uint32_t longword(const uint8_t *p)
     return (word(p) << 16) | word(p + 2);
 }
 
+static int32_t cell_height(const uint8_t *cell)
+{
+    int32_t value = (int32_t)(word(cell + 2) & 0x3ffu);
+    if (value & 0x200) value -= 0x400;
+    return value * 4096;
+}
+
+int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, Nexus_V1_GridVertex out[4])
+{
+    uint64_t start, bytes, offset;
+    const uint8_t *grid, *cell;
+    Nexus_V1_GridVertex v[4];
+    int32_t h, next, xx, zz;
+    if (!d || size < 20 || !out || x >= 64 || z >= 64) return 0;
+    start = (uint64_t)word(d + 12) * 2048;
+    bytes = longword(d + 16);
+    if (!start || start > size || bytes > size - start || bytes < 0x38 ||
+        d[start + 2] != 64 || d[start + 3] != 64) return 0;
+    offset = longword(d + start + 0x14);
+    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
+    grid = d + start + offset;
+    cell = grid + 8u * (z * 64u + x);
+    h = cell_height(cell);
+    next = h;
+    /* SH-2 06012d78..06012e5c chooses the adjacent row when
+     * bit 4 is set, otherwise the adjacent column. At the edge it
+     * retains the current height. Bit 5 enables the step. */
+    if (cell[1] & 0x20u) {
+        if (cell[1] & 0x10u) {
+            if (z + 1u < 64u) next = cell_height(cell + 64u * 8u);
+        } else if (x + 1u < 64u) next = cell_height(cell + 8u);
+    }
+    xx = (int32_t)(x * 0x14000u);
+    zz = (int32_t)(z * 0x14000u);
+    v[0] = (Nexus_V1_GridVertex){xx, h, zz};
+    v[1] = (Nexus_V1_GridVertex){xx + 0x14000,
+        (cell[1] & 0x20u) && !(cell[1] & 0x10u) ? next : h, zz};
+    v[2] = (Nexus_V1_GridVertex){xx + 0x14000, next, zz + 0x14000};
+    v[3] = (Nexus_V1_GridVertex){xx,
+        (cell[1] & 0x20u) && (cell[1] & 0x10u) ? next : h, zz + 0x14000};
+    for (unsigned i = 0; i < 4; ++i) out[i] = v[i];
+    return 1;
+}
+
 int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
     uint32_t x0, uint32_t z0, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vc, Nexus_V1_GridFace *faces, size_t fc)

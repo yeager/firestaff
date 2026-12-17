@@ -7,6 +7,12 @@ typedef struct { int32_t x, y, z; } Nexus_V1_GridVertex;
 typedef struct { uint16_t vertex[4]; int32_t normal[3]; } Nexus_V1_GridFace;
 typedef struct { uint16_t flags, selector; } Nexus_V1_GridMaterial;
 
+/* Decode the four source vertices of one terrain cell, including the
+ * directional height step selected by its shape bits. The caller verifies
+ * the DGN. Output changes only on success. */
+int nexus_v1_grid_cell_vertices(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, Nexus_V1_GridVertex vertices[4]);
+
 /* Generate the flat, zero-height title grid geometry in source cell order.
  * Each cell emits four vertices and one face. Face material and command
  * state are separate. The rectangle must have all four corner cells inside

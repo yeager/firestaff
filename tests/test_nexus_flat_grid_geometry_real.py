@@ -115,6 +115,20 @@ def main():
         model_y = struct.unpack_from(">i", elevated, model + 24 * placement.structure1a_index + 8)[0]
         if placement.position[1] != model_y + 0x10000:
             raise ValueError("Elevated placement has incorrect height")
+        cell_vertices = lib.nexus_v1_grid_cell_vertices
+        cell_vertices.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                                  C.POINTER(Vertex)]
+        for x, z, heights in (
+                (38, 12, (0, -40, -40, 0)),
+                (17, 11, (16, 16, 0, 0))):
+            corners = (Vertex * 4)()
+            if not cell_vertices(elevated, len(elevated), x, z, corners):
+                raise ValueError("Retail slope rejected")
+            if tuple(v.y for v in corners) != tuple(h * 4096 for h in heights):
+                raise ValueError("Retail slope heights differ from SH-2 decoding")
+        corners = (Vertex * 4)()
+        if cell_vertices(elevated, len(elevated), 64, 0, corners):
+            raise ValueError("Out-of-range terrain cell accepted")
     print("484 vertices and 121 face indices, normals and materials match captured grid")
     return 0
 
