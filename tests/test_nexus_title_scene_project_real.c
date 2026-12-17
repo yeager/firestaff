@@ -52,6 +52,24 @@ static uint32_t longword(const uint8_t *p)
            ((uint32_t)p[2] << 8) | p[3];
 }
 
+static int dump_frame(const char *path, const Nexus_V1_Vdp2SceneFrame *frame)
+{
+    FILE *f;
+    size_t pixel;
+    if (!path || !*path) return 1;
+    f = fopen(path, "wb");
+    if (!f) return 0;
+    if (fprintf(f, "P6\n%d %d\n255\n", NEXUS_FB_W, NEXUS_FB_H) < 0) {
+        fclose(f); return 0;
+    }
+    for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+        uint32_t color = frame->rgba[pixel];
+        uint8_t rgb[3] = {(uint8_t)(color >> 16), (uint8_t)(color >> 8), (uint8_t)color};
+        if (fwrite(rgb, 1, 3, f) != 3) { fclose(f); return 0; }
+    }
+    return fclose(f) == 0;
+}
+
 int main(int argc, char **argv)
 {
     static Workspace a, b;
@@ -84,7 +102,7 @@ int main(int argc, char **argv)
     int ram_size, dgn_size, dm_size, vram_size;
     uint32_t head, palette;
     size_t count, i, projected = 0;
-    if (argc != 8) return 2;
+    if (argc != 9) return 2;
     ram = load(argv[1], &ram_size); dgn = load(argv[2], &dgn_size);
     dm = load(argv[3], &dm_size);
     {
@@ -151,7 +169,12 @@ int main(int argc, char **argv)
     context[63] = (uint8_t)(palette >> 3);
     bank_state.bank.colour_base = palette / 8u;
     context[32] = 0x06; context[33] = 0x04; context[34] = 0xbe; context[35] = 0x44;
-    reference_state.bounds = (Nexus_V1_SceneClipBounds){-320, 320, -224, 224};
+    /* The source renderer reads these signed screen bounds from 06097450. */
+    if (longword(ram + 0x97450) != (uint32_t)-160 ||
+        longword(ram + 0x97454) != 160 ||
+        longword(ram + 0x97458) != (uint32_t)-112 ||
+        longword(ram + 0x9745c) != 112) return 57;
+    reference_state.bounds = (Nexus_V1_SceneClipBounds){-160, 160, -112, 112};
     reference_state.material_base = bases.material_base;
     reference_state.remap_bytes = ram + 0x747a8;
     reference_state.remap_size = (size_t)ram_size - 0x747a8;
@@ -216,7 +239,7 @@ int main(int argc, char **argv)
             for (j = 0; j < na; ++j) {
                 const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j], *y = &reference_candidates[j];
                 textured += x->path == NEXUS_V1_FACE_TEXTURED;
-                skipped += x->path == NEXUS_V1_FACE_SKIPPED;
+                skipped += x->path == NEXUS_V1_FACE_SKIPPED || x->path == NEXUS_V1_FACE_CULLED;
                 if (x->path != y->path ||
                     x->material.material_control != y->material.material_control ||
                     x->material.write_back != y->material.write_back ||
@@ -512,6 +535,25 @@ int main(int argc, char **argv)
         printf("Source scene queue: %zu textured faces in %zu depth buckets\n",
                seen, queue.bucket_count);
         {
+            const char *path = getenv("FIRESTAFF_NEXUS_SCENE_QUEUE_CSV");
+            if (path && *path) {
+                FILE *f = fopen(path, "w");
+                size_t n, corner;
+                if (!f) return 56;
+                fprintf(f, "node,face,source,size,x0,y0,x1,y1,x2,y2,x3,y3\n");
+                for (n = 0; n < queue.count; ++n) {
+                    const Nexus_V1_SceneQueuedFace *entry = &queue.faces[n];
+                    fprintf(f, "%u,%u,%u,%u", entry->node_index, entry->face_index,
+                            entry->texture.words.source, entry->texture.words.size);
+                    for (corner = 0; corner < 4; ++corner)
+                        fprintf(f, ",%u,%u", entry->texture.corners[corner] >> 16,
+                                entry->texture.corners[corner] & 0xffffu);
+                    fputc('\n', f);
+                }
+                if (fclose(f)) return 56;
+            }
+        }
+        {
             Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
                 bases.material_base, palette, vram, sizeof(vram)};
             Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
@@ -554,22 +596,30 @@ int main(int argc, char **argv)
                     composed.direct_pixels + composed.palette_pixels != NEXUS_FB_W * NEXUS_FB_H)
                     return 52;
                 {
-                    const char *path = getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM");
-                    if (path && *path) {
-                        FILE *f = fopen(path, "wb");
-                        size_t pixel;
-                        if (!f) return 53;
-                        if (fprintf(f, "P6\n%d %d\n255\n", NEXUS_FB_W, NEXUS_FB_H) < 0) {
-                            fclose(f); return 53;
-                        }
-                        for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-                            uint32_t color = frame.rgba[pixel];
-                            uint8_t rgb[3] = {(uint8_t)(color >> 16), (uint8_t)(color >> 8),
-                                              (uint8_t)color};
-                            if (fwrite(rgb, 1, 3, f) != 3) { fclose(f); return 53; }
-                        }
-                        if (fclose(f)) return 53;
+                    static Nexus_V1_SceneVdp1WordSurface reference;
+                    static Nexus_V1_Vdp2SceneFrame reference_frame;
+                    Nexus_V1_Vdp2SceneInput ref_input = input;
+                    uint8_t *fbs;
+                    size_t pixel, matches = 0;
+                    int fb_size;
+                    fbs = load(argv[8], &fb_size);
+                    if (!fbs || fb_size != 0x80000) return 54;
+                    for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                        size_t off = 0x40000u + ((pixel / NEXUS_FB_W) * 512u +
+                                                pixel % NEXUS_FB_W) * 2u;
+                        reference.words[pixel] = (uint16_t)((fbs[off] << 8) | fbs[off+1]);
                     }
+                    free(fbs);
+                    ref_input.display = &reference;
+                    if (!nexus_v1_vdp2_scene_compose_title(&reference_frame, &ref_input,
+                            &composed)) return 55;
+                    for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel)
+                        matches += frame.rgba[pixel] == reference_frame.rgba[pixel];
+                    printf("Captured display comparison: %zu / %u equal pixels\n",
+                           matches, (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
+                    if (!dump_frame(getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM"), &frame) ||
+                        !dump_frame(getenv("FIRESTAFF_NEXUS_REFERENCE_DEBUG_PPM"),
+                                    &reference_frame)) return 53;
                 }
                 free(registers); free(colour); free(video);
             }

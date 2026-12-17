@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_projected_candidates.h"
+#include "nexus_v1_scene_face_gather.h"
 
 int nexus_v1_scene_projected_candidates(
     const Nexus_V1_DgnStructure3MeshEntryReceipt *receipt,
@@ -39,6 +40,19 @@ int nexus_v1_scene_projected_candidates(
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < n; ++i) {
             face.face = &projection->faces[i];
+            {
+                int visible = nexus_v1_scene_face_screen_visible(face.face, face.screen,
+                                                                 vertices, face.bounds);
+                if (visible < 0) return 0;
+                if (!visible) {
+                    if (pass) {
+                        Nexus_V1_SceneFaceCandidate culled = {0};
+                        culled.path = NEXUS_V1_FACE_CULLED;
+                        output[i] = culled;
+                    }
+                    continue;
+                }
+            }
             if (!nexus_v1_scene_visible_source_face(&face, projection->flags[i], &candidate))
                 return 0;
             if (pass) output[i] = candidate;

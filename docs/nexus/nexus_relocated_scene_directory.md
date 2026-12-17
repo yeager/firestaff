@@ -360,7 +360,7 @@ and complete frame admission remain open.
 
 The authenticated title scene now exercises the complete source-texture queue
 through the VDP1 raster adapter with explicit test depth and raster state.
-The supported test produces 459 queued commands and 222307 pixel writes.
+The supported test produces 368 queued commands and 222288 pixel writes.
 Ground rotation bits are retained in the command while the texture lookup uses
 the low selector. Faces whose four clipped corners are the same sentinel are
 excluded from raster queuing. This test does not establish a matching displayed
@@ -375,3 +375,20 @@ Set `FIRESTAFF_NEXUS_SCENE_DEBUG_PPM` to an external scratch path to inspect
 the test frame as a PPM image. The test uses explicit depth, bucket direction
 and raster settings. It does not establish a pixel match with the displayed
 Ymir frame or authorize live presentation.
+
+
+## Screen bounds and command trace comparison
+
+The SH-2 face loop rejects faces wholly outside any screen edge before
+material processing. The title test binds the bounds to the captured words
+at `0x06097450` (left -160, right 160, top -112, bottom 112).
+The source queue then matches 131 of 132 captured textured commands by
+texture address, size and all four corner coordinates in frame 8037.
+The queue still contains 237 additional commands. The comparison does not
+establish full scene admission or pixel parity.
+
+Set `FIRESTAFF_NEXUS_SCENE_QUEUE_CSV` to an external scratch path to export
+the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE TRACE
+--frame 8037 --require-matches 131` with the authenticated Ymir command trace.
+The test also compares the composed output with the captured display. The
+current result is 13,012 equal pixels out of 71,680.

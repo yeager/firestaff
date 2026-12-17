@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_command.h"
+#include "nexus_v1_scene_face_gather.h"
 
 static uint16_t word(const uint8_t *p)
 {
@@ -20,6 +21,11 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
         result.path = NEXUS_V1_FACE_CULLED;
         *out = result;
         return 1;
+    }
+    {
+        int visible = nexus_v1_scene_face_screen_visible(face, screen, vertices, state->bounds);
+        if (visible < 0) return 0;
+        if (!visible) { result.path = NEXUS_V1_FACE_CULLED; *out = result; return 1; }
     }
     material.node_override = state->node_override;
     material.face_flags = (uint16_t)(((uint16_t)face->flags << 8) | face->raw_byte_9);

@@ -24,10 +24,12 @@ def main():
     )
     display_paths = tuple(Path(bundle) / f"vdp2-{part}.bin"
                           for part in ("vram", "cram", "registers"))
+    display_paths += (Path(bundle) / "vdp1-fbs.bin",)
     display_hashes = (
         "de1a77427dc62457eb4b59fa0424fd25e9768ce229505445311929d3bdae405c",
         "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de",
         "e69d03094ef856922413e073cb9078015e52849786268d6421c7df00a655965e",
+        "36aa629d944a26934138377b92ecd33607b42e89152e81e6c57563a842f7f8b4",
     )
     paths += display_paths
     hashes += display_hashes
