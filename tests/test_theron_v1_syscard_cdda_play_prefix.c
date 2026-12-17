@@ -77,7 +77,7 @@ static void run(const char *path,const char *md5,size_t base,uint16_t jsr,uint8_
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
-    const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    const char *us=getenv("FIRESTAFF_THERON_TRACK02_US_RAW");
     if (!jp && !us) return 77;
     if (jp) for (unsigned i=0;i<2;i++) run(jp,THERON_TRACK02_MD5_JP_BIN,0x81800u,0x440bu,i ? 0x80 : 0);
     if (us) for (unsigned i=0;i<2;i++) run(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x440fu,i ? 0x80 : 0);
