@@ -1,3 +1,11 @@
+## 2026-12-17 — bind live scene dispatch
+
+Connect the source-owned draw gate to object entry and establish the live
+visibility descriptor and continuation state. The bounded adapters verify
+cold JP observations. Native device timing and live scene ownership remain open.
+See [object entry](docs/theron-scene-object-entry.md) and
+[visibility sampling](docs/theron-scene-visibility-sample.md).
+
 ## 2026-12-16 — bind live scene dispatch and text resources
 
 The bounded dispatcher and scene tail expose their source call boundaries. The text record

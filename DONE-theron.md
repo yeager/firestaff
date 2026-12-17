@@ -1,3 +1,12 @@
+## 2026-12-17 — connect scene object entry and visibility sampling
+
+The object entry adapter connects source-selected draw gates to the renderer.
+The visibility sample adapter retains the handle and routes the source branches.
+Private JP cold traces verify six object calls and three visibility handles.
+The regional instruction checks cover authenticated JP and US media.
+See [object entry](docs/theron-scene-object-entry.md) and
+[visibility sampling](docs/theron-scene-visibility-sample.md).
+
 ## 2026-12-16 — retain regional scene text and prepare JP stages
 
 The JP stage owner composes the initial-ground text lookup, direction,
