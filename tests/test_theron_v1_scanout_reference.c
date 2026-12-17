@@ -1,4 +1,5 @@
 #include "theron_v1_vdc_vce_frame.h"
+#include "theron_v1_viewport_native_frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,36 @@ static bool path_for(char out[4096],const char *prefix,const char *suffix)
 {
     int n=snprintf(out,4096,"%s.%s",prefix,suffix);
     return n>=0 && n<4096;
+}
+
+static bool check_viewport(const uint32_t *pixels)
+{
+    Theron_V1_Viewport *vp=calloc(1,sizeof *vp);
+    if (!vp) return false;
+    vp->fb.data=malloc(1);
+    if (!vp->fb.data) { free(vp); return false; }
+    vp->initialized=1;
+    bool ok=theron_vp_publish_native_scanout(vp,pixels,320,64000,320,200);
+    if (ok) {
+        for (unsigned i=0;i<64000;++i) {
+            unsigned slot=vp->fb.data[i];
+            if (slot>=vp->host_palette_source_count ||
+                vp->palette.entries[vp->host_palette_source_indices[slot]].rgba!=pixels[i]) {
+                ok=false; break;
+            }
+        }
+    }
+    /* Reject invalid input and a valid-color set too large for the host.
+     * The previously published frame must remain intact. */
+    uint8_t *previous=vp->fb.data;
+    uint32_t invalid=0, colors[257];
+    for (unsigned i=0;i<257;++i) colors[i]=tqr_bgr333_to_rgba((uint16_t)i);
+    if (theron_vp_publish_native_scanout(vp,&invalid,1,1,1,1) ||
+        theron_vp_publish_native_scanout(vp,colors,257,257,257,1) ||
+        theron_vp_publish_native_scanout(vp,pixels,320,63999,320,200) ||
+        vp->fb.data!=previous) ok=false;
+    free(vp->fb.data); free(vp);
+    return ok;
 }
 
 int main(int argc,char **argv)
@@ -56,7 +87,7 @@ int main(int argc,char **argv)
         if ((published[y*320u+x]&0xffffffu)!=rgb) ++mismatches;
     }
     printf("US frame 2951 scanline mismatches: %u/64000\n",mismatches);
-    result=mismatches?1:0;
+    result=(mismatches || !check_viewport(published))?1:0;
 done:
     if (lines) fclose(lines);
     free(published);free(staging);free(surface);

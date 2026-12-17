@@ -28,8 +28,11 @@ a source color that changes between lines. The caller must discard
 incomplete staging output. The publish helper copies only complete frames
 to a separate RGBA destination, leaving it untouched on validation failure.
 The caller synchronizes readers during the copy and exposes the destination
-after success. An indexed host viewport needs a separate color compaction
-policy for frames that use more than 256 distinct colors.
+after success. The native viewport can compact exact PCE colors into the indexed host
+palette when the complete frame uses at most 256 distinct colors. It rejects
+invalid colors and excess colors without changing the prior viewport. Palette
+indices in this route identify BGR333 colors. The caller still owns timing
+and must supply a completed scanout.
 
 An additional replay captured VRAM at every active draw boundary in
 private memory. The native scanline publisher reproduced all 64,000
