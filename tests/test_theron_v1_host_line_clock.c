@@ -52,13 +52,21 @@ int main(void)
     assert(theron_v1_host_line_clock_bind(&owner,&display,&vce,1360,0,event,&p));
     assert(theron_v1_host_line_clock_advance(&owner,5,0,&used)==
         THERON_HOST_LINE_CLOCK_INVALID && !used && owner.master.phase==1360);
+    TheronV1HucTimer timer={0};
+    theron_v1_huc_timer_init(&timer);
+    assert(theron_v1_host_line_clock_attach_timer(&owner,&timer));
+    assert(!theron_v1_host_line_clock_attach_timer(&owner,&timer));
+    assert(theron_v1_huc_timer_write(&timer,0,0));
+    assert(theron_v1_huc_timer_write(&timer,1,1));
     assert(theron_v1_host_line_clock_advance_cpu(&owner,1,THERON_CPU_CLOCK_HIGH,0,&used)==
         THERON_HOST_LINE_CLOCK_ADVANCED && used==3 && !p.before && owner.master.phase==1363);
     assert(theron_v1_host_line_clock_advance(&owner,2,1,&used)==
         THERON_HOST_LINE_CLOCK_ADVANCED && used==2 && p.before==1 && p.started==1 && p.ended==1);
+    assert(timer.divider==3067);
     uint64_t until_wrap=261u*1365u;
     assert(theron_v1_host_line_clock_advance(&owner,until_wrap+7,262,&used)==
         THERON_HOST_LINE_CLOCK_FRAME && used==until_wrap);
+    assert(theron_v1_huc_timer_pending(&timer));
     assert(owner.between_frames && owner.master.completed_lines==262 && p.before==262 &&
         p.started==262 && p.ended==262 && p.blank==1);
     assert(theron_v1_host_line_clock_advance(&owner,7,0,&used)==

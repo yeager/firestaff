@@ -29,6 +29,15 @@ bool theron_v1_host_line_clock_attach_cd(TheronV1HostLineClock *o,TheronV1CdDriv
     o->cd=cd; return true;
 }
 
+bool theron_v1_host_line_clock_attach_timer(TheronV1HostLineClock *o,TheronV1HucTimer *timer)
+{
+    if (!o || !o->bound || o->busy || o->faulted || o->between_frames ||
+        o->timer || !timer || !timer->initialized || !timer->divider ||
+        timer->divider>3072u) return false;
+    o->timer=timer;
+    return true;
+}
+
 bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *o,
     uint64_t ticks,uint64_t budget)
 {
@@ -36,6 +45,8 @@ bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *o,
         !o->display || !o->display->device || !o->display->scan.active ||
         o->display->scan.line_started || o->display->vblank_phase ||
         !o->vce_control || !o->callback || !o->master.initialized ||
+        (o->timer && (!o->timer->initialized || !o->timer->divider ||
+         o->timer->divider>3072u)) ||
         o->master.advancing || o->master.phase>=THERON_MASTER_TICKS_PER_LINE ||
         ticks>UINT64_MAX-o->master.elapsed_master ||
         (o->cd && (!o->cd->bound || o->cd->unsupported ||
@@ -66,6 +77,9 @@ TheronV1HostLineClockResult theron_v1_host_line_clock_advance(
          * can observe the device. CPU accesses occur at the caller's
          * instruction boundary, as in the existing clock contract. */
         if (o->cd && !theron_v1_cd_drive_advance(o->cd,part)) {
+            o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
+        }
+        if (o->timer && !theron_v1_huc_timer_advance(o->timer,part)) {
             o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
         }
         if (!theron_v1_master_scan_advance(&o->master,part,1,boundary_marker,NULL)) {

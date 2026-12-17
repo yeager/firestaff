@@ -1,3 +1,10 @@
+## 2026-12-17 — add the HuC6280 interval timer
+
+The shared line clock supports a borrowed timer with master-tick
+advancement, reload phase and latched IRQ acknowledgement. Timer and
+clock integration tests pass on trv2. Native power-on register routing
+remains to be integrated.
+
 ## 2026-12-17 — continue graphics and interrupt setup
 
 The startup owner executes the timed graphics delay and preserves the

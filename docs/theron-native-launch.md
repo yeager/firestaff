@@ -24,3 +24,12 @@ The timed startup owner covers the two button waits and the post-draw
 return and marker check through $47E9, then the marker return and
 graphics call through the nested regional graphics entry at $499B/$4973. Focused JP/US tests verify source paths using original
 media. These boundaries do not establish complete native gameplay.
+
+## Interval timer
+
+The shared line clock can attach a HuC6280 timer at its current epoch.
+The timer advances in master oscillator ticks and exposes a latched IRQ
+with explicit acknowledgement. Its divider and reload phase follow
+[HuC6280::TimerSync and TimerWrite](https://github.com/libretro/beetle-pce-libretro/blob/master/mednafen/pce/huc6280.cpp).
+The power-on owner must route the timer registers and IRQ controller
+before this optional device participates in CPU execution.
