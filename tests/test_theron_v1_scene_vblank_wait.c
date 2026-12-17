@@ -30,6 +30,29 @@ static void check(const char *path,const char *md5,bool jp)
             assert(theron_v1_scene_clock_irq_finish(&clock));
             assert(theron_v1_scene_vblank_wait_sample(&src,&wait,&clock)==THERON_VBLANK_WAIT_PENDING);
             assert(wait.first==(uint8_t)(t+1u));
+            TheronV1SceneWaitCpu cpu={.pc=jp?0x452b:0x4531,
+                .a=wait.first,.p=0xc9};
+            for (size_t budget=0;budget<36;budget++) {
+                TheronV1SceneWaitCpu trial=cpu;
+                size_t used=theron_v1_scene_vblank_wait_skip_equal(
+                    &src,&wait,&clock,&trial,budget);
+                assert(used==budget-budget%9u);
+                assert(trial.pc==cpu.pc && trial.a==cpu.a);
+                assert(trial.p==(used?0x4bu:0xc9u));
+            }
+            TheronV1SceneWaitCpu trial=cpu;
+            trial.p|=4u;
+            assert(!theron_v1_scene_vblank_wait_skip_equal(&src,&wait,&clock,&trial,9));
+            trial=cpu; trial.p|=0x20u;
+            assert(!theron_v1_scene_vblank_wait_skip_equal(&src,&wait,&clock,&trial,9));
+            trial=cpu; trial.a++;
+            assert(!theron_v1_scene_vblank_wait_skip_equal(&src,&wait,&clock,&trial,9));
+            trial=cpu; trial.pc++;
+            assert(!theron_v1_scene_vblank_wait_skip_equal(&src,&wait,&clock,&trial,9));
+            trial=cpu; clock.timer_28b7++;
+            assert(!theron_v1_scene_vblank_wait_skip_equal(&src,&wait,&clock,&trial,9));
+            clock.timer_28b7--;
+
             assert(theron_v1_scene_vblank_wait_poll(&src,&wait,&clock,&irq_enabled)==THERON_VBLANK_WAIT_PENDING);
             assert(!theron_v1_scene_clock_irq_begin(&clock,&sequence,4));
             assert(theron_v1_scene_vblank_wait_poll(&src,&wait,&clock,&irq_enabled)==THERON_VBLANK_WAIT_PENDING);

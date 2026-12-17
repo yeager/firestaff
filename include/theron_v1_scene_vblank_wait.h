@@ -33,4 +33,17 @@ TheronV1SceneVblankWaitResult theron_v1_scene_vblank_wait_sample(
 TheronV1SceneVblankWaitResult theron_v1_scene_vblank_wait_poll(
     const TheronV1SceneVblankWaitSource *source,TheronV1SceneVblankWait *wait,
     const TheronV1SceneClock *clock,bool *irq_enabled);
+/* CPU state at the recurring CMP instruction ($452B JP / $4531 US).
+ * Only A/P/PC are relevant; other CPU state remains caller-owned. */
+typedef struct { uint16_t pc; uint8_t a,p; } TheronV1SceneWaitCpu;
+
+/* Skip complete equal CMP/BEQ iterations, each 5+4 CPU cycles. The caller
+ * supplies a proven uninterrupted cycle horizon: no accepted IRQ, timer
+ * change, memory remap or bus stalls during these cycles. Returns consumed
+ * cycles, leaving the remainder to the caller. Zero indicates no progress
+ * or an unsupported boundary. This does not advance hardware clocks. */
+size_t theron_v1_scene_vblank_wait_skip_equal(
+    const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
+    TheronV1SceneWaitCpu *cpu,size_t uninterrupted_cycles);
 #endif

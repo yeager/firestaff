@@ -56,3 +56,19 @@ TheronV1SceneVblankWaitResult theron_v1_scene_vblank_wait_poll(
     wait->phase=DONE;
     return THERON_VBLANK_WAIT_DONE;
 }
+
+size_t theron_v1_scene_vblank_wait_skip_equal(
+    const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
+    TheronV1SceneWaitCpu *cpu,size_t cycles)
+{
+    if (!source || !source->ready || !wait || wait->phase!=POLL ||
+        !clock || clock->irq.stage || !cpu ||
+        cpu->pc!=(source->jp?0x452bu:0x4531u) ||
+        (cpu->p&0x24u) || cpu->a!=wait->first ||
+        clock->timer_28b7!=wait->first || cycles<9u)
+        return 0;
+    /* CMP equal sets C/Z and clears N. Taken BEQ returns to CMP. */
+    cpu->p=(uint8_t)((cpu->p&~0x82u)|0x03u);
+    return cycles-(cycles%9u);
+}

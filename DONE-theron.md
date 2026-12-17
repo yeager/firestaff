@@ -1,3 +1,12 @@
+## 2026-12-17 — project stage-two pad polling and wait cycles
+
+The stage-two System Card call projects the five-slot poll and stops at
+its live callback boundary. The source wait can account for complete
+equal CMP/BEQ iterations when the caller proves an uninterrupted cycle
+horizon. Both have original-source tests on trv2. Live hardware timing
+and callback ownership remain open. See [stage-two poll](docs/theron-stage2-poll.md)
+and [wait cycles](docs/theron-wait-skip.md).
+
 ## 2026-12-17 — connect ground commands and IRQ return
 
 The ground command owner evaluates each inline triple against live RAM and

@@ -146,6 +146,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_ground_handler",
     "theron_v1_stage2_return",
     "theron_v1_stage2_indexed_store",
+    "theron_v1_stage2_poll",
     "theron_v1_stage3_brk",
     "theron_v1_irq2_prefix",
     "theron_v1_irq2_prefix_source",
