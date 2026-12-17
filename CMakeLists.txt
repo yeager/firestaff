@@ -73820,6 +73820,8 @@ endif()
 if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_scene_texture_bank_real
         tests/test_nexus_scene_texture_bank_real.c
+        src/nexus/nexus_v1_loader_bases.c
+        src/nexus/nexus_v1_scene_load.c
         src/nexus/nexus_v1_scene_texture_bank.c
         src/nexus/nexus_v1_scene_texture_upload.c
         src/nexus/nexus_v1_scene_vram_pool.c)

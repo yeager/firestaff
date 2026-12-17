@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_texture_bank.h"
+#include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vram_init.h"
 #include <stdio.h>
@@ -15,7 +16,9 @@ static int load(const char *path, uint8_t *p, size_t n)
 int main(int argc, char **argv)
 {
     static uint8_t ram[1048576], dgn[147456], captured[0x80000], v[0x80000], before[0x80000];
-    uint8_t desc[830], old[830];
+    uint8_t desc[830], old[830], header[10] = {0};
+    Nexus_V1_GridTextureFlags flags = {{0},0,0,0};
+    Nexus_V1_LoaderBases bases;
     uint32_t head, offset, palette;
     size_t i, section;
     if (argc!=4) return 77;
@@ -40,8 +43,28 @@ int main(int argc, char **argv)
     if (nexus_v1_scene_texture_bank_load(dgn,sizeof(dgn),1,0,83,palette,0x2a,
             v,sizeof(v),&head,desc,sizeof(desc)) ||
         head!=offset || memcmp(v,before,sizeof(v)) || memcmp(desc,old,sizeof(desc))) return 1;
-    if (!nexus_v1_scene_texture_bank_load(dgn,sizeof(dgn),1,0,82,palette,0x2a,
-            v,sizeof(v),&head,desc,sizeof(desc))) return 1;
+    /* The original scene header was overwritten. Recover its two words
+     * from the retained loader globals in this capture. */
+    memcpy(header+4,ram+0x49b06,2);
+    memcpy(header+8,ram+0x49b0a,2);
+    memset(&bases,0xa5,sizeof(bases));
+    {
+        Nexus_V1_LoaderBases old_bases = bases;
+        Nexus_V1_GridTextureFlags old_flags = flags;
+        if (nexus_v1_scene_load(dgn,sizeof(dgn),1,header,9,palette,
+                v,sizeof(v),&head,desc,sizeof(desc),&flags,&bases) ||
+            head!=offset || memcmp(v,before,sizeof(v)) || memcmp(desc,old,sizeof(desc)) ||
+            memcmp(&flags,&old_flags,sizeof(flags)) || memcmp(&bases,&old_bases,sizeof(bases)))
+            return 1;
+    }
+    if (!nexus_v1_scene_load(dgn,sizeof(dgn),1,header,sizeof(header),palette,
+            v,sizeof(v),&head,desc,sizeof(desc),&flags,&bases)) return 1;
+    if (bases.palette_base != word(ram+0x49b06) ||
+        bases.palette_count != word(ram+0x49b08) ||
+        bases.material_base != word(ram+0x49b0a) ||
+        bases.descriptor_count != word(ram+0x49b0c) ||
+        bases.next_material != word(ram+0x64622) ||
+        flags.descriptor_count != 82 || flags.allocated_count != 80) return 1;
     for (i=0;i<82;++i) {
         const uint8_t *expected=ram+0x4be44+(0x14cu+i)*10u;
         const uint8_t *source=dgn+section+i*20u;
