@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_scene_face_texture.h"
+#include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <limits.h>
@@ -205,6 +206,66 @@ int nexus_v1_scene_vdp1_rasterize_bank_batch(
         result.clipped_pixels += (size_t)item.clipped_pixels;
     }
     memcpy(output, scratch, sizeof(*output));
+    *receipt = result;
+    return 1;
+}
+
+int nexus_v1_scene_vdp1_rasterize_queue(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneDrawQueue *q, uint32_t ground_node, uint16_t ground_base,
+    int descending, const Nexus_V1_SceneVdp1PacketState *packet,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    Nexus_V1_SceneVdp1BatchReceipt result = {0};
+    uint8_t visited[4096] = {0};
+    size_t b;
+    if (!output || !scratch || output == scratch || !dgn || dgn_size <= 0 || !verified ||
+        !bank || !q || !q->heads || !q->tails || !q->links || !q->faces ||
+        !q->bucket_count || q->bucket_count > 32768u || q->count > q->capacity ||
+        q->count > 32768u || !packet || !state || !workspace || !receipt ||
+        (descending != 0 && descending != 1) || q->count > 65536u - state->command_index)
+        return 0;
+    *scratch = *output;
+    for (b = 0; b < q->bucket_count; ++b) {
+        size_t bucket = descending ? q->bucket_count - 1u - b : b;
+        int index = q->heads[bucket], last = -1;
+        while (index != -1) {
+            const Nexus_V1_SceneQueuedFace *entry;
+            const Nexus_V1_DgnStructure3Face *face;
+            Nexus_V1_DgnStructure3Face ground_face;
+            Nexus_V1_SceneFaceCandidate candidate = {0};
+            Nexus_V1_SceneVdp1RasterState draw_state = *state;
+            Nexus_V1_SceneVdp1RasterReceipt rr;
+            if (index <= last || (size_t)index >= q->count || result.commands >= q->count)
+                return 0;
+            if (visited[(unsigned)index / 8u] & (1u << ((unsigned)index & 7u))) return 0;
+            visited[(unsigned)index / 8u] |= (uint8_t)(1u << ((unsigned)index & 7u));
+            entry = &q->faces[index];
+            face = &entry->face;
+            if (entry->node_index == ground_node) {
+                candidate.path = NEXUS_V1_FACE_TEXTURED;
+                candidate.texture = entry->texture;
+                if (!nexus_v1_scene_ground_texture_face(face, &candidate, ground_base,
+                                                         &ground_face)) return 0;
+                face = &ground_face;
+            }
+            draw_state.command_index = (uint16_t)(state->command_index + result.commands);
+            if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
+                    face, &entry->texture, bank, packet, &draw_state, workspace, &rr))
+                return 0;
+            ++result.commands;
+            result.pixels_written += (size_t)rr.pixels_written;
+            result.transparent_texels += (size_t)rr.transparent_texels;
+            result.clipped_pixels += (size_t)rr.clipped_pixels;
+            last = index;
+            index = q->links[index];
+        }
+        if (last != q->tails[bucket]) return 0;
+    }
+    if (result.commands != q->count) return 0;
+    *output = *scratch;
     *receipt = result;
     return 1;
 }

@@ -256,11 +256,43 @@ int main(int argc, char **argv)
                 for (j = 0; j < na && !rasterized; ++j) {
                     Nexus_V1_DgnStructure3Face source_face;
                     Nexus_V1_SceneVdp1RasterReceipt rr;
-                    if (nexus_v1_scene_ground_texture_face(&ba.faces[j], &bank_candidates[j],
-                            selector, &source_face) &&
-                        nexus_v1_scene_vdp1_rasterize_bank_words(&raster_a, dgn, dgn_size, 1,
-                            &source_face, &bank_candidates[j].texture, &bank, &ps, &rs, &ws, &rr) &&
-                        rr.pixels_written) ++rasterized;
+                    Nexus_V1_SceneNodeProjectionBuffers one = ba;
+                    Nexus_V1_SceneDrawQueue q;
+                    Nexus_V1_SceneQueuedFace entries[2];
+                    int16_t heads[512], tails[512], links[2];
+                    Nexus_V1_SceneVdp1BatchReceipt receipt = {0}, unchanged;
+                    if (!nexus_v1_scene_ground_texture_face(&ba.faces[j],
+                            &bank_candidates[j], selector, &source_face)) continue;
+                    one.faces += j; one.flags += j;
+                    if (!nexus_v1_scene_draw_queue_init(&q, heads, tails, 512, links, entries, 2) ||
+                        !nexus_v1_scene_draw_queue_append(&q, 0, ga.vertex_count, 1, &one,
+                            &bank_candidates[j], 0, 0, -0x140000, 10) || !q.count) continue;
+                    if (!nexus_v1_scene_draw_queue_append(&q, 0, ga.vertex_count, 1, &one,
+                            &bank_candidates[j], 0, 0, -0x140000, 10) || q.count != 2)
+                        return 43;
+                    memset(&raster_a, 0, sizeof(raster_a));
+                    memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+                    raster_b = raster_a;
+                    rs.command_index = 0;
+                    if (!nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
+                            &source_face, &bank_candidates[j].texture, &bank, &ps, &rs, &ws, &rr))
+                        return 44;
+                    rs.command_index = 1;
+                    if (!nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
+                            &source_face, &bank_candidates[j].texture, &bank, &ps, &rs, &ws, &rr))
+                        return 45;
+                    rs.command_index = 0;
+                    if (!nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &q, 0, selector, 1, &ps, &rs, &ws, &receipt) ||
+                        receipt.commands != 2 || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                        return 46;
+                    unchanged = receipt;
+                    links[0] = -2;
+                    if (nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &q, 0, selector, 1, &ps, &rs, &ws, &receipt) ||
+                        memcmp(&raster_a, &raster_b, sizeof(raster_a)) ||
+                        memcmp(&receipt, &unchanged, sizeof(receipt))) return 47;
+                    ++rasterized;
                 }
                 if (!rasterized) return 35;
             }

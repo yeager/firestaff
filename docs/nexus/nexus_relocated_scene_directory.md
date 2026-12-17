@@ -350,3 +350,10 @@ input order using caller-supplied depth state. The title test queues the
 generated ground and all supported retail nodes and verifies bucket links,
 capacity failure, and ownership indices. The test depth state is explicit.
 Live bucket configuration and final bucket traversal remain to be established.
+
+The queue raster adapter traverses buckets in the caller-selected direction
+and preserves insertion order within each bucket. It checks queue links and
+source texture ownership before publishing the scratch surface. The real-data
+test compares queued ground draws with sequential VDP1 rasterization and
+checks that a broken link leaves the output unchanged. Live traversal direction
+and complete frame admission remain open.
