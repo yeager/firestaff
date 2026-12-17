@@ -4223,6 +4223,99 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "game-over CSB runtime blocks further V1 ticks after final knockout");
 }
 
+static void test_c37_group_approach_without_champions(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct DM1_Event_V1 ev;
+    int event_index;
+
+    printf("\n-- CSB C37 group movement into empty square thing-list --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(0, 1)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 60 + 2 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, 0u);
+    raw[74] = 9u;
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 78, 0u);
+    test_put_le16(raw, 80, 0u);
+    test_put_le16(raw, 82, 0u);
+    test_put_le16(raw, 84, 0x0207u);
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2;
+    profile.champion_count = 0;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 0;
+    profile.party_state.LeaderIndex = -1;
+    profile.leader_index = -1;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C37 empty-destination fixture queues the approach event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 empty-destination fixture dispatches the approach event");
+    CHECK(test_get_le16(raw, 66) == 0xfffeu,
+          "C37 empty-destination move unlinks the source square");
+    CHECK((raw[real_format_square_offset(0, 1)] & 0x10u) == 0x10u,
+          "C37 empty-destination move marks the target square thing-list flag");
+    CHECK(test_get_le16(raw, 68) == (uint16_t)(4u << 10),
+          "C37 empty-destination move inserts the group into the reserved slot");
+    CHECK(test_get_le16(raw, 70) == 0xfffeu,
+          "C37 empty-destination move terminates the moved group chain");
+    CHECK(test_get_le16(raw, 60 + 1 * 2) == 2u &&
+              test_get_le16(raw, 60 + 2 * 2) == 2u,
+          "C37 empty-destination move increments later column first-thing counts");
+    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex ==
+              CSB_V1_SOUND_MOVE_MUMMY_TROLIN_ANTMAN_STONE_GOLEM_GIGGLER_VEXIRK_DEMON &&
+              profile.audio_runtime.totalRequests == 1u,
+          "C37 empty-destination move requests source-mapped movement sound");
+    CHECK(profile.active_group_state_count == 1u &&
+              profile.active_group_state[0].valid &&
+              profile.active_group_state[0].group_thing ==
+                  (uint16_t)(4u << 10) &&
+              profile.active_group_state[0].map_x == 0 &&
+              profile.active_group_state[0].map_y == 1 &&
+              profile.active_group_state[0].prior_map_x == 0 &&
+              profile.active_group_state[0].prior_map_y == 0 &&
+              profile.active_group_state[0].home_map_x == 0 &&
+              profile.active_group_state[0].home_map_y == 0 &&
+              ((profile.active_group_state[0].directions & 0x0003u) == 2u),
+          "C37 empty-destination move retains the party-facing group direction");
+    event_index = find_queued_group_boundary(&profile);
+    CHECK(event_index >= 0 &&
+              profile.timeline_queue.events[event_index].b_mapX == 0 &&
+              profile.timeline_queue.events[event_index].b_mapY == 1,
+          "C37 empty-destination move requeues behavior from the created target list");
+}
+
+/* ReDMCSB GROUP.C F0209:2006-2033: C31 is not an ordinary C37 update.  A
+ * party bump deletes obsolete group work and immediately enters C6 attack. */
+/* F0366 invokes F0209 with a negative C31 creation request. */
 static void test_c37_group_approach_creates_empty_destination_thing_list(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -18252,6 +18345,7 @@ int main(void)
     test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
+    test_c37_group_approach_without_champions();
     test_c37_group_approach_creates_empty_destination_thing_list();
     test_csb_bump_freeze_creation();
     test_c31_party_bump_enters_attack_and_clears_stale_group_work();

@@ -7072,8 +7072,7 @@ static int csb_v1_runtime_group_destination_has_party_or_group(
     if (!profile || !profile->dungeon_handle) return 1;
     if (profile->current_level == level &&
         profile->party_x == map_x &&
-        profile->party_y == map_y &&
-        profile->champion_count > 0) {
+        profile->party_y == map_y) {
         return 1;
     }
     return csb_v1_runtime_square_has_group(
@@ -8707,7 +8706,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
     int distance_y;
 
     if (!profile || !record || !profile->dungeon_handle) return;
-    if (profile->champion_count <= 0) return;
+    /* F0209 runs even before the first champion joins the party. */
     if (record->mapIndex != profile->current_level) return;
     distance_x = abs(profile->party_x - record->mapX);
     distance_y = abs(profile->party_y - record->mapY);
@@ -9326,7 +9325,6 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         int by = record->mapY + step_y[selected_move_direction & 3];
                         if (profile->current_level == record->mapIndex &&
                             bx == profile->party_x && by == profile->party_y &&
-                            profile->champion_count > 0 &&
                             F0890d_ORCH_GetCreatureInfoPc34Compat(
                                 (int)thing_record[4], &source_info) &&
                             (source_info.attackTicks != 255 ||
@@ -9477,8 +9475,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         int party_at_dest =
                             (profile->current_level == record->mapIndex &&
                              profile->party_x == target_x &&
-                             profile->party_y == target_y &&
-                             profile->champion_count > 0);
+                             profile->party_y == target_y);
                         if (party_at_dest) {
                             flags = (uint16_t)((flags & 0xFFF0u) |
                                                (uint16_t)(6 & 0x0F));

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Run CSB group behavior before the first champion joins.
+
 - Restore CSB projectile door passage and edition-specific stairs sensor behavior.
 
 - Respect CSB source-edition wall-collision damage returns before moving.

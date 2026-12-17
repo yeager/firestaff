@@ -1,3 +1,11 @@
+## CSB group behavior before recruitment (2026-12-17)
+
+ReDMCSB GROUP.C F0209:1908–1940 and F0202:1534 evaluate the
+party's coordinates even when it has no champions. Group updates and
+destination collision now follow that rule. A controlled C37 regression
+checks movement, sound and the next event before recruitment. Natural
+encounter verification remains open.
+
 ## CSB projectile doors and stairs sensors (2026-12-17)
 
 ReDMCSB PROJEXPL.C F0219 checks the current square on an intra-square
