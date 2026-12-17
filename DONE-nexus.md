@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Title scene graph
+
+- The bounded title graph reproduces 61 captured nodes, including root and trailing built-in mesh references, and their links. The source-generated built-in geometry remains open.
+
 ## 2026-12-17 — Source scene placement list
 
 - The bounded source placement list reproduces the order and transforms of all 59 directory-bound title nodes in the captured grid window. The root and built-in tail remain open.

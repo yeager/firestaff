@@ -173,3 +173,22 @@ built-in mesh generation remain separate.
 
 Run `nexus_scene_placement_list_real` with the title camera evidence
 variables.
+
+## Title scene graph
+
+The source graph builder combines the placement list with the built-in
+root and trailing mesh references. It retains logical child and sibling
+indices and the retail placement identity. The frame-8037 test matches
+all 61 nodes, their positions, angles, mesh identities and links.
+
+The window helper follows the clipping at SH-2 `0x06012bca..0x06012c66`.
+The title call sites supply radius five and the active pose supplies the
+center. Center (32, 31) yields origin (27, 26) and an 11 by 11 window.
+
+The graph currently covers the supported flat placement forms and rejects
+windows touching the last grid row or column. The built-in mesh references
+require separately generated grid geometry. Live pose selection, grid
+geometry and complete draw submission remain open.
+
+Run `nexus_title_scene_graph_real` with the title camera evidence
+variables. It also checks four clipped windows and invalid input.

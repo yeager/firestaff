@@ -1,0 +1,36 @@
+#ifndef NEXUS_V1_TITLE_SCENE_GRAPH_H
+#define NEXUS_V1_TITLE_SCENE_GRAPH_H
+#include "nexus_v1_scene_placement_list.h"
+
+typedef struct {
+    uint32_t x, z, width, height;
+} Nexus_V1_SceneWindow;
+
+typedef enum {
+    NEXUS_V1_SCENE_RETAIL_MESH = 0,
+    NEXUS_V1_SCENE_BUILTIN_MESH = 1
+} Nexus_V1_SceneMeshSource;
+
+typedef struct {
+    uint32_t mesh_source, mesh_index, first_child, next;
+    /* Retail source identity and transform. For built-in nodes only the
+     * position and angles are meaningful. */
+    Nexus_V1_ScenePlacement placement;
+} Nexus_V1_TitleSceneNode;
+
+/* Clamp the inclusive radius window to the level grid. */
+int nexus_v1_scene_window(int32_t center_x, int32_t center_z, uint32_t radius,
+    uint32_t width, uint32_t height, Nexus_V1_SceneWindow *output);
+
+/* Construct the supported title hierarchy from source placements. The built-in
+ * mesh indices identify the runtime-generated pool, whose geometry is supplied
+ * separately. UINT32_MAX marks null links. Windows touching the final grid
+ * row or column are unsupported by the flat placement decoders.
+ *
+ * The caller authenticates the DGN and supplies the active center and radius.
+ * Query the count with NULL output and zero capacity. Output is unchanged on
+ * failure. This does not establish live scene selection or draw admission. */
+int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
+    int32_t center_x, int32_t center_z, uint32_t radius,
+    Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
+#endif

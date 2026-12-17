@@ -73869,6 +73869,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_floor_decoration_placement.c
         src/nexus/nexus_v1_structure1e_placement.c
         src/nexus/nexus_v1_scene_placement_list.c
+        src/nexus/nexus_v1_title_scene_graph.c
     )
     target_include_directories(nexus_title_camera_test_bridge PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -73905,6 +73906,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_flat_placement_real.py
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_flat_placement_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_title_scene_graph_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_scene_graph_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_title_scene_graph_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_test(NAME nexus_scene_placement_list_real
