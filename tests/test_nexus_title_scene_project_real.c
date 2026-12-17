@@ -193,6 +193,32 @@ int main(int argc, char **argv)
                     edge_nodes[node].placement.grid_x == 3 &&
                     edge_nodes[node].placement.grid_z == 63) ++found;
             if (found != 1) return 83;
+            {
+                static Nexus_V1_TitleSceneTransform edge_transforms[128];
+                static Workspace edge_workspace;
+                Nexus_V1_SceneNodeProjectionBuffers projection;
+                Nexus_V1_SceneCamera next;
+                Nexus_V1_SceneWindow selected;
+                Nexus_V1_GridTextureFlags flags = {{0},0,0,0};
+                Nexus_V1_FlatGridProjection ground;
+                uint16_t angles[3] = {0, 0x8000, 0};
+                int32_t xz[2], position[3];
+                size_t count = 0;
+                if (!nexus_v1_saturn_position(3, 63, 0, 0, xz)) return 84;
+                position[0] = xz[0]; position[1] = 0xe666; position[2] = xz[1];
+                bind_workspace(&edge_workspace, &projection);
+                if (!nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
+                        &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent,
+                        parent, &next, &selected, edge_transforms, 128, &count) ||
+                    selected.x != 0 || selected.z != 58 || selected.width != 9 ||
+                    selected.height != 6 ||
+                    !nexus_v1_scene_grid_texture_flags(level_data, (size_t)level_size, &flags) ||
+                    !nexus_v1_title_scene_project_ground(&edge_transforms[0], level_data,
+                        (size_t)level_size, &selected, 0, flags.flags, direction,
+                        -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256,
+                        &projection, &ground) || ground.face_count != 54 ||
+                    ground.vertex_count != 216) return 85;
+            }
             free(level_data);
         }
     }
