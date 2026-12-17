@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw CSB D1 ceiling pits and restore F31E armour and champion bone descriptions.
+
 - Draw native CSB side ceiling pits and correct F31E weapon, torch and
   wrapped object descriptions.
 

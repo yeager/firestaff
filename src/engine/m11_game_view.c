@@ -11914,19 +11914,21 @@ static int m11_csb_fmtowns_english_description_lines(
 }
 
 /* PANEL.C F0342 draws the name at C506, then F0336 reports weapon
- * attributes in poisoned/broken/cursed order. F0335 appends weight at
+ * attributes in poisoned/broken/cursed order for weapons, and
+ * broken/cursed for armour (PANEL.C:1272-1274). F0335 appends weight at
  * C556. PANEL.C:1250-1269 adds the burnt-out torch line first. */
-static void m11_draw_csb_fmtowns_english_weapon_description(
+static void m11_draw_csb_fmtowns_english_item_description(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
     const CSB_V1_BootProfile *bp;
     const M11_AssetSlot *panel, *circle;
     const uint8_t *record;
     const char *name, *attributes[3];
+    char bones_name[CSB_V1_OBJECT_NAME_MAX_CHARS + CHAMPION_NAME_LENGTH + 2u];
     uint16_t thing;
     unsigned flags;
     int icon, weight, size = 0, cx, cy, ix, iy, nx, ny, tx, ty, vx, vy;
-    int count = 0, rows = 0, burnt_out;
+    int count = 0, rows = 0, burnt_out, type;
     char text[64];
     size_t len;
     if (!state || !fb || !state->inventoryPanelActive ||
@@ -11937,20 +11939,37 @@ static void m11_draw_csb_fmtowns_english_weapon_description(
         M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34)
         return;
     thing = state->v1ObjectDescriptionThing;
-    if (THING_GET_TYPE(thing) != THING_TYPE_WEAPON ||
+    type = THING_GET_TYPE(thing);
+    if ((type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
+         type != THING_TYPE_JUNK) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing ||
         !bp->runtime.object_name_table_valid) return;
     icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
-    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return;
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
+        (type == THING_TYPE_JUNK && icon != 147)) return;
     record = csb_v1_dungeon_get_thing_record(bp->runtime.dungeon_handle, thing,
                                              NULL, NULL, &size);
     if (!record || size < 4) return;
     flags = (unsigned)record[2] | ((unsigned)record[3] << 8);
-    burnt_out = icon >= 4 && icon <= 7 && (flags & 0x3c00u) == 0;
-    if (flags & 0x0200u) attributes[count++] = "POISONED";
-    if (flags & 0x4000u) attributes[count++] = "BROKEN";
-    if (flags & 0x0100u) attributes[count++] = "CURSED";
+    burnt_out = type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 && (flags & 0x3c00u) == 0;
+    if (type == THING_TYPE_WEAPON && (flags & 0x0200u)) attributes[count++] = "POISONED";
+    if (type != THING_TYPE_JUNK && (flags & 0x4000u)) attributes[count++] = "BROKEN";
+    if (type != THING_TYPE_JUNK && (flags & 0x0100u)) attributes[count++] = "CURSED";
     name = bp->runtime.object_names[icon];
+    if (type == THING_TYPE_JUNK) {
+        /* PANEL.C F0342:1159-1162: the bones' two-bit ChargeCount
+         * indexes M516_CHAMPIONS, not the current inventory champion. */
+        unsigned index = (flags >> 14) & 3u;
+        const CSB_V1_Champion *champ;
+        int n;
+        if (!bp->runtime.party_state_valid || index >= CSB_V1_MAX_CHAMPIONS)
+            return;
+        champ = &bp->runtime.party_state.Champions[index];
+        n = snprintf(bones_name, sizeof(bones_name), "%.*s %s",
+                     CHAMPION_NAME_LENGTH, champ->Name, name);
+        if (n <= 1 || (size_t)n >= sizeof(bones_name) || !champ->Name[0]) return;
+        name = bones_name;
+    }
     len = strlen(name);
     if (!len || len > 18u) return;
     for (size_t i = 0; i < len; ++i)
@@ -12395,7 +12414,7 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
-        m11_draw_csb_fmtowns_english_weapon_description(state, framebuffer,
+        m11_draw_csb_fmtowns_english_item_description(state, framebuffer,
                                                        framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
@@ -13140,6 +13159,8 @@ static int m11_csb_amiga_floor_pit_geometry(
      * C850..C863. The zone depends on depth, side and visibility; rejecting
      * every index except C049 drops the ordinary D3..D0 floor pits. */
     const int valid_pair =
+        (graphic_index == 66 && (zone_index == 867 || zone_index == 869)) ||
+        (graphic_index == 67 && zone_index == 868) ||
         (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
         (graphic_index == 69 && zone_index == 871) ||
         (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
@@ -13180,7 +13201,9 @@ static int m11_csb_amiga_floor_pit_geometry(
         loader->csbAmigaData + layout_item.dataOffset,
         layout_item.decompressedByteCount, zone_index,
         bitmap_width, bitmap_height, out_x, out_y)) return 0;
-    if ((graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
+    if ((graphic_index == 66 && (zone_index == 867 || zone_index == 869)) ||
+        (graphic_index == 67 && zone_index == 868) ||
+        (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
         (graphic_index == 69 && zone_index == 871)) return 1;
     {
         const unsigned int bit = (unsigned int)(graphic_index - 49) * 14u +

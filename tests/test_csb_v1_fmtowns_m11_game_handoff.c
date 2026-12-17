@@ -1464,7 +1464,7 @@ static void check_f31_english_potion_description(M11_GameViewState *view)
 
 /* F0342/F0336/F0335: inspect a real weapon with each source flag.
  * The record is restored after each test and no game data is written. */
-static void check_f31_english_weapon_description(M11_GameViewState *view)
+static void check_f31_english_equipment_description(M11_GameViewState *view, int type)
 {
     CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     CSB_V1_DungeonData *d;
@@ -1479,11 +1479,11 @@ static void check_f31_english_weapon_description(M11_GameViewState *view)
         CHECK(0, "F31 weapon fixture resolves native dungeon and eye");
         return;
     }
-    for (int i = 0; i < d->thing_type_counts[THING_TYPE_WEAPON]; ++i) {
-        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+    for (int i = 0; i < d->thing_type_counts[type]; ++i) {
+        uint16_t candidate = (uint16_t)((type << 10) | i);
         int n = 0, candidate_icon = csb_v1_runtime_object_icon_index(&bp->runtime, candidate);
         const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &n);
-        if (!r || n < 4 || candidate_icon < 8 ||
+        if (!r || n < 4 || candidate_icon < (type == THING_TYPE_WEAPON ? 8 : 0) ||
             candidate_icon >= CSB_V1_OBJECT_NAME_COUNT ||
             !bp->runtime.object_names[candidate_icon][0] ||
             strlen(bp->runtime.object_names[candidate_icon]) > 18u) continue;
@@ -1503,10 +1503,11 @@ static void check_f31_english_weapon_description(M11_GameViewState *view)
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 weapon fixture sets the native leader hand");
         for (int t = 0; t < 5; ++t) {
+            if (type == THING_TYPE_ARMOUR && t == 1) continue;
             unsigned f = ((unsigned)lo | ((unsigned)hi << 8)) & ~0x4300u;
             char weight[32];
             int pixels = 0, wrong = 0;
-            f |= t == 4 ? 0x4300u : flags[t];
+            f |= t == 4 ? (type == THING_TYPE_ARMOUR ? 0x4100u : 0x4300u) : flags[t];
             record[2] = (uint8_t)f; record[3] = (uint8_t)(f >> 8);
             CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
@@ -1520,7 +1521,8 @@ static void check_f31_english_weapon_description(M11_GameViewState *view)
                 csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing) % 10);
             for (int line = 0; line < 3; ++line) {
                 const char *str = t == 4 ?
-                    (line == 0 ? "(POISONED, BROKEN" : line == 1 ? "AND CURSED)" : weight) :
+                    (line == 0 ? (type == THING_TYPE_ARMOUR ? "(BROKEN AND" : "(POISONED, BROKEN") :
+                     line == 1 ? (type == THING_TYPE_ARMOUR ? "CURSED)" : "AND CURSED)") : weight) :
                     (line == 0 ? name : line == 1 ? labels[t] : weight);
                 int x = t == 4 || line != 0 ? 108 : 134;
                 int y = t == 4 ? 55 + 7 * line :
@@ -1542,6 +1544,77 @@ static void check_f31_english_weapon_description(M11_GameViewState *view)
                 vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
         }
         record[2] = lo; record[3] = hi;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
+/* PANEL.C F0342:1159-1162 prefixes champion bones with the
+ * champion selected by JUNK.ChargeCount, not the inventory owner. */
+static void check_f31_english_champion_bones(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_DungeonData *d;
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int index = -1, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !bp->runtime.party_state_valid ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 bones fixture resolves native party and eye");
+        return;
+    }
+    for (int i = 0; i < bp->runtime.party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i)
+        if (bp->runtime.party_state.Champions[i].Name[0]) index = i;
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        int size = 0;
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
+        if (r && size >= 4 &&
+            csb_v1_runtime_object_icon_index(&bp->runtime, candidate) == 147) {
+            thing = candidate; record = (uint8_t *)r; break;
+        }
+    }
+    CHECK(index >= 0 && record, "F31 original dungeon contains champion bones");
+    if (index < 0 || !record) return;
+    {
+        unsigned char frame[320 * 200];
+        const uint8_t hi = record[3];
+        char name[64];
+        int wrong = 0, pixels = 0;
+        snprintf(name, sizeof(name), "%.*s %s", CHAMPION_NAME_LENGTH,
+                 bp->runtime.party_state.Champions[index].Name,
+                 bp->runtime.object_names[147]);
+        CHECK(strlen(name) <= 18u, "F31 bones name fits the native C506 zone");
+        if (strlen(name) > 18u) return;
+        record[3] = (uint8_t)((hi & 0x3fu) | ((unsigned)index << 6));
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 bones fixture sets native hand");
+        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                  vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                  view->v1ObjectDescriptionThing == thing,
+              "F31 C071 inspects native champion bones");
+        memset(frame, 0, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int c = 0; name[c]; ++c)
+            for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                    int expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)name[c] * M11_FONT_CHAR_CELL_WIDTH +
+                        M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                    ++pixels;
+                    if (frame[(vy + 66 + row) * 320 + vx + 134 + 6*c + col] != expected)
+                        ++wrong;
+                }
+        CHECK(pixels > 0 && !wrong, "F31 F0342 prefixes bones with the source champion name");
+        (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+            vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record[3] = hi;
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
     }
 }
@@ -7059,8 +7132,10 @@ int main(void)
             }
             check_f31_english_water_description(&view);
             check_f31_english_potion_description(&view);
-            check_f31_english_weapon_description(&view);
+            check_f31_english_equipment_description(&view, THING_TYPE_WEAPON);
+            check_f31_english_equipment_description(&view, THING_TYPE_ARMOUR);
             check_f31_english_burnt_torch(&view);
+            check_f31_english_champion_bones(&view);
             /* Inventory/eye presentation can refresh the native load. Measure
              * it at the pickup boundary, after those source operations. */
             load_before = leader->Load;

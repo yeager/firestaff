@@ -497,6 +497,37 @@ int main(void)
                   872, 16, 4, &pit_x, &pit_y) && pit_x == 208 && pit_y == 0,
               "F0112 C872 anchors native right ceiling pit");
     }
+    for (int be = 0; be <= 1; ++be) {
+        unsigned char layout[36] = {0};
+        void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
+        put(layout, 0xfc0d); put(layout + 2, 2);
+        put(layout + 4, 3); put(layout + 6, 4);
+        put(layout + 8, 868); put(layout + 10, 868);
+        put(layout + 12, 9); put(layout + 16, 224); put(layout + 18, 136);
+        put(layout + 20, 1); put(layout + 22, 3);
+        put(layout + 28, 15); put(layout + 30, 4); put(layout + 34, 8);
+        check(csb_v1_media720_f0635_floorpit_origin(layout, sizeof(layout), be,
+                  868, 140, 9, &pit_x, &pit_y) && pit_x == 42 && pit_y == 8,
+              "F0112 C868 centers native D1C ceiling pit");
+    }
+    for (int be = 0; be <= 1; ++be) {
+        unsigned char layout[52] = {0};
+        void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
+        put(layout, 0xfc0d); put(layout + 2, 2);
+        put(layout + 4, 3); put(layout + 6, 4);
+        put(layout + 8, 867); put(layout + 10, 869);
+        put(layout + 12, 9); put(layout + 16, 224); put(layout + 18, 136);
+        put(layout + 20, 1); put(layout + 22, 3);
+        put(layout + 28, 11); put(layout + 30, 4); put(layout + 34, 8);
+        put(layout + 36, 15); put(layout + 38, 4); put(layout + 42, 8);
+        put(layout + 44, 12); put(layout + 46, 4); put(layout + 50, 8);
+        check(csb_v1_media720_f0635_floorpit_origin(layout, sizeof(layout), be,
+                  867, 52, 9, &pit_x, &pit_y) && pit_x == 0 && pit_y == 8,
+              "F0112 C867 anchors native D1L ceiling pit");
+        check(csb_v1_media720_f0635_floorpit_origin(layout, sizeof(layout), be,
+                  869, 52, 9, &pit_x, &pit_y) && pit_x == 172 && pit_y == 8,
+              "F0112 C869 anchors native D1R ceiling pit");
+    }
     make_floorpit_layout(pit_layout, 0);
     make_floorpit_layout(pit_layout_be, 1);
     check(csb_v1_media720_f0635_floorpit_origin(

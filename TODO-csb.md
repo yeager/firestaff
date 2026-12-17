@@ -1,3 +1,8 @@
+## D1 ceiling composition follow-up
+
+Extend the bounded D1 ceiling pass to corridors with objects and fields,
+then compare source frames for each edition.
+
 ## Native CSB side ceiling and object presentation
 
 Extend D0 side ceiling composition to cases with intervening objects and

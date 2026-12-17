@@ -3909,6 +3909,142 @@ static void csb_v1_viewport_draw_native_party_teleporter(
         cfg, 0, dm1_v1_field_graphic_index_pc34());
 }
 
+/* F0122/F0123 DUNVIEW.C:7533,7701 draw F0112 before
+ * F0115. MEDIA720 uses C066 in C867 on the left and the same bitmap
+ * flipped in C869 on the right. C696 owns native placement.
+ * This late pass admits empty foreground corridors only. */
+static void csb_v1_viewport_draw_native_d1_side_ceiling_pits(
+    CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    const uint8_t *pixels = NULL;
+    int sx, sy, above, raw, width = 0, height = 0, ox, oy;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        runtime->party_dir != dir || runtime->party_x != x ||
+        runtime->party_y != y || !cfg->viewport_pixels ||
+        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
+        !cfg->graphic_provider_callback || !cfg->floor_pit_geometry_callback ||
+        cfg->post_teleport_projectile_handoff_count) return;
+    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    for (int forward = 0; forward <= 1; ++forward) {
+        for (int side = -1; side <= 1; ++side) {
+            csb_v1_viewport_runtime_map_from_relative(
+                dir, x, y, forward, side, &sx, &sy);
+            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+        }
+    }
+    if (cfg->runtime_explosions) {
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            if (cfg->runtime_explosions->entries[i].reserved0 &&
+                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
+    }
+    if (cfg->runtime_projectiles) {
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, side, &sx, &sy);
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            dungeon, runtime->current_level, -1, &sx, &sy);
+        if (above < 0) continue;
+        raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
+        if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) continue;
+        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+                66, &pixels, &width, &height) || !pixels ||
+            width <= 0 || height <= 0 || width > 224 || height > 136 ||
+            !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
+                66, side < 0 ? 867 : 869, width, height, &ox, &oy) ||
+            ox < -224 || oy < -136 || ox >= 224 || oy >= 136) continue;
+        for (int py = 0; py < height; ++py) {
+            int dy = oy + py;
+            if (dy < 0 || dy >= 136) continue;
+            for (int px = 0; px < width; ++px) {
+                int dx = ox + px;
+                int source_x = side > 0 ? width - 1 - px : px;
+                uint8_t pixel = pixels[py * width + source_x];
+                if (dx >= 0 && dx < 224 && pixel != 10)
+                    cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
+            }
+        }
+    }
+}
+
+/* F0124 DUNVIEW.C:7928-7936 calls F0112 for D1C before
+ * F0115. MEDIA720 uses C067 in C868. F0112:4360-4470 checks the
+ * corresponding upper-map square for an open pit. The native C696
+ * geometry owns placement. Restrict this late pass to empty corridors
+ * without foreground things or fields that would occlude the ceiling. */
+static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
+    CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    const uint8_t *pixels = NULL;
+    int sx, sy, above, raw, width = 0, height = 0, ox, oy;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        runtime->party_dir != dir || runtime->party_x != x ||
+        runtime->party_y != y || !cfg->viewport_pixels ||
+        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
+        !cfg->graphic_provider_callback || !cfg->floor_pit_geometry_callback ||
+        cfg->post_teleport_projectile_handoff_count) return;
+    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    for (int forward = 0; forward <= 1; ++forward) {
+        for (int side = forward ? 0 : -1; side <= (forward ? 0 : 1); ++side) {
+            csb_v1_viewport_runtime_map_from_relative(
+                dir, x, y, forward, side, &sx, &sy);
+            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+        }
+    }
+    if (cfg->runtime_explosions) {
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            if (cfg->runtime_explosions->entries[i].reserved0 &&
+                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
+    }
+    if (cfg->runtime_projectiles) {
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
+    }
+    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
+    above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+        dungeon, runtime->current_level, -1, &sx, &sy);
+    if (above < 0) return;
+    raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
+    if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return;
+    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+            67, &pixels, &width, &height) || !pixels ||
+        width <= 0 || height <= 0 || width > 224 || height > 136 ||
+        !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
+            67, 868, width, height, &ox, &oy) ||
+        ox < -224 || oy < -136 || ox >= 224 || oy >= 136) return;
+    for (int sy_pixel = 0; sy_pixel < height; ++sy_pixel) {
+        int dy = oy + sy_pixel;
+        if (dy < 0 || dy >= 136) continue;
+        for (int sx_pixel = 0; sx_pixel < width; ++sx_pixel) {
+            int dx = ox + sx_pixel;
+            uint8_t pixel = pixels[sy_pixel * width + sx_pixel];
+            if (dx >= 0 && dx < 224 && pixel != 10)
+                cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
+        }
+    }
+}
+
 /* ReDMCSB DUNVIEW.C F0125/F0126/F0127 call F0112 for D0L,
  * D0R and D0C before F0115. F0112:4360-4470 tests the corresponding
  * upper-map open pit. MEDIA720 uses C068/C870, flipped C068/C872,
@@ -6210,6 +6346,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
+    csb_v1_viewport_draw_native_d1_side_ceiling_pits(cfg, party_dir, party_x, party_y);
+    csb_v1_viewport_draw_native_d1c_ceiling_pit(cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_native_d0_ceiling_pits(cfg, party_dir, party_x, party_y);
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);

@@ -1,3 +1,13 @@
+## Native CSB D1 ceiling pits and F31 armour (2026-12-17)
+
+Empty Amiga and FM Towns D1 corridors now draw the source C067/C066
+ceiling pits at the center and side anchors. F31E armour descriptions
+show native names, icons and the applicable broken and cursed attributes.
+Champion bones use their source owner name in the object description.
+Champion bones use their source owner name in the object description.
+The source fixtures and production build pass on trv2. Original F31
+framebuffer comparisons remain open.
+
 ## Native CSB side ceiling pits and F31 object descriptions (2026-12-17)
 
 Empty Amiga and FM Towns party corridors draw the left and right C068
