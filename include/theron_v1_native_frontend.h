@@ -57,5 +57,7 @@ size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t f
 /* Number of live guest PSG writes observed since power-on. */
 uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *);
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
+/* Live logical CPU address, including after a boundary or failed step. */
+uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *);
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *);
 #endif

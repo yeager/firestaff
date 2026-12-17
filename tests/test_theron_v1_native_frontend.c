@@ -86,8 +86,9 @@ int main(int argc,char **argv)
         }
     }
     assert(theron_v1_native_frontend_psg_writes(s)>0);
-    fprintf(stderr,"native frontend result=%d frames=%u ready=%u steps=%u vector=%04x\n",
-        r,frames,ready_frames,steps,theron_v1_native_frontend_vector(s));
+    fprintf(stderr,"native frontend result=%d frames=%u ready=%u steps=%u pc=%04x vector=%04x\n",
+        r,frames,ready_frames,steps,theron_v1_native_frontend_pc(s),
+        theron_v1_native_frontend_vector(s));
     assert(game_frames>=2 && ready_frames>=2 && !memcmp(backup,"HUBM",4) &&
         theron_v1_native_frontend_game_started(s));
     theron_v1_native_frontend_close(s);

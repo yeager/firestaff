@@ -255,6 +255,15 @@ uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *s)
 
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *s)
 { return s ? s->vector : 0; }
+uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *s)
+{
+    if (!s) return 0;
+    if (s->bridge) {
+        TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(s->bridge);
+        return stage ? stage->runtime.host.cpu.pc : 0;
+    }
+    return s->power.cpu.pc;
+}
 
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *s)
 {

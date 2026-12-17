@@ -610,6 +610,41 @@ int main(int argc,char **argv)
     assert(ram[0x1db]==(uint8_t)(jp ? 0x565b : 0x55e1) &&
         ram[0x1dc]==(jp ? 0x56 : 0x55) &&
         ram[0x1dd]==(uint8_t)(jp ? 0x5648 : 0x55ce));
+    uint16_t vram_addr=(uint16_t)(ram[14]|((uint16_t)ram[15]<<8));
+    uint8_t vram_lo=ram[6],vram_hi=ram[7];
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x565c : 0x55e2); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x565c : 0x55e2) &&
+        stage->runtime.host.cpu.sp==0xdc && ram[0x5a]==0 && vdc->ports.selected==2);
+    unsigned va=(2u*(unsigned)vram_addr)%THERON_V1_VDC_VRAM_BYTES;
+    assert(vdc->vram[va]==vram_lo && vdc->vram[(va+1u)%THERON_V1_VDC_VRAM_BYTES]==vram_hi);
+    uint8_t repeat_x=stage->runtime.host.cpu.x;
+    uint16_t repeat_value=(uint16_t)(ram[14]|((uint16_t)ram[15]<<8));
+    unsigned repeat_count=repeat_x ? repeat_x : 256u;
+    for (unsigned extra=0; extra<100000 && stage->runtime.host.cpu.pc!=(jp ? 0x5649 : 0x55cf); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5649 : 0x55cf) &&
+        stage->runtime.host.cpu.sp==0xde && stage->runtime.host.cpu.x==0);
+    assert((uint16_t)(ram[14]|((uint16_t)ram[15]<<8))==(uint16_t)(repeat_value+repeat_count));
+    uint8_t saved_tail[]={ram[0x1e2],ram[0x1e1],ram[0x1e0],ram[0x1df]};
+    uint16_t tail_pc=jp ? 0x560b : 0x5591;
+    for (unsigned extra=0; extra<1000 && stage->runtime.host.cpu.pc!=tail_pc; extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==tail_pc && stage->runtime.host.cpu.sp==0xe4);
+    static const unsigned tail_zp[]={6,7,14,15};
+    for (unsigned j=0;j<4;j++) assert(ram[tail_zp[j]]==saved_tail[j]);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

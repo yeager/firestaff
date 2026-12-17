@@ -232,8 +232,9 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
             return true;
         }
         o->stopped=true;
-        fprintf(stderr,"Theron: native session stopped (%d, vector %04x)\n",
-            (int)r,theron_v1_native_frontend_vector(o->session));
+        fprintf(stderr,"Theron: native session stopped (%d, PC %04x, vector %04x)\n",
+            (int)r,theron_v1_native_frontend_pc(o->session),
+            theron_v1_native_frontend_vector(o->session));
         return false;
     }
     return false;
