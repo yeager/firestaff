@@ -101,3 +101,22 @@ This path does not yet include the other VDP1 scene draws or intermediate
 VDP2 writes. The real-data test compares every indexed output pixel for all
 three selections and fifteen marker frames against the NBG0 source and the
 separately rendered menu foreground.
+
+
+## Source-owned VDP1 replay
+
+`scripts/analyze_nexus_title_dgn_frame_replay.py` runs the native VDP1
+stepper against the authenticated frame-8037 command geometry. It checks
+retail DGN image and palette identities and requires a Structure3 face
+owner for each replayed draw. Its build directory must be outside the
+repository.
+
+The retained capture has 105 replayable face-owned draws, 16 material
+matches without face ownership, and 11 transparent draws. Of 69,089 pixels
+written by the subset, 67,537 match the captured VDP1 framebuffer and
+1,552 differ. Omitted draws can overwrite those pixels in the full scene.
+The diagnostic does not establish live projection or authorize presentation.
+
+The optional CTest `nexus_title_dgn_frame_replay_real` uses
+`FIRESTAFF_NEXUS_TITLE_REPLAY_CAPTURE`, `FIRESTAFF_NEXUS_DATA_DIR`, and
+`FIRESTAFF_NEXUS_TITLE_REPLAY_BUILD_DIR`.

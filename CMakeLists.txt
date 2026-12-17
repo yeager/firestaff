@@ -44042,6 +44042,15 @@ add_executable(test_nexus_v1_dgn_material_raster
     )
     if(Python3_Interpreter_FOUND)
         add_test(
+            NAME nexus_title_dgn_frame_replay_real
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_dgn_frame_replay.py
+        )
+        set_tests_properties(nexus_title_dgn_frame_replay_real PROPERTIES
+            LABELS "nexus;saturn;ymir;frame8037;real-data;capture-only;skip-safe"
+            SKIP_RETURN_CODE 77
+        )
+        add_test(
             NAME nexus_v1_vdp1_frame8037_source_join_real
             COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp1_frame8037_source_join_real.py
