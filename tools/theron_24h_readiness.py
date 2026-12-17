@@ -152,6 +152,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_stage2_poll",
     "theron_v1_stage2_dispatch",
     "theron_v1_host_cpu_irq",
+    "theron_v1_host_vdc_bus",
     "theron_v1_host_cpu_irq_source",
     "theron_v1_system_irq1_dispatch",
     "theron_v1_system_irq1_dispatch_source",

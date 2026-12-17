@@ -25,3 +25,8 @@ the caller's bus read and write, including any mapped I/O effects.
 It does not assume $0000 is ordinary RAM or a particular device.
 The three instructions consume 17 cycles on the clear branch and
 15 on the set branch. Hardware callbacks retain ownership of timing.
+
+With MPR0=$FF, the host VDC bus adapter routes $0000 reads to the live
+status clock. A System Card read acknowledges the VDC while preserving
+the CPU's reserved IRQ entry. The later game read observes current
+status, including any intervening events. The saved $F6 is not replayed.

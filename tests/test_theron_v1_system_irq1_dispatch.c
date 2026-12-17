@@ -1,4 +1,5 @@
 #include "theron_v1_system_irq1_dispatch.h"
+#include "theron_v1_host_vdc_bus.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -66,6 +67,29 @@ int main(int argc,char **argv)
         assert(m.cycles==((value&0x20u)?15u:17u));
         assert(cpu.core.sp==0xfc);
     }
+    /* A mapped System Card status read acknowledges the live VDC.
+     * The later game read must see the current status, not the saved F6. */
+    uint8_t mpr[8]={0xff};
+    TheronV1HostVdcBus adapter;
+    TheronV1HostCpuIrqBus mapped;
+    assert(theron_v1_host_vdc_bus_bind(&adapter,mpr,&video,&bus,&mapped));
+    video.status=0x24; video.irq_asserted=true;
+    cpu.core.pc=0xe876; cpu.core.p=4;
+    assert(theron_v1_system_irq1_work_prefix(&source,&host,&cpu,&mapped)==
+        THERON_SYSTEM_IRQ1_DEVICE_WORK);
+    assert(m.mem[0x20f6]==0x24 && !video.status && !video.irq_asserted &&
+        host.accepted==&video);
+    TheronV1SceneClock clock={0};
+    Theron_V1_CddaSequence sequence={0};
+    TheronV1SceneSpriteIrq sprites={0};
+    TheronV1SceneJoypadIrq pad={0};
+    TheronV1SceneLiveIrq irq={0};
+    TheronV1SceneLiveIrqResult route;
+    uint8_t status=0xff;
+    assert(theron_v1_scene_host_irq_read_dispatch(&host,&irq,&clock,&sequence,
+        &sprites,&pad,1,NULL,&status,&route));
+    assert(status==0 && !host.accepted && route==THERON_LIVE_IRQ_POLL_PAD);
+    host.accepted=&video;
     cpu.core.p=4; cpu.a=0x12; cpu.x=0x34; cpu.y=0x56;
     /* The test supplies the boundary after system work. It does not
      * execute or claim to reproduce the intervening System Card code. */

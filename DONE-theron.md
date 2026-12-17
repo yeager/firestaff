@@ -13530,3 +13530,7 @@ native scene or timing parity.
 - Added the source-backed $CC9B prefix and shared-record restoration.
   See [row prefix](docs/theron-scene-row-prefix.md). The source TII
   stages eight bytes at $2082. Subsequent row rendering remains a handoff.
+
+- Added a mapped VDC bus adapter for live status acknowledgement and
+  VRAM ports. The System Card test checks the first status read and the
+  later game read against the same device.
