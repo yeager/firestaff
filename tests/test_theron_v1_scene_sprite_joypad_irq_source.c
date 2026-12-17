@@ -36,9 +36,9 @@ static void check_sprites(void)
     vdc.dma.running = false;
     assert(theron_v1_scene_sprite_irq_source(&s, &vdc, false));
     assert(count == 8 && !s.partial_2927 && !s.dirty_2926);
-    assert(s.x_low[0] == 1 && s.flags[0] == 2 && s.y_low[0] == 1);
-    assert(s.x_low[1] == 3 && s.flags[1] == 2 && s.y_low[1] == 3);
-    const uint16_t expected[] = {0x41,0x21,0x378,0x82,0x43,0x23,0x37a,0x82};
+    assert(s.x_low[0] == 1 && s.flags[0] == 3 && s.y_low[0] == 0x42);
+    assert(s.x_low[1] == 3 && s.flags[1] == 3 && s.y_low[1] == 0x44);
+    const uint16_t expected[] = {0x41,0x162,0x378,0x82,0x43,0x164,0x37a,0x82};
     assert(!memcmp(words, expected, sizeof expected));
     s.dirty_2926 = 1; s.partial_2927 = 7; s.gate_2922 = 1;
     count = 0;
@@ -46,6 +46,34 @@ static void check_sprites(void)
     assert(count == 256 && !s.dirty_2926 && !s.partial_2927);
     assert(words[0] == 0x13f && words[2] == 0x378 && words[3] == 0x82);
     assert(words[254] == 0x3f6 && words[255] == 0x80);
+}
+
+/* Original JP dungeon state and isolated one-second direction replays.
+ * Values are BaseRAM $2E7A/$2E3A and corresponding VDC SAT[0] words.
+ * The private reference states and images are not distributed. */
+static void check_reference_axes(void)
+{
+    static const struct {
+        uint8_t source_2e7a, source_2e3a;
+        uint16_t sat_y, sat_x;
+    } cases[] = {
+        {0x78,0x78,0x0b8,0x098},
+        {0xb6,0x78,0x0f6,0x098},
+        {0x62,0xf2,0x0a2,0x112},
+        {0x04,0x14,0x044,0x034},
+        {0x78,0x00,0x0b8,0x020}
+    };
+    for (unsigned i=0;i<sizeof cases/sizeof cases[0];++i) {
+        TheronV1SceneSpriteIrq s={0};
+        s.partial_2927=1;
+        s.x_low[0]=cases[i].source_2e7a;
+        s.y_low[0]=cases[i].source_2e3a;
+        theron_v1_vdc_device_init(&vdc);
+        theron_v1_vdc_device_set_vwr_observer(&vdc,observe,NULL);
+        count=0;
+        assert(theron_v1_scene_sprite_irq_source(&s,&vdc,false));
+        assert(count==8 && words[0]==cases[i].sat_y && words[1]==cases[i].sat_x);
+    }
 }
 
 static void check_joypad(void)
@@ -94,6 +122,7 @@ static void check_joypad(void)
 int main(void)
 {
     check_sprites();
+    check_reference_axes();
     check_joypad();
     puts("PASS: source sprite IRQ and joypad call boundaries");
     return 0;

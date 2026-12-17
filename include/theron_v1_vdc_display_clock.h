@@ -12,6 +12,8 @@ typedef struct {
     /* RCRCount survives physical frame boundaries until VDW starts. */
     unsigned raster_count;
     bool irq_asserted, raster_count_valid, dma_burst;
+    /* Background Y latched for the current display line. */
+    uint16_t background_y_offset;
 } TheronV1VdcDisplayClock;
 
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,

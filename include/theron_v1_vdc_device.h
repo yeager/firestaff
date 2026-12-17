@@ -24,6 +24,8 @@ typedef struct {
     uint8_t unavailable[THERON_V1_VDC_VRAM_WORDS / 8u];
     unsigned unavailable_words;
     bool vwr_low_unavailable;
+    /* HuC6270 internal background Y counter, reloaded on either BYR byte. */
+    uint32_t background_y_counter;
 } Theron_V1_VdcDevice;
 
 /* Initialize a cleared device. The host schedules DMA, VBlank and scanline

@@ -183,10 +183,11 @@ remaining loaded hardware handoff is still an explicit boundary.
 ## Desktop input and backup RAM
 
 The M11 native launch uses the standard PC Engine pad. Keyboard and gamepad
-directions are combined with mouse buttons. Holding the left mouse button
-over the host control panel publishes the corresponding pad chord. The
-optional physical mouse API remains available for separate experiments.
-World-space mouse control and full gameplay remain unverified.
+controls take priority. In the verified mode-zero cursor region, pointer
+motion steers the source cursor through the physical pad and mouse buttons
+publish I and II after the cursor reaches the target. Other cursor modes
+release pointer control. The optional physical mouse API remains available.
+End-to-end dungeon interaction and other pointer modes remain unverified.
 
 Physical backup RAM is persisted as a 2048-byte raw image under the user
 data directory in `saves/theron`, with separate JP and US files. Native
@@ -225,3 +226,13 @@ The private state, BRAM and screenshots remain outside the repository.
 The Mednafen state is a development reference and cannot be loaded by the
 native runtime. The native session still needs to reach and render the same
 scene before gameplay parity can be claimed.
+
+## Loaded CD startup
+
+The present-card reset path executes the source-timed display-table and VDC
+setup. The loaded owner initializes the CD work area, installs the live
+interrupt vector and restores the bank registers before calling $40B7.
+The optional System Card tests compare the projected display rows and vector
+source windows against a private, hash-verified firmware image. Runtime
+execution requires no firmware image. JP and US boot-bridge tests exercise
+the loaded return and bank mapping with original media.

@@ -50,6 +50,11 @@ bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
  * Mouse deltas are accumulated by the live serial port. Unfocused samples
  * release buttons and discard incoming motion. */
 bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool focused);
+/* Absolute host pointer in the M11 320x200 presented coordinate system.
+ * Publish observed changes only; a stationary pointer does not reclaim
+ * ownership after keyboard/gamepad takeover. Unfocused samples release it. */
+void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *,int x,int y,
+    bool left,bool right,bool focused);
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused);
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */

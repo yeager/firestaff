@@ -14,20 +14,21 @@ static void word(Theron_V1_VdcDevice *vdc, uint16_t value)
 static void sprite(TheronV1SceneSpriteIrq *s, Theron_V1_VdcDevice *vdc,
                    unsigned x)
 {
-    /* $D65F..$D692 can change the source arrays before the VWR reads.
-     * In particular, x=0 observes the preceding $FF store to y_low[0]. */
+    /* $D65F..$D6C1: $2E7A is the SAT Y coordinate, while
+     * $2E3A and bit 0 of $2EBA form SAT X. The historical field names
+     * x_low/y_low follow the source aliases, not the hardware axes. */
     if ((s->flags[x] & 0xfeu) == 2u) {
-        s->y_low[x] = 0xffu;
+        s->x_low[x] = 0xffu;
         if (s->gate_2924 && !s->gate_2922) {
-            unsigned next = (unsigned)s->x_low[0] + 2u;
-            s->x_low[x] = (uint8_t)next;
+            unsigned next = (unsigned)s->y_low[0] + 2u;
+            s->y_low[x] = (uint8_t)next;
             s->flags[x] = (uint8_t)(((s->flags[0] + (next >> 8u)) & 1u) | 2u);
-            s->y_low[x] = (uint8_t)(s->y_low[0] + 2u);
+            s->x_low[x] = (uint8_t)(s->x_low[0] + 2u);
         }
     }
-    uint8_t y = x == 0u && s->gate_2922 ? 0xffu : s->y_low[x];
-    unsigned horizontal = (unsigned)s->x_low[x] + 0x20u;
+    uint8_t y = x == 0u && s->gate_2922 ? 0xffu : s->x_low[x];
     word(vdc, (uint16_t)(y + 0x40u));
+    unsigned horizontal = (unsigned)s->y_low[x] + 0x20u;
     word(vdc, (uint16_t)((horizontal & 0xffu) |
         (((s->flags[x] & 1u) + (horizontal >> 8u)) << 8u)));
     word(vdc, (uint16_t)(0x0378u + 2u*x));

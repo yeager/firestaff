@@ -96017,8 +96017,6 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                 framebufferWidth,framebufferHeight);
             (void)m11_theron_install_vce_palette(viewport);
         }
-        m11_theron_draw_mouse_controls(state,framebuffer,
-            framebufferWidth,framebufferHeight);
         m11_draw_ra_overlay(state,framebuffer,framebufferWidth,framebufferHeight);
         g_drawState=NULL;
         g_activeOriginalFont=NULL;

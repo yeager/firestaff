@@ -13215,6 +13215,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
     unsigned mouse=SDL_GetMouseState(NULL,NULL);
+    if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON)
+        return theron_v1_host_physical_pad_publish(port,held,true);
     if (view->theronNativeFrontend) {
         uint8_t panel=view->pointerPositionKnown ?
             M11_GameView_TheronNativePanelBitsAt(view->pointerX,view->pointerY) : 0;
@@ -13262,6 +13264,22 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,port);
         if (port) (void)theron_v1_native_frontend_pad(native,port->held,
             SDL_GetKeyboardFocus()!=NULL);
+        /* Map through the actual presenter, bypassing legacy control-panel
+         * hit testing. The native presenter scales the full VDC raster. */
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        float mx=0,my=0;
+#else
+        int mx=0,my=0;
+#endif
+        unsigned buttons=SDL_GetMouseState(&mx,&my);
+        int px=-1,py=-1;
+        if (M11_Render_MapWindowToFramebuffer((int)mx,(int)my,&px,&py)) {
+            (void)M11_MapPresentedGamePointToSourceForPresentation(
+                view->presentationMode,view->presentationWidth,view->presentationHeight,&px,&py);
+        }
+        theron_v1_native_frontend_pointer(native,px,py,
+            (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0,
+            SDL_GetMouseFocus()!=NULL && SDL_GetKeyboardFocus()!=NULL);
         return;
     }
     if (!m11_game_view_is_theron(view)) {

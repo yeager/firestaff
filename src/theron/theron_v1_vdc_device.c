@@ -60,6 +60,12 @@ bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
         theron_v1_vdc_satb_written(&device->sat_dma);
     bool committed = theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
                                         device->vram, port, value, &committed_address);
+    /* BYR writes reload BG_YMoo on both byte ports, even if the
+     * register value is unchanged (Mednafen HuC6270 VDC::Write). */
+    if (device->ports.selected==8u && ((port&3u)==2u || (port&3u)==3u)) {
+        device->ports.registers[8]&=0x1ffu;
+        device->background_y_counter=device->ports.registers[8];
+    }
     if (committed) {
         availability(device,committed_address,vwr && device->vwr_low_unavailable);
         if (address) *address = committed_address;
@@ -133,12 +139,22 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
     bat_height = (mwr & 0x40u) ? 64u : 32u;
     sy = ((unsigned)scroll_y + y) & (bat_height * 8u - 1u);
     for (unsigned x = 0; x < width; ++x) {
-        uint16_t pixel = 0;
+        /* With only sprites enabled the HuC6270 emits the sprite
+         * backdrop (VCE index $100), whose color can differ from BG $000.
+         * With both layers disabled the backdrop is BG $000. */
+        uint16_t pixel = (cr & 0xc0u)==0x40u ? 0x100u : 0u;
         if (cr & 0x80u) {
             unsigned sx = ((unsigned)scroll_x + x) & (bat_width * 8u - 1u);
             uint16_t bat = (uint16_t)((sy >> 3u) * bat_width + (sx >> 3u));
             (void)theron_v1_vdc_background_pixel(device->vram, bat, sx & 7u,
                                                sy & 7u, &pixel);
+            /* HuC6270 MWR CM=3 selects one pair of tile planes.
+             * The selected upper pair retains bits 2 and 3. */
+            if ((mwr & 3u)==3u) {
+                unsigned mask=(mwr & 0x80u) ? 0x0cu : 0x03u;
+                pixel=(uint16_t)((pixel & 0xf0u) | (pixel & mask));
+                if (!(pixel & 0x0fu)) pixel=0;
+            }
         }
         pixels[x] = pixel;
     }

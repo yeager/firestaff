@@ -16,8 +16,21 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
     if (!clock || !clock->device || clock->vblank_phase)
         return THERON_V1_SCAN_INVALID;
     int event=theron_v1_vdc_scan_line_begin(&clock->scan,clock->device);
-    if (event>=0 && (event & THERON_V1_SCAN_VBLANK))
-        clock->vblank_phase=1;
+    if (event>=0) {
+        /* HDS latches BG_YOffset after the previous line's RCR advance.
+         * At VDW entry RCRCount is zero and BYR is reloaded. Subsequent
+         * display lines increment BG_YMoo. This line clock approximates
+         * the hardware's horizontal latch at line start. */
+        unsigned dc=clock->scan.display_counter;
+        unsigned first=clock->scan.display_start_counter;
+        if (dc>=first && dc-first<clock->scan.display_height) {
+            Theron_V1_VdcDevice *d=clock->device;
+            if (dc==first) d->background_y_counter=d->ports.registers[8]&0x1ffu;
+            else ++d->background_y_counter;
+            clock->background_y_offset=(uint16_t)d->background_y_counter;
+        }
+        if (event & THERON_V1_SCAN_VBLANK) clock->vblank_phase=1;
+    }
     return event;
 }
 

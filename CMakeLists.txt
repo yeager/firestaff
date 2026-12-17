@@ -71855,6 +71855,23 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_stage2_bank COMMAND test_theron_v1_cold_stage2_bank)
     set_tests_properties(theron_v1_cold_stage2_bank PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_host_pointer_pad tests/test_theron_v1_host_pointer_pad.c)
+    target_link_libraries(test_theron_v1_host_pointer_pad PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_pointer_pad PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_pointer_pad PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_pointer_pad COMMAND test_theron_v1_host_pointer_pad)
+    set_tests_properties(theron_v1_host_pointer_pad PROPERTIES LABELS "theron")
+    add_test(NAME theron_v1_syscard_vector_install_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_vector_install_bios.py")
+    set_tests_properties(theron_v1_syscard_vector_install_bios PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_reset_display_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_reset_display_bios.py")
+    set_tests_properties(theron_v1_reset_display_bios PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_host_physical_pad tests/test_theron_v1_host_physical_pad.c)
     target_link_libraries(test_theron_v1_host_physical_pad PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_host_physical_pad PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

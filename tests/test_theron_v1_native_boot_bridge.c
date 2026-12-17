@@ -14,6 +14,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Exercise the source's absent-interface branch independently of the
+ * real CD boot path. Restore the live I/O owner after the probe. */
+static TheronColdBusReadOther saved_read;
+static TheronColdBusWriteOther saved_write;
+static void *saved_context;
+static bool absent_read(void *context,uint32_t address,uint8_t *value)
+{
+    (void)context;
+    if (address==0x1ff8c5u || address==0x1ff8c1u) { *value=0; return true; }
+    return saved_read && saved_read(saved_context,address,value);
+}
+static bool absent_write(void *context,uint32_t address,uint8_t value)
+{
+    (void)context;
+    return saved_write && saved_write(saved_context,address,value);
+}
+
 static unsigned psg_balance_writes;
 static uint8_t psg_balance;
 static bool read_io(void *c,uint32_t a,uint8_t *v)
@@ -75,7 +92,9 @@ int main(int argc,char **argv)
                 actual.tracks[i].start_lba==toc.tracks[i].start_lba);
         toc=actual;
     }
-    for (unsigned mouse_mode=0;mouse_mode<2;mouse_mode++) {
+    for (unsigned mode=0;mode<4;mode++) {
+    unsigned mouse_mode=mode&1u;
+    bool absent=mode>=2u;
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile); assert(profile);
     assert(theron_v1_scene_cold_bootstrap_read(t2,n2,argv[2],&profile->scene_cold_bootstrap));
     profile->assets_verified=1; memcpy(profile->graphics_md5,argv[2],33);
@@ -168,9 +187,24 @@ int main(int argc,char **argv)
     bool item_input_seen=false;
     bool checkpoint_seen=false, ram_call_seen=false, helper_seen=false;
     bool directory_seen=false, directory_helper_seen=false, response_seen=false, status_seen=false, return_seen=false;
+    bool probe_present=false, probe_absent=false, probe_io_swapped=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY &&
+        (absent || stage->runtime.host.cpu.pc!=0x8024) &&
         stage->runtime.host.cpu.pc!=(jp ? 0x56ce : 0x5654)) {
+        uint16_t pc=stage->runtime.host.cpu.pc;
+        if (absent && pc==0x8021 && !probe_io_swapped) {
+            saved_read=bus->storage.read_other; saved_write=bus->storage.write_other;
+            saved_context=bus->storage.other_context;
+            bus->storage.read_other=absent_read; bus->storage.write_other=absent_write;
+            bus->storage.other_context=NULL; probe_io_swapped=true;
+        }
+        if (pc==0xfea0) probe_present=true;
+        if (pc==0xfebf) probe_absent=true;
+        if (pc==0x8302 && probe_io_swapped) {
+            bus->storage.read_other=saved_read; bus->storage.write_other=saved_write;
+            bus->storage.other_context=saved_context; probe_io_swapped=false;
+        }
         r=theron_v1_native_boot_bridge_step(bridge,32);
         if (jp && !row_branch_checked && stage->runtime.host.cpu.pc==0x5351) {
             /* Exercise the taken branch with a copy of the live CPU and
@@ -295,6 +329,62 @@ int main(int argc,char **argv)
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
+    if (!absent) {
+        assert((r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME) && stage->runtime.host.cpu.pc==0x8024);
+        assert(probe_present && !probe_absent && !probe_io_swapped);
+        assert(stage->runtime.host.cpu.a==0x68 && stage->runtime.host.cpu.x==3 &&
+            !(stage->runtime.host.cpu.p&1u));
+        assert(ram[0x1008]==0x68);
+        assert(checkpoint_seen && ram_call_seen && frames>0);
+        /* Execute the real $82C1 work-area initialization and return to
+         * $8027. The overlapping TII propagates $FF through $30A2. */
+        uint8_t caller_sp=stage->runtime.host.cpu.sp;
+        unsigned work_steps=0;
+        while (stage->runtime.host.cpu.pc!=0x8027 && work_steps++<1000) {
+            r=theron_v1_native_boot_bridge_step(bridge,32);
+            if (r==THERON_BOOT_BRIDGE_FRAME)
+                assert(theron_v1_native_boot_bridge_next_frame(bridge));
+            else assert(r==THERON_BOOT_BRIDGE_STEP);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending)
+                assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(stage->runtime.host.cpu.pc==0x8027 &&
+            stage->runtime.host.cpu.sp==caller_sp && stage->runtime.host.cpu.x==0x14 &&
+            stage->runtime.host.cpu.a==0x68);
+        assert(ram[0x107a]==0 && ram[0x1009]==0x68 && ram[0x100a]==0x68);
+        for (unsigned i=0x107b;i<=0x107f;i++) assert(ram[i]==0x7f);
+        for (unsigned i=0x108f;i<=0x10a2;i++) assert(ram[i]==0xff);
+        for (unsigned i=0;i<0x14;i++) assert(ram[0x10a3+i]==i);
+        /* The loaded continuation restores its banks and calls $40B7. */
+        work_steps=0;
+        while (stage->runtime.host.cpu.pc!=0x40b7 && work_steps++<1000) {
+            if (stage->runtime.host.cpu.pc==0x4014) {
+                uint8_t top=0;
+                assert(theron_v1_scene_cold_bus_read(bus,
+                    (uint16_t)(0x2100u|(uint8_t)(stage->runtime.host.cpu.sp+1u)),&top));
+                assert(top==0x84);
+            }
+            r=theron_v1_native_boot_bridge_step(bridge,32);
+            if (r==THERON_BOOT_BRIDGE_FRAME)
+                assert(theron_v1_native_boot_bridge_next_frame(bridge));
+            else {
+                if (r!=THERON_BOOT_BRIDGE_STEP)
+                    fprintf(stderr,"handoff result=%d pc=%04x p=%02x sp=%02x step=%u\n",
+                        r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,
+                        stage->runtime.host.cpu.sp,work_steps);
+                assert(r==THERON_BOOT_BRIDGE_STEP);
+            }
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending)
+                assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(stage->runtime.host.cpu.pc==0x40b7 &&
+            stage->runtime.host.cpu.sp==(uint8_t)(caller_sp+1u) &&
+            bus->mpr[5]==0x85 && bus->mpr[6]==0x86);
+        goto cleanup_case;
+    }
+    assert(probe_absent && !probe_present && !probe_io_swapped);
     assert(directory_seen && directory_helper_seen && response_seen && status_seen && return_seen);
     assert(!mouse_mode || mouse_checked);
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
@@ -705,6 +795,7 @@ int main(int argc,char **argv)
     assert(loops>100 && loops<30000000 && final_lo==target_lo && final_hi==target_hi);
     assert(stage->runtime.host.cpu.sp==0xe8);
     assert(ram[0x1e9]==(uint8_t)(jp ? 0x5605 : 0x558b));
+cleanup_case:
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

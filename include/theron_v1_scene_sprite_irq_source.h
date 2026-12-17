@@ -3,7 +3,8 @@
 
 #include "theron_v1_vdc_device.h"
 
-/* Live arrays at JP $2E3A/$2E7A/$2EBA (US +1), and the shared
+/* x_low is source $2E7A (SAT Y), y_low is $2E3A (SAT X low),
+ * flags is $2EBA (SAT X high bit). US addresses are +1. The shared
  * $2922/$2924/$2926/$2927 bytes. These are mutable source RAM shadows. */
 typedef struct {
     uint8_t x_low[64], y_low[64], flags[64];

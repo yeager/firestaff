@@ -67,7 +67,8 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
             *value=(uint8_t)(0x30u|theron_v1_pce_mouse_port_read(&p->mouse));
             return true;
         }
-        uint8_t nibble=(p->select&1u) ? p->held>>4 : p->held&15u;
+        uint8_t held=p->sample_held ? p->sample_held(p->sample_context,p->held) : p->held;
+        uint8_t nibble=(p->select&1u) ? held>>4 : held&15u;
         *value=(uint8_t)(0x30u|((~nibble)&15u));
         return true;
     }

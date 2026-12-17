@@ -53,6 +53,14 @@ int main(int argc,char **argv) {
     fclose(f);
     TheronV1CdDrive d;
     assert(theron_v1_cd_drive_bind(&d,m,&toc));
+    uint8_t signature;
+    static const unsigned offsets[]={0xc1,0xc2,0xc3,0xc5,0xc6,0xc7};
+    static const uint8_t values[]={0xaa,0x55,0,0xaa,0x55,3};
+    for (unsigned i=0;i<sizeof values;i++) {
+        assert(theron_v1_cd_drive_read(&d,0x1ff800u+offsets[i],&signature));
+        assert(signature==values[i]);
+    }
+
     TheronV1CdToc bad=toc; bad.tracks[1].control=0;
     assert(!theron_v1_cd_drive_bind(&d,m,&bad));
     uint8_t out[2048];

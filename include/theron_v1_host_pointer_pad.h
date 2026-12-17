@@ -1,0 +1,40 @@
+#ifndef THERON_V1_HOST_POINTER_PAD_H
+#define THERON_V1_HOST_POINTER_PAD_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* Host-only adapter for the source's standard-pad cursor. No game RAM is
+ * written. Coordinates are in the raster actually passed to the presenter. */
+typedef struct {
+    int x,y,width,height;
+    bool left,right,owned;
+} TheronV1HostPointerPad;
+
+typedef struct {
+    unsigned x,y;
+    bool valid;
+} TheronV1HostPointerCursor;
+
+/* Decode live HuC BaseRAM only after the caller has verified the game sprite
+ * owner is active. JP $2E3A/$2E7A/$2EBA hold screen X/Y/X-high.
+ * The sprite callback adds the hardware's $20/$40 SAT offsets.
+ * US sprite arrays are one byte higher. $290D/$2922 gate the bounded mode.
+ * RAM is the 8192-byte physical BaseRAM, not a logical CPU address space. */
+TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
+    const uint8_t *ram,size_t size,bool jp,bool sprite_owner_active);
+
+/* Call on a real pointer motion or button transition, not every host poll.
+ * Coordinates are in the same raster as the presented image. */
+void theron_v1_host_pointer_pad_event(TheronV1HostPointerPad *,int x,int y,
+    int width,int height,bool left,bool right);
+void theron_v1_host_pointer_pad_release(TheronV1HostPointerPad *);
+
+/* Sample once per live source pad poll. Keyboard/gamepad held bits take
+ * priority and revoke pointer ownership. Unsupported modes or geometry
+ * release pointer ownership. I/II are held only after reaching the target.
+ * Source movement speed and repeat remain owned by the game. */
+uint8_t theron_v1_host_pointer_pad_sample(TheronV1HostPointerPad *,
+    TheronV1HostPointerCursor,int raster_width,int raster_height,uint8_t held);
+#endif

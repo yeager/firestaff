@@ -128,6 +128,9 @@ static bool cd_read(void *context,uint32_t physical,uint8_t *value)
         *value=(uint8_t)((other&~0x62u)|(cd&0x62u));
         return true;
     }
+    if (physical==0x1ff8c1u || physical==0x1ff8c2u || physical==0x1ff8c3u ||
+        physical==0x1ff8c5u || physical==0x1ff8c6u || physical==0x1ff8c7u)
+        return theron_v1_cd_drive_read(r->cd,physical,value);
     if (physical==0x1ff800u || physical==0x1ff801u ||
         physical==0x1ff802u || physical==0x1ff804u || physical==0x1ff808u)
         return theron_v1_cd_drive_read(r->cd,physical,value);

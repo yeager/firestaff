@@ -314,6 +314,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     TheronV1SceneColdHost *h=t->host;
     if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
     if (b->phase==BOOT_GAME) {
+        /* CD loading can replace the code at $4014 while the game owner
+         * retains the caller. Transfer only after its clock debt drains. */
+        if (h->cpu.pc==0x4014u && !t->pending_master && !b->game.service_pending) {
+            uint8_t op;
+            if (theron_v1_scene_cold_bus_read(&h->bus,0x4014,&op) && op==0x68u) {
+                b->previous=b->game.previous_p; b->phase=BOOT_LOADED;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         uint16_t vec=0;
         TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(&b->game,b->speed,budget,&vec);
         if (r==THERON_NATIVE_GAME_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
@@ -406,6 +415,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The loaded bank restore calls the game continuation at $40B7. */
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x40b7u) {
+            if (b->game.service_pending)
+                return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+            b->game.previous_p=b->previous; b->phase=BOOT_GAME;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
@@ -463,6 +479,17 @@ bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *b)
 }
 TheronV1NativeColdStage2 *theron_v1_native_boot_bridge_stage(TheronV1NativeBootBridge *b)
 { return b ? &b->stage : NULL; }
+TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1NativeBootBridge *b)
+{
+    if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME ||
+        !b->game.sprite_source.ready ||
+        b->game.sprite.host!=&b->stage.runtime.host ||
+        b->stage.runtime.pad.mouse_clock)
+        return (TheronV1HostPointerCursor){0};
+    const TheronV1SceneColdBusStorage *storage=&b->stage.runtime.host.bus.storage;
+    return theron_v1_host_pointer_cursor(storage->main_ram,storage->main_size,
+        b->game.sprite_source.jp,true);
+}
 TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBridge *b)
 { return b ? &b->stage.runtime.pad : NULL; }
 uint16_t theron_v1_native_boot_bridge_vector(const TheronV1NativeBootBridge *b)

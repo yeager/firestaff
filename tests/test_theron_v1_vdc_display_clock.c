@@ -1,4 +1,6 @@
 #include "theron_v1_vdc_display_clock.h"
+#include "theron_v1_vdc_vce_frame.h"
+#include "theron_v1_palette.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,6 +53,75 @@ int main(void)
     while (clock.scan.active) {
         assert(begin_line(&clock)>=0);
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    /* BYR reloads at VDW entry, then advances once per display line.
+     * Byte writes reload the counter even when BYR is unchanged. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[8]=0x1fd;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=9;++line) {
+        assert(begin_line(&clock)==0);
+        if (line==5) assert(clock.background_y_offset==0x1fd);
+        if (line==6) {
+            assert(clock.background_y_offset==0x1fe);
+            assert(!theron_v1_vdc_device_write(vdc,0,8,NULL));
+            assert(!theron_v1_vdc_device_write(vdc,2,0xfd,NULL));
+            assert(vdc->background_y_counter==0x1fd);
+        }
+        if (line==7) {
+            assert(clock.background_y_offset==0x1fe);
+            assert(!theron_v1_vdc_device_write(vdc,3,0xfe,NULL));
+            assert(vdc->ports.registers[8]==0xfd);
+            assert(vdc->background_y_counter==0xfd);
+        }
+        if (line==8) assert(clock.background_y_offset==0xfe);
+        if (line==9) assert(clock.background_y_offset==0xff);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    while (clock.scan.active) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=5;++line) {
+        assert(begin_line(&clock)==0);
+        if (line==5) assert(clock.background_y_offset==0xfd);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    /* The latched offset selects different pattern rows in real scanout. */
+    {
+        TheronV1VcePalettePorts vce;
+        TheronV1VceScanFrame frame={0};
+        uint32_t pixels[16]={0};
+        clock=(TheronV1VdcDisplayClock){0};
+        theron_v1_vdc_device_init(vdc);
+        theron_v1_vce_palette_init(&vce);
+        vdc->ports.registers[12]=0x0302;
+        vdc->ports.registers[13]=1;
+        vdc->ports.registers[14]=8;
+        vdc->ports.registers[5]=0x80;
+        vdc->vram[0]=1;             /* BAT tile 1 */
+        vdc->vram[32]=0x80;         /* row 0, column 0 */
+        vdc->vram[34]=0x40;         /* row 1, column 1 */
+        vce.colors[1]=7;
+        assert(theron_v1_vce_scan_begin(&frame,pixels,8,16,8,2));
+        assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+        for (unsigned line=0;line<=6;++line) {
+            assert(begin_line(&clock)==0);
+            if (line>=5)
+                assert(theron_v1_vce_scan_line(&frame,vdc,&vce,0,
+                                              clock.background_y_offset));
+            assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+        }
+        assert(pixels[0]==tqr_bgr333_to_rgba(7));
+        assert(pixels[1]==tqr_bgr333_to_rgba(0));
+        assert(pixels[8]==tqr_bgr333_to_rgba(0));
+        assert(pixels[9]==tqr_bgr333_to_rgba(7));
+        assert(theron_v1_vce_scan_finish(&frame));
     }
     clock=(TheronV1VdcDisplayClock){0};
     theron_v1_vdc_device_init(vdc);

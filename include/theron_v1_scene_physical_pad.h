@@ -15,6 +15,10 @@ typedef struct {
     TheronV1PceMousePort mouse;
     TheronV1PadClock mouse_clock;
     void *mouse_clock_context;
+    /* Optional host adapter, sampled on actual standard-pad reads.
+     * The physical held value remains the keyboard/gamepad input. */
+    uint8_t (*sample_held)(void *,uint8_t);
+    void *sample_context;
 } TheronV1ScenePhysicalPad;
 void theron_v1_scene_physical_pad_bind(TheronV1ScenePhysicalPad *,uint8_t held,
     TheronColdBusReadOther,TheronColdBusWriteOther,void *context);

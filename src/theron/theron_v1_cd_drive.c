@@ -235,6 +235,13 @@ bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
     TheronV1CdDrive *d=ctx;
     if (!d || !d->bound || d->unsupported || !v) return false;
     switch(addr) {
+    /* CD interface identification registers, as decoded by the PC Engine
+     * CD hardware. Pinned reference Mednafen pce_fast/pcecd.cpp PCECD_Read.
+     * These are interface values independent of the current SCSI phase. */
+    case 0x1ff8c1u: case 0x1ff8c5u: *v=0xaa; return true;
+    case 0x1ff8c2u: case 0x1ff8c6u: *v=0x55; return true;
+    case 0x1ff8c3u: *v=0; return true;
+    case 0x1ff8c7u: *v=3; return true;
     case 0x1ff800u: *v=signals(d); return true;
     case 0x1ff801u: *v=d->db; return true;
     case 0x1ff802u: *v=d->port2; return true;

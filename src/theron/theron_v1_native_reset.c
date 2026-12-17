@@ -34,6 +34,73 @@ static bool call(TheronV1NativeReset *r,TheronV1ColdCpu *c,uint16_t ret,uint16_t
     if (!push(r,c,(uint8_t)(ret>>8)) || !push(r,c,(uint8_t)ret)) return false;
     c->pc=target; return true;
 }
+/* System Card display setup uses data streams at $CA0C/$CA56/$CA84.
+ * These are projected as display data only. No firmware image is mapped.
+ * Stop on any other table address until its source has been verified. */
+static bool reset_display_data(uint16_t address,uint8_t *v)
+{
+    static const uint8_t alphabet_a[]={1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
+        0x60,0x61,0x62,0x63,0x64,0x65,0x66,0x67,0x68,0x69,0x6a,0x6b,0x6c,0x6d};
+    static const uint8_t alphabet_b[]={0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,
+        0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f,0x70,0x71,0x72,0x73,0x74,0x75,
+        0x76,0x77,0x78,0x79,0x7a,0x7b,0x7c,0x7d};
+    static const uint8_t accent[]={0x9a}, upper[]={0x0e,0x0f}, lower[]={0x1e,0x1f};
+    static const uint8_t version[]="VER. 3.00";
+    static const uint8_t punctuation_a[]={0x40,0x20,0x22,0x23,0x24,0x25,0x26,
+        0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x3d,0x2f,0,0x20,0x3a,0x3b};
+    static const uint8_t punctuation_b[]={0x40,0x20,0x5b,0x5c,0x5d,0x5e,0x5f,
+        0x3c,0x3e,0x3f,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x3a,0x3b};
+    static const uint8_t font_a[]={0x80,0x81,0x82,0x83,0x84,0x85,0x86,
+        0x87,0x88,0x89,0x88,0x8a,0x8c,0x8b,0x8c};
+    static const uint8_t font_b[]={0x8e,0x8f,0x90,0x91,0x92,0x93,0x94,
+        0x95,0x96,0x97,0x98,0x99,0x6e,0x6f,0x7e,0x7f};
+    static const uint8_t symbols[]={0x9b,0x9c,0x9d,0x9e,0x9f,0xa0,0xa1,0xa2,0x9f,0xa3};
+    static const uint8_t symbols_b[]={0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xab,0xa8,0xac};
+    static const uint8_t mark[]={0x8d,0x10};
+    static const uint8_t title[]="PUSH RUN BUTTON!";
+    static const uint8_t spaces[]="                   ";
+    static const uint8_t wait[]="JUST A MOMENT...";
+    static const uint8_t disc[]="PLEASE SET DISC!";
+    static const uint8_t cover[]="PLEASE CLOSE COVER!";
+    static const uint8_t error[]="LOAD ERROR!";
+    typedef struct {uint16_t at; uint8_t high,low,row; const uint8_t *glyph; size_t count;} Row;
+    static const Row rows[]={
+        {0xc97b,0,1,11,alphabet_a,sizeof alphabet_a}, {0xc99c,0,15,10,accent,sizeof accent},
+        {0xc9a1,0,1,12,alphabet_b,sizeof alphabet_b}, {0xc9c2,16,30,11,upper,sizeof upper},
+        {0xc9c8,16,30,12,lower,sizeof lower}, {0xc9ce,0,21,14,version,sizeof version-1},
+        {0xc9db,0,6,23,punctuation_a,sizeof punctuation_a},
+        {0xc9f3,0,6,25,punctuation_b,sizeof punctuation_b},
+        {0xca0c,0,8,3,font_a,sizeof font_a}, {0xca1f,0,8,4,font_b,sizeof font_b},
+        {0xca33,0,17,5,mark,sizeof mark}, {0xca39,0,11,7,symbols,sizeof symbols},
+        {0xca47,0,11,8,symbols_b,sizeof symbols_b},
+        {0xca56,0,8,5,font_a,sizeof font_a}, {0xca69,0,8,6,font_b,sizeof font_b},
+        {0xca7d,0,17,7,mark,sizeof mark}, {0xca84,16,8,18,title,sizeof title-1},
+        {0xca99,0,7,20,spaces,sizeof spaces-1}, {0xcab1,16,8,18,wait,sizeof wait-1},
+        {0xcac6,32,8,20,disc,sizeof disc-1}, {0xcadb,32,7,20,cover,sizeof cover-1},
+        {0xcaf3,32,10,20,error,sizeof error-1}
+    };
+    if (!v) return false;
+    for (unsigned j=0;j<sizeof rows/sizeof rows[0];j++) {
+        const Row *r=&rows[j];
+        unsigned i=(unsigned)(address-r->at);
+        if (i>=r->count+4) continue;
+        *v=i==0 ? r->high : i==1 ? r->low : i==2 ? r->row :
+            i==r->count+3 ? 0xff : r->glyph[i-3];
+        return true;
+    }
+    if (address==0xca0b || address==0xca55 || address==0xca83 || address==0xca98 || address==0xcab0 || address==0xcac5 ||
+        address==0xcada || address==0xcaf2 || address==0xcb02) {
+        *v=0xff; return true;
+    }
+    return false;
+}
+static bool reset_display_read(TheronV1NativeReset *r,TheronV1ColdCpu *c,uint8_t *v)
+{
+    uint8_t lo,hi;
+    if (!theron_v1_scene_cold_bus_read(r->bus,0x20f8,&lo) ||
+        !theron_v1_scene_cold_bus_read(r->bus,0x20f9,&hi)) return false;
+    return reset_display_data((uint16_t)(((uint16_t)hi<<8|lo)+c->y),v);
+}
 static bool pop(TheronV1NativeReset *,TheronV1ColdCpu *,uint8_t *);
 static bool transfer(TheronV1NativeReset *r,TheronV1ColdCpu *c,
     uint16_t src,uint16_t dst,unsigned length,bool alternate)
@@ -86,7 +153,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     if (r->irq_window) return THERON_NATIVE_RESET_IRQ_WINDOW;
     if (r->poll_dispatched) return THERON_NATIVE_RESET_BOUNDARY;
     TheronV1ColdCpu c=*r->cpu;
-    uint8_t lo,hi;
+    uint8_t lo,hi,v;
     if ((c.pc>=0xcc17u && c.pc<=0xcc9du) ||
         (c.pc>=0xe600u && c.pc<=0xe620u)) {
         TheronV1LoadedEntryResult result=theron_v1_native_syscard_msf_step(r->bus,r->cpu,cycles);
@@ -791,7 +858,16 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xfe99: case 0xfeac:
         if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xfe99 ? 0x18c6 : 0x18c2,&c.a)) goto fault;
         nz(&c,c.a); c.pc+=3; *cycles=5; break;
-    case 0xfea0: case 0xfeb3: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xfea0:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x18c7,&c.x)) goto fault;
+        nz(&c,c.x); c.pc=0xfea3; *cycles=5; break;
+    case 0xfea3: c.pc=0xfeba; *cycles=4; break;
+    case 0xfeba: c.a=0x68; nz(&c,c.a); c.pc=0xfebd; *cycles=5; break;
+    case 0xfebd: c.p&=(uint8_t)~1u; ++c.pc; *cycles=2; break;
+    case 0xfebe:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xfeb3: return THERON_NATIVE_RESET_BOUNDARY;
     case 0xfebf: c.x=0; c.pc++; *cycles=2; break; /* CLX preserves P */
     case 0xfec0: c.p|=1u; c.pc++; *cycles=2; break;
     case 0xfec1:
@@ -799,9 +875,25 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
     case 0xc86e:
         c.pc=(c.p&1u) ? 0xc88c : 0xc870; *cycles=(c.p&1u) ? 4 : 2; break;
-    /* The expansion-present path can write its device and select a
-     * different table. Keep that live boundary explicit. */
-    case 0xc870: return THERON_NATIVE_RESET_BOUNDARY;
+    /* Present CD signature selects the display table path. */
+    case 0xc870: c.a=c.x; nz(&c,c.a); ++c.pc; *cycles=2; break;
+    case 0xc871: c.p=(uint8_t)((c.p&~2u)|((c.a&0x80u) ? 0u : 2u));
+        c.pc+=2; *cycles=2; break;
+    case 0xc873: c.pc=(c.p&2u) ? 0xc87f : 0xc875; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xc875: c.a=0xaa; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc877: case 0xc87c:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x18c0,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xc87a: c.a=0x55; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc87f: case 0xc883:
+        c.a=c.pc==0xc87f ? 0x0c : 0xca; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc881: case 0xc885:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xc881 ? 0x20f8 : 0x20f9,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc887:
+        if (!call(r,&c,0xc889,0xc950)) goto fault;
+        *cycles=7; break;
+    case 0xc88a: c.pc=0xc897; *cycles=4; break;
     case 0xc88c: case 0xc890: case 0xc8a0: case 0xc8a4:
         c.a=c.pc==0xc88c ? 0x56 : c.pc==0xc8a0 ? 0x84 : 0xca;
         nz(&c,c.a); c.pc+=2; *cycles=2; break;
@@ -1348,7 +1440,74 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         *cycles=7; break;
     case 0xe1a4: case 0xe11d: case 0xe12c: case 0xe12e: case 0xe130:
         return THERON_NATIVE_RESET_BOUNDARY;
-    case 0xc922: case 0xc950: case 0xc96a: case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xf022:
+    case 0xc950: c.y=0; ++c.pc; *cycles=2; break;
+    case 0xc951: case 0xc95e: case 0xc962: case 0xc96a:
+        if (!reset_display_read(r,&c,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=2; *cycles=7; break;
+    case 0xc953: case 0xc96d: compare(&c,c.a,0xff); c.pc+=2; *cycles=2; break;
+    case 0xc955: c.pc=(c.p&2u) ? 0xc957 : 0xc958; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xc957: case 0xc94f:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xc958: c.p&=(uint8_t)~1u; ++c.pc; *cycles=2; break;
+    case 0xc959: add(&c,3); c.pc+=2; *cycles=2; break;
+    case 0xc95b:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ff,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc95d: case 0xc961: case 0xc969: case 0xc96c:
+        ++c.y; nz(&c,c.y); ++c.pc; *cycles=2; break;
+    case 0xc960: c.x=c.a; nz(&c,c.x); ++c.pc; *cycles=2; break;
+    case 0xc964: if (!push(r,&c,c.y)) goto fault; ++c.pc; *cycles=3; break;
+    case 0xc965: c.y=c.a; nz(&c,c.y); ++c.pc; *cycles=2; break;
+    case 0xc966: if (!call(r,&c,0xc967,0xc922)) goto fault; *cycles=8; break;
+    case 0xc968: if (!pop(r,&c,&c.y)) goto fault; nz(&c,c.y); ++c.pc; *cycles=4; break;
+    case 0xc96f: c.pc=(c.p&2u) ? 0xc951 : 0xc971; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xc971: case 0xc976:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xc971 ? 0x0002 : 0x0003,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xc974:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20ff,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=2; *cycles=4; break;
+    case 0xc979: c.pc=0xc96a; *cycles=4; break;
+    case 0xc922:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ec,0)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc924:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ed,c.y)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc926: case 0xc92a: case 0xc92e: {
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20ed,&v)) goto fault;
+        c.p=(uint8_t)((c.p&~1u)|(v&1u)); v>>=1; nz(&c,v);
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ed,v)) goto fault;
+        c.pc+=2; *cycles=6; break;
+    }
+    case 0xc928: case 0xc92c: case 0xc930: {
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20ec,&v)) goto fault;
+        uint8_t carry=c.p&1u; c.p=(uint8_t)((c.p&~1u)|(v&1u));
+        v=(uint8_t)((v>>1)|(carry<<7)); nz(&c,v);
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ec,v)) goto fault;
+        c.pc+=2; *cycles=6; break;
+    }
+    case 0xc932: c.a=c.x; nz(&c,c.a); ++c.pc; *cycles=2; break;
+    case 0xc933: c.a&=0x3f; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc935:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20ec,&v)) goto fault;
+        c.p=(uint8_t)((c.p&~2u)|((c.a&v) ? 0u : 2u)); v|=c.a;
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ec,v)) goto fault;
+        c.pc+=2; *cycles=6; break;
+    case 0xc937: case 0xc948:
+        c.a=c.pc==0xc937 ? 0 : 2; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc939: case 0xc94a:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20f7,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc93b: case 0xc94c: case 0xc940: case 0xc945:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            (c.pc==0xc93b || c.pc==0xc94c) ? 0x0000 : c.pc==0xc940 ? 0x0002 : 0x0003,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xc93e: case 0xc943:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xc93e ? 0x20ec : 0x20ed,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=2; *cycles=4; break;
+     case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xf022:
         return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }

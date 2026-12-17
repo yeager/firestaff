@@ -58,6 +58,29 @@ int main(void)
     assert(!theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 3, frame, 15, 60));
     assert(!theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 0, frame, 20, 60));
 
+    /* MWR CM=3 selects the lower or upper pair of background planes.
+     * The palette remains intact and transparent pixels stay clear. */
+    {
+        Theron_V1_VdcDevice *m=&device;
+        theron_v1_vdc_device_init(m);
+        m->ports.registers[5]=0x80;
+        m->ports.registers[9]=3;
+        m->vram[0]=1; m->vram[1]=0x20;
+        m->vram[32]=0x80; m->vram[33]=0x80;
+        m->vram[48]=0x80; m->vram[49]=0x80;
+        assert(theron_v1_vdc_device_render_line(m,0,0,0,8,pixels));
+        assert(pixels[0]==0x23 && pixels[1]==0);
+        m->ports.registers[9]=0x83;
+        assert(theron_v1_vdc_device_render_line(m,0,0,0,8,pixels));
+        assert(pixels[0]==0x2c && pixels[1]==0);
+        m->vram[48]=m->vram[49]=0;
+        assert(theron_v1_vdc_device_render_line(m,0,0,0,8,pixels));
+        assert(pixels[0]==0);
+        m->ports.registers[9]=0;
+        assert(theron_v1_vdc_device_render_line(m,0,0,0,8,pixels));
+        assert(pixels[0]==0x23);
+    }
+    theron_v1_vdc_device_init(&device);
     /* A SATB write schedules transfer and the copied sprite wins the mix. */
     device.vram[0xfe00] = 64;
     device.vram[0xfe02] = 32;
@@ -104,6 +127,15 @@ int main(void)
         assert(!theron_v1_vdc_device_read_vrr(&device, 2, &value));
     }
     assert(!theron_v1_vdc_device_render_line(&device, 0, 0, 0, 1025, pixels));
+    /* HuC6270 selects the sprite backdrop when BG is off and sprites
+     * are enabled. Empty SAT entries must leave that VCE index intact. */
+    theron_v1_vdc_device_init(&device);
+    device.ports.registers[5]=0x40;
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,16,pixels));
+    for (unsigned x=0;x<16;++x) assert(pixels[x]==0x100);
+    device.ports.registers[5]=0;
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,16,pixels));
+    for (unsigned x=0;x<16;++x) assert(pixels[x]==0);
     /* Scan publication samples both VRAM and VCE at each line. */
     {
         TheronV1VceScanFrame scan={0};

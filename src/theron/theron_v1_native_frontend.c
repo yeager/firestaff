@@ -35,7 +35,10 @@ struct TheronV1NativeFrontend {
     const char *cue,*ccd,*img;
     uint16_t vector;
     uint8_t control;
-    bool mouse,frame,scan,boundary,failed;
+    TheronV1HostPointerPad pointer;
+    bool mouse,frame,scan,boundary,failed,pointer_seen;
+    int pointer_x,pointer_y;
+    bool pointer_left,pointer_right;
 };
 
 static bool frontend_read(void *context,uint32_t address,uint8_t *value)
@@ -144,6 +147,35 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
     return p && theron_v1_host_physical_pad_publish(p,held,focused);
 }
 
+static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
+{
+    TheronV1NativeFrontend *s=ctx;
+    if (!s || !s->bridge || !s->viewport || !s->viewport->native_vdc_frame_ready) {
+        if (s) theron_v1_host_pointer_pad_release(&s->pointer);
+        return held;
+    }
+    TheronV1HostPointerCursor cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
+    return theron_v1_host_pointer_pad_sample(&s->pointer,cursor,
+        s->viewport->fb.w,s->viewport->fb.h,held);
+}
+
+void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
+    bool left,bool right,bool focused)
+{
+    if (!s) return;
+    if (!focused || !s->bridge || s->mouse) {
+        theron_v1_host_pointer_pad_release(&s->pointer);
+        s->pointer_seen=false;
+        return;
+    }
+    bool changed=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y ||
+        s->pointer_left!=left || s->pointer_right!=right);
+    if (!s->pointer_seen && (left || right)) changed=true;
+    s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
+    s->pointer_left=left; s->pointer_right=right;
+    if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,left,right);
+}
+
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused)
 {
@@ -209,6 +241,12 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
         if (!s->bridge || !theron_v1_native_boot_bridge_enable_game_sources(
                 s->bridge,s->source,s->source_size,s->profile.graphics_md5))
             return failed(s);
+        if (!s->mouse) {
+            TheronV1ScenePhysicalPad *p=theron_v1_native_boot_bridge_pad(s->bridge);
+            if (!p) return failed(s);
+            p->sample_held=sample_pointer_pad;
+            p->sample_context=s;
+        }
         if ((s->cue && !theron_v1_native_boot_bridge_bind_cdda_cue(s->bridge,s->cue)) ||
             (s->ccd && !theron_v1_native_boot_bridge_bind_cdda_clonecd(s->bridge,s->ccd,s->img)))
             return failed(s);
@@ -237,7 +275,7 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
     if (s->bridge) {
         TheronV1HostScanout scan={
             .viewport=s->viewport,.vce=&s->vce,.vce_control=&s->control,
-            .background_y=&s->vdc.ports.registers[8],.staging_rgba=s->pixels,
+            .background_y=&s->display.background_y_offset,.staging_rgba=s->pixels,
             .stride=1024,.capacity=1024u*512u,
             .width=((s->vdc.ports.registers[0x0b]&0x7fu)+1u)*8u,
             .height=(s->vdc.ports.registers[0x0d]&0x1ffu)+1u

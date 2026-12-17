@@ -6,6 +6,8 @@ static bool read_other(void *ctx,uint32_t a,uint8_t *v)
 { if (a!=0x1fe000u) return false; *v=*(uint8_t *)ctx; return true; }
 static bool write_other(void *ctx,uint32_t a,uint8_t v)
 { if (a!=0x1fe000u) return false; *(uint8_t *)ctx=v; return true; }
+static uint8_t sample_held(void *context,uint8_t held)
+{ return (uint8_t)(held|*(const uint8_t *)context); }
 static uint64_t mouse_time(void *context)
 { return *(uint64_t *)context; }
 int main(void)
@@ -22,6 +24,16 @@ int main(void)
             assert(v==(uint8_t)(0x30u|((~nibble)&15u)));
         }
     }
+    /* The host adapter is sampled on the guest read, with no mutation of
+     * the underlying keyboard state and no effect on the mouse protocol. */
+    uint8_t extra=0x81;
+    p.held=0x02; p.sample_held=sample_held; p.sample_context=&extra;
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+    assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+    assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x37);
+    assert(p.held==0x02);
+    p.sample_held=NULL; p.sample_context=NULL;
     assert(theron_v1_scene_physical_pad_write(&p,0x1fe000u,0x53));
     assert(theron_v1_scene_physical_pad_read(&p,0x1fe000u,&v) && v==0x53);
     assert(!theron_v1_scene_physical_pad_read(&p,0x200000u,&v));

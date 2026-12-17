@@ -1,18 +1,16 @@
 # Theron's Quest — Keyboard and Mouse Controls
 
 The current native M11 launch uses a standard PC Engine pad. Keyboard and
-gamepad directions are combined with mouse buttons. Hold the left mouse button
-over the on-screen control panel to publish its pad chord. The optional
-physical mouse adapter is available separately. Complete world-space input
-and gameplay parity remain unverified. Older receipts below describe earlier
-runtime routes.
+gamepad input take priority. In the verified mode-zero cursor region, moving
+the pointer steers the source cursor through the pad. Left and right buttons
+publish I and II after the cursor reaches the target. Other modes release
+pointer control. End-to-end gameplay parity remains unverified. Older receipts
+below describe earlier runtime routes.
 
 The native physical-port adapter supports the standard pad and an opt-in PCE
-mouse. The SDL sampler forwards relative motion and left/right buttons when
-the mouse is selected. Standard pad mode retains keyboard and control-panel
-mouse bindings. The port state survives the stage-two handoff. This adapter
-has not yet been connected to a complete native game launch or verified for
-world-click parity.
+mouse. The SDL sampler forwards absolute pointer position and buttons through
+the bounded standard-pad adapter. The physical mouse interface remains
+available separately. The port state survives the stage-two handoff.
 
 **Status reviewed 2026-12-04.** These controls describe Firestaff's native
 desktop mapping. SDL regression coverage verifies command dispatch, US
