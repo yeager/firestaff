@@ -100,6 +100,29 @@ int main(int argc,char **argv)
     assert(!no_irq.entered && host->cpu.pc==0x4002);
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     assert(!theron_v1_native_game_timed_service_resume(&game,0));
+    /* Authenticate every IRQ owner before executing the real startup path. */
+    TheronV1NativeGameRasterSource rs={0};
+    TheronV1NativeGamePaletteSource ps={0};
+    TheronV1NativeGameDisplaySource ds={0};
+    TheronV1NativeGameSpriteSource ss={0};
+    TheronV1NativeGameDisplayTailSource ts={0};
+    TheronV1NativeGameIrqReturnSource is={0};
+    TheronV1HostPadSource hs={0};
+    TheronV1HostIrqTailSource hts={0};
+    assert(theron_v1_native_game_raster_source(t2,n2,argv[2],&rs));
+    assert(theron_v1_native_game_palette_source(t2,n2,argv[2],&ps));
+    assert(theron_v1_native_game_display_source(t2,n2,argv[2],&ds));
+    assert(theron_v1_native_game_sprite_source(t2,n2,argv[2],&ss));
+    assert(theron_v1_native_game_display_tail_source(t2,n2,argv[2],&ts));
+    assert(theron_v1_native_game_irq_return_source(t2,n2,argv[2],&is));
+    assert(theron_v1_host_pad_source_read(t2,n2,argv[2],&hs));
+    assert(theron_v1_host_irq_tail_source_read(t2,n2,argv[2],&hts));
+    assert(theron_v1_native_game_timed_enable_raster(&game,&rs));
+    assert(theron_v1_native_game_timed_enable_palette(&game,&ps));
+    assert(theron_v1_native_game_timed_enable_display(&game,&ds,&ss));
+    assert(theron_v1_native_game_timed_enable_display_tail(&game,&ts));
+    assert(theron_v1_native_game_timed_enable_irq_return(&game,&is));
+    assert(theron_v1_native_game_timed_enable_pad(&game,&hs,&hts));
     unsigned steps=0, services=0;
     bool saw_irq=false, returned=false;
     TheronV1ColdCpu interrupted={0};
@@ -159,6 +182,28 @@ int main(int argc,char **argv)
         assert(vdc->vram[2*i]==0 && vdc->vram[2*i+1]==(i<2048u ? 1u : 0u));
     }
     for (unsigned i=0;i<512;i++) assert(vce.colors[i]==0);
+    /* Continue the actual restored CPU, stack, mappings and devices. */
+    bool saw_palette=false,saw_tiles=false,saw_colors=false;
+    for (unsigned i=0;i<200000 && host->cpu.pc!=0xe07b;i++) {
+        saw_palette |= host->cpu.pc==0x447c;
+        saw_tiles |= host->cpu.pc==0x4438;
+        saw_colors |= host->cpu.pc==0x40f7;
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else if (r!=THERON_NATIVE_GAME_TIMED_STEP) {
+            fprintf(stderr,"post RTI result=%d pc=%04x vector=%04x step=%u\n",r,host->cpu.pc,vector,i);
+            abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(saw_palette && saw_tiles && saw_colors && host->cpu.pc==0xe07b);
+    fprintf(stderr,"post RTI reached live color wait %04x sp=%02x\n",host->cpu.pc,host->cpu.sp);
+    /* Restore the isolated controlled-test coordinator configuration. */
+    assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     /* Exercise the live regional IRQ prologue with bytes projected from
      * the authenticated original track. CPU/stack/status are test inputs. */
     TheronV1SystemIrq1Source irq_source={0};
