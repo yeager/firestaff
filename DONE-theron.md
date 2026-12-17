@@ -14030,3 +14030,8 @@ clock and IRQ sampling. JP and US timed game and boot bridge tests pass.
 
 The source-backed tile gate executes bounds checks and lookup call frames.
 JP and US tests cover signed coordinates and boundary values.
+
+## 2026-12-17 — scene tile lookup
+
+The live tile lookup executes bank mapping and address normalization through
+its return. JP and US tests cover 64 coordinate cases each.
