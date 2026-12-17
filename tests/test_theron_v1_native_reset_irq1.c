@@ -81,7 +81,7 @@ int main(int argc,char **argv)
             assert(theron_v1_native_reset_irq_enter(owner,sample,&entry,200));
             assert(owner->cpu.pc==0xe870 && entry.entered);
             owner->line.display->status=0x20;
-            for (unsigned j=0;j<40;j++) {
+            for (unsigned j=0;j<300;j++) {
                 int step=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(step>=0);
                 if (step==1) {
@@ -93,7 +93,7 @@ int main(int argc,char **argv)
                         assert(main[0x100u|(uint8_t)(owner->cpu.sp+2)]==0x83);
                         assert(main[0x100u|(uint8_t)(owner->cpu.sp+3)]==0x82);
                     } else {
-                        assert(owner->cpu.pc==0xe4ae);
+                        assert(owner->cpu.pc==0xe4e0);
                         assert(owner->cpu.sp==(uint8_t)(initial_sp-8));
                     }
                     assert(owner->line.master.elapsed_master==drive.now);

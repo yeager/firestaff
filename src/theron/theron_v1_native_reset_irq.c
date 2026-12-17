@@ -61,6 +61,13 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     TheronV1AdpcmSchedule probe=*o->audio.audio;
     if (theron_v1_adpcm_schedule_advance(&probe,29u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
         return -1;
+    if (c.pc>=0xe49a && c.pc<=0xe4de) {
+        TheronV1NativeReset source={.bus=&o->bus,.cpu=&c,.bound=true};
+        bool high=false;
+        TheronV1NativeResetResult sr=theron_v1_native_reset_step(&source,&n,&high);
+        if (sr!=THERON_NATIVE_RESET_STEP || high) return -1;
+        goto advance;
+    }
     switch (c.pc) {
     case 0xe870:
         if (!theron_v1_scene_cold_bus_read(&o->bus,0x20f5,&v)) return -1;
@@ -183,9 +190,10 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     case 0xe6e2: c.a=2;
         c.p=(uint8_t)((c.p&~0x82u)|(c.a&0x80u)|(c.a ? 0u : 2u));
         c.pc+=2; n=2; break;
-    case 0xe86d: case 0xe515: case 0xe579: case 0xe6e6: case 0xe4ae: case 0xe8b4: case 0xe8b9: return 1;
+    case 0xe86d: case 0xe515: case 0xe579: case 0xe6e6: case 0xe4e0: case 0xe8b4: case 0xe8b9: return 1;
     default: return -1;
     }
+advance:
     o->cpu=c;
     entry->remaining_master=n*ratio;
     uint64_t used=0;

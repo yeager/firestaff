@@ -10,7 +10,7 @@ the corresponding source handler.
 The reset projection executes the System Card pad scan and controller
 dispatch test at $E4E0. It reaches the $E5DA call or a live indirect
 controller dispatch target. The separate IRQ1 projection executes the System Card
-handler prefix and its zero-status service return through the live pad strobe at $E4AE or the mapped-memory prefix at $E6E6. IRQ
+handler prefix and its zero-status service return through the live pad scan at $E4E0 or the mapped-memory prefix at $E6E6. IRQ
 acknowledgement and the remaining handler paths are still open. The source verifier checks the pinned System Card image
 offline. Native execution does not load the BIOS. Reset continuation,
 bootstrap transfer and a playable native loop remain open.
@@ -23,7 +23,7 @@ resolved original TOC. Advance the drive through the runtime clock.
 
 The timed startup owner covers the two button waits and the post-draw
 return and marker check through $47E9, then the marker return and
-graphics call through the nested regional graphics routine through its next call at $49B8/$4990. Focused JP/US tests verify source paths using original
+graphics call through the nested regional graphics routine through its next regional call, reaching $4A37 in JP and $49DB in US. Focused JP/US tests verify source paths using original
 media. These boundaries do not establish complete native gameplay.
 
 ## Interval timer

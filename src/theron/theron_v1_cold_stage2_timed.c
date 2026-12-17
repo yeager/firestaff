@@ -172,6 +172,94 @@ static void startup_nz(TheronV1ColdCpu *c,uint8_t v)
  * boundary. All data, including stack frames, comes from the live bus. */
 /* Post-draw BSR advances the live source pointer, then returns to the
  * $47D1 caller with carry clear. */
+/* The nested graphics BSR prepares a live destination pointer and fills
+ * four bytes per row before the next System Card call. */
+static bool startup_fill_pc(TheronV1SceneColdHost *h,bool boundary)
+{
+    uint8_t region;
+    if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
+    bool us=region==0xbc;
+    uint16_t pc=h->cpu.pc, call=us ? 0x4990 : 0x49b8, base=us ? 0x49d1 : 0x4a14;
+    if (boundary) return pc==base+(us ? 10u : 35u);
+    if (pc==call) return true;
+    switch ((uint16_t)(pc-base)) {
+    case 0: case 3: case 5: case 8: case 10: case 12: case 14: case 16:
+    case 17: case 18: case 20: case 21: case 22: case 24: case 25: case 27: case 29:
+    case 31: case 33: return true;
+    default: return false;
+    }
+}
+static TheronV1ColdHostResult startup_fill_step(TheronV1SceneColdHost *h,unsigned *cycles)
+{
+    static const uint8_t code[]={0xad,0x6a,0x47,0x85,0xfa,0xad,0x6b,0x47,0x85,0xfb,
+        0xa5,0xff,0xf0,0x15,0xa2,0x04,0xc2,0x62,0x91,0xfa,0xc8,0xca,0xd0,0xfa,
+        0x18,0xa5,0xfa,0x69,0x04,0x85,0xfa,0x90,0x02,0xe6,0xfb,0x20,0x60,0xe0};
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t region,v,lo,hi;
+    if (!theron_v1_scene_cold_bus_read(b,0x45c5,&region) || !startup_fill_pc(h,false))
+        return THERON_COLD_HOST_INVALID;
+    bool us=region==0xbc;
+    uint16_t base=us ? 0x49d1 : 0x4a14, call=us ? 0x4990 : 0x49b8;
+    for (unsigned i=0;i<(us ? 10u : sizeof code);i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=code[i])
+            return THERON_COLD_HOST_INVALID;
+    if (!theron_v1_scene_cold_bus_read(b,call,&v) || v!=0x44 ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(call+1u),&v) || v!=(us ? 0x3f : 0x5a))
+        return THERON_COLD_HOST_INVALID;
+    unsigned n;
+    if (c.pc==call) {
+        uint16_t ret=(uint16_t)(call+1u);
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),(uint8_t)(ret>>8)) ||
+            !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),(uint8_t)ret))
+            return THERON_COLD_HOST_INVALID;
+        c.sp=(uint8_t)(c.sp-2u); c.pc=base; n=8;
+    } else {
+        unsigned off=(unsigned)(c.pc-base);
+        switch (off) {
+        case 0: case 5:
+            if (!theron_v1_scene_cold_bus_read(b,off==0 ? 0x476a : 0x476b,&c.a)) return THERON_COLD_HOST_INVALID;
+            startup_nz(&c,c.a); c.pc+=3; n=5; break;
+        case 3: case 8: case 29:
+            if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2000u|code[off+1]),c.a)) return THERON_COLD_HOST_INVALID;
+            c.pc+=2; n=4; break;
+        case 10: case 25:
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2000u|code[off+1]),&c.a)) return THERON_COLD_HOST_INVALID;
+            startup_nz(&c,c.a); c.pc+=2; n=4; break;
+        case 12: case 22: case 31: {
+            bool take=off==12 ? (c.p&2u)!=0 : off==22 ? !(c.p&2u) : !(c.p&1u);
+            c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)code[off+1] : 0)); n=take ? 4 : 2; break;
+        }
+        case 14: c.x=4; startup_nz(&c,c.x); c.pc+=2; n=2; break;
+        case 16: c.y=0; ++c.pc; n=2; break;
+        case 17: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags. */
+        case 18:
+            if (!theron_v1_scene_cold_bus_read(b,0x20fa,&lo) ||
+                !theron_v1_scene_cold_bus_read(b,0x20fb,&hi) ||
+                !theron_v1_scene_cold_bus_write(b,(uint16_t)((((uint16_t)hi<<8)|lo)+c.y),c.a))
+                return THERON_COLD_HOST_INVALID;
+            c.pc+=2; n=7; break;
+        case 20: ++c.y; startup_nz(&c,c.y); ++c.pc; n=2; break;
+        case 21: --c.x; startup_nz(&c,c.x); ++c.pc; n=2; break;
+        case 24: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 27: {
+            if (c.p&0x28u) return THERON_COLD_HOST_INVALID;
+            unsigned sum=(unsigned)c.a+4u+(c.p&1u);
+            uint8_t result=(uint8_t)sum;
+            bool ov=((~(c.a^4u)&(c.a^result)&0x80u)!=0);
+            c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|(ov ? 0x40u : 0u));
+            c.a=result; startup_nz(&c,c.a); c.pc+=2; n=2; break;
+        }
+        case 33:
+            if (!theron_v1_scene_cold_bus_read(b,0x20fb,&v)) return THERON_COLD_HOST_INVALID;
+            ++v;
+            if (!theron_v1_scene_cold_bus_write(b,0x20fb,v)) return THERON_COLD_HOST_INVALID;
+            startup_nz(&c,v); c.pc+=2; n=6; break;
+        default: return THERON_COLD_HOST_INVALID;
+        }
+    }
+    h->cpu=c; *cycles=n; return THERON_COLD_HOST_STEP;
+}
 /* The nested graphics operation clips against the live coordinate limits.
  * Stop before the next graphics subroutine, or at the clipping RTS. */
 static bool startup_nested_pc(TheronV1SceneColdHost *h,bool boundary)
@@ -180,7 +268,7 @@ static bool startup_nested_pc(TheronV1SceneColdHost *h,bool boundary)
     if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
     bool us=region==0xbc;
     uint16_t base=us ? 0x4973 : 0x499b, pc=h->cpu.pc;
-    if (boundary) return pc==base+29u || pc==(us ? 0x499f : 0x49d5);
+    if (boundary) return pc==(us ? 0x499f : 0x49d5);
     switch ((uint16_t)(pc-base)) {
     case 0: case 3: case 5: case 7: case 9: case 12: case 14: case 16:
     case 19: case 20: case 23: case 24: case 27: return true;
@@ -1253,11 +1341,13 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     }
     if (t->startup_call_active) {
         uint16_t pc=t->host->cpu.pc;
-        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_nested_pc(t->host,true) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
+        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_nested_pc(t->host,true) || startup_fill_pc(t->host,true) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
             t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
         TheronV1ColdHostResult hr;
-        if (startup_nested_pc(t->host,false)) {
+        if (startup_fill_pc(t->host,false)) {
+            hr=startup_fill_step(t->host,&cycles);
+        } else if (startup_nested_pc(t->host,false)) {
             hr=startup_nested_step(t->host,&cycles);
         } else if (startup_graphics_save_pc(t->host)) {
             hr=startup_graphics_save_step(t->host,&cycles);

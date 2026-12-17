@@ -1,3 +1,9 @@
+## 2026-12-17 — extend graphics and IRQ pad processing
+
+The startup projection continues through the regional graphics pointer
+setup and JP fill to the next source call. IRQ1 reuses the reset pad
+scan through $E4E0. Focused JP/US tests pass on trv2.
+
 ## 2026-12-17 — continue the reset controller poll
 
 The reset projection executes the source-backed controller mask test,
