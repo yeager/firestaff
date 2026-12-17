@@ -1020,6 +1020,20 @@ static void test_csb_f0325_pending_stamina_damage(void)
           c->CurrentHealth == 2 && p.champion_pending_damage[0] == 3 &&
           csb_v1_runtime_tick_v1(&p) && c->CurrentHealth == 0,
           "F0320 handles lethal queued stamina damage");
+    /* F0325 still spends stamina; its nested F0321 rejects these targets. */
+    c->CurrentHealth = 100;
+    c->CurrentStamina = 1;
+    p.candidate_champion_ordinal = 1;
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 8) &&
+          c->CurrentStamina == 0 && p.champion_pending_damage[0] == 0,
+          "F0325 does not queue F0321 damage for the candidate");
+    p.candidate_champion_ordinal = 0;
+    p.victory = 1;
+    c->CurrentStamina = 1;
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 8) &&
+          c->CurrentStamina == 0 && p.champion_pending_damage[0] == 0,
+          "F0325 does not queue F0321 damage after game won");
+    p.victory = 0;
     csb_v1_runtime_cleanup(&p);
 }
 

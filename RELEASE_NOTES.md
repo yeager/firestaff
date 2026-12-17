@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB native field and projectile drawing order, F31J champion names,
+  SWITCHTW timing and stamina underflow handling.
+
 - Correct CSB champion life state and native redraw flags.
 - Apply source palette mappings to scaled Amiga CSB floor objects.
 - Count CSB floor object pile shifts separately for each view cell.

@@ -18415,6 +18415,7 @@ static void m11_csb_release_fmtowns_switch(M11_GameViewState *state)
            sizeof(state->csbFmtownsSwitchPixels));
     state->csbFmtownsSwitchLanguage = CSB_FMTOWNS_SWITCH_JAPANESE;
     state->csbFmtownsSwitchVblanksRemaining = 0u;
+    state->csbFmtownsSwitchVblankPhase = 0u;
     state->csbFmtownsSwitchBound = 0;
 }
 
@@ -19021,6 +19022,7 @@ static int m11_csb_bind_fmtowns_switch(M11_GameViewState *state,
      * Game button toward the F31J-only CHTWJ executable. */
     state->csbFmtownsSwitchLanguage = language;
     state->csbFmtownsSwitchVblanksRemaining = 60u;
+    state->csbFmtownsSwitchVblankPhase = 0u;
     state->csbFmtownsSwitchBound = 1;
     return 1;
 }
@@ -19086,13 +19088,13 @@ int M11_GameView_GetCsbFmtownsUtilityJapaneseFrame(
     return 1;
 }
 
-static void m11_csb_advance_fmtowns_switch(M11_GameViewState *state)
+static void m11_csb_advance_fmtowns_switch(M11_GameViewState *state,
+                                               uint32_t elapsed_us)
 {
-    if (!state || !state->csbFmtownsSwitchBound) return;
-    if (state->csbFmtownsSwitchVblanksRemaining > 0u) {
-        --state->csbFmtownsSwitchVblanksRemaining;
-        if (state->csbFmtownsSwitchVblanksRemaining != 0u) return;
-    }
+    if (!state || !state->csbFmtownsSwitchBound ||
+        !csb_v1_fmtowns_switch_advance_vblanks(
+            &state->csbFmtownsSwitchVblankPhase,
+            &state->csbFmtownsSwitchVblanksRemaining, elapsed_us)) return;
     if (!csb_v1_fmtowns_switch_compose_page(
             state->csbFmtownsSwitchBytes, state->csbFmtownsSwitchByteCount,
             &state->csbFmtownsSwitchReceipt, state->csbFmtownsSwitchLanguage,
@@ -19133,6 +19135,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
             state->csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE
                 ? CSB_FMTOWNS_SWITCH_ENGLISH : CSB_FMTOWNS_SWITCH_JAPANESE;
         state->csbFmtownsSwitchVblanksRemaining = 60u;
+        state->csbFmtownsSwitchVblankPhase = 0u;
         memset(state->csbFmtownsSwitchPixels, 0,
                sizeof(state->csbFmtownsSwitchPixels));
     } else if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_STORY) {
@@ -43218,7 +43221,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             if (state->csbFmtownsTitleBound) {
                 m11_csb_advance_fmtowns_title(state, 16000u);
             } else {
-                m11_csb_advance_fmtowns_switch(state);
+                m11_csb_advance_fmtowns_switch(state, 16000u);
             }
             return M11_GAME_INPUT_REDRAW;
         }
@@ -72203,7 +72206,8 @@ static int m11_draw_csb_fmtowns_active_menu(
         unsigned char name[CHAMPION_NAME_LENGTH + 1];
         const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
         int row;
-        memcpy(name, party->world.party.champions[actor].name,
+        /* F0387 reads CHARDESC.Name before the M11 mirror sanitizes it. */
+        memcpy(name, runtime->party_state.Champions[actor].Name,
                CHAMPION_NAME_LENGTH);
         name[CHAMPION_NAME_LENGTH] = 0u;
         /* C080 is anchored at (2,2) in C011. C085..C087 center
@@ -83954,29 +83958,40 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
                 plan.line1[i].tab_x1, plan.line1[i].tab_y1 + spellYOffset);
         }
     }
-    if (m11_dm1_pc34_hud_font_is_source_bound(state)) {
+    {
         const int caster = sourceState->dm1SpellCasting.magicCasterIndex;
-        const unsigned char* name = sourceState->world.party.champions[caster].name;
-        int japaneseName = 0;
-        if (csbTownsSpellPanel && spellYOffset) {
-            /* TEXT.C F0818:93-109 chooses the Japanese renderer for the
-             * entire string. Do not substitute M653 for unavailable glyphs. */
-            japaneseName = name[0] == 0x1b;
-            for (i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)
-                if (name[i] & 0x80) japaneseName = 1;
-        }
-        /* SPELDRAW.C F0393:94 calls F0650 on C228+5*caster. Authentic
-         * I34E layout-696 records (COORD.C:337-360) resolve these type-18
-         * name zones at x=235+14*caster, baseline=48 for F0645's height5.
-         * Despite F0650's name, this zone is left-anchored, not centered.
-         * Use the selected caster's source bytes, never the party leader
-         * or a generated placeholder. F0644 clips against the screen. */
-        for (i = 0; !japaneseName && i < CHAMPION_NAME_LENGTH && name[i]; ++i) {
-            (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
-                g_activeOriginalFont, framebuffer, framebufferWidth,
-                framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset, name[i],
-                0, DM1_V1_CPSAO_COLOR_CYAN_PC34,
-                0, 0, framebufferWidth, framebufferHeight);
+        const unsigned char* name;
+        int japaneseName;
+        if (caster < 0 || caster >= sourceState->world.party.championCount ||
+            caster >= CHAMPION_MAX_PARTY) return 0;
+        /* The M11 party mirror replaces non-ASCII bytes with spaces.
+         * F0393 must read the native CSB name before F0818 classification. */
+        name = csbTownsSpellPanel && spellYOffset
+            ? (const unsigned char *)((const CSB_V1_BootProfile *)
+                state->csbBootProfile)->runtime.party_state.Champions[caster].Name
+            : sourceState->world.party.champions[caster].name;
+        japaneseName = csbTownsSpellPanel && spellYOffset &&
+            csb_v1_f31j_f0818_is_japanese(name, CHAMPION_NAME_LENGTH);
+        /* F0393 calls F0650 on C228+5*caster. C696 CJDATA puts
+         * these left-aligned anchors at (235+14*slot,55).
+         * F0645/F0635 use the Japanese 16px height; F0644 adds
+         * G2341_=1 to the resolved bottom. The resulting top is 48.
+         * The ROM glyph owner is independent of the M653 interface font. */
+        if (japaneseName) {
+            unsigned char bounded[CHAMPION_NAME_LENGTH + 1];
+            memcpy(bounded, name, CHAMPION_NAME_LENGTH);
+            bounded[CHAMPION_NAME_LENGTH] = 0u;
+            (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
+                framebufferWidth, framebufferHeight, 235 + 14 * caster,
+                48, bounded, 0, 0, 4);
+        } else if (m11_dm1_pc34_hud_font_is_source_bound(state)) {
+            for (i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i) {
+                (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                    g_activeOriginalFont, framebuffer, framebufferWidth,
+                    framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset, name[i],
+                    0, DM1_V1_CPSAO_COLOR_CYAN_PC34,
+                    0, 0, framebufferWidth, framebufferHeight);
+            }
         }
     }
     /* MENUDRAW.C F0397 always repaints the six-symbol source window. A full
@@ -89386,10 +89401,12 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         const CSB_V1_BootProfile *profile =
                             (const CSB_V1_BootProfile *)state->csbBootProfile;
                         int name_x, name_y;
+                        const unsigned char *native_name = (const unsigned char *)
+                            profile->runtime.party_state.Champions[slot].Name;
                         if ((state->originalFontAvailable ||
                              (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
                               csb_v1_f31j_f0818_is_japanese(
-                                  champ->name, CHAMPION_NAME_LENGTH))) &&
+                                  native_name, CHAMPION_NAME_LENGTH))) &&
                             csb_v1_media720_f0292_status_name_origin(
                                 profile->fmtowns_layout696_bytes,
                                 profile->fmtowns_layout696_size, 0, slot,
@@ -89398,10 +89415,10 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                              * name says centered. F0635 owns the alignment. */
                             if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
                                 csb_v1_f31j_f0818_is_japanese(
-                                    champ->name, CHAMPION_NAME_LENGTH)) {
-                                unsigned char native_name[CHAMPION_NAME_LENGTH + 1];
-                                memcpy(native_name, champ->name, CHAMPION_NAME_LENGTH);
-                                native_name[CHAMPION_NAME_LENGTH] = 0;
+                                    native_name, CHAMPION_NAME_LENGTH)) {
+                                unsigned char bounded_name[CHAMPION_NAME_LENGTH + 1];
+                                memcpy(bounded_name, native_name, CHAMPION_NAME_LENGTH);
+                                bounded_name[CHAMPION_NAME_LENGTH] = 0;
                                 /* CHAMDRAW.C F0292 -> F0650/F0818 selects
                                  * F0952 for the entire Japanese string.
                                  * F0635 clips C163's zone to C159 and F0650
@@ -89413,7 +89430,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                                 (void)m11_draw_csb_fmtowns_japanese_label(
                                     state, framebuffer, framebufferWidth,
                                     framebufferHeight, name_x, name_y - 11,
-                                    native_name, 0, nameColor, 1);
+                                    bounded_name, 0, nameColor, 1);
                             } else {
                                 for (int i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)
                                     (void)m11_draw_dm1_m653_cell_at_baseline(

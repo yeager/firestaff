@@ -31,6 +31,25 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     return bytes;
 }
 
+static void test_switch_vblank_clock(void)
+{
+    uint32_t phase = 0u;
+    uint16_t remaining = 60u;
+    unsigned i;
+    for (i = 0; i < 60u; ++i)
+        CHECK(!csb_v1_fmtowns_switch_advance_vblanks(&phase, &remaining, 16000u),
+              "SWITCHTW stays pending before one source second");
+    CHECK(remaining == 3u && phase == 600000u,
+          "60 host wakes deliver 57.6 source VBlanks");
+    CHECK(!csb_v1_fmtowns_switch_advance_vblanks(&phase, &remaining, 32000u) &&
+              remaining == 1u,
+          "fractional VBlank phase survives multiple wakes");
+    CHECK(csb_v1_fmtowns_switch_advance_vblanks(&phase, &remaining, 16000u) &&
+              remaining == 0u && phase == 0u &&
+              !csb_v1_fmtowns_switch_advance_vblanks(&phase, &remaining, 16000u),
+          "SWITCHTW completes once after sixty VBlanks");
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc == 2 ? argv[1] : getenv("FIRESTAFF_CSB_FMTOWNS_SWITCH");
@@ -48,6 +67,8 @@ int main(int argc, char **argv)
     size_t index;
     int packed_launch = 0;
 
+    test_switch_vblank_clock();
+    if (failed) return 1;
     memset(&launch, 0, sizeof(launch));
 
     /* The native CLI and M11 real-media tests already use this selected F31

@@ -1890,6 +1890,7 @@ typedef struct M11_GameViewState {
     CSB_V1_FmtownsSwitchLanguage csbFmtownsSwitchLanguage;
     CSB_V1_FmtownsSwitchLanguage csbFmtownsSwitchReturnLanguage;
     uint16_t csbFmtownsSwitchVblanksRemaining;
+    uint32_t csbFmtownsSwitchVblankPhase;
     int csbFmtownsSwitchBound;
     /* C06_CEDT's first editor page stays separate from SWITCHTW and uses
      * the verified C09_ICON palette from the selected retail utility image. */

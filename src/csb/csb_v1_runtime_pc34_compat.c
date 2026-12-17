@@ -21326,7 +21326,12 @@ static void csb_v1_runtime_decrement_stamina_f0325(
     remaining = (int)champion->CurrentStamina - decrement;
     if (remaining <= 0) {
         champion->CurrentStamina = 0;
-        profile->champion_pending_damage[champion_index] = (uint16_t)(
+        /* F0325 calls F0321 for the underflow. F0321 rejects
+         * dead/candidate champions and a won game before queuing damage. */
+        if (champion->CurrentHealth > 0 &&
+            champion_index + 1 != profile->candidate_champion_ordinal &&
+            !profile->victory)
+            profile->champion_pending_damage[champion_index] = (uint16_t)(
             profile->champion_pending_damage[champion_index] +
             ((unsigned int)(-remaining) >> 1));
     } else {

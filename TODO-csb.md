@@ -2923,5 +2923,5 @@ HUD font pixels and mixed-width names still need a matching ROM capture.
 Verify F31J status names against matching ROM output, including mixed
 single and double byte names.
 
-Extend D0 side fluxcage interleaving to scenes with projectiles or ordinary
-explosions, and compare the result against matching original frames.
+Compare D0 field, projectile and explosion interleaving against matching
+original frames. The native source order is covered by synthetic tests.

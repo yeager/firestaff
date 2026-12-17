@@ -2428,3 +2428,17 @@ provider. `TEXT2.C:F0644` and `JAPANESE.C:F0952` define the widths. A label
 is validated before painting; missing glyphs leave the screen unchanged.
 Synthetic tests cover mixed text, control codes, and malformed input.
 Original ROM pixel comparison remains open.
+
+## CSB native field, damage and F31 timing (2026-12-17)
+
+The D0C compositor now draws visible open teleporters and interleaves native
+fluxcages with projectiles and explosions in source order. The focused raster
+tests use synthetic pixels and check hidden and closed fields as well.
+F0325 no longer queues stamina underflow damage for dead or candidate
+champions or after victory.
+
+F31 SWITCHTW waits for sixty source VBlanks using a fractional clock rather
+than counting host wakeups. F31J action, status and spellcaster names read
+the native champion bytes before the display mirror replaces high bytes.
+The synthetic ROM test covers mixed ANK and ASCII names; original ROM pixel
+comparison remains open.

@@ -2909,6 +2909,11 @@ int main(void)
     CHECK(view.csbFmtownsSwitchBound &&
               view.csbFmtownsSwitchVblanksRemaining == 60u,
           "TITLE.ANM reaches SWITCHTW only after its 606th Timer-A tick");
+    /* Sixty 16-ms host wakes have delivered only 57 source VBlanks. */
+    for (tick = 0u; tick < 60u; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    CHECK(view.csbFmtownsSwitchVblanksRemaining == 3u,
+          "SWITCHTW counts source VBlanks rather than host wakes");
     for (tick = 0u; tick < 80u &&
                        view.csbFmtownsSwitchVblanksRemaining != 0u; ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
@@ -6058,6 +6063,54 @@ int main(void)
                         }
                     CHECK(bad_tabs == 0, "F31E F0393 inverts every living native caster tab");
                     CHECK(bad_name == 0, "F31E F0393 prints the selected native caster name in M653");
+                }
+
+                if (offsetY && !fmtowns_bios_host_current_pc34() &&
+                    !fmtowns_tbios_shim_has_rom_pc34()) {
+                    /* Synthetic ANK ROM, not original media. F0393 must
+                     * classify native CHARDESC.Name before the M11 mirror
+                     * replaces high bytes with spaces. */
+                    uint8_t *rom = (uint8_t *)calloc(1u, 8192u * 32u);
+                    CSB_V1_BootProfile *test_profile = (CSB_V1_BootProfile *)live_profile;
+                    CSB_V1_Champion *native = &test_profile->runtime.party_state.Champions[caster];
+                    char saved_name[sizeof(native->Name)];
+                    CHECK(rom != NULL, "F31J synthetic ANK ROM allocated");
+                    if (rom) {
+                        memcpy(saved_name, native->Name, sizeof(saved_name));
+                        memset(native->Name, 0, sizeof(native->Name));
+                        native->Name[0] = (char)0xb9;
+                        native->Name[1] = 'A';
+                        rom[0x3d800u + 0xb9u * 16u] = 0x80u;
+                        rom[0x3d800u + (unsigned)'A' * 16u] = 0x40u;
+                        CHECK(fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u),
+                              "F31J synthetic ANK ROM binds");
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
+                        {
+                            int x = 235 + 14 * caster;
+                            CHECK(framebuffer[48 * 320 + x] == 0 &&
+                                  framebuffer[48 * 320 + x + 1] == 4 &&
+                                  framebuffer[48 * 320 + x + 8] == 4 &&
+                                  framebuffer[48 * 320 + x + 9] == 0,
+                                  "F31J F0393 reads native high-byte and ASCII ANK name");
+                            {
+                                int sx, sy;
+                                int resolved = csb_v1_media720_f0292_status_name_origin(
+                                    live_profile->fmtowns_layout696_bytes,
+                                    live_profile->fmtowns_layout696_size, 0,
+                                    caster, &sx, &sy);
+                                CHECK(resolved && sy >= 11 &&
+                                      framebuffer[(sy - 11) * 320 + sx] != 1 &&
+                                      framebuffer[(sy - 11) * 320 + sx + 1] == 1 &&
+                                      framebuffer[(sy - 11) * 320 + sx + 8] == 1 &&
+                                      framebuffer[(sy - 11) * 320 + sx + 9] != 1,
+                                      "F31J F0292 reads native high-byte and ASCII ANK name");
+                            }
+                        }
+                        memcpy(native->Name, saved_name, sizeof(saved_name));
+                        fmtowns_bios_host_unbind_pc34();
+                        (void)fmtowns_tbios_shim_load_rom_pc34(NULL, 0u);
+                        free(rom);
+                    }
                 }
 
                 {

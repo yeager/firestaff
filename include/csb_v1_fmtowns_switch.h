@@ -22,6 +22,25 @@ extern "C" {
     (CSB_FMTOWNS_SWITCH_WIDTH * CSB_FMTOWNS_SWITCH_HEIGHT)
 #define CSB_FMTOWNS_SWITCH_BUTTON_COUNT 4u
 
+/* SWITCH.C main calls F0693 sixty times before expanding the next page.
+ * Keep the 60 Hz display phase in millionths of a VBlank, independently of
+ * the host scheduler and the Timer-A animation clock. */
+static inline int csb_v1_fmtowns_switch_advance_vblanks(
+    uint32_t *phase, uint16_t *remaining, uint32_t elapsed_us)
+{
+    uint64_t ticks;
+    if (!phase || !remaining || !*remaining) return 0;
+    ticks = (uint64_t)*phase + (uint64_t)elapsed_us * 60u;
+    if (ticks / 1000000u >= *remaining) {
+        *phase = 0u;
+        *remaining = 0u;
+        return 1;
+    }
+    *remaining = (uint16_t)(*remaining - ticks / 1000000u);
+    *phase = (uint32_t)(ticks % 1000000u);
+    return 0;
+}
+
 typedef enum {
     CSB_FMTOWNS_SWITCH_JAPANESE = 0,
     CSB_FMTOWNS_SWITCH_ENGLISH = 1
