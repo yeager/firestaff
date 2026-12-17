@@ -1,4 +1,6 @@
 #include "theron_v1_syscard_bm_write.h"
+#include "theron_v1_scene_cold_bank87.h"
+#include "theron_v1_track02.h"
 #include "theron_v1_scene_physical_video_io.h"
 #include <assert.h>
 #include <stdio.h>
@@ -65,11 +67,74 @@ static void run(const char *path)
     backup[0]^=1;
     assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
     assert(h.saved_a==backup[0] && h.return_a==0xff && h.unwind_signature_failure && !cold.backup_enabled && !memcmp(mpr,cold.mpr,8));
+    /* Create the authentic first record in a freshly formatted directory.
+     * Name and payload are taken from the verified regional BRAM image. */
+    unsigned payload_size=size-16u;
+    assert(payload_size && payload_size<=1000u);
+    memset(backup,0,sizeof backup);
+    memcpy(backup,before,16);
+    backup[6]=0x10; backup[7]=0x80;
+    setup();
+    memcpy(main_ram+0x400,before+20,12);
+    memcpy(main_ram+0x500,before+32,payload_size);
+    uint8_t create_zp[8]={0,0x24,0,0x25,(uint8_t)payload_size,
+        (uint8_t)(payload_size>>8),0,0};
+    memcpy(main_ram+0xf8,create_zp,8);
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!h.saved_a && !h.return_a && !h.unwind_signature_failure);
+    assert(word(backup+6)==0x8010u+size && word(backup+16)==size);
+    assert(!memcmp(backup+20,before+20,12u+payload_size));
+    unsigned created_sum=word(backup+18);
+    for (unsigned i=4;i<size;i++) created_sum+=backup[16+i];
+    assert(!(created_sum&0xffffu));
+    assert(!cold.backup_enabled);
+    /* A created record can immediately be overwritten through the
+     * existing-record path. */
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    backup[6]=0x11; backup[7]=0x80;
+    uint8_t damaged[2048]; memcpy(damaged,backup,sizeof damaged);
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_UNSUPPORTED);
+    assert(!memcmp(damaged,backup,sizeof damaged));
+
+}
+static void create_from_track(const char *path,const char *md5)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long n=ftell(f); assert(n>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *track=malloc((size_t)n); assert(track);
+    assert(fread(track,1,(size_t)n,f)==(size_t)n); fclose(f);
+    TheronV1SceneColdBootstrap boot={0};
+    assert(theron_v1_scene_cold_bootstrap_read(track,(size_t)n,md5,&boot));
+    /* The first cold $E051 request uses $41AC and $4EC5, length $0199. */
+    const unsigned size=0x199;
+    memset(backup,0,sizeof backup);
+    memcpy(backup,"HUBM",4);
+    backup[4]=0; backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    setup();
+    memcpy(main_ram+0x400,boot.bytes+0x1ac,12);
+    memcpy(main_ram+0x500,boot.bytes+0xec5,size);
+    const uint8_t zp[]={0,0x24,0,0x25,0x99,1,0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    TheronV1BmWriteHandoff h={0};
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!h.saved_a && !h.return_a && !h.unwind_signature_failure);
+    assert(word(backup+6)==0x8010u+16u+size && word(backup+16)==16u+size);
+    assert(!memcmp(backup+20,boot.bytes+0x1ac,12));
+    assert(!memcmp(backup+32,boot.bytes+0xec5,size));
+    unsigned sum=word(backup+18);
+    for (unsigned i=4;i<16u+size;i++) sum+=backup[16+i];
+    assert(!(sum&0xffffu));
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    free(track);
 }
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_BRAM_JP"),*us=getenv("FIRESTAFF_THERON_BRAM_US");
-    if(!jp && !us) return 77;
+    const char *jtrack=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
+    const char *utrack=getenv("FIRESTAFF_THERON_TRACK02_US_RAW");
+    if (!jp && !us && !jtrack && !utrack) return 77;
+    if (jtrack) create_from_track(jtrack,THERON_TRACK02_MD5_JP_BIN);
+    if (utrack) create_from_track(utrack,THERON_TRACK02_MD5_US_BIN);
     if(jp) run(jp);
     if(us) run(us);
     puts("System Card BM_WRITE boundary passed"); return 0;

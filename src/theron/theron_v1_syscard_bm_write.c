@@ -36,9 +36,10 @@ static TheronV1BmWriteResult run(uint16_t vector,
     if (!ram || b->storage.backup_size<2048u) return THERON_V1_BM_WRITE_UNSUPPORTED;
     bool formatted=!memcmp(ram,"HUBM",4);
     unsigned record=0, offset=0, length=0;
-    uint8_t payload[2032];
+    bool create=false;
+    uint8_t payload[2032],name[12];
     if (formatted) {
-        uint8_t zp[8],name[12];
+        uint8_t zp[8];
         if (!read_bytes(b,0x20f8,zp,8)) return THERON_V1_BM_WRITE_UNSUPPORTED;
         unsigned name_addr=word(zp), data_addr=word(zp+2);
         length=word(zp+4); offset=word(zp+6);
@@ -60,8 +61,17 @@ static TheronV1BmWriteResult run(uint16_t vector,
             if (!record && !memcmp(ram+pos+4,name,12)) record=pos;
             pos+=size;
         }
-        if (word(ram+end)!=0 || !record ||
-            offset>word(ram+record)-16u ||
+        if (end>2046u || word(ram+end)!=0) return THERON_V1_BM_WRITE_UNSUPPORTED;
+        if (!record) {
+            /* $F95D calls $FAE2 to create the 16-byte name header at
+             * the end of an empty directory. $F96D extends it by the
+             * requested data length. Restrict this path to offset zero
+             * and enough space for the source $FCD3 move as well. */
+            if (end!=16u || offset || length+16u>limit-used ||
+                16u+2u*length>limit-used)
+                return THERON_V1_BM_WRITE_UNSUPPORTED;
+            record=end; create=true;
+        } else if (offset>word(ram+record)-16u ||
             length!=word(ram+record)-16u-offset)
             return THERON_V1_BM_WRITE_UNSUPPORTED;
     }
@@ -85,7 +95,23 @@ static TheronV1BmWriteResult run(uint16_t vector,
     }
     if (ok && formatted) {
         unsigned dest=0x8000u+record+16u+offset;
-        ok=write_bytes(b,dest,payload,length);
+        if (create) {
+            uint8_t header[16]={0},used_bytes[2];
+            unsigned size=16u+length,used=0x8000u+record+size;
+            header[0]=(uint8_t)size; header[1]=(uint8_t)(size>>8);
+            memcpy(header+4,name,12);
+            used_bytes[0]=(uint8_t)used; used_bytes[1]=(uint8_t)(used>>8);
+            /* $FCD3 moves the trailing bytes backwards before $FD2C
+             * copies the caller's payload into the new record. */
+            for (unsigned i=length;ok && i>0;i--) {
+                uint8_t v;
+                ok=theron_v1_scene_cold_bus_read(b,(uint16_t)(dest+i-1u),&v) &&
+                    theron_v1_scene_cold_bus_write(b,(uint16_t)(dest+length+i-1u),v);
+            }
+            if (ok) ok=write_bytes(b,0x8000u+record,header,sizeof header) &&
+                write_bytes(b,0x8006u,used_bytes,2);
+        }
+        if (ok) ok=write_bytes(b,dest,payload,length);
         if (ok) {
             unsigned size=word(ram+record),sum=0;
             for (unsigned i=4;ok && i<size;++i) {
