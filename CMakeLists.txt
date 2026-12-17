@@ -72173,3 +72173,14 @@ add_executable(test_nexus_v1_scene_camera
 target_include_directories(test_nexus_v1_scene_camera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_camera COMMAND test_nexus_v1_scene_camera)
 set_tests_properties(nexus_v1_scene_camera PROPERTIES LABELS "nexus;projection")
+
+add_executable(test_nexus_v1_scene_view
+    tests/test_nexus_v1_scene_view.c
+    src/nexus/nexus_v1_scene_view.c
+    src/nexus/nexus_v1_scene_camera.c
+    src/nexus/nexus_v1_scene_node.c
+    src/nexus/nexus_v1_fixed_projection.c
+    src/nexus/nexus_v1_sh2_trig.c)
+target_include_directories(test_nexus_v1_scene_view PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_view COMMAND test_nexus_v1_scene_view)
+set_tests_properties(nexus_v1_scene_view PROPERTIES LABELS "nexus;projection")

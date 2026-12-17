@@ -112,3 +112,28 @@ comparison requires a capture in which that state remains unchanged.
 Japanese retail frame 1605 matches all 12 camera coefficients.
 The six rotation orders were also checked using generated inputs with
 Ymir's SCU DSP. Those inputs support arithmetic verification only.
+
+## Camera-space scene transforms
+
+`nexus_v1_scene_view_transforms` composes the camera matrix with each
+scene-node matrix. It retains the node, parent and mesh addresses and
+leaves visibility and drawing undecided.
+
+The scene-chain analyzer compares these matrices and projected vertices
+with SH-2 writes. Build a shared library from the scene-view, camera,
+scene-node, fixed-projection and SH-2 trigonometry sources, then run
+
+```sh
+python3 scripts/analyze_nexus_ymir_scene_chain.py \
+  --scene SCENE_DMA_DUMPS --projection PROJECTION_DUMPS \
+  --dm-bin DM.BIN --retail RETAIL_DIRECTORY --repo REPOSITORY \
+  --library NATIVE_LIBRARY --frame 1605 --root 0x06049b10 \
+  --require-node 0x060677d4
+```
+
+For Japanese retail frame 1605, the camera and 18 scene matrices match
+the DSP capture. The camera-space matrix for node `0x060677d4` matches
+the SH-2 matrix stores, and all 117 projected vertices match the
+recorded table for LEV01 entry 9. The DMA and projection captures are
+separate runs. The comparison does not establish temporal ownership,
+visibility, VDP1 submission or final VDP composition.
