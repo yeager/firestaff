@@ -7606,11 +7606,14 @@ static int csb_v1_runtime_f0199_square_blocks_view(
 /* ReDMCSB GROUP.C F0200 first gates F0199 by creature direction, side-attack
  * capability, invisibility and sight range.  Keeping only F0199 here made a
  * C30 projectile hit treat a party behind a one-way creature as visible. */
-static int csb_v1_runtime_f0200_visible_party_distance(
+static int csb_v1_runtime_variant_uses_media720_attack_ticks(
+    CSB_V1_VariantId variant_id);
+
+static int csb_v1_runtime_f0200_visible_party_distance_for_creature(
     CSB_V1_RuntimeProfile *profile,
     const struct CreatureBehaviorProfile_Compat *creature,
     uint16_t group_thing,
-    int creature_count,
+    int creature_count, int creature_index,
     int level, int source_x, int source_y)
 {
     CSB_V1_RuntimeF0199RouteContext context;
@@ -7626,7 +7629,12 @@ static int csb_v1_runtime_f0200_visible_party_distance(
         !F0890d_ORCH_GetCreatureInfoPc34Compat(creature->creatureType,
                                                 &source_info)) return 0;
     if (profile->csbwin_character_tail_invisible > 0u &&
-        (source_info.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE) == 0) {
+        (source_info.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE) == 0 &&
+        !csb_v1_runtime_variant_uses_media720_attack_ticks(
+            profile->variant_id)) {
+        /* GROUP.C F0200 MEDIA020 rejects invisibility immediately. MEDIA720
+         * instead starts with sight -10 and still performs the adjacent
+         * awareness and distance-jitter rolls below. */
         return 0;
     }
     distance = abs(profile->party_x - source_x) +
@@ -7639,7 +7647,13 @@ static int csb_v1_runtime_f0200_visible_party_distance(
         if (!active) return 0;
         if (creature_count < 1) creature_count = 1;
         if (creature_count > 4) creature_count = 4;
-        for (index = 0; index < creature_count; ++index) {
+        /* F0200's nonnegative index tests only that creature. A negative
+         * index tests the whole group. The distinction matters for C38,
+         * where another creature seeing the party cannot authorize an attack. */
+        if (creature_index >= creature_count) return 0;
+        for (index = creature_index < 0 ? 0 : creature_index;
+             index < (creature_index < 0 ? creature_count : creature_index + 1);
+             ++index) {
             int direction = (active->directions >> (index << 1)) & 3;
             if (F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
                     direction, source_x, source_y,
@@ -7658,7 +7672,10 @@ static int csb_v1_runtime_f0200_visible_party_distance(
      * F0337/G0304 dungeon-view palette index.  Night-vision creatures retain
      * their full source range.  The value is published by the source renderer
      * before this V1 tick, never inferred from host framebuffer brightness. */
-    if ((source_info.attributes & CREATURE_ATTR_MASK_NIGHT_VISION) == 0) {
+    if (profile->csbwin_character_tail_invisible > 0u &&
+        (source_info.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE) == 0) {
+        sight_range = -10;
+    } else if ((source_info.attributes & CREATURE_ATTR_MASK_NIGHT_VISION) == 0) {
         sight_range -= (int)(profile->dungeon_view_palette_index >> 1u);
     }
     if (distance > sight_range) {
@@ -7681,6 +7698,17 @@ static int csb_v1_runtime_f0200_visible_party_distance(
     return F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
         source_x, source_y, profile->party_x, profile->party_y,
         csb_v1_runtime_f0199_square_blocks_view, &context);
+}
+
+static int csb_v1_runtime_f0200_visible_party_distance(
+    CSB_V1_RuntimeProfile *profile,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    uint16_t group_thing, int creature_count,
+    int level, int source_x, int source_y)
+{
+    return csb_v1_runtime_f0200_visible_party_distance_for_creature(
+        profile, creature, group_thing, creature_count, -1,
+        level, source_x, source_y);
 }
 
 /* ReDMCSB GROUP.C F0209:T0209084/T0209085 uses F0228 to build a primary and
@@ -14500,9 +14528,9 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         const struct CreatureBehaviorProfile_Compat *creature =
                             CREATURE_GetProfile_Compat(thing_record[4]);
                         visible_distance =
-                            csb_v1_runtime_f0200_visible_party_distance(
+                            csb_v1_runtime_f0200_visible_party_distance_for_creature(
                                 profile, creature, (uint16_t)thing,
-                                creature_count, record->mapIndex,
+                                creature_count, creature_index, record->mapIndex,
                                 record->mapX, record->mapY);
                         /* ReDMCSB GROUP.C F0209:2355-2359 updates the
                          * last-seen party before turning or attacking. A
@@ -14551,16 +14579,42 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                              CREATURE_ATTR_MASK_SIDE_ATTACK) != 0;
                         source_range = DM1_ATTACK_RANGE(source_info.ranges);
                     }
-                    if (has_source_info && visible_distance == 0) {
-                        /* ReDMCSB GROUP.C F0209 falls from C38 into
-                         * T0209082 when F0200 cannot see the party: retain
-                         * the last-seen target and run the C7 approach
-                         * movement path instead of turning/attacking through
-                         * an obstructed route. */
-                        flags = (uint16_t)((flags & 0xFFF0u) | 7u);
-                        csb_v1_runtime_write_u16(thing_record + 14, flags);
-                        csb_v1_runtime_apply_group_behavior_timeline_record_internal(
-                            profile, record);
+                    if (has_source_info &&
+                        (!visible_distance || (!has_side_attack &&
+                         creature_direction != primary_direction))) {
+                        /* GROUP.C F0209:2355-2375 checks the acting creature
+                         * before the cell shuffle. Its fallback calls F0200
+                         * again for the whole group. A different creature
+                         * may see the party, in which case this creature
+                         * turns rather than attacking or abandoning C6. */
+                        const struct CreatureBehaviorProfile_Compat *creature =
+                            CREATURE_GetProfile_Compat(thing_record[4]);
+                        int group_distance =
+                            csb_v1_runtime_f0200_visible_party_distance(
+                                profile, creature, (uint16_t)thing,
+                                creature_count, record->mapIndex,
+                                record->mapX, record->mapY);
+                        if (!group_distance) {
+                            flags = (uint16_t)((flags & 0xFFF0u) | 7u);
+                            csb_v1_runtime_write_u16(thing_record + 14, flags);
+                            csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+                                profile, record);
+                            return;
+                        }
+                        if (active_group) {
+                            active_group->target_map_x = profile->party_x;
+                            active_group->target_map_y = profile->party_y;
+                        }
+                        csb_v1_runtime_set_active_group_direction_creature(
+                            profile, (uint16_t)thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary_direction, creature_index, creature_count,
+                            creature_count > 1 &&
+                            (source_info.attributes & DM1_ATTR_SIZE_MASK) == 1u);
+                        csb_v1_runtime_schedule_c38_attack_event(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, (int)thing_record[4],
+                            creature_index, 2u);
                         return;
                     }
                     /* ReDMCSB GROUP.C F0209 only enters F0207 when the

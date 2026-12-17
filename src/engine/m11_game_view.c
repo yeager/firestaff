@@ -6884,6 +6884,25 @@ static int m11_csb_present_atari_st_runtime_hud(
         receipt.material_count != CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT) {
         return 0;
     }
+    {
+        CSB_V1_CSBWinChampionIcon0232 icons[4];
+        int i;
+        memset(icons, 0, sizeof(icons));
+        if (profile->runtime.party_state_valid) {
+            const CSB_V1_PartyState *party = &profile->runtime.party_state;
+            for (i = 0; i < party->ChampionCount && i < 4; ++i) {
+                const CSB_V1_Champion *champion = &party->Champions[i];
+                icons[i].living = champion->CurrentHealth > 0;
+                icons[i].cell = champion->Cell;
+                icons[i].direction = champion->Direction;
+            }
+        }
+        if (!csb_v1_csbwin_layout_0232_draw_champion_icons(
+                &layout, icons, profile->runtime.party_dir,
+                state->dm1HeldChampionIconOrdinal,
+                m11_csb_csbwin_hud_source_resolver, state,
+                candidate, sizeof(candidate))) return 0;
+    }
     /* C232's static magic material is completed by the live F0394 pass. */
     (void)m11_csb_atari_st_draw_spell_area(state, profile, candidate);
     if (state->inventoryPanelActive) {
@@ -6955,14 +6974,14 @@ static int m11_csb_present_atari_st_runtime_hud(
     }
     if (!csb_v1_atari_hud_draw_bar_graphs(candidate, sizeof(candidate),
                                           champion_bars)) return 0;
-    /* ReDMCSB PANEL.C F0349:1930 draws Atari's C205/C206 mouth animation
-     * directly to screen at (56,46). The ordinary C545 helper is relative to
-     * the 224x136 viewport and is bypassed by this source-owned C232 path. */
+    /* F0349 draws at C545's inner origin (56,13) in C017. The
+     * Atari viewport is placed at (48,33) in the host framebuffer. */
     if (state->v1MouthAnimationFrameCount > 0 &&
         state->v1MouthVisualIconIndex > 0) {
         (void)m11_draw_dm_object_icon_index(
             state, candidate, 320, 200,
-            state->v1MouthVisualIconIndex, 56, 46, 0);
+            state->v1MouthVisualIconIndex,
+            48 + layout.mouth_box.x1 + 1, 33 + layout.mouth_box.y1 + 1, 0);
     }
     for (y = 0; y < 200; ++y) {
         memcpy(framebuffer + (size_t)y * (size_t)framebuffer_width,
@@ -49413,7 +49432,11 @@ static int m11_csb_atari_st_inventory_source_slot_at_point(
     const M11_GameViewState *state, int x, int y, int *out_source_slot);
 static int m11_csb_fmtowns_inventory_source_slot_at_point(
     const M11_GameViewState *state, int x, int y, int *out_source_slot);
+static int m11_csb_amiga_inventory_source_slot_at_point(
+    const M11_GameViewState *state, int x, int y, int *out_source_slot);
 static int m11_csb_atari_st_inventory_control_at_point(
+    const M11_GameViewState *state, int x, int y, int *out_command);
+static int m11_csb_amiga_inventory_control_at_point(
     const M11_GameViewState *state, int x, int y, int *out_command);
 static int m11_csb_fmtowns_inventory_control_at_point(
     const M11_GameViewState *state, int x, int y, int *out_command);
@@ -50787,12 +50810,14 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
             state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
                 ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
         int nativeSlot = -1, vx, vy;
-        /* F31 C017/C696 replaces the PC3.4 inventory surface. Resolve
-         * mouse-up through the same source rectangles as mouse-down before
-         * the unrelated PC3.4 status/slot tables can consume this point.
-         * F0302 already committed the press, so never exchange it twice. */
-        if (m11_csb_is_fmtowns_profile(profile)) {
+        /* C017/C696 replaces the PC3.4 inventory surface. Resolve release
+         * through the same native rectangles as the press. F0302 already
+         * committed the press, so never exchange the same slot twice. */
+        if (m11_csb_is_fmtowns_profile(profile) ||
+            m11_csb_is_amiga_profile(profile)) {
             if (m11_csb_fmtowns_inventory_source_slot_at_point(
+                    state, x, y, &nativeSlot) ||
+                m11_csb_amiga_inventory_source_slot_at_point(
                     state, x, y, &nativeSlot)) {
                 if (nativeSlot + 8 == sourceSlotBox)
                     return M11_GAME_INPUT_REDRAW;
@@ -50809,7 +50834,8 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         /* CHAMPION.C F0302:662-711 commits on mouse-down. Resolve the
          * same Atari/F31 native rectangle on release to avoid undoing it. */
         if ((m11_csb_atari_st_inventory_source_slot_at_point(state, x, y, &nativeSlot) ||
-             m11_csb_fmtowns_inventory_source_slot_at_point(state, x, y, &nativeSlot)) &&
+             m11_csb_fmtowns_inventory_source_slot_at_point(state, x, y, &nativeSlot) ||
+             m11_csb_amiga_inventory_source_slot_at_point(state, x, y, &nativeSlot)) &&
             nativeSlot + 8 == sourceSlotBox) return M11_GAME_INPUT_REDRAW;
     }
     /* The C211..C218 status-hand boxes are a separate ReDMCSB COMMAND.C
@@ -52162,15 +52188,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         return m11_dispatch_source_panel_candidate(state,x,y);
     }
 
-    /* CSBWin stores C232's eye/mouth hit boxes in the top status-band
-     * coordinate range (the verified mouth box is x55..72, y12..29).  While
-     * C017 owns the visible page they are not champion-status clicks, so
-     * resolve these original controls before the normal C012--C015 top-row
-     * dispatcher can close or switch the inventory panel. */
+    /* Resolve the native C017 face controls before other input routes. */
     if (m11_source_is_csb(state) && state->inventoryPanelActive &&
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
         int control_command = 0;
         if (m11_csb_atari_st_inventory_control_at_point(
+                state, x, y, &control_command) ||
+            m11_csb_amiga_inventory_control_at_point(
                 state, x, y, &control_command) ||
             m11_csb_fmtowns_inventory_control_at_point(
                 state, x, y, &control_command)) {
@@ -52237,6 +52261,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             if ((m11_csb_atari_st_inventory_source_slot_at_point(
                      state, x, y, &source_slot) ||
                  m11_csb_fmtowns_inventory_source_slot_at_point(
+                     state, x, y, &source_slot) ||
+                 m11_csb_amiga_inventory_source_slot_at_point(
                      state, x, y, &source_slot))) {
                 if (!m11_process_v1_inventory_slot_box_click(
                         state, source_slot + 8)) {
@@ -79780,6 +79806,50 @@ static int m11_csb_atari_st_inventory_source_slot_at_point(
     return 1;
 }
 
+/* MEDIA720 F0635/F0378: the 16x16 C507..C536 icon zones own
+ * inventory input. C537..C544 belong to the chest panel when it is open.
+ * F0619 draws a border outside these zones; the border is not clickable. */
+static int m11_csb_amiga_inventory_source_slot_at_point(
+    const M11_GameViewState *state, int x, int y, int *out_source_slot)
+{
+    const CSB_V1_BootProfile *profile;
+    int chest_open;
+    if (out_source_slot) *out_source_slot = -1;
+    if (!state || !state->inventoryPanelActive ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile || !state->csbAmigaInventorySlotValid)
+        return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_amiga_profile(profile)) return 0;
+    /* F0380 searches G0449's slot commands before C081. Only a
+     * C081 panel hit delegates to F0378/G0456 for an open chest. */
+    for (int i = 0; i < 30; ++i) {
+        const int left = state->csbAmigaInventorySlotXY[i][0];
+        const int top = 33 + state->csbAmigaInventorySlotXY[i][1];
+        if (x >= left && x < left + 16 && y >= top && y < top + 16) {
+            if (out_source_slot) *out_source_slot = i;
+            return 1;
+        }
+    }
+    chest_open = m11_v1_open_chest_valid(state);
+    if (chest_open) {
+        CSB_V1_F31InventorySlotRectangle rects[8];
+        if (!csb_v1_media720_f0635_f31_chest_rectangles(
+                state->csbAmigaLayout696, state->csbAmigaLayout696Size, 1, rects))
+            return 0;
+        /* The native C537..C544 rectangles lie inside C101. */
+        for (int i = 0; i < 8; ++i) {
+            const int left = rects[i].x, top = 33 + rects[i].y;
+            if (x >= left && x < left + rects[i].width &&
+                y >= top && y < top + rects[i].height) {
+                if (out_source_slot) *out_source_slot = 30 + i;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /* F31 F0641 installs C696 from the selected graphics package. */
 static int m11_csb_fmtowns_inventory_source_slot_at_point(
     const M11_GameViewState *state, int x, int y, int *out_source_slot)
@@ -79791,6 +79861,42 @@ static int m11_csb_fmtowns_inventory_source_slot_at_point(
     return csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
         (const CSB_V1_BootProfile *)state->csbBootProfile,
         m11_v1_open_chest_valid(state), x, y, out_source_slot);
+}
+
+/* COMMAND.C:413-415,426-427 resolves G0449 in C003 viewport
+ * coordinates. Amiga places C003 at screen (0,33), unlike Atari/PC.
+ * Resolve C545/C546 before status or slot hit testing. C568/C141 is
+ * absent from the Amiga command table. */
+static int m11_csb_amiga_inventory_control_at_point(
+    const M11_GameViewState *state, int x, int y, int *out_command)
+{
+    const CSB_V1_BootProfile *profile;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    int command;
+    if (out_command) *out_command = 0;
+    if (!state || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !m11_csb_is_amiga_profile(profile) ||
+        !state->csbAmigaLayout696 || !state->csbAmigaLayout696Size)
+        return 0;
+    y -= 33;
+    if (csb_v1_media720_f0635_f31_face_rectangles(
+            state->csbAmigaLayout696, state->csbAmigaLayout696Size, 1, face)) {
+        for (int i = 0; i < 2; ++i) {
+            if (x >= face[i].x && x < face[i].x + face[i].width &&
+                y >= face[i].y && y < face[i].y + face[i].height) {
+                if (out_command) *out_command = 70 + i;
+                return 1;
+            }
+        }
+    }
+    command = csb_v1_media720_amiga_inventory_button_command(
+        state->csbAmigaLayout696, state->csbAmigaLayout696Size, x, y);
+    if (!command) return 0;
+    if (out_command) *out_command = command;
+    return 1;
 }
 
 /* COORD.C F0635/F0636 resolves C545/C546 relative to C003.
@@ -79832,9 +79938,8 @@ static int m11_csb_fmtowns_inventory_control_at_point(
     return 0;
 }
 
-/* Mouse.cpp dispatches C232's eye and mouth rectangles independently of the
- * inventory-slot button list. Resolve those original inclusive rectangles
- * before PC3.4 command geometry can reinterpret the point. */
+/* C232 stores the face frames in C017-local coordinates. Resolve the
+ * translated inner controls before the PC3.4 command geometry. */
 static int m11_csb_atari_st_inventory_control_at_point(
     const M11_GameViewState *state, int x, int y, int *out_command)
 {
@@ -79856,17 +79961,8 @@ static int m11_csb_atari_st_inventory_control_at_point(
         !layout.valid) {
         return 0;
     }
-    if (x >= layout.mouth_box.x1 && x <= layout.mouth_box.x2 &&
-        y >= layout.mouth_box.y1 && y <= layout.mouth_box.y2) {
-        if (out_command) *out_command = 70;
-        return 1;
-    }
-    if (x >= layout.eye_box.x1 && x <= layout.eye_box.x2 &&
-        y >= layout.eye_box.y1 && y <= layout.eye_box.y2) {
-        if (out_command) *out_command = 71;
-        return 1;
-    }
-    return 0;
+    return csb_v1_csbwin_layout_0232_inventory_face_at_point(
+        &layout, 48, 33, x, y, out_command);
 }
 
 static int m11_process_v1_inventory_pointer_target(M11_GameViewState* state,
@@ -79893,6 +79989,15 @@ static int m11_process_v1_inventory_pointer_target(M11_GameViewState* state,
                     state, source_slot + 8)) {
                 return 0;
             }
+            if (outSourceSlotBoxIndex) *outSourceSlotBoxIndex = source_slot + 8;
+            return 1;
+        }
+        if (m11_csb_is_amiga_profile(profile)) {
+            int source_slot = -1;
+            if (!m11_csb_amiga_inventory_source_slot_at_point(
+                    state, x, y, &source_slot) ||
+                !m11_process_v1_inventory_slot_box_click(
+                    state, source_slot + 8)) return 0;
             if (outSourceSlotBoxIndex) *outSourceSlotBoxIndex = source_slot + 8;
             return 1;
         }

@@ -245,8 +245,6 @@ int csb_v1_csbwin_layout_0232_build_hud_material_plan(
     const CSB_V1_CSBWinLayout0232 *layout,
     CSB_V1_CSBWinHudMaterialPlan0232 *out_plan)
 {
-    size_t index;
-
     if (!out_plan) return 0;
     memset(out_plan, 0, sizeof(*out_plan));
     if (!layout || !layout->valid ||
@@ -262,16 +260,8 @@ int csb_v1_csbwin_layout_0232_build_hud_material_plan(
         !csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout->magic_box)) {
         return 0;
     }
-    for (index = 0; index < 4u; ++index) {
-        if (!csb_v1_csbwin_layout_0232_rect_is_screen_valid(
-                &layout->party_direction[index]) ||
-            !csb_v1_csbwin_layout_0232_append_hud_material(
-                out_plan, CSB_V1_CSBWIN_HUD_MATERIAL_DIRECTION, 28u,
-                (uint16_t)(index * 19u), &layout->party_direction[index])) {
-            memset(out_plan, 0, sizeof(*out_plan));
-            return 0;
-        }
-    }
+    /* F0292's C028 champion icons depend on the live party. They are
+     * drawn separately after the static movement and magic materials. */
     /* ReDMCSB DEFS.H:8152 declares F0345_INVENTORY_DrawPanel_FoodWaterPoisoned
      * as a separate inventory draw. These four rectangles are transient C017
      * content; composing them in the static plan put the panel over F0128
@@ -334,6 +324,32 @@ int csb_v1_csbwin_layout_0232_build_inventory_icon_material(
     return 1;
 }
 
+int csb_v1_csbwin_layout_0232_inventory_face_at_point(
+    const CSB_V1_CSBWinLayout0232 *layout, int viewport_x, int viewport_y,
+    int x, int y, int *out_command)
+{
+    const CSB_V1_CSBWinRect0232 *boxes[2];
+    int i;
+    if (out_command) *out_command = 0;
+    if (!layout || !layout->valid) return 0;
+    boxes[0] = &layout->mouth_box;
+    boxes[1] = &layout->eye_box;
+    for (i = 0; i < 2; ++i) {
+        const CSB_V1_CSBWinRect0232 *box = boxes[i];
+        if (box->x1 < 0 || box->y1 < 0 ||
+            box->x2 - box->x1 != 17 || box->y2 - box->y1 != 17)
+            continue;
+        if (x >= viewport_x + box->x1 + 1 &&
+            x <= viewport_x + box->x2 - 1 &&
+            y >= viewport_y + box->y1 + 1 &&
+            y <= viewport_y + box->y2 - 1) {
+            if (out_command) *out_command = 70 + i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int csb_v1_csbwin_layout_0232_inventory_slot_at_point(
     const CSB_V1_CSBWinLayout0232 *layout, int viewport_x, int viewport_y,
     int x, int y, uint16_t *out_source_slot)
@@ -347,11 +363,13 @@ int csb_v1_csbwin_layout_0232_inventory_slot_at_point(
          ++source_slot) {
         const CSB_V1_CSBWinIconDisplay0232 *icon = &layout->icon_display[
             CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + source_slot];
-        const int left = viewport_x + icon->pixel_x - 1;
-        const int top = viewport_y + icon->pixel_y - 1;
+        /* COMMAND.C G0449 uses the 16x16 icon zone. F0619 adds a
+         * separate one-pixel margin only when drawing the slot border. */
+        const int left = viewport_x + icon->pixel_x;
+        const int top = viewport_y + icon->pixel_y;
 
         if (icon->pixel_x < 0 || icon->pixel_y < 0) return 0;
-        if (x >= left && x < left + 18 && y >= top && y < top + 18) {
+        if (x >= left && x < left + 16 && y >= top && y < top + 16) {
             if (out_source_slot) *out_source_slot = (uint16_t)source_slot;
             return 1;
         }
@@ -369,6 +387,61 @@ static uint32_t csb_v1_csbwin_layout_0232_hash_bytes(
         hash *= UINT32_C(16777619);
     }
     return hash;
+}
+
+/* CHAMDRAW.C F0292:1018-1030, M026. Each icon is 19x14,
+ * with color 12 transparent over the champion's assigned background. */
+int csb_v1_csbwin_layout_0232_draw_champion_icons(
+    const CSB_V1_CSBWinLayout0232 *layout,
+    const CSB_V1_CSBWinChampionIcon0232 champions[4],
+    int party_direction, int held_icon_ordinal,
+    CSB_V1_CSBWinHudPixelResolver0232 resolver, void *resolver_user_data,
+    uint8_t *pixels, size_t size)
+{
+    static const uint8_t colors[4] = {7u, 11u, 8u, 14u};
+    const uint8_t *atlas = NULL;
+    int width = 0, height = 0, i, x, y, need_atlas = 0;
+    if (!layout || !layout->valid || !champions || !resolver || !pixels ||
+        size < 320u * 200u || party_direction < 0 || party_direction > 3 ||
+        held_icon_ordinal < 0 || held_icon_ordinal > 4) return 0;
+    for (i = 0; i < 4; ++i) {
+        const CSB_V1_CSBWinRect0232 *r = &layout->party_direction[i];
+        if (!csb_v1_csbwin_layout_0232_rect_is_screen_valid(r) ||
+            r->x2 - r->x1 != 18 || r->y2 - r->y1 != 13 ||
+            (champions[i].living &&
+             (champions[i].cell > 3 || champions[i].direction > 3))) return 0;
+        if (champions[i].living &&
+            (((champions[i].cell + 4 - party_direction) & 3) + 1) != held_icon_ordinal)
+            need_atlas = 1;
+    }
+    if (need_atlas && (!resolver(resolver_user_data, 28u, &atlas, &width, &height) ||
+                       !atlas || width < 76 || height < 14)) return 0;
+    /* Clear the four screen cells before repainting the living champions.
+     * This also removes icons left behind after a party turn or death. */
+    for (i = 0; i < 4; ++i) {
+        const CSB_V1_CSBWinRect0232 *r = &layout->party_direction[i];
+        for (y = r->y1; y <= r->y2; ++y)
+            for (x = r->x1; x <= r->x2; ++x)
+                pixels[(size_t)y * 320u + (size_t)x] = 0u;
+    }
+    for (i = 0; i < 4; ++i) {
+        const CSB_V1_CSBWinRect0232 *r;
+        int cell, facing;
+        if (!champions[i].living) continue;
+        cell = (champions[i].cell + 4 - party_direction) & 3;
+        facing = (champions[i].direction + 4 - party_direction) & 3;
+        if (cell + 1 == held_icon_ordinal) continue;
+        r = &layout->party_direction[cell];
+        for (y = 0; y < 14; ++y) {
+            for (x = 0; x < 19; ++x) {
+                uint8_t color = atlas[(size_t)y * (size_t)width +
+                                      (size_t)(facing * 19 + x)];
+                pixels[(size_t)(r->y1 + y) * 320u + (size_t)(r->x1 + x)] =
+                    color == 12u ? colors[i] : color;
+            }
+        }
+    }
+    return 1;
 }
 
 int csb_v1_csbwin_layout_0232_compose_hud(

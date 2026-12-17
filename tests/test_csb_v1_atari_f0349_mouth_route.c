@@ -118,7 +118,7 @@ static int draw_and_check_source_frame(
         for (x = 0; x < 320; ++x) {
             const size_t pixel = (size_t)y * 320u + (size_t)x;
             if (neutral[pixel] != frame[pixel]) {
-                if (x >= 56 && x < 72 && y >= 46 && y < 62)
+                if (x >= 104 && x < 120 && y >= 46 && y < 62)
                     ++changed_in_icon;
                 else
                     ++changed_outside;
@@ -131,7 +131,7 @@ static int draw_and_check_source_frame(
             const unsigned char expected = (unsigned char)(atlas->pixels[
                 (size_t)(zone.y + y) * atlas->width + (size_t)(zone.x + x)] &
                 M11_FB_INDEX_MASK);
-            if (frame[(size_t)(46 + y) * 320u + (size_t)(56 + x)] !=
+            if (frame[(size_t)(46 + y) * 320u + (size_t)(104 + x)] !=
                 expected) matches_source = 0;
         }
     }
@@ -285,8 +285,8 @@ static int run_atari_f0349(const char *data_dir, const char *mini_path)
           "controlled hand setup uses the authentic Atari food Thing");
     expected_food = consumer_food_before + food_amounts[food_icon - 168];
     if (expected_food > 2048) expected_food = 2048;
-    mouth_x = (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
-    mouth_y = (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
+    mouth_x = 48 + (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
+    mouth_y = 33 + (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
 
     CHECK(M11_GameView_HandlePointerButton(
               &view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
@@ -313,7 +313,7 @@ static int run_atari_f0349(const char *data_dir, const char *mini_path)
                   view.v1MouthVisualIconIndex == expected_icon,
               "Atari F0349 presents C206/C205 in source order");
         CHECK(draw_and_check_source_frame(&view, expected_icon, neutral, frame),
-              "Atari mouth frame matches the original icon at screen (56,46)");
+              "Atari mouth frame matches the original icon at screen (104,46)");
         CHECK(M11_GameView_AcknowledgeFoodPresentation(&view, serial),
               "Atari F0349 acknowledges only the rendered source frame");
         for (wait = 0; wait < 8; ++wait) {

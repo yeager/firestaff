@@ -497,6 +497,32 @@ int csb_v1_fmtowns_f0346_candidate_rectangles(
     return 1;
 }
 
+/* COMMAND.C:413-415, G0449 on Amiga. C696 contains type-1
+ * children of C561/C563/C565. C568/C141 is excluded by the source
+ * MEDIA505 guard on A31/A35. C003 is the viewport coordinate space. */
+int csb_v1_media720_amiga_inventory_button_command(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    static const int zones[3] = { 562, 564, 566 };
+    static const int commands[3] = { 140, 145, 11 };
+    int i;
+    for (i = 0; i < 3; ++i) {
+        CSB_V1_LayoutRecordView zone, parent;
+        if (!layout_record(layout, size, 1, (uint16_t)zones[i], &zone) ||
+            zone.type != 1 || zone.parent != zones[i] - 1 ||
+            !layout_record(layout, size, 1, zone.parent, &parent) ||
+            parent.type != 9 || parent.parent != 4 ||
+            parent.data1 <= 0 || parent.data2 <= 0 ||
+            zone.data1 < 0 || zone.data2 < 0 ||
+            zone.data1 + parent.data1 > 224 ||
+            zone.data2 + parent.data2 > 136) return 0;
+        if (x >= zone.data1 && x < zone.data1 + parent.data1 &&
+            y >= zone.data2 && y < zone.data2 + parent.data2)
+            return commands[i];
+    }
+    return 0;
+}
+
 int csb_v1_fmtowns_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y)
 {
@@ -537,7 +563,10 @@ int csb_v1_media720_f0635_f31_chest_rectangles(
     for (i = 0; i < 8; ++i) {
         CSB_V1_LayoutRecordView slot;
         if (!layout_record(layout, size, be, (uint16_t)(537 + i), &slot) ||
-            slot.type != 1 || slot.parent != 106) return 0;
+            slot.type != 1 || slot.parent != 106 ||
+            slot.data1 < 0 || slot.data2 < 0 ||
+            slot.data1 + parent.data1 > size_record.data1 ||
+            slot.data2 + parent.data2 > size_record.data2) return 0;
         out_rectangles[i].x = left + slot.data1;
         out_rectangles[i].y = top + slot.data2;
         out_rectangles[i].width = parent.data1;

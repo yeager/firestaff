@@ -1,3 +1,17 @@
+## Source-owned sight and inventory input (2026-12-17)
+
+ReDMCSB GROUP.C F0200/F0209 checks the acting creature before testing
+group visibility and preserves the edition-specific invisible-party
+random draws. Atari C232 inventory and face controls now use the
+translated 16x16 source zones, including the native mouth animation
+origin. Amiga inventory input follows C696 slot order before the
+chest panel route. Amiga original-media tests exercise all 30 inventory
+slots; chest clicks are skipped when the loaded dungeon has no readable
+container. Atari status icons use the champion cell and facing, and native
+face controls and mouth animation use translated coordinates. Original-media
+and controlled runtime checks cover these paths; full interactive parity
+remains open.
+
 ## Native monster timing and platform HUDs (2026-12-17)
 
 ReDMCSB GROUP.C F0205 now consumes the shared random stream for opposite

@@ -1305,8 +1305,8 @@ int main(void)
             CHECK(profile && csb_v1_csbwin_layout_0232_read_graphics_dat(
                                  profile->graphics_path, &layout) && layout.valid &&
                       M11_GameView_HandlePointerButton(
-                          &view, (layout.mouth_box.x1 + layout.mouth_box.x2) / 2,
-                          (layout.mouth_box.y1 + layout.mouth_box.y2) / 2,
+                          &view, 48 + (layout.mouth_box.x1 + layout.mouth_box.x2) / 2,
+                          33 + (layout.mouth_box.y1 + layout.mouth_box.y2) / 2,
                           M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
                       view.inventoryPanelActive && view.v1FoodWaterPanelActive,
                   "stock CSBWin C232 mouth wins over the overlapping top-row route");
@@ -1330,10 +1330,10 @@ int main(void)
                 memset(framebuffer, 0, sizeof(framebuffer));
                 M11_GameView_Draw(&view, framebuffer, 320, 200);
                 CHECK(bar_width >= 0 &&
-                          framebuffer[69 * 320 + 113] == bar_color &&
-                          framebuffer[92 * 320 + 113] == water_bar_color &&
-                          framebuffer[69 * 320 + 113 + bar_width + 1] == 12u &&
-                          framebuffer[92 * 320 + 113 + water_bar_width + 1] == 12u,
+                          framebuffer[(33 + 69) * 320 + 48 + 113] == bar_color &&
+                          framebuffer[(33 + 92) * 320 + 48 + 113] == water_bar_color &&
+                          framebuffer[(33 + 69) * 320 + 48 + 113 + bar_width + 1] == 12u &&
+                          framebuffer[(33 + 92) * 320 + 48 + 113 + water_bar_width + 1] == 12u,
                       "stock CSBWin mouth frame uses Viewport.cpp food/water bar geometry");
                 memset(&label_receipt, 0, sizeof(label_receipt));
                 CHECK(profile && csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
@@ -1354,9 +1354,9 @@ int main(void)
                         }
                     }
                     CHECK(label_pixel >= 0 &&
-                              framebuffer[(layout.food_label_box.y1 +
+                              framebuffer[(33 + layout.food_label_box.y1 +
                                            label_pixel / label_width) * 320 +
-                                          layout.food_label_box.x1 +
+                                          48 + layout.food_label_box.x1 +
                                           label_pixel % label_width] ==
                                   food_label[label_pixel],
                           "stock CSBWin mouth frame copies C030 at C232's decoded destination");
@@ -1392,9 +1392,9 @@ int main(void)
                             }
                         }
                         CHECK(poison_pixel >= 0 &&
-                                  framebuffer[(layout.poison_box.y1 +
+                                  framebuffer[(33 + layout.poison_box.y1 +
                                                poison_pixel / poison_width) * 320 +
-                                              layout.poison_box.x1 +
+                                              48 + layout.poison_box.x1 +
                                               poison_pixel % poison_width] ==
                                       poison_label[poison_pixel],
                               "CSBWin poisonCount route copies C032 at C232's decoded destination");
@@ -1695,16 +1695,16 @@ int main(void)
                     for (int px = 0; px < 320; ++px) {
                         if (base_frame[py * 320 + px] ==
                             mouth_frame[py * 320 + px]) continue;
-                        if (px >= 56 && px < 72 && py >= 46 && py < 62)
+                        if (px >= 104 && px < 120 && py >= 46 && py < 62)
                             ++mouth_changes;
                         else
                             ++outside_changes;
                     }
                 }
                 CHECK(mouth_changes > 0u && outside_changes == 0u,
-                      "Atari F0349 C206 mouth frame draws only at ReDMCSB screen (56,46)");
+                      "Atari F0349 C206 mouth frame draws only at ReDMCSB screen (104,46)");
                 if (mouth_changes > 0u && outside_changes == 0u)
-                    puts("PASS: authentic Atari C232 draws F0349 C206 at (56,46)");
+                    puts("PASS: authentic Atari C232 draws F0349 C206 at (104,46)");
             }
             {
                 CSB_V1_CSBWinLayout0232 layout;

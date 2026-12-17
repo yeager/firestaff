@@ -256,6 +256,11 @@ int csb_v1_fmtowns_f0346_candidate_rectangles(
     const uint8_t *layout, size_t size,
     CSB_V1_F31InventorySlotRectangle out_rectangles[3]);
 
+/* Amiga G0449 C562/C564/C566, in C003 viewport coordinates.
+ * C568 is not an Amiga command. */
+int csb_v1_media720_amiga_inventory_button_command(
+    const uint8_t *layout, size_t size, int x, int y);
+
 /* F31 G0449's save/rest/close/music controls, in viewport coordinates. */
 int csb_v1_fmtowns_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y);

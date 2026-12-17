@@ -111,12 +111,56 @@ static void check_real_layout(const char *path)
     }
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout.eye_box));
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout.mouth_box));
+    /* Authentic C232 frames are C017-local. G0449 A20 accepts only
+     * the inner 16x16 pixels after the viewport is placed at (48,33). */
+    {
+        int command = -1;
+        CHECK(layout.eye_box.x1 == 11 && layout.eye_box.y1 == 12 &&
+              layout.mouth_box.x1 == 55 && layout.mouth_box.y1 == 12);
+        CHECK(csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 60, 46, &command) && command == 71);
+        CHECK(csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 75, 61, &command) && command == 71);
+        CHECK(csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 104, 46, &command) && command == 70);
+        CHECK(csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 119, 61, &command) && command == 70);
+        CHECK(!csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 64, 20, &command) && command == 0);
+        CHECK(!csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 103, 45, &command) && command == 0);
+        CHECK(!csb_v1_csbwin_layout_0232_inventory_face_at_point(
+            &layout, 48, 33, 120, 62, &command) && command == 0);
+    }
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout.poison_box));
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(
         &layout.food_water_box));
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(
         &layout.movement_box));
     CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout.magic_box));
+    /* COMMAND.C G0449 A20 uses the 16x16 icon pixels, without
+     * F0619's visual border. C232 stores viewport-relative coordinates. */
+    static const int xy[30][2] = {
+        {6,53},{62,53},{34,26},{34,46},{34,66},{34,86},{6,90},
+        {79,73},{62,90},{79,90},{6,33},{6,73},{62,73},{66,33},
+        {83,16},{100,16},{117,16},{134,16},{151,16},{168,16},
+        {185,16},{202,16},{83,33},{100,33},{117,33},{134,33},
+        {151,33},{168,33},{185,33},{202,33}
+    };
+    {
+        uint16_t slot;
+        for (int i = 0; i < 30; ++i) {
+            const int x = 48 + xy[i][0], y = 33 + xy[i][1];
+            for (int dy = 0; dy < 16; ++dy)
+                for (int dx = 0; dx < 16; ++dx)
+                    CHECK(csb_v1_csbwin_layout_0232_inventory_slot_at_point(
+                        &layout, 48, 33, x + dx, y + dy, &slot) && slot == i);
+        }
+        CHECK(!csb_v1_csbwin_layout_0232_inventory_slot_at_point(
+            &layout, 48, 33, 53, 94, &slot));
+        CHECK(!csb_v1_csbwin_layout_0232_inventory_slot_at_point(
+            &layout, 48, 33, 70, 94, &slot));
+    }
     CHECK(layout.default_graphic_list[0] != 0u);
     CHECK(layout.default_graphic_list[
         CSB_V1_CSBWIN_LAYOUT_0232_DEFAULT_GRAPHIC_COUNT - 1u] != 0u);
@@ -580,7 +624,7 @@ static void check_hud_composition(const CSB_V1_CSBWinHudMaterialPlan0232 *plan)
         plan, resolve_test_hud_source, &source, frame, sizeof(frame), &receipt));
     CHECK(receipt.valid && receipt.material_count == plan->count &&
           receipt.source_hash != 0u && receipt.composed_hash != 0u);
-    CHECK(frame[30u * 320u + 10u] == 28u + 0x20u);
+    CHECK(frame[30u * 320u + 10u] == 0xa5u);
     CHECK(frame[160u * 320u + 216u] == 9u + 0x20u);
     /* C232 food/water/poison rectangles are F0345 inventory content, not
      * static F0128 HUD material. The original viewport at this point stays
@@ -640,12 +684,44 @@ static void check_real_hud_composition(const char *path)
         &plan, resolve_real_hud_source, &source, frame, sizeof(frame), &receipt));
     CHECK(receipt.valid && receipt.material_count == plan.count &&
           receipt.source_hash != 0u && receipt.composed_hash != 0u);
-    CHECK(source.pixels[28] &&
-          frame[(size_t)plan.entries[0].destination.y1 * 320u +
-                plan.entries[0].destination.x1] == source.pixels[28][0]);
     CHECK(source.pixels[9] &&
-          frame[(size_t)plan.entries[5].destination.y1 * 320u +
-                plan.entries[5].destination.x1] == source.pixels[9][0]);
+          frame[(size_t)plan.entries[1].destination.y1 * 320u +
+                plan.entries[1].destination.x1] == source.pixels[9][0]);
+    {
+        CSB_V1_CSBWinChampionIcon0232 champions[4] = {
+            {1, 2, 1}, {1, 0, 3}, {0, 0, 0}, {0, 0, 0}
+        };
+        int cell, facing, x, y;
+        memset(frame, 0xa5, sizeof(frame));
+        CHECK(csb_v1_csbwin_layout_0232_draw_champion_icons(
+            &layout, champions, 1, 0, resolve_real_hud_source, &source,
+            frame, sizeof(frame)));
+        CHECK(source.pixels[28] && source.widths[28] >= 76 &&
+              source.heights[28] >= 14);
+        if (source.pixels[28] && source.widths[28] >= 76 &&
+            source.heights[28] >= 14) {
+            for (int i = 0; i < 2; ++i) {
+                const uint8_t colors[2] = {7u, 11u};
+                const CSB_V1_CSBWinRect0232 *r;
+                cell = (champions[i].cell + 3) & 3;
+                facing = (champions[i].direction + 3) & 3;
+                r = &layout.party_direction[cell];
+                for (y = 0; y < 14; ++y) for (x = 0; x < 19; ++x) {
+                    const uint8_t c = source.pixels[28][
+                        y * source.widths[28] + facing * 19 + x];
+                    CHECK(frame[(r->y1 + y) * 320 + r->x1 + x] ==
+                          (c == 12u ? colors[i] : c));
+                }
+            }
+        }
+        CHECK(frame[layout.party_direction[0].y1 * 320 +
+                    layout.party_direction[0].x1] == 0u);
+        CHECK(csb_v1_csbwin_layout_0232_draw_champion_icons(
+            &layout, champions, 1, 2, resolve_real_hud_source, &source,
+            frame, sizeof(frame)));
+        CHECK(frame[layout.party_direction[1].y1 * 320 +
+                    layout.party_direction[1].x1] == 0u);
+    }
     for (index = 0u; index < plan.count; ++index) {
         CHECK(plan.entries[index].kind !=
                   CSB_V1_CSBWIN_HUD_MATERIAL_FOOD_WATER &&
@@ -1800,12 +1876,10 @@ int main(void)
     CHECK(!csb_v1_csbwin_layout_0232_rect_is_screen_valid(NULL));
     CHECK(csb_v1_csbwin_layout_0232_build_hud_material_plan(&layout, &plan));
     CHECK(plan.valid && plan.count == CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT);
-    CHECK(plan.entries[0].graphic_index == 28u && plan.entries[0].source_x == 0u);
-    CHECK(plan.entries[3].graphic_index == 28u && plan.entries[3].source_x == 57u);
-    CHECK(plan.entries[4].graphic_index == 13u &&
-          plan.entries[4].destination.y1 == 88);
-    CHECK(plan.entries[5].graphic_index == 9u &&
-          plan.entries[5].destination.y1 == 160);
+    CHECK(plan.entries[0].graphic_index == 13u &&
+          plan.entries[0].destination.y1 == 88);
+    CHECK(plan.entries[1].graphic_index == 9u &&
+          plan.entries[1].destination.y1 == 160);
     for (index = 0; index < (int)plan.count; ++index) {
         CHECK(plan.entries[index].kind !=
                   CSB_V1_CSBWIN_HUD_MATERIAL_FOOD_WATER &&
@@ -1830,11 +1904,11 @@ int main(void)
         {
             uint16_t source_slot = UINT16_MAX;
             CHECK(csb_v1_csbwin_layout_0232_inventory_slot_at_point(
-                &layout, 48, 33, 59, 56, &source_slot) && source_slot == 0u);
+                &layout, 48, 33, 60, 57, &source_slot) && source_slot == 0u);
             CHECK(csb_v1_csbwin_layout_0232_inventory_slot_at_point(
-                &layout, 48, 33, 76, 73, &source_slot) && source_slot == 0u);
+                &layout, 48, 33, 75, 72, &source_slot) && source_slot == 0u);
             CHECK(!csb_v1_csbwin_layout_0232_inventory_slot_at_point(
-                &layout, 48, 33, 77, 56, &source_slot) &&
+                &layout, 48, 33, 59, 56, &source_slot) &&
                 source_slot == UINT16_MAX);
         }
         CHECK(!csb_v1_csbwin_layout_0232_build_inventory_icon_material(

@@ -22,7 +22,7 @@ typedef struct {
 /* The always-present HUD contains the four direction buttons plus movement
  * and magic controls. ReDMCSB DEFS.H:8152 declares F0345 as the separate
  * inventory food/water/poison panel owner. */
-#define CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT 6u
+#define CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT 2u
 #define CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST 8u
 #define CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_COUNT 30u
 #define CSB_V1_CSBWIN_LAYOUT_0232_OBJECT_GRAPHIC_FIRST 42u
@@ -98,12 +98,27 @@ typedef struct {
     CSB_V1_CSBWinIconDisplay0232 destination;
 } CSB_V1_CSBWinInventoryIconMaterial0232;
 
+/* F0292 draws each living champion's facing icon into the screen cell
+ * selected by Cell and party direction. Array positions are champion indices. */
+typedef struct {
+    int living;
+    uint8_t cell;
+    uint8_t direction;
+} CSB_V1_CSBWinChampionIcon0232;
+
 /* A source image resolver is deliberately supplied by the caller.  C232 is
  * a layout record; it never owns a synthetic replacement for a missing
  * GRAPHICS.DAT image.  Pixels stay valid for the whole composition call. */
 typedef int (*CSB_V1_CSBWinHudPixelResolver0232)(
     void *user_data, uint16_t graphic_index, const uint8_t **out_pixels,
     int *out_width, int *out_height);
+
+int csb_v1_csbwin_layout_0232_draw_champion_icons(
+    const CSB_V1_CSBWinLayout0232 *layout,
+    const CSB_V1_CSBWinChampionIcon0232 champions[4],
+    int party_direction, int held_icon_ordinal,
+    CSB_V1_CSBWinHudPixelResolver0232 resolver, void *resolver_user_data,
+    uint8_t *pixels, size_t size);
 
 typedef struct {
     int valid;
@@ -150,6 +165,13 @@ int csb_v1_csbwin_layout_0232_build_inventory_icon_material(
     const CSB_V1_CSBWinLayout0232 *layout, uint16_t source_slot,
     uint16_t object_name_index,
     CSB_V1_CSBWinInventoryIconMaterial0232 *out_material);
+
+/* C232 face rectangles include their one-pixel frames and are local
+ * to C017. Resolve the 16x16 inner controls after viewport placement.
+ * Commands are the ReDMCSB G0449 C070/C071 values. */
+int csb_v1_csbwin_layout_0232_inventory_face_at_point(
+    const CSB_V1_CSBWinLayout0232 *layout, int viewport_x, int viewport_y,
+    int x, int y, int *out_command);
 
 /* CSBWin Character.cpp::DisplayBackpackItem uses IconDisplay[n + 8] as an
  * inclusive 18x18 screen-space slot rectangle after C017 is copied to its

@@ -5921,6 +5921,39 @@ int main(void)
                     }
                 }
                 CHECK(mismatch == 0, "F31 source available/selected rune glyphs match M653 in every mode");
+                if (!offsetY) {
+                    /* SPELDRAW.C F0393 uses C224+5*caster, visiting all
+                     * living slots. C696 CDATA gives these tab origins;
+                     * F0650 C228+5*caster left-aligns the native name.
+                     * Inspect the untouched top row and the first M653
+                     * character independently of the M11 glyph painter. */
+                    static const int tab_x[4][4] = {
+                        {233,280,294,308}, {233,247,294,308},
+                        {233,247,261,308}, {233,247,261,275}
+                    };
+                    const CSB_V1_PartyState *party = &live_profile->runtime.party_state;
+                    unsigned char ch = party->Champions[caster].Name[0];
+                    int bad_tabs = 0, bad_name = 0;
+                    for (int slot = 0; slot < 4; ++slot) {
+                        unsigned char expected = slot < party->ChampionCount &&
+                            party->Champions[slot].CurrentHealth ? 4u : 0u;
+                        if (framebuffer[42 * 320 + tab_x[caster][slot]] != expected)
+                            ++bad_tabs;
+                    }
+                    if (!ch || ch >= 128) ++bad_name;
+                    else for (int y = 0; y < 6; ++y)
+                        for (int x = 0; x < 6; ++x) {
+                            int bit = y * 1024 + ch * 8 + 3 + x;
+                            int ink = view.originalFont.bitmap[bit / 8] &
+                                (0x80u >> (bit % 8));
+                            int expected = ink ? 0 : 4;
+                            if (framebuffer[(44 + y) * 320 + 235 + 14 * caster + x] != expected)
+                                ++bad_name;
+                        }
+                    CHECK(bad_tabs == 0, "F31E F0393 inverts every living native caster tab");
+                    CHECK(bad_name == 0, "F31E F0393 prints the selected native caster name in M653");
+                }
+
                 {
                     uint8_t sourcePanel[87 * 33];
                     int savedCaster = view.dm1SpellCasting.magicCasterIndex;

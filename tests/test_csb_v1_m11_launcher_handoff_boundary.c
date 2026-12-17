@@ -2813,8 +2813,8 @@ static void expect_atari_f0349_empty_hand_route(M11_GameViewState *view)
     if (profile && profile->graphics_path[0] &&
         csb_v1_csbwin_layout_0232_read_graphics_dat(
             profile->graphics_path, &layout) && layout.valid) {
-        center_x = (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
-        center_y = (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
+        center_x = 48 + (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
+        center_y = 33 + (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
     }
     expect_true(view && view->inventoryPanelActive &&
                     view->dm1InventoryChampionOrdinal == 2 &&
@@ -3348,6 +3348,164 @@ static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
                 "Amiga inventory command restores C013 source surface");
 }
 
+/* G0449 searches C507..C536 before C081 delegates to F0378/G0456.
+ * Resolve the boxes independently from the original C696 records. Test
+ * press and release on a real native weapon, including the two inventory
+ * boxes inside C101 while a chest is open. No original data is written. */
+static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_DungeonData *dungeon = profile ? profile->runtime.dungeon_handle : NULL;
+    CSB_V1_AmigaGraphicsItem item;
+    M11_GameViewState *saved_view = NULL;
+    CSB_V1_RuntimeProfile *saved_runtime = NULL;
+    uint8_t *saved_raw = NULL;
+    const uint8_t *graphics = view ? view->assetLoader.csbAmigaData : NULL;
+    size_t graphics_size = view && view->assetLoader.csbAmigaDataSize > 0
+        ? (size_t)view->assetLoader.csbAmigaDataSize : 0u;
+    int x[38], y[38], weapon = THING_NONE, chest = THING_NONE;
+    int geometry_ok = 1, failures = 0, release_failures = 0;
+    uint16_t type, parent;
+    int16_t px, py;
+    unsigned short chest_slots[8];
+
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !dungeon || !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        !graphics || !csb_v1_amiga_graphics_item(graphics, graphics_size, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > graphics_size ||
+        (size_t)item.decompressedByteCount > graphics_size - (size_t)item.dataOffset) {
+        expect_true(0, "Amiga native pointer fixture has original C696 and live party");
+        return;
+    }
+    const uint8_t *layout = graphics + item.dataOffset;
+    size_t layout_size = item.decompressedByteCount;
+    geometry_ok &= amiga_layout_record(layout, layout_size, 105u, &type, &parent, &px, &py) &&
+                   type == 9u && parent == 4u && px == 16 && py == 16;
+    geometry_ok &= amiga_layout_record(layout, layout_size, 106u, &type, &parent, &px, &py) &&
+                   type == 9u && parent == 101u && px == 16 && py == 16;
+    /* C101 is centered on its C100 dimensions. C537..C544 are
+     * relative to that panel, unlike C507..C536's viewport positions. */
+    int chest_width = 0, chest_height = 0, chest_x = 0, chest_y = 0;
+    if (amiga_layout_record(layout, layout_size, 100u, &type, &parent, &px, &py) &&
+        type == 9u && parent == 4u) {
+        chest_width = px;
+        chest_height = py;
+    } else geometry_ok = 0;
+    if (amiga_layout_record(layout, layout_size, 101u, &type, &parent, &px, &py) &&
+        type == 0u && parent == 100u) {
+        chest_x = px - ((chest_width + 1) >> 1);
+        chest_y = py - ((chest_height + 1) >> 1);
+    } else geometry_ok = 0;
+    geometry_ok &= chest_x == 80 && chest_y == 52 &&
+                   chest_width == 144 && chest_height == 73;
+    for (int i = 0; i < 38; ++i) {
+        if (!amiga_layout_record(layout, layout_size, 507u + (unsigned)i,
+                                &type, &parent, &px, &py) ||
+            type != 1u || parent != (i < 30 ? 105u : 106u)) {
+            geometry_ok = 0;
+            break;
+        }
+        x[i] = px + (i >= 30 ? chest_x : 0);
+        y[i] = 33 + py + (i >= 30 ? chest_y : 0);
+    }
+    for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        int kind = -1, size = 0;
+        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, candidate, &kind, NULL, &size);
+        if (record && kind == THING_TYPE_WEAPON && size >= 4 &&
+            (record[3] & 0x43u) == 0) { weapon = candidate; break; }
+    }
+    for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_CONTAINER]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_CONTAINER << 10) | i);
+        if (csb_v1_boot_runtime_read_container_slots_pc34(profile, candidate,
+                                                          chest_slots) >= 0) {
+            chest = candidate;
+            break;
+        }
+    }
+    if (!geometry_ok || weapon == THING_NONE)
+        fprintf(stderr, "Amiga pointer fixture: geometry=%d panel=%d,%d %dx%d weapon=%x chest=%x\n",
+                geometry_ok, chest_x, chest_y, chest_width, chest_height, weapon, chest);
+    expect_true(geometry_ok && weapon != THING_NONE,
+                "Amiga pointer fixture resolves C507..C544 and an original weapon");
+    if (!geometry_ok || weapon == THING_NONE) return;
+    if (chest == THING_NONE)
+        printf("SKIP: Amiga native chest clicks and C101 overlap: "
+               "this dungeon has no readable container record\n");
+    saved_view = malloc(sizeof(*saved_view));
+    saved_runtime = malloc(sizeof(*saved_runtime));
+    saved_raw = malloc((size_t)dungeon->raw_size);
+    if (!saved_view || !saved_runtime || !saved_raw) {
+        expect_true(0, "Amiga pointer fixture has isolated state snapshots");
+        free(saved_raw); free(saved_runtime); free(saved_view);
+        return;
+    }
+    *saved_view = *view;
+    *saved_runtime = profile->runtime;
+    memcpy(saved_raw, dungeon->raw_data, (size_t)dungeon->raw_size);
+    /* 0..29: inventory closed chest. 30..37: actual chest slots.
+     * 38..39: C514 and C516, overlapping C101 with chest open. */
+    for (int test = 0; test < (chest == THING_NONE ? 30 : 40); ++test) {
+        int slot = test < 38 ? test : (test == 38 ? 7 : 9);
+        int chest_open = test >= 30;
+        int down, up;
+        *view = *saved_view;
+        profile->runtime = *saved_runtime;
+        memcpy(dungeon->raw_data, saved_raw, (size_t)dungeon->raw_size);
+        view->inventoryPanelActive = 1;
+        view->candidateMirrorPanelActive = 0;
+        view->candidateMirrorRenameActive = 0;
+        view->dm1InventoryChampionOrdinal = 1;
+        view->v1InventoryDragActive = 0;
+        view->v1FoodWaterPanelActive = 0;
+        view->v1EyePressActive = 0;
+        view->dm1PressingMouth = 0;
+        view->leaderHandObjectPresent = 0;
+        view->leaderHandThing = THING_NONE;
+        view->v1OpenChestThing = chest_open ? chest : THING_NONE;
+        view->v1OpenChestSlotsOwner = chest_open ? chest : THING_NONE;
+        view->v1OpenChestSlotsValid = chest_open;
+        profile->runtime.acting_champion_ordinal = 1;
+        profile->runtime.party_state.LeaderHandThing = THING_NONE;
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        for (int i = 0; i < 30; ++i)
+            profile->runtime.party_state.Champions[0].Slots[i] = THING_NONE;
+        for (int i = 0; i < 8; ++i)
+            view->v1OpenChestSlots[i] = THING_NONE;
+        if (slot < 30)
+            profile->runtime.party_state.Champions[0].Slots[slot] = (uint16_t)weapon;
+        else
+            view->v1OpenChestSlots[slot - 30] = (uint16_t)weapon;
+
+        down = M11_GameView_HandlePointerButton(view, x[slot] + 8, y[slot] + 8,
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (down != M11_GAME_INPUT_REDRAW || !view->v1InventoryDragActive ||
+            view->v1InventoryDragSourceSlotBox != slot + 8 ||
+            profile->runtime.party_state.LeaderHandThing != (uint16_t)weapon ||
+            (slot < 30 ? profile->runtime.party_state.Champions[0].Slots[slot]
+                       : view->v1OpenChestSlots[slot - 30]) != THING_NONE)
+            ++failures;
+        up = M11_GameView_HandlePointerButtonRelease(view, x[slot] + 8, y[slot] + 8,
+                                                     DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (up != M11_GAME_INPUT_REDRAW || view->v1InventoryDragActive ||
+            profile->runtime.party_state.LeaderHandThing != (uint16_t)weapon ||
+            (slot < 30 ? profile->runtime.party_state.Champions[0].Slots[slot]
+                       : view->v1OpenChestSlots[slot - 30]) != THING_NONE)
+            ++release_failures;
+    }
+    *view = *saved_view;
+    profile->runtime = *saved_runtime;
+    memcpy(dungeon->raw_data, saved_raw, (size_t)dungeon->raw_size);
+    expect_true(failures == 0,
+                "Amiga C696 native inventory/chest mouse-down follows G0449 before G0456");
+    expect_true(release_failures == 0,
+                "Amiga C696 native inventory/chest mouse-up does not exchange twice");
+    free(saved_raw); free(saved_runtime); free(saved_view);
+}
+
 /* F0291/F0355: compare the actual Amiga inventory framebuffer with
  * independent decodes of the original C048 icon atlas and C035 frame. */
 static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
@@ -3382,6 +3540,27 @@ static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
         expect_true(0, "Amiga F0291 has original C696/C048/C035 material");
         free(box); free(atlas); free(frame);
         return;
+    }
+    {
+        const uint8_t *bytes = graphics + layout.dataOffset;
+        const size_t length = layout.decompressedByteCount;
+        CSB_V1_F31InventorySlotRectangle face[2];
+        int face_ok = csb_v1_media720_f0635_f31_face_rectangles(
+            bytes, length, 1, face);
+        expect_true(face_ok && face[0].x == 56 && face[0].y == 13 &&
+                    face[0].width == 16 && face[0].height == 16 &&
+                    face[1].x == 12 && face[1].y == 13 &&
+                    face[1].width == 16 && face[1].height == 16,
+                    "Amiga C696 owns native mouth and eye hit boxes");
+        expect_true(csb_v1_media720_amiga_inventory_button_command(bytes, length, 173, 2) == 140 &&
+                    csb_v1_media720_amiga_inventory_button_command(bytes, length, 183, 12) == 140 &&
+                    csb_v1_media720_amiga_inventory_button_command(bytes, length, 187, 2) == 145 &&
+                    csb_v1_media720_amiga_inventory_button_command(bytes, length, 205, 12) == 145 &&
+                    csb_v1_media720_amiga_inventory_button_command(bytes, length, 209, 2) == 11 &&
+                    csb_v1_media720_amiga_inventory_button_command(bytes, length, 219, 12) == 11 &&
+                    !csb_v1_media720_amiga_inventory_button_command(bytes, length, 184, 2) &&
+                    !csb_v1_media720_amiga_inventory_button_command(bytes, length, 220, 2),
+                    "Amiga G0449 resolves C562/C564/C566 without a C568 music command");
     }
     saved = profile->runtime.party_state.Champions[0];
     inventory = view->inventoryPanelActive;
@@ -9136,6 +9315,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_fuse_no_chaos(&view);
     expect_amiga_native_f0446_sequence(&view);
     expect_amiga_native_heal_skill(&view);
+    expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
     {
@@ -9412,6 +9592,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_native_spell_families(&view, "A35M");
     expect_amiga_native_fuse_no_chaos(&view);
     expect_amiga_native_heal_skill(&view);
+    expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
@@ -9547,6 +9728,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_f0410_failure_feedback(&view);
     expect_amiga_f0412_potion_dispatch(&view);
     expect_amiga_f0399_rune_mana(&view);
+    expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
@@ -9664,6 +9846,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_native_live_mirror_and_command_handoff(
         &view, "A31E direct APPB handoff reaches a live native C127 mirror");
     expect_amiga_f0399_rune_mana(&view);
+    expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31E C545 pointer opens the source food/water panel");
     {

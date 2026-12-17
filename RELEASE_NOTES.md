@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Align CSB creature sight and turning with ReDMCSB, and correct native Atari and Amiga inventory input geometry.
+
 - Correct CSB monster turn, targeting and freeze timing, and restore native Atari and Amiga HUD details.
 
 - Restore native CSB Amiga inventory slots, statistics and supported message wrapping and colors.

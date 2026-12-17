@@ -8745,7 +8745,7 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     profile.active_group_state[0].target_map_y = 3;
     profile.active_group_state[0].cells = 0x04u;
     profile.active_group_state[0].directions =
-        (uint16_t)((0u << 0) | (1u << 2) | (2u << 4) | (3u << 6));
+        (uint16_t)((2u << 0) | (1u << 2) | (2u << 4) | (3u << 6));
 
     /* ReDMCSB F0207 maps creature 1's cell through the primary attack
      * direction before F0286 orders champion cells. Make the C04 Slot high
@@ -8794,7 +8794,7 @@ static void test_c38_updates_only_attacking_creature_direction(void)
               profile.active_group_state[0].target_map_y == 2,
           "visible C38 refreshes the last-seen party before turning");
     directions = profile.active_group_state[0].directions;
-    CHECK((directions & 0x0003u) == 0u &&
+    CHECK((directions & 0x0003u) == 2u &&
               ((directions >> 2) & 0x0003u) == 2u &&
               ((directions >> 4) & 0x0003u) == 2u &&
               ((directions >> 6) & 0x0003u) == 3u,
@@ -9474,6 +9474,61 @@ static void test_csb_f0213_c19_nonmaterial_live_damage(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               test_get_le16(raw, 88) == health_after_burst,
           "C19's following C25 does not apply the initial F0213 damage twice");
+}
+
+static void test_c38_invisibility_media_sight(void)
+{
+    static const struct { int variant, sees; } cases[] = {
+        { CSB_V1_VARIANT_ST21_EN, 0 },
+        { CSB_V1_VARIANT_ST_F20E, 0 },
+        { CSB_V1_VARIANT_AMIGA31_EN, 1 },
+        { CSB_V1_VARIANT_AMIGA35_EN, 1 },
+        { CSB_V1_VARIANT_FMTOWNS_EN, 1 },
+        { CSB_V1_VARIANT_FMTOWNS_JA, 1 }
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[160];
+        make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 0);
+        raw[86] = 5u; /* Ruster, no SEE_INVISIBLE. */
+        p.variant_id = (CSB_V1_VariantId)cases[i].variant;
+        p.csbwin_character_tail_invisible = 1u;
+        p.csbwin_random_seed = 66u;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_last_monster_attack_time = UINT32_MAX;
+        /* F0228 consumes one draw. MEDIA720 F0200 starts at -10
+         * but adjacent awareness can still succeed for this seed.
+         * MEDIA020 returns before any sight rolls. */
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1,
+              "invisible-party C38 dispatches");
+        CHECK((p.csbwin_last_monster_attack_time != UINT32_MAX) == cases[i].sees,
+              "C38 invisible adjacent sight follows the source media policy");
+    }
+}
+
+static void test_c38_rechecks_group_sight_before_turning(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[160];
+
+    make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 0);
+    raw[86] = 5u; /* Ruster, sight 2, no night vision or side attack. */
+    test_put_le16(raw, 96, (uint16_t)((1u << 8) | 6u));
+    p.party_x = 2;
+    p.party_y = 2;
+    p.dungeon_view_palette_index = 8;
+    p.csbwin_random_seed = test_c38_seed_before_f0228(259u);
+    /* GROUP.C F0228 selects south from the southeast diagonal. The
+     * individual east-facing Ruster sees the party on the first F0200
+     * jitter (7). F0209 then calls F0200 for the whole group before
+     * turning, and its second jitter (0) fails. */
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1,
+          "C38 dispatches the dim diagonal sight fixture");
+    CHECK(p.party_state.Champions[0].CurrentHealth == 500 &&
+              (test_get_le16(raw, 96) & 15u) == 7u,
+          "C38 enters C7 when the source whole-group sight recheck fails");
 }
 
 static void test_c38_hidden_party_returns_to_group_approach(void)
@@ -16015,6 +16070,8 @@ int main(void)
     test_c38_updates_only_attacking_creature_direction();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
+    test_c38_invisibility_media_sight();
+    test_c38_rechecks_group_sight_before_turning();
     test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation();
     test_c37_group_stair_transition();
