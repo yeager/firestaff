@@ -1,4 +1,5 @@
 #include "nexus_v1_saturn_bkr.h"
+#include "nexus_v1_bpk_capture_compositor.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
@@ -58,6 +59,72 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     *out = bytes;
     *out_size = (size_t)end;
     return 1;
+}
+
+static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE");
+    uint8_t *font = NULL, plane[320 * 224];
+    size_t size = 0, i, written = 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    int ok;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &font, &size)) return 0;
+    memset(plane, 0, sizeof(plane));
+    ok = nexus_v1_saturn_bkr_render_slot_label_nbg0(
+        entry, font, size, plane, sizeof(plane));
+    for (i = 0; i < sizeof(plane); ++i) {
+        hash ^= plane[i];
+        hash *= UINT64_C(1099511628211);
+        if (plane[i]) ++written;
+    }
+    /* Full frame-6 SH-2 writer trace, with unwritten pixels zeroed. */
+    ok = ok && hash == UINT64_C(0xd252a38578cbc094) && written == 397U;
+    {
+        const char *menu_path = getenv("FIRESTAFF_NEXUS_MENU_BPK_FILE");
+        if (menu_path && *menu_path) {
+            uint8_t *menu = NULL;
+            size_t menu_size = 0;
+            memset(plane, 0, sizeof(plane));
+            if (!read_file(menu_path, &menu, &menu_size) ||
+                !nexus_v1_bpk_load_panel_base(menu, menu_size,
+                    plane, sizeof(plane)) ||
+                !nexus_v1_saturn_bkr_render_slot_label_nbg0(
+                    entry, font, size, plane, sizeof(plane))) ok = 0;
+            free(menu);
+            written = 0;
+            for (i = 0; i < sizeof(plane); ++i) if (plane[i]) ++written;
+            if (written != 26482U) ok = 0;
+        }
+    }
+    {
+        const char *capture_path = getenv("FIRESTAFF_NEXUS_LOAD_VRAM_FILE");
+        if (capture_path && *capture_path) {
+            uint8_t row[512];
+            FILE *capture = fopen(capture_path, "rb");
+            size_t y, x;
+            if (!capture) ok = 0;
+            else {
+                for (y = 0; y < 224U; ++y) {
+                    if (fread(row, 1, sizeof(row), capture) != sizeof(row)) {
+                        ok = 0;
+                        break;
+                    }
+                    for (x = 0; x < 320U; ++x)
+                        if (plane[y * 320U + x] && plane[y * 320U + x] != row[x])
+                            ok = 0;
+                }
+                fclose(capture);
+            }
+        }
+    }
+    memset(plane, 0x7f, sizeof(plane));
+    if (size) font[0] ^= 1U;
+    if (nexus_v1_saturn_bkr_render_slot_label_nbg0(
+            entry, font, size, plane, sizeof(plane))) ok = 0;
+    for (i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7f) ok = 0;
+    free(font);
+    return ok;
 }
 
 int main(void)
@@ -164,6 +231,10 @@ int main(void)
                 nexus_v1_saturn_bkr_encode_slot_label(&entries[0], glyphs, 1U) ||
                 memcmp(glyphs, captured_glyphs, sizeof(captured_glyphs)) != 0) {
                 fprintf(stderr, "FAIL: retail Load-panel glyph encoding\n");
+                failed = 1;
+            }
+            if (!verify_label_raster(&entries[0])) {
+                fprintf(stderr, "FAIL: retail Load-panel font raster\n");
                 failed = 1;
             }
             invalid.comment[9] = '?';

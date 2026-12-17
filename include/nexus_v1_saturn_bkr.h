@@ -96,6 +96,16 @@ int nexus_v1_saturn_bkr_format_slot_label(
 size_t nexus_v1_saturn_bkr_encode_slot_label(
     const Nexus_V1_SaturnBkrEntry *entry, uint8_t *out, size_t capacity);
 
+/* Draw the source-bound Load label into a 320x224 NBG0 index plane.
+ * Requires the authenticated Japanese RLOWFIX.BIN. The retail trace places
+ * the first 6x12 glyph at (26,56), with a six-pixel advance. Index zero is
+ * transparent. Failure leaves the plane unchanged. This does not compose
+ * palettes or other layers. */
+int nexus_v1_saturn_bkr_render_slot_label_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size
  * bytes, which bounds the total copied payload for every valid card image.

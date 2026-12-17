@@ -1,4 +1,5 @@
 #include "nexus_v1_saturn_bkr.h"
+#include "nexus_v1_font012.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -202,6 +203,48 @@ size_t nexus_v1_saturn_bkr_encode_slot_label(
     if (capacity < n) return 0;
     memcpy(out, encoded, n);
     return n;
+}
+
+int nexus_v1_saturn_bkr_render_slot_label_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    char label[32];
+    uint8_t glyphs[32][72];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t i, x, y, count;
+    if (!rlowfix || rlowfix_size != 72332U || !nbg0 ||
+        nbg0_size < 320U * 224U ||
+        !nexus_v1_saturn_bkr_format_slot_label(entry, label, sizeof(label)))
+        return 0;
+    for (i = 0; i < rlowfix_size; ++i) {
+        hash ^= rlowfix[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    /* Japanese RLOWFIX.BIN SHA-256
+     * f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0 */
+    if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
+    count = strlen(label);
+    if (count > 32U || 26U + count * 6U > 320U) return 0;
+    for (i = 0; i < count; ++i) {
+        unsigned char ch = (unsigned char)label[i];
+        if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+              ch == ' ' || ch == ':') ||
+            !nexus_v1_font012_decode_glyph(rlowfix + 0xc0U, 0x1b6cU, 0U,
+                (uint16_t)(ch - 32U), glyphs[i], sizeof(glyphs[i])))
+            return 0;
+    }
+    for (i = 0; i < count; ++i) {
+        for (y = 0; y < 12U; ++y) {
+            for (x = 0; x < 6U; ++x) {
+                /* The retail NBG0 writer emits the packed 2bpp value. */
+                uint8_t value = (uint8_t)(3U - glyphs[i][y * 6U + x]);
+                if (value) nbg0[(56U + y) * 320U + 26U + i * 6U + x] = value;
+            }
+        }
+    }
+    return 1;
 }
 
 int nexus_v1_saturn_bkr_parse(

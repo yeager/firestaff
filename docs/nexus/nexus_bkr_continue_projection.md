@@ -66,3 +66,20 @@ its complete output with the frame-6 SH-2 writes at `0x06039ba6`,
 `0x06039baa` and `0x06039bb6`. Glyph identifiers can contain zero bytes, so
 the encoder returns the byte count including the final terminator.
 Other characters are rejected until their consumer paths are verified.
+
+## Load-panel glyph raster
+
+The Japanese retail `RLOWFIX.BIN` (SHA-256
+`f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0`)
+contains the 6x12 FONT012 bank at offset `0xc0`. The traced slot callback
+writes the label at NBG0 coordinate (26,56), advancing six pixels per glyph.
+The source glyph index is the ASCII code minus 32 for the observed label.
+The renderer preserves zero pixels and checks the full source identity.
+
+For the authentic `B01  0:06 NORMAL` card, all 397 nonzero pixels match the
+frame-6 SH-2 writer trace and the frame-659 Ymir VRAM snapshot. The real-card
+test checks the full plane fingerprint. Set `FIRESTAFF_NEXUS_RLOWFIX_FILE`
+to the Japanese source file and optionally `FIRESTAFF_NEXUS_LOAD_VRAM_FILE`
+to the retained VRAM snapshot. Setting `FIRESTAFF_NEXUS_MENU_BPK_FILE` also
+checks the combined source fragments and label against that snapshot.
+Other label positions and palette composition remain unverified. The renderer does not activate the Continue transition.
