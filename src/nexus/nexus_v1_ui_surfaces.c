@@ -108,6 +108,8 @@ void nexus_ui_manager_init_with_debug(Nexus_UI_Manager *mgr,
 void nexus_ui_manager_free(Nexus_UI_Manager *mgr) {
     int i;
     if (!mgr) return;
+    free(mgr->stabg_panel_maps);
+    mgr->stabg_panel_maps = NULL;
     for (i = 0; i < NEXUS_SURFACE_COUNT; i++) {
         if (mgr->surfaces[i].owns_data && mgr->surfaces[i].data) {
             free(mgr->surfaces[i].data);
@@ -130,6 +132,10 @@ int nexus_ui_surface_load(Nexus_UI_Manager *mgr,
 
     if (!mgr || which >= NEXUS_SURFACE_COUNT) return -1;
     surf = &mgr->surfaces[which];
+    if (which == NEXUS_SURFACE_STABG) {
+        free(mgr->stabg_panel_maps);
+        mgr->stabg_panel_maps = NULL;
+    }
 
     /* Free previous if owned */
     if (surf->owns_data && surf->data) {
@@ -810,6 +816,44 @@ int nexus_ui_stabg_decode_first_map(const uint8_t *data, int data_size,
                                      out_pixel_capacity, out_palette_le, out);
 }
 
+const uint8_t *nexus_ui_stabg_panel_pixels(const Nexus_UI_Manager *mgr,
+                                           int map_index)
+{
+    if (!mgr || !mgr->stabg_panel_maps || map_index < 1 || map_index > 8 ||
+        !mgr->surfaces[NEXUS_SURFACE_STABG].data) return NULL;
+    return mgr->stabg_panel_maps + (size_t)(map_index - 1) * 64U * 48U;
+}
+
+int nexus_ui_stabg_composite_panel_rgba(const Nexus_UI_Manager *mgr,
+    int map_index, uint8_t *rgba, size_t capacity, size_t width, size_t height,
+    size_t x, size_t y)
+{
+    const uint8_t *pixels = nexus_ui_stabg_panel_pixels(mgr, map_index);
+    const Nexus_UI_Surface *surface;
+    size_t row, col;
+    if (!pixels || !rgba || width < 64U || height < 48U ||
+        width > SIZE_MAX / height || width * height > capacity / 4U ||
+        x > width - 64U || y > height - 48U) return 0;
+    surface = &mgr->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded) return 0;
+    for (row = 0; row < 48U; ++row) {
+        for (col = 0; col < 64U; ++col) {
+            uint8_t index = pixels[row * 64U + col];
+            uint16_t color;
+            uint8_t *dst;
+            if (!index) continue;
+            color = surface->source_palette_bgr555[index];
+            dst = rgba + ((y + row) * width + x + col) * 4U;
+            /* Match VDP2 RGB555 expansion in the Ymir capture compositor. */
+            dst[0] = (uint8_t)((color & 31U) << 3U);
+            dst[1] = (uint8_t)(((color >> 5U) & 31U) << 3U);
+            dst[2] = (uint8_t)(((color >> 10U) & 31U) << 3U);
+            dst[3] = 255U;
+        }
+    }
+    return 1;
+}
+
 /* STABG.BIN has verified source identity, STMP framing, and a DMWeb-derived
  * first-map pixel decode. Materialize only that bounded source surface; the
  * separate Saturn VDP placement/runtime binding remains unavailable. */
@@ -857,6 +901,23 @@ int nexus_ui_load_stabg(Nexus_UI_Manager *mgr,
     surface->source_palette_fnv1a32 = nexus_ui_fnv1a32(
         data + dmweb_receipt.part2_offset, dmweb_receipt.part2_size);
     surface->source_palette_loaded = 1;
+    free(mgr->stabg_panel_maps);
+    mgr->stabg_panel_maps = NULL;
+    if (dmweb_receipt.map_count >= 9) {
+        uint8_t *panels = (uint8_t *)malloc(8U * 64U * 48U);
+        int map;
+        if (panels) {
+            for (map = 1; map <= 8; ++map) {
+                Nexus_UI_StabgPixelDecodeReceipt panel;
+                if (nexus_ui_stabg_decode_map(data, data_size, map,
+                        panels + (size_t)(map - 1) * 64U * 48U, 64U * 48U,
+                        palette_le, &panel) != 0 || !panel.valid ||
+                    panel.width != 64 || panel.height != 48) break;
+            }
+            if (map == 9) mgr->stabg_panel_maps = panels;
+            else free(panels);
+        }
+    }
     return 1;
 }
 
@@ -1344,6 +1405,10 @@ void nexus_ui_surface_free(Nexus_UI_Manager *mgr,
     Nexus_UISurfaceType which)
 {
     if (!mgr || which >= NEXUS_SURFACE_COUNT) return;
+    if (which == NEXUS_SURFACE_STABG) {
+        free(mgr->stabg_panel_maps);
+        mgr->stabg_panel_maps = NULL;
+    }
     if (mgr->surfaces[which].owns_data
         && mgr->surfaces[which].data) {
         free(mgr->surfaces[which].data);

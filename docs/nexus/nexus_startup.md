@@ -2573,3 +2573,8 @@ the source and capture hashes. The decoder now consumes the directory
 terminator before reading map cells, correcting the previous two-word shift.
 The observed placements do not establish live champion-slot selection or
 other HUD states.
+
+Loading STABG also retains the eight decoded panel maps in the UI manager.
+`nexus_ui_stabg_panel_pixels` exposes each 64x48 indexed map alongside the
+STABG surface palette. The retail test compares each cached map with a fresh
+decode and checks that freeing the surface invalidates the cache.

@@ -72,6 +72,8 @@ typedef enum {
 typedef struct {
     int debug_enabled;
     Nexus_UI_Surface surfaces[NEXUS_SURFACE_COUNT];
+    /* Eight retail 64x48 STABG panel maps, in directory order 1 through 8. */
+    uint8_t *stabg_panel_maps;
 } Nexus_UI_Manager;
 
 typedef enum {
@@ -183,6 +185,14 @@ int nexus_ui_stabg_decode_map(const uint8_t *data, int data_size, int map_index,
                               uint8_t *out_pixels, size_t out_pixel_capacity,
                               uint16_t *out_palette_le,
                               Nexus_UI_StabgPixelDecodeReceipt *out);
+/* Returns 64x48 indexed pixels using the STABG surface palette, or NULL. */
+const uint8_t *nexus_ui_stabg_panel_pixels(const Nexus_UI_Manager *mgr,
+                                           int map_index);
+/* Composite a decoded panel at an explicitly supplied Saturn pixel position.
+ * Index zero is transparent. The caller owns placement and layer order. */
+int nexus_ui_stabg_composite_panel_rgba(const Nexus_UI_Manager *mgr,
+    int map_index, uint8_t *rgba, size_t capacity, size_t width, size_t height,
+    size_t x, size_t y);
 
 int nexus_ui_stabg_decode_first_map(const uint8_t *data,
                                     int data_size,

@@ -112,6 +112,51 @@ static int test_retail_maps(void)
         fprintf(stderr, "STABG invalid map index accepted\n");
         return 0;
     }
+    {
+        Nexus_UI_Manager manager;
+        int ok = 1;
+        nexus_ui_manager_init(&manager);
+        if (nexus_ui_load_stabg(&manager, source, (int)size, NULL) <= 0)
+            ok = 0;
+        for (map = 1; ok && map <= 8; ++map) {
+            const uint8_t *cached = nexus_ui_stabg_panel_pixels(&manager, (int)map);
+            ok = cached && nexus_ui_stabg_decode_map(source, (int)size, (int)map,
+                pixels, sizeof(pixels), palette, &receipt) == 0 &&
+                memcmp(cached, pixels, 64U * 48U) == 0;
+        }
+        if (ok) {
+            uint8_t rgba[320U * 224U * 4U];
+            uint32_t palette_offset = ((uint32_t)source[16] << 24U) |
+                ((uint32_t)source[17] << 16U) |
+                ((uint32_t)source[18] << 8U) | source[19];
+            size_t row, col;
+            memset(rgba, 0x5a, sizeof(rgba));
+            ok = !nexus_ui_stabg_composite_panel_rgba(&manager, 1, rgba,
+                    sizeof(rgba) - 1U, 320U, 224U, 8U, 0U) &&
+                 !nexus_ui_stabg_composite_panel_rgba(&manager, 1, rgba,
+                    sizeof(rgba), 320U, 224U, 257U, 0U) && rgba[0] == 0x5a &&
+                 nexus_ui_stabg_composite_panel_rgba(&manager, 1, rgba,
+                    sizeof(rgba), 320U, 224U, 8U, 0U);
+            for (row = 0; ok && row < 48U; ++row) {
+                for (col = 0; ok && col < 64U; ++col) {
+                    uint8_t index = nexus_ui_stabg_panel_pixels(&manager, 1)[row * 64U + col];
+                    const uint8_t *dst = rgba + (row * 320U + col + 8U) * 4U;
+                    uint16_t color = (uint16_t)source[palette_offset + index * 2U] |
+                        ((uint16_t)source[palette_offset + index * 2U + 1U] << 8U);
+                    ok = index ? dst[0] == ((color & 31U) << 3U) &&
+                        dst[1] == (((color >> 5U) & 31U) << 3U) &&
+                        dst[2] == (((color >> 10U) & 31U) << 3U) && dst[3] == 255U :
+                        dst[0] == 0x5a && dst[1] == 0x5a &&
+                        dst[2] == 0x5a && dst[3] == 0x5a;
+                }
+            }
+            if (rgba[0] != 0x5a) ok = 0;
+        }
+        nexus_ui_surface_free(&manager, NEXUS_SURFACE_STABG);
+        if (nexus_ui_stabg_panel_pixels(&manager, 1)) ok = 0;
+        nexus_ui_manager_free(&manager);
+        if (!ok) { fprintf(stderr, "STABG panel cache mismatch\n"); return 0; }
+    }
     puts("PASS: all eleven retail STABG maps");
     return 1;
 }
