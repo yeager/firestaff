@@ -1,8 +1,9 @@
 #include "theron_v1_boot_scene_present_us.h"
 #include <string.h>
 
-static bool current_pose(const TheronV1BootScenePresentationUS *p)
+bool theron_v1_boot_scene_present_current_us(const TheronV1BootScenePresentationUS *p)
 {
+    if (!p) return false;
     const TheronV1BootSceneRuntime *r=p->runtime;
     const Theron_V1_World *w=p->world;
     return p->profile && w && r && p->viewport && p->assets && p->vdc &&
@@ -26,7 +27,7 @@ bool theron_v1_boot_scene_present_draw_us(TheronV1BootScenePresentationUS *p,
         launch->viewport->vram_trace_loaded) return false;
     TheronV1BootScenePresentationUS next={launch->profile,launch->world,runtime,
         launch->viewport,launch->assets,vdc,false};
-    if (!current_pose(&next) || !theron_v1_boot_scene_cold_draw_us(source,
+    if (!theron_v1_boot_scene_present_current_us(&next) || !theron_v1_boot_scene_cold_draw_us(source,
         launch->profile,launch->world,runtime,vdc,shadows,flags,mode,selected_bb))
         return false;
     next.drawn=true; *p=next; return true;
@@ -36,7 +37,7 @@ bool theron_v1_boot_scene_present_publish_scan_start_us(
     TheronV1BootScenePresentationUS *p,const TheronV1VdcDisplayClock *clock,
     const TheronV1VcePalettePorts *vce)
 {
-    if (!p || !p->drawn || !current_pose(p) || !clock || p->vdc!=clock->device ||
+    if (!p || !p->drawn || !theron_v1_boot_scene_present_current_us(p) || !clock || p->vdc!=clock->device ||
         !theron_v1_vdc_display_at_start(clock) || !vce ||
         !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
     theron_vp_bind_native_cold_pose(p->viewport,p->world);

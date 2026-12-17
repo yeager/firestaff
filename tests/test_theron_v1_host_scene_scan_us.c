@@ -85,6 +85,33 @@ static void initialize_display(const Theron_V1_BootProfile *profile)
 
 typedef struct {
     TheronV1VdcDisplayClock *clock;
+    Theron_V1_World *world;
+    uint16_t *background_y;
+    bool move, stop;
+    unsigned active;
+} ColdAudit;
+
+static bool cold_audit(void *opaque,TheronV1HostScanEvent event,unsigned line,int flags)
+{
+    ColdAudit *a=opaque;
+    (void)flags;
+    if (event==THERON_HOST_SCAN_BEFORE_LINE) {
+        unsigned dc=a->clock->scan.display_counter;
+        unsigned first=a->clock->scan.display_start_counter;
+        if (dc>=first && dc-first<a->clock->scan.display_height) {
+            *a->background_y=(uint16_t)((a->clock->device->ports.registers[8]&0x1ffu)+dc-first);
+            ++a->active;
+        }
+    }
+    if (event==THERON_HOST_SCAN_BEFORE_LINE_END && line==250u) {
+        if (a->move) ++a->world->party.leader_x;
+        if (a->stop) return false;
+    }
+    return true;
+}
+
+typedef struct {
+    TheronV1VdcDisplayClock *clock;
     TheronV1BootScenePresentationUS *presentation;
     unsigned starts, samples, commits;
 } ScanAudit;
@@ -172,10 +199,29 @@ static void run(const char *path,const char *md5)
     assert(present.drawn && !receipt.viewport->native_vdc_frame_ready);
     --receipt.world->party.leader_x;
     memset(&scan,0,sizeof scan);
-    assert(theron_v1_host_scene_scan_frame(&scene,&scan,&vdc,audit_scan,&audit,
-        &publication));
-    assert(publication==THERON_HOST_SCENE_PUBLISHED && !present.drawn);
-    assert(audit.starts==1 && audit.samples==1 && audit.commits==1);
+    uint16_t background_y=0;
+    uint32_t *staging=calloc(320u*200u,sizeof *staging); assert(staging);
+    TheronV1HostScanout scanout={.viewport=receipt.viewport,.vce=&vce,
+        .vce_control=&control,.background_y=&background_y,.staging_rgba=staging,
+        .stride=320,.capacity=320u*200u,.width=320,.height=200};
+    ColdAudit live={.clock=&scan,.world=receipt.world,.background_y=&background_y,.move=true};
+    uint8_t *old_fb=receipt.viewport->fb.data;
+    assert(!theron_v1_host_cold_scanout_frame(&scene,&scanout,&scan,&vdc,
+        cold_audit,&live,&publication));
+    assert(publication==THERON_HOST_SCENE_PUBLICATION_FAILED && present.drawn);
+    assert(receipt.viewport->fb.data==old_fb && !receipt.viewport->native_vdc_frame_ready);
+    --receipt.world->party.leader_x;
+    memset(&scan,0,sizeof scan);
+    live=(ColdAudit){.clock=&scan,.world=receipt.world,.background_y=&background_y,.stop=true};
+    assert(!theron_v1_host_cold_scanout_frame(&scene,&scanout,&scan,&vdc,
+        cold_audit,&live,&publication));
+    assert(present.drawn && receipt.viewport->fb.data==old_fb);
+    memset(&scan,0,sizeof scan);
+    live=(ColdAudit){.clock=&scan,.world=receipt.world,.background_y=&background_y};
+    assert(theron_v1_host_cold_scanout_frame(&scene,&scanout,&scan,&vdc,
+        cold_audit,&live,&publication));
+    assert(publication==THERON_HOST_SCENE_PUBLISHED && !present.drawn && live.active==200);
+    free(staging);
     assert(receipt.viewport->native_vdc_frame_ready);
     assert(receipt.viewport->native_cold_pose_bound);
     assert(theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
@@ -208,10 +254,13 @@ static void run(const char *path,const char *md5)
         vdc.ports.registers[8]&0x1ffu,width,height,source_pixels,width,count));
     assert(theron_v1_vce_compact_frame(&vce,source_pixels,count,indexed,&palette));
     assert(receipt.viewport->fb.w==(int)width && receipt.viewport->fb.h==(int)height);
-    assert(receipt.viewport->host_palette_source_count==palette.count);
-    assert(!memcmp(receipt.viewport->fb.data,indexed,count));
-    for (size_t i=0;i<palette.count;++i)
-        assert(receipt.viewport->host_palette_source_indices[i]==palette.source_indices[i]);
+    for (size_t i=0;i<count;++i) {
+        unsigned slot=receipt.viewport->fb.data[i];
+        assert(slot<receipt.viewport->host_palette_source_count);
+        unsigned color=receipt.viewport->host_palette_source_indices[slot];
+        assert(receipt.viewport->palette.entries[color].rgba==
+            tqr_bgr333_to_rgba(vce.colors[source_pixels[i]&0x1ffu]));
+    }
     free(indexed); free(source_pixels);
 
     free(frame);

@@ -30,3 +30,10 @@ The host scanout reference test uses the same pinned private US frame 2951
 capture as `theron_v1_scanout_reference` and verifies the indexed viewport's
 pixels. Set `FIRESTAFF_THERON_US_SCANOUT_2951_PREFIX` and
 `FIRESTAFF_THERON_US_SCANOUT_2951_SURFACE` to the private capture paths.
+
+`theron_v1_host_cold_scanout_frame` connects a pending JP or US cold draw to
+live scanout. It checks the device, viewport, presentation and world pose
+throughout the callbacks. On successful publication it binds the viewport to
+the pose and consumes the pending draw. On failure it leaves the draw pending
+and the viewport unchanged by the helper. Device and clock progress still
+require caller recovery. Source draw and CPU scheduling remain caller-owned.

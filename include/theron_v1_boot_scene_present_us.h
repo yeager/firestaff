@@ -30,4 +30,6 @@ bool theron_v1_boot_scene_present_publish_scan_start_us(
 bool theron_v1_boot_scene_present_scan_start_us(TheronV1BootScenePresentationUS *,
     const TheronV1VdcDisplayClock *,const TheronV1VcePalettePorts *,
     int presentation_is_v2,int hud_launch_mode,unsigned char *,int width,int height);
+/* True while the pending draw still belongs to the current world pose. */
+bool theron_v1_boot_scene_present_current_us(const TheronV1BootScenePresentationUS *);
 #endif

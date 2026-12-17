@@ -69,4 +69,15 @@ bool theron_v1_host_scanout_frame(const TheronV1HostScanout *scanout,
     TheronV1HostScanCallback callback, void *context,
     TheronV1HostScenePublication *publication);
 
+/* Publish a pending cold draw through live scanout. Region, presentation,
+ * VDC, VCE and viewport must agree. The pose and presentation remain bound
+ * throughout callbacks. On failure the draw remains pending and the viewport
+ * is unchanged by this helper. The caller must not modify the viewport,
+ * presentation or runtime in callbacks. Device/clock progress is not rolled back.
+ * No CPU/IRQ scheduling or source draw is performed here. */
+bool theron_v1_host_cold_scanout_frame(const TheronV1HostSceneScan *scene,
+    const TheronV1HostScanout *scanout,TheronV1VdcDisplayClock *clock,
+    Theron_V1_VdcDevice *device,TheronV1HostScanCallback callback,void *context,
+    TheronV1HostScenePublication *publication);
+
 #endif

@@ -1,8 +1,9 @@
 #include "theron_v1_boot_scene_present_jp.h"
 #include <string.h>
 
-static bool current_pose(const TheronV1BootScenePresentationJP *p)
+bool theron_v1_boot_scene_present_current_jp(const TheronV1BootScenePresentationJP *p)
 {
+    if (!p) return false;
     const TheronV1BootSceneRuntime *r=p->runtime;
     const Theron_V1_World *w=p->world;
     return p->profile && w && r && p->viewport && p->assets && p->vdc &&
@@ -28,7 +29,7 @@ bool theron_v1_boot_scene_present_draw_jp(TheronV1BootScenePresentationJP *p,
     TheronV1BootScenePresentationJP next={launch->profile,launch->world,runtime,
         launch->viewport,launch->assets,vdc,false};
     if (!source) source=&launch->profile->scene_cold_shadows_source_jp;
-    if (!current_pose(&next) ||
+    if (!theron_v1_boot_scene_present_current_jp(&next) ||
         !theron_v1_boot_scene_cold_draw_jp(source,launch->profile,launch->world,
             runtime,vdc,shadows,flags,mode,selected_bb)) return false;
     next.drawn=true;
@@ -39,7 +40,7 @@ bool theron_v1_boot_scene_present_draw_jp(TheronV1BootScenePresentationJP *p,
 static bool publish_display_jp(TheronV1BootScenePresentationJP *p,
     const TheronV1VcePalettePorts *vce)
 {
-    if (!p || !p->drawn || !current_pose(p) || !vce ||
+    if (!p || !p->drawn || !theron_v1_boot_scene_present_current_jp(p) || !vce ||
         !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
     theron_vp_bind_native_cold_pose(p->viewport,p->world);
     p->drawn=false;
