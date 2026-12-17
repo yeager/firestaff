@@ -70966,6 +70966,19 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_recovery.py")
     set_tests_properties(theron_syscard_cd_recovery_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_cd_toc tests/test_theron_v1_cd_toc.c)
+    target_link_libraries(test_theron_v1_cd_toc PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_cd_toc PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_cd_toc PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_cd_toc COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind toc --test "$<TARGET_FILE:test_theron_v1_cd_toc>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_cd_toc PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_cold_cd tests/test_theron_v1_native_cold_cd.c)
     target_link_libraries(test_theron_v1_native_cold_cd PRIVATE firestaff_theron)
     if(MSVC)

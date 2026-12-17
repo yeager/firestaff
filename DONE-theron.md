@@ -13722,3 +13722,5 @@ native scene or timing parity.
 
 - The [native CD host](docs/theron-native-cold-cd-host.md) routes live CD I/O, advances the drive on the shared line clock and exposes IRQ2 sampling. The [launch handoff](docs/theron-native-launch.md) binds authenticated media to a live $40FA machine state.
 - Source-backed reset execution now reaches $CB22, including the RAM clear transfers. The full reset-to-game boot remains open. Regional startup graphics polling and pointer dispatch continue through the next hardware boundary.
+
+- The [native TOC resolver](docs/theron-native-cd-toc.md) resolves the supported original per-track CUE layout, authenticates the data tracks, and checks malformed inputs. Reset now continues through the source-backed CD control toggle to $CB57.

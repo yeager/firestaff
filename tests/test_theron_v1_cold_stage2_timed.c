@@ -195,6 +195,27 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         for (unsigned j=0;j<20 && host->cpu.pc!=(region==0xbc ? 0x484d : 0x4865) && r==THERON_STAGE2_TIMED_STEP;j++)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x484d : 0x4865));
+        uint8_t ptr_a=0,ptr_b=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4748,&ptr_a));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4749,&ptr_b));
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<40 && host->cpu.pc!=(region==0xbc ? 0x4b2f : 0x4b94) && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4b2f : 0x4b94));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4752,&v) && v==(uint8_t)(ptr_a-1u));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4753,&v) && v==ptr_b);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4754,&v) && v==1);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4755,&v) && v==(region==0xbc ? 1 : 2));
+        /* The delay preserves all registers and its caller's stack. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x4757,1));
+        TheronV1ColdCpu before_delay=host->cpu;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<64 && host->cpu.pc!=(region==0xbc ? 0x4b32 : 0x4b97) && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4b32 : 0x4b97));
+        assert(host->cpu.sp==before_delay.sp && host->cpu.a==before_delay.a &&
+            host->cpu.x==before_delay.x && host->cpu.y==before_delay.y);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,1));
         host->cpu.pc=0x47d1; host->cpu.sp=0xf7; r=THERON_STAGE2_TIMED_STEP;
         for (unsigned j=0;j<24 && host->cpu.pc!=0x47dc && r==THERON_STAGE2_TIMED_STEP;j++)

@@ -22,7 +22,7 @@ typedef enum {
 bool theron_v1_native_reset_bind(TheronV1NativeReset *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *);
 /* One source instruction. cycles is CPU cycles. speed_high changes on the
- * last cycle of CSH. Boundary means the RAM clear at $CB0F has completed, before $CB22.
+ * last cycle of CSH. Boundary means the RAM clear at $CB0F has completed, before $CB57, after the first CD control toggle.
  * No subsequent instructions are executed. */
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *,
     unsigned *cycles,bool *speed_high);

@@ -251,6 +251,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_native_launch",
     "theron_v1_native_reset",
     "theron_v1_native_reset_source",
+    "theron_v1_cd_toc",
     "theron_v1_cd_drive",
     "theron_syscard_cd_init",
     "theron_syscard_cd_init_bios",

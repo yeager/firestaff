@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--test", required=True, type=Path)
     parser.add_argument("--scratch", required=True, type=Path)
-    parser.add_argument("--kind", choices=("drive", "host", "launch"), default="drive")
+    parser.add_argument("--kind", choices=("drive", "host", "launch", "toc"), default="drive")
     args = parser.parse_args()
     cue = Path(os.environ.get("FIRESTAFF_THERON_JP_CUE", ""))
     track = Path(os.environ.get("FIRESTAFF_THERON_TRACK02_JP_RAW", ""))
@@ -73,6 +73,32 @@ def main():
             toc.write("%d %d %d\n" % row)
         toc.flush()
         command = [str(args.test), str(track), track_md5]
+        if args.kind == "toc":
+            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", str(cue), toc.name]
+            result = subprocess.run(command).returncode
+            if result:
+                return result
+            original = cue.read_bytes()
+            cases = [
+                original.replace(b"FILE TQJP01.wav", b"FILE ../media/TQJP01.wav", 1),
+                original.replace(b"FILE TQJP01.wav", b"FILE /etc/passwd", 1),
+                original.replace(b"TRACK 01 AUDIO", b"TRACK 01 AUDIO\n    PREGAP 00:00:00\n    PREGAP 00:00:00", 1),
+                original.replace(b"TRACK 01 AUDIO", b"TRACK 01 MODE1/2048", 1),
+                original.replace(b"INDEX 01 00:00:00", b"INDEX 00 00:00:00", 1),
+                original.replace(b"TRACK 01 AUDIO", b"TRACK 01 AUDIO\n    FLAGS PRE", 1),
+                original.replace(b"FILE TQJP01.wav WAVE", b'FILE "TQJP01.wav WAVE', 1),
+                original + b"\0", original + b" " * 65536,
+            ]
+            with tempfile.TemporaryDirectory(dir=args.scratch) as directory:
+                for i, bad in enumerate(cases):
+                    if bad == original:
+                        raise ValueError("Invalid negative CUE test")
+                    path = Path(directory) / f"invalid-{i}.cue"
+                    path.write_bytes(bad)
+                    result = subprocess.run(command[:5] + ["--reject", str(path), str(cue.parent)]).returncode
+                    if result:
+                        return result
+            return 0
         if args.kind == "launch":
             command += [str(track19), "f9f069a5e489b91207f3156059b756f1", toc.name]
         else:
