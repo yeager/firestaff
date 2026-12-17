@@ -95,6 +95,21 @@ int main(int argc, char **argv)
         }
     }
     if (head!=lng(ram+0x95248)) return 1;
+    /* A scene transition must be able to retire and reload the same source
+     * bank without changing its descriptor or allocation results. */
+    memcpy(old, desc, sizeof(desc));
+    if (!nexus_v1_scene_texture_bank_release(v, sizeof(v), &head, desc,
+            sizeof(desc), bases.descriptor_count) ||
+        !nexus_v1_scene_load(dgn, sizeof(dgn), 1, header, sizeof(header), palette,
+            v, sizeof(v), &head, desc, sizeof(desc), &flags, &bases) ||
+        head != lng(ram + 0x95248) || memcmp(desc, old, sizeof(desc))) return 1;
+    for (i = 0; i < bases.descriptor_count; ++i) {
+        const uint8_t *source = dgn + section + i * 20u;
+        size_t image = (size_t)word(desc + i * 10u) * 8u;
+        size_t bytes = (size_t)word(source + 6) * word(source + 8);
+        bytes = word(source + 2) == 8 ? bytes / 2u : bytes * 2u;
+        if (memcmp(v + image, captured + image, bytes)) return 1;
+    }
     puts("PASS: 82 source-order bank descriptors, images and CLUTs match captured VRAM; rollback verified");
     return 0;
 }
