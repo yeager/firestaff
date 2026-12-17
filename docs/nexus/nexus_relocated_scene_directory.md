@@ -490,7 +490,14 @@ grid projector uses these vertices and normals for the ground pass.
 
 The real-data test compares the general generator with all 121 captured
 flat title faces and checks two LEV01 slopes against a fixed-point
-translation of the SH-2 routine. The empty-ceiling check follows bit 3 at `06013286..06013290` and checks
-LEV11 for a populated ceiling cell. A live sloped-scene capture is still needed
-to verify normal values and projection independently. Ceiling generation and
-live dungeon scene admission remain open.
+translation of the SH-2 routine. The empty-ceiling check follows bit 3 at
+`06013286..06013290` and checks LEV11 for a populated ceiling cell.
+
+For an independent instruction-level check, run
+`scripts/verify_nexus_terrain_sh2.py RAM DGN BRIDGE` with Capstone installed.
+Use the authenticated title `wram-hi.bin`, LEV01 or LEV11, and the built
+`nexus_title_camera_test_bridge` shared library. The script executes the
+captured normal routine on each stepped cell's generated vertices and
+compares its output with the native generator. The current retail inputs
+cover 5 LEV01 and 58 LEV11 cells. Live sloped-scene projection, ceiling
+generation and live dungeon scene admission remain open.
