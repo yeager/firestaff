@@ -2452,3 +2452,9 @@ reservation. The release helper returns the full reservation to the VRAM
 free list after the caller retires the descriptor references. The authenticated
 layout test checks allocation and release for all menu sprite IDs and rejects
 an unverified descriptor and a second release.
+
+The title-menu layout builder can allocate and upload all five sprites in
+emission order using the live colour-bank words. Layout retirement releases
+all five reservations in reverse order. Both operations stage their changes
+and preserve the caller's buffers on failure. The Ymir capture test checks
+assembled commands and pixels, failed builds, and failed retirement.

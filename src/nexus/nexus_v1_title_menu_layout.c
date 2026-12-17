@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_vram_pool.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 static uint16_t read_be16(const uint8_t *p)
 {
@@ -329,4 +330,80 @@ int nexus_v1_title_menu_build_sprite(
     memmove(cram + palette, title_bin + source.palette_offset, 32U);
     memcpy(descriptor, result, sizeof(result));
     return 1;
+}
+
+static int title_menu_layout_valid(const Nexus_V1_TitleMenuLayoutSprite *layout,
+                                   size_t count)
+{
+    size_t i;
+    if (!layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT) return 0;
+    for (i = 0; i < count; ++i) {
+        Nexus_V1_TitleMenuSource source;
+        if (!nexus_v1_title_menu_sprite_source(layout[i].sprite_id, &source) ||
+            source.width != layout[i].width || source.height != layout[i].height ||
+            (layout[i].control_flags != 0 && layout[i].control_flags != 0x10U)) return 0;
+    }
+    return 1;
+}
+
+int nexus_v1_title_menu_build_layout(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint16_t *colours, const uint8_t *title, size_t title_size,
+    uint8_t *vram, size_t vram_size, uint32_t *head,
+    uint8_t *cram, size_t cram_size, uint8_t *descriptors, size_t descriptor_size)
+{
+    uint8_t staged_cram[0x1000], staged_descriptors[NEXUS_V1_TITLE_MENU_SPRITE_COUNT * 10];
+    uint8_t *staged_vram;
+    uint32_t staged_head;
+    size_t i;
+    int ok = 0;
+    if (!title_menu_layout_valid(layout, count) || !colours || !vram || vram_size != 0x80000U ||
+        !head || !cram || cram_size != sizeof(staged_cram) || !descriptors ||
+        descriptor_size < sizeof(staged_descriptors)) return 0;
+    staged_vram = malloc(vram_size);
+    if (!staged_vram) return 0;
+    memcpy(staged_vram, vram, vram_size);
+    memcpy(staged_cram, cram, cram_size);
+    staged_head = *head;
+    for (i = 0; i < count; ++i) {
+        if (!nexus_v1_title_menu_build_sprite(layout[i].sprite_id, colours[i], title,
+                title_size, staged_vram, vram_size, &staged_head, staged_cram,
+                cram_size, staged_descriptors + i * 10u, 10u)) goto done;
+    }
+    memcpy(vram, staged_vram, vram_size);
+    memcpy(cram, staged_cram, cram_size);
+    memcpy(descriptors, staged_descriptors, sizeof(staged_descriptors));
+    *head = staged_head;
+    ok = 1;
+done:
+    free(staged_vram);
+    return ok;
+}
+
+int nexus_v1_title_menu_release_layout(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int verified,
+    uint8_t *vram, size_t vram_size, uint32_t *head)
+{
+    uint8_t *staged;
+    uint32_t staged_head;
+    size_t i;
+    int ok = 0;
+    if (!title_menu_layout_valid(layout, count) || !descriptors || !verified ||
+        descriptor_size < count * 10u || !vram || vram_size != 0x80000U || !head) return 0;
+    staged = malloc(vram_size);
+    if (!staged) return 0;
+    memcpy(staged, vram, vram_size);
+    staged_head = *head;
+    for (i = count; i > 0; --i) {
+        if (!nexus_v1_title_menu_release_sprite(layout[i - 1].sprite_id,
+                descriptors + (i - 1u) * 10u, 10u, verified, staged, vram_size,
+                &staged_head)) goto done;
+    }
+    memcpy(vram, staged, vram_size);
+    *head = staged_head;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
 }

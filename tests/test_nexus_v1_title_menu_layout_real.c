@@ -187,13 +187,15 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
     const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_VRAM");
     const char *cram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_CRAM");
     const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
-    static uint8_t work[0x100000], captured[0x80000], vram[0x80000];
+    static uint8_t work[0x100000], captured[0x80000], vram[0x80000], saved_vram[0x80000];
     static uint8_t captured_cram[0x1000], cram[0x1000], title[112216];
     static Nexus_V1_SceneVdp1WordSurface actual, reference;
     Nexus_V1_TitleMenuLayoutSprite sprites[5];
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_SceneVdp1RasterReceipt receipt;
-    uint32_t head;
+    uint32_t head, initial_head;
+    uint16_t colours[5];
+    uint8_t descriptors[50], invalid[50];
     size_t i;
     if (!cram_path) return 1;
     if (!work_path || !vram_path || !title_path ||
@@ -210,6 +212,21 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
         ((uint32_t)work[0x9524a] << 8) | work[0x9524b];
     memcpy(vram, captured, sizeof(vram));
     memcpy(cram, captured_cram, sizeof(cram));
+    initial_head = head;
+    for (i = 0; i < 5; ++i)
+        colours[i] = (uint16_t)(((unsigned)captured[0x1560U + i * 32U + 6U] << 8) |
+                                captured[0x1560U + i * 32U + 7U]);
+    memset(descriptors, 0xa5, sizeof(descriptors));
+    memcpy(invalid, descriptors, sizeof(invalid));
+    colours[4] = 0;
+    if (nexus_v1_title_menu_build_layout(sprites, 5, colours, title, sizeof(title),
+            vram, sizeof(vram), &head, cram, sizeof(cram), descriptors, sizeof(descriptors)) ||
+        head != initial_head || memcmp(vram, captured, sizeof(vram)) ||
+        memcmp(cram, captured_cram, sizeof(cram)) || memcmp(descriptors, invalid, sizeof(invalid))) return 0;
+    colours[4] = (uint16_t)(((unsigned)captured[0x1560U + 4U * 32U + 6U] << 8) |
+                            captured[0x1560U + 4U * 32U + 7U]);
+    if (!nexus_v1_title_menu_build_layout(sprites, 5, colours, title, sizeof(title),
+            vram, sizeof(vram), &head, cram, sizeof(cram), descriptors, sizeof(descriptors))) return 0;
     memset(&actual, 0, sizeof(actual));
     memset(&reference, 0, sizeof(reference));
     for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
@@ -219,16 +236,13 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
     state.sys_clip_v = NEXUS_FB_H - 1;
     for (i = 0; i < 5; ++i) {
         const uint8_t *packet = captured + 0x1560U + i * 32U;
-        uint16_t colour = (uint16_t)(((unsigned)packet[6] << 8) | packet[7]);
         uint16_t link = (uint16_t)(((unsigned)packet[2] << 8) | packet[3]);
-        uint8_t desc[10], generated[32];
+        const uint8_t *desc = descriptors + i * 10u;
+        uint8_t generated[32];
         Nexus_V1_TitleMenuSource source;
-        if (!nexus_v1_title_menu_sprite_source(sprites[i].sprite_id, &source) ||
-            !nexus_v1_title_menu_build_sprite(sprites[i].sprite_id, colour,
-                title, sizeof(title), vram, sizeof(vram), &head, cram, sizeof(cram),
-                desc, sizeof(desc))) return 0;
+        if (!nexus_v1_title_menu_sprite_source(sprites[i].sprite_id, &source)) return 0;
         memcpy(generated, packet, sizeof(generated));
-        if (!nexus_v1_title_menu_command_prefix(&sprites[i], desc, sizeof(desc),
+        if (!nexus_v1_title_menu_command_prefix(&sprites[i], desc, 10,
                 1, link, generated, 16)) return 0;
         state.command_index = (uint16_t)i;
         if (!nexus_v1_title_vdp1_bank_words(&actual, generated, sizeof(generated),
@@ -237,7 +251,18 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
                 sizeof(title), source.image_offset, 1, &state, &receipt) ||
             memcmp(&actual, &reference, sizeof(actual))) return 0;
     }
-    return !memcmp(cram, captured_cram, sizeof(cram));
+    if (memcmp(cram, captured_cram, sizeof(cram))) return 0;
+    memcpy(saved_vram, vram, sizeof(vram));
+    memcpy(invalid, descriptors, sizeof(invalid));
+    memcpy(invalid, invalid + 10, 10);
+    {
+        uint32_t saved_head = head;
+        if (nexus_v1_title_menu_release_layout(sprites, 5, invalid, sizeof(invalid), 1,
+                vram, sizeof(vram), &head) || head != saved_head ||
+            memcmp(vram, saved_vram, sizeof(vram))) return 0;
+    }
+    return nexus_v1_title_menu_release_layout(sprites, 5, descriptors, sizeof(descriptors), 1,
+               vram, sizeof(vram), &head) && head == initial_head;
 }
 
 static int check_marker_renderer(const uint8_t *dm, size_t dm_size)

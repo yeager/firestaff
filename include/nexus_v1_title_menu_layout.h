@@ -105,4 +105,17 @@ int nexus_v1_title_menu_build_sprite(
     uint8_t *vram, size_t vram_size, uint32_t *free_head,
     uint8_t *cram, size_t cram_size, uint8_t *descriptor, size_t descriptor_size);
 
+/* Build or retire the five sprites of an authenticated layout in emission
+ * order. Colours are live CRAM words supplied by the caller. Buffers must
+ * be distinct. Failure leaves all outputs unchanged. */
+int nexus_v1_title_menu_build_layout(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint16_t *colours, const uint8_t *title_bin, size_t title_size,
+    uint8_t *vram, size_t vram_size, uint32_t *free_head,
+    uint8_t *cram, size_t cram_size, uint8_t *descriptors, size_t descriptor_size);
+int nexus_v1_title_menu_release_layout(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptor_join_verified,
+    uint8_t *vram, size_t vram_size, uint32_t *free_head);
+
 #endif
