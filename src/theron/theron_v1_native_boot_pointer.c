@@ -2091,7 +2091,43 @@ bool theron_v1_native_stage_bank82_init_owns(uint16_t pc)
     case 0x4000: case 0x4002: case 0x4005: case 0x4008: case 0x400b:
     case 0x400e: case 0x4010: case 0x4012: case 0x4014: case 0x4016:
     case 0x4018: case 0x401a: case 0x401c:
-    case 0x45a6: case 0x45a9: case 0x45b0: return true;
+    case 0x45a6: case 0x45a9: case 0x45b0:
+    case 0x401f:
+    case 0x4021:
+    case 0x4023:
+    case 0x4025:
+    case 0x4027:
+    case 0x4029:
+    case 0x402a:
+    case 0x402c:
+    case 0x402e:
+    case 0x4030:
+    case 0x4032:
+    case 0x4034:
+    case 0x4037:
+    case 0x4039:
+    case 0x403c:
+    case 0x403e:
+    case 0x403f:
+    case 0x4041:
+    case 0x4043:
+    case 0x4045:
+    case 0x4048:
+    case 0x404a:
+    case 0x404d:
+    case 0x404f:
+    case 0x4052:
+    case 0x4054:
+    case 0x4057:
+    case 0x4059:
+    case 0x405b:
+    case 0x405e:
+    case 0x4060:
+    case 0x4062:
+    case 0x4063:
+    case 0x4065:
+    case 0x4068:
+    case 0x406a: return true;
     default: return false;
     }
 }
@@ -2118,6 +2154,51 @@ bool theron_v1_native_stage_bank82_init_step(TheronV1SceneColdMappedBus *b,
         if (!rd(b,(uint16_t)(0x45a6u+i),&v) || v!=clear[i]) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
+    if (c.pc>=0x401fu && c.pc<=0x406au) {
+        /* Source-checked setup for the $4696 arithmetic service. */
+        static const uint8_t setup[]={0xa5,0x00,0x85,0x4c,0xa5,0x01,0x85,0x4d,0xa9,0x08,0x18,0x65,0x00,0x85,0x00,0x90,0x02,0xe6,0x01,0xa5,0x00,0x8d,0xcb,0x47,0xa5,0x01,0x8d,0xcc,0x47,0xa5,0x01,0x18,0x69,0x10,0x85,0x01,0xa5,0x00,0x8d,0xcd,0x47,0xa5,0x01,0x8d,0xce,0x47,0xa9,0x00,0x8d,0xc7,0x47,0xa9,0x01,0x8d,0xc8,0x47,0xa0,0x04,0xb1,0x4c,0x8d,0xbf,0x47,0x85,0x0e,0x64,0x0f,0xc8,0xb1,0x4c,0x8d,0xbe,0x47,0x85,0x10,0x20,0x96,0x46};
+        for (unsigned i=0;i<sizeof setup;i++)
+            if (!rd(b,(uint16_t)(0x401fu+i),&v) || v!=setup[i]) return false;
+        unsigned i=c.pc-0x401fu;
+        uint8_t op=setup[i], arg=setup[i+1u];
+        switch(op) {
+        case 0xa5:
+            if (!rd(b,(uint16_t)(0x2000u|arg),&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0x85: case 0x64:
+            if (!wr(b,(uint16_t)(0x2000u|arg),op==0x64 ? 0 : c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0x8d:
+            if (!wr(b,(uint16_t)(arg|((uint16_t)setup[i+2u]<<8)),c.a)) return false;
+            c.pc+=3; n=5; break;
+        case 0xa9: case 0xa0:
+            if (op==0xa9) c.a=arg; else c.y=arg;
+            nz(&c,arg); c.pc+=2; n=2; break;
+        case 0x18: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0x65: case 0x69:
+            v=arg;
+            if (op==0x65 && !rd(b,(uint16_t)(0x2000u|arg),&v)) return false;
+            adc(&c,v); c.pc+=2; n=op==0x65 ? 4 : 2; break;
+        case 0x90: {
+            bool take=!(c.p&1u);
+            c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)arg : 0));
+            n=take ? 4 : 2; break;
+        }
+        case 0xe6:
+            if (!rd(b,(uint16_t)(0x2000u|arg),&v) ||
+                !wr(b,(uint16_t)(0x2000u|arg),++v)) return false;
+            nz(&c,v); c.pc+=2; n=6; break;
+        case 0xc8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0xb1:
+            if (!indirect(b,arg,c.y,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x20:
+            if (!boot_call(b,&c,0x406c,0x4696)) return false;
+            n=7; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     switch(c.pc) {
     case 0x4000:
         if (!rd(b,0x205a,&v) || !wr(b,0x205a,--v)) return false;

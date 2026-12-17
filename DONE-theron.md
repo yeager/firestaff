@@ -1,3 +1,7 @@
+## 2026-12-17 — advance banked startup setup
+
+- Verify the live $401F setup through the $4696 call on JP and US.
+
 ## 2026-12-17 — verify native scene main gate
 
 - Authenticate JP/US main-loop and mapper source, and test the bounded transition through the $A097 call on original media. External service returns in this test are controlled. Live timing and service handoffs remain open.

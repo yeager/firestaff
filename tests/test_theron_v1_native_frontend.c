@@ -58,7 +58,7 @@ int main(int argc,char **argv)
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
-        bool command=false, indexed=false, stage_service=false, stage_transfer=false, stage_return=false, stage_copy=false, stage_bit_loop=false, stage_copy_return=false, stage_cd=false, stage_cd_return=false, stage_result=false, stage_next=false, stage_lookup=false, stage_append=false, stage_append_return=false, stage_wait=false, stage_wait_return=false, stage_record=false, stage_record_return=false, stage_far=false, stage_bank=false, stage_initializer=false, stage_init_call=false, stage_init_return=false;
+        bool command=false, indexed=false, stage_service=false, stage_transfer=false, stage_return=false, stage_copy=false, stage_bit_loop=false, stage_copy_return=false, stage_cd=false, stage_cd_return=false, stage_result=false, stage_next=false, stage_lookup=false, stage_append=false, stage_append_return=false, stage_wait=false, stage_wait_return=false, stage_record=false, stage_record_return=false, stage_far=false, stage_bank=false, stage_initializer=false, stage_init_call=false, stage_init_return=false, stage_setup=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -116,7 +116,8 @@ int main(int argc,char **argv)
             if (stage_far && pc==0x4000u) stage_bank=true;
             if (stage_bank && pc==0x401cu) stage_initializer=true;
             if (stage_initializer && pc==0x45a6u) stage_init_call=true;
-            if (stage_init_call && pc==0x401fu) { stage_init_return=true; break; }
+            if (stage_init_call && pc==0x401fu) stage_init_return=true;
+            if (stage_init_return && pc==0x4696u) { stage_setup=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -144,7 +145,7 @@ int main(int argc,char **argv)
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
