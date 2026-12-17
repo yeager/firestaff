@@ -1,3 +1,7 @@
+## 2026-12-17 — compose JP post-ground initial draw
+
+- Verify the bounded $C7DE initial branch against original JP media, including VDC write order and counter wrapping.
+
 ## 2026-12-17 — compose US post-ground initial draw
 
 - Verify the bounded $C7EC initial branch against original US media, including VDC write order and counter wrapping.

@@ -37,7 +37,8 @@ bool theron_v1_scene_post_ground_read_us(const uint8_t *, size_t, const char *,
  * The caller owns the initial canvas and subsequent stage commit. */
 bool theron_v1_scene_post_ground_initial_us(const TheronV1ScenePostGroundSource *,
     TheronV1ScenePostGroundStateUS *);
-/* Live counters incremented by the US $C71E entry. */
+/* Live counters incremented by the JP $C710 and US $C71E entries. */
+typedef struct { uint8_t count_2923, count_2925; } TheronV1ScenePostGroundCountersJP;
 typedef struct { uint8_t count_2923, count_2925; } TheronV1ScenePostGroundCountersUS;
 
 /* Bounded $C7EC initial branch after $CE07: previous=$FF, selected
@@ -52,6 +53,19 @@ bool theron_v1_scene_post_ground_draw_us(const TheronV1ScenePostGroundSource *,
     Theron_V1_VdcDevice *, const TheronV1SceneAssets *,
     const TheronV1CompactFont *, const TheronV1SceneStageTextSource *,
     const TheronV1SceneStageTextRamUS *, const TheronV1SceneStageSlot slots[4],
+    uint8_t active_count, uint8_t flags[6], uint8_t direction,
+    const uint8_t rows[16]);
+/* Bounded JP $C7DE initial branch after $CDF4: previous=$FF, selected
+ * stage zero and one active slot. Draw the initial canvas, commit the
+ * previous-stage shadow, and execute $C710/$C81E/$C85D with live text,
+ * flags and rows. Increment the $C710 counters on success. Other branches,
+ * CPU scratch and frame publication remain caller-owned. Invalid input
+ * leaves outputs unchanged and emits no VWR writes. */
+bool theron_v1_scene_post_ground_draw_jp(const TheronV1ScenePostGroundSource *,
+    TheronV1ScenePostGroundState *, TheronV1ScenePostGroundCountersJP *,
+    Theron_V1_VdcDevice *, const TheronV1SceneAssets *,
+    const TheronV1CompactFont *, const TheronV1SceneStageTextSource *,
+    const TheronV1SceneStageTextRamJP *, const TheronV1SceneStageSlot slots[4],
     uint8_t active_count, uint8_t flags[6], uint8_t direction,
     const uint8_t rows[16]);
 #endif

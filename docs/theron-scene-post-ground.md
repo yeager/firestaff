@@ -23,3 +23,7 @@ stage bounds. Subsequent drawing remains outside this projection.
 The bounded US initial draw now composes $C7EC through $C86B for stage
 zero with one active slot. It commits the previous stage and increments
 $2923/$2925 after drawing. Live scene ownership and other branches remain open.
+
+The corresponding JP $C7DE branch composes the initial draw through $C85D
+with the same stage-zero and single-slot restrictions. Both regional paths
+remain standalone until supplied with live scene state.

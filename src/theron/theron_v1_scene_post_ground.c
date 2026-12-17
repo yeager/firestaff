@@ -21,6 +21,27 @@ static bool check(const uint8_t *track, size_t size, const char *md5,
         bytes,length) && !memcmp(bytes,expected,length);
 }
 
+/* Additional JP draw windows, checked after full image authentication. */
+static bool jp_draw_sources(const uint8_t *track,size_t size,const char *md5)
+{
+    static const struct { unsigned pc,n; uint32_t hash; } spans[]={
+        {0xc710,49,UINT32_C(0x6693b255)},
+        {0xc81e,64,UINT32_C(0x78ca967c)},
+        {0xc85d,61,UINT32_C(0x533a485b)}
+    };
+    for (size_t i=0;i<sizeof spans/sizeof spans[0];++i) {
+        uint8_t bytes[64];
+        size_t user=0x81800u+3u*8192u+(spans[i].pc&8191u);
+        if (!scene_media_copy_user(track,size,md5,user,bytes,spans[i].n))
+            return false;
+        uint32_t h=UINT32_C(2166136261);
+        for (unsigned j=0;j<spans[i].n;++j)
+            h=(h^bytes[j])*UINT32_C(16777619);
+        if (h!=spans[i].hash) return false;
+    }
+    return true;
+}
+
 bool theron_v1_scene_post_ground_read_jp(const uint8_t *track, size_t size,
     const char *md5, TheronV1ScenePostGroundSource *out)
 {
@@ -31,6 +52,7 @@ bool theron_v1_scene_post_ground_read_jp(const uint8_t *track, size_t size,
     if (!check(track,size,md5,0x6bu,0xc7c6u,code_2,sizeof code_2)) return false;
     if (!check(track,size,md5,0x6bu,0xc7deu,code_3,sizeof code_3)) return false;
     if (!check(track,size,md5,0x6bu,0xc807u,code_4,sizeof code_4)) return false;
+    if (!jp_draw_sources(track,size,md5)) return false;
     out->tag=POST_TAG;
     return true;
 }
@@ -89,6 +111,34 @@ bool theron_v1_scene_post_ground_initial_us(
     /* $CE0D copies the same three bytes as JP. US $CF02 returns on
      * X==$2DF4, then $C7D4 sees X=0 and previous=$FF. */
     memcpy(state->new_292e,state->old_292b,3);
+    return true;
+}
+
+bool theron_v1_scene_post_ground_draw_jp(const TheronV1ScenePostGroundSource *source,
+    TheronV1ScenePostGroundState *state, TheronV1ScenePostGroundCountersJP *counters,
+    Theron_V1_VdcDevice *device, const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font, const TheronV1SceneStageTextSource *text,
+    const TheronV1SceneStageTextRamJP *ram, const TheronV1SceneStageSlot slots[4],
+    uint8_t active_count, uint8_t flags[6], uint8_t direction,
+    const uint8_t rows[16])
+{
+    if (!source || source->tag!=POST_TAG || !state || !counters || !device ||
+        !assets || !assets->ready || !font || !font->ready || !text || !text->ready ||
+        !ram || !slots || !flags || !rows || active_count!=1u ||
+        state->count_da!=1u || state->selected_2df3!=0u ||
+        state->previous_2e39!=0xffu || !state->stage0_bounds ||
+        state->stage0_bounds!=(uint16_t)(slots[0].bound_2977 |
+            (uint16_t)slots[0].bound_297b<<8) || direction>=4u || rows[0] ||
+        !memchr(assets->track02_md5,0,sizeof assets->track02_md5) ||
+        (strcmp(assets->track02_md5,THERON_TRACK02_MD5_JP_BIN) &&
+         strcmp(assets->track02_md5,THERON_TRACK02_MD5_JP_ISO))) return false;
+    /* The existing draw owner validates the complete sequence before VWR
+     * writes. $C807 commits X to $2E39 before $C710 increments its counters. */
+    if (!theron_v1_scene_initial_draw_with_ram_jp(device,assets,font,text,ram,
+            slots,active_count,&state->previous_2e39,0,flags,direction,rows))
+        return false;
+    ++counters->count_2923;
+    ++counters->count_2925;
     return true;
 }
 

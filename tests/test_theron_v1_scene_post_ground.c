@@ -14,6 +14,55 @@ static void observe(void *context,uint16_t address,uint16_t word)
     ++w->count;
 }
 
+static void test_draw_jp(const uint8_t *media,size_t size,const char *md5,
+    const TheronV1ScenePostGroundSource *source)
+{
+    TheronV1SceneAssets assets;
+    TheronV1CompactFont font;
+    TheronV1SceneStageTextSource text;
+    TheronV1SceneStageTextNamesJP names;
+    TheronV1SceneStageTextRamJP ram={{0}};
+    TheronV1SceneRecordPayload receipt={0};
+    assert(theron_v1_scene_assets_read(media,size,md5,&assets));
+    assert(theron_v1_compact_font_read(media,size,md5,&font));
+    assert(theron_v1_scene_stage_text_source_read(media,size,md5,&text));
+    assert(theron_v1_scene_stage_text_names_read_jp(media,size,md5,&names));
+    unsigned index=0;
+    while (index<17u && !names.valid[index]) ++index;
+    assert(index<17u);
+    receipt.record.selected_handle=(uint16_t)(0x0800u+index);
+    receipt.record.packed=names.packed[index];
+    assert(theron_v1_scene_stage_text_ram_write_jp(&names,&receipt,&ram));
+    TheronV1SceneStageSlot slots[4]={{0}};
+    slots[0].bound_2977=0xaf;
+    uint8_t rows[16]={0}, af[6], ef[6], previous=0xff;
+    memcpy(af,assets.neighbors.initial_flags,sizeof af);
+    memcpy(ef,af,sizeof ef);
+    TheronV1ScenePostGroundState state={1,0,0xff,0xaf,{1,2,3},{1,2,3}};
+    TheronV1ScenePostGroundCountersJP counters={0xff,0x12};
+    theron_v1_vdc_device_init(&actual);
+    theron_v1_vdc_device_init(&expected);
+    Writes a={0,0},e={0,0};
+    theron_v1_vdc_device_set_vwr_observer(&actual,observe,&a);
+    theron_v1_vdc_device_set_vwr_observer(&expected,observe,&e);
+    assert(theron_v1_scene_initial_draw_with_ram_jp(&expected,&assets,&font,&text,
+        &ram,slots,1,&previous,0,ef,0,rows));
+    assert(theron_v1_scene_post_ground_draw_jp(source,&state,&counters,&actual,
+        &assets,&font,&text,&ram,slots,1,af,0,rows));
+    assert(a.count && a.count==e.count && a.hash==e.hash);
+    assert(state.previous_2e39==previous && previous==0 &&
+        counters.count_2923==0 && counters.count_2925==0x13);
+    assert(!memcmp(af,ef,sizeof af) && !memcmp(actual.vram,expected.vram,sizeof actual.vram));
+    before=actual;
+    state.previous_2e39=0xff;
+    state.stage0_bounds=0;
+    TheronV1ScenePostGroundCountersJP saved=counters;
+    assert(!theron_v1_scene_post_ground_draw_jp(source,&state,&counters,&actual,
+        &assets,&font,&text,&ram,slots,1,af,0,rows));
+    assert(!memcmp(&actual,&before,sizeof actual) && a.count==e.count &&
+        !memcmp(&saved,&counters,sizeof saved) && state.previous_2e39==0xff);
+}
+
 static void test_draw_us(const uint8_t *media,size_t size,const char *md5,
     const TheronV1ScenePostGroundSource *source)
 {
@@ -106,6 +155,7 @@ int main(int argc, char **argv)
         return 0;
     }
     assert(theron_v1_scene_post_ground_read_jp(media,(size_t)n,md5,&source));
+    test_draw_jp(media,(size_t)n,md5,&source);
     /* Cold path inputs, with distinct bytes to exercise the TII copy. */
     TheronV1ScenePostGroundState state={1,0,0xff,0xaf,{1,2,3},{4,5,6}};
     assert(theron_v1_scene_post_ground_initial_jp(&source,&state));
