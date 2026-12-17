@@ -238,8 +238,16 @@ int main(int argc,char **argv)
                     if (getenv("THERON_TEST_POWER_AUTO_RUN"))
                         assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
-                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe11b));
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe1a1));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
+                    if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        uint8_t track,lo,mid,hi;
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2269,&track) && track==2);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2274,&hi));
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2275,&mid));
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2276,&lo));
+                        assert((((uint32_t)hi<<16)|((uint32_t)mid<<8)|lo)==toc.tracks[1].start_lba);
+                    }
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
                 }

@@ -3404,3 +3404,5 @@ remaining tile-family dispatch against the original code.
 Continue the nested loaded-item iteration after its source dispatch.
 
 Continue the cold source at $E11B and the loaded VDC address service.
+
+Continue the cold two-sector read at $E1A1 and its live completion.

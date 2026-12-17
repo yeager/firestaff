@@ -14235,3 +14235,7 @@ The Debug executable and JP/US bridge and timed scene tests pass on trv2.
 
 Loaded startup reads live VDC VRR words into its source-selected memory
 destination and resumes the next service. JP/US boot bridge tests pass.
+
+Cold menu selection follows the authenticated track directory and reaches
+$E1A1. Loaded startup advances the live VDC destination pointer before the
+next source service. JP/US Debug tests pass.
