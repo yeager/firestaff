@@ -1,5 +1,12 @@
 # Dungeon Master Nexus — startup status
 
+The Japanese title menu's pointer hit testing uses the currently selected
+DM.BIN layout. It tests the three label rectangles and excludes the animated
+markers. Invalid or overlapping label layouts leave selection unchanged.
+The real-data layout test checks each selection and label boundary against
+the authenticated Japanese DM.BIN. The English route retains its existing
+regional bounds.
+
 This is an evidence report for startup, not a specification for a completed
 Nexus startup screen. Updated 2026-10-29: an authentic Japanese retail cold
 boot reaches the native `PRESS START BUTTON` title prompt and, with scheduled

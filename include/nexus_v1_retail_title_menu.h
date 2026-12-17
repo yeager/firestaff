@@ -87,6 +87,13 @@ nexus_v1_retail_title_menu_enter_configuration(
 /* Select a source-bound title row from authenticated retail sprite rectangles
  * in 320x224 Saturn screen coordinates. `configuration_renderable` is true
  * only for a region whose selected Configuration sprites are source-bound. */
+/* Select using the current Japanese DM.BIN layout in emission order.
+ * Marker sprites are excluded from hit testing. Invalid or overlapping
+ * label rectangles leave the state unchanged. */
+Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
+    Nexus_V1_RetailTitleMenuState *state,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count, int x, int y);
+
 Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_pointer(
     Nexus_V1_RetailTitleMenuState *state,
     int x,

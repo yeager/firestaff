@@ -1,4 +1,5 @@
 #include "nexus_v1_title_menu_layout.h"
+#include "nexus_v1_retail_title_menu.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_vdp1_bank.h"
@@ -367,6 +368,41 @@ int main(void)
     if (firestaff_x68k_media_receipt_sha256_hex(dm, sizeof(dm), sha, sizeof(sha)) ||
         strcmp(sha, "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"))
         return 1;
+    {
+        Nexus_V1_RetailTitleMenuState state;
+        for (row = 0; row < 3; ++row) {
+            unsigned target;
+            if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, 0, sprites, 5))
+                return 1;
+            for (target = 0; target < 3; ++target) {
+                Nexus_V1_RetailTitleMenuResult result;
+                nexus_v1_retail_title_menu_init(&state);
+                state.menu_active = 1;
+                state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
+                result = nexus_v1_retail_title_menu_select_layout_pointer(
+                    &state, sprites, 5, label_x[target] + label_width[target] - 1,
+                    label_y[target] + 7);
+                if (state.selection != (Nexus_V1_RetailTitleMenuSelection)target ||
+                    result != (row == target ? NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED :
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED)) return 1;
+                state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
+                if (nexus_v1_retail_title_menu_select_layout_pointer(
+                        &state, sprites, 5, label_x[target], label_y[target] + 8) !=
+                    NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT ||
+                    state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+            }
+            /* Corrupt one label into another label's bounds. */
+            for (i = 0; i < 5; ++i) if (sprites[i].sprite_id == 0x332U + (row == 1)) {
+                sprites[i].x = (int16_t)label_x[0];
+                sprites[i].y = (int16_t)label_y[0];
+            }
+            state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
+            if (nexus_v1_retail_title_menu_select_layout_pointer(
+                    &state, sprites, 5, label_x[0], label_y[0]) !=
+                NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT ||
+                state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+        }
+    }
     {
         /* Frame boundaries observed in the continuous Ymir command trace. */
         static const int starts[] = {

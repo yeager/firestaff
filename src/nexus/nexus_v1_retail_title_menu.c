@@ -233,6 +233,52 @@ nexus_v1_retail_title_menu_select_configuration_pointer(
                        : NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED;
 }
 
+Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
+    Nexus_V1_RetailTitleMenuState *state,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count, int x, int y)
+{
+    const Nexus_V1_TitleMenuLayoutSprite *labels[3] = {NULL, NULL, NULL};
+    size_t i;
+    int row, hit = -1;
+    if (!state || !layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+        state->menu_active != 1 || state->configuration_active != 0 ||
+        state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
+        state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
+        x < 0 || x >= 320 || y < 0 || y >= 224)
+        return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+    for (i = 0; i < count; ++i) {
+        const Nexus_V1_TitleMenuLayoutSprite *sprite = &layout[i];
+        if (sprite->sprite_id >= 0x336U && sprite->sprite_id <= 0x344U)
+            continue;
+        if (sprite->sprite_id < 0x330U || sprite->sprite_id > 0x335U)
+            return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+        row = (sprite->sprite_id - 0x330U) / 2U;
+        if (labels[row] || (sprite->sprite_id & 1U) !=
+                (unsigned)(row == (int)state->selection) ||
+            sprite->control_flags != 0U || !sprite->width || !sprite->height)
+            return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+        labels[row] = sprite;
+    }
+    for (row = 0; row < 3; ++row) {
+        const Nexus_V1_TitleMenuLayoutSprite *a = labels[row];
+        int other;
+        if (!a) return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+        for (other = 0; other < row; ++other) {
+            const Nexus_V1_TitleMenuLayoutSprite *b = labels[other];
+            if (a->x < (int)b->x + b->width && b->x < (int)a->x + a->width &&
+                a->y < (int)b->y + b->height && b->y < (int)a->y + a->height)
+                return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+        }
+        if (x >= a->x && x < (int)a->x + a->width &&
+            y >= a->y && y < (int)a->y + a->height) hit = row;
+    }
+    if (hit < 0) return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+    if ((int)state->selection == hit)
+        return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED;
+    state->selection = (Nexus_V1_RetailTitleMenuSelection)hit;
+    return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED;
+}
+
 Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_pointer(
     Nexus_V1_RetailTitleMenuState *state,
     int x,

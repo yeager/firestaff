@@ -51372,10 +51372,21 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
                               NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
                           title->retail_menu_source_region ==
                               NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH);
-            Nexus_V1_RetailTitleMenuResult menu_result =
-                nexus_v1_retail_title_menu_select_pointer(
+            Nexus_V1_RetailTitleMenuResult menu_result;
+            if (title && title->retail_menu_source_region ==
+                             NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+                title->retail_menu_layout_valid &&
+                state->nexusState.retail_title_menu.selection >= NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
+                state->nexusState.retail_title_menu.selection <= NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
+                menu_result = nexus_v1_retail_title_menu_select_layout_pointer(
+                    &state->nexusState.retail_title_menu,
+                    title->retail_menu_layout[state->nexusState.retail_title_menu.selection],
+                    NEXUS_V1_TITLE_MENU_SPRITE_COUNT, x, y);
+            } else {
+                menu_result = nexus_v1_retail_title_menu_select_pointer(
                     &state->nexusState.retail_title_menu, x, y,
                     configuration_renderable);
+            }
             if (menu_result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
                 menu_result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED) {
                 /* A click on a retail row activates the same action as
