@@ -2498,3 +2498,10 @@ retail layout test compares all three selections and 15 marker frames against
 an independently assembled reference from the packed TITLE.BIN sprites and
 the NBG0 source. The optional Ymir snapshot checks also verify the title
 command, texture and palette joins.
+
+### Host title palette presentation
+
+The M11 title callback uploads the composed eight-bit RGB channels directly.
+The retail M11 input test compares the host pixels and all palette entries
+for each Japanese menu selection with the source-bound renderer. This
+checks the host handoff and does not establish gameplay viewport parity.

@@ -84027,7 +84027,7 @@ static void m11_nexus_startup_exec_boot_title_frame(
     M11_NexusStartupDrawContext *context =
         (M11_NexusStartupDrawContext*)userdata;
     Nexus_Framebuffer nexusFb;
-    uint8_t rgb6[256][3];
+    uint8_t rgb8[256][3];
     int color;
     int y;
     int copyW;
@@ -84055,11 +84055,11 @@ static void m11_nexus_startup_exec_boot_title_frame(
     }
     for (color = 0; color < 256; ++color) {
         uint32_t rgba = nexusFb.palette[color];
-        rgb6[color][0] = (uint8_t)((rgba >> 18) & 0x3fu);
-        rgb6[color][1] = (uint8_t)((rgba >> 10) & 0x3fu);
-        rgb6[color][2] = (uint8_t)((rgba >> 2) & 0x3fu);
+        rgb8[color][0] = (uint8_t)(rgba >> 16);
+        rgb8[color][1] = (uint8_t)(rgba >> 8);
+        rgb8[color][2] = (uint8_t)rgba;
     }
-    (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+    (void)M11_Render_SetIndexedPaletteRgb8(rgb8);
     copyW = context->framebufferWidth < NEXUS_FB_W
                 ? context->framebufferWidth
                 : NEXUS_FB_W;

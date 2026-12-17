@@ -8,6 +8,7 @@
 #include <string.h>
 #include "nexus_v1_retail_title_menu.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
+#include "render_sdl_m11.h"
 
 #include <stdio.h>
 
@@ -35,8 +36,17 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
             &state->nexusState.retail_title_menu, expected, 0);
         if (ok) {
             M11_GameView_Draw(state, actual, NEXUS_FB_W, NEXUS_FB_H);
+            uint8_t palette[256][3];
+            unsigned color;
             ok = memcmp(actual, expected->color_buffer,
-                        NEXUS_FB_W * NEXUS_FB_H) == 0;
+                        NEXUS_FB_W * NEXUS_FB_H) == 0 &&
+                 M11_Render_CopyIndexedPaletteRgb8(palette) == 1;
+            for (color = 0; ok && color < 256U; ++color) {
+                uint32_t rgba = expected->palette[color];
+                ok = palette[color][0] == (uint8_t)(rgba >> 16) &&
+                     palette[color][1] == (uint8_t)(rgba >> 8) &&
+                     palette[color][2] == (uint8_t)rgba;
+            }
         }
     }
     state->nexusState.retail_title_menu = saved;
