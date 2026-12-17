@@ -1,3 +1,10 @@
+## 2026-12-17 — resolve visibility record continuation
+
+The $C8C0 continuation resolves the next handle through the regional
+source tables. The sample and follow adapters reproduce the observed
+JP cold handle chain using authenticated media. See
+[visibility continuation](docs/theron-scene-visibility-follow.md).
+
 ## 2026-12-17 — connect scene object entry and visibility sampling
 
 The object entry adapter connects source-selected draw gates to the renderer.

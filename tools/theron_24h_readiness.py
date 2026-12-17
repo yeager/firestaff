@@ -124,6 +124,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_object_entry_trace",
     "theron_v1_scene_visibility_sample",
     "theron_v1_scene_visibility_sample_trace",
+    "theron_v1_scene_visibility_follow",
     "theron_v1_scene_direction_zero_queue",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
