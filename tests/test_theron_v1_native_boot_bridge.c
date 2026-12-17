@@ -91,16 +91,17 @@ int main(int argc,char **argv)
     }
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    assert(stage->runtime.host.cpu.pc==0x803c && stage->runtime.host.cpu.sp==0xfa);
+    assert(stage->runtime.host.cpu.pc==0x803f && stage->runtime.host.cpu.sp==0xfa);
     for (unsigned i=0x780;i<0x800;i++) assert(ram[i]==0);
     assert(ram[0]==0 && ram[1]==0x28 && ram[2]==0 && ram[3]==0);
     assert(ram[0x244]==0 && ram[0x245]==0x20 && ram[0x246]==0x1e);
     assert((ram[0xf4]&0x18u)==0 && ram[0xf7]==5 && vdc->ports.selected==5);
     assert((uint8_t)(vdc->ports.registers[5]>>8u)==ram[0xf4]);
+    assert((ram[0xf3]&4u)==0 && (uint8_t)vdc->ports.registers[5]==ram[0xf3]);
     assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $803C after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $803F after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
