@@ -192,6 +192,7 @@ int nexus_v1_bpk_load_panel_base(
     const uint64_t expected = UINT64_C(0x1168fc3639471580);
     uint64_t hash = UINT64_C(14695981039346656037);
     Nexus_V1_BpkSurfaceEntry surface;
+    uint8_t heading_background[1728];
     uint8_t *pixels;
     size_t i, written = 0;
     int y;
@@ -212,6 +213,20 @@ int nexus_v1_bpk_load_panel_base(
         written != 22800U) {
         free(pixels);
         return 0;
+    }
+    /* Entry 59 is copied opaquely by the retail row writer, including
+     * zero indices. Its heading glyphs are drawn separately. */
+    {
+        Nexus_V1_BpkSurfaceEntry heading;
+        size_t heading_written = 0;
+        if (nexus_v1_bpk_archive_decode_surface(archive, archive_size, 59U,
+                heading_background, sizeof(heading_background), &heading,
+                &heading_written) != NEXUS_V1_BPK_DECODE_OK ||
+            heading.width != 96U || heading.height != 18U ||
+            heading_written != sizeof(heading_background)) {
+            free(pixels);
+            return 0;
+        }
     }
     /* The remaining fragments are joined to both the SH-2 writer and
      * VDP2 bus traces. Decode and validate every source before writing. */
@@ -272,6 +287,9 @@ int nexus_v1_bpk_load_panel_base(
             if (value) nbg0[(size_t)(112 + y) * 320U + 16U + i] = value;
         }
     }
+    for (y = 0; y < 18; ++y)
+        memcpy(nbg0 + (size_t)(27 + y) * 320U + 107U,
+               heading_background + (size_t)y * 96U, 96U);
     free(pixels);
     return 1;
 }

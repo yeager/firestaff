@@ -106,6 +106,29 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t *nbg0, size_t nbg0_size);
 
+/* Draw the six Japanese glyphs of the observed Load heading from the
+ * authenticated FONT012 bank in RLOWFIX. The source glyph order and
+ * placement are bound to the frame-536 writer trace. Zero is transparent. */
+int nexus_v1_saturn_bkr_render_load_heading_nbg0(
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Draw the first Load slot's retail 108x14 selection outline. The caller
+ * supplies the source-bound NBG0 colour index for the current animation state.
+ * The SH-2 writer stores the index on all four edges, including zero. */
+int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
+    uint8_t color_index, uint8_t *nbg0, size_t nbg0_size);
+
+/* Compose the observed Japanese Load panel's NBG0 plane with the first
+ * selected card. The caller supplies the current source-bound outline index.
+ * This replaces the 320x224 plane atomically. Other VDP layers, CRAM and
+ * the live Continue transition remain separate. */
+int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu_bpk, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t outline_index, uint8_t *nbg0, size_t nbg0_size);
+
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size
  * bytes, which bounds the total copied payload for every valid card image.

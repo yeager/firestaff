@@ -72,9 +72,10 @@ static int verify_retail_load_base(void)
         hash ^= plane[i];
         hash *= UINT64_C(1099511628211);
     }
-    if (hash != UINT64_C(0x32701119dbd15dd9)) return 0;
+    if (hash != UINT64_C(0x011e208fd34ae809)) return 0;
     if (capture_path && *capture_path) {
         uint8_t row[512];
+        size_t under_heading = 0;
         file = fopen(capture_path, "rb");
         if (!file) return 0;
         for (y = 0; y < 224; ++y) {
@@ -85,12 +86,17 @@ static int verify_retail_load_base(void)
             for (x = 0; x < 320; ++x) {
                 uint8_t value = plane[y * 320 + x];
                 if (value && value != row[x]) {
-                    fclose(file);
-                    return 0;
+                    if (y >= 30 && y < 42 && x >= 111 && x < 183)
+                        ++under_heading;
+                    else {
+                        fclose(file);
+                        return 0;
+                    }
                 }
             }
         }
         fclose(file);
+        if (under_heading != 299U) return 0;
     }
     memset(plane, 0x7f, sizeof(plane));
     archive[100] ^= 1U;

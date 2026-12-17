@@ -63,7 +63,8 @@ int nexus_v1_bpk_capture_surface(
 /* Japanese retail Load-panel NBG0 base only. The indexed plane is
  * source-owned by MENU.BPK[60] at (16,112). It also applies the traced
  * span from entry 55, source-owned regions from entries 55, 57 and 58,
- * and repeated fragments from entry 72. This does not compose text,
+ * and repeated fragments from entry 72. Entry 59 is copied opaquely for
+ * the heading background. This does not compose text,
  * animated CRAM, other layers or authorize a complete panel. The destination
  * is a 320x224 NBG0 index plane; pixels outside the proven spans are preserved.
  * Failure leaves the destination unchanged. */

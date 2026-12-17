@@ -1,5 +1,6 @@
 #include "nexus_v1_saturn_bkr.h"
 #include "nexus_v1_font012.h"
+#include "nexus_v1_bpk_capture_compositor.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -245,6 +246,73 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
         }
     }
     return 1;
+}
+
+int nexus_v1_saturn_bkr_render_load_heading_nbg0(
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    static const uint16_t indices[6] = {161U, 0U, 125U, 83U, 26U, 76U};
+    uint8_t glyphs[6][144];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t i, x, y;
+    if (!rlowfix || rlowfix_size != 72332U || !nbg0 ||
+        nbg0_size < 320U * 224U) return 0;
+    for (i = 0; i < rlowfix_size; ++i) {
+        hash ^= rlowfix[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
+    for (i = 0; i < 6U; ++i)
+        if (!nexus_v1_font012_decode_glyph(rlowfix + 0x1c2cU, 0x234cU,
+                1U, indices[i], glyphs[i], sizeof(glyphs[i]))) return 0;
+    for (i = 0; i < 6U; ++i)
+        for (y = 0; y < 12U; ++y)
+            for (x = 0; x < 12U; ++x) {
+                uint8_t value = (uint8_t)(3U - glyphs[i][y * 12U + x]);
+                if (value) nbg0[(30U + y) * 320U + 111U + i * 12U + x] = value;
+            }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
+    uint8_t color_index, uint8_t *nbg0, size_t nbg0_size)
+{
+    size_t x, y;
+    if (!nbg0 || nbg0_size < 320U * 224U) return 0;
+    for (x = 26U; x <= 133U; ++x) {
+        nbg0[56U * 320U + x] = color_index;
+        nbg0[69U * 320U + x] = color_index;
+    }
+    for (y = 56U; y <= 69U; ++y) {
+        nbg0[y * 320U + 26U] = color_index;
+        nbg0[y * 320U + 133U] = color_index;
+    }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu_bpk, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t outline_index, uint8_t *nbg0, size_t nbg0_size)
+{
+    const size_t plane_size = 320U * 224U;
+    uint8_t *scratch;
+    int ok;
+    if (!entry || !nbg0 || nbg0_size < plane_size) return 0;
+    scratch = (uint8_t *)calloc(plane_size, 1U);
+    if (!scratch) return 0;
+    ok = nexus_v1_bpk_load_panel_base(menu_bpk, menu_size, scratch, plane_size) &&
+        nexus_v1_saturn_bkr_render_load_heading_nbg0(
+            rlowfix, rlowfix_size, scratch, plane_size) &&
+        nexus_v1_saturn_bkr_render_slot_label_nbg0(
+            entry, rlowfix, rlowfix_size, scratch, plane_size) &&
+        nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
+            outline_index, scratch, plane_size);
+    if (ok) memcpy(nbg0, scratch, plane_size);
+    free(scratch);
+    return ok;
 }
 
 int nexus_v1_saturn_bkr_parse(

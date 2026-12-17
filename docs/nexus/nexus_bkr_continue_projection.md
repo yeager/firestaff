@@ -86,3 +86,26 @@ Other label positions and palette composition remain unverified. The renderer
 does not activate the Continue transition. The independent
 `scripts/verify_nexus_bkr_label_raster.py` verifier accepts the original
 RLOWFIX, BKR, write trace, trace bundle and VRAM snapshot as arguments.
+
+The first-slot selection outline is drawn by the retail byte writer at
+`0x060232b4`. Its frame-6 trace covers the 108x14 outline at (26,56).
+The frame-659 snapshot contains index `0x83` on all 240 edge pixels.
+The outline adapter accepts the current source-bound colour index from its
+caller. The animation state that selects that index remains unbound.
+
+## Complete observed Load-panel NBG0 plane
+
+The first-slot compositor combines the authenticated MENU.BPK surfaces,
+FONT012 heading and slot label, and the selected-row outline. The heading
+background is the opaque 96x18 entry 59 at (107,27). Both the SH-2 and VDP2
+bus traces record all 1,728 source pixels. The six Japanese heading glyphs
+match 299 writes from FONT012 bank 1 at (111,30). The source glyph order is
+bound to this observed heading.
+
+With the captured outline index 0x83, the composed 320x224 NBG0 plane matches
+all 71,680 indices in the retained frame-659 VRAM snapshot. The test checks
+the entire plane and rejects modified source data atomically. Run
+`scripts/verify_nexus_load_heading.py` with the original MENU.BPK, RLOWFIX.BIN
+and capture directory to reproduce the heading join. The caller must provide
+the outline index for the current state. Other VDP layers, animated CRAM,
+input ownership and the live Continue transition remain separate work.

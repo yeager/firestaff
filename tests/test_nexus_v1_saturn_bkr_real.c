@@ -87,14 +87,31 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
             size_t menu_size = 0;
             memset(plane, 0, sizeof(plane));
             if (!read_file(menu_path, &menu, &menu_size) ||
-                !nexus_v1_bpk_load_panel_base(menu, menu_size,
-                    plane, sizeof(plane)) ||
-                !nexus_v1_saturn_bkr_render_slot_label_nbg0(
-                    entry, font, size, plane, sizeof(plane))) ok = 0;
+                !nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
+                    entry, menu, menu_size, font, size, 0x83U,
+                    plane, sizeof(plane))) ok = 0;
+            if (menu && menu_size) {
+                menu[0] ^= 1U;
+                memset(plane, 0x7f, sizeof(plane));
+                if (nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
+                        entry, menu, menu_size, font, size, 0x83U,
+                        plane, sizeof(plane))) ok = 0;
+                for (i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7f) ok = 0;
+                menu[0] ^= 1U;
+                if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
+                        entry, menu, menu_size, font, size, 0x83U,
+                        plane, sizeof(plane))) ok = 0;
+            }
             free(menu);
             written = 0;
             for (i = 0; i < sizeof(plane); ++i) if (plane[i]) ++written;
-            if (written != 42163U) ok = 0;
+            if (written != 43889U) ok = 0;
+            hash = UINT64_C(14695981039346656037);
+            for (i = 0; i < sizeof(plane); ++i) {
+                hash ^= plane[i];
+                hash *= UINT64_C(1099511628211);
+            }
+            if (hash != UINT64_C(0xd61d8951306cde9b)) ok = 0;
         }
     }
     {
@@ -111,8 +128,9 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
                         break;
                     }
                     for (x = 0; x < 320U; ++x)
-                        if (plane[y * 320U + x] && plane[y * 320U + x] != row[x])
-                            ok = 0;
+                        if ((getenv("FIRESTAFF_NEXUS_MENU_BPK_FILE") ||
+                             plane[y * 320U + x]) &&
+                            plane[y * 320U + x] != row[x]) ok = 0;
                 }
                 fclose(capture);
             }
