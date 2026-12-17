@@ -137,3 +137,10 @@ the SH-2 matrix stores, and all 117 projected vertices match the
 recorded table for LEV01 entry 9. The DMA and projection captures are
 separate runs. The comparison does not establish temporal ownership,
 visibility, VDP1 submission or final VDP composition.
+
+Add `--verify-commands --require-command-faces 64` to compare ordered
+corners with the VDP1 command trace in the scene capture. The trace must
+have a complete receipt with zero dropped rows. For the same LEV01 entry 9
+node, 64 of its 84 faces have unique matching command corners. The remaining
+20 have no exact command-corner match. Corner equality alone does not
+establish command ownership, texture state, visibility or final composition.

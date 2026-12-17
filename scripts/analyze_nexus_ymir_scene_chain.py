@@ -20,7 +20,32 @@ def csv_rows(path):
         return list(csv.DictReader(stream))
 
 
-def analyze(scene, projection, dm_bin, retail, repo, frame, root, library):
+def command_corners(scene, frame):
+    receipt = {}
+    for line in (scene / "vdp1-capture-bundle.txt").read_text().splitlines():
+        key, value = line.split("=", 1)
+        if key in receipt:
+            raise ValueError("Duplicate VDP1 receipt field")
+        receipt[key] = value
+    if (receipt.get("trace_enabled") != "1" or receipt.get("trace_file_complete") != "1"
+            or receipt.get("trace_dropped_total") != "0"
+            or not int(receipt["trace_first_frame"]) <= frame <= int(receipt["trace_last_frame"])):
+        raise ValueError("Incomplete VDP1 command trace")
+    commands, count = {}, 0
+    with (scene / "vdp1-command-trace.csv").open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            count += 1
+            if int(row["frame"]) != frame or int(row["word0"], 0) & 15 not in (2, 4):
+                continue
+            words = [int(row[f"word{i}"], 0) for i in range(6, 14)]
+            corners = tuple((words[i] << 16) | words[i + 1] for i in (0, 2, 4, 6))
+            commands.setdefault(corners, []).append(int(row["index"]))
+    if count != int(receipt["trace_rows"]):
+        raise ValueError("VDP1 trace row count mismatch")
+    return commands
+
+
+def analyze(scene, projection, dm_bin, retail, repo, frame, root, library, verify_commands=False):
     # This validates DMA receipts, ordering, source inputs and native matrices.
     dma = analyze_dma(scene, dm_bin, frame, root, library, True)
     starts = csv_rows(scene / "scu-dsp-dma-trace.csv")
@@ -77,6 +102,12 @@ def analyze(scene, projection, dm_bin, retail, repo, frame, root, library):
     matrices, tables = matrix_writes(writes, frame), table_writes(writes, frame)
     index = retail_index(retail, repo)
     project = native_projector(library)
+    commands = command_corners(scene, frame) if verify_commands else None
+    if verify_commands:
+        bounds = (ctypes.c_int32 * 4)(*struct.unpack_from(">4i", ram, 0x97450))
+        order = lib.nexus_v1_fixed_face_order
+        order.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_int32),
+                          ctypes.POINTER(ctypes.c_uint32)]
     results = []
     for node in nodes:
         offset = node.mesh - BASE
@@ -116,14 +147,44 @@ def analyze(scene, projection, dm_bin, retail, repo, frame, root, library):
             table = int(row["r7"], 16)
             if packed in tables.get((row["sh2"], table), ()):
                 exact.add(i)
+        command_stats = {}
+        if commands is not None:
+            projected = []
+            for i in range(nv):
+                xy = project(struct.unpack_from(">3i", ram, v + 12 * i), list(node.matrix))
+                if xy is None or any(not -32768 <= n <= 32767 for n in xy):
+                    projected.append(None)
+                else:
+                    projected.append(((xy[0] & 65535) << 16) | (xy[1] & 65535))
+            matched, unique, ambiguous, rejected = 0, 0, 0, 0
+            for i in range(nf):
+                indices = struct.unpack_from(">4H", ram, f + 12 * i)
+                if max(indices) >= nv or any(projected[j] is None for j in indices):
+                    rejected += 1
+                    continue
+                corners = (ctypes.c_uint32 * 4)(*(projected[j] for j in indices))
+                ordered = (ctypes.c_uint32 * 4)()
+                status = order(corners, bounds, ordered)
+                if status < 0:
+                    raise ValueError("Invalid face ordering")
+                if status == 0:
+                    rejected += 1
+                    continue
+                candidates = commands.get(tuple(ordered), ())
+                matched += bool(candidates)
+                unique += len(candidates) == 1
+                ambiguous += len(candidates) > 1
+            command_stats = {"faces": nf, "command_corner_matches": matched,
+                             "unique_command_matches": unique, "ambiguous_command_matches": ambiguous,
+                             "rejected_faces": rejected}
         results.append({"node": hex(node.address), "mesh": hex(node.mesh),
                         "sources": [{"file": name, "entry": entry} for name, entry in matches],
                         "vertices": nv, "observed": len(observed), "matrix_bound": len(bound),
-                        "exact_projected": len(exact)})
+                        "exact_projected": len(exact), **command_stats})
     return {"frame": frame, "camera_words": dma["camera_matrix_words"],
             "scene_matrices": dma["native_matrix_matches"], "nodes": results,
             "limits": "Scene DMA and projection traces are separate runs. Matching matrix and "
-                      "table values does not establish temporal ownership or draw order."}
+                      "table and VDP1 corner values does not establish temporal ownership or draw order."}
 
 
 def main():
@@ -133,15 +194,22 @@ def main():
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--root", type=lambda s: int(s, 0), required=True)
     parser.add_argument("--require-node", type=lambda s: int(s, 0))
+    parser.add_argument("--verify-commands", action="store_true")
+    parser.add_argument("--require-command-faces", type=int)
     args = parser.parse_args()
+    if args.require_command_faces is not None and (not args.verify_commands or args.require_node is None):
+        parser.error("--require-command-faces requires --verify-commands and --require-node")
     result = analyze(args.scene, args.projection, args.dm_bin, args.retail, args.repo,
-                     args.frame, args.root, args.library)
+                     args.frame, args.root, args.library, args.verify_commands)
     print(json.dumps(result, indent=2))
     if args.require_node is not None:
         candidates = [n for n in result["nodes"] if int(n["node"], 16) == args.require_node]
         if (len(candidates) != 1 or len(candidates[0]["sources"]) != 1 or
                 not candidates[0]["vertices"] == candidates[0]["observed"] ==
                 candidates[0]["matrix_bound"] == candidates[0]["exact_projected"]):
+            raise SystemExit(1)
+        if (args.require_command_faces is not None and
+                candidates[0]["unique_command_matches"] != args.require_command_faces):
             raise SystemExit(1)
 
 
