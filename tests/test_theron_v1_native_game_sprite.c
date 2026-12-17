@@ -27,6 +27,7 @@ static void check(const char *path,const char *md5)
     TheronV1NativeGameRasterSource raster_source={0};
     TheronV1NativeGamePaletteSource palette_source={0};
     TheronV1NativeGameDisplaySource display_source={0};
+    TheronV1NativeGameDisplayTailSource tail_source={0};
     TheronV1SceneColdBanks68To6B *first=malloc(sizeof *first); assert(first);
     TheronV1SceneColdBanks6CTo6F *banks=malloc(sizeof *banks); assert(banks);
     assert(theron_v1_native_game_sprite_source(track,(size_t)length,md5,&source));
@@ -36,6 +37,7 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_native_game_palette_source(track,(size_t)length,md5,&palette_source));
     assert(theron_v1_native_game_display_source(track,(size_t)length,md5,&display_source));
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)length,md5,first));
+    assert(theron_v1_native_game_display_tail_source(track,(size_t)length,md5,&tail_source));
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -102,6 +104,7 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_native_game_timed_enable_raster(&game,&raster_source));
     assert(theron_v1_native_game_timed_enable_palette(&game,&palette_source));
     assert(theron_v1_native_game_timed_enable_display(&game,&display_source,&source));
+    assert(theron_v1_native_game_timed_enable_display_tail(&game,&tail_source));
     assert(theron_v1_native_game_raster_begin(&game.raster,&raster_source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
     uint64_t before=line.master.elapsed_master;
     for (unsigned i=0;;i++) {
@@ -113,9 +116,9 @@ static void check(const char *path,const char *md5)
         if (r==THERON_NATIVE_GAME_TIMED_FRAME) assert(theron_v1_host_audio_clock_next_frame(&bridge));
         else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
     }
-    assert(host.cpu.pc==(source.jp?0x42f1u:0x42f4u) && host.cpu.sp==0xee);
-    assert(host.bus.mpr[6]==0x6d && game.display_done);
-    assert(line.master.elapsed_master-before==(48u+15u+48u+23u)*3u);
+    assert(host.cpu.pc==(source.jp?0x4346u:0x4349u) && host.cpu.sp==0xee);
+    assert(host.bus.mpr[6]==0x6d && game.display_done && vdc->ports.selected==2);
+    assert(line.master.elapsed_master-before==(48u+15u+48u+23u+12u)*3u);
     host.cpu=(TheronV1ColdCpu){0xd6ed,0,0,0,0x0c,0xf0};
     assert(!theron_v1_native_game_sprite_begin(&sprite,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
     free(vdc); free(cd); free(ram);

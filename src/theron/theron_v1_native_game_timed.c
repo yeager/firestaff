@@ -43,6 +43,15 @@ bool theron_v1_native_game_timed_enable_display(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_display_tail(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGameDisplayTailSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->display_enabled ||
+        !source || !source->ready || source->jp!=g->display_source.jp) return false;
+    g->display_tail_source=*source; g->display_tail_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->service_pending ||
@@ -470,6 +479,26 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         }
         return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
     }
+    if (g->display_tail.active) {
+        bool instruction=!g->display_tail.remaining_master;
+        uint8_t p=cpu->p;
+        if (speed!=g->display_tail.speed) goto fault;
+        TheronV1NativeGameDisplayTailResult r=theron_v1_native_game_display_tail_step(
+            &g->display_tail,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_DISPLAY_TAIL_ERROR) goto fault;
+        if (r==THERON_GAME_DISPLAY_TAIL_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_DISPLAY_TAIL_BOUNDARY) {
+            g->display_tail.active=false;
+            if (g->pad_enabled && cpu->pc==g->pad_pc) {
+                if (!pad_begin(g,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            g->display_done=true;
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->display_done) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
     if (g->sprite.active) {
         bool instruction=!g->sprite.remaining_master && !g->sprite.returned;
@@ -480,7 +509,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_GAME_SPRITE_ERROR) goto fault;
         if (r==THERON_GAME_SPRITE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==THERON_GAME_SPRITE_RETURN) {
-            g->sprite.active=false; g->display_done=true;
+            g->sprite.active=false;
+            if (g->display_tail_enabled) {
+                if (!theron_v1_native_game_display_tail_begin(&g->display_tail,
+                    &g->display_tail_source,t->host,t->audio,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            g->display_done=true;
             return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
         }
         return THERON_NATIVE_GAME_TIMED_STEP;
