@@ -274,3 +274,14 @@ bool theron_v1_scene_direction_bridge_publish(TheronV1SceneDirectionBridgeRam *r
     store(r,b);
     return true;
 }
+
+bool theron_v1_scene_direction_bridge_reload(TheronV1SceneDirectionBridgeRam *r,
+    TheronV1SceneDirectionBridge *b)
+{
+    if (!r || !r->irq || !r->irq->pad || !r->irq->sprites || !r->zero || !r->sub ||
+        !b || b->ram!=r || (b->stage!=SUB_CHECK && b->stage!=FOLLOW_CHECK &&
+        b->stage!=SPECIAL && b->stage!=SEARCH && b->stage!=TAIL &&
+        b->stage!=TURN_CHECK && b->stage!=POST)) return false;
+    load(r,b);
+    return true;
+}

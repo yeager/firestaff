@@ -69,4 +69,8 @@ TheronV1SceneDirectionBridgeRoute theron_v1_scene_direction_bridge_search(
  * skip publish; the resume functions reload canonical RAM. */
 bool theron_v1_scene_direction_bridge_publish(TheronV1SceneDirectionBridgeRam *,
     TheronV1SceneDirectionBridge *);
+/* Reload the working view from canonical RAM after external writes.
+ * This never publishes the previous working view. */
+bool theron_v1_scene_direction_bridge_reload(TheronV1SceneDirectionBridgeRam *,
+    TheronV1SceneDirectionBridge *);
 #endif

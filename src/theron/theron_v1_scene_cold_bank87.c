@@ -46,3 +46,72 @@ bool theron_v1_scene_cold_banks84_86_read(const uint8_t *track, size_t size,
     *out=result;
     return true;
 }
+
+bool theron_v1_scene_cold_banks80_83_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBanks80To83 *out)
+{
+    static const uint8_t jp_call[] = {0x20,0xdf,0xc1,0xec,0x7d,0x01,0x82};
+    static const uint8_t us_call[] = {0x20,0xdf,0xc1,0xde,0x7c,0x01,0x82};
+    uint8_t code[sizeof jp_call];
+    bool jp=scene_media_jp(md5);
+    bool us=md5 && (!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5));
+    TheronV1SceneColdBanks80To83 result = {0};
+    size_t base=jp ? 0x81800u : 0x82000u;
+    if (!out || (!jp && !us) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5) ||
+        !scene_media_copy_user(track,size,md5,base+0x167u,code,sizeof code) ||
+        memcmp(code,jp ? jp_call : us_call,sizeof code) ||
+        !scene_media_copy_user(track,size,md5,base+24u*8192u,
+                               (uint8_t *)&result.bytes,sizeof result.bytes))
+        return false;
+    memcpy(result.track02_md5,md5,33u);
+    result.ready=true;
+    *out=result;
+    return true;
+}
+
+bool theron_v1_scene_cold_banks7c_7f_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBanks7CTo7F *out)
+{
+    static const uint8_t jp_call[] = {0x20,0xdf,0xc1,0xec,0x7d,0x01,0x82};
+    static const uint8_t us_call[] = {0x20,0xdf,0xc1,0xde,0x7c,0x01,0x82};
+    uint8_t code[sizeof jp_call];
+    bool jp=scene_media_jp(md5);
+    bool us=md5 && (!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5));
+    TheronV1SceneColdBanks7CTo7F result = {0};
+    size_t base=jp ? 0x81800u : 0x82000u;
+    if (!out || (!jp && !us) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5) ||
+        !scene_media_copy_user(track,size,md5,base+0x167u,code,sizeof code) ||
+        memcmp(code,jp ? jp_call : us_call,sizeof code) ||
+        !scene_media_copy_user(track,size,md5,base+20u*8192u,
+                               (uint8_t *)&result.bytes,sizeof result.bytes))
+        return false;
+    memcpy(result.track02_md5,md5,33u);
+    result.ready=true;
+    *out=result;
+    return true;
+}
+
+bool theron_v1_scene_cold_banks78_7b_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBanks78To7B *out)
+{
+    static const uint8_t jp_call[] = {0x20,0xdf,0xc1,0xec,0x7d,0x01,0x82};
+    static const uint8_t us_call[] = {0x20,0xdf,0xc1,0xde,0x7c,0x01,0x82};
+    uint8_t code[sizeof jp_call];
+    bool jp=scene_media_jp(md5);
+    bool us=md5 && (!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5));
+    TheronV1SceneColdBanks78To7B result = {0};
+    size_t base=jp ? 0x81800u : 0x82000u;
+    if (!out || (!jp && !us) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5) ||
+        !scene_media_copy_user(track,size,md5,base+0x167u,code,sizeof code) ||
+        memcmp(code,jp ? jp_call : us_call,sizeof code) ||
+        !scene_media_copy_user(track,size,md5,base+16u*8192u,
+                               (uint8_t *)&result.bytes,sizeof result.bytes))
+        return false;
+    memcpy(result.track02_md5,md5,33u);
+    result.ready=true;
+    *out=result;
+    return true;
+}

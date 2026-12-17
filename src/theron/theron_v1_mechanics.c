@@ -949,13 +949,21 @@ bool theron_v1_scene_motion_commit_read(const uint8_t *track,size_t size,
     TheronV1SceneMotionCommitSource s={0};
     uint8_t actual[sizeof transfer];
     if (!out || !md5 || strlen(md5)!=32u ||
-        !theron_v1_scene_pose_owner_read(track,size,md5,&s.pose)) return false;
+        !theron_v1_scene_pose_owner_read(track,size,md5,&s.pose) ||
+        !theron_v1_scene_command_target_read(track,size,md5,&s.target)) return false;
     size_t base=(s.pose.jp?0x81800u:0x82000u)+6u*8192u;
     if (!scene_media_copy_user(track,size,md5,base+0x1fcu,actual,sizeof transfer) ||
         memcmp(actual,transfer,sizeof transfer) ||
         !scene_media_copy_user(track,size,md5,base+0x212u,actual,sizeof facing) ||
         memcmp(actual,facing,sizeof facing)) return false;
     memcpy(s.md5,md5,33); s.tag=MOTION_COMMIT_TAG; *out=s; return true;
+}
+
+static bool motion_commit_tile(void *context,uint8_t x,uint8_t y,uint8_t *tile)
+{
+    const Theron_V1_World *w=context;
+    return theron_v1_world_track02_runtime_tile(w,w->current_dungeon,
+        w->current_level,x,y,tile)!=0;
 }
 
 bool theron_v1_scene_motion_commit_floor(const TheronV1SceneMotionCommitSource *s,
@@ -979,12 +987,23 @@ bool theron_v1_scene_motion_commit_floor(const TheronV1SceneMotionCommitSource *
         theron_v1_scene_record_pose_copy(&s->pose.pose,live,&xy)!=THERON_RECORD_POSE_COPIED ||
         !theron_v1_scene_pose_party_store(&s->pose,party_live,high,&fields) ||
         fields.x_27ee!=xy.x || fields.y_27ef!=xy.y) return false;
-    int direction=(facing+command-THERON_ORIGINAL_COMMAND_MOVE_FORWARD)&3;
-    int x=w->party.leader_x+g_theron_dir_dx[direction];
-    int y=w->party.leader_y+g_theron_dir_dy[direction];
-    if (x<0 || y<0 || x>255 || y>255 || xy.x!=x || xy.y!=y ||
-        !theron_v1_world_track02_runtime_tile(w,w->current_dungeon,w->current_level,x,y,&tile) ||
-        (tile>>5)!=THERON_TILE_OPEN || theron_v1_world_get_square(w,x,y)!=THERON_SQUARE_FLOOR)
+    if (w->current_dungeon<1 || w->current_dungeon>THERON_DUNGEON_COUNT ||
+        w->current_level<0 || w->current_level>=THERON_MAX_LEVELS_PER_DUNGEON ||
+        w->party.leader_x<0 || w->party.leader_x>=128 ||
+        w->party.leader_y<0 || w->party.leader_y>=128 ||
+        !w->level_loaded[w->current_dungeon-1][w->current_level]) return false;
+    const Theron_V1_Level *map=&w->levels[w->current_dungeon-1][w->current_level];
+    if (!map->source_header_verified || map->width<=0 || map->width>128 ||
+        map->height<=0 || map->height>128) return false;
+    TheronV1SceneCommandTargetResult projected;
+    if (theron_v1_scene_command_target(&s->target,command,
+            (uint8_t)w->party.leader_x,(uint8_t)w->party.leader_y,facing,
+            (uint8_t)map->width,(uint8_t)map->height,motion_commit_tile,w,&projected)
+            !=THERON_COMMAND_TARGET_CONTINUE ||
+        projected.staged_x!=xy.x || projected.staged_y!=xy.y) return false;
+    int x=projected.staged_x, y=projected.staged_y;
+    tile=projected.target_tile;
+    if ((tile>>5)!=THERON_TILE_OPEN || theron_v1_world_get_square(w,x,y)!=THERON_SQUARE_FLOOR)
         return false;
     for (int i=0;i<w->object_count;i++) {
         const Theron_V1_Object *o=&w->objects[i];

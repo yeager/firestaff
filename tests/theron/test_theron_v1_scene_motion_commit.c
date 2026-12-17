@@ -42,7 +42,13 @@ static void exercise(const char *file,const char *md5)
             assert(!theron_v1_scene_motion_commit_floor(&source,w,&live,&party,0,(uint8_t)facing,
                 (uint8_t)(THERON_ORIGINAL_COMMAND_MOVE_FORWARD+rel)));
             assert(w->party.leader_x==x && w->party.leader_y==y && w->world_tick==tick);
-            live.gate_00ba=255; party.x_00b4^=1;
+            live.gate_00ba=255;
+            TheronV1SceneMotionCommitSource invalid=source;
+            invalid.target.tag=0;
+            assert(!theron_v1_scene_motion_commit_floor(&invalid,w,&live,&party,0,
+                (uint8_t)facing,(uint8_t)(THERON_ORIGINAL_COMMAND_MOVE_FORWARD+rel)));
+            assert(w->party.leader_x==x && w->party.leader_y==y && w->world_tick==tick);
+            party.x_00b4^=1;
             assert(!theron_v1_scene_motion_commit_floor(&source,w,&live,&party,0,(uint8_t)facing,
                 (uint8_t)(THERON_ORIGINAL_COMMAND_MOVE_FORWARD+rel)));
             assert(w->party.leader_x==x && w->party.leader_y==y && w->world_tick==tick);

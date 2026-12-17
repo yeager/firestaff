@@ -48,3 +48,40 @@ $97–$9A and $9B–$9E respectively. JP LBA ranges are 3885–3888,
 preceding CD-port bytes. The new helper projects only the first three
 banks of this transfer into caller-owned storage. It does not initialize
 bank $80–$83, work RAM, or CPU timing.
+
+The preceding transfer copied banks $80–$83 from Track 02-relative
+sectors $83–$92. Each region has 32768 observed $EA9C writes, all
+equal to their immediately preceding CD-port byte. The complete transfer
+matches ISO offset $41800. JP LBAs were 3869–3884 and US LBAs 3365–3380.
+The JP preceding $3840 call had A=$10, X=$83, Y=$06 at frame 4180.
+The bounded projection does not establish a general CD command handler.
+
+An earlier 16-sector transfer populated banks $7C–$7F from Track 02
+relative sectors $73–$82. The observed $EA9C writes matched each
+immediately preceding CD-port byte. The JP LBA range was 3853–3868
+and the US range 3349–3364. Both captured MPRs were
+`FF F8 7C 7D 7E 7F 6B 00`. The complete 32768-byte ISO slice starts
+at $39800 in both regions. This projection does not establish a general
+loader or the source command caller for that transfer.
+
+The captured concatenated SHA-256 values were
+`1631a774efdcfd63246532369d9ac5a32330f6acf5dd59c9f4a4e312ae859847`
+for JP and
+`8f0ed364de9ff063f3ef7c18fe4503debf7be733a580812f82836775bc7dc3b3`
+for US.
+
+The preceding transfer populated banks $78–$7B from relative sectors
+$63–$72. The 32768 observed $EA9C writes per region matched the
+immediately preceding CD-port byte. JP LBAs were 3837–3852 and US
+LBAs 3333–3348, with MPRs `FF F8 78 79 7A 7B 6B 00`. Both captures
+match the complete ISO slice at $31800. Its SHA-256 is
+`04888f0d9cd66036c051346ece13f13cd2002829a34b8c350e1679fad443e348`
+for JP and
+`450acd125bd4f68bc36bcb066dba410cd5229bb04aa52f9859051f20b6f3a09d`
+for US.
+
+Bank $78 overlaps the existing JP bitmap initial-bank receipt. Its
+source coordinate is $A1800 ($95800 + 6*$2000), which is the same
+media slice as the cold transfer. The regression checks equality
+against that owner. The two receipts describe the same initial bytes;
+a live mutable bus should have a single owner for bank $78.

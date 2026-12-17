@@ -78,6 +78,18 @@ static void run(const char *path,const char *md5)
     assert(theron_v1_scene_cold_banks84_86_read(raw,(size_t)n,md5,&expected_banks));
     assert(launch.profile->scene_cold_banks84_86.ready);
     assert(!memcmp(launch.profile->scene_cold_banks84_86.bytes,expected_banks.bytes,sizeof expected_banks.bytes));
+    TheronV1SceneColdBanks80To83 earlier_banks;
+    assert(theron_v1_scene_cold_banks80_83_read(raw,(size_t)n,md5,&earlier_banks));
+    assert(launch.profile->scene_cold_banks80_83.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks80_83.bytes,earlier_banks.bytes,sizeof earlier_banks.bytes));
+    TheronV1SceneColdBanks7CTo7F first_banks;
+    assert(theron_v1_scene_cold_banks7c_7f_read(raw,(size_t)n,md5,&first_banks));
+    assert(launch.profile->scene_cold_banks7c_7f.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks7c_7f.bytes,first_banks.bytes,sizeof first_banks.bytes));
+    TheronV1SceneColdBanks78To7B preceding_banks;
+    assert(theron_v1_scene_cold_banks78_7b_read(raw,(size_t)n,md5,&preceding_banks));
+    assert(launch.profile->scene_cold_banks78_7b.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks78_7b.bytes,preceding_banks.bytes,sizeof preceding_banks.bytes));
     free(raw);
     Theron_V1_BootStartupRuntimeReceipt receipt;
     assert(theron_v1_boot_startup_launch_detach_runtime(&launch,&receipt));
