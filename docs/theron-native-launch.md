@@ -369,3 +369,6 @@ the $4440 far-call boundary. The far-call target remains to be connected.
 A frontend-level test verifies original JP/US CD-DA tracks 13 and 17 through
 the native mixer after the cold handoff. It issues controlled drive commands
 and does not establish when the game requests those tracks.
+
+The $4440 far call now enters bank $82 and reaches the $401C initializer call
+on both regions. The initializer continuation remains open.

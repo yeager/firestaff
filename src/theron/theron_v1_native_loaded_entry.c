@@ -4729,6 +4729,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_bank82_init_owns(cpu->pc))
+        return theron_v1_native_stage_bank82_init_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x4875u && cpu->pc<=0x48aeu &&
         (dir_frame(b,cpu->sp,0,0x3ad4) || dir_frame(b,cpu->sp,0,0x4878)))
         return theron_v1_native_graphics_4875_step(b,cpu,cycles) ?
