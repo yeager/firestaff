@@ -61,7 +61,8 @@ int nexus_v1_bpk_capture_surface(
     Nexus_V1_BpkCaptureSurfaceReceipt *out_receipt);
 
 /* Japanese retail Load-panel NBG0 base only. The indexed plane is
- * source-owned by MENU.BPK[60] at (16,112). This does not compose text,
+ * source-owned by MENU.BPK[60] at (16,112). It also applies the traced
+ * nonzero span from entry 55 at NBG0 offset 0xE6F. This does not compose text,
  * animated CRAM, other layers or authorize a complete panel. The destination
  * is a 320x224 NBG0 index plane; pixels outside the rectangle are preserved.
  * Failure leaves the destination unchanged. */

@@ -2315,7 +2315,8 @@ decompilation are in the external trace bundle.
 The C adapter `nexus_v1_bpk_load_panel_base` now decodes the hash-pinned
 Japanese archive's entry 60 directly into the 320x224 NBG0 index plane at
 (16,112). It preserves pixels outside the rectangle and follows the retail
-zero-index skip. The real-data test compares the complete 22,800-byte plane
+zero-index skip. It also applies the traced 86-byte span from entry 55 at
+NBG0 offset 0xE6F. The real-data test compares the complete 22,800-byte plane
 with the independent PRS3 decoder's fingerprint and checks rejection of a
 modified archive. Set `FIRESTAFF_NEXUS_LOAD_VRAM_FILE` to the retained frame-659
 VDP2 VRAM image to compare the rectangle against Ymir as well. Set

@@ -205,6 +205,24 @@ int nexus_v1_bpk_load_panel_base(
         free(pixels);
         return 0;
     }
+    /* The independent row-writer trace binds this span of entry 55
+     * to NBG0 byte 0xE6F. Decode it before modifying the destination. */
+    {
+        uint8_t span_surface[1600];
+        size_t span_written = 0;
+        Nexus_V1_BpkSurfaceEntry span_entry;
+        if (nexus_v1_bpk_archive_decode_surface(archive, archive_size, 55U,
+                span_surface, sizeof(span_surface), &span_entry,
+                &span_written) != NEXUS_V1_BPK_DECODE_OK ||
+            span_written != sizeof(span_surface)) {
+            free(pixels);
+            return 0;
+        }
+        for (i = 0; i < 86U; ++i) {
+            uint8_t value = span_surface[0x4AU + i];
+            if (value) nbg0[7U * 320U + 111U + i] = value;
+        }
+    }
     for (y = 0; y < 100; ++y) {
         for (i = 0; i < 228U; ++i) {
             uint8_t value = pixels[(size_t)y * 228U + i];

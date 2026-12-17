@@ -50,6 +50,7 @@ static int verify_retail_load_base(void)
     FILE *file;
     size_t i;
     int x, y;
+    uint64_t span_hash = UINT64_C(14695981039346656037);
     if (!path || !*path) return 1;
     file = fopen(path, "rb");
     if (!file) return 0;
@@ -70,9 +71,14 @@ static int verify_retail_load_base(void)
             if (x >= 16 && x < 244 && y >= 112 && y < 212) {
                 hash ^= value;
                 hash *= UINT64_C(1099511628211);
+            } else if (y == 7 && x >= 111 && x < 197) {
+                /* Index zero is skipped by the retail row writer. */
+                span_hash ^= value == 0x7f ? 0 : value;
+                span_hash *= UINT64_C(1099511628211);
             } else if (value != 0x7f) return 0;
         }
     }
+    if (span_hash != UINT64_C(0xd17d694aedbb5134)) return 0;
     /* Optional retained Ymir VRAM snapshot, with a 512-byte row stride.
      * Compare the exact source-owned rectangle against the runtime output. */
     {
@@ -85,6 +91,15 @@ static int verify_retail_load_base(void)
                 if (fread(row, 1, sizeof(row), capture) != sizeof(row)) {
                     fclose(capture);
                     return 0;
+                }
+                if (y == 7) {
+                    for (x = 111; x < 197; ++x) {
+                        uint8_t value = plane[y * 320 + x];
+                        if (value != 0x7f && value != row[x]) {
+                            fclose(capture);
+                            return 0;
+                        }
+                    }
                 }
                 if (y >= 112 && memcmp(row + 16, plane + y * 320 + 16, 228)) {
                     fclose(capture);
