@@ -3252,3 +3252,12 @@ that route against native Firestaff. Preserve this evidence boundary in
   That receipt does not establish a native VDC frame or source input parity.
   Bind the live scene RAM, CD bank loading and IRQ scheduler before
   claiming native frame or movement parity.
+
+## 2026-12-17 — direction continuation ownership
+
+- The bounded $D312 bridge now carries live pad, sprite, zero-page and
+  direction shadows through the source-backed search and turn continuations.
+  External calls supply their returned CPU flags and publish their writes.
+- Connect the bridge to the suspended $D2F9 display refresh and implement
+  the remaining external calls against live RAM. The bridge tests use
+  controlled RAM states with authenticated regional source media.
