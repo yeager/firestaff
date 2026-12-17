@@ -365,3 +365,7 @@ scanout remain to be connected.
 
 The held-Run path executes $4433 and the nested $4446 record reader through
 the $4440 far-call boundary. The far-call target remains to be connected.
+
+A frontend-level test verifies original JP/US CD-DA tracks 13 and 17 through
+the native mixer after the cold handoff. It issues controlled drive commands
+and does not establish when the game requests those tracks.

@@ -1,3 +1,7 @@
+## 2026-12-17 — verify native CD-DA mixing
+
+- Test the frontend mixer with original JP/US audio tracks 13 and 17 after the live cold handoff. Controlled device commands verify routing and sample output. Retail command selection remains unverified.
+
 ## 2026-12-17 — advance held-Run record dispatch
 
 - Execute $4433 and its nested record reader on live JP/US state through the $4440 far-call boundary.

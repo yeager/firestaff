@@ -71704,6 +71704,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_psg COMMAND test_theron_v1_psg)
     set_tests_properties(theron_v1_psg PROPERTIES LABELS "theron;audio")
+    add_executable(test_theron_v1_native_frontend_cdda tests/test_theron_v1_native_frontend_cdda.c)
+    target_link_libraries(test_theron_v1_native_frontend_cdda PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_frontend_cdda PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_frontend_cdda PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
     add_executable(test_theron_v1_native_frontend tests/test_theron_v1_native_frontend.c)
     target_link_libraries(test_theron_v1_native_frontend PRIVATE firestaff_theron)
     if(MSVC)
@@ -71717,6 +71724,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         else()
             set(handoff_kind handoff)
         endif()
+        add_test(NAME theron_v1_native_frontend_cdda_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend_cdda>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_frontend_cdda_${region} PROPERTIES
+            LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_frontend_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
