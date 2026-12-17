@@ -82,7 +82,7 @@ test checks the full plane fingerprint. Set `FIRESTAFF_NEXUS_RLOWFIX_FILE`
 to the Japanese source file and optionally `FIRESTAFF_NEXUS_LOAD_VRAM_FILE`
 to the retained VRAM snapshot. Setting `FIRESTAFF_NEXUS_MENU_BPK_FILE` also
 checks the combined source fragments and label against that snapshot.
-Other label positions and palette composition remain unverified. The renderer
+Other label positions remain unverified. The renderer
 does not activate the Continue transition. The independent
 `scripts/verify_nexus_bkr_label_raster.py` verifier accepts the original
 RLOWFIX, BKR, write trace, trace bundle and VRAM snapshot as arguments.
@@ -107,5 +107,21 @@ all 71,680 indices in the retained frame-659 VRAM snapshot. The test checks
 the entire plane and rejects modified source data atomically. Run
 `scripts/verify_nexus_load_heading.py` with the original MENU.BPK, RLOWFIX.BIN
 and capture directory to reproduce the heading join. The caller must provide
-the outline index for the current state. Other VDP layers, animated CRAM,
-input ownership and the live Continue transition remain separate work.
+the outline index for the current state. Other VDP layers, input ownership
+and the live Continue transition remain separate work.
+
+## Observed Load-panel NBG0 palette
+
+`nexus_v1_saturn_bkr_load_nbg0_palette` reads the Japanese MENU.BPK PALT
+and replaces index 0x83 with the caller-selected word from RHIFIX.BIN PALT
+version 0. Retail `FUN_06038e30` and the SH-2/VDP2 trace establish the
+four-frame sequence described in `nexus_startup.md`. The caller must supply
+the animation index. This helper does not reconstruct the complete CRAM or
+establish the animation scheduler.
+
+Set `FIRESTAFF_NEXUS_RHIFIX_FILE` to the authenticated Japanese RHIFIX.BIN
+and `FIRESTAFF_NEXUS_LOAD_CRAM_FILE` to the frame-659 CRAM snapshot when
+running the real-card test with the MENU.BPK and VRAM variables above.
+The test checks all 32 source words and compares every nonzero pixel in the
+composed plane with captured CRAM at index 31. Unused palette entries can
+differ from the live CRAM. The helper is not yet connected to the live menu.

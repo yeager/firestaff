@@ -1,6 +1,7 @@
 #include "nexus_v1_saturn_bkr.h"
 #include "nexus_v1_font012.h"
 #include "nexus_v1_bpk_capture_compositor.h"
+#include "nexus_v1_bpk_archive.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -288,6 +289,38 @@ int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
         nbg0[y * 320U + 26U] = color_index;
         nbg0[y * 320U + 133U] = color_index;
     }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_load_nbg0_palette(
+    const uint8_t *menu_bpk, size_t menu_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned int animation_index,
+    uint16_t *out, size_t out_count)
+{
+    uint16_t words[NEXUS_V1_BPK_PALT_ENTRY_COUNT];
+    uint64_t hash;
+    size_t i;
+    if (!menu_bpk || menu_size != 89060U || !rhifix || rhifix_size != 5448U ||
+        animation_index >= 32U || !out || out_count < NEXUS_V1_BPK_PALT_ENTRY_COUNT)
+        return 0;
+    hash = UINT64_C(14695981039346656037);
+    for (i = 0; i < menu_size; ++i) {
+        hash ^= menu_bpk[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x1168fc3639471580)) return 0;
+    hash = UINT64_C(14695981039346656037);
+    for (i = 0; i < rhifix_size; ++i) {
+        hash ^= rhifix[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    /* Japanese RHIFIX.BIN PALT v0 starts at 0x1140. Retail
+     * FUN_06038e30 writes its indexed word to CRAM 0x106 every four ticks. */
+    if (hash != UINT64_C(0xa5df99c72356897a) ||
+        nexus_v1_bpk_archive_copy_palette_words_be16(
+            menu_bpk, menu_size, words, NULL) != 0) return 0;
+    words[0x83U] = read_be16(rhifix + 0x1140U + animation_index * 2U);
+    memcpy(out, words, sizeof(words));
     return 1;
 }
 

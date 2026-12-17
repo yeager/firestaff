@@ -61,6 +61,49 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     return 1;
 }
 
+static int verify_load_palette(const uint8_t *menu, size_t menu_size,
+                               const uint8_t *plane, size_t plane_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_RHIFIX_FILE");
+    const char *cram_path = getenv("FIRESTAFF_NEXUS_LOAD_CRAM_FILE");
+    uint8_t *rhifix = NULL, *cram = NULL;
+    size_t rhifix_size = 0, cram_size = 0, i;
+    uint16_t words[256];
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &rhifix, &rhifix_size)) goto done;
+    for (i = 0; i < 32U; ++i) {
+        if (!nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size,
+                rhifix, rhifix_size, (unsigned)i, words, 256U) ||
+            words[0x83] != (uint16_t)((rhifix[0x1140U + i * 2U] << 8) |
+                                      rhifix[0x1141U + i * 2U])) goto done;
+    }
+    if (cram_path && *cram_path) {
+        if (!read_file(cram_path, &cram, &cram_size) || cram_size < 512U)
+            goto done;
+        /* Frame 659 follows the frame-655 PALT v0 index 31 write.
+         * Compare every visible nonzero NBG0 index with the captured CRAM. */
+        for (i = 0; i < plane_size; ++i) {
+            unsigned index = plane[i];
+            uint16_t expected = (uint16_t)((cram[index * 2U] << 8) |
+                                            cram[index * 2U + 1U]);
+            if (index && words[index] != expected) goto done;
+        }
+    }
+    memset(words, 0x7f, sizeof(words));
+    if (nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size,
+            rhifix, rhifix_size, 32U, words, 256U)) goto done;
+    rhifix[0] ^= 1U;
+    if (nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size,
+            rhifix, rhifix_size, 0U, words, 256U)) goto done;
+    for (i = 0; i < 256U; ++i) if (words[i] != 0x7f7fU) goto done;
+    ok = 1;
+done:
+    free(cram);
+    free(rhifix);
+    return ok;
+}
+
 static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE");
@@ -102,6 +145,8 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
                         entry, menu, menu_size, font, size, 0x83U,
                         plane, sizeof(plane))) ok = 0;
             }
+            if (menu && !verify_load_palette(menu, menu_size, plane, sizeof(plane)))
+                ok = 0;
             free(menu);
             written = 0;
             for (i = 0; i < sizeof(plane); ++i) if (plane[i]) ++written;

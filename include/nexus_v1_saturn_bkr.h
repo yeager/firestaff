@@ -129,6 +129,15 @@ int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t outline_index, uint8_t *nbg0, size_t nbg0_size);
 
+/* Palette for the observed Japanese Load NBG0 plane. The retail animation
+ * writes PALT v0's current word to CRAM index 0x83. The caller supplies the
+ * animation counter (0..31). Other entries retain MENU.BPK PALT words.
+ * This is not a complete VDP2 CRAM image. Failure leaves out unchanged. */
+int nexus_v1_saturn_bkr_load_nbg0_palette(
+    const uint8_t *menu_bpk, size_t menu_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned int animation_index,
+    uint16_t *out, size_t out_count);
+
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size
  * bytes, which bounds the total copied payload for every valid card image.
