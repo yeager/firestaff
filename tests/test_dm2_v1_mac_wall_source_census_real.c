@@ -458,8 +458,89 @@ static int exercise_authentic_mac_mirror_not_wall_button(
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(state, frame, 320, 200);
     memset(&action, 0, sizeof(action));
-    return !dm2_v1_runtime_activate_mac_wall_button(1, &action) &&
-           !action.accepted;
+    {
+        int activated = dm2_v1_runtime_activate_mac_wall_button(1, &action);
+        if (activated || action.accepted) {
+            fprintf(stderr, "unexpected wall target: activated=%d type=%u slot=%d at=%d,%d,%d\n",
+                    activated, action.source_actuator_type,
+                    action.view_slot, action.map, action.x, action.y);
+            return 0;
+        }
+        return 1;
+    }
+}
+
+static int exercise_authentic_mac_shop_panel_click(
+    M11_GameViewState *state, DM2_V1_DungeonData *dungeon)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    uint8_t frame[320u * 200u];
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootExpandedRectReceipt rect7;
+    DM2_V1_ViewportRect front_wall;
+    int panels = 0;
+    if (!state || !dungeon || !dungeon->record_graph_complete)
+        return 0;
+    profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
+    if (!profile ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 7u, &rect7) ||
+        !rect7.valid ||
+        !dm2_v1_viewport_wall_frame_rect_for_square(DM2_SQ_D0C, &front_wall))
+        return 0;
+    for (int map = 0; map < dungeon->level_count; ++map) {
+        for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+            for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                int walk = dm2_v1_dungeon_get_first_thing(
+                    dungeon, map, x, y);
+                int budget = 256;
+                while (walk != DM2_V1_RECORD_HANDLE_END &&
+                       walk != DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+                    int type = -1;
+                    const uint8_t *record = dm2_v1_dungeon_get_thing_record(
+                        dungeon, (uint16_t)walk, &type, NULL, NULL);
+                    if (record && type == 3 &&
+                        (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
+                            0x7fu) == DM2_ACTUATOR_SHOP_PANEL) {
+                        ++panels;
+                        const int face = ((uint16_t)walk >> 14) & 3;
+                        const int party_dir = (face + 2) & 3;
+                        const int px = x + dx[face];
+                        const int py = y + dy[face];
+                        if (px >= 0 && py >= 0 &&
+                            px < dungeon->level_widths[map] &&
+                            py < dungeon->level_heights[map] &&
+                            dm2_v1_dungeon_get_square_type(dungeon, map, px, py) == 1) {
+                            dm2_v1_runtime_set_position(map, px, py, party_dir);
+                            dm2_v1_runtime_tick();
+                            memset(frame, 0, sizeof(frame));
+                            M11_GameView_Draw(state, frame, 320, 200);
+                            {
+                                const int sx = front_wall.x + front_wall.w / 2;
+                                const int sy = front_wall.y + front_wall.h - 5 +
+                                    rect7.rect.y;
+                                DM2_V1_RuntimeViewportClickReceipt hit;
+                                if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
+                                    hit.target_kind == 4u &&
+                                    (uint16_t)hit.object_id == (uint16_t)walk) {
+                                    if (M11_GameView_HandlePointerButton(
+                                            state, sx, sy,
+                                            DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                                            M11_GAME_INPUT_REDRAW)
+                                        return 0;
+                                    return 1;
+                                }
+                            }
+                        }
+                    }
+                    walk = dm2_v1_dungeon_get_next_thing(
+                        dungeon, (uint16_t)walk);
+                }
+            }
+        }
+    }
+    fprintf(stderr, "shop panel targets unavailable: panels=%d\n", panels);
+    return 0;
 }
 
 static int authentic_mac_false_switch_word_is_source_type(
@@ -699,6 +780,16 @@ static int run_one(const char *zip, const char *source_id)
                 source_id);
         M11_GameView_Shutdown(&state);
         return 1;
+    }
+    if (getenv("FIRESTAFF_DM2_TEST_SHOP_PANEL_ONLY")) {
+        int accepted = exercise_authentic_mac_shop_panel_click(&state, dungeon);
+        if (accepted)
+            puts("authenticated Mac retail shop panel click accepted");
+        else
+            fprintf(stderr, "Mac retail shop panel click failed: %s\n",
+                    source_id);
+        M11_GameView_Shutdown(&state);
+        return accepted ? 0 : 1;
     }
     {
         const uint8_t *pixels = NULL;
@@ -1079,6 +1170,12 @@ static int run_one(const char *zip, const char *source_id)
             M11_GameView_Shutdown(&state);
             return 1;
         }
+    }
+    if (!exercise_authentic_mac_shop_panel_click(&state, dungeon)) {
+        fprintf(stderr, "Mac retail shop panel click failed: %s\n",
+                source_id);
+        M11_GameView_Shutdown(&state);
+        return 1;
     }
     M11_GameView_Shutdown(&state);
     return 0;

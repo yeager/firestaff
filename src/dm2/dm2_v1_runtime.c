@@ -21587,7 +21587,8 @@ static void dm2_v1_runtime_append_mac_wall_targets(
                 if ((dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
                     (type == DM2_ACTU_2_STATE_SWITCH ||
                      type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
-                     type == DM2_ACTU_PUSH_BUTTON_SWITCH)) ||
+                     type == DM2_ACTU_PUSH_BUTTON_SWITCH ||
+                     type == DM2_ACTUATOR_TYPE_SHOP_PANEL)) ||
                     dm2_runtime_wall_is_alcove(&g_dm2_runtime, record, (uint16_t)walk)) {
                     source = walk;
                     break;
@@ -21945,7 +21946,21 @@ int dm2_v1_runtime_activate_mac_wall_button(
         const int centre_x = target->x + target->w / 2;
         const int target_column = centre_x < DM2_VP_WIDTH / 3 ? 0 :
             (centre_x < (DM2_VP_WIDTH * 2) / 3 ? 1 : 2);
+        const uint8_t *target_record =
+            (uint16_t)target->object_id !=
+                (uint16_t)DM2_V1_RECORD_HANDLE_NULL
+            ? dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
+                (int16_t)target->object_id) : NULL;
+        const int is_wall_actuator = target_record &&
+            dm2_v1_record_handle_pool((int16_t)target->object_id) ==
+                DM2_DB_ACTUATOR;
+        const int is_shop_panel = target_record &&
+            is_wall_actuator &&
+            (dm2_runtime_missile_rd16(&g_dm2_runtime.record_pools,
+                target_record + 2) & 0x7fu) == DM2_ACTUATOR_TYPE_SHOP_PANEL;
         if (target->target_kind == 4u &&
+            (g_dm2_mac_wall_requested_target >= 0 ||
+             (is_wall_actuator && !is_shop_panel)) &&
             ((g_dm2_mac_wall_requested_target >= 0 &&
               i == g_dm2_mac_wall_requested_target) ||
              (g_dm2_mac_wall_requested_target < 0 &&
@@ -22036,6 +22051,37 @@ int dm2_v1_runtime_activate_mac_wall_button(
             receipt.source_target_index = target_index;
             receipt.view_slot = target_slot;
             receipt.map = g_dm2_runtime.dungeon_level;
+            receipt.x = target_x;
+            receipt.y = target_y;
+            receipt.actuators_seen = 1;
+            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
+            if (out_receipt) *out_receipt = receipt;
+            return 1;
+        }
+
+        /* SKWINSPX v4 skgame.cpp::MOVE_RECORD_AT_WALL resets a shop
+         * panel's ActiveStatus when clicked with an empty hand. The next
+         * SHOP_GLASS draw then advances its live GDAT-backed merchandise.
+         * A held item is not consumed by this actuator branch. */
+        if (source_handle == source_object &&
+            source_type == DM2_ACTUATOR_TYPE_SHOP_PANEL) {
+            DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+            uint8_t *live = dm2_v1_record_pool_address_mut(
+                &rt->record_pools, (int16_t)source_handle);
+            uint8_t *raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+                dungeon, source_handle, NULL, NULL, NULL);
+            uint16_t flags;
+            int hand = dm2_v1_runtime_get_leader_hand_object();
+            if (!live || !raw || (hand != 0 && hand != 0xffff)) return 0;
+            flags = dm2_actu_w4_for_pool(live, &rt->record_pools);
+            dm2_actu_write_word(live, 4u, (uint16_t)(flags & ~1u),
+                                rt->record_pools.source_words_big_endian);
+            dm2_runtime_record_wr16(rt, raw + 4,
+                (uint16_t)(dm2_runtime_record_rd16(rt, raw + 4) & ~1u));
+            receipt.valid = receipt.accepted = 1;
+            receipt.source_target_index = target_index;
+            receipt.view_slot = target_slot;
+            receipt.map = rt->dungeon_level;
             receipt.x = target_x;
             receipt.y = target_y;
             receipt.actuators_seen = 1;
