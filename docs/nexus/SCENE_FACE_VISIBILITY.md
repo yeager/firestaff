@@ -68,3 +68,24 @@ runtime vertices, including 42 with an unwritten Y and zeroed depth.
 Of the matches, 181 had a unique retail geometry signature and 464 had
 runtime geometry only. Another 86 vertices remained unbound. The scene
 and vertex traces are separate runs.
+
+## Packed screen coordinates
+
+`nexus_v1_scene_screen_vertex` reproduces the packed X and Y stores of
+SH-2 routine `0x0608ed00`, including its asymmetric clipping branches.
+The caller supplies the two divider high words and the camera bounds.
+The result includes the workspace write mask and a separate screen write
+mask. Unsupported division overflow and zero depth leave the output unchanged.
+
+`scripts/verify_nexus_ymir_scene_screen.py` compares both sets of stores
+against Ymir traces using the scene library and the screen helper. The
+Japanese retail frame 1605 comparison matched 645 workspace results and
+1,206 screen words. Forty-two vertices had no screen stores. Of the
+matched vertices, 181 had a unique retail geometry signature and 464
+were bound to runtime geometry only. Another 86 remained unbound.
+The scene and vertex captures are separate runs.
+
+Include `nexus_v1_scene_screen.c`, `nexus_v1_scene_vertex.c`,
+`nexus_v1_face_visibility.c` and the scene transform sources in the shared
+library. Supply the scene inputs documented above and the vertex-screen
+dump directory through `--vertices`.
