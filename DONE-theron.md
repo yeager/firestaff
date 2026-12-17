@@ -14232,3 +14232,6 @@ automatic Run, manual Select and forced UI interrupts.
 Loaded startup now executes the VDC write-address setup. The tile helper
 executes the live facing calculation for both regional source variants.
 The Debug executable and JP/US bridge and timed scene tests pass on trv2.
+
+Loaded startup reads live VDC VRR words into its source-selected memory
+destination and resumes the next service. JP/US boot bridge tests pass.
