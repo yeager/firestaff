@@ -46,4 +46,8 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
  * This establishes an empty ceiling face list for this supported window. */
 int nexus_v1_flat_grid_empty_ceiling(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height);
+/* Return success when the source ceiling pass emits no faces in the window.
+ * Windows containing ceiling cells require the separate ceiling mesh path. */
+int nexus_v1_grid_empty_ceiling(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height);
 #endif

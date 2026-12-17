@@ -149,6 +149,10 @@ def main():
                 tuple(decoration.position) != (17 * 0x14000 + 0xa000, 0x10000,
                                                32 * 0x14000 + 0xa000)):
             raise ValueError("Elevated retail floor decoration has incorrect position")
+        ceiling = lib.nexus_v1_grid_empty_ceiling
+        ceiling.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32, C.c_uint32, C.c_uint32]
+        if not ceiling(elevated, len(elevated), 38, 12, 1, 1):
+            raise ValueError("A sloped cell without a ceiling was rejected")
         cell_vertices = lib.nexus_v1_grid_cell_vertices
         cell_vertices.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
                                   C.POINTER(Vertex)]
@@ -203,6 +207,10 @@ def main():
         if hashlib.sha256(elevated).hexdigest() != (
                 "59e8145166cfa3350f09c23141aad7ff5641c4d49b96eff1d898193646aa589e"):
             raise ValueError("Unexpected LEV11 hash")
+        ceiling = lib.nexus_v1_grid_empty_ceiling
+        ceiling.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32, C.c_uint32, C.c_uint32]
+        if ceiling(elevated, len(elevated), 26, 21, 1, 1):
+            raise ValueError("Retail ceiling cell accepted as empty")
         pair_fn = lib.nexus_v1_structure1e_placement
         pair_fn.argtypes = [C.c_void_p, C.c_size_t, C.c_uint, C.c_uint, C.POINTER(FloorPlacement)]
         pair = (FloorPlacement * 2)()

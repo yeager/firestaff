@@ -490,6 +490,7 @@ grid projector uses these vertices and normals for the ground pass.
 
 The real-data test compares the general generator with all 121 captured
 flat title faces and checks two LEV01 slopes against a fixed-point
-translation of the SH-2 routine. A live sloped-scene capture is still needed
+translation of the SH-2 routine. The empty-ceiling check follows bit 3 at `06013286..06013290` and checks
+LEV11 for a populated ceiling cell. A live sloped-scene capture is still needed
 to verify normal values and projection independently. Ceiling generation and
 live dungeon scene admission remain open.
