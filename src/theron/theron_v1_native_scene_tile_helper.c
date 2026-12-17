@@ -32,7 +32,7 @@ static bool fetch(const TheronV1NativeSceneTileHelperSource *s,
     else if ((off=(uint16_t)(c->pc-s->entry_pc))<sizeof s->entry) e=s->entry[off];
     else return false;
     unsigned t=(uint16_t)(c->pc-s->trampoline_pc);
-    bool patched=t==0x35u || t==0x37u;
+    bool patched=t==0x35u || t==0x37u || t==0x5au || t==0x5eu;
     if (!rd(b,c->pc,v) || (!patched && *v!=e)) return false;
     ++c->pc; return true;
 }
@@ -79,6 +79,14 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     case 0x69: F(l); adc(&c,l); n=2; break;
     case 0xe9: F(l); adc(&c,(uint8_t)~l); n=2; break;
     case 0x65: F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); adc(&c,v); n=4; break;
+    case 0x98: c.a=c.y; nz(&c,c.a); n=2; break;
+    case 0xb9: {
+        F(l); F(h); REQ(rd(b,(uint16_t)((l|((unsigned)h<<8))+c.y),&c.a));
+        nz(&c,c.a); n=5; break;
+    }
+    case 0xed:
+        F(l); F(h); REQ(rd(b,(uint16_t)(l|((unsigned)h<<8)),&v));
+        adc(&c,(uint8_t)~v); n=5; break;
     case 0xa5: case 0xa4:
         F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v));
         if (op==0xa5) c.a=v; else c.y=v; nz(&c,v); n=4; break;
@@ -102,7 +110,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         F(l); F(sh); uint16_t src=(uint16_t)(l|((unsigned)sh<<8));
         F(l); F(dh); uint16_t dst=(uint16_t)(l|((unsigned)dh<<8));
         F(dl); F(lh); unsigned len=dl|((unsigned)lh<<8);
-        REQ(len==6u);
+        REQ(len==3u || len==6u);
         REQ(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
         for (unsigned i=0;i<len;i++)
             REQ(rd(b,(uint16_t)(src-i),&v) && wr(b,(uint16_t)(dst-i),v));

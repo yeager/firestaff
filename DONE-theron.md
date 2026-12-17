@@ -14156,3 +14156,7 @@ JP/US timed tests cover both the zero-return and camera/tile paths.
 The loaded startup executes the absent-Arcade-Card probe through $8302.
 The probe reads the live expansion ports and leaves an unsupported
 signature as an explicit boundary.
+
+The timed tile helper now restores both trampoline stages and executes the
+reference bounds check through the live lookup call. JP and US tests cover
+49 coordinate pairs and the invalid-bounds return.
