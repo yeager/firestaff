@@ -40,6 +40,109 @@ bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *o,
     return true;
 }
 
+/* System Card 3 palette transfer setup at $E515/$E579. The generated
+ * transfer stub at $2286 remains a boundary until its VCE writes are owned.
+ * Bytes verified against syscard3.pce SHA-256
+ * df4f75feebb95e53dfef72dea0787df743e3474ba046ff5a4cb88e34dda93ff1. */
+static bool palette_setup_pc(uint16_t pc)
+{
+    switch (pc) {
+    case 0xe515: case 0xe517: case 0xe51a: case 0xe51c: case 0xe51f:
+    case 0xe522: case 0xe524: case 0xe527: case 0xe52a: case 0xe52c:
+    case 0xe52f: case 0xe530: case 0xe531: case 0xe532: case 0xe533:
+    case 0xe536: case 0xe537: case 0xe53a: case 0xe53d: case 0xe544:
+    case 0xe547: case 0xe54d: case 0xe550: case 0xe552: case 0xe555:
+    case 0xe556: case 0xe557: case 0xe558: case 0xe559: case 0xe55c:
+    case 0xe55d: case 0xe560: case 0xe563: case 0xe56a: case 0xe56d:
+    case 0xe56f: case 0xe575:
+    case 0xe579: case 0xe580: case 0xe582: case 0xe585:
+    case 0xe588: case 0xe58a: case 0xe58d: case 0xe58e: case 0xe58f:
+    case 0xe590: case 0xe591: case 0xe594: case 0xe595: case 0xe598:
+    case 0xe59b: case 0xe5a2: case 0xe5a5: case 0xe5ab: case 0xe5ae:
+    case 0xe5b0: case 0xe5b3: case 0xe5b4: case 0xe5b5: case 0xe5b6:
+    case 0xe5b7: case 0xe5ba: case 0xe5bb: case 0xe5be: case 0xe5c1:
+    case 0xe5c8: case 0xe5cb: case 0xe5cd: case 0xe5d3: return true;
+    default: return false;
+    }
+}
+static bool palette_setup_step(TheronV1NativePowerOn *o,TheronV1ColdCpu *c,unsigned *n)
+{
+    TheronV1SceneColdMappedBus *b=&o->bus;
+    uint8_t v=0;
+    uint16_t pc=c->pc;
+    bool alternate=pc>=0xe579;
+    uint16_t p=alternate ? (uint16_t)(pc-0x5e) : pc;
+    /* The alternate entry copies the three-byte TII opcode header and
+     * initializes VCE before joining the same palette setup sequence. */
+    if (pc==0xe579 || p==0xe53d || p==0xe563) {
+        uint16_t src=pc==0xe579 ? 0xe5d7 : p==0xe53d ? 0x2220 : 0x2223;
+        uint16_t dst=pc==0xe579 ? 0x2286 : 0x2287;
+        unsigned count=pc==0xe579 ? 3u : 2u;
+        for (unsigned i=0;i<count;i++)
+            if (pc==0xe579 && !b->storage.system_rom) {
+                static const uint8_t header[]={0x73,0xf3,0x04};
+                v=header[i];
+                if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(dst+i),v)) return false;
+            } else if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(src+i),&v) ||
+                !theron_v1_scene_cold_bus_write(b,(uint16_t)(dst+i),v)) return false;
+        c->pc+=7; *n=17+6*count; return true;
+    }
+    if (pc==0xe580) { c->a=0x60; c->pc+=2; *n=2; return true; }
+    if (pc==0xe582) {
+        if (!theron_v1_scene_cold_bus_write(b,0x228d,c->a)) return false;
+        c->pc+=3; *n=5; return true;
+    }
+    switch (p) {
+    case 0xe515: c->a=0xe3; c->pc+=2; *n=2; break;
+    case 0xe51a: c->a=4; c->pc+=2; *n=2; break;
+    case 0xe522: c->a=0x60; c->pc+=2; *n=2; break;
+    case 0xe517: case 0xe51c: case 0xe51f: case 0xe524:
+    case 0xe53a: case 0xe560: {
+        uint16_t addr=p==0xe517 ? 0x2286 : p==0xe51c ? 0x2289 :
+            p==0xe51f ? 0x228a : p==0xe524 ? 0x228d : 0x228b;
+        if (!theron_v1_scene_cold_bus_write(b,addr,c->a)) return false;
+        c->pc+=3; *n=5; break;
+    }
+    case 0xe527: case 0xe54d:
+        if (!theron_v1_scene_cold_bus_read(b,p==0xe527 ? 0x2222 : 0x2225,&c->a)) return false;
+        c->p=(uint8_t)((c->p&~0x82u)|(c->a&0x80u)|(c->a ? 0u : 2u));
+        c->pc+=3; *n=5; break;
+    case 0xe52a: case 0xe550: {
+        bool take=(c->p&2u)!=0;
+        c->pc=take ? (uint16_t)(c->pc+2u+(p==0xe52a ? 0x21u : 0x23u)) :
+            (uint16_t)(c->pc+2u);
+        *n=take ? 4 : 2; break;
+    }
+    case 0xe52c: case 0xe552:
+        if (!theron_v1_scene_cold_bus_write(b,0x228c,0)) return false;
+        c->pc+=3; *n=5; break;
+    case 0xe52f: case 0xe530: case 0xe531: case 0xe532: case 0xe536:
+    case 0xe555: case 0xe556: case 0xe557: case 0xe558: case 0xe55c:
+        c->p=(uint8_t)((c->p&~1u)|(c->a>>7)); c->a=(uint8_t)(c->a<<1);
+        c->p=(uint8_t)((c->p&~0x82u)|(c->a&0x80u)|(c->a ? 0u : 2u));
+        c->pc++; *n=2; break;
+    case 0xe533: case 0xe537: case 0xe559: case 0xe55d: {
+        if (!theron_v1_scene_cold_bus_read(b,0x228c,&v)) return false;
+        unsigned val=(unsigned)v*2u+(c->p&1u); v=(uint8_t)val;
+        if (!theron_v1_scene_cold_bus_write(b,0x228c,v)) return false;
+        c->p=(uint8_t)((c->p&~0x83u)|(val>255u ? 1u : 0u)|(v&0x80u)|(v ? 0u : 2u));
+        c->pc+=3; *n=7; break;
+    }
+    case 0xe544: case 0xe547: case 0xe56a: case 0xe575: {
+        uint16_t addr=p==0xe544 ? 0x0402 : p==0xe547 ? 0x0403 :
+            p==0xe56a ? 0x0402 : 0x221f;
+        if (!theron_v1_scene_cold_bus_write(b,addr,0)) return false;
+        c->pc+=3; *n=5; break;
+    }
+    case 0xe56d: c->a=1; c->pc+=2; *n=2; break;
+    case 0xe56f:
+        if (!theron_v1_scene_cold_bus_write(b,0x0403,c->a)) return false;
+        c->pc+=3; *n=5; break;
+    default: return false;
+    }
+    return true;
+}
+
 int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     TheronV1NativeResetIrqEntry *entry,uint64_t budget)
 {
@@ -58,9 +161,9 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     uint8_t v=0;
     unsigned n=0;
     /* Preflight maximum instruction time before touching hardware. */
-    if (!theron_v1_host_line_clock_can_advance(&o->line,29u*ratio,budget)) return -1;
+    if (!theron_v1_host_line_clock_can_advance(&o->line,35u*ratio,budget)) return -1;
     TheronV1AdpcmSchedule probe=*o->audio.audio;
-    if (theron_v1_adpcm_schedule_advance(&probe,29u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+    if (theron_v1_adpcm_schedule_advance(&probe,35u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
         return -1;
     if (c.pc>=0xe49a && c.pc<=0xe503) {
         TheronV1NativeReset source={.bus=&o->bus,.cpu=&c,.bound=true};
@@ -68,6 +171,10 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         TheronV1NativeResetResult sr=theron_v1_native_reset_step(&source,&n,&high);
         if (sr!=THERON_NATIVE_RESET_STEP || high) return -1;
         entry->dispatched=source.poll_dispatched;
+        goto advance;
+    }
+    if (palette_setup_pc(c.pc)) {
+        if (!palette_setup_step(o,&c,&n)) return -1;
         goto advance;
     }
     switch (c.pc) {
@@ -318,7 +425,7 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7;
         entry->dispatched=true; break;
     }
-    case 0xe515: case 0xe579:
+    case 0xe54a: case 0xe572: case 0xe578: case 0xe5a8: case 0xe5d0: case 0xe5d6:
     case 0xcd12: case 0xc2ef: case 0xe4e0: case 0xe8e2: return 1;
     default: return -1;
     }

@@ -77,6 +77,6 @@ VDC setup, where the source reads the mapped System Card table. That table
 still needs a BIOS-free implementation before reset can continue.
 
 Cold power tests run the clock and drain audio at frame boundaries without
-injecting IRQs. They reach the first game callback at $E515. IRQ1 selects
+injecting IRQs. They execute the first game callback at $E515 through palette setup to the dynamic transfer or return boundary. IRQ1 selects
 the VDC scroll register before transferring its values. IRQ2 acknowledges
 the selected CD service bits before its next service boundary.

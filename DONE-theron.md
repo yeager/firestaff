@@ -1,3 +1,7 @@
+## 2026-12-17 — execute native IRQ1 palette setup
+
+- Execute both palette setup entries against the live mapped bus through the generated transfer or return boundary. Cold JP/US and both palette branches are verified on trv2.
+
 ## 2026-12-17 — connect the power-on controller
 
 The power machine connects timed reset, live IRQ sampling, the supported
