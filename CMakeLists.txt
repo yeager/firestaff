@@ -19175,6 +19175,28 @@ if(BUILD_TESTING)
         LABELS "tier2;csb;runtime;redmcsb;f0213;f0220"
     )
 
+    add_executable(test_csb_v1_f0220_runtime_rng_pc34_compat
+        tests/test_csb_v1_f0220_runtime_rng_pc34_compat.c
+        src/shared/asset_find_by_hash.c
+    )
+    target_include_directories(test_csb_v1_f0220_runtime_rng_pc34_compat
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_v1_f0220_runtime_rng_pc34_compat
+        PRIVATE firestaff_m10
+    )
+    if(NOT MSVC)
+        target_compile_options(test_csb_v1_f0220_runtime_rng_pc34_compat
+            PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME csb_v1_f0220_runtime_rng_pc34_compat
+        COMMAND test_csb_v1_f0220_runtime_rng_pc34_compat
+    )
+    set_tests_properties(csb_v1_f0220_runtime_rng_pc34_compat PROPERTIES
+        LABELS "tier2;csb;runtime;redmcsb;f0213;f0220"
+    )
+
     add_executable(test_csb_v1_csbwin_timer_restart_export
         tests/test_csb_v1_csbwin_timer_restart_export.c
     )

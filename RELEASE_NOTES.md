@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB random stream through smoke and poison-cloud ticks.
+
 - Run CSB group behavior before the first champion joins.
 
 - Restore CSB projectile door passage and edition-specific stairs sensor behavior.

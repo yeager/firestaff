@@ -27034,9 +27034,7 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
     /* ReDMCSB PROJEXPL.C F0220 is dispatched from TIMELINE.C F0261 C25.
      * CSB keeps real-format byte-map lookup here and delegates explosion
      * frame/attack/lifecycle parity to the shared M10 F0822 mirror. */
-    if (profile->csbwin_random_seed_valid &&
-        explosion->sourceC25Priority ==
-            EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) {
+    if (profile->csbwin_random_seed_valid) {
         rng.seed = profile->csbwin_random_seed;
     } else {
         F0730_COMBAT_RngInit_Compat(
@@ -27069,9 +27067,7 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
             &tick_result.outActionGroup,
             &rng);
     }
-    if (profile->csbwin_random_seed_valid &&
-        explosion->sourceC25Priority ==
-            EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) {
+    if (profile->csbwin_random_seed_valid) {
         profile->csbwin_random_seed = rng.seed;
     }
 

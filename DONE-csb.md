@@ -1,3 +1,10 @@
+## CSB explosion random stream (2026-12-17)
+
+ReDMCSB PROJEXPL.C F0220:813–819 draws attack on every C25, including
+smoke and poison clouds on empty squares. The runtime now advances the
+shared random stream for these events. A controlled dispatch test covers
+two consecutive ticks of each type.
+
 ## CSB group behavior before recruitment (2026-12-17)
 
 ReDMCSB GROUP.C F0209:1908–1940 and F0202:1534 evaluate the
