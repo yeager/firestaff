@@ -6451,6 +6451,40 @@ int main(void)
          * approximation incorrectly dispatched the name band. This
          * uses the admitted F31 MINI.DAT champion/action list; no action
          * fixture or synthetic menu state is introduced. */
+        {
+            /* F0383 copies row zero unconditionally, then compacts only
+             * qualified optional rows. Exercise the live F31 selector and
+             * its public row consumer with a reversible G0489 fixture. */
+            CSB_V1_BootProfile *p = (CSB_V1_BootProfile *)view.csbBootProfile;
+            uint16_t hand = p->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND];
+            int set = hand == THING_NONE ? 2 :
+                csb_v1_boot_runtime_object_action_set_index_pc34(p, hand);
+            CHECK(set > 0 && set < CSB_V1_ACTION_SET_COUNT,
+                  "F31 native action-hand set is available");
+            if (set > 0 && set < CSB_V1_ACTION_SET_COUNT) {
+                uint8_t saved_set[CSB_V1_ACTION_SET_BYTES], rows[3];
+                DM1_V1_ActionListPc34 saved_list = view.dm1ActingActionList;
+                unsigned int saved_owner = view.dm1ActingActionListOwnerOrdinal;
+                unsigned int saved_actor = view.actingChampionOrdinal;
+                int saved_count = view.dm1ActingActionCount;
+                memcpy(saved_set, p->runtime.action_sets[set], sizeof(saved_set));
+                p->runtime.action_sets[set][0] = 6;
+                p->runtime.action_sets[set][1] = 7;
+                p->runtime.action_sets[set][2] = 8;
+                p->runtime.action_sets[set][3] = 127;
+                p->runtime.action_sets[set][4] = 0;
+                CHECK(M11_GameView_SetActingChampion(&view, 0) &&
+                          M11_GameView_GetActingActionIndices(&view, rows) &&
+                          rows[0] == 6 && rows[1] == 8 && rows[2] == 255 &&
+                          view.dm1ActingActionCount == 2,
+                      "F31 F0383 filters and compacts optional source rows");
+                memcpy(p->runtime.action_sets[set], saved_set, sizeof(saved_set));
+                view.dm1ActingActionList = saved_list;
+                view.dm1ActingActionListOwnerOrdinal = saved_owner;
+                view.actingChampionOrdinal = saved_actor;
+                view.dm1ActingActionCount = saved_count;
+            }
+        }
         memset(fmtowns_actions, 0xff, sizeof(fmtowns_actions));
         CHECK(M11_GameView_SetActingChampion(&view, 0),
               "F31 actor opens original action menu");

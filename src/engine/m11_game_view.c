@@ -7161,6 +7161,49 @@ done:
 }
 
 
+/* F31 uses the compiled G0489/G0496 tables. F0383 always admits row
+ * zero, then compacts the optional rows after F0382 and F0303. Snapshot
+ * that result at F0389 so drawing and pointer dispatch share G0713. */
+static int m11_csb_fmtowns_build_action_list_f0383(
+    const CSB_V1_BootProfile *profile, int actor, unsigned int set,
+    DM1_V1_ActionListPc34 *list, DM1_V1_ActionListBuildReceiptPc34 *receipt)
+{
+    DM1_V1_ActionSetPc34 action_set;
+    DM1_V1_ActionListBuildInputPc34 input;
+    unsigned short levels[44] = {0};
+    uint16_t hand;
+    if (!profile || !list || !receipt || !profile->runtime.party_state_valid ||
+        actor < 0 || actor >= profile->runtime.party_state.ChampionCount ||
+        actor >= 4 || set == 0 || set >= CSB_V1_ACTION_SET_COUNT ||
+        !profile->runtime.action_set_table_valid) return 0;
+    hand = profile->runtime.party_state.Champions[actor].Slots[CSB_V1_SLOT_ACTION_HAND];
+    memcpy(action_set.actionIndices, profile->runtime.action_sets[set], 3u);
+    for (unsigned i = 0; i < 2; ++i)
+        action_set.actionProperties[i] = profile->runtime.action_sets[set][i + 3];
+    memset(&input, 0, sizeof(input));
+    input.actionObjectChargeCountKnown = m11_csb_atari_st_action_charge_f0382(
+        profile, hand, &input.actionObjectChargeCount);
+    for (unsigned i = 1; i < 3; ++i) {
+        unsigned action = action_set.actionIndices[i];
+        int skill, level;
+        if (action == 255u) continue;
+        if (action >= 44u) return 0;
+        skill = dm1_v1_graphic560_action_skill_index_get_pc34((int)action);
+        if (skill < 0 || skill >= 20) return 0;
+        if ((action_set.actionProperties[i - 1] & DM1_V1_ACTION_REQUIRES_CHARGE_PC34) &&
+            input.actionObjectChargeCountKnown && input.actionObjectChargeCount <= 0)
+            continue;
+        level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, actor, skill);
+        if (level < 0 || level > 65535) return 0;
+        levels[action] = (unsigned short)level;
+    }
+    input.actionSet = &action_set;
+    input.actionSkillLevels = levels;
+    input.actionSkillLevelCount = 44;
+    return dm1_v1_action_list_set_f0383_pc34(list, &input, receipt);
+}
+
+
 static int m11_csb_atari_st_draw_active_action_menu(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *pixels)
@@ -31596,6 +31639,20 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         int known = -1;
         int caster = m11_dm1_spell_caster_index(state);
         uint8_t runes[4] = {0, 0, 0, 0};
+        /* MENU.C F0412:1812-1818 rejects a dead caster before lookup or
+         * RNG. F0408:1653-1659 still clears Symbols/SymbolStep on this
+         * failure, leaving the spell panel open. */
+        if (profile && profile->runtime.party_state_valid && caster >= 0 &&
+            caster < profile->runtime.party_state.ChampionCount &&
+            caster < CSB_V1_MAX_CHAMPIONS &&
+            !profile->runtime.party_state.Champions[caster].CurrentHealth) {
+            CSB_V1_Champion *champion =
+                &profile->runtime.party_state.Champions[caster];
+            champion->Incantation[0] = 0;
+            champion->SymbolStep = 0;
+            (void)m11_csb_spell_sync_runtime_to_legacy(state);
+            return 1;
+        }
         memset(&source_spell, 0, sizeof(source_spell));
         memset(&receipt, 0, sizeof(receipt));
         memset(&fireball, 0, sizeof(fireball));
@@ -72560,6 +72617,30 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
         M11_GameView_ClearActingChampion(state);
         return 0;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+        const CSB_V1_Champion *champion;
+        DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
+        DM1_V1_ActionListBuildReceiptPc34 receipt;
+        uint16_t hand;
+        int set;
+        if (!profile->runtime.party_state_valid || championIndex < 0 ||
+            championIndex >= profile->runtime.party_state.ChampionCount ||
+            championIndex >= 4) return 0;
+        champion = &profile->runtime.party_state.Champions[championIndex];
+        if (!champion->CurrentHealth || (champion->Attributes & 0x0008u)) return 0;
+        hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
+        set = hand == THING_NONE ? 2 :
+            csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
+        if (set <= 0 || !m11_csb_fmtowns_build_action_list_f0383(
+                profile, championIndex, (unsigned int)set, &list, &receipt)) return 0;
+        state->dm1ActingActionList = list;
+        state->dm1ActingActionCount = receipt.actionCount;
+        state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
+        state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
+        return 1;
+    }
     if (m11_csb_is_atari_st_action_owner(state)) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         const CSB_V1_Champion *champion;
@@ -72659,6 +72740,14 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
          * read-side action-row helpers from exposing stale menu rows before
          * the next refresh/trigger path clears Firestaff's mirror. */
         return 0;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        if (!state->actingChampionOrdinal ||
+            state->dm1ActingActionListOwnerOrdinal != state->actingChampionOrdinal ||
+            state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
+        memcpy(outIndices, state->dm1ActingActionList.actionIndices, 3);
+        return 1;
     }
     if (m11_csb_is_atari_st_action_owner(state)) {
         csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;

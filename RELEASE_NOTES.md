@@ -1,4 +1,5 @@
 # Unreleased development notes
+- Correct CSB square overlay order, eligible D1C fields, F31 action filtering, dead-caster handling and invisibility icon refresh.
 - Refresh CSB viewport palettes after light casts and C70 decay.
 - Restore CSB D1/D2 side teleporter fields and require the F31 caster selection before opening the spell panel.
 - Restore CSB F31 single rune cast input handling.

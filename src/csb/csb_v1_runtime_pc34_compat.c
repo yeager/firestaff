@@ -22867,6 +22867,15 @@ static int csb_v1_runtime_cast_light_family_pc34(
         if (staged->current_level < 0 || staged->current_level > 255 ||
             staged->game_time > 0xffffffu ||
             (uint32_t)ticks > 0xffffffu - staged->game_time) goto fail;
+        /* MENU.C F0412:1954-1963: on the first C71, MEDIA720
+         * redraws every champion icon. Queue the same icon redraw
+         * flags for the HUD; overlapping casts do not redraw them. */
+        if (effect == 3 && !*count && late) {
+            for (int i = 0; i < staged->party_state.ChampionCount &&
+                            i < CSB_V1_MAX_CHAMPIONS; ++i)
+                staged->party_state.Champions[i].Attributes |=
+                    CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        }
         *count = (uint8_t)(*count + 1u);
         memset(&event, 0, sizeof(event));
         event.type = effect == 2 ? DM1_EVENT_THIEVES_EYE : DM1_EVENT_INVISIBILITY;

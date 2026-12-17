@@ -2641,7 +2641,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
         /* MEDIA720 F0124:7942-7956 draws the visible D1C teleporter
          * field in C712 after the open-square F0108/F0115 route. */
-        if (state->csb_native_door_floor_ornaments && center_result == 2 &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments && center_result == 2 &&
             dm1_viewport_3d_get_dungeon_element(state, d1c_x, d1c_y) ==
                 DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 1, 0, 0x1C);

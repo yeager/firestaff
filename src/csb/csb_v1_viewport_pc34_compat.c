@@ -1967,10 +1967,28 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         }
     }
 
-    /* ReDMCSB DUNVIEW.C F0115 draws visible floor objects before creature
-     * groups, then projectiles/explosions overpaint the thing pass.  The CSB
-     * viewport owns that ordered overlay plan; M11 only performs asset-backed
-     * draw attempts for each returned row. */
+    /* F0128 calls the square drawers left, right, then center at each
+     * depth. F0115 completes a square before the next square is drawn.
+     * The collector's coordinate scan is left-to-right, so reorder here. */
+    for (cell_index = 1; cell_index < object_cell_count; ++cell_index) {
+        CSB_V1_ViewportRuntimeOverlayCell current = cells[cell_index];
+        size_t j = cell_index;
+        int rank = current.side == -2 ? 0 : current.side == 2 ? 1 :
+                   current.side == -1 ? 2 : current.side == 1 ? 3 : 4;
+        while (j > 0) {
+            const CSB_V1_ViewportRuntimeOverlayCell *prev = &cells[j - 1];
+            int prev_rank = prev->side == -2 ? 0 : prev->side == 2 ? 1 :
+                            prev->side == -1 ? 2 : prev->side == 1 ? 3 : 4;
+            if (prev->forward > current.forward ||
+                (prev->forward == current.forward && prev_rank <= rank)) break;
+            cells[j] = cells[j - 1];
+            --j;
+        }
+        cells[j] = current;
+    }
+    /* Draw the floor objects and then the group for each square before
+     * moving to the next square. Otherwise a distant group can overwrite
+     * a nearer floor object. Projectiles and explosions have separate passes. */
     for (cell_index = 0; cell_index < object_cell_count; ++cell_index) {
         const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
         unsigned short thing = (unsigned short)cell->first_thing;
@@ -2025,13 +2043,8 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
             }
             thing = csb_v1_runtime_next_thing(dungeon, thing);
         }
-    }
-
-    for (cell_index = 0; cell_index < cell_count; ++cell_index) {
-        const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
-        unsigned short thing = (unsigned short)cell->first_thing;
-        int safety = 0;
-
+        thing = (unsigned short)cell->first_thing;
+        safety = 0;
         while (thing != THING_ENDOFLIST && thing != THING_NONE &&
                safety++ < 64) {
             CSB_V1_RuntimeGroupOverlayInfo group_info;
@@ -3580,6 +3593,85 @@ static int csb_v1_viewport_native_side_teleporters(
     CSB_V1_ViewportConfig *cfg, int dir, int x, int y,
     int party_has_things, int draw);
 
+static void csb_v1_viewport_draw_native_field_at(
+    CSB_V1_ViewportConfig *cfg, int forward, int side, int graphic_index);
+
+/* Admit only a D1C teleporter whose visible dynamic sprites all belong
+ * to D1C. The foreground must have no geometry that the late field could
+ * cover. Other scenes retain the existing rendering path. */
+static int csb_v1_viewport_can_defer_d1c_field(
+    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    CSB_V1_ViewportRuntimeThingOverlay overlays[80];
+    size_t count;
+    const uint8_t *field_pixels = NULL;
+    int field_width = 0, field_height = 0;
+    int sx, sy, raw, ax, ay, above;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
+        !cfg->field_random_state || !cfg->graphic_provider_callback ||
+        !cfg->object_sprite_drawer_source_bound ||
+        !cfg->object_sprite_drawer || cfg->post_teleport_projectile_handoff_count ||
+        (cfg->runtime_overlay_source_required &&
+         (!cfg->runtime_overlay_source_admitted || !cfg->runtime_overlay_source_hash)))
+        return 0;
+    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+            dm1_v1_field_graphic_index_pc34(), &field_pixels,
+            &field_width, &field_height) || !field_pixels ||
+        field_width <= 0 || field_height <= 0) return 0;
+    if (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
+    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
+    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+    if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x0c) != 0x0c) return 0;
+    /* No other visible field may consume RNG out of source order. */
+    for (int forward = 0; forward <= 3; ++forward) {
+        for (int side = -2; side <= 2; ++side) {
+            if (forward == 1 && side == 0) continue;
+            csb_v1_viewport_runtime_map_from_relative(dir, x, y, forward, side, &sx, &sy);
+            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+            if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)
+                return 0;
+        }
+    }
+    for (int side = -1; side <= 1; ++side) {
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x18)) return 0;
+        if (cfg->floor_ornament_ordinal_callback &&
+            cfg->floor_ornament_ordinal_callback(cfg->floor_ornament_ordinal_user_data,
+                                                  0, side) != 0) return 0;
+        ax = sx;
+        ay = sy;
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            dungeon, runtime->current_level, -1, &ax, &ay);
+        if (above >= 0) {
+            raw = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
+            if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) return 0;
+        }
+    }
+    if (cfg->runtime_projectiles)
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return 0;
+    if (cfg->runtime_explosions)
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            if (cfg->runtime_explosions->entries[i].reserved0 &&
+                cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
+    count = csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80);
+    if (!count || count > 80) return 0;
+    for (size_t i = 0; i < count; ++i)
+        if (overlays[i].forward != 1 || overlays[i].side != 0) return 0;
+    return 1;
+}
+
 static void csb_v1_viewport_draw_runtime_thing_overlays(
     CSB_V1_ViewportConfig *cfg, int interleave)
 {
@@ -3617,7 +3709,10 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     for (int pass = 0; pass < (interleave ? 2 : 1); ++pass) {
         if (interleave && pass == 1) {
             const CSB_V1_RuntimeProfile *runtime = cfg->runtime_profile;
-            if (interleave == 2) {
+            if (interleave == 3) {
+                csb_v1_viewport_draw_native_field_at(cfg, 1, 0,
+                    dm1_v1_field_graphic_index_pc34());
+            } else if (interleave == 2) {
                 (void)csb_v1_viewport_native_side_teleporters(
                     cfg, runtime->party_dir, runtime->party_x, runtime->party_y, 1, 1);
             } else {
@@ -3717,8 +3812,8 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
 /* F0113 composites the selected native field after its square's things.
  * DUNVIEW.C:4382-4461 selects C076 for teleporters, C077 for fluxcages,
  * then consumes M005(2) and M003(32) on the shared source RNG. */
-static void csb_v1_viewport_draw_native_field_pixels(
-    CSB_V1_ViewportConfig *cfg, int side, int graphic_index)
+static void csb_v1_viewport_draw_native_field_at(
+    CSB_V1_ViewportConfig *cfg, int forward, int side, int graphic_index)
 {
     DM1_FieldRenderPlanPc34 plan;
     DM1_FieldAssetBindingPc34 binding;
@@ -3730,7 +3825,7 @@ static void csb_v1_viewport_draw_native_field_pixels(
         (cfg->runtime_overlay_source_required &&
          (!cfg->runtime_overlay_source_admitted ||
           cfg->runtime_overlay_source_hash == 0u)) ||
-        !dm1_v1_field_render_plan_for_relative_pc34(0, side, &plan) ||
+        !dm1_v1_field_render_plan_for_relative_pc34(forward, side, &plan) ||
         !dm1_v1_field_asset_binding_pc34(&plan, &binding)) return;
     if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
             graphic_index, &pixels, &width, &height) || !pixels ||
@@ -3755,6 +3850,12 @@ static void csb_v1_viewport_draw_native_field_pixels(
                                      dst_x] = pixel;
         }
     }
+}
+
+static void csb_v1_viewport_draw_native_field_pixels(
+    CSB_V1_ViewportConfig *cfg, int side, int graphic_index)
+{
+    csb_v1_viewport_draw_native_field_at(cfg, 0, side, graphic_index);
 }
 
 /* ReDMCSB DUNVIEW.C F0115:5990-6020,6202-6219 draws a
@@ -6583,6 +6684,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * are handled by dm1_viewport_3d_draw_csb_back_wall and
      * dm1_viewport_3d_draw_csb_near_wall, which are invoked from the
      * dm1_viewport_3d_draw_frame wall loop for D3L2/D3R2/D2L2/D2R2 positions. */
+    vp.csb_defer_d1c_teleporter_field =
+        csb_v1_viewport_can_defer_d1c_field(cfg, party_dir, party_x, party_y);
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
@@ -6593,6 +6696,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     csb_v1_viewport_draw_native_d0_ceiling_pits(cfg, party_dir, party_x, party_y);
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);
+    if (vp.csb_defer_d1c_teleporter_field) interleave = 3;
     if (!interleave && csb_v1_viewport_native_side_teleporters(
             cfg, party_dir, party_x, party_y, 1, 0)) interleave = 2;
     if (cfg->runtime_profile) {

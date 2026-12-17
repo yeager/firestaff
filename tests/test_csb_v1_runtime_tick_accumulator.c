@@ -1890,6 +1890,15 @@ static void test_csb_f0412_vision(void)
                       receipt.result == 1 && receipt.disabled_ticks == (invisible ? 45 : 33) &&
                       !c->Incantation[0] && !c->SymbolStep,
                       "F0412 vision cast clears paid runes and schedules C11");
+                if (invisible) {
+                    for (int j = 0; j < 2; ++j) {
+                        CSB_V1_Champion *member = &p.party_state.Champions[j];
+                        CHECK(!!(member->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) ==
+                                  (v != 0 && i == 0),
+                              "F0412 first late invisibility marks all icons once");
+                        member->Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+                    }
+                }
             }
             CHECK((invisible ? p.csbwin_character_tail_invisible :
                                p.csbwin_character_tail_see_thru_walls) == 2,

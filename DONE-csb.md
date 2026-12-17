@@ -2585,3 +2585,7 @@ Amiga floor and ceiling backgrounds use native parity. D0C ceiling composition n
 D1L/R and D2L/R visible teleporters now draw their native fields after the side pass. Focused pixel and random-state tests cover visibility. F31 C100 clicks require the source caster selector; closing the spell panel cannot implicitly select the leader. Original-media interaction verification remains open.
 
 Light and darkness casts and C70 decay now refresh the native F0337 viewport palette. Tests cover immediate cast publication and the last decay step across the supported source routes.
+
+## CSB depth order and spell controls (2026-12-17)
+
+F0115 overlays now follow square depth and native side order. Eligible D1C scenes draw the teleporter after the square's objects. F31 action rows use source charge and skill filtering; a dead caster clears runes without spending mana or RNG. The first invisibility cast marks champion icons for refresh. Complex field composition and original-media interaction checks remain open.

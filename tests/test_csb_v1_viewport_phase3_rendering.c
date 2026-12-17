@@ -5895,6 +5895,24 @@ static void test_csb_runtime_overlay_placement_contracts(void)
                   overlays[3].group_placement.sprite_direction, 3);
         check_int("csb.runtime_thing_overlay_plan.group_marker_x",
                   overlays[3].group_placement.marker_screen_x, 148);
+        /* F0121 draws D2C before F0124 draws D1C. A creature
+         * at D2C must not overpaint the nearer objects at D1C. */
+        raw[72] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 62, 0u); /* column 1 first list */
+        write_fixture_u16(raw, 64, 1u); /* column 2 first list */
+        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 82, group);
+        write_fixture_u16(raw, 96, THING_ENDOFLIST);
+        runtime.active_group_state[0].map_x = 2;
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.depth_order.count", (int)overlay_count, 4);
+        check_int("csb.f0115.depth_order.far_kind", overlays[0].kind,
+                  CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
+        check_int("csb.f0115.depth_order.far_forward", overlays[0].forward, 2);
+        check_int("csb.f0115.depth_order.near_kind", overlays[2].kind,
+                  CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
+        check_int("csb.f0115.depth_order.near_forward", overlays[2].forward, 1);
         check_int("csb.runtime_thing_overlay_plan.null_runtime",
                   (int)csb_v1_viewport_runtime_collect_thing_overlays(
                       NULL, overlays, sizeof(overlays) / sizeof(overlays[0])),
@@ -7035,6 +7053,68 @@ static void test_native_d2_side_teleporter_fields(void)
     check_int("teleporter.d2r.visible", screen[30 * 320 + 190], 4);
 }
 
+/* F0124/F0115 draw the D1C thing before F0113 draws C712. */
+static int test_d1c_interleave_object(void *user,
+    const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit, uint8_t *screen, int stride)
+{
+    int *calls = user;
+    (void)blit;
+    ++*calls;
+    screen[20 * stride + 100] = 9;
+    return 1;
+}
+
+static void test_native_d1c_field_after_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256] = {0}, grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 180;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    memset(raw + 100, 0x20, 49);
+    raw[100 + 3 * 7 + 2] = 0xbc; /* native squares are column-major */
+    aspects[2 * 7 + 3] = 5;
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
+    write_fixture_u16(raw, 0, THING_ENDOFLIST);
+    write_fixture_u16(raw, 2, 8);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_teleporter_field_provider;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d1c_interleave_object;
+    cfg.object_sprite_user = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d1c.object_once", calls, 1);
+    check_int("teleporter.d1c.field_after_object", screen[20 * 320 + 100], 4);
+    check_true("teleporter.d1c.interleave_rng", random_state == expected);
+}
+
 static void test_source_evidence(void)
 {
     const char *e = csb_v1_viewport_source_evidence();
@@ -7188,6 +7268,7 @@ int main(void)
     test_csb_f0115_explosion_blit_contracts();
     test_csb_teleporter_field_route_contracts();
     test_csb_f0111_door_panel_blit_contracts();
+    test_native_d1c_field_after_object();
     test_source_evidence();
 
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);

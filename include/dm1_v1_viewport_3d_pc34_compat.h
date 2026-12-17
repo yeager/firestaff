@@ -1070,6 +1070,7 @@ typedef struct {
      * that span must leave the source page untouched. */
     bool source_graphics_required;
     /* Set only by the CSB F0128 adapter for source-owned door floors. */
+    bool csb_defer_d1c_teleporter_field;
     bool csb_native_door_floor_ornaments;
     bool csb_native_wall_front_ornaments;
     bool native_floor_ceiling_parity;

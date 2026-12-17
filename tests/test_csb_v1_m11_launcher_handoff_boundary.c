@@ -10363,7 +10363,53 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     M12_StartupMenu_Destroy(&menu);
 }
 
+/* MENU.C F0412 rejects a dead caster before lookup. F0408 clears
+ * symbols even on this failure, without spending RNG or scheduling work. */
+static void expect_csb_dead_caster_clears_symbols(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_Champion *champion;
+    if (!view || !profile) {
+        expect_true(0, "allocate dead caster fixture");
+        free(view);
+        free(profile);
+        return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->spellPanelOpen = 1;
+    view->dm1SpellCasting.magicCasterIndex = 0;
+    view->spellBuffer.runeCount = 2;
+    view->spellBuffer.runes[0] = 0x60;
+    view->spellBuffer.runes[1] = 0x69;
+    view->spellRuneRow = 1;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.csbwin_random_seed = 12345;
+    champion = &profile->runtime.party_state.Champions[0];
+    profile->atari_magic_spell_table.valid = 1;
+    profile->atari_magic_spell_table.spell_count = 1;
+    profile->atari_magic_spell_table.spells[0] =
+        (CSB_V1_MagicSpellPc34){0x00690000u, 1, 16, 0x3c53u};
+    champion->CurrentHealth = 0;
+    champion->CurrentMana = 17;
+    champion->Incantation[0] = 0x60;
+    champion->Incantation[1] = 0x69;
+    champion->SymbolStep = 1;
+    expect_true(M11_GameView_CastSpell(view) == 1 &&
+                !champion->Incantation[0] && !champion->SymbolStep &&
+                !view->spellBuffer.runeCount && !view->spellRuneRow &&
+                view->spellPanelOpen && champion->CurrentMana == 17 &&
+                profile->runtime.csbwin_random_seed == 12345,
+                "CSB F0412 dead caster clears symbols without RNG or mana");
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    expect_csb_dead_caster_clears_symbols();
     const char *atari_only = getenv("FIRESTAFF_CSB_ATARI_ST_ONLY");
     const char *amiga31_only = getenv("FIRESTAFF_CSB_AMIGA31_ONLY");
     const char *amiga_only = getenv("FIRESTAFF_CSB_AMIGA_ONLY");
