@@ -1,0 +1,219 @@
+#include "theron_v1_cold_stage2_timed.h"
+#include "theron_v1_cold_stage2_entry.h"
+#include "theron_v1_cold_stage2_cd_return.h"
+
+static bool current(const TheronV1ColdStage2Timed *t)
+{
+    return t && t->bound && t->host && t->host->bound && t->host->bus.bound &&
+        t->audio && t->audio->line && t->audio->audio;
+}
+static TheronV1ColdStage2TimedResult preflight(TheronV1ColdStage2Timed *t,
+    uint64_t ticks,uint64_t budget)
+{
+    if (!theron_v1_host_line_clock_can_advance(t->audio->line,ticks,budget))
+        return THERON_STAGE2_TIMED_BLOCKED;
+    TheronV1AdpcmSchedule probe=*t->audio->audio;
+    switch (theron_v1_adpcm_schedule_advance(&probe,ticks)) {
+    case THERON_V1_ADPCM_ADVANCE_OK: return THERON_STAGE2_TIMED_READY;
+    case THERON_V1_ADPCM_ADVANCE_QUEUE_FULL: return THERON_STAGE2_TIMED_BACKPRESSURE;
+    case THERON_V1_ADPCM_ADVANCE_OVERFLOW: return THERON_STAGE2_TIMED_OVERFLOW;
+    default: return THERON_STAGE2_TIMED_INVALID;
+    }
+}
+static TheronV1ColdStage2TimedResult advance(TheronV1ColdStage2Timed *t,uint64_t budget)
+{
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        t->audio,t->pending_master,budget,&used);
+    if (used>t->pending_master) goto fault;
+    t->pending_master-=used;
+    if (r==THERON_V1_CLOCK_BRIDGE_ADVANCED) return THERON_STAGE2_TIMED_READY;
+    if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_STAGE2_TIMED_FRAME;
+fault:
+    t->faulted=true;
+    return THERON_STAGE2_TIMED_FAILED;
+}
+bool theron_v1_cold_stage2_timed_bind(TheronV1ColdStage2Timed *t,
+    TheronV1SceneColdHost *h,TheronV1HostAudioClockBridge *a)
+{
+    if (!t || !h || !h->bound || h->waiting || !h->bus.bound || h->cpu.pc!=0x4002u ||
+        (h->cpu.p&0x28u) || h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
+        h->bus.mpr[2]!=0x80 || h->bus.mpr[7]!=0 || !a || !a->line || !a->audio || a->busy || a->faulted ||
+        !theron_v1_host_line_clock_can_advance(a->line,0,0)) return false;
+    TheronV1AdpcmSchedule probe=*a->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,0)!=THERON_V1_ADPCM_ADVANCE_OK) return false;
+    *t=(TheronV1ColdStage2Timed){.host=h,.audio=a,.bound=true};
+    return true;
+}
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
+    TheronV1ColdStage2Timed *t,TheronV1CpuClockSpeed speed,uint64_t budget)
+{
+    if (!current(t)) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted) return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy || t->pending_master || t->service_wait) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : speed==THERON_CPU_CLOCK_LOW ? 12u : 0u;
+    if (!ratio) return THERON_STAGE2_TIMED_INVALID;
+    /* TII at $4002/$4009/$4055 transfers 15/128/227 bytes.
+     * Other dispatched instructions take at most 8 cycles. */
+    unsigned max=t->host->cpu.pc==0x4002 ? 107u : t->host->cpu.pc==0x4009 ? 785u :
+        t->host->cpu.pc==0x4055 ? 1379u : 8u;
+    TheronV1ColdStage2TimedResult ready=preflight(t,(uint64_t)max*ratio,budget);
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    t->busy=true;
+    unsigned cycles=0;
+    TheronStage2DispatchResult r=theron_v1_cold_stage2_dispatch_step(
+        &t->host->bus,&t->host->cpu,&cycles);
+    if (r==THERON_STAGE2_DISPATCH_INVALID || cycles>max) {
+        t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+    }
+    t->pending_master=(uint64_t)cycles*ratio;
+    if (t->pending_master) ready=advance(t,budget);
+    t->busy=false;
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    if (r==THERON_STAGE2_DISPATCH_SERVICE) { t->service_wait=true; return THERON_STAGE2_TIMED_SERVICE; }
+    if (r==THERON_STAGE2_DISPATCH_UNSUPPORTED) return THERON_STAGE2_TIMED_UNSUPPORTED;
+    return THERON_STAGE2_TIMED_STEP;
+}
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_drain(
+    TheronV1ColdStage2Timed *t,uint64_t budget)
+{
+    if (!current(t)) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted) return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    TheronV1ColdStage2TimedResult r=preflight(t,t->pending_master,budget);
+    if (r!=THERON_STAGE2_TIMED_READY || !t->pending_master) return r;
+    t->busy=true; r=advance(t,budget); t->busy=false; return r;
+}
+bool theron_v1_cold_stage2_timed_next_frame(TheronV1ColdStage2Timed *t)
+{
+    return current(t) && !t->busy && !t->faulted &&
+        theron_v1_host_audio_clock_next_frame(t->audio);
+}
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_service_advance(
+    TheronV1ColdStage2Timed *t,uint64_t ticks,uint64_t budget,uint64_t *used)
+{
+    if (!used) return THERON_STAGE2_TIMED_INVALID;
+    *used=0;
+    if (!current(t) || !t->service_wait) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted) return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy || t->pending_master) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    TheronV1ColdStage2TimedResult ready=preflight(t,ticks,budget);
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    t->busy=true;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(t->audio,ticks,budget,used);
+    t->busy=false;
+    if (r==THERON_V1_CLOCK_BRIDGE_ADVANCED) return THERON_STAGE2_TIMED_READY;
+    if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_STAGE2_TIMED_FRAME;
+    t->faulted=true;
+    return THERON_STAGE2_TIMED_FAILED;
+}
+bool theron_v1_cold_stage2_timed_resume(TheronV1ColdStage2Timed *t,
+    const TheronV1ColdCpu *returned)
+{
+    if (!current(t) || t->busy || t->faulted || t->bm_active || t->pending_master || !t->service_wait ||
+        t->audio->line->between_frames || t->host->cpu.pc!=0xe04e ||
+        !theron_v1_cold_stage2_entry_resume(&t->host->bus,&t->host->cpu,returned)) return false;
+    t->service_wait=false; return true;
+}
+
+static TheronV1ColdStage2TimedResult bm_begin(
+    TheronV1ColdStage2Timed *t,TheronColdServiceSpeed speed,void *context,bool deleting)
+{
+    if (!current(t) || !speed) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted)
+        return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy || t->pending_master || t->bm_active ||
+        !t->service_wait) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    if (t->host->cpu.pc!=(deleting ? 0xe054u : 0xe04eu)) return THERON_STAGE2_TIMED_UNSUPPORTED;
+    TheronV1ColdCpu entry=t->host->cpu;
+    t->busy=true;
+    TheronV1BmReadResult r=deleting ?
+        theron_v1_syscard_bm_delete_empty_begin(
+            &t->bm_read,&t->host->bus,&t->host->cpu,speed,context) :
+        theron_v1_syscard_bm_read_empty_begin(
+            &t->bm_read,&t->host->bus,&t->host->cpu,speed,context);
+    t->busy=false;
+    if (r==THERON_BM_READ_UNSUPPORTED) return THERON_STAGE2_TIMED_UNSUPPORTED;
+    if (r!=THERON_BM_READ_HIGH) {
+        t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
+    }
+    t->bm_entry=entry; t->bm_active=true;
+    return THERON_STAGE2_TIMED_WAIT;
+}
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_begin(
+    TheronV1ColdStage2Timed *t,TheronColdServiceSpeed speed,void *context)
+{ return bm_begin(t,speed,context,false); }
+
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_begin(
+    TheronV1ColdStage2Timed *t,TheronColdServiceSpeed speed,void *context)
+{ return bm_begin(t,speed,context,true); }
+
+static TheronV1ColdStage2TimedResult bm_advance(
+    TheronV1ColdStage2Timed *t,uint64_t ticks,uint64_t budget,uint64_t *used,bool deleting)
+{
+    if (!used) return THERON_STAGE2_TIMED_INVALID;
+    *used=0;
+    if (!current(t) || !t->bm_active || t->bm_entry.pc!=(deleting ? 0xe054u : 0xe04eu))
+        return THERON_STAGE2_TIMED_INVALID;
+    return theron_v1_cold_stage2_timed_service_advance(t,ticks,budget,used);
+}
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_advance(
+    TheronV1ColdStage2Timed *t,uint64_t ticks,uint64_t budget,uint64_t *used)
+{ return bm_advance(t,ticks,budget,used,false); }
+
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_advance(
+    TheronV1ColdStage2Timed *t,uint64_t ticks,uint64_t budget,uint64_t *used)
+{ return bm_advance(t,ticks,budget,used,true); }
+
+static TheronV1ColdStage2TimedResult bm_poll(
+    TheronV1ColdStage2Timed *t,bool deleting)
+{
+    if (!current(t) || !t->bm_active || !t->service_wait ||
+        t->bm_entry.pc!=(deleting ? 0xe054u : 0xe04eu))
+        return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted)
+        return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy || t->pending_master)
+        return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    t->busy=true;
+    TheronV1BmReadResult r=theron_v1_syscard_bm_read_empty_poll(
+        &t->bm_read,&t->host->cpu);
+    if (r==THERON_BM_READ_RETURNED) {
+        TheronV1ColdCpu returned=t->host->cpu, entry=t->bm_entry;
+        if (!theron_v1_cold_stage2_entry_resume(&t->host->bus,&entry,&returned)) {
+            t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+        }
+        t->host->cpu=entry;
+        t->bm_read=(TheronV1BmReadEmpty){0};
+        t->bm_active=false; t->service_wait=false; t->busy=false;
+        return THERON_STAGE2_TIMED_READY;
+    }
+    t->busy=false;
+    if (r==THERON_BM_READ_HIGH || r==THERON_BM_READ_LOW)
+        return THERON_STAGE2_TIMED_WAIT;
+    t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
+}
+
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_poll(
+    TheronV1ColdStage2Timed *t)
+{ return bm_poll(t,false); }
+
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_poll(
+    TheronV1ColdStage2Timed *t)
+{ return bm_poll(t,true); }
+
+bool theron_v1_cold_stage2_timed_cd_resume(TheronV1ColdStage2Timed *t,
+    const TheronV1ColdCpu *returned)
+{
+    if (!current(t) || t->busy || t->faulted || t->bm_active || t->pending_master ||
+        !t->service_wait || t->audio->line->between_frames ||
+        !theron_v1_cold_stage2_cd_resume(&t->host->bus,&t->host->cpu,returned))
+        return false;
+    t->service_wait=false;
+    return true;
+}

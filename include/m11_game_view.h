@@ -2605,6 +2605,9 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
     int x,
     int y,
     int buttonMask);
+/* Resolve the existing Theron control panel in source coordinates. */
+M12_MenuInput M11_GameView_TheronMouseControlInputAt(
+    const M11_GameViewState *state,int x,int y);
 /* Publish a host-loop observation of held directional controls. Mouse
  * primary selects the current visible host panel cell. A false focus flag
  * or an inactive gameplay view clears the observation. This does not

@@ -1,0 +1,20 @@
+#ifndef THERON_V1_HOST_PHYSICAL_PAD_H
+#define THERON_V1_HOST_PHYSICAL_PAD_H
+#include "theron_v1_scene_physical_pad.h"
+#include "menu_input_m12.h"
+
+typedef enum {
+    THERON_HOST_PAD_TITLE_RUN,
+    THERON_HOST_PAD_STARTUP_SELECT,
+    THERON_HOST_PAD_DUNGEON
+} TheronV1HostPadMode;
+/* Translate one held desktop token into physical bits. The caller selects
+ * the live source context and owns sampling time. Unsupported input leaves
+ * out unchanged. */
+bool theron_v1_host_physical_pad_add(TheronV1HostPadMode,M12_MenuInput,
+    uint8_t held,uint8_t *out);
+/* Publish only the held bits. Preserve the physical port's select latch and
+ * fallback owners. An unfocused sample releases all buttons. */
+bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *,
+    uint8_t held,bool focused);
+#endif

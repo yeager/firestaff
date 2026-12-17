@@ -13676,3 +13676,9 @@ native scene or timing parity.
 - Added the [native cold runtime binder](docs/source-lock/theron-disassembly/theron-native-cold-runtime.md) and launch diagnostics for its verified bootstrap status.
 - Added [bounded BM_WRITE service integration](docs/source-lock/theron-disassembly/theron-cold-bm-write-service.md) and corrected VBlank polling polarity against System Card 3.
 - Added [stage-two entry](docs/source-lock/theron-disassembly/theron-cold-stage2-entry.md) and [bank setup](docs/source-lock/theron-disassembly/theron-cold-stage2-bank.md) through the CD_READ boundary.
+- Added the [timed native stage-two owner](docs/source-lock/theron-disassembly/theron-native-stage2-timed.md) for the live $4002 entry and explicit service handoff.
+- Added the source-backed [empty-directory BM_READ projection](docs/source-lock/theron-disassembly/theron-cold-bm-read-empty.md) and firmware verification.
+- Connected the empty-directory BM_READ owner to the timed stage-two handoff.
+- Added the opt-in [held desktop controls sampler](docs/source-lock/theron-disassembly/theron-host-physical-pad.md) for the physical pad. The launcher remains unbound.
+- Added the source-backed [CD data and CD_EXEC projections](docs/theron-cold-cd-exec.md), including validated stage-two returns. The live CD timing owner remains open.
+- Connected the empty-directory BM_DELETE path through its validated return.

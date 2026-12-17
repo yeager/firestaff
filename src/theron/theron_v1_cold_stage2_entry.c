@@ -57,8 +57,8 @@ TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
         } else {
             c.sp=(uint8_t)(c.sp+2u); c.pc=0x4050; n=7;
         }
-    } else if (c.pc==0xe04eu) {
-        if (!frame(b,c.sp,0,0x65,0x41) || !frame(b,c.sp,2,0xe5,0x40) ||
+    } else if (c.pc==0xe04eu || c.pc==0xe054u) {
+        if (!frame(b,c.sp,0,c.pc==0xe04eu ? 0x65 : 0x74,0x41) || !frame(b,c.sp,2,0xe5,0x40) ||
             !frame(b,c.sp,4,0x4f,0x40)) return THERON_STAGE2_ENTRY_INVALID;
         *cycles=0; return THERON_STAGE2_ENTRY_BOUNDARY;
     } else {
@@ -92,7 +92,10 @@ TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
             if (!wr(b,c.pc==0x416c ? 0x20f8 : 0x20f9,c.a)) return THERON_STAGE2_ENTRY_INVALID;
             c.pc+=2; n=4; break;
         case 0x4172:
-            *cycles=0; return THERON_STAGE2_ENTRY_BOUNDARY; /* BM_DELETE */
+            if (!push(b,&c,0x41) || !push(b,&c,0x74)) return THERON_STAGE2_ENTRY_INVALID;
+            c.pc=0xe054; n=7; break;
+        case 0x4175: c.p|=1u; ++c.pc; n=2; break; /* SEC */
+        case 0x4176: c.sp=(uint8_t)(c.sp+2u); c.pc=0x40e6; n=7; break;
         case 0x4177: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
         case 0x4178: c.sp=(uint8_t)(c.sp+2u); c.pc=0x40e6; n=7; break;
         default: return THERON_STAGE2_ENTRY_INVALID;
@@ -105,9 +108,9 @@ bool theron_v1_cold_stage2_entry_resume(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,const TheronV1ColdCpu *returned)
 {
     if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        b->mpr[2]!=0x80 || b->mpr[7]!=0 || !cpu || !returned || cpu->pc!=0xe04eu ||
-        returned->pc!=0x4166u || returned->sp!=(uint8_t)(cpu->sp+2u) ||
-        (returned->p&0x28u) || !frame(b,cpu->sp,0,0x65,0x41) ||
+        b->mpr[2]!=0x80 || b->mpr[7]!=0 || !cpu || !returned || (cpu->pc!=0xe04eu && cpu->pc!=0xe054u) ||
+        returned->pc!=(cpu->pc==0xe04eu ? 0x4166u : 0x4175u) || returned->sp!=(uint8_t)(cpu->sp+2u) ||
+        (returned->p&0x28u) || !frame(b,cpu->sp,0,cpu->pc==0xe04eu ? 0x65 : 0x74,0x41) ||
         !frame(b,returned->sp,0,0xe5,0x40) || !frame(b,returned->sp,2,0x4f,0x40))
         return false;
     *cpu=*returned;

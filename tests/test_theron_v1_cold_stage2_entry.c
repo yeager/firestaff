@@ -44,8 +44,19 @@ static bool run(const char *path,const char *md5,bool jp)
         for (unsigned i=0;i<16 && cpu.pc!=0x4050 && cpu.pc!=0x4172;i++)
             CHECK(theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_STEP);
         if (!scenario) CHECK(cpu.pc==0x4050 && cpu.sp==0xff && !(cpu.p&1));
-        else CHECK(cpu.pc==0x4172 && cpu.sp==0xfb && main[0xf8]==0xac && main[0xf9]==0x41 &&
-            theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_BOUNDARY);
+        else {
+            CHECK(cpu.pc==0x4172 && cpu.sp==0xfb && main[0xf8]==0xac && main[0xf9]==0x41);
+            CHECK(theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_STEP &&
+                cpu.pc==0xe054 && cpu.sp==0xf9);
+            CHECK(theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_BOUNDARY);
+            TheronV1ColdCpu deleted=cpu;
+            deleted.pc=0x4175; deleted.sp+=2; deleted.a=1;
+            CHECK(theron_v1_cold_stage2_entry_resume(&bus,&cpu,&deleted));
+            CHECK(theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_STEP &&
+                cpu.pc==0x4176 && (cpu.p&1));
+            CHECK(theron_v1_cold_stage2_entry_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_STEP &&
+                cpu.pc==0x40e6 && cpu.sp==0xfd);
+        }
     }
     ok=true;
 done:

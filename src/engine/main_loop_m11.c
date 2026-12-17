@@ -91,6 +91,7 @@
 #include "theron_v1_world.h"
 #include "theron_v1_native_cold_runtime.h"
 #include "theron_v1_host_held_direction.h"
+#include "m11_theron_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
@@ -13018,6 +13019,67 @@ uint8_t M11_TheronHeldGamepadPad(const M12_GamepadStatus *status,
         if (theron_v1_host_held_direction_add(input,held,&next)) held=next;
     }
     return held;
+}
+
+bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map,
+    TheronV1HostPadMode mode,TheronV1ScenePhysicalPad *port)
+{
+    int count=0;
+    uint8_t held=0,next;
+    if (!port) return false;
+    if (mode<THERON_HOST_PAD_TITLE_RUN || mode>THERON_HOST_PAD_DUNGEON ||
+        !m11_game_view_is_theron(view) || view->pauseReasons || view->gameWon ||
+        view->dialogOverlayActive || view->mapOverlayActive ||
+        view->inventoryPanelActive || view->graphicsPopupActive || !SDL_GetKeyboardFocus()) {
+        (void)theron_v1_host_physical_pad_publish(port,0,false);
+        return false;
+    }
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const bool *keys=SDL_GetKeyboardState(&count);
+#else
+    const Uint8 *keys=SDL_GetKeyboardState(&count);
+#endif
+    if (!keys) {
+        (void)theron_v1_host_physical_pad_publish(port,0,false);
+        return false;
+    }
+    for (int sc=0;sc<count;++sc) if (keys[sc]) {
+        M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
+        if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+    }
+    if (gamepad && gamepad->handle && map && map->enabled) {
+        for (int action=0;action<M12_ACTION_COUNT;++action) {
+            SDL_GamepadButton buttons[2]={
+                M12_GamepadMap_GetButton(map,(M12_InputAction)action),
+                M12_GamepadMap_GetSecondaryButton(map,(M12_InputAction)action)};
+            for (unsigned i=0;i<2;++i) {
+                if (buttons[i]==SDL_GAMEPAD_BUTTON_INVALID ||
+                    !SDL_GetGamepadButton(gamepad->handle,buttons[i])) continue;
+                M12_MenuInput input=m11_gamepad_button_input(map,buttons[i],1);
+                if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+            }
+        }
+        static const SDL_GamepadAxis axes[]={SDL_GAMEPAD_AXIS_LEFTY,
+            SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_RIGHTX};
+        for (unsigned i=0;i<sizeof axes/sizeof axes[0];++i) {
+            M12_MenuInput input=m11_gamepad_axis_input(map,axes[i],
+                SDL_GetGamepadAxis(gamepad->handle,axes[i]),1);
+            if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+        }
+    }
+    unsigned mouse=SDL_GetMouseState(NULL,NULL);
+    if (mouse&SDL_BUTTON_RMASK) held|=THERON_PAD_II;
+    if (mouse&SDL_BUTTON_LMASK) {
+        if (mode==THERON_HOST_PAD_DUNGEON) {
+            if (view->pointerPositionKnown) {
+                M12_MenuInput input=M11_GameView_TheronMouseControlInputAt(
+                    view,view->pointerX,view->pointerY);
+                if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+            }
+        } else held|=THERON_PAD_I;
+    }
+    return theron_v1_host_physical_pad_publish(port,held,true);
 }
 
 /* Observe held host controls. Host loop iterations are not source IRQs.

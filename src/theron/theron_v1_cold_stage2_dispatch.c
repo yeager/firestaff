@@ -6,6 +6,7 @@
 #include "theron_v1_cold_stage2_video.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_cold_stage2_bank.h"
+#include "theron_v1_cold_stage2_cd_return.h"
 
 TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -56,12 +57,22 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     case 0x414d: case 0x414f: case 0x4151: case 0x4153: case 0x4155:
     case 0x4157: case 0x4159: case 0x415b: case 0x415d: case 0x415f:
     case 0x4161: case 0x4163: case 0xe04e: case 0x4166: case 0x4168:
-    case 0x416a: case 0x416c: case 0x416e: case 0x4170: case 0x4172:
+    case 0x416a: case 0x416c: case 0x416e: case 0x4170: case 0x4172: case 0xe054: case 0x4175: case 0x4176:
     case 0x4177: case 0x4178: {
         TheronStage2EntryResult r=theron_v1_cold_stage2_entry_step(b,c,cycles);
         if (r==THERON_STAGE2_ENTRY_STEP) return THERON_STAGE2_DISPATCH_STEP;
-        if (r==THERON_STAGE2_ENTRY_BOUNDARY && (c->pc==0xe04e || c->pc==0x4172))
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && (c->pc==0xe04e || c->pc==0xe054))
             return THERON_STAGE2_DISPATCH_SERVICE;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x406c: case 0x4080: case 0x4081: case 0x4084: case 0x4086:
+    case 0x4087: case 0x408a: case 0x408c: case 0x408d: case 0x4090:
+    case 0x4092: case 0x4093: case 0x4096: case 0x4098: case 0x409a:
+    case 0x409c: case 0x409e: case 0x40a0: case 0x40a2: case 0x40a4:
+    case 0x40a7: case 0x40d0: case 0x40d2: case 0x40d4: case 0xe00f: {
+        TheronStage2CdReturnResult r=theron_v1_cold_stage2_cd_return_step(b,c,cycles);
+        if (r==THERON_STAGE2_CD_RETURN_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_CD_RETURN_SERVICE) return THERON_STAGE2_DISPATCH_SERVICE;
         return THERON_STAGE2_DISPATCH_INVALID;
     }
     case 0x4050: case 0x4053: case 0x4055: case 0x405c: case 0x405e:

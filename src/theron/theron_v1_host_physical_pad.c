@@ -1,0 +1,34 @@
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
+
+bool theron_v1_host_physical_pad_add(TheronV1HostPadMode mode,M12_MenuInput input,
+    uint8_t held,uint8_t *out)
+{
+    uint8_t bit;
+    if (!out || mode<THERON_HOST_PAD_TITLE_RUN || mode>THERON_HOST_PAD_DUNGEON)
+        return false;
+    switch (input) {
+    case M12_MENU_INPUT_ACCEPT:
+        if (mode==THERON_HOST_PAD_DUNGEON) return false;
+        bit=mode==THERON_HOST_PAD_TITLE_RUN ? THERON_PAD_RUN : THERON_PAD_I; break;
+    case M12_MENU_INPUT_ACTION: bit=THERON_PAD_I; break;
+    case M12_MENU_INPUT_BACK: bit=THERON_PAD_II; break;
+    case M12_MENU_INPUT_LEFT: case M12_MENU_INPUT_STRAFE_LEFT: bit=THERON_PAD_LEFT; break;
+    case M12_MENU_INPUT_RIGHT: case M12_MENU_INPUT_STRAFE_RIGHT: bit=THERON_PAD_RIGHT; break;
+    case M12_MENU_INPUT_TURN_LEFT:
+        bit=THERON_PAD_LEFT | (mode==THERON_HOST_PAD_DUNGEON ? THERON_PAD_II : 0); break;
+    case M12_MENU_INPUT_TURN_RIGHT:
+        bit=THERON_PAD_RIGHT | (mode==THERON_HOST_PAD_DUNGEON ? THERON_PAD_II : 0); break;
+    case M12_MENU_INPUT_UP: bit=THERON_PAD_UP; break;
+    case M12_MENU_INPUT_DOWN: bit=THERON_PAD_DOWN; break;
+    default: return false;
+    }
+    *out=(uint8_t)(held|bit); return true;
+}
+bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *pad,
+    uint8_t held,bool focused)
+{
+    if (!pad) return false;
+    pad->held=focused ? held : 0;
+    return true;
+}

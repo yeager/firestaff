@@ -51073,6 +51073,12 @@ static M12_MenuInput m11_theron_mouse_control_input_at(
     return g_m11_theron_mouse_inputs[row][column];
 }
 
+M12_MenuInput M11_GameView_TheronMouseControlInputAt(
+    const M11_GameViewState *state,int x,int y)
+{
+    return m11_theron_mouse_control_input_at(state,x,y);
+}
+
 static void m11_theron_publish_host_motion(M11_GameViewState *state,
     uint8_t pad, int valid)
 {

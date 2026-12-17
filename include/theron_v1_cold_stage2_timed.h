@@ -1,0 +1,78 @@
+#ifndef THERON_V1_COLD_STAGE2_TIMED_H
+#define THERON_V1_COLD_STAGE2_TIMED_H
+#include "theron_v1_cold_stage2_dispatch.h"
+#include "theron_v1_host_audio_clock_bridge.h"
+#include "theron_v1_syscard_bm_read_empty.h"
+
+/* Exclusive, borrowed CPU/bus and clock owners at the live $4002 entry.
+ * Do not run the alternate $40FA controller concurrently. Callbacks must not
+ * mutate the CPU, reenter this owner or advance either clock. */
+typedef struct {
+    TheronV1SceneColdHost *host;
+    TheronV1HostAudioClockBridge *audio;
+    uint64_t pending_master;
+    TheronV1BmReadEmpty bm_read;
+    TheronV1ColdCpu bm_entry;
+    bool bm_active;
+    bool bound,busy,faulted,service_wait;
+} TheronV1ColdStage2Timed;
+
+typedef enum {
+    THERON_STAGE2_TIMED_INVALID=-1,
+    THERON_STAGE2_TIMED_FAILED=-2,
+    THERON_STAGE2_TIMED_BLOCKED=-3,
+    THERON_STAGE2_TIMED_BACKPRESSURE=-4,
+    THERON_STAGE2_TIMED_OVERFLOW=-5,
+    THERON_STAGE2_TIMED_UNSUPPORTED=-6,
+    THERON_STAGE2_TIMED_READY=0,
+    THERON_STAGE2_TIMED_STEP,
+    THERON_STAGE2_TIMED_SERVICE,
+    THERON_STAGE2_TIMED_FRAME,
+    THERON_STAGE2_TIMED_WAIT
+} TheronV1ColdStage2TimedResult;
+
+bool theron_v1_cold_stage2_timed_bind(TheronV1ColdStage2Timed *,
+    TheronV1SceneColdHost *,TheronV1HostAudioClockBridge *);
+/* Preflight a conservative source instruction bound before any bus access.
+ * On FRAME the instruction may have committed; drain after next_frame before
+ * stepping again. The caller supplies speed and arbitrates interrupts between
+ * instructions. No external service duration is inferred. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t boundary_budget);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_drain(
+    TheronV1ColdStage2Timed *,uint64_t boundary_budget);
+bool theron_v1_cold_stage2_timed_next_frame(TheronV1ColdStage2Timed *);
+/* The external service owns its duration. Advance only the supplied elapsed
+ * ticks, returning consumed ticks even on a frame or failure. The caller
+ * retains any remainder across frame boundaries. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_service_advance(
+    TheronV1ColdStage2Timed *,uint64_t ticks,uint64_t boundary_budget,uint64_t *consumed);
+/* Run only the bounded formatted-empty $E04E case. Speed transitions
+ * are owned by the supplied callback. WAIT leaves the CPU in the BIOS
+ * VDC wait. Advance caller-owned elapsed ticks separately and poll once
+ * per desired status read. READY after poll means the validated $4166
+ * return has been applied. The subsequent $4172 delete remains external.
+ * Unsupported begin leaves the pending service untouched. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_begin(
+    TheronV1ColdStage2Timed *,TheronColdServiceSpeed,void *);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_advance(
+    TheronV1ColdStage2Timed *,uint64_t ticks,uint64_t boundary_budget,uint64_t *consumed);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_read_poll(
+    TheronV1ColdStage2Timed *);
+/* The empty $E054 delete uses the same wait and clock ownership.
+ * READY after poll validates the $4175 return. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_begin(
+    TheronV1ColdStage2Timed *,TheronColdServiceSpeed,void *);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_advance(
+    TheronV1ColdStage2Timed *,uint64_t ticks,uint64_t boundary_budget,uint64_t *consumed);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_poll(
+    TheronV1ColdStage2Timed *);
+/* Resume only from a real externally executed $E04E return. The $4172
+ * $E054 boundary remains unsupported until a separate owner handles it. */
+bool theron_v1_cold_stage2_timed_resume(TheronV1ColdStage2Timed *,
+    const TheronV1ColdCpu *returned);
+/* Resume only after the external CD_READ or returning CD_EXEC has
+ * applied its actual effects and elapsed time. */
+bool theron_v1_cold_stage2_timed_cd_resume(TheronV1ColdStage2Timed *,
+    const TheronV1ColdCpu *returned);
+#endif
