@@ -696,10 +696,75 @@ static TheronV1LoadedEntryResult loaded_ram_init(TheronV1SceneColdMappedBus *b,
 #undef CHECK
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* $8021 calls the source expansion probe. Only the absent-card branch
+ * is owned here. Register reads go to the live mapped I/O owner. */
+static TheronV1LoadedEntryResult loaded_expansion_probe(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t call[]={0x20,0xf6,0x82};
+    static const uint8_t body[]={0x20,0x5a,0xe0,0xe0,0x03,0x90,0x05,
+        0x20,0xde,0xe0,0x90,0x27};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+#define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+    uint8_t v;
+    for (unsigned i=0;i<sizeof call;i++) CHECK(READ((uint16_t)(0x8021u+i),&v) && v==call[i]);
+    for (unsigned i=0;i<sizeof body;i++) CHECK(READ((uint16_t)(0x82f6u+i),&v) && v==body[i]);
+    TheronV1ColdCpu c=*cpu;
+    bool sub=c.pc==0xe05a || c.pc==0xf02d || c.pc==0xf030 || c.pc==0xf033 ||
+        c.pc==0xe0de || (c.pc>=0xfe92 && c.pc<=0xfec1);
+    if (sub) {
+        uint16_t ret=(c.pc==0xe05a || c.pc==0xf02d || c.pc==0xf030 ||
+            c.pc==0xf033) ? 0x82f8 : 0x82ff;
+        CHECK(dir_frame(b,c.sp,0,ret) && dir_frame(b,c.sp,2,0x8023) &&
+            dir_frame(b,c.sp,4,0x4013));
+    } else if (c.pc==0x8021) CHECK(dir_frame(b,c.sp,0,0x4013));
+    else CHECK(dir_frame(b,c.sp,0,0x8023) && dir_frame(b,c.sp,2,0x4013));
+    unsigned n;
+    switch (c.pc) {
+    case 0x8021: CHECK(push(b,&c,0x80) && push(b,&c,0x23)); c.pc=0x82f6; n=7; break;
+    case 0x82f6: CHECK(push(b,&c,0x82) && push(b,&c,0xf8)); c.pc=0xe05a; n=7; break;
+    case 0xe05a: c.pc=0xf02d; n=4; break;
+    /* System Card source constants at $FEC2/$FEC3, as in the cold video owner. */
+    case 0xf02d: c.x=3; nz(&c,c.x); c.pc=0xf030; n=5; break;
+    case 0xf030: c.y=0; nz(&c,c.y); c.pc=0xf033; n=5; break;
+    case 0xf033: c.sp=(uint8_t)(c.sp+2u); c.pc=0x82f9; n=7; break;
+    case 0x82f9:
+        c.p=(uint8_t)((c.p&~1u)|(c.x>=3 ? 1u : 0u));
+        nz(&c,(uint8_t)(c.x-3u)); c.pc=0x82fb; n=2; break;
+    case 0x82fb: c.pc=(c.p&1u) ? 0x82fd : 0x8302; n=(c.p&1u) ? 2 : 4; break;
+    case 0x82fd: CHECK(push(b,&c,0x82) && push(b,&c,0xff)); c.pc=0xe0de; n=7; break;
+    case 0xe0de: c.pc=0xfe92; n=4; break;
+    case 0xfe92: case 0xfea5:
+        CHECK(READ(c.pc==0xfe92 ? 0x18c5 : 0x18c1,&c.a));
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfe95: case 0xfea8: compare(&c,0xaa); c.pc+=2; n=2; break;
+    case 0xfe97: case 0xfeaa:
+        c.pc=(c.p&2u) ? (c.pc==0xfe97 ? 0xfe99 : 0xfeac) :
+            (c.pc==0xfe97 ? 0xfea5 : 0xfebf);
+        n=(c.p&2u) ? 2 : 4; break;
+    case 0xfebf: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags */
+    case 0xfec0: c.p|=1u; ++c.pc; n=2; break;
+    case 0xfec1: c.sp=(uint8_t)(c.sp+2u); c.pc=0x8300; n=7; break;
+    case 0x8300: c.pc=(c.p&1u) ? 0x8302 : 0x8329; n=(c.p&1u) ? 2 : 4; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef READ
+#undef CHECK
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x8021u || (cpu->pc>=0x82f6u && cpu->pc<=0x8300u) ||
+        cpu->pc==0xe05au || cpu->pc==0xf02du || cpu->pc==0xf030u ||
+        cpu->pc==0xf033u || cpu->pc==0xe0deu ||
+        (cpu->pc>=0xfe92u && cpu->pc<=0xfec1u))
+        return loaded_expansion_probe(b,cpu,cycles);
     if (cpu->pc==0x801bu || cpu->pc==0x810bu || cpu->pc==0x810du ||
         cpu->pc==0x8110u || cpu->pc==0xe069u ||
         (cpu->pc>=0xe267u && cpu->pc<=0xe291u &&

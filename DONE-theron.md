@@ -14152,3 +14152,7 @@ The loaded startup now executes geometry mode 1 and the VBlank wait through
 $8021. The timed scene wrapper can execute its camera call and the tile
 helper's live trampoline and transfer through the next JSR frame.
 JP/US timed tests cover both the zero-return and camera/tile paths.
+
+The loaded startup executes the absent-Arcade-Card probe through $8302.
+The probe reads the live expansion ports and leaves an unsupported
+signature as an explicit boundary.
