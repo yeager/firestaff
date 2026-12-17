@@ -115,3 +115,23 @@ Banks $72–$73 overlap the existing JP bitmap initial-bank receipt.
 The regression compares those banks with that receipt. The cold projection
 and bitmap receipt describe the same bytes. Live storage should retain
 one mutable owner per bank.
+
+Banks $6C–$6F were populated by one 16-sector transfer. The
+32768 $EA9C writes per region matched the immediately preceding
+CD-port bytes. JP LBAs were 3789–3804 and US LBAs 3285–3300. The observed MPRs were
+`FF F8 6C 6D 6E 6F 6B 00`. The complete ISO slice begins at $19800.
+Its JP SHA-256 is
+`3ce7f1a06dada93a3741d632deae0eac79588bf2c986a4e8550d8b1f4853ddbc`.
+Its US SHA-256 is `0caeec4db61298f4cc3870f1f8fcf503f55ba60f57a52d5b17ccf9c3435e6145`.
+
+Banks $68–$6B were populated by a 16-sector transfer. The 32768
+$EA9C writes per region matched the immediately preceding CD-port bytes.
+JP LBAs were 3773–3788 and US LBAs 3269–3284. The observed MPRs were
+`FF F8 68 69 6A 6B 6B 00`. The ISO slice begins at $11800.
+Its SHA-256 is `21447ddadaaa99d018bffe773c8ddb813306ccfc5b139859bdfeb220d15f34be`
+for JP and `03c7eca580332755324d6604eb4c0e4eac7176f0075b35eec92e5145eadc493c`
+for US.
+
+Earlier writes to some of these banks used a different MPR mapping
+and CD source. The projection represents the observed subsequent
+16-sector transfer, and does not model the earlier writes or their timing.

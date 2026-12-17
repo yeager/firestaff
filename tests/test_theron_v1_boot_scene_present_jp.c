@@ -108,6 +108,14 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_banks70_73_read(raw,(size_t)length,md5,&earliest_banks));
     assert(launch.profile->scene_cold_banks70_73.ready);
     assert(!memcmp(launch.profile->scene_cold_banks70_73.bytes,earliest_banks.bytes,sizeof earliest_banks.bytes));
+    TheronV1SceneColdBanks6CTo6F group_6c;
+    assert(theron_v1_scene_cold_banks6c_6f_read(raw,(size_t)length,md5,&group_6c));
+    assert(launch.profile->scene_cold_banks6c_6f.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks6c_6f.bytes,group_6c.bytes,sizeof group_6c.bytes));
+    TheronV1SceneColdBanks68To6B group_68;
+    assert(theron_v1_scene_cold_banks68_6b_read(raw,(size_t)length,md5,&group_68));
+    assert(launch.profile->scene_cold_banks68_6b.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks68_6b.bytes,group_68.bytes,sizeof group_68.bytes));
     free(raw);
     Theron_V1_BootStartupRuntimeReceipt receipt;
     assert(theron_v1_boot_startup_launch_detach_runtime(&launch,&receipt));

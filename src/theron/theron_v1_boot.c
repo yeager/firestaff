@@ -250,6 +250,8 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_cold_banks78_7b, 0, sizeof profile->scene_cold_banks78_7b);
     memset(&profile->scene_cold_banks74_77, 0, sizeof profile->scene_cold_banks74_77);
     memset(&profile->scene_cold_banks70_73, 0, sizeof profile->scene_cold_banks70_73);
+    memset(&profile->scene_cold_banks6c_6f, 0, sizeof profile->scene_cold_banks6c_6f);
+    memset(&profile->scene_cold_banks68_6b, 0, sizeof profile->scene_cold_banks68_6b);
     memset(&profile->scene_cold_shadows_source_jp, 0,
            sizeof profile->scene_cold_shadows_source_jp);
     memset(&profile->scene_vblank_wait_source, 0, sizeof profile->scene_vblank_wait_source);
@@ -294,6 +296,10 @@ static int boot_init_source_theron_party(
                                                   &profile->scene_cold_banks74_77);
         (void)theron_v1_scene_cold_banks70_73_read(bytes, length, profile->graphics_md5,
                                                   &profile->scene_cold_banks70_73);
+        (void)theron_v1_scene_cold_banks6c_6f_read(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_cold_banks6c_6f);
+        (void)theron_v1_scene_cold_banks68_6b_read(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_cold_banks68_6b);
         (void)theron_v1_scene_cold_pose_source_read(bytes, length, profile->graphics_md5,
                                                    &profile->scene_cold_pose_source);
         (void)theron_v1_scene_vblank_wait_source_read(bytes, length, profile->graphics_md5,

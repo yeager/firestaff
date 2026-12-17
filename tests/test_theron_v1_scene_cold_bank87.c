@@ -192,8 +192,56 @@ static int check(const char *path, const char *md5, bool iso, bool jp)
         if (!equal) { free(track); return 1; }
     }
     first_saved=overlap_first;
+    TheronV1SceneColdBanks6CTo6F overlap_prev={0}, prev_saved;
+    if (!theron_v1_scene_cold_banks6c_6f_read(track,(size_t)n,md5,&overlap_prev) ||
+        !overlap_prev.ready || strcmp(overlap_prev.track02_md5,md5)) { free(track); return 1; }
+    for (unsigned b=0;b<4u;++b) {
+        uint64_t fingerprint=UINT64_C(14695981039346656037);
+        for (size_t i=0;i<8192u;++i) {
+            size_t sector=0x33u+4u*b+i/2048u, offset=i%2048u;
+            size_t raw=iso ? sector*2048u+offset :
+                ((jp ? 224u : 225u)+sector)*2352u+16u+offset;
+            if (raw>=(size_t)n || overlap_prev.bytes[b][i]!=track[raw]) { free(track); return 1; }
+            fingerprint=(fingerprint^overlap_prev.bytes[b][i])*UINT64_C(1099511628211);
+        }
+        static const uint64_t expected[2][4]={
+            {UINT64_C(0x3819d31758c360de),UINT64_C(0x56d10346f9e79c21),
+             UINT64_C(0xbe54e38be68113a6),UINT64_C(0x24a306b36878294c)}, /* JP */
+            {UINT64_C(0x1b49724610e6e522),UINT64_C(0xe19c99d04a2e6319),
+             UINT64_C(0x2485b76d1834f6e7),UINT64_C(0x4f337571d29fdff2)} /* US */
+        };
+        if (fingerprint!=expected[jp ? 0 : 1][b]) { free(track); return 1; }
+    }
+    prev_saved=overlap_prev;
+    TheronV1SceneColdBanks68To6B overlap_older={0}, older_saved;
+    if (!theron_v1_scene_cold_banks68_6b_read(track,(size_t)n,md5,&overlap_older) ||
+        !overlap_older.ready || strcmp(overlap_older.track02_md5,md5)) { free(track); return 1; }
+    for (unsigned b=0;b<4u;++b) {
+        uint64_t fingerprint=UINT64_C(14695981039346656037);
+        for (size_t i=0;i<8192u;++i) {
+            size_t sector=0x23u+4u*b+i/2048u, offset=i%2048u;
+            size_t raw=iso ? sector*2048u+offset :
+                ((jp ? 224u : 225u)+sector)*2352u+16u+offset;
+            if (raw>=(size_t)n || overlap_older.bytes[b][i]!=track[raw]) { free(track); return 1; }
+            fingerprint=(fingerprint^overlap_older.bytes[b][i])*UINT64_C(1099511628211);
+        }
+        static const uint64_t expected[2][4]={
+            {UINT64_C(0xe819d707c6fce554),UINT64_C(0x6f2ce47e29cc5e98),
+             UINT64_C(0x2c9bd1401dbd2826),UINT64_C(0x745af35da345d361)}, /* JP */
+            {UINT64_C(0x032f2016b0665261),UINT64_C(0x64c7055a6dae2b2e),
+             UINT64_C(0x56885d8954609f1e),UINT64_C(0x7e1da227e6d9e004)} /* US */
+        };
+        if (fingerprint!=expected[jp ? 0 : 1][b]) { free(track); return 1; }
+    }
+    older_saved=overlap_older;
     before=bank;
     track[0]^=1;
+    if (theron_v1_scene_cold_banks68_6b_read(track,(size_t)n,md5,&overlap_older) ||
+        memcmp(&overlap_older,&older_saved,sizeof overlap_older)) { free(track); return 1; }
+
+    if (theron_v1_scene_cold_banks6c_6f_read(track,(size_t)n,md5,&overlap_prev) ||
+        memcmp(&overlap_prev,&prev_saved,sizeof overlap_prev)) { free(track); return 1; }
+
     if (theron_v1_scene_cold_banks70_73_read(track,(size_t)n,md5,&overlap_first) ||
         memcmp(&overlap_first,&first_saved,sizeof overlap_first)) { free(track); return 1; }
 
