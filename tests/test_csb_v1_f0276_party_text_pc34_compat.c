@@ -172,6 +172,23 @@ static void check_f31j_row_expiry(void)
               (unsigned char)profile.csbwin_text_message_receipt.text[1] == 0xa0u &&
               profile.csbwin_text_message_receipt.text[2] == 0,
               "F31J F0168 preserves native Shift-JIS bytes in the message receipt");
+        CHECK(profile.csb_party_text_rows_receipt.valid &&
+              (unsigned char)profile.csb_party_text_rows_receipt.rows[3][0] == 0x82u &&
+              (unsigned char)profile.csb_party_text_rows_receipt.rows[3][1] == 0xa0u,
+              "F31J F0646 retains native JIS for the ROM renderer");
+        {
+            char rows[4][128];
+            CHECK(csb_v1_runtime_format_f31j_message_rows_pc34(
+                      "\x82\xa0|\x82\xa2", rows) == 1 &&
+                  (unsigned char)rows[0][0] == 0x82u &&
+                  (unsigned char)rows[0][1] == 0xa0u &&
+                  (unsigned char)rows[0][2] == 0x82u &&
+                  (unsigned char)rows[0][3] == 0xa2u && rows[0][4] == 0,
+                  "F31J F0646 consumes the source break marker");
+            CHECK(csb_v1_runtime_format_f31j_message_rows_pc34(
+                      "\x82", rows) == 0,
+                  "F31J rejects a truncated Shift-JIS glyph");
+        }
         /* Recreate the two-row receipt for the expiry checks below. */
         put_f31j_text(raw, 160, (const unsigned char *)"HEL", 3);
         put_le16(raw, 70, (4u << 3) | 1u);

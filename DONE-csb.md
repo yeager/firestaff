@@ -2575,3 +2575,7 @@ the original-media final-pixel test is updated but still requires F31 media.
 ## CSB corridor composition, text and stamina (2026-12-17)
 
 D1 and D2 side and center ceiling composition now follows native corridor classification for eligible squares. F31J creature scrolls handle map boundaries and use the native ANK baseline and background; MESSAGE performs the second source decoding pass. Movement stamina and poison follow the native damage gate after victory. Projectile damage wakes the sleeping party through the native champion damage path. Focused viewport and movement checks passed on trv2; the original-media handoff check was skipped there.
+
+## CSB Amiga backgrounds and Japanese messages (2026-12-17)
+
+Amiga floor and ceiling backgrounds use native parity. D0C ceiling composition now also admits open and closed fake walls as in F0127; side stairs retain the native early return. F31J messages preserve Shift-JIS rows and render through the source glyph provider; missing ROM glyphs remain unavailable. Unbroken Japanese text follows F0646 wrapping, and inscriptions draw white ink over a transparent background. The collision fixture now crosses the source shield rounding boundary.

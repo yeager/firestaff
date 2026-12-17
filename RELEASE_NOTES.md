@@ -9048,3 +9048,5 @@ does not switch to a neighboring copy.
 - Restore CSB side fluxcage ordering in supported D0 scenes and render mixed F31J labels.
 - Correct CSB D1/D2 corridor ceilings, F31J creature text, MESSAGE decoding and native ANK placement.
 - Match CSB movement stamina and poison damage handling after victory, and wake sleeping parties on projectile damage.
+- Restore native CSB Amiga background parity and D0C fake wall and side stair ceiling composition.
+- Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.

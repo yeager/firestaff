@@ -1057,7 +1057,9 @@ static void test_wall_collision_hand_shield(void)
         party.Champions[i].MaximumHealth = 100;
         party.Champions[i].CurrentStamina = 100;
         party.Champions[i].MaximumStamina = 100;
-        party.Champions[i].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 50;
+        /* A buckler at strength 100 crosses the F0321 damage rounding
+         * boundary; strength 50 leaves both targets at two damage. */
+        party.Champions[i].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 100;
         party.Champions[i].Cell = (uint8_t)i;
     }
     party.Champions[0].Slots[0] = shield;

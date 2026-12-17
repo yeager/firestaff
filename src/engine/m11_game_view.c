@@ -309,6 +309,7 @@ enum {
 #include "dm1_v1_location_after_level_change_f0154_pc34_compat.h"
 #include "dm1_v1_inscription_font_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 #include "dm1_v1_wall_inscription_presentation_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_stairs_render_pc34_compat.h"
@@ -1745,6 +1746,12 @@ static int m11_csb_f31j_inscription_glyph(
     size_t bytes = 0u;
     uint8_t width = 0u, height = 0u;
     (void)context;
+    /* JAPANESE.C F0952, C03_GAME: JIS 7423 is embedded in G2216.
+     * Shift-JIS EA A1 maps to 7423 and does not require the font ROM. */
+    if (lead == 0xeau && trail == 0xa1u) {
+        memcpy(glyph, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(), 32u);
+        return 1;
+    }
     if (!m11_csb_bind_fmtowns_font_rom()) return 0;
     if (!trail) {
         /* The native ANK table is available only through the ROM shim. */
@@ -92520,34 +92527,44 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     }
 }
 
-/* F31J C014/C015 and TEXT.C F0047/F0046/F0646. Only the
- * source's single-byte ANK subset is rendered here. JIS requires the Towns
- * ROM font and must never be substituted with host glyphs. */
+/* F31J C014/C015 and TEXT.C F0047/F0046/F0646. JIS requires
+ * the Towns ROM or an explicitly embedded F0952 glyph. */
 /* TEXT.C F0046:1640 -> F0053 -> TEXT2.C F0644. C015 starts
  * at y=167, with 17px rows. F0644's M653 baseline is top+15;
  * its six-pixel cell begins four pixels above that baseline.
  * F0132 copies the background as well as the foreground. */
-static void m11_csb_f31j_draw_ank_row(
+static void m11_csb_f31j_draw_text_row(
     unsigned char *fb, int width, int height, const char *text, int row, int color)
 {
-    if (!fb || !text || !g_activeOriginalFont || row < 0 || row >= 2) return;
+    size_t length;
+    if (!fb || !text || row < 0 || row >= 2) return;
+    length = strlen(text);
+    if (csb_v1_f31j_f0818_is_japanese((const uint8_t *)text, length + 1u)) {
+        /* F0046 -> F0053/F0644: F0952 uses the 16px system font,
+         * aligned to the same baseline as the M653 path. */
+        (void)csb_v1_f31j_japanese_label_raster(
+            (const uint8_t *)text, length + 1u, m11_csb_f31j_inscription_glyph,
+            NULL, fb, (size_t)width, width, height, 0, 167 + row * 17,
+            0, (uint8_t)color, 0u);
+        return;
+    }
+    if (!g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) return;
     for (int col = 0; col < 37 && text[col]; ++col)
         (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
             g_activeOriginalFont, fb, width, height, col * 6, 182 + row * 17,
             (unsigned char)text[col], (unsigned char)color, 0, 0, 167, 224, 33);
 }
 
-static void m11_csb_f31j_draw_ascii_message(
+static void m11_csb_f31j_draw_message(
     unsigned char *fb, int width, int height,
     const char *text, int color)
 {
     char rows[4][128];
     int count;
-    if (!fb || !text || !g_activeOriginalFont ||
-        !M11_Font_IsLoaded(g_activeOriginalFont)) return;
-    count = csb_v1_runtime_format_f31j_ank_rows_pc34(text, rows);
+    if (!fb || !text) return;
+    count = csb_v1_runtime_format_f31j_message_rows_pc34(text, rows);
     for (int row = 0; row < count; ++row)
-        m11_csb_f31j_draw_ank_row(fb, width, height, rows[row], 2 - count + row, color);
+        m11_csb_f31j_draw_text_row(fb, width, height, rows[row], 2 - count + row, color);
 }
 
 static void m11_clear_csb_v1_message_area_source_owned(
@@ -92594,10 +92611,9 @@ static void m11_clear_csb_v1_message_area_source_owned(
                            : NULL;
     party_rows = boot_profile
         ? &boot_profile->runtime.csb_party_text_rows_receipt : NULL;
-    if (!receipt ||
-        !g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) {
-        return;
-    }
+    if (!receipt) return;
+    /* F31J F0644 chooses the system font per row. A missing M653
+     * interface font must not suppress a valid F0952 ROM glyph. */
     if (boot_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         if (party_rows && party_rows->valid &&
             (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) < 70u &&
@@ -92608,17 +92624,18 @@ static void m11_clear_csb_v1_message_area_source_owned(
                 const char *line = party_rows->rows[row + 2];
                 if (!csb_v1_runtime_f31j_text_row_active_pc34(
                         &boot_profile->runtime, row + 2)) continue;
-                m11_csb_f31j_draw_ank_row(framebuffer, framebufferWidth,
+                m11_csb_f31j_draw_text_row(framebuffer, framebufferWidth,
                     framebufferHeight, line, row,
                     boot_profile->runtime.csb_party_text_row_colors[row + 2] & 15u);
             }
         } else if (csb_v1_runtime_text_message_active_pc34(&boot_profile->runtime)) {
-            m11_csb_f31j_draw_ascii_message(
+            m11_csb_f31j_draw_message(
                 framebuffer, framebufferWidth, framebufferHeight,
                 receipt->text, receipt->source_color & 15u);
         }
         return;
     }
+    if (!g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) return;
     if (party_rows && party_rows->valid &&
         (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) < 70u &&
         (!receipt->valid ||

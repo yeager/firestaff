@@ -1233,6 +1233,53 @@ static int test_d1_side_ceiling_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+static int test_amiga_background_graphic(void *user, int graphic,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t floor[224 * 70], ceiling[224 * 29];
+    uint8_t *bitmap;
+    (void)user;
+    if (graphic != -1 && graphic != -2) return 0;
+    *width = 224;
+    *height = graphic == -1 ? 70 : 29;
+    bitmap = graphic == -1 ? floor : ceiling;
+    *pixels = bitmap;
+    memset(bitmap, 3, (size_t)*width * (size_t)*height);
+    for (int y = 0; y < *height; ++y) {
+        bitmap[y * 224] = 5;
+        bitmap[y * 224 + 223] = 6;
+    }
+    return 1;
+}
+
+static void test_native_amiga_background_parity(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[64], screen[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_amiga_background_graphic;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 8, 8);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("background.amiga.even_ceiling_left", screen[0], 6);
+    check_int("background.amiga.even_floor_left", screen[135 * 320], 5);
+    csb_v1_viewport_render_frame(&cfg, 0, 4, 3);
+    check_int("background.amiga.odd_ceiling_left", screen[0], 5);
+    check_int("background.amiga.odd_floor_left", screen[135 * 320], 6);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("background.f31.even_ceiling", screen[0], 5);
+    csb_v1_viewport_render_frame(&cfg, 0, 4, 3);
+    check_int("background.f31.odd_floor", screen[135 * 320], 5);
+}
+
 static void test_native_d1_side_ceiling_pits(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -1499,6 +1546,14 @@ static void test_native_d0_side_ceiling_pits(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.wall_skips_left", calls, 2);
+    raw[2 * 7 + 3] = 0x60;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.side_stairs_returns_before_ceiling", calls, 2);
+    raw[2 * 7 + 3] = 0x68;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.front_stairs_reaches_ceiling", calls, 3);
     raw[2 * 7 + 3] = 0xc0;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -1739,6 +1794,18 @@ static void test_native_d0c_ceiling_pit(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d0c.stairs_with_things_excluded", calls, 0);
+    /* F0127 reaches F0112 for both fakewall states. A fakewall can
+     * close while the party occupies this square. */
+    raw[3 * 7 + 3] = 0xc4;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.open_fakewall.geometry", calls, 1);
+    check_int("ceiling.d0c.open_fakewall.pixel", screen[27], 7);
+    raw[3 * 7 + 3] = 0xc0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.closed_fakewall.geometry", calls, 1);
+    check_int("ceiling.d0c.closed_fakewall.pixel", screen[27], 7);
     /* F0127 draws F0112 before F0115 and the teleporter's F0113 field.
      * Closed/invisible teleporters become corridors in F0172. */
     raw[3 * 7 + 3] = 0xac;
@@ -5996,6 +6063,7 @@ int main(void)
     test_native_party_fluxcage_field();
     test_native_d0_side_fluxcage_fields();
     test_native_d2_side_ceiling_pits();
+    test_native_amiga_background_parity();
     test_native_d1_side_ceiling_pits();
     test_native_d2c_ceiling_pit();
     test_native_d1c_ceiling_pit();

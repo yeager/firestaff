@@ -1661,6 +1661,17 @@ void dm1_viewport_3d_load_wall_set(DM1_Viewport3DState *state,
  * pixels when a GRAPHICS.DAT provider cannot supply the selected source
  * graphics.
  * ──────────────────────────────────────────────────────────────────────── */
+static void dm1_viewport_3d_copy_background_row(
+    uint8_t *dst, const uint8_t *src, bool flip)
+{
+    if (!flip) {
+        memcpy(dst, src, DM1_VIEWPORT_WIDTH);
+        return;
+    }
+    for (int x = 0; x < DM1_VIEWPORT_WIDTH; ++x)
+        dst[x] = src[DM1_VIEWPORT_WIDTH - 1 - x];
+}
+
 void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
 {
     uint8_t *vp = state->viewport_pixels;
@@ -1688,14 +1699,14 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
          * actual byte counts. F0674 therefore copies the complete 39-row
          * ceiling and 97-row floor pair with no Amiga black inter-band. */
         for (int y = 0; y < DM1_PC34_VIEWPORT_CEILING_H; y++) {
-            memcpy(vp + y * stride,
-                   ceiling_pixels + y * ceiling_width,
-                   DM1_VIEWPORT_WIDTH);
+            dm1_viewport_3d_copy_background_row(
+                vp + y * stride, ceiling_pixels + y * ceiling_width,
+                state->native_floor_ceiling_parity && !state->parity_flip);
         }
         for (int y = 0; y < DM1_PC34_VIEWPORT_FLOOR_H; y++) {
-            memcpy(vp + (DM1_PC34_VIEWPORT_FLOOR_Y + y) * stride,
-                   floor_pixels + y * floor_width,
-                   DM1_VIEWPORT_WIDTH);
+            dm1_viewport_3d_copy_background_row(
+                vp + (DM1_PC34_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
+                state->native_floor_ceiling_parity && state->parity_flip);
         }
         state->floor_ceiling_dirty = false;
         return;
@@ -1720,9 +1731,9 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         ceiling_pixels && ceiling_width >= DM1_VIEWPORT_WIDTH &&
         ceiling_height >= DM1_VIEWPORT_CEILING_H) {
         for (int y = 0; y < DM1_VIEWPORT_CEILING_H; y++) {
-            memcpy(vp + y * stride,
-                   ceiling_pixels + y * ceiling_width,
-                   DM1_VIEWPORT_WIDTH);
+            dm1_viewport_3d_copy_background_row(
+                vp + y * stride, ceiling_pixels + y * ceiling_width,
+                state->native_floor_ceiling_parity && !state->parity_flip);
         }
     }
 
@@ -1733,9 +1744,9 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         floor_pixels && floor_width >= DM1_VIEWPORT_WIDTH &&
         floor_height >= DM1_VIEWPORT_FLOOR_H) {
         for (int y = 0; y < DM1_VIEWPORT_FLOOR_H; y++) {
-            memcpy(vp + (DM1_VIEWPORT_FLOOR_Y + y) * stride,
-                   floor_pixels + y * floor_width,
-                   DM1_VIEWPORT_WIDTH);
+            dm1_viewport_3d_copy_background_row(
+                vp + (DM1_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
+                state->native_floor_ceiling_parity && state->parity_flip);
         }
     }
 
@@ -2165,14 +2176,13 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
      * ReDMCSB F0128 line 8340:
      *   if (G0297_B_DrawFloorAndCeilingRequested)
      *     F0098_DUNGEONVIEW_DrawFloorAndCeiling(); */
+    state->parity_flip = ((map_x + map_y + direction) & 1) != 0;
     if (state->floor_ceiling_dirty) {
         dm1_viewport_3d_draw_floor_ceiling(state);
     }
 
-    /* Step 2: Compute parity flip.
-     * ReDMCSB F0128 line 8357:
-     *   G0076 = (P0184_i_MapX + P0185_i_MapY + P0183_i_Direction) & 0x0001 */
-    state->parity_flip = ((map_x + map_y + direction) & 1) != 0;
+    /* Step 2: The F0128 parity was computed before the background
+     * so the native Amiga floor and ceiling could use it as well. */
 
     /* Step 3: PC34/I34E parity is applied per draw call.
      * ReDMCSB DUNVIEW.C lines 6254-6260, 6321-6327, 6421-6427, etc.:

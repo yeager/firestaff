@@ -4267,9 +4267,11 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
             return;
     } else {
         int type = (raw >> 5) & 7;
-        /* F0172 DUNGEON.C:2628-2650 converts a closed pit to
-         * corridor. Both open and closed pits reach F0112 in F0127. */
-        if (type != 1 && type != 2 && type != 3 && type != 5) return;
+        /* F0127 DUNVIEW.C:8170-8294 calls F0112 after its switch,
+         * including when F0172 normalizes a fakewall to corridor or wall.
+         * A fakewall can close on the party while it occupies this square. */
+        if (type != 1 && type != 2 && type != 3 && type != 5 && type != 6)
+            return;
         if (raw & 0x10) {
             /* F0112 precedes F0115 for D0C. The overlay pass follows
              * this ceiling pass. Admit only a completely bounded D0C
@@ -4309,10 +4311,13 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         if (side) {
             csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &ax, &ay);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, ax, ay);
-            /* F0172 maps closed fakewalls to walls, whose F0125/26
-             * branch returns before F0112. Open fakewalls are corridors. */
+            /* F0125/F0126 return from the wall and side-stair cases
+             * before F0112. F0172:2690 maps stairs to SIDE when the
+             * orientation bit equals the facing parity. */
             if (raw < 0 || ((raw >> 5) & 7) == 0 ||
-                (((raw >> 5) & 7) == 6 && !(raw & 0x04))) continue;
+                (((raw >> 5) & 7) == 6 && !(raw & 0x04)) ||
+                (((raw >> 5) & 7) == 3 && ((raw >> 3) & 1) == (dir & 1)))
+                continue;
         } else {
             ax = x;
             ay = y;
@@ -6379,6 +6384,15 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * on absent host state instead of the source-defined renderer baseline. */
     dm1_viewport_3d_init(&vp, cfg->viewport_pixels,
                          cfg->viewport_stride > 0 ? cfg->viewport_stride : 320);
+    /* ReDMCSB DUNVIEW.C F0128:8357-8370, 8560-8572.
+     * MEDIA746 Amiga flips the floor on odd parity and the ceiling on
+     * even parity. F31 uses different cached bitmap handling. */
+    if (cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI))
+        vp.native_floor_ceiling_parity = true;
     vp.graphic_provider_callback = cfg->graphic_provider_callback;
     vp.graphic_provider_user_data = cfg->graphic_provider_user_data;
     vp.floor_pit_geometry_callback = cfg->floor_pit_geometry_callback;

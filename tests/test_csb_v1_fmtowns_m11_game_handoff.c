@@ -38,6 +38,7 @@
 #include "fs_portable_compat.h"
 #include "fmtowns_bios_host.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
+#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include "vga_palette_pc34_compat.h"
 
@@ -6694,6 +6695,25 @@ int main(void)
                                       framebuffer[(sy - 11) * 320 + sx + 9] != 1,
                                       "F31J F0292 reads native high-byte and ASCII ANK name");
                             }
+                        }
+                        /* F0952 GAME embeds JIS 7423 even if the ROM's
+                         * corresponding glyph is empty. */
+                        memset(native->Name, 0, sizeof(native->Name));
+                        native->Name[0] = (char)0xea;
+                        native->Name[1] = (char)0xa1;
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
+                        {
+                            const uint8_t *pattern =
+                                redmcsb_f0952_p31j_game_7423_pattern_pc34_compat();
+                            int bad = 0, x = 235 + 14 * caster;
+                            for (int gy = 0; gy < 16; ++gy)
+                                for (int gx = 0; gx < 16; ++gx) {
+                                    int expected = (pattern[gy * 2 + gx / 8] &
+                                                    (0x80u >> (gx & 7))) ? 0 : 4;
+                                    if (framebuffer[(48 + gy) * 320 + x + gx] != expected)
+                                        ++bad;
+                                }
+                            CHECK(bad == 0, "F31J F0393 uses embedded GAME JIS 7423");
                         }
                         memcpy(native->Name, saved_name, sizeof(saved_name));
                         fmtowns_bios_host_unbind_pc34();

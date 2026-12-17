@@ -1069,6 +1069,7 @@ typedef struct {
      * ReDMCSB F0113 obtains a native field bitmap; a live CSB session without
      * that span must leave the source page untouched. */
     bool source_graphics_required;
+    bool native_floor_ceiling_parity;
 
     /* ReDMCSB G0407_s_Party.Event73Count_ThievesEye.  The owning game
      * supplies the persisted source counter; the viewport never infers it

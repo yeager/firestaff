@@ -216,12 +216,13 @@ int csb_v1_f31j_f0646_printable_substring(
         width += glyph_width;
     }
     if (overflow) {
-        /* MEDIA686 F31J has no X31J's no-break fallback after the source
-         * loop. Authentic strings provide '|'; without one the source's
-         * result is undefined, so the native host must reject the row. */
-        if (break_source == (size_t)-1) return 0;
-        at = break_source; used = break_used; width = break_width;
-        ja = break_ja; ank = break_ank;
+        /* TEXT.C F0646, MEDIA593: when no '|' was encountered, the
+         * common tail returns the current index and width. Otherwise
+         * resume after the last explicit break. */
+        if (break_source != (size_t)-1) {
+            at = break_source; used = break_used; width = break_width;
+            ja = break_ja; ank = break_ank;
+        }
     }
     output[used] = 0u;
     if (used == 0u && width == 0 && at == *in_out_index) return 0;
@@ -331,7 +332,7 @@ int csb_v1_f31j_inscription_raster(
     const uint8_t *interface_font, size_t interface_font_size,
     uint8_t *viewport, size_t stride, int width, int height)
 {
-    struct Glyph { int x, y, line, w, h, opaque; uint8_t bits[32]; } glyphs[256];
+    struct Glyph { int x, y, line, w, h; uint8_t bits[32]; } glyphs[256];
     size_t index = 0u, count = 0u;
     int line, japanese;
     if (!text || !text_size || text_size > 256u || !anchor_x || !anchor_y ||
@@ -379,7 +380,7 @@ int csb_v1_f31j_inscription_raster(
                 int y, col;
                 if (!interface_font || interface_font_size != 768u || lead >= 128u)
                     return 0;
-                g->w = 6; g->h = 6; g->y = anchor_y[line] - 4; g->opaque = 1;
+                g->w = 6; g->h = 6; g->y = anchor_y[line] - 4;
                 /* F0644 reads at character*8 + (8-G2082), width 6. */
                 for (y = 0; y < 6; ++y) for (col = 0; col < 6; ++col) {
                     unsigned int bit = (unsigned int)lead * 8u + 3u + (unsigned int)col;
@@ -393,24 +394,16 @@ int csb_v1_f31j_inscription_raster(
         if (index < text_size && text[index] == '\n') ++index;
     }
     if (!count || index >= text_size || text[index] != 0u) return 0;
-    for (line = 0; line < 3; ++line) {
-        int pass;
-        for (pass = 0; pass < 2; ++pass) {
-            size_t n;
-            int shift = pass == 0 ? 1 : 0;
-            for (n = 0u; n < count; ++n) {
-                int row, col;
-                struct Glyph *g = &glyphs[n];
-                if (g->line != line) continue;
-                for (row = 0; row < g->h; ++row) for (col = 0; col < g->w; ++col) {
-                    int x = g->x + col + shift, y = g->y + row + shift;
-                    int ink = (g->bits[row * 2 + col / 8] & (0x80u >> (col & 7))) != 0;
-                    if (x >= 0 && x < width && y >= 0 && y < height &&
-                        (ink || g->opaque))
-                        viewport[(size_t)y * stride + (size_t)x] =
-                            (uint8_t)(ink ? (pass == 0 ? 15 : 2) : 13);
-                }
-            }
+    /* DUNVIEW.C F0107, MEDIA689 calls F0644 once with white
+     * foreground and transparent color 13. Only ink reaches the viewport. */
+    for (size_t n = 0u; n < count; ++n) {
+        int row, col;
+        struct Glyph *g = &glyphs[n];
+        for (row = 0; row < g->h; ++row) for (col = 0; col < g->w; ++col) {
+            int x = g->x + col, y = g->y + row;
+            int ink = (g->bits[row * 2 + col / 8] & (0x80u >> (col & 7))) != 0;
+            if (ink && x >= 0 && x < width && y >= 0 && y < height)
+                viewport[(size_t)y * stride + (size_t)x] = 15u;
         }
     }
     return 1;

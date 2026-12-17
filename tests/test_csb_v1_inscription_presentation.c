@@ -154,17 +154,17 @@ static void test_f31j_egb_inscription(void)
     check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64),
         "F31J EGB raster accepts complete Japanese lines");
-    check(pixels[5 * 64 + 16] == 2 && pixels[5 * 64 + 32] == 2 &&
-          pixels[6 * 64 + 17] == 15 && pixels[6 * 64 + 18] == 7 &&
-          pixels[20 * 64 + 31] == 2 && pixels[25 * 64 + 24] == 2,
-          "F31J EGB shadow, foreground, centering and transparency");
+    check(pixels[5 * 64 + 16] == 15 && pixels[5 * 64 + 32] == 15 &&
+          pixels[6 * 64 + 17] == 7 && pixels[6 * 64 + 18] == 7 &&
+          pixels[20 * 64 + 31] == 15 && pixels[25 * 64 + 24] == 15,
+          "F31J F0107 white foreground and transparent background");
     memset(pixels, 7, sizeof(pixels));
     check(!csb_v1_f31j_inscription_raster(invalid, sizeof(invalid), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
         "F31J truncated glyph leaves viewport unchanged");
     check(csb_v1_f31j_inscription_raster(mixed, sizeof(mixed), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
-          pixels[5 * 64 + 20] == 2 && pixels[5 * 64 + 36] == 2,
+          pixels[5 * 64 + 20] == 15 && pixels[5 * 64 + 36] == 15,
         "F31J mixed Japanese and ANK use 16- and 8-pixel glyphs");
     {
         uint8_t font[768] = {0};
@@ -173,7 +173,7 @@ static void test_f31j_egb_inscription(void)
         memset(pixels, 7, sizeof(pixels));
         check(csb_v1_f31j_inscription_raster(ascii, sizeof(ascii), 94, x, y,
             NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
-              pixels[16 * 64 + 26] == 2 && pixels[16 * 64 + 27] == 13,
+              pixels[16 * 64 + 26] == 15 && pixels[16 * 64 + 27] == 7,
             "F31J ASCII rows use native M653 six-pixel cells");
     }
     {
@@ -183,9 +183,9 @@ static void test_f31j_egb_inscription(void)
         memset(pixels, 7, sizeof(pixels));
         check(csb_v1_f31j_inscription_raster(unbroken, sizeof(unbroken),
             19, x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
-            pixels[16 * 64 + 23] == 2 &&
-            pixels[36 * 64 + 23] == 2 &&
-            pixels[46 * 64 + 23] == 2,
+            pixels[16 * 64 + 23] == 15 &&
+            pixels[36 * 64 + 23] == 15 &&
+            pixels[46 * 64 + 23] == 15,
             "F31J F0646 splits unbroken ASCII at the last fitting glyph");
     }
     {
@@ -206,10 +206,7 @@ static void test_f31j_egb_inscription(void)
             for (int col = 0; col < 17; ++col) {
                 int ink = row < 16 && col < 16 &&
                     (pattern[row * 2 + col / 8] & (0x80u >> (col & 7)));
-                int shadow = row > 0 && col > 0 &&
-                    (pattern[(row - 1) * 2 + (col - 1) / 8] &
-                     (0x80u >> ((col - 1) & 7)));
-                int expected = ink ? 2 : (shadow ? 15 : 7);
+                int expected = ink ? 15 : 7;
                 if (pixels[(5 + row) * 64 + 24 + col] != expected) matches = 0;
             }
         check(matches, "F31J F0952 uses the game-owned 7423 glyph");
@@ -445,6 +442,27 @@ int main(void)
               f0646.japanese_character_count == 2 &&
               f0646.ank_character_count == 0 && at == sjis_size,
               "F31J F0646 measures complete SJIS pairs and zero-width controls");
+        {
+            unsigned char unbroken[29];
+            for (size_t n = 0; n < 14u; ++n) {
+                unbroken[n * 2u] = 0x82u;
+                unbroken[n * 2u + 1u] = 0xa0u;
+            }
+            unbroken[28] = 0u;
+            at = 0u;
+            check(csb_v1_f31j_f0646_printable_substring(
+                      unbroken, sizeof(unbroken), &at, 224,
+                      line, sizeof(line), &f0646) &&
+                  at == 26u && f0646.pixel_width == 208 &&
+                  f0646.japanese_character_count == 13 && line[26] == 0u,
+                  "F31J F0646 splits unbroken JIS at the last fitting glyph");
+            check(csb_v1_f31j_f0646_printable_substring(
+                      unbroken, sizeof(unbroken), &at, 224,
+                      line, sizeof(line), &f0646) &&
+                  at == 28u && f0646.pixel_width == 16 &&
+                  f0646.japanese_character_count == 1,
+                  "F31J F0646 resumes at the next complete JIS glyph");
+        }
         at = 0u;
         check(!csb_v1_f31j_f0646_printable_substring(
                   (const unsigned char *)"\x82", 1u, &at, 40,

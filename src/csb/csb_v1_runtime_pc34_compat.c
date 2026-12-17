@@ -5144,6 +5144,44 @@ int csb_v1_runtime_format_f31j_ank_rows_pc34(const char *text, char rows[4][128]
     return count;
 }
 
+/* TEXT.C F0047/F0646: F31J switches the entire input to F0952
+ * metrics when F0818 detects Japanese. Keep the last two C015 rows.
+ * The ROM is a presentation dependency, not a decoding dependency. */
+int csb_v1_runtime_format_f31j_message_rows_pc34(
+    const char *text, char rows[4][128])
+{
+    const uint8_t *source = (const uint8_t *)text;
+    size_t size, at = 0u;
+    int count = 0;
+    if (!text || !rows) return 0;
+    size = strlen(text) + 1u;
+    if (!csb_v1_f31j_f0818_is_japanese(source, size))
+        return csb_v1_runtime_format_f31j_ank_rows_pc34(text, rows);
+    memset(rows, 0, 4u * 128u);
+    while (at + 1u < size) {
+        uint8_t line[128];
+        CSB_V1_F31JPrintableSubstringReceipt receipt;
+        size_t length = 0u;
+        if (source[at] == '\n') {
+            line[0] = 0u;
+            ++at;
+        } else {
+            if (!csb_v1_f31j_f0646_printable_substring(
+                    source, size, &at, 224, line, sizeof(line), &receipt))
+                return 0;
+            length = receipt.output_size;
+            if (source[at] == '\n') ++at;
+        }
+        if (count == 2) {
+            memcpy(rows[0], rows[1], sizeof(rows[0]));
+            count = 1;
+        }
+        memset(rows[count], 0, sizeof(rows[count]));
+        memcpy(rows[count++], line, length + 1u);
+    }
+    return count;
+}
+
 static int csb_v1_runtime_stage_openroom_text_message(
     CSB_V1_RuntimeProfile *profile, uint16_t thing, uint16_t text_word,
     CSB_V1_RuntimeTextMessageReceipt *out_receipt)
@@ -24847,11 +24885,10 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                         memset(rows, 0, sizeof(*rows));
                     }
                     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
-                        count = csb_v1_runtime_format_f31j_ank_rows_pc34(
+                        count = csb_v1_runtime_format_f31j_message_rows_pc34(
                             message_receipt.text, formatted);
                         if (!count) {
-                            /* JIS needs the Towns ROM. Never retain stale ANK
-                             * rows in place of the newly requested text. */
+                            /* An invalid source row must not leave stale text. */
                             memset(rows, 0, sizeof(*rows));
                             memset(profile->csb_party_text_row_colors, 0,
                                    sizeof(profile->csb_party_text_row_colors));
