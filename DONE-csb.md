@@ -2388,3 +2388,18 @@ active. The complete interactive pointer sequence remains unverified.
 `PANEL.C:F0349` draws wound-healing random values only for wounded champions;
 `CHAMPION.C:F0324` draws the attack value for each party slot before rejecting
 dead or candidate champions. Focused runtime tests cover both random streams.
+
+## Native fluxcages, teleporters and damage (2026-12-17)
+
+ReDMCSB `DUNVIEW.C:F0115/F0113` defers the party-square fluxcage until
+other things have been drawn. The CSB renderer now draws its source bitmap
+and consumes the two source random draws for Amiga and FM Towns. It respects
+`G0077` endgame suppression. Other fluxcage distances remain open.
+`DUNGEON.C:F0172` treats closed or invisible teleporters as corridors for
+rendering; they no longer draw a field or advance its random stream.
+
+`CEDT006.C:F7040/F7037` takes a new Undo portrait snapshot when selecting
+another champion in the FM Towns utility. The pointer fixture covers the
+selection and Undo; the complete original-media pointer sequence remains open.
+`CHAMPION.C:F0321` bypasses wound selection and waking for normal attacks.
+The runtime fixture exercises the poison cloud route while the party rests.

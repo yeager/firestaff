@@ -10741,7 +10741,9 @@ static int csb_v1_runtime_apply_explosion_party_action(
             scaled_attack <= 0) {
             continue;
         }
-        if (!F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+        /* F0321 bypasses wound selection entirely for C0_ATTACK_NORMAL. */
+        if (action->attackTypeCode != COMBAT_ATTACK_NORMAL &&
+            !F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
                 scaled_attack,
                 action->allowedWounds,
                 &defender,
@@ -10758,8 +10760,9 @@ static int csb_v1_runtime_apply_explosion_party_action(
         profile->champion_pending_damage[i] = (uint16_t)(
             profile->champion_pending_damage[i] + scaled_attack);
         profile->champion_pending_wounds[i] |= (uint16_t)selected_wounds;
-        /* F0321 wakes a resting party after accepting positive damage. */
-        if (profile->csbwin_party_sleeping &&
+        /* F0321 wakes only inside its non-normal attack branch. */
+        if (action->attackTypeCode != COMBAT_ATTACK_NORMAL &&
+            profile->csbwin_party_sleeping &&
             !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
             profile->csbwin_party_sleeping = 0;
         applied++;

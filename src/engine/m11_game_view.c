@@ -10612,6 +10612,8 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
     drawer_binding.explosion_sprite_drawer =
         m11_csb_viewport_explosion_sprite_drawer;
     drawer_binding.explosion_sprite_user = &runtime_sprite_context;
+    drawer_binding.suppress_fluxcages_during_endgame =
+        state->endgameDoNotDrawFluxcages;
     drawer_binding.object_sprite_drawer =
         m11_csb_viewport_object_sprite_drawer;
     drawer_binding.object_sprite_user = &runtime_sprite_context;
@@ -13084,6 +13086,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.projectile_object_sprite_user = &sprite_context;
     binding.explosion_sprite_drawer = m11_csb_viewport_explosion_sprite_drawer;
     binding.explosion_sprite_user = &sprite_context;
+    binding.suppress_fluxcages_during_endgame =
+        state->endgameDoNotDrawFluxcages;
     binding.object_sprite_drawer = m11_csb_viewport_object_sprite_drawer;
     binding.object_sprite_user = &sprite_context;
     binding.object_sprite_drawer_source_bound = 1;
@@ -19545,7 +19549,18 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
         champion >= 0 && y >= 3 && y <= 42) {
         if (champion < state->csbFmtownsUtilityParty.ChampionCount) {
-            state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
+            if (champion != state->csbFmtownsUtilitySelectedChampion) {
+                /* CEDT006.C F7050 calls F7040(..., true), which selects
+                 * the new champion before F7037 snapshots that portrait.
+                 * Undo must never carry the previous champion's pixels. */
+                state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
+                memcpy(state->csbFmtownsUtilityUndoPortrait,
+                       state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
+                       sizeof(state->csbFmtownsUtilityUndoPortrait));
+                state->csbFmtownsUtilityUndoModified =
+                    state->csbFmtownsUtilityPortraitModified[champion];
+                state->csbFmtownsUtilityUndoAvailable = 1;
+            }
             if (!m11_csb_redraw_fmtowns_utility(state))
                 return M11_GAME_INPUT_IGNORED;
         }

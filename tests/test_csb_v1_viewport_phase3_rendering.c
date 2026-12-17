@@ -503,7 +503,7 @@ static int test_real_field_graphic_provider(void *user_data,
     static int initialized;
     (void)user_data;
     if (!out_pixels || !out_width || !out_height ||
-        graphic_index < 70 || graphic_index > 76) {
+        graphic_index < 70 || graphic_index > 77) {
         return 0;
     }
     if (s_test_field_black_mode == 2 && graphic_index == 76) return 0;
@@ -513,7 +513,7 @@ static int test_real_field_graphic_provider(void *user_data,
         memset(mask, 1, sizeof(mask));
         initialized = 1;
     }
-    *out_pixels = graphic_index == 76
+    *out_pixels = graphic_index >= 76
         ? (s_test_field_black_mode == 1 ? black_field : field) : mask;
     *out_width = 32;
     *out_height = 32;
@@ -585,6 +585,68 @@ static void test_real_session_draws_source_teleporter_field(void)
         s_test_field_black_mode = 0;
     }
 
+}
+
+static void test_native_party_fluxcage_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    struct ExplosionList_Compat explosions;
+    uint8_t screen[320 * 200], baseline[320 * 200], grid[49];
+    uint32_t random_state = UINT32_C(12345);
+    uint32_t after_first = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    uint32_t after_second = after_first * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(grid, 0x20, sizeof(grid));
+    memset(baseline, 0x55, sizeof(baseline));
+    memset(screen, 0x55, sizeof(screen));
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = baseline;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_real_field_graphic_provider;
+    cfg.real_graphics_session = 1;
+    cfg.runtime_explosions = &explosions;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("fluxcage.no_spurious_rng", random_state == UINT32_C(12345));
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 3;
+    cfg.viewport_pixels = screen;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("fluxcage.native_field_drawn",
+               memcmp(screen, baseline, sizeof(screen)) != 0);
+    check_true("fluxcage.two_source_random_steps", random_state == after_second);
+    /* G0077 suppresses only fluxcages, before F0113 consumes field RNG. */
+    {
+        CSB_V1_ViewportRuntimeDrawerBinding binding = {0};
+        binding.suppress_fluxcages_during_endgame = 1;
+        binding.graphic_provider_callback = test_real_field_graphic_provider;
+        csb_v1_viewport_apply_runtime_drawer_binding(&cfg, &binding);
+        random_state = UINT32_C(12345);
+        memset(screen, 0x55, sizeof(screen));
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_true("fluxcage.endgame_not_drawn",
+                   memcmp(screen, baseline, sizeof(screen)) == 0);
+        check_true("fluxcage.endgame_no_rng", random_state == UINT32_C(12345));
+        csb_v1_viewport_apply_runtime_drawer_binding(&cfg, NULL);
+        check_true("fluxcage.unbind_clears_suppression",
+                   !cfg.suppress_fluxcages_during_endgame);
+        cfg.graphic_provider_callback = test_real_field_graphic_provider;
+    }
+    explosions.entries[0].mapIndex = 1;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("fluxcage.other_level_not_drawn",
+               memcmp(screen, baseline, sizeof(screen)) == 0);
+    check_true("fluxcage.other_level_no_rng", random_state == UINT32_C(12345));
 }
 
 static void test_runtime_projectile_and_explosion_overlays(void)
@@ -4398,6 +4460,10 @@ static void test_live_f0172_aspect_materialization(void)
     raw[2 * 3 + 1] = (uint8_t)((3u << 5) | 0x0cu); /* north/south stairs up */
     raw[3 * 3 + 1] = (uint8_t)((2u << 5) | 0x0cu); /* open, invisible pit */
     raw[0 * 3 + 2] = (uint8_t)(2u << 5);            /* closed pit */
+    raw[0 * 3 + 0] = (uint8_t)((5u << 5) | 0x00u); /* closed, invisible */
+    raw[1 * 3 + 0] = (uint8_t)((5u << 5) | 0x04u); /* closed, visible */
+    raw[2 * 3 + 0] = (uint8_t)((5u << 5) | 0x08u); /* open, invisible */
+    raw[3 * 3 + 0] = (uint8_t)((5u << 5) | 0x0cu); /* open, visible */
 
     check_int("csb.f0172.live_aspects.east",
               csb_v1_viewport_build_dungeon_aspect_grids_pc34(
@@ -4414,6 +4480,10 @@ static void test_live_f0172_aspect_materialization(void)
               pit_invisible[1 * 32 + 3], 1);
     check_int("csb.f0172.live_aspects.closed_pit_corridor",
               aspects[2 * 32], 1);
+    check_int("csb.f0172.teleporter.closed_hidden_corridor", aspects[0], 1);
+    check_int("csb.f0172.teleporter.closed_visible_corridor", aspects[1], 1);
+    check_int("csb.f0172.teleporter.open_hidden_corridor", aspects[2], 1);
+    check_int("csb.f0172.teleporter.open_visible_field", aspects[3], 5);
     check_int("csb.f0172.live_aspects.north",
               csb_v1_viewport_build_dungeon_aspect_grids_pc34(
                   &dungeon, 0, 0, aspects, stairs_up, pit_invisible), 1);
@@ -4554,6 +4624,7 @@ int main(void)
     test_real_session_blocks_synthetic_teleporter_field();
     test_real_session_draws_source_teleporter_field();
     test_null_framebuffer_render_is_noop();
+    test_native_party_fluxcage_field();
     test_runtime_projectile_and_explosion_overlays();
     test_dsa_runtime_overlay_material_lifecycle();
     test_csb_custom_background_slot_contracts();

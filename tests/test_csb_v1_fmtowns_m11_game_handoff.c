@@ -4031,6 +4031,48 @@ int main(void)
         CHECK(memcmp(framebuffer, view.csbFmtownsSwitchPixels,
                      sizeof(framebuffer)) != 0,
               "F31E Utility presents its C06 source chooser, not SWITCHTW");
+        {
+            M11_GameViewState *saved = malloc(sizeof(*saved));
+            CHECK(saved != NULL, "allocate F31 C06 undo fixture");
+            if (saved) {
+                *saved = view;
+                /* The four original MINI portraits are available even if
+                 * its initial party contains one champion. Exercise F7040
+                 * and C09 with a controlled editor over those source bytes. */
+                view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                view.csbFmtownsUtilityParty = mini_party;
+                view.csbFmtownsUtilityParty.ChampionCount = 4;
+                view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                view.csbFmtownsUtilitySelectedChampion = 0;
+                view.csbFmtownsUtilityPortraitModified[0] = 1;
+                view.csbFmtownsUtilityPortraitModified[1] = 0;
+                memcpy(view.csbFmtownsUtilityUndoPortrait,
+                       mini_portraits.source_bytes[0],
+                       sizeof(view.csbFmtownsUtilityUndoPortrait));
+                view.csbFmtownsUtilityUndoModified = 1;
+                view.csbFmtownsUtilityUndoAvailable = 1;
+                result = M11_GameView_HandlePointerButton(
+                    &view, 80, 20, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsUtilitySelectedChampion == 1 &&
+                      view.csbFmtownsUtilityUndoAvailable &&
+                      !view.csbFmtownsUtilityUndoModified &&
+                      memcmp(view.csbFmtownsUtilityUndoPortrait,
+                             mini_portraits.source_bytes[1],
+                             sizeof(view.csbFmtownsUtilityUndoPortrait)) == 0,
+                      "F31 C06 selecting a champion snapshots the newly selected portrait");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      memcmp(view.csbFmtownsUtilityPortraitReceipt.source_bytes[1],
+                             mini_portraits.source_bytes[1],
+                             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES) == 0 &&
+                      view.csbFmtownsUtilityPortraitModified[1] == 0,
+                      "F31 C06 undo never copies another champion's portrait");
+                view = *saved;
+                free(saved);
+            }
+        }
         result = M11_GameView_HandlePointerButton(
             &view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&

@@ -2915,3 +2915,7 @@ Compare party-square explosion and field pixels against matched original
 frames. Verify the complete FM Towns SWITCHTW language and Game/Utility
 pointer sequence on the original bilingual media. Source fixtures and the
 language rebind probe do not establish full interactive parity.
+
+Verify native fluxcage pixels at other distances and compare the FM Towns
+utility Undo pointer sequence against an original session. Original Japanese
+HUD font pixels and mixed-width names still need a matching ROM capture.

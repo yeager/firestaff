@@ -680,6 +680,8 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     CSB_V1_ViewportCustomBackgroundMask custom_background_layer_masks[3];
     uint8_t custom_background_layer_mask_valid[3];
     int custom_background_applied_count;
+    /* DUNVIEW.C G0077 suppresses fluxcages during the endgame only. */
+    int suppress_fluxcages_during_endgame;
 } CSB_V1_ViewportConfig;
 
 /* ReDMCSB DUNGEON.C F0169/F0170: reproduce the map-local random floor
@@ -739,6 +741,7 @@ typedef struct {
     CSB_V1_ViewportFloorOrnamentOrdinalCallback
         floor_ornament_ordinal_callback;
     void *floor_ornament_ordinal_user_data;
+    int suppress_fluxcages_during_endgame;
 } CSB_V1_ViewportRuntimeDrawerBinding;
 
 typedef struct {

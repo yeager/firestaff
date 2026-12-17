@@ -35,6 +35,7 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -3625,6 +3626,63 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     }
 }
 
+/* ReDMCSB DUNVIEW.C F0115:5990-6020,6202-6219 draws a
+ * fluxcage as a field after the square's other things. D0C is the
+ * last square drawn, so its native field can be composited here after
+ * the ordinary explosion pass. Other depths remain separately pending.
+ * G2035[D0C] selects G0188[13]: C077, no mask, full viewport. */
+static void csb_v1_viewport_draw_native_party_fluxcage(
+    CSB_V1_ViewportConfig *cfg, int party_x, int party_y)
+{
+    DM1_FieldRenderPlanPc34 plan;
+    const uint8_t *pixels = NULL;
+    int width = 0, height = 0, delta, phase, i, y;
+    const CSB_V1_RuntimeProfile *runtime;
+
+    if (!cfg || cfg->suppress_fluxcages_during_endgame ||
+        !(runtime = cfg->runtime_profile) ||
+        !cfg->runtime_explosions || !cfg->viewport_pixels ||
+        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
+        !cfg->graphic_provider_callback || !cfg->field_random_state ||
+        (cfg->runtime_overlay_source_required &&
+         (!cfg->runtime_overlay_source_admitted ||
+          cfg->runtime_overlay_source_hash == 0u))) return;
+    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    if (!dm1_v1_field_render_plan_for_relative_pc34(0, 0, &plan))
+        return;
+    for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        const struct ExplosionInstance_Compat *entry =
+            &cfg->runtime_explosions->entries[i];
+        if (!entry->reserved0 || entry->slotIndex < 0 ||
+            entry->explosionType != C050_EXPLOSION_FLUXCAGE ||
+            entry->mapIndex != runtime->current_level ||
+            entry->mapX != party_x || entry->mapY != party_y) continue;
+        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+                77, &pixels, &width, &height) || !pixels ||
+            width <= 0 || height <= 0 ||
+            !csb_v1_viewport_f0113_next_field_phase(
+                cfg->field_random_state, &delta, &phase)) return;
+        for (y = 0; y < DM1_VIEWPORT_HEIGHT; ++y) {
+            int x;
+            for (x = 0; x < DM1_VIEWPORT_WIDTH; ++x) {
+                uint8_t pixel;
+                if (dm1_v1_field_bitmap_pixel_with_phase_pc34(
+                        &plan, delta, phase, x, y, pixels, width, height,
+                        width, NULL, 0, 0, 0, &pixel) && pixel != 0u)
+                    cfg->viewport_pixels[(size_t)y * cfg->viewport_stride + x] =
+                        pixel;
+            }
+        }
+        /* F0115 retains one fluxcage pointer per square. */
+        return;
+    }
+}
+
 static void csb_v1_viewport_draw_runtime_explosion_overlays(
     CSB_V1_ViewportConfig *cfg,
     int party_dir,
@@ -4631,6 +4689,7 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->projectile_object_sprite_user = NULL;
         cfg->explosion_sprite_drawer = NULL;
         cfg->explosion_sprite_user = NULL;
+        cfg->suppress_fluxcages_during_endgame = 0;
         cfg->runtime_overlay_source_required = 0;
         cfg->runtime_overlay_source_admitted = 0;
         cfg->runtime_overlay_source_hash = 0u;
@@ -4683,6 +4742,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         binding->projectile_object_sprite_user;
     cfg->explosion_sprite_drawer = binding->explosion_sprite_drawer;
     cfg->explosion_sprite_user = binding->explosion_sprite_user;
+    cfg->suppress_fluxcages_during_endgame =
+        binding->suppress_fluxcages_during_endgame ? 1 : 0;
     cfg->runtime_overlay_source_required =
         binding->runtime_overlay_source_required ? 1 : 0;
     cfg->runtime_overlay_source_admitted =
@@ -5132,6 +5193,15 @@ int csb_v1_viewport_build_dungeon_aspect_grids_pc34(
                 } else {
                     out_pit_invisible_grid[cell] = (raw & 0x04) != 0;
                 }
+            } else if (type == 5) {
+                /* ReDMCSB DUNGEON.C F0172:2683-2692 converts a closed
+                 * or invisible teleporter to a corridor on MEDIA720.
+                 * The PC branch retains the type but gates F0113 on
+                 * M554 (open AND visible). The shared renderer draws
+                 * every type-5 aspect, so materialize the same gate here.
+                 * Both representations draw floor ornaments/things. */
+                if ((raw & 0x0c) != 0x0c)
+                    out_aspect_grid[cell] = 1;
             } else if (type == 3) {
                 out_aspect_grid[cell] =
                     (((raw >> 3) & 1) == (direction & 1)) ? 18 : 19;
@@ -5798,6 +5868,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_runtime_explosion_overlays(
         cfg, party_dir, party_x, party_y);
+    csb_v1_viewport_draw_native_party_fluxcage(cfg, party_x, party_y);
 }
 
 /* ReDMCSB: DUNVIEW.C F0678 lines 6848-6862 and F0679 lines

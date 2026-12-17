@@ -11135,6 +11135,48 @@ static void test_csb_f0324_c25_rejected_slots_advance_rng(void)
           "F0324 also draws for the extra dead party slot");
 }
 
+static void test_csb_f0321_normal_poison_cloud_rest(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.csbwin_party_sleeping = 1;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C007_EXPLOSION_POISON_CLOUD;
+    input.attack = 40;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0,
+          "F0321 normal attack fixture creates poison cloud");
+    if (slot < 0) return;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0321 normal poison cloud dispatches");
+    CHECK(profile.party_state.Champions[0].CurrentHealth < 100 &&
+              profile.csbwin_party_sleeping,
+          "F0321 normal damage does not wake the resting party");
+}
+
 static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17190,6 +17232,7 @@ int main(void)
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_csb_f0324_c25_rejected_slots_advance_rng();
+    test_csb_f0321_normal_poison_cloud_rest();
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
     test_explosion_c25_door_destruction_writeback();
