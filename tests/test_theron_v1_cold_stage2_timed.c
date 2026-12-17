@@ -169,6 +169,26 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         static const uint16_t destinations[]={0x4768,0x4769,0x4748,0x4749};
         for (unsigned j=0;j<4;j++)
             assert(theron_v1_scene_cold_bus_read(&host->bus,destinations[j],&v) && v==expected[j]);
+        uint8_t region=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x45c5,&region));
+        uint16_t boundary=0x47d1;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<64 && host->cpu.pc!=boundary && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==boundary && host->cpu.sp==0xf7);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4746,&v) && v==0x0f);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4747,&v) && v==0x0c);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4751,&v) && v==2);
+        uint8_t first=0,second=0;
+        uint8_t ptrlo=0,ptrhi=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2000,&ptrlo));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&ptrhi));
+        uint16_t pointer=(uint16_t)((uint16_t)ptrhi<<8|ptrlo);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,pointer,&first));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(pointer+1u),&second));
+        assert(ram[0xf8]==(region==0xbc ? first : second));
+        if (region!=0xbc) assert(ram[0xf9]==first);
+        host->cpu.sp=0xfb;
         /* Controlled entry into the format fallback. Stop before BM_FORMAT. */
         host->cpu.pc=0x42ee;
         r=THERON_STAGE2_TIMED_STEP;

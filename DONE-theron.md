@@ -13713,3 +13713,6 @@ native scene or timing parity.
 - Timed CD recovery handles reset, simple error returns and source zero-page restoration. Complex error dispatch and restarted initialization remain open. See [CD recovery](docs/theron-cold-cd-recovery.md).
 
 - Timed startup continues the $45C4 regional table lookup through the source RTS to $45CB. Graphics setup remains open.
+
+- Timed startup executes the regional graphics setup and pointer fetch through $47D1. The hardware continuation remains open.
+- Cold CD_READ initialization now executes the source-backed $E009/$EC05 path through $F104, including nested recovery restart. See [CD initialization](docs/theron-cold-cd-init.md).
