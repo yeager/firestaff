@@ -91,6 +91,8 @@ int csb_v1_media720_f0354_portrait_origin(
     int *out_x, int *out_y);
 
 /* F0292/F0650 resolves the F31 C163 status name at its left-centered anchor. */
+/* F0818 selects the Japanese font for a leading ESC or any high-bit byte. */
+int csb_v1_f31j_f0818_is_japanese(const uint8_t *text, size_t size);
 int csb_v1_media720_f0292_status_name_origin(
     const uint8_t *layout, size_t size, int big_endian, int champion_index,
     int *out_x, int *out_y);

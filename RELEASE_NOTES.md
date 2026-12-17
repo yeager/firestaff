@@ -9006,3 +9006,5 @@ does not switch to a neighboring copy.
 - Rebind the selected CSB FM Towns language before Game or Utility startup.
 - Restore CSB party-square fluxcage rendering and suppress hidden teleporter fields.
 - Correct CSB normal damage while resting and FM Towns utility portrait Undo.
+- Route CSB projectile damage and poison through the native champion rules.
+- Select the F31J ROM font for Japanese champion status names.

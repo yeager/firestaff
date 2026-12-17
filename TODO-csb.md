@@ -2919,3 +2919,7 @@ language rebind probe do not establish full interactive parity.
 Verify native fluxcage pixels at other distances and compare the FM Towns
 utility Undo pointer sequence against an original session. Original Japanese
 HUD font pixels and mixed-width names still need a matching ROM capture.
+
+Verify F31J status names against matching ROM output, including mixed
+single and double byte names. The current ROM helper accepts only complete
+double-byte sequences on the Japanese path.

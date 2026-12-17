@@ -797,9 +797,9 @@ typedef struct {
     CSB_V1_RuntimeProfile *profile;
     int champion_index;
     const struct CombatantChampionSnapshot_Compat *defender;
-} CSB_V1_PsychicDamageContextPc34;
+} CSB_V1_DamageContextPc34;
 
-static int csb_v1_runtime_resolve_psychic_f0321_pc34(
+static int csb_v1_runtime_resolve_native_f0321_pc34(
     void *context, int attack, int wounds, int attack_type,
     struct RngState_Compat *rng, DM1ChampionDamageResult_Compat *out);
 static void csb_v1_runtime_mark_champion_dead(
@@ -10520,7 +10520,7 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
-        poison_attack <= 0 ||
+        poison_attack < 0 ||
         champion_index + 1 == profile->candidate_champion_ordinal) {
         return 0;
     }
@@ -10545,7 +10545,8 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
     if (dose > 0xffffu) dose = 0xffffu;
     champion->PoisonDose = (uint16_t)dose;
 
-    next_attack = poison_attack - 1;
+    /* F0322 decrements an unsigned WORD, including an adjusted zero. */
+    next_attack = (uint16_t)(poison_attack - 1);
     if (next_attack > 0) {
         csb_v1_runtime_schedule_poison_champion_event(
             profile,
@@ -15272,20 +15273,19 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     attacker.creatureType,
                     creature_index,
                     champion_index));
-            if (attacker.attackType == COMBAT_ATTACK_PSYCHIC) {
-                CSB_V1_PsychicDamageContextPc34 ctx = {
+            /* F0230 calls F0321 for every attack type, including
+             * source-owned equipment defense and wound selection. */
+            {
+                CSB_V1_DamageContextPc34 ctx = {
                     profile, champion_index, &defender
                 };
                 DM1CreatureMeleePostlude_Compat postlude;
                 if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
                         &attacker, &defender, &rng, &combat,
-                        csb_v1_runtime_resolve_psychic_f0321_pc34,
+                        csb_v1_runtime_resolve_native_f0321_pc34,
                         &ctx, &postlude)) return;
                 if (postlude.poisonTriggered)
                     combat.poisonAttackPending = attacker.poisonAttack;
-            } else if (!F0736_COMBAT_ResolveCreatureMelee_Compat(
-                    &attacker, &defender, &rng, &combat)) {
-                return;
             }
             damage = (combat.outcome == COMBAT_OUTCOME_HIT_DAMAGE &&
                       combat.damageApplied > 0)
@@ -15294,7 +15294,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             if (damage > 0) {
                 int filtered_damage;
 
-                if (profile->csbwin_party_sleeping) {
+                if (combat.wakeFromRest && profile->csbwin_party_sleeping) {
                     profile->csbwin_party_sleeping = 0;
                 }
                 /* CSBWin Monster.cpp:4541-4545 passes its final C38 damage,
@@ -15338,8 +15338,15 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 profile->champion_pending_wounds[champion_index] |=
                     (uint16_t)combat.woundMaskAdded;
                 if (combat.poisonAttackPending > 0) {
-                    (void)csb_v1_runtime_apply_poison_attack_to_champion(
-                        profile, champion_index, combat.poisonAttackPending);
+                    int adjusted_poison;
+                    /* PROJEXPL.C F0230:1406-1407 applies F0307 Vitality
+                     * before F0322 receives the poison attack. */
+                    if (F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                            defender.statisticVitality, 255,
+                            combat.poisonAttackPending,
+                            defender.preserveMegamaxF0307Bug, &adjusted_poison))
+                        (void)csb_v1_runtime_apply_poison_attack_to_champion(
+                            profile, champion_index, adjusted_poison);
                 }
             }
             csb_v1_runtime_schedule_c38_after_attack(
@@ -18870,25 +18877,25 @@ int csb_v1_runtime_f0321_psychic_damage_pc34(int attack, int wisdom)
     return (uint16_t)(((uint32_t)(uint16_t)attack * (uint16_t)factor) >> 6);
 }
 
-static int csb_v1_runtime_resolve_psychic_f0321_pc34(
+static int csb_v1_runtime_resolve_native_f0321_pc34(
     void *context, int attack, int wounds, int attack_type,
     struct RngState_Compat *rng, DM1ChampionDamageResult_Compat *out)
 {
-    CSB_V1_PsychicDamageContextPc34 *ctx = context;
-    if (!ctx || !rng || !out || attack_type != COMBAT_ATTACK_PSYCHIC) return 0;
+    CSB_V1_DamageContextPc34 *ctx = context;
+    if (!ctx || !rng || !out) return 0;
     memset(out, 0, sizeof(*out));
     if (!csb_v1_runtime_scale_champion_damage_f0321(
             ctx->profile, ctx->champion_index, attack_type, attack, wounds,
             ctx->defender, rng, &out->damage, &out->rngCallCount)) return 0;
     if (out->damage <= 0) return 1;
-    {
+    if (attack_type != COMBAT_ATTACK_NORMAL) {
         int calls = 0;
         if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
                 out->damage, wounds, ctx->defender, rng,
                 &out->wounds, &calls)) return 0;
         out->rngCallCount += calls;
+        out->wakeFromRest = ctx->profile->csbwin_party_sleeping != 0;
     }
-    out->wakeFromRest = ctx->profile->csbwin_party_sleeping != 0;
     return 1;
 }
 

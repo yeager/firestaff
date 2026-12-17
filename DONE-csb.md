@@ -2403,3 +2403,15 @@ another champion in the FM Towns utility. The pointer fixture covers the
 selection and Undo; the complete original-media pointer sequence remains open.
 `CHAMPION.C:F0321` bypasses wound selection and waking for normal attacks.
 The runtime fixture exercises the poison cloud route while the party rests.
+
+## CSB native projectile damage and F31J status names (2026-12-17)
+
+`PROJEXPL.C:F0230` now routes all champion attack types through the CSB
+`CHAMPION.C:F0321` damage and wound logic. Poison is adjusted by Vitality
+before `F0322`; the source word decrement is retained for a zero result.
+The focused runtime test covers native wound selection and the poison route.
+
+F31J status names now select the Japanese ROM path when F0818 detects a
+high bit or leading escape. F0644 blits a full glyph at the resolved bottom
+anchor, clipped to the native screen. The classifier test passes; matching
+original ROM pixels and mixed-width names remain unverified.

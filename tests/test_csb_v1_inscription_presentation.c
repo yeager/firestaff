@@ -783,6 +783,17 @@ int main(void)
         check(size == 7u && glyphs[6] == 0x81u,
               "F0168 terminates the native glyph sequence");
     }
+    {
+        const uint8_t ascii[] = {'L','E','A','D',0,0x82};
+        const uint8_t sjis[] = {0x82,0xa0,0};
+        const uint8_t mixed[] = {'A',0x82,0xa0,0};
+        const uint8_t escape[] = {0x1b,'A',0};
+        check(!csb_v1_f31j_f0818_is_japanese(ascii, sizeof(ascii)) &&
+              csb_v1_f31j_f0818_is_japanese(sjis, sizeof(sjis)) &&
+              csb_v1_f31j_f0818_is_japanese(mixed, sizeof(mixed)) &&
+              csb_v1_f31j_f0818_is_japanese(escape, sizeof(escape)),
+              "F31J F0818 selects Japanese for high bits or leading ESC before NUL");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

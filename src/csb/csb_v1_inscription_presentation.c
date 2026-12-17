@@ -203,7 +203,7 @@ int csb_v1_f31j_f0646_printable_substring(
 }
 
 /* F0818 tests the remaining string for a high bit or a leading ESC. */
-static int f31j_is_japanese(const uint8_t *s, size_t size)
+int csb_v1_f31j_f0818_is_japanese(const uint8_t *s, size_t size)
 {
     size_t i;
     if (size && s[0] == 0x1bu) return 1;
@@ -256,7 +256,7 @@ int csb_v1_f31j_inscription_raster(
         !viewport || width <= 0 || width > 32768 || height <= 0 || height > 32768 ||
         stride < (size_t)width || stride > (size_t)-1 / (size_t)height ||
         plaque_width <= 16 || plaque_width > 32768) return 0;
-    japanese = f31j_is_japanese(text, text_size);
+    japanese = csb_v1_f31j_f0818_is_japanese(text, text_size);
     for (line = 0; line < 3 && index < text_size && text[index]; ++line) {
         uint8_t row[256];
         CSB_V1_F31JPrintableSubstringReceipt r;
@@ -270,7 +270,7 @@ int csb_v1_f31j_inscription_raster(
                      : !f31j_ascii_substring(text, text_size, &index,
                 plaque_width, row, &r)) return 0;
         x = anchor_x[line] - ((r.pixel_width + 1) >> 1);
-        row_japanese = f31j_is_japanese(row, r.output_size);
+        row_japanese = csb_v1_f31j_f0818_is_japanese(row, r.output_size);
         while (i < r.output_size) {
             uint8_t lead = row[i++], trail = 0u;
             struct Glyph *g;

@@ -2907,6 +2907,118 @@ static uint32_t expected_c38_seed(uint32_t game_time,
     return (seed != 0u) ? seed : 1u;
 }
 
+static int test_c38_resolve_native_damage(
+    void *context, int attack, int wounds, int type,
+    struct RngState_Compat *rng, DM1ChampionDamageResult_Compat *out)
+{
+    CSB_V1_RuntimeProfile *p = context;
+    struct CombatantChampionSnapshot_Compat defender;
+    int calls = 0;
+    memset(out, 0, sizeof(*out));
+    memset(&defender, 0, sizeof(defender));
+    defender.statisticVitality = p->party_state.Champions[0].Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR];
+    defender.statisticAntifire = p->party_state.Champions[0].Statistics[CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR];
+    defender.statisticAntimagic = p->party_state.Champions[0].Statistics[CSB_V1_STAT_ANTIMAGIC][CSB_V1_STAT_CUR];
+    defender.statisticWisdom = p->party_state.Champions[0].Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR];
+    defender.separateBodyShield = 1;
+    if (!csb_v1_runtime_scale_champion_damage_f0321(p, 0, type, attack, wounds,
+            &defender, rng, &out->damage, &out->rngCallCount)) return 0;
+    if (out->damage > 0 && type != COMBAT_ATTACK_NORMAL) {
+        if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+                out->damage, wounds, &defender, rng, &out->wounds, &calls)) return 0;
+        out->rngCallCount += calls;
+    }
+    return 1;
+}
+
+static int expected_c38_native_combat_damage(
+    const CSB_V1_Champion *champion,
+    int champion_index,
+    uint32_t game_time,
+    int map_x,
+    int map_y,
+    int creature_type,
+    int creature_index,
+    int *out_wounds,
+    int *out_poison)
+{
+    const struct CreatureBehaviorProfile_Compat *profile;
+    struct CombatantCreatureSnapshot_Compat attacker;
+    struct CombatantChampionSnapshot_Compat defender;
+    struct CombatResult_Compat result;
+    struct RngState_Compat rng;
+    int parry_level;
+    CSB_V1_RuntimeProfile native;
+    DM1CreatureMeleePostlude_Compat postlude;
+
+    profile = CREATURE_GetProfile_Compat(creature_type);
+    if (out_wounds) *out_wounds = 0;
+    if (out_poison) *out_poison = 0;
+    if (!champion || !profile) return -1;
+
+    memset(&attacker, 0, sizeof(attacker));
+    attacker.creatureType = creature_type;
+    attacker.attack = profile->baseAttack;
+    attacker.defense = profile->baseDefense;
+    attacker.dexterity = profile->dexterity;
+    attacker.baseHealth = profile->baseHealth;
+    attacker.poisonAttack = profile->poisonAttack;
+    attacker.attackType = profile->attackType;
+    attacker.attributes = profile->attributes;
+    attacker.woundProbabilities = profile->woundProbabilities;
+    attacker.properties = profile->properties;
+    attacker.creatureIndex = creature_index;
+
+    memset(&defender, 0, sizeof(defender));
+    defender.championIndex = champion_index;
+    defender.currentHealth = champion->CurrentHealth;
+    defender.dexterity =
+        (int)champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR];
+    defender.statisticVitality =
+        (int)champion->Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR];
+    defender.statisticAntifire =
+        (int)champion->Statistics[CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR];
+    defender.statisticAntimagic =
+        (int)champion->Statistics[CSB_V1_STAT_ANTIMAGIC][CSB_V1_STAT_CUR];
+    defender.statisticWisdom =
+        (int)champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR];
+    defender.statisticLuck =
+        (int)champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR];
+    defender.statisticLuckMax =
+        (int)champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX];
+    defender.statisticLuckMin =
+        (int)champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN];
+    parry_level = (int)champion->Skills[7];
+    if (parry_level < 1) parry_level = 1;
+    if (parry_level > 16) parry_level = 16;
+    defender.skillLevelParry = parry_level;
+
+    (void)F0730_COMBAT_RngInit_Compat(
+        &rng,
+        expected_c38_seed(
+            game_time,
+            map_x,
+            map_y,
+            creature_type,
+            creature_index,
+            champion_index));
+    csb_v1_runtime_init(&native, NULL);
+    native.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    native.party_state_valid = 1;
+    native.party_state.ChampionCount = 1;
+    native.party_state.Champions[0] = *champion;
+    if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+            &attacker, &defender, &rng, &result,
+            test_c38_resolve_native_damage, &native, &postlude)) {
+        return -1;
+    }
+    if (out_wounds) *out_wounds = result.woundMaskAdded;
+    if (out_poison) *out_poison = postlude.poisonTriggered ? attacker.poisonAttack : 0;
+    return (result.outcome == COMBAT_OUTCOME_HIT_DAMAGE &&
+            result.damageApplied > 0)
+        ? result.damageApplied
+        : 0;
+}
 static int expected_c38_shared_combat_damage(
     const CSB_V1_Champion *champion,
     int champion_index,
@@ -3776,7 +3888,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.timeline_queue.eventCount == 1,
           "adjacent attack transition queues one C38 creature attack event");
     c38_dispatch_time = profile.game_time;
-    expected_c38_damage = expected_c38_shared_combat_damage(
+    expected_c38_damage = expected_c38_native_combat_damage(
         &profile.party_state.Champions[1],
         1,
         c38_dispatch_time,
@@ -3803,10 +3915,9 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
               profile.party_state.Champions[1].CurrentHealth ==
                   200 - expected_c38_damage,
           "bounded C38 attack event uses shared combat damage with imported PARRY level");
-    CHECK(expected_c38_wounds != 0 &&
-              profile.party_state.Champions[1].Wounds ==
+    CHECK(profile.party_state.Champions[1].Wounds ==
               (uint16_t)expected_c38_wounds,
-          "bounded C38 attack event applies shared combat wound mask");
+          "F0230 applies the native F0321 wound mask");
     CHECK(expected_c38_poison == 0 &&
               profile.party_state.Champions[1].PoisonEventCount == 0,
           "bounded non-poison C38 attack leaves poison state clear");
@@ -6238,7 +6349,7 @@ static void test_c38_poison_followup_and_c75_tick(void)
     expected_wounds = 0;
     expected_poison = 0;
     for (i = 0; i < 256; ++i) {
-        expected_damage = expected_c38_shared_combat_damage(
+        expected_damage = expected_c38_native_combat_damage(
             &profile.party_state.Champions[0],
             0,
             (uint32_t)i,
@@ -6257,6 +6368,10 @@ static void test_c38_poison_followup_and_c75_tick(void)
           "poison C38 fixture produces damage and a pending poison attack");
     profile.game_time = poison_c38_time;
     profile.timeline_queue.gameTick = poison_c38_time;
+    /* F0230 applies F0307 Vitality before passing the attack to F0322. */
+    CHECK(F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+              30, 255, expected_poison, 0, &expected_poison),
+          "F0230 adjusts the poison fixture using source Vitality");
     poison_damage = expected_poison >> 6;
     if (poison_damage < 1) poison_damage = 1;
 
@@ -6969,6 +7084,33 @@ static void test_c38_giggler_removes_equipped_object_modifiers(void)
               "C38 stolen Rabbit's Foot removes luck from each statistic value");
     CHECK((profile.party_state.Champions[0].Attributes & 0x0900u) == 0x0900u,
           "C38 stolen modifiers mark panel and statistics for redraw");
+}
+
+static void test_c38_poison_uses_vitality(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    unsigned int seed;
+    int found = 0, index;
+    for (seed = 0; seed < 2048u && !found; ++seed) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u + seed);
+        profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        raw[86] = 13u; /* Source Couatl: PoisonAttack=100. */
+        profile.party_state.Champions[0]
+            .Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR] = 100;
+        profile.csbwin_random_seed = test_c38_seed_before_f0228(12u) + seed;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        for (index = 0; index < DM1_EVENT_MAX_COUNT; ++index) {
+            if (!profile.csbwin_poison_event_attack_valid[index]) continue;
+            found = 1;
+            CHECK(profile.csbwin_poison_event_attack[index] == 53u,
+                  "F0230 adjusts poison 100 by Vitality 100 before F0322 queues 53");
+            break;
+        }
+    }
+    CHECK(found, "Couatl source attack reaches the poison postlude");
 }
 
 static void test_c38_red_dragon_launches_source_projectile(void)
@@ -17182,6 +17324,7 @@ int main(void)
     test_c38_giggler_action_hand_state();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_giggler_removes_equipped_object_modifiers();
+    test_c38_poison_uses_vitality();
     test_c38_red_dragon_launches_source_projectile();
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();

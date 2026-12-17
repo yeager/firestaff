@@ -72147,7 +72147,10 @@ static int m11_draw_csb_fmtowns_japanese_label(
             return 0;
         for (row = 0; row < 16; ++row) for (col = 0; col < 16; ++col) {
             int px = x + col, py = y + row;
-            if (px >= 0 && px < width && py >= 0 && py < height)
+            /* F0644 blits to the native 320x200 screen. The host
+             * framebuffer may be larger, but is only its row stride. */
+            if (px >= 0 && px < 320 && px < width &&
+                py >= 0 && py < 200 && py < height)
                 pixels[py * width + px] =
                     (glyph[row * 2 + col / 8] & (0x80u >> (col & 7)))
                         ? foreground : background;
@@ -89414,19 +89417,42 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         const CSB_V1_BootProfile *profile =
                             (const CSB_V1_BootProfile *)state->csbBootProfile;
                         int name_x, name_y;
-                        if (state->originalFontAvailable &&
+                        if ((state->originalFontAvailable ||
+                             (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+                              csb_v1_f31j_f0818_is_japanese(
+                                  champ->name, CHAMPION_NAME_LENGTH))) &&
                             csb_v1_media720_f0292_status_name_origin(
                                 profile->fmtowns_layout696_bytes,
                                 profile->fmtowns_layout696_size, 0, slot,
                                 &name_x, &name_y)) {
                             /* C163 is left-aligned even though F0650's
                              * name says centered. F0635 owns the alignment. */
-                            for (int i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)
-                                (void)m11_draw_dm1_m653_cell_at_baseline(
-                                    &state->originalFont, framebuffer,
-                                    framebufferWidth, framebufferHeight,
-                                    name_x + i * 6, name_y + 4,
-                                    (unsigned char)name[i], nameColor, 1);
+                            if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+                                csb_v1_f31j_f0818_is_japanese(
+                                    champ->name, CHAMPION_NAME_LENGTH)) {
+                                unsigned char native_name[CHAMPION_NAME_LENGTH + 1];
+                                memcpy(native_name, champ->name, CHAMPION_NAME_LENGTH);
+                                native_name[CHAMPION_NAME_LENGTH] = 0;
+                                /* CHAMDRAW.C F0292 -> F0650/F0818 selects
+                                 * F0952 for the entire Japanese string.
+                                 * F0635 clips C163's zone to C159 and F0650
+                                 * passes the resulting bottom (name_y+5)
+                                 * to F0644. TEXT2.C F0644 then blits a full
+                                 * 16px glyph at bottom-16, with only screen
+                                 * clipping, not C159 clipping. Missing ROM
+                                 * leaves the cleared name area. */
+                                (void)m11_draw_csb_fmtowns_japanese_label(
+                                    state, framebuffer, framebufferWidth,
+                                    framebufferHeight, name_x, name_y - 11,
+                                    native_name, 0, nameColor, 1);
+                            } else {
+                                for (int i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)
+                                    (void)m11_draw_dm1_m653_cell_at_baseline(
+                                        &state->originalFont, framebuffer,
+                                        framebufferWidth, framebufferHeight,
+                                        name_x + i * 6, name_y + 4,
+                                        (unsigned char)name[i], nameColor, 1);
+                            }
                         }
                     } else if (!dm1_v1_champion_status_name_text_rect_pc34(
                             slot, &nameTextRect)) {
