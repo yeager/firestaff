@@ -179,8 +179,17 @@ int main(void)
             title_screen->retail_menu_source_region =
                 NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
             state.nexusTitleScreen = title_screen;
+            /* A regional tag alone cannot authorize Japanese row geometry. */
             if (M11_GameView_HandlePointerButton(
                     &state, 150, 181, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_IGNORED ||
+                state.nexusState.retail_title_menu.configuration_active) {
+                fprintf(stderr, "FAIL: missing Japanese layout admitted a click\n");
+                ++failures;
+            }
+            if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_DOWN) !=
+                    M11_GAME_INPUT_REDRAW ||
+                M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) !=
                     M11_GAME_INPUT_REDRAW ||
                 state.nexusState.retail_title_menu.selection !=
                     NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
@@ -347,9 +356,17 @@ int main(void)
                 live_state.nexusTitleScreen = live_title;
                 (void)M11_GameView_HandleInput(
                     &live_state, M12_MENU_INPUT_ACTION);
-                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
-                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
-                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT);
+                if (input_kind == 0) {
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT);
+                } else {
+                    if (M11_GameView_HandlePointerButton(&live_state, 150, 181,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) {
+                        fprintf(stderr, "FAIL: authentic Configuration row click\n");
+                        ++failures;
+                    }
+                }
                 if (!live_state.nexusState.retail_title_menu.configuration_active ||
                     (input_kind == 0
                         ? M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT)
