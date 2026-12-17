@@ -130,6 +130,19 @@ static void run(const char *path,const char *md5,bool jp)
         else if (route==0) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_CALL);
         else assert(cpu.pc==s.entry_pc+0x1deu || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN);
     }
+    for (unsigned add=0;add<2;add++) for (unsigned a=0;a<256;a++)
+        for (unsigned x=0;x<256;x+=17) {
+        memset(ram,0,8192);
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.direction_pc+8u*add),
+            .a=(uint8_t)a,.x=(uint8_t)x,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<8)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        assert(r==THERON_NATIVE_TILE_HELPER_DIRECTION_RETURN && cpu.pc==0x9000 &&
+            cpu.sp==0xf0 && cpu.a==((add ? a+x : a-x)&3u) && ram[0xc4]==x);
+    }
     for (unsigned value=0;value<256;value++) {
         memset(ram,0,8192);
         ram[0x37]=(uint8_t)value; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;

@@ -14243,3 +14243,7 @@ next source service. JP/US Debug tests pass.
 The timed tile scheduler now follows the live trampoline stack and executes
 the facing helper. JP reaches $5192 and the US fixture stops at its explicit
 unsupported return. The paired timed Debug tests pass.
+
+The timed tile path executes the source direction helpers. Loaded startup
+executes the destination increment and nested scale helper return.
+Debug and paired JP/US bridge and tile tests pass on trv2.
