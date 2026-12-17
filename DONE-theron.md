@@ -14169,3 +14169,6 @@ through the next mapper, trampoline, lookup or return boundary.
 
 The loaded startup executes the bank helper and its live VCE palette transfer
 through $8321. The JP bridge test verifies the palette from original data.
+
+The scene reference now executes the bank-query helper through its live
+register and stack restoration for all 32 bank values.

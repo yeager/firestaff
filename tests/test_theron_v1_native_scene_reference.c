@@ -33,7 +33,7 @@ static void run(const char *path,const char *md5,bool jp)
         TheronV1ColdCpu cpu={.pc=s.entry_pc,.x=vals[i],.y=vals[j],.sp=0xee};
         TheronV1NativeSceneReferenceResult r=THERON_NATIVE_REFERENCE_STEP;
         unsigned n=0,steps=0; bool used_lookup=false;
-        while (r==THERON_NATIVE_REFERENCE_STEP && steps++<200) {
+        while (r==THERON_NATIVE_REFERENCE_STEP && steps++<10000) {
             uint16_t pc=cpu.pc;
             if (pc>=tile.trampoline_pc && pc<tile.trampoline_pc+sizeof tile.trampoline) {
                 TheronV1NativeSceneTileHelperResult tr=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n);
@@ -59,10 +59,25 @@ static void run(const char *path,const char *md5,bool jp)
         }
         bool valid=vals[i]<45 && vals[j]<46;
         if (valid) assert(used_lookup && (r==THERON_NATIVE_REFERENCE_MAPPER ||
-            r==THERON_NATIVE_REFERENCE_OTHER_TRAMPOLINE || r==THERON_NATIVE_REFERENCE_LOOKUP ||
+            r==THERON_NATIVE_REFERENCE_LOOKUP ||
             r==THERON_NATIVE_REFERENCE_RETURN));
         else assert(!used_lookup && r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0 &&
             cpu.x==0xfe && cpu.y==0xff);
+    }
+    /* The bank query preserves P and returns MPR3 minus $2000's
+     * bank base in A, using the live JSR frame. */
+    for (unsigned bank=0x68;bank<=0x87;bank++) {
+        ram[0]=0x68; bus.mpr[3]=(uint8_t)bank;
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.bank_query_pc,.p=0x45,.sp=0xee,.x=3,.y=4};
+        TheronV1NativeSceneReferenceResult r=THERON_NATIVE_REFERENCE_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_REFERENCE_STEP && cpu.pc!=0x9000 && steps++<10)
+            r=theron_v1_native_scene_reference_step(&s,&bus,&cpu,&n);
+        if (r!=THERON_NATIVE_REFERENCE_STEP || cpu.pc!=0x9000) fprintf(stderr,"bank %x r%d pc%04x sp%02x n%u\n",bank,r,cpu.pc,cpu.sp,steps);
+        assert(r==THERON_NATIVE_REFERENCE_STEP && cpu.pc==0x9000 && cpu.sp==0xf0);
+        assert(cpu.a==bank-0x68 && cpu.p==0x45 && cpu.x==3 && cpu.y==4);
+        assert(bus.mpr[3]==bank);
     }
     free(track); free(ram); free(cd);
 }

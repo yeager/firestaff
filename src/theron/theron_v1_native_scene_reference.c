@@ -12,10 +12,11 @@ bool theron_v1_native_scene_reference_read(const uint8_t *track,size_t n,
     TheronV1NativeSceneReferenceSource s={.entry_pc=jp?0x5034u:0x5039u,
         .square_pc=jp?0x4fc2u:0x4fc7u,.bounds_pc=jp?0x4fb2u:0x4fb7u,
         .trampoline_pc=jp?0x453au:0x4540u,.mapper_pc=jp?0x44e7u:0x44edu,
-        .lookup_pc=jp?0x50c7u:0x50ccu,.other_trampoline_pc=jp?0x450fu:0x4515u,.tag=TAG};
+        .lookup_pc=jp?0x50c7u:0x50ccu,.bank_query_pc=jp?0x450fu:0x4515u,.tag=TAG};
 #define COPY(pc,dst) scene_media_copy_user(track,n,md5,base+((pc)&8191u),(dst),sizeof(dst))
     if (!COPY(s.entry_pc,s.entry) || !COPY(s.entry_pc+7u,s.body) ||
-        !COPY(s.square_pc,s.square) || !COPY(s.bounds_pc,s.bounds)) return false;
+        !COPY(s.square_pc,s.square) || !COPY(s.bounds_pc,s.bounds) ||
+        !COPY(s.bank_query_pc,s.bank_query)) return false;
 #undef COPY
     *out=s; return true;
 }
@@ -31,6 +32,7 @@ static bool fetch(const TheronV1NativeSceneReferenceSource *s,
     else if (pc>=s->entry_pc+7u && pc<s->entry_pc+7u+sizeof s->body) expected=s->body[pc-s->entry_pc-7u];
     else if (pc>=s->square_pc && pc<s->square_pc+sizeof s->square) expected=s->square[pc-s->square_pc];
     else if (pc>=s->bounds_pc && pc<s->bounds_pc+sizeof s->bounds) expected=s->bounds[pc-s->bounds_pc];
+    else if (pc>=s->bank_query_pc && pc<s->bank_query_pc+sizeof s->bank_query) expected=s->bank_query[pc-s->bank_query_pc];
     else return false;
     if (!rd(b,pc,v) || *v!=expected) return false;
     ++c->pc; return true;
@@ -65,7 +67,7 @@ TheronV1NativeSceneReferenceResult theron_v1_native_scene_reference_step(
         if (target==s->trampoline_pc) r=THERON_NATIVE_REFERENCE_TRAMPOLINE;
         else if (target==s->mapper_pc) r=THERON_NATIVE_REFERENCE_MAPPER;
         else if (target==s->lookup_pc) r=THERON_NATIVE_REFERENCE_LOOKUP;
-        else if (target==s->other_trampoline_pc) r=THERON_NATIVE_REFERENCE_OTHER_TRAMPOLINE;
+
         break;
     }
     case 0x60: REQ(pop(b,&c,&l) && pop(b,&c,&h));
@@ -85,6 +87,16 @@ TheronV1NativeSceneReferenceResult theron_v1_native_scene_reference_step(
             op==0x30 ? !!(c.p&0x80u) : op==0xb0 ? !!(c.p&1u) : !(c.p&2u);
         if (take) c.pc=(uint16_t)(c.pc+(int8_t)l);
         n=take?4:2; break;
+    }
+    case 0x08: REQ(push(b,&c,(uint8_t)(c.p|0x10u))); n=3; break;
+    case 0x28: REQ(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; n=4; break;
+    case 0x43: F(l); REQ(l==8u); c.a=b->mpr[3]; n=4; break;
+    case 0xe5: {
+        F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); uint8_t rhs=(uint8_t)~v;
+        unsigned sum=c.a+rhs+(c.p&1u); uint8_t out=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+            ((~(c.a^rhs)&(c.a^out)&0x80u)?0x40u:0u));
+        c.a=out; nz(&c,c.a); n=4; break;
     }
     case 0x18: c.p&=(uint8_t)~1u; n=2; break;
     case 0x38: c.p|=1u; n=2; break;
