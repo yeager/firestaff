@@ -9,7 +9,10 @@ the position to `0x06023108`. The four entries are (40, 56), (40, 56),
 The native layout API binds the table to the Japanese DM.BIN identity
 and presents the selected canonical DGT2 resource at those coordinates
 on the existing indexed M11 surface. Pixels outside the resource remain
-unchanged. The caller supplies the selector. The game-state conditions
+unchanged. The host placement uses the raw coordinates as its origin.
+The original calls `0x06022898` to map coordinates using runtime
+base, offsets and pitch. Those values at warning time remain unverified.
+The caller supplies the selector. The game-state conditions
 that select and display the warning remain partly understood. The caller
 at `0x06021dd0` selects 0 when the status dword at `0x0607952c` is zero.
 The path at `0x06021e2c` selects 1 when the status at offset 0x40 is
@@ -25,3 +28,24 @@ The test checks all four positions, every surface pixel and palette
 entry, and rejection of changed sources. Missing files skip the test.
 This verifies source layout and indexed presentation. Saturn display
 timing and an independently captured warning screen remain unverified.
+
+## Warning decisions
+
+The native decision helpers model the observed branches of
+`FUN_06021cfc` using caller-supplied status and service results.
+They request the directory scan or BUP status when needed and report
+the warning selector, return value or continuation flag. The caller
+must supply the actual scan, service and user response.
+
+The captured configuration identifies the BIOS BUP initialization
+service and status callback. Sega's backup library manual describes
+the device identifiers and named status results. The numeric service
+result 2 is established here by the retail branch comparison.
+The helper does not establish a complete live startup path.
+
+Run `nexus_v1_warning_decision_real` with the same data directory.
+The test checks the retail instruction anchors and exercises the
+observed branch outcomes.
+
+The [Sega backup library manual](https://antime.kapsi.fi/sega/files/ST-162-R1-092994.pdf)
+defines BupConfig and BUP_Stat status names.
