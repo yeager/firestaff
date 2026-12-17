@@ -13,6 +13,13 @@
 int nexus_v1_sh2_trig(const uint8_t *dm_bin, size_t size, uint16_t angle,
                       int32_t *cosine, int32_t *sine);
 
+/* Apply the horizontal displacement producer at 0x0601ac24 to a
+ * source-coordinate position. Scale is signed 16.16. The vertical word
+ * is preserved and the horizontal additions wrap at 32 bits. The caller
+ * owns collision, input timing and the position's lifetime. */
+int nexus_v1_sh2_move_horizontal(const uint8_t *dm_bin, size_t size,
+    uint16_t angle, int32_t scale, int32_t position[3]);
+
 /* The scene routine at 0x060426a4 interpolates a separate table and
  * writes cosine, sine, sine to the SCU DSP data port. Values have 16
  * fractional bits. The caller must supply the original DM.BIN. */

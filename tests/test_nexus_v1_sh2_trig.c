@@ -64,6 +64,32 @@ int main(int argc, char **argv)
             }
         }
     }
+    {
+        /* The paired New Game capture starts at X=0x24e000, Z=0x3b6000.
+         * Thirty Up frames at heading 0x8000 reduce Z by 0x7800. */
+        int32_t position[3] = {0x24e000, 123, 0x3b6000};
+        unsigned frame;
+        if (nexus_v1_sh2_move_horizontal(data, size - 1, 0x8000, 0x400, position) ||
+            position[0] != 0x24e000 || position[1] != 123 || position[2] != 0x3b6000) {
+            free(data);
+            return 1;
+        }
+        for (frame = 0; frame < 30; ++frame) {
+            if (!nexus_v1_sh2_move_horizontal(data, size, 0x8000, 0x400, position)) {
+                free(data);
+                return 1;
+            }
+        }
+        if (position[0] != 0x24e000 || position[1] != 123 || position[2] != 0x3ae800 ||
+            !nexus_v1_sh2_move_horizontal(data, size, 0x4000, -0x400, position) ||
+            position[0] != 0x24dc00 || position[2] != 0x3ae800 ||
+            !nexus_v1_sh2_move_horizontal(data, size, 0xc000, -0x400, position) ||
+            position[0] != 0x24e000 ||
+            nexus_v1_sh2_move_horizontal(data, size, 0, 0, NULL)) {
+            free(data);
+            return 1;
+        }
+    }
     /* Values at non-cardinal angles from the retail table and SH-2 shifts. */
     if (!nexus_v1_sh2_trig(data, size, 0x1234, &c, &s) || c != 59112 || s != 28292 ||
         !nexus_v1_sh2_trig(data, size, 0x789a, &c, &s) || c != -64448 || s != 11896 ||

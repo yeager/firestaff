@@ -56,3 +56,10 @@ uses the signed product shifted right by 16. The retail table yields
 `(-65536, 0)` for the four quarter turns. Paired movement captures
 establish the North and East signs in DGN coordinates. South and West
 are derived from this arithmetic and await direct movement captures.
+
+The native `nexus_v1_sh2_move_horizontal` applies the same signed fixed-point
+products and wrapping additions to an X/Y/Z position. It preserves Y and
+leaves collision and input timing to its caller. The retail-data test checks
+the captured 30-frame North displacement and signed East/West steps using
+the supplied DM.BIN table. The game loop still uses its existing grid movement
+until the continuous pose and collision route are joined.

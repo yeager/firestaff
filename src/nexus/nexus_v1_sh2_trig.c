@@ -60,3 +60,31 @@ int nexus_v1_sh2_dsp_trig(const uint8_t *dm_bin, size_t size, uint16_t angle,
     *sine = s;
     return 1;
 }
+
+static int32_t movement_word(uint32_t value)
+{
+    return value <= INT32_MAX ? (int32_t)value :
+        (int32_t)((int64_t)value - INT64_C(4294967296));
+}
+
+static int32_t movement_product(int32_t a, int32_t b)
+{
+    int64_t product = (int64_t)a * b;
+    int64_t shifted = product >= 0 ? product / 65536 : -((-product + 65535) / 65536);
+    return movement_word((uint32_t)shifted);
+}
+
+int nexus_v1_sh2_move_horizontal(const uint8_t *dm_bin, size_t size,
+    uint16_t angle, int32_t scale, int32_t position[3])
+{
+    int32_t cosine, sine;
+    if (!position || !nexus_v1_sh2_trig(dm_bin, size, angle, &cosine, &sine))
+        return 0;
+    /* 0601ac24..0601ac6c calls the sine/cosine routines and
+     * 060873b4 multiplies signed 16.16 values before adding them. */
+    position[0] = movement_word((uint32_t)position[0] +
+                                (uint32_t)movement_product(sine, scale));
+    position[2] = movement_word((uint32_t)position[2] +
+                                (uint32_t)movement_product(cosine, scale));
+    return 1;
+}
