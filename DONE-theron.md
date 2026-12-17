@@ -1,3 +1,14 @@
+## 2026-12-17 — connect ground commands and IRQ return
+
+The ground command owner evaluates each inline triple against live RAM and
+preserves the source handler and renderer continuations. The bounded IRQ2
+restore projects the saved register and interrupt frame after RTS. The
+stage-two ID $0B path now advances its cursor to the external-call boundary.
+Original-media and System Card source checks pass on trv2. Live CPU timing
+and scene scheduling remain unbound. See [ground commands](docs/theron-scene-ground-commands.md),
+[IRQ restore](docs/theron-irq2-restore.md) and
+[indexed store](docs/theron-stage2-indexed-store.md).
+
 ## 2026-12-17 — connect bounded cold-scene and host scanout paths
 
 The host scanout samples live VDC/VCE state per active line and binds a

@@ -50,4 +50,21 @@ typedef struct {
 bool theron_v1_stage2_id0b_store(const uint8_t mpr[8], uint8_t *ram,
     size_t size, uint8_t initial_y, TheronV1Stage2BankRead read_bank,
     void *context, TheronV1Stage2Id0B *out);
+
+typedef struct {
+    TheronV1Stage2Id0B id0b;
+    uint16_t cursor, next_pc;
+    uint8_t a;
+    bool carry, zero, negative, overflow;
+} TheronV1Stage2Id0BAdvance;
+
+/* Execute the selected ID $0B and its $427D/$40F9/$40E4 cursor tail.
+ * $40DC cleared Y before dispatch. The caller must own the live stage-two
+ * mappings and CPU decimal flag. Decimal mode is unsupported and rejected.
+ * The next PC is $40CC, before the external JSR $4AF7 and JSR $E063.
+ * No interrupt, external call or next dispatch is executed. On failure
+ * work RAM and output remain unchanged. */
+bool theron_v1_stage2_id0b_advance(const uint8_t mpr[8], uint8_t *ram,
+    size_t size, bool decimal_mode, TheronV1Stage2BankRead read_bank,
+    void *context, TheronV1Stage2Id0BAdvance *out);
 #endif

@@ -68,6 +68,39 @@ static void exercise(Bank *bank)
     assert(!theron_v1_stage2_id0b_store(mpr,ram,sizeof ram,0,
                                        read_bank,bank,&id));
     assert(ram[0x78a] == 0xfe && id.store.a == old_id.store.a);
+    /* The ID $0B tail advances the source cursor by three and stops
+     * before the external calls at $40CC. */
+    ram[0x1c]=0xfe; ram[0x1d]=0x21;
+    ram[0x1fe]=0x0b; ram[0x1ff]=0x0a; ram[0x200]=0xfe;
+    TheronV1Stage2Id0BAdvance advance={0};
+    assert(theron_v1_stage2_id0b_advance(mpr,ram,sizeof ram,false,
+                                         read_bank,bank,&advance));
+    assert(advance.cursor==0x2201 && advance.next_pc==0x40cc &&
+           advance.a==0x22 && !advance.carry && !advance.zero &&
+           !advance.negative && !advance.overflow &&
+           ram[0x1c]==1 && ram[0x1d]==0x22 && ram[0x78a]==0xfe);
+    /* Cursor crosses the signed high-byte boundary. */
+    mpr[3]=0xf8; mpr[4]=0xf8;
+    ram[0x1c]=0xfe; ram[0x1d]=0x7f;
+    ram[0x1ffe]=0x0b; ram[0x1fff]=0x0a; ram[0]=0x81;
+    assert(theron_v1_stage2_id0b_advance(mpr,ram,sizeof ram,false,
+                                         NULL,NULL,&advance));
+    assert(advance.cursor==0x8001 && advance.negative && advance.overflow &&
+           !advance.carry && ram[0x78a]==0x81);
+    /* $FFFF wraps to $0000 in the operand address and cursor. */
+    mpr[7]=0xf8; mpr[0]=0xf8;
+    ram[0x1c]=0xfe; ram[0x1d]=0xff;
+    assert(theron_v1_stage2_id0b_advance(mpr,ram,sizeof ram,false,
+                                         NULL,NULL,&advance));
+    assert(advance.cursor==1 && advance.carry && advance.zero &&
+           !advance.overflow && ram[0x78a]==0x81);
+    ram[0x1c]=0xfe; ram[0x1d]=0xff;
+    assert(!theron_v1_stage2_id0b_advance(mpr,ram,sizeof ram,true,
+                                          NULL,NULL,&advance));
+    ram[0x1ffe]=0x0c;
+    assert(!theron_v1_stage2_id0b_advance(mpr,ram,sizeof ram,false,
+                                          NULL,NULL,&advance));
+    assert(ram[0x1c]==0xfe && ram[0x1d]==0xff);
     /* Source aliases the destination. The read happens before the store. */
     ram[0x1c] = 0x89; ram[0x1d] = 0x27; ram[0x78a] = 0;
     assert(theron_v1_stage2_indexed_store(mpr,ram,sizeof ram,0x0a,1,
@@ -110,6 +143,15 @@ static void original(const char *path, const char *md5, bool jp)
                                     0x27,0x80,0x1a};
     assert(!memcmp(bank.bytes+0x1f8,reader,sizeof reader));
     assert(!memcmp(bank.bytes+0x259,store,sizeof store));
+    static const uint8_t advance_tail[] = {
+        0x18,0x65,0x1c,0x85,0x1c,0x62,0x65,0x1d,0x85,0x1d,0x80,0xdc
+    };
+    static const uint8_t step3[] = {0xa9,0x03,0x80,0xe7};
+    static const uint8_t tail[] = {0x4c,0xf9,0x40};
+    assert(!memcmp(bank.bytes+0xe4,advance_tail,sizeof advance_tail));
+    assert(!memcmp(bank.bytes+0xf9,step3,sizeof step3));
+    assert(!memcmp(bank.bytes+0x27d,tail,sizeof tail));
+    assert(bank.bytes[0x123]==0x59 && bank.bytes[0x124]==0x42);
     exercise(&bank);
     /* Compose the indexed store with the stage-two return for raw media.
      * The pointer and X/Y are controlled test inputs, while the copied byte

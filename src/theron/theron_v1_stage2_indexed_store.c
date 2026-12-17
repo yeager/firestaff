@@ -72,3 +72,33 @@ bool theron_v1_stage2_id0b_store(const uint8_t mpr[8], uint8_t *ram,
     *out = result;
     return true;
 }
+
+bool theron_v1_stage2_id0b_advance(const uint8_t mpr[8], uint8_t *ram,
+    size_t size, bool decimal_mode, TheronV1Stage2BankRead read_bank,
+    void *context, TheronV1Stage2Id0BAdvance *out)
+{
+    if (!mpr || !ram || size < 8192u || !out || decimal_mode) return false;
+    uint16_t cursor = stage2_pointer(ram);
+    uint8_t opcode;
+    /* 0DC..0E1 dispatches through the source table to 259 for bashB. */
+    if (!stage2_read(mpr,ram,cursor,read_bank,context,&opcode) || opcode != 0x0bu)
+        return false;
+    TheronV1Stage2Id0BAdvance result;
+    if (!theron_v1_stage2_id0b_store(mpr,ram,size,0,read_bank,context,
+                                     &result.id0b)) return false;
+    /* 0F9 LDA #bash3; 0E4 CLC/ADC C/STA C/CLA/
+     * ADC D/STA D. Preserve the byte carry into the high addition. */
+    unsigned low = (cursor & 0xffu) + 3u;
+    unsigned high = (cursor >> 8) + (low >> 8);
+    ram[0x1c] = (uint8_t)low;
+    ram[0x1d] = (uint8_t)high;
+    result.cursor = (uint16_t)(low & 0xffu) | (uint16_t)((high & 0xffu) << 8);
+    result.next_pc = 0x40ccu;
+    result.a = (uint8_t)high;
+    result.carry = high > 0xffu;
+    result.zero = result.a == 0;
+    result.negative = (result.a & 0x80u) != 0;
+    result.overflow = (cursor >> 8) == 0x7fu && low > 0xffu;
+    *out = result;
+    return true;
+}
