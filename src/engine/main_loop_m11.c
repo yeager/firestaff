@@ -12984,10 +12984,40 @@ static M12_MenuInput m11_held_motion_input_from_gamepad(
     return M12_MENU_INPUT_NONE;
 }
 
-/* Observe all held Theron directional bindings without changing the
- * compatibility command dispatch. Host loop iterations are not source
- * IRQs. Sampling is unavailable while the SDL window lacks focus. */
-static void m11_theron_observe_host_motion(M11_GameViewState *view)
+uint8_t M11_TheronHeldGamepadPad(const M12_GamepadStatus *status,
+    const M12_GamepadMap *map, uint8_t held)
+{
+    static const SDL_GamepadAxis axes[]={
+        SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_RIGHTX
+    };
+    if (!status || !status->handle || !map || !map->enabled) return held;
+    for (int action=0; action<M12_ACTION_COUNT; ++action) {
+        SDL_GamepadButton buttons[2]={
+            M12_GamepadMap_GetButton(map,(M12_InputAction)action),
+            M12_GamepadMap_GetSecondaryButton(map,(M12_InputAction)action)
+        };
+        for (unsigned i=0;i<2;++i) {
+            uint8_t next;
+            if (buttons[i]==SDL_GAMEPAD_BUTTON_INVALID ||
+                !SDL_GetGamepadButton(status->handle,buttons[i])) continue;
+            M12_MenuInput input=m11_gamepad_button_input(map,buttons[i],1);
+            if (theron_v1_host_held_direction_add(input,held,&next) ||
+                theron_v1_host_held_button_add(input,held,&next)) held=next;
+        }
+    }
+    for (unsigned i=0;i<sizeof axes/sizeof axes[0];++i) {
+        uint8_t next;
+        M12_MenuInput input=m11_gamepad_axis_input(map,axes[i],
+            SDL_GetGamepadAxis(status->handle,axes[i]),1);
+        if (theron_v1_host_held_direction_add(input,held,&next)) held=next;
+    }
+    return held;
+}
+
+/* Observe held host controls. Host loop iterations are not source IRQs.
+ * Sampling is unavailable while the SDL window lacks focus. */
+static void m11_theron_observe_host_motion(M11_GameViewState *view,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map)
 {
     if (!m11_game_view_is_theron(view)) {
         M11_GameView_TheronObserveHostMotion(view, 0, 0, 0);
@@ -13012,6 +13042,7 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view)
             }
         }
     }
+    if (focused) pad=M11_TheronHeldGamepadPad(gamepad,map,pad);
     int mouse_primary = focused &&
         (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK) != 0;
     M11_GameView_TheronObserveHostMotion(view, pad, mouse_primary, focused);
@@ -17022,7 +17053,7 @@ native_end_return_to_menu:
                 }
             }
         }
-        m11_theron_observe_host_motion(&gameView);
+        m11_theron_observe_host_motion(&gameView,&gamepadStatus,&gamepadMap);
         if (input == M12_MENU_INPUT_NONE &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&

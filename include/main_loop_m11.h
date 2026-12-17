@@ -159,6 +159,10 @@ int M11_MapSourcePointToPresentedForPresentation(int presentationMode,
    CSB then consumes them through its source-backed COMMAND.C dispatcher. */
 M12_MenuInput M11_GamepadActionToMenuInput(M12_InputAction action,
                                            int gameplayActive);
+/* Add currently held configured gamepad controls to the Theron pad
+ * snapshot. The caller owns focus and the source IRQ sampling boundary. */
+uint8_t M11_TheronHeldGamepadPad(const M12_GamepadStatus *status,
+    const M12_GamepadMap *map, uint8_t held);
 M12_MenuInput M11_GamepadAxisToMenuInput(SDL_GamepadAxis axis,
                                          M12_AxisRole role,
                                          int processedValue,

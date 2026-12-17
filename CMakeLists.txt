@@ -70052,7 +70052,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue)
+    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_clip_finish scene_clip_pipeline)
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
             add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
             target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
@@ -70070,6 +70070,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_descriptor_trace.py"
         --test "$<TARGET_FILE:test_theron_v1_scene_descriptor>")
     set_tests_properties(theron_v1_scene_descriptor_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_clip_finish_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_clip_finish_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_clip_finish>")
+    set_tests_properties(theron_v1_scene_clip_finish_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_clip_pipeline_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_clip_pipeline_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_clip_pipeline>")
+    set_tests_properties(theron_v1_scene_clip_pipeline_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 

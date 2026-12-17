@@ -2232,11 +2232,16 @@ The [object draw boundary](../theron-v1-scene-object-draw.md) projects
 the call entry and return around the external draw. The
 [descriptor](../theron-v1-scene-descriptor.md) and
 [clipping prefix](../theron-v1-scene-clip-prefix.md) have separate
-source checks and pinned cold-trace comparisons. The remaining clipping
-and draw routines still require live state ownership.
+source checks and pinned cold-trace comparisons. The
+[clipping completion](../theron-v1-scene-clip-finish.md) covers the
+remainder of $C39E. The draw routines still require live state ownership.
 
 The [teleporter departure trace](../source-lock/theron-disassembly/theron-teleporter-party-departure-20261217.md)
 also binds the original linked actuator to the queued event. Native movement
 now schedules the verified departure and exposes the delayed tile state to
 movement and scene inputs. Automatic teleportation while standing on a newly
 opened pad remains unverified in the native scene scheduler.
+
+The host motion sampler also reads held configured SDL gamepad buttons and
+axes while the game window has focus. The virtual gamepad test covers held
+and released inputs. Source IRQ ownership remains a separate requirement.
