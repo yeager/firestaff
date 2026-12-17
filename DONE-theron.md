@@ -14282,3 +14282,8 @@ Cold startup verifies the disc-derived boot signature and reaches $2B26.
 The offline check confirms the original System Card comparison bytes match
 both authenticated Track 02 images. Loaded startup and timed tile execution
 also advance. The Debug native suite passes with the US CloneCD audio skip.
+
+Cold startup completes the second live boot comparison and reaches $2BFC.
+Loaded startup executes the indexed copy and returns to the next service.
+Timed tile execution follows the source split helper. The Debug native
+suite passes with the US CloneCD audio skip.
