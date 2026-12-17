@@ -3230,3 +3230,13 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Bind the scene and scan-clock publication to the native runtime's actual
   IRQ, mutable bank state and display timing. Verify keyboard and mouse
   through a playable native frame sequence.
+
+## 2026-12-17 — connect source continuations to native execution
+
+- Route live ground triples through the bounded handler and lookup bridge.
+  Keep unsupported branches explicit and verify source mutations between calls.
+- Establish the live CPU, IRQ, mapped RAM and device timing owner before
+  scheduling cold scanout in M11. The source projections require caller-owned
+  state and do not yet establish a playable scene loop.
+- Replace remaining controlled cold-entry inputs with their live script and
+  save-memory producers, and verify movement and mouse input over native frames.

@@ -1,3 +1,18 @@
+## 2026-12-17 — connect bounded cold-scene and host scanout paths
+
+The host scanout samples live VDC/VCE state per active line and binds a
+successfully published cold draw to its world pose. The US frame 2951
+reference matches all 64,000 pixels. The caller still owns CPU and IRQ timing.
+
+The ground lookup bridge composes the supported handler, lookup traversal,
+finish and object-render continuations. Stage-two return, BRK and the IRQ2
+prefix project bounded source operations. The cold JP composition checks
+source-derived shadows against private capture evidence, including the
+separate cold-loaded sector and a fresh BRAM fixture. See
+[host scanout](docs/theron-host-scan-frame.md),
+[ground lookup](docs/theron-scene-ground-lookup-bridge.md) and
+[IRQ2 prefix](docs/theron-irq2-prefix.md).
+
 ## 2026-12-17 — join visibility traversal and adjacent masks
 
 The visibility walk joins descriptor resolution and record continuation
