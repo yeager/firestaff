@@ -47,6 +47,12 @@ int nexus_v1_saturn_move_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
     uint16_t angle, int32_t scale, uint8_t *output, size_t capacity);
 
+/* Apply the 0601974e vector with its original scale and intermediate
+ * rounding, then normalize. The output and failure rules above apply. */
+int nexus_v1_saturn_move_scaled_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity);
+
 typedef struct {
     uint16_t angle;
     int16_t remaining;

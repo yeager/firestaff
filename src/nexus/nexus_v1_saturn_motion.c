@@ -21,9 +21,10 @@ static void motion_store(uint8_t *p, int32_t value)
     p[3] = (uint8_t)word;
 }
 
-int nexus_v1_saturn_move_placement(const uint8_t *record, size_t size,
+static int move_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
-    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity)
+    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity,
+    int (*move)(const uint8_t *, size_t, uint16_t, int32_t, int32_t *))
 {
     uint8_t candidate[16];
     int32_t offsets[3];
@@ -33,9 +34,25 @@ int nexus_v1_saturn_move_placement(const uint8_t *record, size_t size,
     offsets[0] = motion_long(candidate + 8);
     offsets[1] = 0;
     offsets[2] = motion_long(candidate + 12);
-    if (!nexus_v1_sh2_move_horizontal(dm, dm_size, angle, scale, offsets)) return -1;
+    if (!move(dm, dm_size, angle, scale, offsets)) return -1;
     motion_store(candidate + 8, offsets[0]);
     motion_store(candidate + 12, offsets[2]);
     return nexus_v1_saturn_normalize_placement(candidate, sizeof(candidate),
         map_width, map_height, output, capacity);
+}
+
+int nexus_v1_saturn_move_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity)
+{
+    return move_placement(record, size, map_width, map_height, dm, dm_size,
+        angle, scale, output, capacity, nexus_v1_sh2_move_horizontal);
+}
+
+int nexus_v1_saturn_move_scaled_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity)
+{
+    return move_placement(record, size, map_width, map_height, dm, dm_size,
+        angle, scale, output, capacity, nexus_v1_sh2_move_scaled_horizontal);
 }

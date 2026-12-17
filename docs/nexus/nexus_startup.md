@@ -2754,3 +2754,27 @@ publishes the updated record only on success. Link
 `nexus_v1_saturn_motion.c` with the position and SH-2 trigonometry sources
 and add `--composed-move` to the analyzer to verify the entry point against
 all 98 transitions. The movement scale remains supplied by the caller.
+
+### Source-scaled placement movement
+
+The player placement routine at SH-2 0x0601974e receives a scale in r5.
+Its fixed multiply extracts the product before the three two-bit shifts
+at 0x0601978a..0x060197a6. The intermediate rounding matters for
+non-cardinal headings. `nexus_v1_sh2_move_scaled_horizontal` preserves
+that order, and `nexus_v1_saturn_move_scaled_placement` applies the
+vector and normalizes the source record.
+
+Paired deterministic Ymir runs retained 594 scale/vector calls and
+register snapshots, including 99 calls from the player placement
+caller. All 594 native vectors match the source stores. The composed
+placement matches all 98 consecutive player transitions, including the
+cell crossing. The observed player scale is 0x400 for 98 calls and
+0x800 for one. The other callers use different scales. The source of
+the scale and the collision and input decisions remain to be bound.
+
+The external evidence is in
+`firestaff-evidence/nexus/nexus_move_vector_20261217` on Extern-disk.
+Verify its SHA-256 manifest and run
+`scripts/verify_nexus_scaled_motion.py --help` for the paired trace
+and native-library arguments. The placement trace comes from the
+separate `nexus_placement_rebase_20261217` capture.

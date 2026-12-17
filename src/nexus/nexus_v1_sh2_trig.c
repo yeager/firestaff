@@ -88,3 +88,19 @@ int nexus_v1_sh2_move_horizontal(const uint8_t *dm_bin, size_t size,
                                 (uint32_t)movement_product(cosine, scale));
     return 1;
 }
+
+int nexus_v1_sh2_move_scaled_horizontal(const uint8_t *dm_bin, size_t size,
+    uint16_t angle, int32_t scale, int32_t position[3])
+{
+    int32_t cosine, sine;
+    uint32_t dx, dz;
+    if (!position || !nexus_v1_sh2_trig(dm_bin, size, angle, &cosine, &sine))
+        return 0;
+    /* 0601976c and 06019782 extract the fixed products before the
+     * three shll2 instructions at each axis. */
+    dx = (uint32_t)movement_product(sine, scale) << 6;
+    dz = (uint32_t)movement_product(cosine, scale) << 6;
+    position[0] = movement_word((uint32_t)position[0] + dx);
+    position[2] = movement_word((uint32_t)position[2] + dz);
+    return 1;
+}

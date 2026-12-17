@@ -20,6 +20,13 @@ int nexus_v1_sh2_trig(const uint8_t *dm_bin, size_t size, uint16_t angle,
 int nexus_v1_sh2_move_horizontal(const uint8_t *dm_bin, size_t size,
     uint16_t angle, int32_t scale, int32_t position[3]);
 
+/* Execute the placement vector at 0x0601974e. The source multiplies
+ * the signed scale by each trig value, extracts the fixed product, then
+ * shifts it six bits. This preserves the source's intermediate rounding.
+ * The vertical component is unchanged. */
+int nexus_v1_sh2_move_scaled_horizontal(const uint8_t *dm_bin, size_t size,
+    uint16_t angle, int32_t scale, int32_t position[3]);
+
 /* The scene routine at 0x060426a4 interpolates a separate table and
  * writes cosine, sine, sine to the SCU DSP data port. Values have 16
  * fractional bits. The caller must supply the original DM.BIN. */

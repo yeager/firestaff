@@ -97,6 +97,21 @@ int main(int argc, char **argv)
         free(data);
         return 1;
     }
+    {
+        /* 0601974e extracts the product before shifting it six bits.
+         * The low bits differ from multiplying by a scaled input. */
+        int32_t position[3] = {0, 123, 0};
+        if (nexus_v1_sh2_move_scaled_horizontal(data, size - 1, 0x1234, 40550, position) ||
+            position[0] != 0 || position[1] != 123 || position[2] != 0 ||
+            !nexus_v1_sh2_move_scaled_horizontal(data, size, 0x1234, 40550, position) ||
+            position[0] != 1120320 || position[1] != 123 || position[2] != 2340800 ||
+            !nexus_v1_sh2_move_scaled_horizontal(data, size, 0x1234, -40550, position) ||
+            position[0] != -64 || position[2] != -64 ||
+            nexus_v1_sh2_move_scaled_horizontal(data, size, 0, 0, NULL)) {
+            free(data);
+            return 1;
+        }
+    }
     if (nexus_v1_sh2_dsp_trig(data, NEXUS_V1_SH2_DSP_TRIG_OFFSET + 515, 0, &c, &s) ||
         !nexus_v1_sh2_dsp_trig(data, size, 0, &c, &s) || c != 65535 || s != 0 ||
         !nexus_v1_sh2_dsp_trig(data, size, 0x4000, &c, &s) || c != 0 || s != 65535 ||
