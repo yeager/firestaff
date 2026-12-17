@@ -829,7 +829,223 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xc8c1:
         if (!call(r,&c,0xc8c3,0xc96a)) goto fault;
         *cycles=7; break;
-    case 0xc8c4: case 0xc922: case 0xc950: case 0xc96a:
+    /* $222D is the first pad's pressed-edge byte, written by $E4D8.
+     * The source loops through the display until Run ($08) or Select
+     * ($04) changes. It never substitutes a host button for this byte. */
+    case 0xc8c4:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x222d,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xc8c7: compare(&c,c.a,8); c.pc+=2; *cycles=2; break;
+    case 0xc8c9: c.pc=(c.p&2u) ? 0xc8d2 : 0xc8cb; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xc8cb: compare(&c,c.a,4); c.pc+=2; *cycles=2; break;
+    case 0xc8cd: c.pc=(c.p&2u) ? 0xc8cf : 0xc897; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xc8cf: c.a=1; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc8d1:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xc8d2: case 0xc8d6: case 0xc8dc: case 0xc8e0:
+        c.a=c.pc==0xc8d2 ? 0x99 : c.pc==0xc8dc ? 0xb1 : 0xca;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc8d4: case 0xc8d8: case 0xc8de: case 0xc8e2:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            (c.pc==0xc8d4 || c.pc==0xc8de) ? 0x20f8 : 0x20f9,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc8da: case 0xc8e4:
+        if (!call(r,&c,(uint16_t)(c.pc+1u),0xc950)) goto fault;
+        *cycles=8; break; /* BSR */
+    case 0xc8e6:
+        if (!call(r,&c,0xc8e8,0xf091)) goto fault;
+        *cycles=7; break;
+    case 0xf091:
+        if (!call(r,&c,0xf092,0xf0ee)) goto fault;
+        *cycles=8; break;
+    case 0xf0ee: if (!push(r,&c,c.x)) goto fault; c.pc++; *cycles=3; break;
+    case 0xf0ef: c.x=9; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xf0f1:
+        if (!theron_v1_scene_cold_bus_write(r->bus,(uint16_t)(0x224cu+c.x),0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf0f4: --c.x; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xf0f5: c.pc=(c.p&2u) ? 0xf0f7 : 0xf0f1; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xf0f7: if (!pop(r,&c,&c.x)) goto fault; nz(&c,c.x); c.pc++; *cycles=4; break;
+    case 0xf0f8:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xf093: c.a=0; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xf095:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x224c,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf098:
+        if (!call(r,&c,0xf09a,0xe900)) goto fault;
+        *cycles=7; break;
+    case 0xe900:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x22a4,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe903: c.pc=(c.p&2u) ? 0xe905 : 0xe900; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe905:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x229b,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe908: c.a=0x81; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe90a:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x1801,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe90d:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&lo)) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&0x80u) ? 0u : 2u));
+        c.pc+=4; *cycles=8; break;
+    case 0xe911: c.pc=(c.p&2u) ? 0xe944 : 0xe913; *cycles=(c.p&2u) ? 4 : 2; break;
+    /* $E913–$E9C4: live CD selection and command handshake. */
+    case 0xe913: c.a=0x60; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe915: case 0xea31: case 0xea37:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1802,&lo) ||
+            !theron_v1_scene_cold_bus_write(r->bus,0x1802,c.pc==0xea37 ?
+                (uint8_t)(lo|c.a) : (uint8_t)(lo&~c.a))) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|
+            ((lo&c.a) ? 0u : 2u));
+        c.pc+=3; *cycles=7; break;
+    case 0xe918: case 0xe944:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x1800,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe947: c.x=0; c.pc++; *cycles=2; break; /* CLX preserves P */
+    case 0xe91b: case 0xe97a: case 0xe95d:
+        if (c.pc==0xe91b) { c.x=0x95; nz(&c,c.x); c.pc+=2; *cycles=2; }
+        else if (c.pc==0xe95d) { c.x=0; c.pc++; *cycles=2; }
+        else {
+            if (!theron_v1_scene_cold_bus_read(r->bus,(uint16_t)(0x224cu+c.x),&c.a)) goto fault;
+            nz(&c,c.a); c.pc+=3; *cycles=5;
+        }
+        break;
+    case 0xe91d: case 0xe94f: case 0xea2f: case 0xea35:
+        c.a=c.pc==0xe91d ? 0xed : c.pc==0xe94f ? 0x5a : 0x80;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe91f: case 0xe951: --c.a; nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe920: case 0xe952:
+        c.pc=(c.p&2u) ? (c.pc==0xe920 ? 0xe922 : 0xe954) :
+            (c.pc==0xe920 ? 0xe91f : 0xe951);
+        *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe922: case 0xe923: case 0xe924:
+    case 0xe981: case 0xe982: case 0xe983: case 0xe984:
+        c.pc++; *cycles=2; break;
+    case 0xe925: case 0xe955: case 0xe97d:
+        if (c.pc==0xe97d) ++c.x; else --c.x;
+        nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xe926: case 0xe956:
+        c.pc=(c.p&2u) ? (c.pc==0xe926 ? 0xe928 : 0xe958) :
+            (c.pc==0xe926 ? 0xe91d : 0xe948);
+        *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe928:
+        c.a=0xff; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe92a: case 0xe97e:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x1801,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe92d: case 0xe936: case 0xe93c: case 0xea29:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&lo)) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|
+            ((lo&(c.pc==0xe93c ? 0x80u : 0x40u)) ? 0u : 2u));
+        c.pc+=4; *cycles=8; break;
+    case 0xe931: case 0xe93a: case 0xe940: case 0xea2d:
+        if (c.pc==0xe931) c.pc=(c.p&2u) ? 0xe908 : 0xe933;
+        else if (c.pc==0xe93a) c.pc=(c.p&2u) ? 0xe93c : 0xe933;
+        else if (c.pc==0xe940) c.pc=(c.p&2u) ? 0xe942 : 0xe936;
+        else c.pc=(c.p&2u) ? 0xea2f : 0xea29;
+        *cycles=(c.p&2u) ? (r->cpu->pc==0xe93a || r->cpu->pc==0xe940 || r->cpu->pc==0xea2d ? 4 : 2) :
+            (r->cpu->pc==0xe93a || r->cpu->pc==0xe940 || r->cpu->pc==0xea2d ? 2 : 4);
+        break;
+    case 0xe933: case 0xe985:
+        if (!call(r,&c,(uint16_t)(c.pc+2u),0xea27)) goto fault;
+        *cycles=7; break;
+    case 0xe942: case 0xe958: case 0xe988:
+        c.pc=c.pc==0xe942 ? 0xe908 : c.pc==0xe958 ? 0xe908 : 0xe95e;
+        *cycles=4; break;
+    case 0xe948: case 0xe95e:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe94b: case 0xe961: case 0xe96a:
+        c.a&=c.pc==0xe94b ? 0x40u : c.pc==0xe961 ? 0xf8u : 0xb8u;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe94d: c.pc=(c.p&2u) ? 0xe94f : 0xe95a; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe954: c.pc++; *cycles=2; break;
+    case 0xe95a:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe963:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe966: case 0xe96c: case 0xe970: case 0xe974:
+        compare(&c,c.a,c.pc==0xe966 ? 0xd0 : c.pc==0xe96c ? 0x98 :
+            c.pc==0xe970 ? 0x88 : 0x80);
+        c.pc+=2; *cycles=2; break;
+    case 0xe968: case 0xe96e: case 0xe972: case 0xe976: {
+        uint16_t pc=c.pc;
+        c.pc=(c.p&2u) ? (pc==0xe968 ? 0xe97a : 0xe98a) : pc+2u;
+        *cycles=(c.p&2u) ? 4 : 2; break;
+    }
+    case 0xe978: c.pc=0xe95e; *cycles=4; break;
+    case 0xea27:
+        if (!call(r,&c,0xea28,0xea35)) goto fault;
+        *cycles=8; break;
+    case 0xea34: case 0xea3a:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xe98a:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x22a4,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe98d:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2248,&lo)) goto fault;
+        c.a|=lo; nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe990: c.pc=(c.p&2u) ? 0xe992 : 0xe9c4; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe992:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x224c,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe995: compare(&c,c.a,0xd9); c.pc+=2; *cycles=2; break;
+    case 0xe997:
+        if (!(c.p&2u)) { c.pc=0xe9a4; *cycles=4; }
+        else { c.pc=0xe999; *cycles=2; } break;
+    case 0xe999:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x224d,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe99c: case 0xe9a0:
+        compare(&c,c.a,c.pc==0xe99c ? 1 : 2); c.pc+=2; *cycles=2; break;
+    case 0xe99e: case 0xe9a2:
+        c.pc=(c.p&2u) ? 0xe9c4 : c.pc+2u; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xe9a4:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2241,&c.x)) goto fault;
+        nz(&c,c.x); c.pc+=3; *cycles=5; break;
+    case 0xe9a7:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe9aa: c.a&=0xf8; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe9ac:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9af: c.p=(uint8_t)((c.p&~2u)|((c.a&0x40u) ? 0u : 2u)); c.pc+=2; *cycles=2; break;
+    case 0xe9b1: c.pc=(c.p&2u) ? 0xe9b3 : 0xe9c4; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe9b3: c.a=c.x; nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe9b4: c.p|=1u; c.pc++; *cycles=2; break;
+    case 0xe9b5: {
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2241,&lo)) goto fault;
+        int diff=(int)c.a-lo-((c.p&1u) ? 0 : 1);
+        hi=(uint8_t)diff;
+        c.p=(uint8_t)((c.p&~0x41u)|(diff>=0 ? 1u : 0u)|
+            (((c.a^lo)&(c.a^hi)&0x80u) ? 0x40u : 0u));
+        c.a=hi; nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    }
+    case 0xe9b8: c.a^=0xffu; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe9ba: ++c.a; nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe9bb: compare(&c,c.a,0xfe); c.pc+=2; *cycles=2; break;
+    case 0xe9bd: c.pc=(c.p&1u) ? 0xe9bf : 0xe9a7; *cycles=(c.p&1u) ? 2 : 4; break;
+    case 0xe9bf: c.a=1; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe9c1:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x229b,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe9c4:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xe10c: c.x=c.a; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xe10d: c.pc=(c.p&2u) ? 0xe118 : 0xe10f; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xf09b:
+        if (!call(r,&c,0xf09d,0xe9c5)) goto fault;
+        *cycles=7; break;
+    case 0xc922: case 0xc950: case 0xc96a: case 0xe9c5: case 0xe10f: case 0xe118:
         return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }

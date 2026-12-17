@@ -24,6 +24,10 @@ def main():
     # This verifies the bounded source and the bank $16 payload identity only.
     # It does not establish that the transferred pixels are unobservable.
     for lo, hi, digest in (
+        (0x1091, 0x10f9, "85a9b8912a5f4a9c92b4f5f46bc7418cdf45b4c9c9a0921a3795c96b14300ef2"),
+        (0x1900, 0x19c5, "2d843d8969a48029db50e42246bd17f92b20f2fc5feeea664e0f91778f870113"),
+        (0x1a27, 0x1a3b, "2637f6be96dad3eb03288f8722fb8069b2620e46ba44c95cad48b390d2fdde8d"),
+        (0x28c4, 0x28e9, "65d0c4bcc6db0bb821361a6d7ad05fc89b8729db37dc50955cf6d14d4c8fadd3"),
         (0x1e92, 0x1ec2, "77cae5fef9cb3c119d59f5c5e21c732b5ec51e120606ad3955fb0cf57296117b"),
         (0x286b, 0x28c4, "392d839c1340063cf245e98099511c753eec9bd7c254a8df0f7911aaf49396c6"),
         (0x2922, 0x297b, "0b442672901f5a4f632e16a0aba2151ede48de7370059d61caf283d0a3c4c43e"),
@@ -46,6 +50,8 @@ def main():
                 (0x2d,0,11,7,10),(0x3b,0,11,8,10)],
         0xa56: [(0,0,8,5,15),(0x13,0,8,6,16),(0x27,0,17,7,2)],
         0xa84: [(0,16,8,18,16)],
+        0xa99: [(0,0,7,20,19)],
+        0xab1: [(0,16,8,18,16)],
     }
     for start, records in expected.items():
         offset = start

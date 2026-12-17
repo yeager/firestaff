@@ -14,7 +14,9 @@ typedef struct {
     TheronV1ResetSplashOpaque splash_opaque;
     unsigned splash_phase;
     unsigned phase;
-    bool bound, boundary, sample_due;
+    /* During a proven non-dispatching IRQ1, saved A and/or N/Z may be
+     * opaque. Their stack slots are private to the IRQ/RTI owner. */
+    bool bound, boundary, sample_due, splash_irq_shadow;
     uint8_t previous_p;
     uint16_t vector;
 } TheronV1NativePowerMachine;

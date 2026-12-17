@@ -14205,3 +14205,7 @@ branches and their live service calls. The full Debug executable builds.
 The timed tile scan now executes its nested multiplier and resumes the tile
 kernel. Loaded startup reaches the live item-service range check. The Debug
 executable and JP/US power and boot-bridge tests pass on trv2.
+
+Cold JP and US runs now cross the physical Run signal and CD startup
+handshake. Forced opaque IRQ1/RTI and Select paths pass. Timed tile kernel
+execution reaches the live projection service call.

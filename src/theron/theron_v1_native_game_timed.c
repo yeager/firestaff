@@ -971,7 +971,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->scene_chain_enabled && g->scene_phase) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         unsigned max_cycles=g->scene_phase==12 ? 209u : g->scene_phase==8 ? 137u :
-            g->scene_phase==11 ? 41u : (g->scene_phase==34 || g->scene_phase==37 || g->scene_phase==42) ? 53u :
+            g->scene_phase==11 ? 41u : (g->scene_phase==34 || g->scene_phase==37 || g->scene_phase==42 ||
+                g->scene_phase==48 || g->scene_phase==49) ? 53u :
             (g->scene_phase==21 || g->scene_phase==23) ? 65u : 8u;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,max_cycles*ratio,budget)) goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
@@ -1362,9 +1363,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                     goto fault;
                 g->scene_nested_return_pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
                 g->scene_phase=46;
-            } else if (r==THERON_NATIVE_TILE_HELPER_OPEN_TAIL) {
+            } else if (r==THERON_NATIVE_TILE_HELPER_OPEN_TAIL) g->scene_phase=48; else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            break;
+        }
+        case 48: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_KERNEL_CALL || r==THERON_NATIVE_TILE_HELPER_KERNEL_RETURN) {
                 g->scene_phase=35; g->scene_prelude_call=true;
             } else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            else if (cpu->pc==g->scene_tile_helper.trampoline_pc) g->scene_phase=49;
+            break;
+        }
+        case 49: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            if (cpu->pc<g->scene_tile_helper.trampoline_pc ||
+                cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
+                g->scene_phase=48;
             break;
         }
         case 36: {

@@ -191,6 +191,22 @@ static void run(const char *path,const char *md5,bool jp)
         assert(cpu.sp==0xee && ram[0x43]==(uint8_t)((facing+1u)*x));
         assert(cpu.a==0x5a && cpu.x==0x1e);
     }
+    for (unsigned x=0;x<8;x++) for (unsigned y=0;y<8;y++) {
+        memset(ram,0,8192); ram[0x42]=(uint8_t)x; ram[0x43]=(uint8_t)y;
+        ram[0x29]=2; ram[0x2d]=0x31; ram[0x2e]=0x72;
+        TheronV1ColdCpu cpu={.pc=s.kernel_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0,tdd=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<200) {
+            uint16_t pc=cpu.pc;
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+            if (r==THERON_NATIVE_TILE_HELPER_INVALID)
+                fprintf(stderr,"kernel invalid x=%u y=%u pc=%04x\n",x,y,pc);
+            if (n>20) ++tdd;
+        }
+        assert(r==THERON_NATIVE_TILE_HELPER_KERNEL_CALL &&
+            cpu.pc==(jp ? 0x570du : 0x570fu) && cpu.sp==0xea && tdd==1);
+    }
     free(track); free(ram); free(cd);
 }
 int main(void)

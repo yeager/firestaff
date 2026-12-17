@@ -185,7 +185,7 @@ int main(int argc,char **argv)
         TheronV1NativePowerMachine machine={0};
         assert(theron_v1_native_power_machine_bind(&machine,owner));
         unsigned frames=0;
-        bool palette_return=false, irq_restore=false;
+        bool palette_return=false, irq_restore=false, sent_run=false;
         for (unsigned j=0;;j++) {
             palette_return |= owner->cpu.pc==0xe578 || owner->cpu.pc==0xe5d6;
             irq_restore |= owner->cpu.pc==0xe8e2;
@@ -198,35 +198,53 @@ int main(int argc,char **argv)
                     display.irq_asserted,vdc->ports.registers[5],frames);
             }
             assert(j<2000000);
-            /* Force a live IRQ at an opaque firmware-byte boundary.
-             * The source owner must stop before pushing placeholder state. */
-            if (getenv("THERON_TEST_POWER_UI_IRQ") && machine.splash_phase==4 &&
+            if (!sent_run && !machine.splash_phase && owner->cpu.pc==0xc8c4) {
+                /* Publish Run through the physical pad. IRQ scanning owns
+                 * the resulting $222D edge. */
+                assert(theron_v1_host_physical_pad_publish(pad,
+                    getenv("THERON_TEST_POWER_SELECT") ? THERON_PAD_SELECT : THERON_PAD_RUN,true));
+                sent_run=true;
+            }
+            static bool injected,shadow_seen;
+            static TheronV1ColdCpu saved;
+            if (getenv("THERON_TEST_POWER_UI_IRQ") && !injected && machine.splash_phase==4 &&
                 machine.splash_opaque.a_unknown && !machine.splash_remaining &&
                 machine.sample_due) {
-                TheronV1ColdCpu saved=owner->cpu;
+                saved=owner->cpu;
                 display.irq_asserted=true;
-                TheronV1PowerMachineResult ir=theron_v1_native_power_machine_step(&machine,200);
-                assert(ir==THERON_POWER_MACHINE_BOUNDARY && machine.vector==0xfff8u);
-                assert(!memcmp(&saved,&owner->cpu,sizeof saved));
+                injected=true;
+            }
+            if (machine.splash_irq_shadow) shadow_seen=true;
+            if (injected && shadow_seen && !machine.splash_irq_shadow &&
+                !machine.irq.entered) {
+                assert(owner->cpu.pc==saved.pc && owner->cpu.a==saved.a &&
+                    owner->cpu.p==saved.p && owner->cpu.sp==saved.sp);
+                assert(machine.splash_opaque.a_unknown);
                 free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
                 free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
             }
             TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
             if (mr==THERON_POWER_MACHINE_BOUNDARY) {
                 assert(frames>0 && palette_return && irq_restore);
-                if (machine.splash_phase==1 || machine.splash_phase==4) {
-                    assert(machine.vector && (machine.splash_opaque.a_unknown ||
-                        machine.splash_opaque.nz_unknown));
-                } else {
+                {
+                    assert(!getenv("THERON_TEST_POWER_UI_IRQ"));
                     uint8_t flag=0;
-                    assert(!machine.splash_phase && !machine.vector && owner->cpu.pc==0xc8c4);
+                    assert(sent_run && !machine.splash_phase && !machine.vector &&
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe9c5));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
-                    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f8,&flag) && flag==0x9c);
-                    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f9,&flag) && flag==0xca);
                 }
                 break;
+            }
+            if (mr==THERON_POWER_MACHINE_BLOCKED) {
+                /* Long source polling loops can fill the audio queue
+                 * before a display frame. Drain and retry the same step. */
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
+                assert(audio.pending);
+                while (audio.pending)
+                    assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                continue;
             }
             if (mr==THERON_POWER_MACHINE_FRAME) {
                 frames++;

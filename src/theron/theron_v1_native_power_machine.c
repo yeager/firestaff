@@ -64,10 +64,13 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         if (r==THERON_POWER_RESTORE_FRAME) return THERON_POWER_MACHINE_FRAME;
         if (r==THERON_POWER_RESTORE_STEP) return THERON_POWER_MACHINE_STEP;
         if (r!=THERON_POWER_RESTORE_READY) return THERON_POWER_MACHINE_FAILED;
+        bool shadow=m->splash_irq_shadow;
         m->phase=POWER_RESET;
+        m->splash_irq_shadow=false;
         m->vector=0;
         m->sample_due=false;
         m->irq=(TheronV1NativeResetIrqEntry){0};
+        if (shadow) return THERON_POWER_MACHINE_STEP;
     }
     if (m->phase!=POWER_RESET) return THERON_POWER_MACHINE_INVALID;
     /* Splash instructions use the same clock, IRQ controller and live VDC
@@ -88,12 +91,18 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
             return THERON_POWER_MACHINE_FAILED;
         m->sample_due=false;
         m->vector=theron_v1_cpu_irq_vector(sample);
-        /* An opaque firmware byte may be in A or N/Z. IRQ entry saves
-         * status and the handler may save A. Never write a placeholder
-         * into the real stack. The caller can inspect the suspended state. */
-        if (m->vector && (m->splash_phase==1 || m->splash_phase==4) &&
-            (m->splash_opaque.a_unknown || m->splash_opaque.nz_unknown)) {
-            m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
+        /* IRQ1's non-dispatching source path saves A at $E873 before
+         * reading it, and restores A/P with PLA/RTI. The opaque tags
+         * remain live across that round trip. Other vectors or the
+         * $E86D indirect dispatch can expose the saved values. */
+        bool opaque_irq=m->vector && (m->splash_phase==1 || m->splash_phase==4) &&
+            (m->splash_opaque.a_unknown || m->splash_opaque.nz_unknown);
+        if (opaque_irq) {
+            uint8_t flags;
+            if (m->vector!=0xfff8u ||
+                !theron_v1_scene_cold_bus_read(&o->bus,0x20f5,&flags) || (flags&2u)) {
+                m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
+            }
         }
         if (m->vector && !o->reset.reset.irq_window &&
             !theron_v1_native_reset_irq_suspend(&o->reset.reset))
@@ -104,6 +113,7 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
             }
             if (!theron_v1_native_reset_irq_enter(o,sample,&m->irq,budget))
                 return THERON_POWER_MACHINE_BLOCKED;
+            m->splash_irq_shadow=opaque_irq;
             m->phase=m->vector==0xfffau ? POWER_TIMER :
                 m->vector==0xfff6u ? POWER_CD : POWER_IRQ1;
             return o->line.between_frames ? THERON_POWER_MACHINE_FRAME : THERON_POWER_MACHINE_STEP;

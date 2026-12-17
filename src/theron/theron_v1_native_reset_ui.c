@@ -18,6 +18,7 @@ static const UiRun expansion_present[]={
     {0x2d,0x00,11,7,10}, {0x3b,0x00,11,8,10}
 };
 static const UiRun counter_notice[]={{0x00,0x10,8,18,16}};
+static const UiRun run_notice[]={{0x00,0x00,7,20,19}};
 static bool table(uint16_t base,uint8_t offset,uint8_t *value,bool *unknown)
 {
     const UiRun *list;
@@ -27,6 +28,8 @@ static bool table(uint16_t base,uint8_t offset,uint8_t *value,bool *unknown)
     case 0xca56: list=expansion_absent; count=sizeof expansion_absent/sizeof expansion_absent[0]; end=0x2d; break;
     case 0xca0c: list=expansion_present; count=sizeof expansion_present/sizeof expansion_present[0]; end=0x49; break;
     case 0xca84: list=counter_notice; count=1; end=0x14; break;
+    case 0xca99: list=run_notice; count=1; end=0x17; break;
+    case 0xcab1: list=counter_notice; count=1; end=0x14; break;
     case 0xca9c:
         *unknown=offset<19;
         if (*unknown) return true;
