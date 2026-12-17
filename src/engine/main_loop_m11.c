@@ -356,7 +356,8 @@ static int m11_nexus_native_title_menu_active(const M11_GameViewState *view)
     title = (const Nexus_TitleScreen *)view->nexusTitleScreen;
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE)
         return title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap;
-    return title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+    return (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
+            title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) &&
            title->decoded_map_source_bound;
 }
 

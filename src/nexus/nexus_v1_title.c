@@ -286,6 +286,8 @@ static int nexus_title_retain_verified_menu_source(Nexus_TitleScreen *title,
         region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
     } else if (fingerprint == UINT64_C(0xf512153befe61770)) {
         region = NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH;
+    } else if (fingerprint == UINT64_C(0xf65c7ba80016f715)) {
+        region = NEXUS_V1_TITLE_MENU_SOURCE_FRENCH;
     } else {
         return 0;
     }

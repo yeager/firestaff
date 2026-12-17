@@ -39,9 +39,9 @@ static uint8_t *read_title_asset(const char *root, const char *name, size_t *siz
     return data;
 }
 
-static int check_english_native_menu(void)
+static int check_western_native_menu(const char *environment_name, int region)
 {
-    const char *root = getenv("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR");
+    const char *root = getenv(environment_name);
     Nexus_TitleScreen title = {0};
     Nexus_V1_RetailTitleMenuState menu;
     Nexus_Framebuffer *frame;
@@ -60,7 +60,7 @@ static int check_english_native_menu(void)
     if (ok) {
         title.retail_menu_source_bytes = bin;
         title.retail_menu_source_size = bin_size;
-        title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH;
+        title.retail_menu_source_region = region;
         bin = NULL;
         nexus_v1_retail_title_menu_init(&menu);
         menu.menu_active = 1;
@@ -82,6 +82,17 @@ static int check_english_native_menu(void)
                  rgba[pixel * 4U + 2U] == (uint8_t)color &&
                  rgba[pixel * 4U + 3U] == 255U;
         }
+    }
+    if (ok) {
+        /* A regional label must match the actual source bytes. */
+        menu.configuration_active = 0;
+        title.retail_menu_source_region =
+            region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH
+                ? NEXUS_V1_TITLE_MENU_SOURCE_FRENCH
+                : NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH;
+        ok = !nexus_v1_retail_title_menu_render_native_rgba(
+            &title, &menu, 0, rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
+        title.retail_menu_source_region = region;
     }
     nexus_title_free(&title);
     free(bin);
@@ -689,8 +700,11 @@ int main(void)
             puts("SKIP: authentic Nexus media unavailable for M11 New Game handoff");
         }
     }
-    if (!check_english_native_menu()) {
-        fprintf(stderr, "FAIL: native English retail menu composition\n");
+    if (!check_western_native_menu("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR",
+                                   NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH) ||
+        !check_western_native_menu("FIRESTAFF_NEXUS_FRENCH_TITLE_DIR",
+                                   NEXUS_V1_TITLE_MENU_SOURCE_FRENCH)) {
+        fprintf(stderr, "FAIL: native Western retail menu composition\n");
         ++failures;
     }
     if (failures == 0) {

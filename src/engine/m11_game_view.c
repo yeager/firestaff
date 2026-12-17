@@ -49769,7 +49769,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                 (title->retail_menu_source_region ==
                                      NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
                                  title->retail_menu_source_region ==
-                                     NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH)) {
+                                     NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
+                                 title->retail_menu_source_region ==
+                                     NEXUS_V1_TITLE_MENU_SOURCE_FRENCH)) {
                                 (void)nexus_v1_retail_title_menu_enter_configuration(
                                     &state->nexusState.retail_title_menu);
                             }
@@ -51337,7 +51339,9 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
                 (title->retail_menu_source_region !=
                      NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
                  title->retail_menu_source_region !=
-                     NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH)) {
+                     NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+                 title->retail_menu_source_region !=
+                     NEXUS_V1_TITLE_MENU_SOURCE_FRENCH)) {
                 return M11_GAME_INPUT_IGNORED;
             }
             Nexus_V1_RetailTitleMenuResult menu_result =
@@ -51372,7 +51376,9 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
                 title && (title->retail_menu_source_region ==
                               NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
                           title->retail_menu_source_region ==
-                              NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH);
+                              NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
+                          title->retail_menu_source_region ==
+                              NEXUS_V1_TITLE_MENU_SOURCE_FRENCH);
             Nexus_V1_RetailTitleMenuResult menu_result;
             if (title && title->retail_menu_source_region ==
                              NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {

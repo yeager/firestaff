@@ -15,6 +15,7 @@ enum {
 
 #define NEXUS_TITLE_BIN_ENGLISH_FNV1A64 UINT64_C(0xf512153befe61770)
 #define NEXUS_TITLE_BIN_JAPANESE_FNV1A64 UINT64_C(0x064414f722d0409c)
+#define NEXUS_TITLE_BIN_FRENCH_FNV1A64 UINT64_C(0xf65c7ba80016f715)
 
 typedef struct {
     uint32_t source_offset;
@@ -220,6 +221,16 @@ static uint64_t fnv1a64(const uint8_t *bytes, size_t size)
     return value;
 }
 
+/* English and French retail share the start program and DM.BIN. Their
+ * TITLE.BIN files carry localized sprite pixels at the same offsets. */
+static int western_title_source_matches(int region, uint64_t hash)
+{
+    return (region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+            hash == NEXUS_TITLE_BIN_ENGLISH_FNV1A64) ||
+           (region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH &&
+            hash == NEXUS_TITLE_BIN_FRENCH_FNV1A64);
+}
+
 static uint8_t blend_channel_over_black(uint16_t bgr555, unsigned shift)
 {
     unsigned component = ((unsigned)bgr555 >> shift) & 31U;
@@ -402,15 +413,13 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
     source_size = title->retail_menu_source_size;
     source_hash = fnv1a64(source, source_size);
     if (state->configuration_active) {
-        const int english_source =
-            title->retail_menu_source_region ==
-                NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
-            source_hash == NEXUS_TITLE_BIN_ENGLISH_FNV1A64;
+        const int western_source = western_title_source_matches(
+            title->retail_menu_source_region, source_hash);
         const int japanese_source =
             title->retail_menu_source_region ==
                 NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
             source_hash == NEXUS_TITLE_BIN_JAPANESE_FNV1A64;
-        if (!english_source && !japanese_source) {
+        if (!western_source && !japanese_source) {
             return 0;
         }
         return render_retail_configuration_page(source, source_size, state,
@@ -457,8 +466,8 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         if (labels != 7U || markers != 2U) return 0;
         sprites = resolved;
         sprite_count = NEXUS_V1_TITLE_MENU_SPRITE_COUNT;
-    } else if (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
-               source_hash != NEXUS_TITLE_BIN_ENGLISH_FNV1A64) {
+    } else if (!western_title_source_matches(title->retail_menu_source_region,
+                                              source_hash)) {
         return 0;
     } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
         sprites = k_new_game_sprites;
@@ -513,12 +522,14 @@ int nexus_v1_retail_title_menu_render_native_rgba(
     const size_t count = (size_t)NEXUS_FB_W * NEXUS_FB_H;
     if (!title || !state ||
         (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-         title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH) ||
+         title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+         title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) ||
         !rgba || capacity < count * 4U) return 0;
     nexus_fb_init(&frame);
     /* Match the host's existing base composition for English menus.
      * Configuration has its own foreground route. */
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+    if ((title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
+         title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) &&
         !state->configuration_active) {
         Nexus_V1_TitleRenderPlan plan;
         if (animation_frame < 0 ||

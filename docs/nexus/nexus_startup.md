@@ -2538,3 +2538,13 @@ Both title loading paths also require a catalogued regional TITLE.BIN before
 binding its MAPD maps. The retail test checks admission of the original file
 and rejection after a one-byte alteration. The low-level MAPD decoder remains
 available for bounded format diagnostics.
+
+### French retail title menu
+
+The French and English discs contain identical `0DMSTRT.BIN` and `DM.BIN`
+files. Their `TITLE.BIN` files have the same size, with localized text pixels
+in the shared sprite slots. The French route binds the French file and reads
+its own pixels using the Western sprite layout. The optional native menu test
+accepts `FIRESTAFF_NEXUS_FRENCH_TITLE_DIR` with the original title members.
+This verifies host composition. An independent French Saturn capture is still
+needed to establish pixel parity with the original display.
