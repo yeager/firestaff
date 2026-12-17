@@ -44,6 +44,16 @@ int main(void)
         CHECK(!nexus_v1_saturn_direction_heading(4, &heading) && heading == 123);
         CHECK(!nexus_v1_saturn_heading_direction(0, NULL));
     }
+    {
+        /* Paired retail input writes at frames 1307 and 1407. */
+        Nexus_V1_SaturnTurnState turn = {0x8000, 100};
+        CHECK(nexus_v1_saturn_turn_step(&turn, 100, 1));
+        CHECK(turn.angle == 0x8064 && turn.remaining == 0);
+        turn.remaining = -100;
+        CHECK(nexus_v1_saturn_turn_step(&turn, -100, 1));
+        CHECK(turn.angle == 0x8000 && turn.remaining == 0);
+        CHECK(!nexus_v1_saturn_turn_step(NULL, 100, 1));
+    }
     CHECK(!nexus_v1_saturn_position(0, 0, 0, 0, NULL));
     return 0;
 }
