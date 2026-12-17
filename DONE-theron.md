@@ -13709,3 +13709,7 @@ native scene or timing parity.
 - The timed CD owner executes completion polling and source RTS, stopping at unsupported error or further-read paths. See [CD completion](docs/theron-cold-cd-finish.md).
 
 - Timed startup now continues the $412A regional setup to $45C7 and the $42EE fallback to the $42FA BM_FORMAT boundary. The remaining setup and format service are open.
+
+- Timed CD recovery handles reset, simple error returns and source zero-page restoration. Complex error dispatch and restarted initialization remain open. See [CD recovery](docs/theron-cold-cd-recovery.md).
+
+- Timed startup continues the $45C4 regional table lookup through the source RTS to $45CB. Graphics setup remains open.

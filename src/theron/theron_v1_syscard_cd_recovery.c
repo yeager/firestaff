@@ -1,0 +1,141 @@
+#include "theron_v1_syscard_cd_recovery.h"
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{
+    if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
+    --c->sp; return true;
+}
+static bool pull(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{
+    if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),v)) return false;
+    ++c->sp; return true;
+}
+static bool rts(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+    uint8_t lo,hi;
+    if (!pull(b,c,&lo) || !pull(b,c,&hi)) return false;
+    c->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); return true;
+}
+static bool call(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t dest,unsigned len)
+{
+    uint16_t ret=(uint16_t)(c->pc+len-1u);
+    if (!push(b,c,(uint8_t)(ret>>8)) || !push(b,c,(uint8_t)ret)) return false;
+    c->pc=dest; return true;
+}
+static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t lo,uint8_t hi)
+{
+    uint8_t x,y;
+    return rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&x) &&
+        rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&y) && x==lo && y==hi;
+}
+static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
+        (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
+}
+static bool status(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{ return frame(b,sp,off,0x61,0xec) && outer(b,sp,off+2u); }
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
+static void cmp(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~1u)|(c->a>=v ? 1u : 0u)); nz(c,(uint8_t)(c->a-v)); }
+TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
+        b->mpr[1]!=0xf8 || b->mpr[7]!=0 || (cpu->p&0x28u))
+        return THERON_CD_RECOVERY_INVALID;
+    uint16_t pc=cpu->pc;
+    bool valid;
+    if (pc>=0xe8e3u && pc<=0xe8ffu)
+        valid=frame(b,cpu->sp,0,0xcf,0xe9) && status(b,cpu->sp,2);
+    else if (pc>=0xe9cau && pc<=0xe9d2u) valid=status(b,cpu->sp,0);
+    else if (pc>=0xe20bu && pc<=0xe266u)
+        valid=frame(b,cpu->sp,0,0x68,0xec) && outer(b,cpu->sp,2);
+    else if (pc>=0xf318u && pc<=0xf326u) {
+        unsigned off=pc==0xf318u ? 0u : pc==0xf319u || pc==0xf325u ? 1u : pc==0xf326u ? 0u : 2u;
+        valid=frame(b,cpu->sp,off,0xf3,0xec) && outer(b,cpu->sp,off+2u);
+    } else valid=outer(b,cpu->sp,0);
+    if (!valid) return THERON_CD_RECOVERY_INVALID;
+    if (pc==0xec62u || pc==0xec6bu) {
+        *cycles=0; return THERON_CD_RECOVERY_RESUME;
+    }
+    if (pc==0xe213u || pc==0xec0bu) {
+        *cycles=0; return THERON_CD_RECOVERY_BOUNDARY;
+    }
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v;
+    unsigned n;
+    switch(c.pc) {
+    case 0xe9ca:
+        if (!wr(b,0x229b,0)) return THERON_CD_RECOVERY_INVALID;
+        c.pc=0xe9cd; n=5; break;
+    case 0xe9cd: if (!call(b,&c,0xe8e3,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xe9d0: c.a=6; nz(&c,c.a); c.pc=0xe9d2; n=2; break;
+    case 0xe9d2: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xe8e3: c.a=2; nz(&c,c.a); c.pc=0xe8e5; n=2; break;
+    case 0xe8e5:
+        if (!rd(b,0x1804,&v) || !wr(b,0x1804,(uint8_t)(v|c.a)))
+            return THERON_CD_RECOVERY_INVALID;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v|c.a) ? 0u : 2u));
+        c.pc=0xe8e8; n=7; break;
+    case 0xe8e8: c.y=10; nz(&c,c.y); c.pc=0xe8ea; n=2; break;
+    case 0xe8ea: c.x=0x3b; nz(&c,c.x); c.pc=0xe8ec; n=2; break;
+    case 0xe8ec: case 0xe8fc: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xe8ed: c.pc=(c.p&2u) ? 0xe8ef : 0xe8ec; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe8ef: --c.y; nz(&c,c.y); c.pc=0xe8f0; n=2; break;
+    case 0xe8f0: c.pc=(c.p&2u) ? 0xe8f2 : 0xe8ea; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe8f2:
+        if (!rd(b,0x1804,&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); c.pc=0xe8f5; n=5; break;
+    case 0xe8f5: c.a&=0xfdu; nz(&c,c.a); c.pc=0xe8f7; n=2; break;
+    case 0xe8f7:
+        if (!wr(b,0x1804,c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc=0xe8fa; n=5; break;
+    case 0xe8fa: c.x=0x77; nz(&c,c.x); c.pc=0xe8fc; n=2; break;
+    case 0xe8fd: c.pc=(c.p&2u) ? 0xe8ff : 0xe8fc; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe8ff: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xec69: c.pc=(c.p&1u) ? 0xec6b : 0xec73; n=(c.p&1u) ? 2 : 4; break;
+    case 0xec66: if (!call(b,&c,0xe20b,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xe20b: cmp(&c,6); c.pc=0xe20d; n=2; break;
+    case 0xe20d: c.pc=(c.p&2u) ? 0xe265 : 0xe20f; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe20f: cmp(&c,2); c.pc=0xe211; n=2; break;
+    case 0xe211: c.pc=(c.p&2u) ? 0xe213 : 0xe263; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe263: c.p&=(uint8_t)~1u; c.pc=0xe264; n=2; break;
+    case 0xe265: c.p|=1u; c.pc=0xe266; n=2; break;
+    case 0xe264: case 0xe266:
+        if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID;
+        n=7; break;
+    case 0xec73: c.pc=0xecf1; n=4; break;
+    case 0xecf1: if (!call(b,&c,0xf318,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xf318: if (!push(b,&c,c.x)) return THERON_CD_RECOVERY_INVALID; c.pc=0xf319; n=3; break;
+    case 0xf319: if (!push(b,&c,c.a)) return THERON_CD_RECOVERY_INVALID; c.pc=0xf31a; n=3; break;
+    case 0xf31a: c.x=7; nz(&c,c.x); c.pc=0xf31c; n=2; break;
+    case 0xf31c:
+        if (!rd(b,(uint16_t)(0x2260u+c.x),&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); c.pc=0xf31f; n=5; break;
+    case 0xf31f:
+        if (!wr(b,(uint16_t)(0x20f8u+c.x),c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc=0xf321; n=4; break;
+    case 0xf321: --c.x; nz(&c,c.x); c.pc=0xf322; n=2; break;
+    case 0xf322: c.pc=(c.p&0x80u) ? 0xf324 : 0xf31c; n=(c.p&0x80u) ? 2 : 4; break;
+    case 0xf324: if (!pull(b,&c,&c.a)) return THERON_CD_RECOVERY_INVALID; nz(&c,c.a); c.pc=0xf325; n=4; break;
+    case 0xf325: if (!pull(b,&c,&c.x)) return THERON_CD_RECOVERY_INVALID; nz(&c,c.x); c.pc=0xf326; n=4; break;
+    case 0xf326: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xecf4:
+        if (!rd(b,0x227c,&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); c.pc=0xecf7; n=5; break;
+    case 0xecf7: cmp(&c,0x10); c.pc=0xecf9; n=2; break;
+    case 0xecf9: c.pc=(c.p&1u) ? 0xecfb : 0xed00; n=(c.p&1u) ? 2 : 4; break;
+    case 0xecfb: c.a=1; nz(&c,c.a); c.pc=0xecfd; n=2; break;
+    case 0xecfd:
+        if (!wr(b,0x2273,c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc=0xed00; n=5; break;
+    case 0xed00: c.pc=0xec0b; n=4; break;
+    default: return THERON_CD_RECOVERY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_CD_RECOVERY_STEP;
+}
