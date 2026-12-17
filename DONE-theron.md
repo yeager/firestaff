@@ -1,3 +1,7 @@
+## 2026-12-17 — add native boot transport
+
+- Read the first three game sectors through the CD drive into live mapped RAM and verify each byte against the authentic regional receipt. JP/US tests pass on trv2. CPU handoff and full launch integration remain open.
+
 ## 2026-12-17 — time native CD to ADPCM transfers
 
 - Own ADPCM RAM, address latches, delayed accesses and CD DMA on the shared master clock. Test complete sector transfers and IRQ state on trv2. Timing uses the pinned Ares estimate. Register-triggered playback remains open.

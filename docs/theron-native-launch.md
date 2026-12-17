@@ -92,3 +92,9 @@ The power-on owner can publish live VDC/VCE scanout through the incremental
 scanout adapter. Begin at frame origin, finish after FRAME and before
 advancing the next frame. Aborting discards staging and preserves hardware
 progress. JP/US hardware tests verify publication and callback restoration.
+
+The bounded native boot transport can read the first three game sectors from
+the authenticated disc into the live mapped CD RAM. It verifies each byte
+against the regional bootstrap receipt and leaves CPU state, IRQ arbitration
+and clock advancement to the caller. JP/US transport tests pass on trv2. The
+transport has not yet been connected to the complete launch sequence.
