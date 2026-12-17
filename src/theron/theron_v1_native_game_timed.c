@@ -17,6 +17,7 @@ bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *g,
 {
     if (!g || !g->bound || g->faulted || g->irq.entered || !source || !source->ready)
         return false;
+    if (g->pad_enabled && (source->jp ? 0x4346u : 0x4349u)!=g->pad_pc) return false;
     g->raster_source=*source;
     g->raster_enabled=true;
     return true;
@@ -135,6 +136,183 @@ static int game_irq_step(TheronV1NativeGameTimed *g,
     return g->game_irq_remaining ? 0 : (int)g->game_irq_end;
 }
 
+bool theron_v1_native_game_timed_enable_pad(TheronV1NativeGameTimed *g,
+    const TheronV1HostPadSource *pad,const TheronV1HostIrqTailSource *tail)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !pad || !tail ||
+        !pad->ready || !tail->ready || pad->jp!=tail->jp ||
+        (g->raster_enabled && g->raster_source.jp!=pad->jp)) return false;
+    g->pad_enabled=true;
+    /* Region and entry are retained independently of the borrowed sources. */
+    g->pad_pc=pad->jp ? 0x4346u : 0x4349u;
+    return true;
+}
+
+static const uint8_t pad_code[]={
+  0xa9,1,0x8d,0,0x10,0xa9,3,0x8d,0,0x10,0xa9,1,0x8d,0,0x10,
+  0x48,0x68,0xad,0,0x10,0x0a,0x0a,0x0a,0x0a,0x8d,0xb8,0x28,
+  0xa9,0,0x8d,0,0x10,0x48,0x68,0xad,0,0x10,0x29,0x0f,
+  0x0d,0xb8,0x28,0x49,0xff,0x8d,0xb8,0x28,0xc9,0x0f,
+  0xd0,3,0x4c,0,0xe0,0x60};
+static bool pad_matches(TheronV1SceneColdMappedBus *b,uint16_t pc,
+    const uint8_t *code,size_t n)
+{
+    uint8_t v;
+    for (size_t i=0;i<n;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(pc+i),&v) || v!=code[i])
+            return false;
+    return true;
+}
+static void pad_nz(TheronV1ColdCpu *c,uint8_t v)
+{
+    c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u));
+}
+static bool pad_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{
+    if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c->sp),v)) return false;
+    c->sp--; return true;
+}
+static bool pad_pull(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{
+    c->sp++;
+    return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c->sp),v);
+}
+static uint16_t pad_sub(uint16_t entry) { return entry==0x4346u ? 0x44b0u : 0x44b6u; }
+static uint16_t pad_gate(uint16_t entry) { return entry==0x4346u ? 0x4701u : 0x4707u; }
+
+static bool pad_begin(TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed)
+{
+    TheronV1SceneColdHost *h=g->timed->host;
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    uint16_t entry=g->pad_pc,sub=pad_sub(entry),gate=pad_gate(entry);
+    uint8_t call[]={0x20,(uint8_t)sub,(uint8_t)(sub>>8),
+        0xee,0xb7,0x28,0x20,(uint8_t)gate,(uint8_t)(gate>>8)};
+    static const uint8_t gate_code[]={0xad,0x22,0x29,0xf0,4,0xee,0x27,0x29,0x60};
+    if (h->cpu.pc!=entry || (h->cpu.p&0x24u)!=4u || b->mpr[0]!=0xffu ||
+        b->mpr[1]!=0xf8u || !pad_matches(b,entry,call,sizeof call) ||
+        !pad_matches(b,sub,pad_code,sizeof pad_code) ||
+        !pad_matches(b,gate,gate_code,sizeof gate_code)) return false;
+    g->pad_speed=speed; g->pad_active=true; g->pad_boundary=false;
+    return true;
+}
+
+/* Return 1 at the reset, joypad continuation or IRQ epilogue boundary.
+ * One instruction is committed per step, with clock remainder retained. */
+static int pad_step(TheronV1NativeGameTimed *g,uint64_t budget)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *b=&t->host->bus;
+    TheronV1ColdCpu c=t->host->cpu;
+    if (g->pad_remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            t->audio,g->pad_remaining,budget,&used);
+        g->pad_remaining-=used;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+            return -1;
+        if (g->pad_remaining) return 0;
+    }
+    if (g->pad_boundary) return 1;
+    uint16_t entry=g->pad_pc,sub=pad_sub(entry),gate=pad_gate(entry);
+    unsigned cycles=0;
+    uint8_t v=0;
+    if (c.pc==entry || c.pc==(uint16_t)(entry+6u)) cycles=7;
+    else if (c.pc==(uint16_t)(entry+3u)) cycles=7;
+    else if (c.pc==gate) cycles=5;
+    else if (c.pc==(uint16_t)(gate+3u)) cycles=(c.p&2u)?4:2;
+    else if (c.pc==(uint16_t)(gate+5u)) cycles=7;
+    else if (c.pc==(uint16_t)(gate+8u)) cycles=7;
+    else if (c.pc>=sub && c.pc<sub+sizeof pad_code) {
+        switch (c.pc-sub) {
+        case 0: case 5: case 10: case 27: case 37: case 42: case 47: cycles=2; break;
+        case 2: case 7: case 12: case 17: case 24: case 29:
+        case 34: case 39: case 44: cycles=5; break;
+        case 15: case 32: cycles=3; break;
+        case 16: case 33: cycles=4; break;
+        case 20: case 21: case 22: case 23: cycles=2; break;
+        case 49: cycles=(c.p&2u)?2:4; break;
+        case 51: cycles=4; break;
+        case 54: cycles=7; break;
+        default: return -1;
+        }
+    } else return -1;
+    uint64_t ticks=cycles*(g->pad_speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!theron_v1_host_line_clock_can_advance(t->audio->line,ticks,budget)) return -1;
+    TheronV1AdpcmSchedule probe=*t->audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return -1;
+    uint8_t old_p=c.p;
+    if (c.pc==entry || c.pc==(uint16_t)(entry+6u)) {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!pad_push(b,&c,(uint8_t)(ret>>8)) || !pad_push(b,&c,(uint8_t)ret)) return -1;
+        c.pc=c.pc==entry ? sub : gate;
+    } else if (c.pc==(uint16_t)(entry+3u) || c.pc==(uint16_t)(gate+5u)) {
+        uint16_t a=c.pc==(uint16_t)(entry+3u) ? 0x28b7u : 0x2927u;
+        if (!theron_v1_scene_cold_bus_read(b,a,&v)) return -1;
+        v++;
+        if (!theron_v1_scene_cold_bus_write(b,a,v)) return -1;
+        pad_nz(&c,v); c.pc+=3;
+    } else if (c.pc==gate) {
+        if (!theron_v1_scene_cold_bus_read(b,0x2922,&c.a)) return -1;
+        pad_nz(&c,c.a); c.pc+=3;
+    } else if (c.pc==(uint16_t)(gate+3u)) {
+        c.pc+=(c.p&2u)?6:2;
+        if (c.p&2u) g->pad_boundary=true;
+    } else if (c.pc==(uint16_t)(gate+8u) || c.pc==(uint16_t)(sub+54u)) {
+        uint8_t lo,hi;
+        if (!pad_pull(b,&c,&lo) || !pad_pull(b,&c,&hi)) return -1;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+        if (c.pc!=(uint16_t)(entry+(t->host->cpu.pc==gate+8u ? 9u : 3u))) return -1;
+        if (t->host->cpu.pc==gate+8u) g->pad_boundary=true;
+    } else {
+        unsigned off=(uint16_t)(c.pc-sub);
+        switch (off) {
+        case 0: case 5: case 10: case 27:
+            c.a=off==0 || off==10 ? 1u : off==5 ? 3u : 0u;
+            pad_nz(&c,c.a); c.pc+=2; break;
+        case 2: case 7: case 12: case 29:
+            if (!theron_v1_scene_cold_bus_write(b,0x1000,c.a)) return -1;
+            c.pc+=3; break;
+        case 15: case 32:
+            if (!pad_push(b,&c,c.a)) return -1;
+            c.pc++; break;
+        case 16: case 33:
+            if (!pad_pull(b,&c,&c.a)) return -1;
+            pad_nz(&c,c.a); c.pc++; break;
+        case 17: case 34:
+            if (!theron_v1_scene_cold_bus_read(b,0x1000,&c.a)) return -1;
+            pad_nz(&c,c.a); c.pc+=3; break;
+        case 20: case 21: case 22: case 23:
+            c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+            pad_nz(&c,c.a); c.pc++; break;
+        case 24: case 44:
+            if (!theron_v1_scene_cold_bus_write(b,0x28b8,c.a)) return -1;
+            c.pc+=3; break;
+        case 37: c.a&=15u; pad_nz(&c,c.a); c.pc+=2; break;
+        case 39:
+            if (!theron_v1_scene_cold_bus_read(b,0x28b8,&v)) return -1;
+            c.a|=v; pad_nz(&c,c.a); c.pc+=3; break;
+        case 42: c.a^=255u; pad_nz(&c,c.a); c.pc+=2; break;
+        case 47:
+            v=(uint8_t)(c.a-15u);
+            c.p=(uint8_t)((c.p&~1u)|(c.a>=15u?1u:0u));
+            pad_nz(&c,v); c.pc+=2; break;
+        case 49:
+            c.pc+=(c.p&2u)?2:5; break;
+        case 51: c.pc=0xe000u; g->pad_boundary=true; break;
+        default: return -1;
+        }
+    }
+    g->previous_p=old_p; t->host->cpu=c; g->pad_remaining=ticks;
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        t->audio,ticks,budget,&used);
+    g->pad_remaining-=used;
+    if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+        return -1;
+    return g->pad_remaining ? 0 : (int)g->pad_boundary;
+}
+
 TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint64_t budget,uint16_t *vector)
 {
@@ -146,6 +324,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
     if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->pad_active) {
+        if (speed!=g->pad_speed) goto fault;
+        int r=pad_step(g,budget);
+        if (r<0) goto fault;
+        if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+        return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->raster.active) {
         bool instruction=!g->raster.remaining_master && !g->raster.boundary;
         uint8_t p=cpu->p;
@@ -154,7 +339,14 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (instruction) g->previous_p=p;
         if (r==THERON_GAME_RASTER_ERROR) goto fault;
         if (r==THERON_GAME_RASTER_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
-        if (r==THERON_GAME_RASTER_BOUNDARY) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        if (r==THERON_GAME_RASTER_BOUNDARY) {
+            if (g->pad_enabled && cpu->pc==g->pad_pc) {
+                if (!pad_begin(g,speed)) goto fault;
+                g->raster.active=false;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->irq.entered && g->irq.dispatched && !g->irq.remaining_master) {

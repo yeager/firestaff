@@ -3,6 +3,8 @@
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_native_reset_irq.h"
 #include "theron_v1_native_game_raster.h"
+#include "theron_v1_host_pad_irq.h"
+#include "theron_v1_host_irq_tail.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -15,6 +17,10 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     TheronV1NativeGameRasterSource raster_source;
     TheronV1NativeGameRaster raster;
+    uint64_t pad_remaining;
+    uint16_t pad_pc;
+    TheronV1CpuClockSpeed pad_speed;
+    bool pad_enabled,pad_active,pad_boundary;
     uint64_t game_irq_remaining;
     uint16_t game_irq_base;
     unsigned game_irq_end;
@@ -42,6 +48,11 @@ bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
  * The caller owns all work after that boundary and the eventual RTI. */
 bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *,
     const TheronV1NativeGameRasterSource *);
+/* Enable the nonraster JSR, physical pad scan and IRQ tail using
+ * source readers for the same original region. The caller owns the next
+ * handler or reset boundary after this fragment. */
+bool theron_v1_native_game_timed_enable_pad(TheronV1NativeGameTimed *,
+    const TheronV1HostPadSource *,const TheronV1HostIrqTailSource *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1
