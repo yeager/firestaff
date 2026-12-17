@@ -433,3 +433,16 @@ For the instance verifier, include
 The verifier supplies a bounded single-face view to the node candidate
 assembler. The separate unit test covers multi-face preflight and output
 preservation on failure.
+
+## VDP1 command comparison
+
+Pass `--vdp1 /path/to/command/dumps` to either the projected visibility
+or scene instance verifier to compare the five command fields and four
+corners with the VDP1 command trace. The link word is excluded because
+command ordering and link construction remain unverified. The comparison
+requires one matching command in the selected frame and a complete trace.
+
+For Japanese frame 1605, all 108 projected candidates matched unique
+VDP1 records. Of these, 27 also passed the independent scene instance
+comparison. These are command matches in the capture and do not establish
+texture ownership, command-list ordering or full-frame parity.

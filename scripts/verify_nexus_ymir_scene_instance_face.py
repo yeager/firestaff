@@ -7,6 +7,8 @@ import csv
 import subprocess
 from pathlib import Path
 
+from nexus_ymir_vdp1_face_join import load_vdp1_faces, match_vdp1_face
+
 from verify_nexus_ymir_scene_clip_face import INITIAL, capture, signed32
 from verify_nexus_ymir_scene_face_candidate import Output, U8, P8
 from verify_nexus_ymir_scene_material_binding import load_headers
@@ -49,7 +51,9 @@ def main():
     parser.add_argument("--level", type=int, required=True)
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--require-matches", type=int, default=1)
+    parser.add_argument("--vdp1", type=Path, help="Optional VDP1 command trace directory")
     args = parser.parse_args()
+    vdp1 = load_vdp1_faces(args.vdp1, args.frame) if args.vdp1 else None
     headers = load_headers(args.retail, args.repo, args.command)
     nodes = load_scene_nodes(args.scene, args.dm_bin, args.scene_library, args.frame, args.root)
     # The direction is a vector at the address stored in the renderer context.
@@ -251,8 +255,12 @@ def main():
                      out.texture.descriptor_index == (fields.rotation_control & 0x7ff) and
                      words == [actual.get(i) for i in range(5)])
             stats["exact" if exact else "mismatch"] += 1
+            if exact and vdp1 is not None:
+                kind = match_vdp1_face(vdp1, words, out.texture.corners)
+                stats["vdp1_" + kind] += 1
     print("Scene instance face candidates", dict(stats))
-    return int(stats["exact"] < args.require_matches or stats["mismatch"] != 0)
+    return int(stats["exact"] < args.require_matches or stats["mismatch"] != 0 or
+               (vdp1 is not None and (stats["vdp1_missing"] or stats["vdp1_ambiguous"])))
 
 
 if __name__ == "__main__":
