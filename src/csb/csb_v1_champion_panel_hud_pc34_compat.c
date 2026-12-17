@@ -226,26 +226,32 @@ int CSB_ChampionPanel_BuildStatusHandSlotBoxModel(
 
 /* ReDMCSB CHAMDRAW.C F0354 — portrait screen X.
  * champIdx * 69 + 7. */
-int CSB_ChampionPanel_BlitPackedStatusPortrait(
+int CSB_ChampionPanel_BlitPackedPortraitAt(
     const uint8_t *portrait, size_t portrait_size, uint8_t *framebuffer,
-    int width, int height, int champion_index, int invisible)
+    int width, int height, int left, int top, int invisible)
 {
-    int left;
     if (!portrait || portrait_size < 32u * 29u / 2u || !framebuffer ||
-        champion_index < 0 || champion_index >= CSB_CHAMPION_COUNT ||
-        width < 32 || height < 29) return 0;
-    left = CSB_ChampionPanel_PortraitScreenX(champion_index);
-    if (left < 0 || left > width - 32) return 0;
+        width < 32 || height < 29 || left < 0 || top < 0 ||
+        left > width - 32 || top > height - 29) return 0;
     for (int y = 0; y < 29; ++y) {
         for (int x = 0; x < 32; ++x) {
             uint8_t pair = portrait[y * 16 + x / 2];
             uint8_t color = (x & 1) ? (pair & 15u) : (pair >> 4);
-            /* BLITFILL.C F0136 uses G1100's AA/55 rows on Amiga. */
-            if (invisible && (((left + x) ^ y) & 1) == 0) color = 12u;
-            framebuffer[(size_t)y * (size_t)width + (size_t)(left + x)] = color;
+            if (invisible && (((left + x) ^ (top + y)) & 1) == 0) color = 12u;
+            framebuffer[(size_t)(top + y) * (size_t)width + (size_t)(left + x)] = color;
         }
     }
     return 1;
+}
+
+int CSB_ChampionPanel_BlitPackedStatusPortrait(
+    const uint8_t *portrait, size_t portrait_size, uint8_t *framebuffer,
+    int width, int height, int champion_index, int invisible)
+{
+    if (champion_index < 0 || champion_index >= CSB_CHAMPION_COUNT) return 0;
+    return CSB_ChampionPanel_BlitPackedPortraitAt(portrait, portrait_size,
+        framebuffer, width, height, CSB_ChampionPanel_PortraitScreenX(champion_index),
+        0, invisible);
 }
 
 int CSB_ChampionPanel_PortraitScreenX(int champIdx)

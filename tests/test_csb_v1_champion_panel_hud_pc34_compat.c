@@ -580,6 +580,23 @@ static void test_packed_status_portrait(void)
     uint8_t portrait[464], frame[320 * 200];
     memset(portrait, 0xA5, sizeof(portrait));
     memset(frame, 0xEE, sizeof(frame));
+    {
+        uint8_t empty[464] = {0};
+        uint8_t frame_at[320 * 200];
+        memset(frame_at, 0xee, sizeof(frame_at));
+        assert(CSB_ChampionPanel_BlitPackedPortraitAt(empty, sizeof(empty),
+            frame_at, 320, 200, 19, 31, 0));
+        assert(frame_at[31 * 320 + 19] == 0);
+        assert(frame_at[59 * 320 + 50] == 0);
+        assert(frame_at[31 * 320 + 18] == 0xee);
+        empty[0] = 0xa5;
+        assert(CSB_ChampionPanel_BlitPackedPortraitAt(empty, sizeof(empty),
+            frame_at, 320, 200, 19, 31, 1));
+        assert(frame_at[31 * 320 + 19] == 12);
+        assert(frame_at[31 * 320 + 20] == 5);
+        assert(!CSB_ChampionPanel_BlitPackedPortraitAt(empty, sizeof(empty),
+            frame_at, 320, 200, 300, 31, 0));
+    }
     assert(CSB_ChampionPanel_BlitPackedStatusPortrait(
         portrait, sizeof(portrait), frame, 320, 200, 1, 0));
     assert(frame[76] == 10 && frame[77] == 5 && frame[75] == 0xEE);

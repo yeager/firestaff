@@ -18,6 +18,7 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_group_active_state_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -18403,7 +18404,7 @@ static void check_offparty_teleporter_wariness(uint8_t creature_type,
     const uint16_t group_thing = (uint16_t)(4u << 10);
     const uint16_t teleporter_thing = (uint16_t)(1u << 10);
     const uint32_t initial_seed = 6u;
-    const uint32_t expected_seed =
+    uint32_t expected_seed =
         initial_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -18450,11 +18451,28 @@ static void check_offparty_teleporter_wariness(uint8_t creature_type,
     event.priority = (uint8_t)(255u - 10u);
     event.b_mapX = 1;
     event.b_mapY = 1;
+    if (should_cross) {
+        struct DM1ActiveGroup_Compat active;
+        struct DungeonGroup_Compat group;
+        struct DM1CreatureInfo_Compat info;
+        struct RngState_Compat rng;
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        memset(&active, 0, sizeof(active));
+        memset(&group, 0, sizeof(group));
+        group.creatureType = creature_type;
+        rng.seed = expected_seed;
+        CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(creature_type, &info) &&
+                  F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                      &active, &group, &info, -1, 0, profile.game_time,
+                      &rng, &aspect),
+              "F0183 source aspect oracle accepts the arriving creature");
+        expected_seed = rng.seed;
+    }
     CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
               csb_v1_runtime_tick_v1(&profile) == 1,
           "off-party C37 processes one controlled eastward attempt");
     CHECK(profile.csbwin_random_seed == expected_seed,
-          "off-party C05 attempt consumes exactly one F0209 draw");
+          "off-party C05 consumes source draws for the move and any F0183 entry");
     if (should_cross) {
         CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
                   THING_ENDOFLIST &&
@@ -18508,7 +18526,7 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
     const uint16_t group_thing = (uint16_t)(4u << 10);
     const uint16_t teleporter_thing = (uint16_t)(1u << 10);
     const uint32_t initial_seed = 0x5ca1ab1eu;
-    const uint32_t expected_seed =
+    uint32_t expected_seed =
         initial_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     const int direction = (int)((expected_seed >> 8) & 3u);
     const int target_x = 1 + dx[direction];
@@ -18565,11 +18583,29 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
     event.b_mapY = 1;
     CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(2, &creature_info) == 1,
           "off-party handoff fixture resolves authentic Giggler timing");
+    {
+        /* F0183 clears the active aspects and calls F0179(false) before
+         * F0180 queues C37. Account for the source aspect RNG draws. */
+        struct DM1ActiveGroup_Compat active;
+        struct DungeonGroup_Compat group;
+        struct RngState_Compat rng;
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        memset(&active, 0, sizeof(active));
+        memset(&group, 0, sizeof(group));
+        group.creatureType = 2;
+        group.count = 0;
+        rng.seed = expected_seed;
+        CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                  &active, &group, &creature_info, -1, 0,
+                  profile.game_time, &rng, &aspect) == 1,
+              "F0183 source aspect oracle accepts the new Giggler");
+        expected_seed = rng.seed;
+    }
     CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
               csb_v1_runtime_tick_v1(&profile) == 1,
           "off-party C37 traverses an open creature-scope C05 to map 0");
     CHECK(profile.csbwin_random_seed == expected_seed,
-          "party-map handoff consumes only F0209's one shared direction draw");
+          "party-map handoff consumes F0209 and F0183/F0179 draws");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) == group_thing,
           "F0267 links the teleported C04 to the destination map Thing chain");
     CHECK(csb_v1_dungeon_get_first_thing(

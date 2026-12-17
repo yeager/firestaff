@@ -3190,3 +3190,13 @@ coordinates. Full original-frame geometry remains unverified.
 
 Group behavior synchronization now preserves the F0183 home square.
 C31 and C5 tests cover attack entry and movement toward home.
+
+Off-party groups entering the party map now clear and update their
+creature aspects through F0183/F0179. Seeded transition tests cover the
+initial aspect draws. Other activation paths remain open.
+
+F31 inventory portraits now copy the live packed champion portrait,
+including all-black portraits that the compatibility mirror marks invalid.
+A focused HUD test covers black pixels, nibble order and hatching.
+The original-media integration check is compiled and awaits a matching
+local runtime build for execution.

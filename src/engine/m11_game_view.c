@@ -90888,16 +90888,16 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         profile->fmtowns_layout696_bytes,
                         profile->fmtowns_layout696_size, 0, slot,
                         &portrait_x, &portrait_y) &&
-                    m11_draw_saved_champion_portrait_pc34(
-                        champ, framebuffer, framebufferWidth, framebufferHeight,
-                        portrait_x, portrait_y) &&
-                    profile->runtime.csbwin_character_tail_invisible) {
-                    /* F0354 hatches C175 after the opaque portrait when
-                     * Event71Count_Invisibility is nonzero. */
-                    for (int y = portrait_y; y < portrait_y + 29; ++y)
-                        for (int x = portrait_x; x < portrait_x + 32; ++x)
-                            if (((x ^ y) & 1) == 0)
-                                framebuffer[y * framebufferWidth + x] = 12u;
+                    profile->runtime.party_state_valid &&
+                    slot < profile->runtime.party_state.ChampionCount) {
+                    const CSB_V1_Champion *native =
+                        &profile->runtime.party_state.Champions[slot];
+                    /* F0354 blits M516.Portrait even when every pixel is
+                     * zero. The compatibility mirror can mark it invalid. */
+                    (void)CSB_ChampionPanel_BlitPackedPortraitAt(
+                        native->Portrait, sizeof(native->Portrait), framebuffer,
+                        framebufferWidth, framebufferHeight, portrait_x, portrait_y,
+                        profile->runtime.csbwin_character_tail_invisible != 0u);
                 }
             } else {
             /* V1 champion name/title status text. Source F0292 does not

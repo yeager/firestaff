@@ -638,6 +638,18 @@ static void csb_v1_runtime_sync_active_group_state_from_record(
     int map_y,
     int preserve_home,
     int moved);
+static CSB_V1_RuntimeActiveGroupState *
+csb_v1_runtime_active_group_state_for_thing(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing);
+static uint32_t csb_v1_runtime_update_creature_aspect_source(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_RuntimeActiveGroupState *active_group,
+    uint16_t group_thing,
+    const uint8_t *group_record,
+    int creature_count,
+    int creature_index,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int is_attacking);
 static int csb_v1_runtime_main_random1(CSB_V1_RuntimeProfile *profile);
 static int csb_v1_runtime_dsa_get_skin(void *user,
                                        uint32_t location,
@@ -3545,6 +3557,22 @@ static void csb_v1_runtime_apply_offparty_group_event(
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, moved_group_record,
                     moved_map_index, moved_x, moved_y, 0, 0);
+                {
+                    /* MOVESENS.C F0267 calls F0183 when the group enters
+                     * the party map. GROUP.C F0183 clears the creature
+                     * aspects and calls F0179(false) before F0180. */
+                    CSB_V1_RuntimeActiveGroupState *active =
+                        csb_v1_runtime_active_group_state_for_thing(
+                            profile, group_thing);
+                    struct DM1CreatureInfo_Compat info;
+                    if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
+                            moved_group_record[4], &info)) {
+                        memset(active->aspect, 0, sizeof(active->aspect));
+                        (void)csb_v1_runtime_update_creature_aspect_source(
+                            profile, active, group_thing, moved_group_record,
+                            ((moved_flags >> 5) & 3u) + 1, -1, &info, 0);
+                    }
+                }
                 /* ReDMCSB F0209 read CSB G0243 MovementTicks for this C04;
                  * F0180's first C37 must use that same variant value. The
                  * shared scheduler table differs for some CSB creature IDs. */

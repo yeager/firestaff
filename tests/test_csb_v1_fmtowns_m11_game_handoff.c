@@ -1142,6 +1142,31 @@ static int f31_check_inventory_status_portrait(M11_GameViewState *view)
     return 1;
 }
 
+/* F0354 copies the live M516 portrait even when it is entirely black.
+ * Keep the compatibility mirror unchanged to detect a stale portrait. */
+static int f31_check_native_black_inventory_portrait(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    uint8_t pixels[320 * 200], saved[CSB_V1_PORTRAIT_BYTE_COUNT];
+    int owner, left, top, ok = 1;
+    if (!view || !view->inventoryPanelActive || !view->csbBootProfile) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (!profile->runtime.party_state_valid || owner < 0 ||
+        owner >= profile->runtime.party_state.ChampionCount || owner >= 4 ||
+        !csb_v1_media720_f0354_portrait_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, owner, &left, &top)) return 0;
+    memcpy(saved, profile->runtime.party_state.Champions[owner].Portrait, sizeof(saved));
+    memset(profile->runtime.party_state.Champions[owner].Portrait, 0, sizeof(saved));
+    memset(pixels, 0xee, sizeof(pixels));
+    f31_draw_source_frame(view, pixels, 320, 200);
+    for (int y = 0; y < 29; ++y)
+        for (int x = 0; x < 32; ++x)
+            if (pixels[(top + y) * 320 + left + x] != 0u) ok = 0;
+    memcpy(profile->runtime.party_state.Champions[owner].Portrait, saved, sizeof(saved));
+    return ok;
+}
+
 /* F0354 overlays C175 with C12 hatching when invisibility is active. */
 static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
 {
@@ -7440,6 +7465,8 @@ int main(void)
               "F31 F0288/F0622 place and hide native C028 in formation cells");
         CHECK(f31_check_inventory_status_portrait(&view),
               "F31 F0354 presents the selected original C175 portrait");
+        CHECK(f31_check_native_black_inventory_portrait(&view),
+              "F31 F0354 copies the live native portrait even when black");
         CHECK(f31_check_invisible_inventory_portrait(&view),
               "F31 F0354 hatches the selected C175 portrait while invisible");
         CHECK(f31_check_inventory_identity(&view),

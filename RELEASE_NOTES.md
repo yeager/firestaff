@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB F31 native inventory portraits and off-party creature activation.
+
 - Correct CSB creature and explosion viewport coordinates and preserve group home squares.
 
 - Correct CSB group prior squares, projectile origins and restored sound/scent behavior.
