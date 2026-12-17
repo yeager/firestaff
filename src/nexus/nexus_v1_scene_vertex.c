@@ -1,0 +1,65 @@
+#include "nexus_v1_scene_vertex.h"
+#include "nexus_v1_face_visibility.h"
+
+static int32_t signed_bits(uint32_t value)
+{
+    if (value <= INT32_MAX) return (int32_t)value;
+    return -1 - (int32_t)(UINT32_MAX - value);
+}
+
+static int32_t fixed_product(int32_t a, int32_t b)
+{
+    uint64_t product = (uint64_t)((int64_t)a * b);
+    return signed_bits((uint32_t)(product >> 16));
+}
+
+static int outside_x(int32_t value, int32_t limit)
+{
+    int32_t negative = signed_bits(0u - (uint32_t)limit);
+    return limit && (value > limit || value <= negative);
+}
+
+
+int nexus_v1_scene_vertex_transform(const int32_t matrix[12],
+                                      const int32_t vertex[3],
+                                      int32_t depth_min, int32_t depth_max,
+                                      int32_t scale_x, int32_t scale_y,
+                                      Nexus_V1_SceneVertexResult *output)
+{
+    Nexus_V1_SceneVertexResult result = {{0, 0, 0}, NEXUS_V1_VERTEX_Z_WRITTEN};
+    int32_t rotated[3], position[3], depth_limit;
+    unsigned i;
+    if (!matrix || !vertex || !output) return 0;
+    if (!nexus_v1_face_transform_normal(matrix, vertex, rotated)) return 0;
+    for (i = 0; i < 3; ++i)
+        position[i] = signed_bits((uint32_t)rotated[i] + (uint32_t)matrix[4 * i + 3]);
+
+    /* The depth branch can leave the prior X/Y workspace words untouched. */
+    result.xyz[2] = position[2];
+    if (depth_min > position[2]) goto done;
+    if (position[2] > depth_max) {
+        int32_t sum = signed_bits((uint32_t)position[2] + (uint32_t)depth_max);
+        result.xyz[2] = depth_max;
+        if (sum > 0) goto done;
+    }
+    depth_limit = signed_bits((uint32_t)depth_max << 2);
+    result.xyz[0] = position[0];
+    result.written |= NEXUS_V1_VERTEX_X_WRITTEN;
+    if (outside_x(position[0], fixed_product(scale_x, result.xyz[2])) &&
+        depth_limit > result.xyz[2]) {
+        result.xyz[2] = 0;
+        goto done;
+    }
+    result.xyz[1] = position[1];
+    result.written |= NEXUS_V1_VERTEX_Y_WRITTEN;
+    {
+        int32_t limit_y = fixed_product(scale_y, result.xyz[2]);
+        /* The negative Y clip branch writes the screen marker without
+         * clearing depth. Only the positive branch tests the depth limit. */
+        if (limit_y && position[1] > limit_y && depth_limit > result.xyz[2])
+            result.xyz[2] = 0;
+    }
+done:
+    *output = result;
+    return 1;
+}

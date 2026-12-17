@@ -72199,3 +72199,11 @@ add_executable(test_nexus_v1_scene_face_flags
 target_include_directories(test_nexus_v1_scene_face_flags PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_face_flags COMMAND test_nexus_v1_scene_face_flags)
 set_tests_properties(nexus_v1_scene_face_flags PROPERTIES LABELS "nexus;projection")
+
+add_executable(test_nexus_v1_scene_vertex
+    tests/test_nexus_v1_scene_vertex.c
+    src/nexus/nexus_v1_scene_vertex.c
+    src/nexus/nexus_v1_face_visibility.c)
+target_include_directories(test_nexus_v1_scene_vertex PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_vertex COMMAND test_nexus_v1_scene_vertex)
+set_tests_properties(nexus_v1_scene_vertex PROPERTIES LABELS "nexus;projection")

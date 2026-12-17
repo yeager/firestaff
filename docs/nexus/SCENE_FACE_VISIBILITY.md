@@ -53,3 +53,18 @@ instance. It validates all indices and output capacity before writing
 flags. The retail comparison also checks the adapter's full mesh output
 against the individual face helper. The comparison library must include
 `nexus_v1_scene_face_flags.c` and the scene transform sources.
+
+## Vertex workspace
+
+`nexus_v1_scene_vertex_transform` reproduces the camera-space workspace
+writes and their depth and screen-bound branches. Its write mask identifies
+coordinates left untouched by the SH-2 routine. Callers must preserve
+existing workspace values for those coordinates. Packed screen coordinates
+are outside this helper.
+
+The companion `verify_nexus_ymir_scene_vertex.py` compares these writes with
+the captured SH-2 trace. For Japanese retail frame 1605 it matched 645
+runtime vertices, including 42 with an unwritten Y and zeroed depth.
+Of the matches, 181 had a unique retail geometry signature and 464 had
+runtime geometry only. Another 86 vertices remained unbound. The scene
+and vertex traces are separate runs.
