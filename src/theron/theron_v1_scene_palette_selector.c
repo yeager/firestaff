@@ -56,20 +56,20 @@ static bool valid(const TheronV1ScenePaletteSelectorSource *s)
     return s && s->tag == SELECTOR_TAG && (s->region == 1 || s->region == 2);
 }
 
-TheronV1SceneDirectionRoute theron_v1_scene_direction_prefix(
+TheronV1ScenePaletteDirectionRoute theron_v1_scene_direction_prefix(
     const TheronV1ScenePaletteSelectorSource *source, uint8_t x, uint8_t base,
     const TheronV1ScenePaletteBank *bank, TheronV1SceneDirectionPrefix *state)
 {
-    if (!valid(source) || !state || x > 3u) return THERON_DIRECTION_INVALID;
-    if (x == state->direction_29) return THERON_DIRECTION_UNCHANGED;
+    if (!valid(source) || !state || x > 3u) return THERON_PALETTE_DIRECTION_INVALID;
+    if (x == state->direction_29) return THERON_PALETTE_DIRECTION_UNCHANGED;
     size_t lo = (source->region == 1u ? 0x91du : 0x8f1u) + x;
     if (!bank || !bank->bytes || bank->bank != (uint8_t)(base+12u) ||
-        lo+4u >= bank->size) return THERON_DIRECTION_INVALID;
+        lo+4u >= bank->size) return THERON_PALETTE_DIRECTION_INVALID;
     state->mpr3 = (uint8_t)(base+12u);
     state->direction_29 = x;
     state->extent_2d = bank->bytes[lo];
     state->extent_2e = bank->bytes[lo+4u];
-    return THERON_DIRECTION_CONTINUE_4F83;
+    return THERON_PALETTE_DIRECTION_CONTINUE_4F83;
 }
 
 bool theron_v1_scene_palette_selector_y(

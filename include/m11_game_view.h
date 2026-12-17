@@ -60,6 +60,7 @@
 #include "firestaff/dm1/v1/startup_sequence_pc34_compat.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_live_irq_source.h"
+#include "theron_v1_host_irq_queue.h"
 #include "theron_v1_runtime_admission.h"
 #include "theron_v1_track02_campaign_media_discovery.h"
 #include "theron_v1_track02_loader_trace_replay_consistency.h"
@@ -2609,6 +2610,14 @@ void M11_GameView_TheronObserveHostMotion(M11_GameViewState *state,
  * IRQ timing, recovery and subsequent source continuations. */
 TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPad(
     const M11_GameViewState *state,TheronV1SceneLiveIrq *irq);
+/* Sample the current observation and advance the supported source queue
+ * at POLL_PAD. The caller owns the source, live queue shadows and subsequent
+ * continuations. An unavailable observation leaves all state unchanged. */
+TheronV1HostIrqQueueRoute M11_GameView_TheronPollHostQueue(
+    const M11_GameViewState *state,const TheronV1HostIrqQueueSource *source,
+    TheronV1SceneLiveIrq *irq,TheronV1ScenePendingInput *pending,
+    TheronV1SceneCc88Queue *queue,uint8_t value_2911,bool binary_mode,
+    TheronV1SceneCcbeEntry *entry);
 int M11_GameView_MapTheronPresentedControlPointToSource(
     const M11_GameViewState* state,
     int presentedX,

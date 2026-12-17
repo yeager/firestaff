@@ -182,6 +182,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_scan_frame",
     "theron_v1_host_scan_irq",
     "theron_v1_host_motion_pad",
+    "theron_v1_host_motion_observation",
     "m11_theron_host_motion",
     "theron_v1_host_held_direction",
     "theron_jp_native_motion_route",

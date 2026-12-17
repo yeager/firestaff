@@ -13,14 +13,14 @@ typedef struct {
 } TheronV1SceneDirectionPrefix;
 
 typedef enum {
-    THERON_DIRECTION_INVALID = -1, THERON_DIRECTION_UNCHANGED = 0,
-    THERON_DIRECTION_CONTINUE_4F83
-} TheronV1SceneDirectionRoute;
+    THERON_PALETTE_DIRECTION_INVALID = -1, THERON_PALETTE_DIRECTION_UNCHANGED = 0,
+    THERON_PALETTE_DIRECTION_CONTINUE_4F83
+} TheronV1ScenePaletteDirectionRoute;
 
 /* At JP $4F6E / US $4F73. X is caller-owned. For a changed direction,
  * map base+$0C and read the live bank's regional extent tables. Continue
  * the remaining source routine separately. Directions 0..3 are supported. */
-TheronV1SceneDirectionRoute theron_v1_scene_direction_prefix(
+TheronV1ScenePaletteDirectionRoute theron_v1_scene_direction_prefix(
     const TheronV1ScenePaletteSelectorSource *source, uint8_t x, uint8_t bank_base,
     const TheronV1ScenePaletteBank *bank, TheronV1SceneDirectionPrefix *state);
 

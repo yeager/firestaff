@@ -50118,6 +50118,19 @@ TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPad(
     return theron_v1_host_irq_sample_pad(irq,state->theronHostMotionPad);
 }
 
+TheronV1HostIrqQueueRoute M11_GameView_TheronPollHostQueue(
+    const M11_GameViewState *state,const TheronV1HostIrqQueueSource *source,
+    TheronV1SceneLiveIrq *irq,TheronV1ScenePendingInput *pending,
+    TheronV1SceneCc88Queue *queue,uint8_t value_2911,bool binary_mode,
+    TheronV1SceneCcbeEntry *entry)
+{
+    if (!m11_theron_host_motion_available(state) ||
+        !state->theronHostMotionSampleValid)
+        return THERON_HOST_QUEUE_INVALID;
+    return theron_v1_host_irq_poll_queue(source,irq,state->theronHostMotionPad,
+        pending,queue,value_2911,binary_mode,entry);
+}
+
 /* The window mapper returns an index in the configured content target, while
  * nearest presentation may upload a differently sized CPU-resampled image.
  * Select the last uploaded pixel represented by that target index, then undo

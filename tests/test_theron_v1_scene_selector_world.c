@@ -34,26 +34,26 @@ static int run(const char *path,const char *md5)
     assert(map->width==bytes[off] && map->height==bytes[off+4]);
     TheronV1SceneDirectionPrefix state={0xff,0,0,0};
     assert(theron_v1_scene_selector_world_prefix(&source,world,0,0x68,&bank,&state)==
-           THERON_DIRECTION_CONTINUE_4F83);
+           THERON_PALETTE_DIRECTION_CONTINUE_4F83);
     assert(state.direction_29==0 && state.extent_2d==bytes[off] &&
            state.extent_2e==bytes[off+4] && state.mpr3==0x74);
     TheronV1SceneDirectionPrefix saved=state;
     assert(theron_v1_scene_selector_world_prefix(&source,world,0,0x68,NULL,&state)==
-           THERON_DIRECTION_UNCHANGED);
+           THERON_PALETTE_DIRECTION_UNCHANGED);
     assert(!memcmp(&state,&saved,sizeof state));
     assert(theron_v1_scene_selector_world_prefix(&source,world,1,0x68,&bank,&state)==
-           THERON_DIRECTION_INVALID);
+           THERON_PALETTE_DIRECTION_INVALID);
     assert(!memcmp(&state,&saved,sizeof state));
     bank.bank=0x75;
     assert(theron_v1_scene_selector_world_prefix(&source,world,1,0x68,&bank,&state)==
-           THERON_DIRECTION_INVALID);
+           THERON_PALETTE_DIRECTION_INVALID);
     assert(!memcmp(&state,&saved,sizeof state));
     bank.bank=0x74;
     assert(theron_v1_scene_selector_world_prefix(&source,world,4,0x68,&bank,&state)==
-           THERON_DIRECTION_INVALID);
+           THERON_PALETTE_DIRECTION_INVALID);
     world->track02_spawn_source.source_md5[0]^=1;
     assert(theron_v1_scene_selector_world_prefix(&source,world,0,0x68,NULL,&state)==
-           THERON_DIRECTION_INVALID);
+           THERON_PALETTE_DIRECTION_INVALID);
     assert(!memcmp(&state,&saved,sizeof state));
     free(world); free(media);
     return 0;

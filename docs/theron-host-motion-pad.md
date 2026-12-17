@@ -28,3 +28,7 @@ the pending IRQ untouched. The caller must handle that failure and own
 IRQ acceptance, timing and subsequent source work. The bridge does not
 advance the host clock or schedule an IRQ. The SDL observer must refresh
 focus and held state before a poll.
+
+The M11 `M11_GameView_TheronPollHostQueue` bridge also feeds the valid
+observation into the bounded source queue continuation. It rejects inactive
+views and leaves IRQ scheduling and later source calls to the caller.

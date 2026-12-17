@@ -25,7 +25,7 @@ static void verify(const char *path, const char *md5, bool jp)
         bytes[tile]=0x42; bytes[ptr]=0xf0; bytes[ptr+1]=0x17;
         TheronV1SceneDirectionPrefix prefix={0xff,0,0,0};
         assert(theron_v1_scene_direction_prefix(&source,(uint8_t)x,0x68,&bank,&prefix)==
-               THERON_DIRECTION_CONTINUE_4F83);
+               THERON_PALETTE_DIRECTION_CONTINUE_4F83);
         for (unsigned high=0;high<256;++high) {
             bytes[tile+1]=(uint8_t)high;
             TheronV1SceneDirectionContinuation out;

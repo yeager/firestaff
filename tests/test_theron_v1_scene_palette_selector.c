@@ -72,14 +72,14 @@ static void verify(const char *path, const char *md5, bool jp)
     TheronV1ScenePaletteBank view={0x74,bank,sizeof bank};
     TheronV1SceneDirectionPrefix direction={0xff,0,0,0};
     assert(theron_v1_scene_direction_prefix(&source,2,0x68,&view,&direction)==
-           THERON_DIRECTION_CONTINUE_4F83);
+           THERON_PALETTE_DIRECTION_CONTINUE_4F83);
     size_t off=(jp?0x91du:0x8f1u)+2;
     assert(direction.direction_29==2 && direction.mpr3==0x74 &&
         direction.extent_2d==bank[off] && direction.extent_2e==bank[off+4]);
     assert(theron_v1_scene_direction_prefix(&source,2,0x68,NULL,&direction)==
-           THERON_DIRECTION_UNCHANGED);
+           THERON_PALETTE_DIRECTION_UNCHANGED);
     assert(theron_v1_scene_direction_prefix(&source,4,0x68,&view,&direction)==
-           THERON_DIRECTION_INVALID);
+           THERON_PALETTE_DIRECTION_INVALID);
     uint8_t slots[8]={1,5,8,2,4,7,3,6}, b9=0,y=0;
     assert(theron_v1_scene_palette_selector_y(&source,slots,3,offsets,14,&b9,&y));
     assert(slots[0]==9 && slots[1]==7 && slots[7]==1 && b9==7 && y==8);

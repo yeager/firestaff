@@ -19,7 +19,7 @@ bool theron_v1_scene_selector_world_read(const uint8_t *track,size_t size,
  * index no bank access occurs. This world-bound subset requires the
  * resulting extents to match the currently loaded world header.
  * On failure state is unchanged. Caller owns X and other CPU effects. */
-TheronV1SceneDirectionRoute theron_v1_scene_selector_world_prefix(
+TheronV1ScenePaletteDirectionRoute theron_v1_scene_selector_world_prefix(
     const TheronV1SceneSelectorWorldSource *source,const Theron_V1_World *world,
     uint8_t caller_x,uint8_t bank_base,const TheronV1ScenePaletteBank *bank,
     TheronV1SceneDirectionPrefix *state);
