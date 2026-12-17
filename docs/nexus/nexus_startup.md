@@ -2632,6 +2632,14 @@ The source comparison identifies maps 5, 6, 7 and 4 in slot order.
 The retained capture and reproduction details are in the external evidence
 archive. This independently confirms the fourth leader selection.
 
+The gameplay scene can now render directly from the 16-byte Saturn placement
+record with `nexus_v1_game_scene_render_placement`. It checks that the
+record's grid coordinates agree with the game state and derives world X/Z
+using the source placement conversion. Height and angles remain separately
+supplied. The Up and turn capture regressions check both VDP1 banks against
+the original. Invalid placement records leave the published frame, camera,
+window and receipt unchanged.
+
 The rendered-mesh host route now composites the selected retail panel maps
 when every party member is alive and the exact colours fit the indexed host
 palette. Existing framebuffer colours are preserved. The compositor leaves the

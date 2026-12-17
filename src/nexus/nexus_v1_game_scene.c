@@ -81,3 +81,29 @@ int nexus_v1_game_scene_render_pose(Nexus_V1_Vdp2SceneFrame *frame,
         dm_size, camera_parent, scene_parent, transforms, capacity, camera,
         window, receipt);
 }
+
+int nexus_v1_game_scene_render_placement(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_GameState *game, int dgn_level, uint32_t radius,
+    const Nexus_V1_SceneCamera *previous, const uint8_t *placement,
+    size_t placement_size, int32_t height, const uint16_t angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt)
+{
+    int32_t position[3];
+    if (!game || !placement || placement_size < 16 || !angles ||
+        game->party_x != (int)((unsigned)placement[0] << 8 | placement[1]) ||
+        game->party_y != (int)((unsigned)placement[2] << 8 | placement[3]) ||
+        !nexus_v1_saturn_placement_position(placement, placement_size,
+                                           height, position))
+        return 0;
+    return nexus_v1_game_scene_render_pose(frame, scene_template, workspace,
+        game, dgn_level, radius, previous, position, angles, height_offset,
+        vertical_step, dm, dm_size, camera_parent, scene_parent, transforms,
+        capacity, camera, window, receipt);
+}

@@ -1555,6 +1555,7 @@ int main(int argc, char **argv)
                                                             Nexus_V1_SceneCamera moved_camera;
                                                             uint16_t moved_angles[3];
                                                             int32_t moved_position[3];
+                                                            uint8_t moved_placement[16];
                                                             size_t moved_first;
                                                             written = snprintf(path, sizeof(path), "%s/wram-hi.bin", moved_root);
                                                             if (written < 0 || (size_t)written >= sizeof(path) ||
@@ -1621,6 +1622,7 @@ int main(int argc, char **argv)
                                                                         sizeof(moved_position)) ||
                                                                     nexus_v1_saturn_placement_position(placement, 15, 0,
                                                                         moved_position)) return 129;
+                                                                memcpy(moved_placement, placement, sizeof(moved_placement));
                                                             }
                                                             memcpy(level_vram, moved_vram, sizeof(level_vram));
                                                             if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1,
@@ -1657,11 +1659,37 @@ int main(int argc, char **argv)
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay))
                                                                 return 127;
+                                                            {
+                                                                uint8_t invalid[16];
+                                                                Nexus_V1_SceneCamera saved_camera = live_camera;
+                                                                Nexus_V1_SceneWindow saved_window = live_window;
+                                                                Nexus_V1_GameplaySceneRenderReceipt saved = gameplay;
+                                                                memcpy(invalid, moved_placement, sizeof(invalid));
+                                                                invalid[0] ^= 1U;
+                                                                direct_frame = pipeline_frame;
+                                                                if (nexus_v1_game_scene_render_placement(&pipeline_frame,
+                                                                        &game_scene, &work, &game, 1, 5, &moved_camera,
+                                                                        invalid, sizeof(invalid), moved_position[1],
+                                                                        moved_angles, 0, 0, dm, (size_t)dm_size,
+                                                                        parent, parent, live_nodes, 128, &live_camera,
+                                                                        &live_window, &gameplay) ||
+                                                                    nexus_v1_game_scene_render_placement(&pipeline_frame,
+                                                                        &game_scene, &work, &game, 1, 5, &moved_camera,
+                                                                        moved_placement, 15, moved_position[1],
+                                                                        moved_angles, 0, 0, dm, (size_t)dm_size,
+                                                                        parent, parent, live_nodes, 128, &live_camera,
+                                                                        &live_window, &gameplay) ||
+                                                                    memcmp(&pipeline_frame, &direct_frame, sizeof(direct_frame)) ||
+                                                                    memcmp(&live_camera, &saved_camera, sizeof(saved_camera)) ||
+                                                                    memcmp(&live_window, &saved_window, sizeof(saved_window)) ||
+                                                                    memcmp(&gameplay, &saved, sizeof(saved))) return 133;
+                                                            }
                                                             if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                                                     queue_tails, 512, queue_links, queued_faces, 8192) ||
-                                                                !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                !nexus_v1_game_scene_render_placement(&pipeline_frame,
                                                                     &game_scene, &work, &game, 1, 5, &moved_camera,
-                                                                    moved_position, moved_angles,
+                                                                    moved_placement, sizeof(moved_placement),
+                                                                    moved_position[1], moved_angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay) ||
                                                                 !gameplay.composition.valid ||
