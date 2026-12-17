@@ -14147,3 +14147,8 @@ next camera, tile or dynamic call. JP/US tests cover the zero-return route.
 The boot bridge now binds the authenticated tile, row and subentry owners
 through the wrapper's next live call. The bridge still stops at unsupported
 calls and does not establish a playable frontend session.
+
+The loaded startup now executes geometry mode 1 and the VBlank wait through
+$8021. The timed scene wrapper can execute its camera call and the tile
+helper's live trampoline and transfer through the next JSR frame.
+JP/US timed tests cover both the zero-return and camera/tile paths.

@@ -116,6 +116,33 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
     memcpy(b->track_md5,profile->graphics_md5,sizeof b->track_md5);
     return b;
 }
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_live(
+    TheronV1NativePowerOn *power,const Theron_V1_BootProfile *profile,
+    const TheronV1NativeBootTransport *transport,TheronV1CpuClockSpeed speed)
+{
+    if (!power || !profile || !transport ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
+        power->scanout.active || power->reset.busy || power->reset.pending_master ||
+        power->audio.busy || power->line.between_frames || power->reset.speed!=speed)
+        return NULL;
+    TheronV1CpuIrqSample irq;
+    if (!theron_v1_native_power_on_irq_sample(power,power->cpu.p,&irq) ||
+        theron_v1_cpu_irq_vector(irq)) return NULL;
+    TheronV1NativeBootBridge *b=calloc(1,sizeof *b);
+    if (!b) return NULL;
+    b->power=power; b->speed=speed;
+    if (!theron_v1_native_boot_power_handoff(&b->stage,profile,transport,power,
+            speed_change,b,speed) ||
+        !theron_v1_native_game_timed_bind(&b->game,&b->stage.stage2,
+            sample_irq,b,b->stage.runtime.host.cpu.p)) {
+        if (power->handed_off) power->io_line=NULL;
+        free(b); return NULL;
+    }
+    const TheronV1SceneColdBootstrap *receipt=theron_v1_boot_cold_bootstrap(profile);
+    memcpy(b->track_md5,receipt->track02_md5,sizeof b->track_md5);
+    b->previous=b->stage.runtime.host.cpu.p;
+    return b;
+}
 bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeBootBridge *b,const uint8_t *track,size_t n,const char *md5)
 {
@@ -146,6 +173,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeSceneSubentrySource subentry={0};
     TheronV1NativeSceneSubbodySource subbody={0};
     TheronV1NativeSceneSubwrapSource subwrap={0};
+    TheronV1NativeSceneTileHelperSource tile_helper={0};
     TheronV1NativeGameRasterSource raster={0};
     TheronV1NativeGamePaletteSource palette={0};
     TheronV1NativeGameDisplaySource display={0};
@@ -180,6 +208,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_scene_subentry_read(track,n,md5,&subentry) ||
         !theron_v1_native_scene_subbody_read(track,n,md5,&subbody) ||
         !theron_v1_native_scene_subwrap_read(track,n,md5,&subwrap) ||
+        !theron_v1_native_scene_tile_helper_read(track,n,md5,&tile_helper) ||
         !theron_v1_native_game_raster_source(track,n,md5,&raster) ||
         !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
         !theron_v1_native_game_display_source(track,n,md5,&display) ||
@@ -204,6 +233,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_scene_far_sequence(&game) ||
         !theron_v1_native_game_timed_enable_scene_subentry(&game,&subentry) ||
         !theron_v1_native_game_timed_enable_scene_subwrap(&game,&subbody,&subwrap) ||
+        !theron_v1_native_game_timed_enable_scene_subcalls(&game,&tile_helper) ||
         !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||

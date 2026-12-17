@@ -3381,3 +3381,6 @@ Connect the $A01B body and its banked wrapper return to timed scene execution.
 
 Continue the loaded startup at $801B and connect the scene wrapper's camera,
 tile and dynamic calls to their live timed owners.
+
+Continue the startup after $8021, including the Arcade Card probe.
+Connect the tile helper's next call and remaining wrapper continuations.

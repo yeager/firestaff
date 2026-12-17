@@ -1,4 +1,5 @@
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_native_loaded_vdc.h"
 #include "theron_v1_native_loaded_video_init.h"
 #include "theron_v1_syscard_vblank_wait.h"
@@ -273,11 +274,14 @@ static TheronV1LoadedEntryResult startup_wait_call(TheronV1SceneColdMappedBus *b
     static const uint8_t call[]={0x20,0x7b,0xe0};
     if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
         return THERON_LOADED_ENTRY_INVALID;
-    for (unsigned i=0;i<sizeof call;i++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x8047u+i),&v) || v!=call[i])
+    if (c.pc==0x8047 || c.pc==0x801e) {
+        uint16_t at=c.pc;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(at+i),&v) || v!=call[i])
+                return THERON_LOADED_ENTRY_INVALID;
+        uint16_t ret=(uint16_t)(at+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
             return THERON_LOADED_ENTRY_INVALID;
-    if (c.pc==0x8047) {
-        if (!push(b,&c,0x80) || !push(b,&c,0x49)) return THERON_LOADED_ENTRY_INVALID;
         c.pc=0xe07b; *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
     }
     if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
@@ -290,7 +294,7 @@ static TheronV1LoadedEntryResult startup_wait_call(TheronV1SceneColdMappedBus *b
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+4u)),&hi))
             return THERON_LOADED_ENTRY_INVALID;
     }
-    if (lo!=0x49 || hi!=0x80 ||
+    if (hi!=0x80 || (lo!=0x49 && lo!=0x20) ||
         !theron_v1_syscard_vblank_wait_step(b,&c,cycles)) return THERON_LOADED_ENTRY_INVALID;
     *cpu=c;
     return THERON_LOADED_ENTRY_STEP;
@@ -696,6 +700,13 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x801bu || cpu->pc==0x810bu || cpu->pc==0x810du ||
+        cpu->pc==0x8110u || cpu->pc==0xe069u ||
+        (cpu->pc>=0xe267u && cpu->pc<=0xe291u &&
+         dir_frame(b,cpu->sp,0,0x810f))) {
+        TheronStage2EntryResult r=theron_v1_cold_stage2_loaded_geometry_step(b,cpu,cycles);
+        return r==THERON_STAGE2_ENTRY_STEP ? THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    }
     if (cpu->pc==0x8018u || (cpu->pc>=0x3172u && cpu->pc<=0x3197u))
         return loaded_ram_init(b,cpu,cycles);
     if (cpu->pc>=0x8066u && cpu->pc<=0x80eau)
@@ -918,7 +929,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         cpu->sp=(uint8_t)(cpu->sp+2u); cpu->pc=0x800c; *cycles=7;
         return THERON_LOADED_ENTRY_STEP;
     }
-    if (cpu->pc==0x8047 || cpu->pc==0xe07b ||
+    if (cpu->pc==0x801e || cpu->pc==0x8047 || cpu->pc==0xe07b ||
         (cpu->pc>=0xe3b5 && cpu->pc<=0xe3c6) ||
         (cpu->pc>=0xe3cf && cpu->pc<=0xe3d3))
         return startup_wait_call(b,cpu,cycles);

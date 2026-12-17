@@ -13,6 +13,9 @@ typedef enum {
  * service is executed. The caller owns clock, IRQs and live memory. */
 TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
     TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,unsigned *cycles);
+/* The same mode-one geometry service from the loaded $801B caller. */
+TheronStage2EntryResult theron_v1_cold_stage2_loaded_geometry_step(
+    TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,unsigned *cycles);
 /* Accept a real service RTS at $4166 or $4175. The caller must have executed the
  * service and applied its live bus effects. No result is synthesized. */
 bool theron_v1_cold_stage2_entry_resume(TheronV1SceneColdMappedBus *bus,

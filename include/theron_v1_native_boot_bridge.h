@@ -2,6 +2,7 @@
 #define THERON_V1_NATIVE_BOOT_BRIDGE_H
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_entry_io.h"
+#include "theron_v1_native_boot_entry.h"
 
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
 typedef enum {
@@ -19,6 +20,16 @@ typedef enum {
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
     TheronV1NativePowerOn *,const Theron_V1_BootProfile *,
     const TheronV1NativeGameEntryIo *,uint16_t horizontal_phase,uint8_t irq_mask);
+/* Transfer the already-running native power owner at the authenticated
+ * $4002 boundary after its boot transport and entry instructions completed.
+ * The live CPU, RAM, clock, IRQ controller and peripheral latches are retained.
+ * No direct-entry projection is performed. The caller must keep power and
+ * its device owners alive until close. On success the old power clock is
+ * disabled. Discard the machine if the handoff fails after mutation. */
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_live(
+    TheronV1NativePowerOn *,const Theron_V1_BootProfile *,
+    const TheronV1NativeBootTransport *,TheronV1CpuClockSpeed);
+
 /* Authenticate and enable the regional game IRQ continuations before the
  * first step. The track is borrowed only for this call. */
 bool theron_v1_native_boot_bridge_enable_game_sources(

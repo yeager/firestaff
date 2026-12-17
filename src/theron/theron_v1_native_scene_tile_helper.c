@@ -1,0 +1,119 @@
+#include "theron_v1_native_scene_tile_helper.h"
+#include "theron_v1_scene_media_internal.h"
+#define TAG UINT32_C(0x54485031)
+bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
+    const char *md5,TheronV1NativeSceneTileHelperSource *out)
+{
+    if (!out || !md5 || !theron_v1_track02_raw_bytes_match_md5(track,n,md5)) return false;
+    bool jp=scene_media_jp(md5);
+    bool us=!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5);
+    if (!jp && !us) return false;
+    size_t base=jp ? 0x81800u : 0x82000u;
+    TheronV1NativeSceneTileHelperSource s={.entry_pc=jp?0x5527u:0x5529u,
+        .trampoline_pc=jp?0x453au:0x4540u,.next_pc=jp?0x5034u:0x5039u,.tag=TAG};
+    const uint8_t prefix[]={0x20,(uint8_t)s.trampoline_pc,(uint8_t)(s.trampoline_pc>>8),
+        0x06,0x64,0x4d,0x64,0x4e,0x64,0x4f,0x64,0x50,0x20,
+        (uint8_t)s.next_pc,(uint8_t)(s.next_pc>>8)};
+    if (!scene_media_copy_user(track,n,md5,base+(s.entry_pc&8191u),s.entry,sizeof s.entry) ||
+        !scene_media_copy_user(track,n,md5,base+(s.trampoline_pc&8191u),
+            s.trampoline,sizeof s.trampoline) || memcmp(s.entry,prefix,sizeof prefix))
+        return false;
+    *out=s; return true;
+}
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static bool fetch(const TheronV1NativeSceneTileHelperSource *s,
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{
+    uint8_t e; unsigned off=(uint16_t)(c->pc-s->trampoline_pc);
+    if (off<sizeof s->trampoline) e=s->trampoline[off];
+    else if ((off=(uint16_t)(c->pc-s->entry_pc))<sizeof s->entry) e=s->entry[off];
+    else return false;
+    unsigned t=(uint16_t)(c->pc-s->trampoline_pc);
+    bool patched=t==0x35u || t==0x37u;
+    if (!rd(b,c->pc,v) || (!patched && *v!=e)) return false;
+    ++c->pc; return true;
+}
+static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{ if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false; --c->sp; return true; }
+static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{ ++c->sp; return rd(b,(uint16_t)(0x2100u|c->sp),v); }
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
+static void adc(TheronV1ColdCpu *c,uint8_t v)
+{
+    unsigned sum=c->a+v+(c->p&1u); uint8_t r=(uint8_t)sum;
+    c->p=(uint8_t)((c->p&~0x41u)|(sum>255u?1u:0u)|
+        ((~(c->a^v)&(c->a^r)&0x80u)?0x40u:0u));
+    c->a=r; nz(c,r);
+}
+TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
+    const TheronV1NativeSceneTileHelperSource *s,TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
+        (cpu->p&0x28u) || b->mpr[2]!=0x68) return THERON_NATIVE_TILE_HELPER_INVALID;
+#define REQ(x) do { if (!(x)) return THERON_NATIVE_TILE_HELPER_INVALID; } while (0)
+#define F(v) REQ(fetch(s,b,&c,&(v)))
+    TheronV1ColdCpu c=*cpu; uint8_t op,l=0,h=0,v=0; unsigned n=0;
+    TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+    F(op);
+    switch (op) {
+    case 0x20: {
+        F(l); F(h); uint16_t target=(uint16_t)(l|((unsigned)h<<8));
+        REQ(target==s->trampoline_pc || target==s->next_pc);
+        uint16_t ret=(uint16_t)(c.pc-1u);
+        REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=target; n=7;
+        if (target==s->next_pc) r=THERON_NATIVE_TILE_HELPER_CALL;
+        break;
+    }
+    case 0x85: case 0x84:
+        F(l); REQ(wr(b,(uint16_t)(0x2000u|l),op==0x85 ? c.a : c.y)); n=4; break;
+    case 0x68: REQ(pop(b,&c,&c.a)); nz(&c,c.a); n=4; break;
+    case 0x48: REQ(push(b,&c,c.a)); n=3; break;
+    case 0x18: c.p&=(uint8_t)~1u; n=2; break;
+    case 0x38: c.p|=1u; n=2; break;
+    case 0x69: F(l); adc(&c,l); n=2; break;
+    case 0xe9: F(l); adc(&c,(uint8_t)~l); n=2; break;
+    case 0x65: F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); adc(&c,v); n=4; break;
+    case 0xa5: case 0xa4:
+        F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v));
+        if (op==0xa5) c.a=v; else c.y=v; nz(&c,v); n=4; break;
+    case 0xad: F(l); F(h); REQ(rd(b,(uint16_t)(l|((unsigned)h<<8)),&c.a));
+        nz(&c,c.a); n=5; break;
+    case 0x8d: F(l); F(h); REQ(wr(b,(uint16_t)(l|((unsigned)h<<8)),c.a)); n=5; break;
+    case 0x99: F(l); F(h); REQ(wr(b,(uint16_t)((l|((unsigned)h<<8))+c.y),c.a)); n=5; break;
+    case 0xa9: F(c.a); nz(&c,c.a); n=2; break;
+    case 0xa8: c.y=c.a; nz(&c,c.y); n=2; break;
+    case 0xc2: c.y=0; n=2; break; /* CLY preserves flags */
+    case 0xb1: {
+        F(l); uint8_t lo,hi;
+        REQ(rd(b,(uint16_t)(0x2000u|l),&lo) &&
+            rd(b,(uint16_t)(0x2000u|(uint8_t)(l+1u)),&hi) &&
+            rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a));
+        nz(&c,c.a); n=7; break;
+    }
+    case 0x64: F(l); REQ(wr(b,(uint16_t)(0x2000u|l),0)); n=4; break;
+    case 0xc3: {
+        uint8_t sh,dh,lh,dl;
+        F(l); F(sh); uint16_t src=(uint16_t)(l|((unsigned)sh<<8));
+        F(l); F(dh); uint16_t dst=(uint16_t)(l|((unsigned)dh<<8));
+        F(dl); F(lh); unsigned len=dl|((unsigned)lh<<8);
+        REQ(len==6u);
+        REQ(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+        for (unsigned i=0;i<len;i++)
+            REQ(rd(b,(uint16_t)(src-i),&v) && wr(b,(uint16_t)(dst-i),v));
+        REQ(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+        n=17u+6u*len; break;
+    }
+    case 0x60: REQ(pop(b,&c,&l) && pop(b,&c,&h));
+        c.pc=(uint16_t)((l|((unsigned)h<<8))+1u); n=7; break;
+    default: return THERON_NATIVE_TILE_HELPER_INVALID;
+    }
+#undef F
+#undef REQ
+    *cpu=c; *cycles=n; return r;
+}

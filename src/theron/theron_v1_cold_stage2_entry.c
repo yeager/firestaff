@@ -30,24 +30,60 @@ static bool geometry_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8
     --c->sp; return true;
 }
 static TheronStage2EntryResult geometry_step(TheronV1SceneColdMappedBus *b,
-    TheronV1ColdCpu *cpu,unsigned *cycles)
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool loaded)
 {
     static const uint8_t caller[]={0xa9,0x01,0x20,0x69,0xe0,0x20,0xcd,0x44,0x20,0x7c,0x44};
     uint8_t v;
     if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
         b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 || (cpu->p&0x28u))
         return THERON_STAGE2_ENTRY_INVALID;
-    for (unsigned i=0;i<sizeof caller;i++)
-        if (!rd(b,(uint16_t)(0x40e9u+i),&v) || v!=caller[i])
+    if (loaded) {
+        static const uint8_t call[]={0x20,0x0b,0x81};
+        static const uint8_t body[]={0xa9,1,0x20,0x69,0xe0,0x60};
+        if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84) return THERON_STAGE2_ENTRY_INVALID;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(0x801bu+i),&v) || v!=call[i])
+                return THERON_STAGE2_ENTRY_INVALID;
+        for (unsigned i=0;i<sizeof body;i++)
+            if (!rd(b,(uint16_t)(0x810bu+i),&v) || v!=body[i])
+                return THERON_STAGE2_ENTRY_INVALID;
+        if (cpu->pc==0x801b) {
+            if (!frame(b,cpu->sp,0,0x13,0x40)) return THERON_STAGE2_ENTRY_INVALID;
+        } else {
+            unsigned off=(cpu->pc==0x810b || cpu->pc==0x810d || cpu->pc==0x8110) ? 0u : 2u;
+            if ((off && !frame(b,cpu->sp,0,0x0f,0x81)) ||
+                !frame(b,cpu->sp,off,0x1d,0x80) ||
+                !frame(b,cpu->sp,off+2u,0x13,0x40)) return THERON_STAGE2_ENTRY_INVALID;
+        }
+    } else {
+        for (unsigned i=0;i<sizeof caller;i++)
+            if (!rd(b,(uint16_t)(0x40e9u+i),&v) || v!=caller[i])
+                return THERON_STAGE2_ENTRY_INVALID;
+        bool game=cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee;
+        if (game ? !geometry_frame(b,cpu->sp,0,0x4f,0x40) :
+            (!geometry_frame(b,cpu->sp,0,0xed,0x40) ||
+             !geometry_frame(b,cpu->sp,2,0x4f,0x40)))
             return THERON_STAGE2_ENTRY_INVALID;
-    bool game=cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee;
-    if (game ? !geometry_frame(b,cpu->sp,0,0x4f,0x40) :
-        (!geometry_frame(b,cpu->sp,0,0xed,0x40) ||
-         !geometry_frame(b,cpu->sp,2,0x4f,0x40)))
-        return THERON_STAGE2_ENTRY_INVALID;
+    }
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch (c.pc) {
+    case 0x801b:
+        if (!geometry_push(b,&c,0x80) || !geometry_push(b,&c,0x1d))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0x810b; n=7; break;
+    case 0x810b: c.a=1; geometry_nz(&c,c.a); c.pc=0x810d; n=2; break;
+    case 0x810d:
+        if (c.a!=1 || !geometry_push(b,&c,0x81) || !geometry_push(b,&c,0x0f))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0xe069; n=7; break;
+    case 0x8110: {
+        uint8_t lo,hi;
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
+            lo!=0x1d || hi!=0x80) return THERON_STAGE2_ENTRY_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x801e; n=7; break;
+    }
     case 0x40e9: c.a=1; geometry_nz(&c,c.a); c.pc=0x40eb; n=2; break;
     case 0x40eb:
         if (c.a!=1 || !geometry_push(b,&c,0x40) || !geometry_push(b,&c,0xed))
@@ -87,7 +123,7 @@ static TheronStage2EntryResult geometry_step(TheronV1SceneColdMappedBus *b,
         if (!wr(b,2,c.a)) return THERON_STAGE2_ENTRY_INVALID;
         c.pc=0xe291; n=5; break;
     case 0xe291:
-        c.sp=(uint8_t)(c.sp+2u); c.pc=0x40ee; n=7; break;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=loaded ? 0x8110 : 0x40ee; n=7; break;
     case 0x40ee:
         if (!geometry_push(b,&c,0x40) || !geometry_push(b,&c,0xf0))
             return THERON_STAGE2_ENTRY_INVALID;
@@ -95,6 +131,16 @@ static TheronStage2EntryResult geometry_step(TheronV1SceneColdMappedBus *b,
     default: return THERON_STAGE2_ENTRY_INVALID;
     }
     *cpu=c; *cycles=n; return THERON_STAGE2_ENTRY_STEP;
+}
+
+TheronStage2EntryResult theron_v1_cold_stage2_loaded_geometry_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!cpu || (cpu->pc!=0x801b && cpu->pc!=0x810b && cpu->pc!=0x810d &&
+        cpu->pc!=0x8110 && cpu->pc!=0xe069 &&
+        (cpu->pc<0xe267 || cpu->pc>0xe291)))
+        return THERON_STAGE2_ENTRY_INVALID;
+    return geometry_step(b,cpu,cycles,true);
 }
 
 /* $447C writes four VCE entries through the live palette ports.
@@ -220,7 +266,7 @@ TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
         return clear_step(b,cpu,cycles);
     if (cpu && (cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee ||
         cpu->pc==0xe069 || (cpu->pc>=0xe267 && cpu->pc<=0xe291)))
-        return geometry_step(b,cpu,cycles);
+        return geometry_step(b,cpu,cycles,false);
     static const uint8_t caller[]={0x20,0x43,0x41,0xb0,0x01,0x60};
     static const uint8_t code[]={
         0xa9,0xac,0x85,0xf8,0xa9,0x41,0x85,0xf9,

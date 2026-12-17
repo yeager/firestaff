@@ -1,4 +1,5 @@
 #include "theron_v1_native_boot_entry.h"
+#include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
@@ -7,10 +8,9 @@
 #include <string.h>
 
 static bool read_io(void *c,uint32_t a,uint8_t *v)
-{ (void)c; if (a!=0x1ff803u) return false; *v=0; return true; }
+{ (void)c; if (a!=0x1ff803u && a!=0x1ff403u) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)a; (void)v; return true; }
-static bool speed(void *c,bool h) { (void)c; (void)h; return true; }
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
 static uint8_t *load(const char *path,size_t *size)
@@ -121,21 +121,33 @@ int main(int argc,char **argv)
         cpu->pc==0x4002 && cycles==4 && !main[0] && cpu->p==0x81);
     advance(clock,&audio,cycles*3u);
     assert(theron_v1_native_boot_entry_step(&transport,cpu,&cycles)==THERON_BOOT_ENTRY_READY && !cycles);
-    TheronV1NativeColdStage2 *out=calloc(1,sizeof *out); assert(out);
+    /* This fixture enters after the source CSH; the live reset owner
+     * normally supplies the speed. */
+    power->reset.speed=THERON_CPU_CLOCK_HIGH;
     power->pad.held=0x91; power->pad.select=1;
-    assert(theron_v1_native_boot_power_handoff(out,p,&transport,power,speed,NULL,
-        THERON_CPU_CLOCK_HIGH));
-    assert(!power->line.bound && clock->faulted && out->runtime.line.master.elapsed_master==drive.now);
+    assert(!theron_v1_native_boot_bridge_open_live(power,p,&transport,THERON_CPU_CLOCK_LOW));
+    assert(!theron_v1_native_boot_bridge_open_live(power,p,&transport,(TheronV1CpuClockSpeed)99));
+    TheronV1NativeBootTransport invalid=transport;
+    invalid.active=true;
+    assert(!theron_v1_native_boot_bridge_open_live(power,p,&invalid,THERON_CPU_CLOCK_HIGH));
+    uint64_t before=drive.now;
+    TheronV1NativeBootBridge *bridge=theron_v1_native_boot_bridge_open_live(
+        power,p,&transport,THERON_CPU_CLOCK_HIGH);
+    assert(bridge);
+    TheronV1NativeColdStage2 *out=theron_v1_native_boot_bridge_stage(bridge);
+    assert(!power->line.bound && clock->faulted && out->runtime.line.master.elapsed_master==before);
     assert(out->runtime.line.cd==&drive && out->runtime.host.cpu.pc==0x4002);
+    assert(theron_v1_native_boot_bridge_pad(bridge)==&out->runtime.pad);
     assert(out->runtime.pad_attached && out->runtime.pad.held==0x91 && out->runtime.pad.select==1);
     assert(out->runtime.audio.audio==&audio);
     assert(theron_v1_scene_cold_bus_write(&out->runtime.host.bus,0x180b,2));
     uint8_t dma;
     assert(theron_v1_scene_cold_bus_read(&out->runtime.host.bus,0x180b,&dma) && dma==2);
-    uint64_t before=drive.now;
-    advance(&out->runtime.audio,&audio,300);
-    assert(drive.now==before+300);
+    TheronV1BootBridgeResult step=theron_v1_native_boot_bridge_step(bridge,32);
+    assert(step==THERON_BOOT_BRIDGE_STEP || step==THERON_BOOT_BRIDGE_FRAME);
+    assert(drive.now>before && out->runtime.line.master.elapsed_master==drive.now);
+    theron_v1_native_boot_bridge_close(bridge);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
-    free(power); free(out); free(t2); free(t19); free(p); free(main); free(cd); free(vdc);
+    free(power); free(t2); free(t19); free(p); free(main); free(cd); free(vdc);
     return 0;
 }

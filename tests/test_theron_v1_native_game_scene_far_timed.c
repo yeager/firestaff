@@ -52,6 +52,8 @@ static void run(const char *path,const char *md5,unsigned mode)
     TheronV1NativeSceneSubentrySource subentry;
     TheronV1NativeSceneSubbodySource subbody;
     TheronV1NativeSceneSubwrapSource subwrap;
+    TheronV1NativeSceneCameraSource camera;
+    TheronV1NativeSceneTileHelperSource tile_helper;
     TheronV1SceneA097Source prelude;
     assert(theron_v1_native_scene_far_call_read(track,(size_t)len,md5,&far));
     assert(theron_v1_native_scene_clip_entry_read(track,(size_t)len,md5,&clip));
@@ -73,6 +75,8 @@ static void run(const char *path,const char *md5,unsigned mode)
     assert(theron_v1_native_scene_subentry_read(track,(size_t)len,md5,&subentry));
     assert(theron_v1_native_scene_subbody_read(track,(size_t)len,md5,&subbody));
     assert(theron_v1_native_scene_subwrap_read(track,(size_t)len,md5,&subwrap));
+    assert(theron_v1_native_scene_camera_read(track,(size_t)len,md5,&camera));
+    assert(theron_v1_native_scene_tile_helper_read(track,(size_t)len,md5,&tile_helper));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(ram && cd && vdc);
@@ -122,6 +126,10 @@ static void run(const char *path,const char *md5,unsigned mode)
     if (mode==6 || mode>=8) assert(theron_v1_native_game_timed_enable_scene_far_sequence(&game));
     if (mode>=8) assert(theron_v1_native_game_timed_enable_scene_subentry(&game,&subentry));
     if (mode>=9) assert(theron_v1_native_game_timed_enable_scene_subwrap(&game,&subbody,&subwrap));
+    if (mode>=10) {
+        game.scene_camera=camera;
+        assert(theron_v1_native_game_timed_enable_scene_subcalls(&game,&tile_helper));
+    }
     host.bus.mpr[2]=0x68; host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x69;
     block(&host.bus,0xa1d1,far.caller,sizeof far.caller);
     if (mode>=6) block(&host.bus,0xa1d8,far.following,(size_t)far.following_count*7u);
@@ -132,6 +140,13 @@ static void run(const char *path,const char *md5,unsigned mode)
             block(&host.bus,(uint16_t)(subwrap.pc+12u),subwrap.code,sizeof subwrap.code);
             block(&host.bus,0xa01b,subbody.code,sizeof subbody.code);
             block(&host.bus,0xa052,&subbody.early_rts,1);
+        }
+        if (mode>=10) {
+            block(&host.bus,camera.transform_pc,camera.transform,sizeof camera.transform);
+            block(&host.bus,(uint16_t)(camera.transform_pc+26u),camera.directions,sizeof camera.directions);
+            block(&host.bus,(uint16_t)(camera.transform_pc+34u),camera.adjacent,sizeof camera.adjacent);
+            block(&host.bus,tile_helper.entry_pc,tile_helper.entry,sizeof tile_helper.entry);
+            block(&host.bus,tile_helper.trampoline_pc,tile_helper.trampoline,sizeof tile_helper.trampoline);
         }
     }
     block(&host.bus,0xc1df,far.dispatch,sizeof far.dispatch);
@@ -184,7 +199,9 @@ static void run(const char *path,const char *md5,unsigned mode)
     unsigned callers=0;
     uint16_t last_caller=0;
     for (unsigned i=0;i<100000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
-        if (mode==9 && game.scene_phase==31 && host.cpu.pc==0xa01b) ram[0x72b]=0;
+        if (mode>=9 && game.scene_phase==31 && host.cpu.pc==0xa01b) {
+            ram[0x704]=ram[0x707]=ram[0x70d]=(mode>=10 ? 1 : 0);
+        }
         if (mode==9 && game.scene_phase==11 && host.cpu.pc==far.resume_pc &&
             (phases & (UINT64_C(1)<<32))) break;
         if (mode>=6 && game.scene_phase==11 &&
@@ -218,7 +235,14 @@ static void run(const char *path,const char *md5,unsigned mode)
             const unsigned nonempty=(1u<<21)|(1u<<23)|(1u<<24);
             assert((phases & nonempty)==nonempty);
         } else if (mode<6) assert(!(phases & ((1u<<21)|(1u<<23)|(1u<<24))));
-        if (mode==9) {
+        if (mode>=10) {
+            if (r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL || game.scene_phase!=35)
+                fprintf(stderr,"subcalls result=%d phase=%u pc=%04x sp=%02x phases=%llx\n",
+                    r,game.scene_phase,host.cpu.pc,host.cpu.sp,(unsigned long long)phases);
+            assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && game.scene_phase==35);
+            assert(host.cpu.pc==tile_helper.next_pc);
+            assert((phases & (UINT64_C(1)<<33)) && (phases & (UINT64_C(1)<<34)));
+        } else if (mode==9) {
             assert(r==THERON_NATIVE_GAME_TIMED_STEP && game.scene_phase==11);
             assert(host.cpu.pc==far.resume_pc && (phases & (UINT64_C(1)<<32)));
         } else if (mode==8) {
@@ -292,7 +316,7 @@ int main(void)
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
     const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp && !us) return 77;
-    if (jp) { run(jp,"b7afb338ad31be1025b53f9aff12d73a",0); run(jp,"b7afb338ad31be1025b53f9aff12d73a",1); run(jp,"b7afb338ad31be1025b53f9aff12d73a",2); run(jp,"b7afb338ad31be1025b53f9aff12d73a",3); run(jp,"b7afb338ad31be1025b53f9aff12d73a",4); run(jp,"b7afb338ad31be1025b53f9aff12d73a",5); run(jp,"b7afb338ad31be1025b53f9aff12d73a",6); run(jp,"b7afb338ad31be1025b53f9aff12d73a",7); run(jp,"b7afb338ad31be1025b53f9aff12d73a",8); run(jp,"b7afb338ad31be1025b53f9aff12d73a",9); }
-    if (us) { run(us,"f23601102138f87c33025877767ebf76",0); run(us,"f23601102138f87c33025877767ebf76",1); run(us,"f23601102138f87c33025877767ebf76",2); run(us,"f23601102138f87c33025877767ebf76",3); run(us,"f23601102138f87c33025877767ebf76",4); run(us,"f23601102138f87c33025877767ebf76",5); run(us,"f23601102138f87c33025877767ebf76",6); run(us,"f23601102138f87c33025877767ebf76",7); run(us,"f23601102138f87c33025877767ebf76",8); run(us,"f23601102138f87c33025877767ebf76",9); }
+    if (jp) { run(jp,"b7afb338ad31be1025b53f9aff12d73a",0); run(jp,"b7afb338ad31be1025b53f9aff12d73a",1); run(jp,"b7afb338ad31be1025b53f9aff12d73a",2); run(jp,"b7afb338ad31be1025b53f9aff12d73a",3); run(jp,"b7afb338ad31be1025b53f9aff12d73a",4); run(jp,"b7afb338ad31be1025b53f9aff12d73a",5); run(jp,"b7afb338ad31be1025b53f9aff12d73a",6); run(jp,"b7afb338ad31be1025b53f9aff12d73a",7); run(jp,"b7afb338ad31be1025b53f9aff12d73a",8); run(jp,"b7afb338ad31be1025b53f9aff12d73a",9); run(jp,"b7afb338ad31be1025b53f9aff12d73a",10); }
+    if (us) { run(us,"f23601102138f87c33025877767ebf76",0); run(us,"f23601102138f87c33025877767ebf76",1); run(us,"f23601102138f87c33025877767ebf76",2); run(us,"f23601102138f87c33025877767ebf76",3); run(us,"f23601102138f87c33025877767ebf76",4); run(us,"f23601102138f87c33025877767ebf76",5); run(us,"f23601102138f87c33025877767ebf76",6); run(us,"f23601102138f87c33025877767ebf76",7); run(us,"f23601102138f87c33025877767ebf76",8); run(us,"f23601102138f87c33025877767ebf76",9); run(us,"f23601102138f87c33025877767ebf76",10); }
     return 0;
 }
