@@ -1,5 +1,22 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB distant side teleporters
+
+D3L2/R2 teleporters now retain the native viewport tail for footprints
+and fields before the teleporter pass.
+
+## 2026-12-17 — CSB movement stamina and floor ornament coverage
+
+The source versions preceding MEDIA346 spend movement stamina for dead
+champions without queuing damage. Added coverage for all eleven G0191 floor
+ornament offsets and their upper bound.
+
+## 2026-12-17 — CSB front inscriptions, formation and torch icons
+
+Closed fake walls now expose their front inscription. F31 formation icons use
+relative cells and the F31 held ordinal. Torch charge changes invalidate the
+status and action hand only when their source icon changes.
+
 ## 2026-12-17 — CSB fake wall faces and invisible portraits
 
 Closed fake walls retain explicit text and sensor faces without random wall

@@ -6718,6 +6718,64 @@ static void test_live_closed_d3_door_resolution(void)
     check_int("csb.live_d3_door.reject.partial_graphic", graphic, 0);
 }
 
+/* F0172 T0172029/T0172049 allows footprints on visible teleporters.
+ * F0676/F0677 then call F0108 before F0113, even without an ornament. */
+static int test_d3_teleporter_footprints(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 3 && (side == -2 || side == 2) ? 0x8000 : 0;
+}
+
+static int test_d3_teleporter_graphic(void *user, int index,
+                                      const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 9};
+    (void)user;
+    if (index != 379) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d3_teleporter_geometry(void *user, int graphic, int zone,
+                                       int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 379 || (zone != 1500 && zone != 1501) ||
+        width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = zone == 1500 ? 42 : 52;
+    *y = 120;
+    return 1;
+}
+
+static void test_native_d3_teleporter_footprints(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    aspects[0 * 7 + 1] = aspects[0 * 7 + 5] = 5;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d3_teleporter_graphic;
+    cfg.floor_ornament_geometry_callback = test_d3_teleporter_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d3_teleporter_footprints;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("csb.d3.teleporter.footprints", calls, 2);
+    check_int("csb.d3.teleporter.left_pixel", screen[120 * 320 + 42], 7);
+    check_int("csb.d3.teleporter.right_pixel", screen[120 * 320 + 52], 9);
+}
+
 static void test_source_evidence(void)
 {
     const char *e = csb_v1_viewport_source_evidence();
@@ -6804,12 +6862,23 @@ int main(void)
     test_shared_door_floor_csb_gate();
     test_native_d2_side_door_floor_ornament();
     test_native_d1_side_door_floor_ornament();
+    test_native_d3_teleporter_footprints();
     test_native_d3c_door_floor_ornament();
     test_native_d2c_door_floor_ornament();
     test_native_d1c_door_floor_ornament();
     test_native_d1c_ceiling_pit();
     test_native_d0_side_ceiling_pits();
     test_native_d3c_front_stairs();
+    /* ReDMCSB DUNVIEW.C:820 G0191 includes D1R as its eleventh entry. */
+    {
+        static const int expected[11] = {0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4};
+        for (int i = 0; i < 11; ++i)
+            check_int("floor_ornament.g0191.increment",
+                csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(i),
+                expected[i]);
+        check_int("floor_ornament.g0191.out_of_range",
+            csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(11), -1);
+    }
     test_native_d0_side_stairs();
     test_native_d2_side_stairs();
     test_native_d1_side_stairs();

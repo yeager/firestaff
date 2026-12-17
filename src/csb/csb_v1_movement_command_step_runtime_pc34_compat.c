@@ -69,7 +69,13 @@ void csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
         uint16_t pending_before;
         uint16_t pending_after;
 
-        if (champion->CurrentHealth == 0) continue;
+        /* CLIKMENU.C F0366:239-250 guards CurrentHealth only under
+         * MEDIA346 (S21E and later listed ports). CSB ST 2.0 and
+         * F20E/F20J also spend the dead champion's stamina. */
+        int source_spends_dead = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20J;
+        if (champion->CurrentHealth == 0 && !source_spends_dead) continue;
 
         /* F0325 delegates exhaustion to F0321, which rejects a
          * candidate or a won game before changing G0409. */
@@ -77,8 +83,19 @@ void csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
         cost = (int)(((unsigned long)champion->Load * 3ul) /
                      (unsigned long)maximum_load) + 1;
         pending_before = profile->champion_pending_damage[champion_index];
-        if (!csb_v1_runtime_decrement_stamina_pc34(profile, champion_index, cost))
+        if (champion->CurrentHealth == 0 && source_spends_dead) {
+            /* F0325 still updates stamina and redraw flags. Its F0321
+             * underflow call rejects a dead champion, so no damage is queued. */
+            int remaining = (int)champion->CurrentStamina - cost;
+            if (remaining < 0) remaining = 0;
+            if (remaining > champion->MaximumStamina)
+                remaining = champion->MaximumStamina;
+            champion->CurrentStamina = (int16_t)remaining;
+            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                                    CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        } else if (!csb_v1_runtime_decrement_stamina_pc34(profile, champion_index, cost)) {
             continue;
+        }
         pending_after = profile->champion_pending_damage[champion_index];
         result->stamina_affected_count++;
         result->stamina_cost[champion_index] = cost;

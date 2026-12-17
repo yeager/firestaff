@@ -3990,8 +3990,15 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
             if (!charge) word &= (uint16_t)~0x0080u;
             record[2] = (uint8_t)word;
             record[3] = (uint8_t)(word >> 8);
-            if (slot == CSB_V1_SLOT_ACTION_HAND)
-                profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+            /* F0338 calls F0296, which compares the displayed icon with
+             * F0033 before redrawing. Charge changes within the same
+             * torch icon tier do not change the hand display. */
+            if (csb_v1_runtime_object_icon_index(profile, thing) != icon) {
+                profile->party_state.Champions[champion_index].Attributes |=
+                    CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                if (slot == CSB_V1_SLOT_ACTION_HAND)
+                    profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+            }
         }
     }
     /* F0338 calls F0337 only when at least one charge changed. */

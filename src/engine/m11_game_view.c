@@ -88304,12 +88304,21 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
     /* CHAMDRAW.C F0292:1018-1028 uses the champion's relative Cell
      * for the destination and suppresses the held icon. Atari CSB
      * owns its F0070 cursor ordinal separately from DM1. */
-    use_formation = m11_dm1_formation_enabled(state) ||
-        (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-         state->csbAtariStRuntimeHandoffComplete);
-    held_icon = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
-        ? state->csbAtariStHeldChampionIconOrdinal
-        : state->dm1HeldChampionIconOrdinal;
+    /* F0288/F0292 place C028 in formation cells, relative to party
+     * direction. F31 uses C113..C116 in C696 (19x14, at 281/301,
+     * 0/15), and owns a separate F0070 held-icon ordinal. */
+    {
+        const int csb_fmtowns = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            m11_csb_is_fmtowns_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile);
+        use_formation = m11_dm1_formation_enabled(state) || csb_fmtowns ||
+            (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+             state->csbAtariStRuntimeHandoffComplete);
+        held_icon = csb_fmtowns ? state->csbFmtownsHeldChampionIconOrdinal :
+            state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                ? state->csbAtariStHeldChampionIconOrdinal
+                : state->dm1HeldChampionIconOrdinal;
+    }
 
     /* ReDMCSB CHAMDRAW.C F0288 clears C113..C116, fills a 19x14
      * temporary bitmap with G0046_auc_Graphic562_ChampionColor[slot],

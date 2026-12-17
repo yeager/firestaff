@@ -972,6 +972,13 @@ int main(void)
                   csb_v1_wall_aspect_inscription_receipt(&runtime, 0, 1, 14, &face) &&
                   face.line_count == 2,
                   "F31E native symbols retain front and wall inscription selection");
+            raw[1] = 0xd0u;
+            check(csb_v1_visible_front_inscription_receipt(&runtime, &front),
+                  "F0172 closed fake wall retains front inscription");
+            raw[1] = 0xd4u;
+            check(!csb_v1_visible_front_inscription_receipt(&runtime, &front),
+                  "F0172 open fake wall has no front inscription");
+            raw[1] = 0x10u;
         }
         /* The terminator is part of the receipt. */
         check(size == 7u && glyphs[6] == 0x81u,

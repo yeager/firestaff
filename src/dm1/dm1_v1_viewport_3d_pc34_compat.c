@@ -5104,14 +5104,8 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
         return;
     }
 
-    /* ── TELEPORTER case: draw field effect, then return ──
-     * ReDMCSB F0676 line 6290 / F0677 line 6356.
-     * F0113_DUNGEONVIEW_DrawField draws the teleporter swirl effect
-     * at the wall zone. */
-    if (element == DM1_VP_ELEMENT_TELEPORTER) { /* C05_ELEMENT_TELEPORTER */
-        dm1_viewport_3d_draw_field(state, rel_forward, rel_side, 0x1C);
-        return;
-    }
+    /* F0676/F0677 route teleporters through F0108/F0115 before F0113.
+     * In particular, F0172 can set the footprint bit on a teleporter. */
 
     /* ── STAIRS_FRONT case: draw source-selected stairs bitmap, then common tail ──
      * ReDMCSB F0676 lines 6237-6251 / F0677 lines 6304-6319.

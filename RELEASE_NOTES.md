@@ -1,4 +1,7 @@
 # Unreleased development notes
+- Restore CSB distant side teleporter composition order.
+- Restore source specific CSB movement stamina for older editions and guard G0191 offsets.
+- Restore CSB front fake wall inscriptions, F31 formation cells and torch icon refresh.
 - Restore explicit closed fake wall faces and F31 invisible inventory portrait hatching.
 - Restore CSB near side stairs, map boundary collision damage and F31 inventory status frames.
 - Restore CSB side wall ornament passes, wall collision sound and F31J native identity text.

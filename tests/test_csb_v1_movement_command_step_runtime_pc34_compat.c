@@ -417,8 +417,54 @@ static void test_exhaustion_respects_f0321_guards(void)
     }
 }
 
+static void test_st20_dead_movement_stamina(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST_F20E,
+        CSB_V1_VARIANT_ST_F20J, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_PartyState party;
+        CSB_V1_MovementCommandStepRuntimeResultPc34Compat result;
+        CSB_V1_Champion *dead;
+        seed_profile(&profile, &party, 10, 10, CSB_V1_DIR_NORTH);
+        profile.variant_id = variants[i];
+        profile.party_state.ChampionCount = 2;
+        dead = &profile.party_state.Champions[1];
+        dead->CurrentHealth = 0;
+        dead->CurrentStamina = 100;
+        dead->MaximumStamina = 100;
+        dead->Load = 500;
+        dead->Attributes = 0;
+        memset(&result, 0, sizeof(result));
+        csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
+            &profile, &result);
+        if (i < 3) {
+            CHECK(result.stamina_cost[1] > 0 &&
+                  dead->CurrentStamina == 100 - result.stamina_cost[1] &&
+                  (dead->Attributes & 0x0300u) == 0x0300u,
+                  "F0366 pre-MEDIA346 spends dead champion stamina");
+            dead->CurrentStamina = 0;
+            profile.champion_pending_damage[1] = 0;
+            memset(&result, 0, sizeof(result));
+            csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
+                &profile, &result);
+            CHECK(dead->CurrentStamina == 0 && profile.champion_pending_damage[1] == 0,
+                  "F0325 cannot queue F0321 damage for a dead champion");
+        } else {
+            CHECK(result.stamina_cost[1] == 0 && dead->CurrentStamina == 100 &&
+                  dead->Attributes == 0,
+                  "F0366 MEDIA346 skips dead champions");
+        }
+        csb_v1_runtime_cleanup(&profile);
+    }
+}
+
 int main(void)
 {
+    test_st20_dead_movement_stamina();
     test_exhaustion_respects_f0321_guards();
     printf("=== CSB V1 Movement Command Step Runtime Gate ===\n\n");
     test_source_evidence();

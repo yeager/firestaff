@@ -1902,11 +1902,15 @@ int csb_v1_visible_front_inscription_receipt(
         runtime->current_level < 0 || runtime->current_level >= dungeon->level_count)
         return 0;
     csb_v1_front_square(runtime, &x, &y);
-    if (csb_v1_dungeon_get_raw_square(
-            dungeon, runtime->current_level, x, y) < 0 ||
-        ((csb_v1_dungeon_get_raw_square(
-              dungeon, runtime->current_level, x, y) >> 5) & 7) != 0)
-        return 0;
+    {
+        const int raw = csb_v1_dungeon_get_raw_square(
+            dungeon, runtime->current_level, x, y);
+        const int type = (raw >> 5) & 7;
+        /* F0172 processes C02/C03 on closed fake walls via
+         * T0172010_ClosedFakeWall, as on ordinary walls. */
+        if (raw < 0 || (type != 0 && !(type == 6 && !(raw & 0x04))))
+            return 0;
+    }
     thing = (uint16_t)csb_v1_dungeon_get_first_thing(
         dungeon, runtime->current_level, x, y);
     while (thing != THING_ENDOFLIST && thing != THING_NONE && guard++ < 64) {
