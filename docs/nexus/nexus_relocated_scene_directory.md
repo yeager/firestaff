@@ -383,19 +383,21 @@ The SH-2 face loop rejects faces wholly outside any screen edge before
 material processing. The title test binds the bounds to the captured words
 at `0x06097450` (left -160, right 160, top -112, bottom 112). The depth
 configuration uses the captured near value at `0x06096880`, shift 10 and
-512 buckets. Frame 8037 matches 131 of 132 captured textured commands by
-texture address, size and all four corners when partial projection writes
-are retained across nodes. This produces 137 source commands, including six
-additional commands and one missing captured command.
+512 buckets. Partial projection writes are retained across nodes for the
+frame 8037 comparison. The SH-2 screen tests at `0608f0e4..0608f16c`
+include coordinates equal to each boundary. In particular, accepting x=160
+recovers the captured command for node 17, face 4. The current source queue
+contains 138 commands and matches all 132 captured texture, corner and Gouraud
+values. Six source commands remain unmatched.
 
-Ascending bucket traversal with insertion order within buckets gives 123
-ordered matches by longest common subsequence. Descending traversal gives
-15. These measurements support the ascending order for this capture.
+Ascending bucket traversal with insertion order within buckets gives 124
+ordered matches by longest common subsequence. This measurement supports
+the ascending order for this capture.
 They do not establish complete scene admission or pixel parity.
 
 Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
 export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
-TRACE --frame 8037 --require-matches 131` with the authenticated Ymir command
+TRACE --frame 8037 --require-matches 132` with the authenticated Ymir command
 trace. The test also compares the composed output with the captured display.
 The retained workspace with ascending traversal and source depth lighting
 yields 47,372 equal display pixels out of 71,680 in the current test state.
@@ -424,15 +426,15 @@ caller-bound depth bias and table base. The title test uses the bias at
 `0608f450` and table base `1814` inferred from the captured title commands.
 Its light vector is read from the captured context at `060968c0`.
 
-For frame 8037, 131 source commands match the captured texture, corners and
-Gouraud table address. The retained queue has 137 commands and 123 ordered
+For frame 8037, all 132 captured textured commands match the source texture,
+corners and Gouraud table address. The retained queue has 138 commands and 124 ordered
 matches. The VDP1 comparison reports 46,666 equal nonzero words out of 70,970
-pixels occupied in both buffers. The remaining differences include extra
-source commands and a missing captured command. The source lighting table
+pixels occupied in both buffers. The remaining differences include six extra
+source commands and differences in raster coverage and ordering. The source lighting table
 allocation and live VRAM initialization still need to be bound to the
 runtime. This test uses authenticated captured VRAM for table contents.
 
-Use `--require-shading 131` with the queue trace comparison to check the
+Use `--require-shading 132` with the queue trace comparison to check the
 Gouraud addresses in addition to the geometry.
 
 The source luminance levels at DM.BIN offset `0x3a180` expand into 32

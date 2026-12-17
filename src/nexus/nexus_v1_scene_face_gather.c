@@ -28,10 +28,11 @@ int nexus_v1_scene_face_screen_visible(const Nexus_V1_DgnStructure3Face *face,
         unsigned ux = words[i] >> 16, uy = words[i] & 0xffffu;
         int x = ux >= 32768u ? (int)ux - 65536 : (int)ux;
         int y = uy >= 32768u ? (int)uy - 65536 : (int)uy;
-        if (x > bounds.left) left = 0;
-        if (x < bounds.right) right = 0;
-        if (y > bounds.top) top = 0;
-        if (y < bounds.bottom) bottom = 0;
+        /* SH-2 0608f0e4..0608f16c accepts coordinates on each edge. */
+        if (x >= bounds.left) left = 0;
+        if (x <= bounds.right) right = 0;
+        if (y >= bounds.top) top = 0;
+        if (y <= bounds.bottom) bottom = 0;
     }
     return !(left || right || top || bottom);
 }
