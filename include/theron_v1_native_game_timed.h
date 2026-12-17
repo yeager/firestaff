@@ -1,0 +1,43 @@
+#ifndef THERON_V1_NATIVE_GAME_TIMED_H
+#define THERON_V1_NATIVE_GAME_TIMED_H
+#include "theron_v1_cold_stage2_timed.h"
+#include "theron_v1_native_reset_irq.h"
+
+/* The sampler observes live interrupt sources and the supplied preceding P.
+ * It must not advance clocks or mutate the CPU. */
+typedef bool (*TheronV1NativeGameIrqSample)(void *,uint8_t,TheronV1CpuIrqSample *);
+
+typedef struct {
+    TheronV1ColdStage2Timed *timed;
+    TheronV1NativeGameIrqSample sample;
+    void *context;
+    TheronV1NativeResetIrqEntry irq;
+    uint8_t previous_p;
+    bool bound,service_pending,faulted;
+} TheronV1NativeGameTimed;
+
+typedef enum {
+    THERON_NATIVE_GAME_TIMED_FAILED=-1,
+    THERON_NATIVE_GAME_TIMED_UNSUPPORTED=-2,
+    THERON_NATIVE_GAME_TIMED_STEP=0,
+    THERON_NATIVE_GAME_TIMED_FRAME,
+    THERON_NATIVE_GAME_TIMED_SERVICE,
+    THERON_NATIVE_GAME_TIMED_IRQ_OTHER,
+    THERON_NATIVE_GAME_TIMED_IRQ_HANDLER
+} TheronV1NativeGameTimedResult;
+
+/* Borrow the live stage-two owner. The caller supplies the last instruction's
+ * preceding P, including at a fresh ABI entry. The caller owns service
+ * execution and unsupported IRQ handlers. No concurrent CPU/clock execution. */
+bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
+    TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);
+/* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
+ * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
+ * leave the CPU at the respective boundary. A completed IRQ is resumed
+ * internally. budget is the maximum scanlines advanced by this call. */
+TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
+    TheronV1NativeGameTimed *,TheronV1CpuClockSpeed,uint64_t budget,uint16_t *vector);
+/* After the existing timed service owner completes and its clock is drained,
+ * supply the preceding P from that service's last instruction. */
+bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *,uint8_t previous_p);
+#endif
