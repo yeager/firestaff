@@ -37,6 +37,16 @@ def main():
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
+    # Optional independent gameplay display fixture for the composition
+    # dispatch test. The title geometry and gameplay display are deliberately
+    # combined only to exercise the two stages, without a parity claim.
+    gameplay_root = os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR")
+    if gameplay_root:
+        from test_nexus_v1_vdp2_scene_gameplay_real import FILES
+        for name, expected in FILES[:4]:
+            path = Path(gameplay_root) / "capture-301" / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected SHA-256: {path}")
     trace = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE")
     if not trace:
         return subprocess.run([sys.argv[1], *map(str, paths)], check=False).returncode

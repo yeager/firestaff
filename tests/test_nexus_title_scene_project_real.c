@@ -708,6 +708,46 @@ int main(int argc, char **argv)
                                 memcmp(&gameplay, &old_gameplay, sizeof(gameplay)) ||
                                 memcmp(&pipeline_frame, &old_frame, sizeof(old_frame))) return 66;
                         }
+                        /* Exercise gameplay composition with an independently
+                         * authenticated display fixture. This is a pipeline
+                         * test, not a same-frame scene comparison. */
+                        {
+                            const char *root = getenv("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR");
+                            if (root && *root) {
+                                char path[4096];
+                                uint8_t *parts[3] = {NULL, NULL, NULL};
+                                const char *names[3] = {"vdp2-vram.bin", "vdp2-cram.bin",
+                                                        "vdp2-registers.bin"};
+                                const int sizes[3] = {0x80000, 0x1000, 512};
+                                Nexus_V1_Vdp2SceneInput game_display = base;
+                                Nexus_V1_GameplaySceneRenderReceipt gameplay;
+                                int k, length;
+                                for (k = 0; k < 3; ++k) {
+                                    int written = snprintf(path, sizeof(path),
+                                        "%s/capture-301/dumps/%s", root, names[k]);
+                                    if (written < 0 || (size_t)written >= sizeof(path) ||
+                                        !(parts[k] = load(path, &length)) || length != sizes[k])
+                                        return 68;
+                                }
+                                game_display.vram = parts[0];
+                                game_display.vram_size = (size_t)sizes[0];
+                                game_display.cram = parts[1];
+                                game_display.cram_size = (size_t)sizes[1];
+                                game_display.registers = parts[2];
+                                game_display.registers_size = (size_t)sizes[2];
+                                scene.display = &game_display;
+                                memset(a.camera, 0, sizeof(a.camera));
+                                memset(a.screen, 0, sizeof(a.screen));
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_gameplay_scene_render(&pipeline_frame, &scene,
+                                        &work, &gameplay) || !gameplay.composition.valid ||
+                                    gameplay.nodes != count || !gameplay.queued ||
+                                    !gameplay.draws.commands) return 69;
+                                scene.display = &base;
+                                for (k = 0; k < 3; ++k) free(parts[k]);
+                            }
+                        }
                         /* Retain partial projection writes across nodes, starting
                          * with an explicitly cleared frame workspace. */
                         memset(a.camera, 0, sizeof(a.camera));
