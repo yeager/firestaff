@@ -2953,3 +2953,19 @@ PANEL.C F0344 copies the proportional box and offsets only its X bounds.
 The F31 HUD now uses that horizontal shadow geometry. A focused test
 covers both bar positions, both edition offsets, empty bars and warning
 colors. Full interactive frame comparison remains open.
+
+## CSB chained object transit (2026-12-17)
+
+F0267 resolves open pits and teleporters before the source and destination
+F0276 notifications. Intermediate squares no longer trigger floor sensors.
+ST 2.0/2.1 use the source's 999-step limit and later editions use 99.
+Tests cover chained teleporters, pit and stair transit, edition limits,
+initial stair cell rotation and a self-target that changes the object's cell.
+Group transit requires separate verification.
+
+## CSB group movement sound (2026-12-17)
+
+F0267 requests audible teleporter buzzes on the destination map. F0252
+and F0267 honor F0064's party-map restriction, and movement sound is
+requested after resolving the destination for a surviving group.
+Controlled tests cover chained teleporters and off-party-map retries.

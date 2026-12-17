@@ -3358,6 +3358,286 @@ static void test_f0249_audible_teleporter_moves_object_silently(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+static void test_f0267_initial_stairs_cell(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((3u << 5) | 0x04u | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 1);
+    test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 120, (uint16_t)(5u << 10));
+    test_put_le16(raw, 122, 0xfffeu);
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    CHECK(csb_v1_runtime_f0267_move_original_object(
+              &p, (uint16_t)(5u << 10), 0, 0, 1, 0, 1, 1) == 1 &&
+          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          "F0267 initial stairs use the opposite exit direction for the cell");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_f0267_teleporter_stairs_skips_intermediate_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(0, 0)] = (uint8_t)(6u << 5);
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((3u << 5) | 0x04u | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 1);
+    test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 120, (uint16_t)(1u << 10));
+    test_put_le16(raw, 122, (uint16_t)(3u << 10));
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 136, (uint16_t)(5u << 10));
+    test_put_le16(raw, 138, (uint16_t)(1u | (1u << 5) | (2u << 13)));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 160, 0xfffeu);
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (uint16_t)((DM1_EFFECT_SET << 3) | 0x40u));
+    test_put_le16(raw, 166, make_sensor_target(0, 0, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    queue_square_event(&p, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 0, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          "F0267 resolves stairs and rotates the cell using the opposite exit direction");
+    CHECK(p.audio_runtime.totalRequests == 0 &&
+          !(raw[real_format_square_offset(0, 0)] & 0x04u),
+          "F0267 does not trigger a sensor on a traversed stair square");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_f0267_object_chain_edition_limit(void)
+{
+    const int variants[3] = { CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN };
+    for (int v = 0; v < 3; ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[4096];
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 16;
+        dungeon.level_heights[0] = 8;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.level_offsets[0] = 256;
+        dungeon.square_first_thing_base = 512;
+        dungeon.square_first_thing_count = 102;
+        dungeon.thing_data_bases[1] = 1024;
+        dungeon.thing_type_counts[1] = 101;
+        dungeon.thing_data_bases[5] = 2048;
+        dungeon.thing_type_counts[5] = 1;
+        for (int x = 0; x < 16; ++x) test_put_le16(raw, 60 + x * 2, x * 8);
+        for (int i = 0; i <= 101; ++i) {
+            raw[256 + i] = (uint8_t)((i < 101 ? 5u : 1u) << 5 | 0x10u | (i > 0 && i < 101 ? 8u : 0u));
+            test_put_le16(raw, 512 + i * 2,
+                i < 101 ? (uint16_t)((1u << 10) | i) : 0xfffeu);
+            if (i < 101) {
+                int next = i + 1;
+                test_put_le16(raw, 1024 + i * 6, i == 0 ? (uint16_t)(5u << 10) : 0xfffeu);
+                test_put_le16(raw, 1026 + i * 6,
+                    (uint16_t)((next / 8) | ((next % 8) << 5) | (1u << 10) | (2u << 13)));
+                test_put_le16(raw, 1028 + i * 6, 0);
+            }
+        }
+        test_put_le16(raw, 2048, 0xfffeu);
+        test_put_le16(raw, 2050, 0);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = 15;
+        p.party_y = 7;
+        queue_square_event(&p, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 0, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              (v < 2
+               ? test_get_le16(raw, 512 + 101 * 2) == (uint16_t)(5u << 10 | 1u << 14)
+               : test_get_le16(raw, 1024 + 99 * 6) == (uint16_t)(5u << 10 | 3u << 14)),
+              "F0267 applies the edition chain limit and rotates each hop");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
+static void test_f0267_self_teleporter_rotated_cell(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 120, (uint16_t)(1u << 10));
+    test_put_le16(raw, 136, (uint16_t)(3u << 10));
+    test_put_le16(raw, 138, (uint16_t)(1u | (1u << 5) | (1u << 10) | (2u << 13)));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 160, (uint16_t)(5u << 10));
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (uint16_t)((DM1_EFFECT_SET << 3) | 0x40u));
+    test_put_le16(raw, 166, make_sensor_target(0, 0, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    queue_square_event(&p, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          test_get_le16(raw, 160) == (uint16_t)((5u << 10) | (1u << 14)),
+          "F0267 self teleporter rotates the object cell");
+    CHECK(p.audio_runtime.totalRequests == 0 && p.timeline_queue.eventCount == 0,
+          "F0267 self teleporter suppresses C001 with PartySquare true");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_f0249_chained_teleporter_skips_intermediate_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 2;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(0, 0)] = (uint8_t)(6u << 5);
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x08u | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 1);
+    test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 120, (uint16_t)(1u << 10));
+    test_put_le16(raw, 122, (uint16_t)((1u << 10) | 1u));
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 136, (uint16_t)(5u << 10));
+    test_put_le16(raw, 138, (uint16_t)(1u | (1u << 5) | (2u << 13)));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 142, (uint16_t)(3u << 10));
+    test_put_le16(raw, 144, (uint16_t)(2u | (1u << 5) | (2u << 13)));
+    test_put_le16(raw, 146, 0);
+    test_put_le16(raw, 160, 0xfffeu);
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (uint16_t)(DM1_EFFECT_SET << 3));
+    test_put_le16(raw, 166, make_sensor_target(0, 0, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    queue_square_event(&p, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 0, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          "F0249 resolves both teleporters to the final square");
+    CHECK((raw[real_format_square_offset(0, 0)] & 0x04u) == 0 &&
+          p.timeline_queue.eventCount == 0,
+          "F0267 does not trigger a sensor on an intermediate teleporter");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_f0249_pit_then_teleporter_skips_intermediate_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[1] = 1;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((2u << 5) | 0x10u);
+    raw[9 + real_format_square_offset(0, 0)] = (uint8_t)(6u << 5);
+    raw[9 + real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x08u | 0x10u);
+    raw[9 + real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 76, 0);
+    test_put_le16(raw, 78, 0);
+    test_put_le16(raw, 80, 1);
+    test_put_le16(raw, 82, 1);
+    test_put_le16(raw, 84, 1);
+    test_put_le16(raw, 86, 2);
+    test_put_le16(raw, 120, (uint16_t)(5u << 10));
+    test_put_le16(raw, 122, (uint16_t)(1u << 10));
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 136, (uint16_t)(3u << 10));
+    test_put_le16(raw, 138, (uint16_t)(2u | (1u << 5) | (2u << 13)));
+    test_put_le16(raw, 140, 1u << 8);
+    test_put_le16(raw, 160, 0xfffeu);
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (uint16_t)(DM1_EFFECT_SET << 3));
+    test_put_le16(raw, 166, make_sensor_target(0, 0, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          "F0249 resolves a pit followed by a teleporter to the final square");
+    CHECK((raw[9 + real_format_square_offset(0, 0)] & 0x04u) == 0 &&
+          p.timeline_queue.eventCount == 0,
+          "F0267 does not trigger a sensor on a pit destination traversed in flight");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_open_pit_moves_empty_party(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -11589,12 +11869,12 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 82, 0xfffeu);
     test_put_le16(raw, 84,
                   (uint16_t)(1u | (1u << 5) | (1u << 10) |
-                             (1u << 13)));
+                             (1u << 13) | 0x8000u));
     test_put_le16(raw, 86, 0u);
     test_put_le16(raw, 88, 0xfffeu);
     test_put_le16(raw, 90,
                   (uint16_t)(2u | (1u << 5) | (1u << 10) |
-                             (1u << 13)));
+                             (1u << 13) | 0x8000u));
     test_put_le16(raw, 92, 0u);
     test_put_le16(raw, 100, 0xfffeu);
     test_put_le16(raw, 102, 0u);
@@ -11643,6 +11923,8 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 group chained teleporter links the group at the final target");
     CHECK(test_get_le16(raw, 100) == 0xfffeu,
           "C37 group chained teleporter terminates the moved group chain");
+    CHECK(profile.audio_runtime.totalRequests >= 2u,
+          "F0267 requests audible creature teleporter buzzes on the party map");
     flags = test_get_le16(raw, 114);
     CHECK(raw[105] == 2u && ((flags >> 8) & 0x03u) == 0u,
           "C37 group chained teleporter applies two F0262 relative rotations");
@@ -11653,88 +11935,97 @@ static void test_c37_group_approach_teleporter_rotation(void)
               profile.timeline_queue.events[event_index].b_mapY == 1,
           "C37 group chained teleporter requeues behavior from the final target");
 
-    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
-    dungeon.level_count = 2;
-    dungeon.level_widths[1] = 3;
-    dungeon.level_heights[1] = 3;
-    dungeon.level_offsets[1] = 9;
-    dungeon.square_first_thing_base = 120;
-    dungeon.square_first_thing_count = 3;
-    dungeon.thing_data_bases[1] = 136;
-    dungeon.thing_type_counts[1] = 1;
-    dungeon.thing_data_bases[4] = 152;
-    dungeon.thing_type_counts[4] = 1;
-    raw[dungeon.level_offsets[0] + real_format_square_offset(0, 0)] =
-        (uint8_t)((1u << 5) | 0x10u);
-    raw[dungeon.level_offsets[0] + real_format_square_offset(0, 1)] =
-        (uint8_t)((5u << 5) | 0x10u | 0x08u);
-    raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] =
-        (uint8_t)((1u << 5) | 0x10u);
-    test_put_le16(raw, 44 + dungeon.level_count * 16 + 0 * 2, 0);
-    test_put_le16(raw, 44 + dungeon.level_count * 16 + 4 * 2, 2);
-    test_put_le16(raw, 120, (uint16_t)(4u << 10));
-    test_put_le16(raw, 122, (uint16_t)(1u << 10));
-    test_put_le16(raw, 124, 0xfffeu);
-    test_put_le16(raw, 136, 0xfffeu);
-    test_put_le16(raw, 138,
-                  (uint16_t)(1u | (1u << 5) | (1u << 10) |
-                             (1u << 13)));
-    test_put_le16(raw, 140, (uint16_t)(1u << 8));
-    test_put_le16(raw, 152, 0xfffeu);
-    test_put_le16(raw, 154, 0u);
-    raw[156] = 9u;
-    raw[157] = 0u;
-    test_put_le16(raw, 158, 40u);
-    test_put_le16(raw, 160, 0u);
-    test_put_le16(raw, 162, 0u);
-    test_put_le16(raw, 164, 0u);
-    test_put_le16(raw, 166, 0x0207u);
+    {
+        uint32_t silent_requests = 0;
+        for (int audible = 0; audible < 2; ++audible) {
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.level_count = 2;
+        dungeon.level_widths[1] = 3;
+        dungeon.level_heights[1] = 3;
+        dungeon.level_offsets[1] = 9;
+        dungeon.square_first_thing_base = 120;
+        dungeon.square_first_thing_count = 3;
+        dungeon.thing_data_bases[1] = 136;
+        dungeon.thing_type_counts[1] = 1;
+        dungeon.thing_data_bases[4] = 152;
+        dungeon.thing_type_counts[4] = 1;
+        raw[dungeon.level_offsets[0] + real_format_square_offset(0, 0)] =
+            (uint8_t)((1u << 5) | 0x10u);
+        raw[dungeon.level_offsets[0] + real_format_square_offset(0, 1)] =
+            (uint8_t)((5u << 5) | 0x10u | 0x08u);
+        raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] =
+            (uint8_t)((1u << 5) | 0x10u);
+        test_put_le16(raw, 44 + dungeon.level_count * 16 + 0 * 2, 0);
+        test_put_le16(raw, 44 + dungeon.level_count * 16 + 4 * 2, 2);
+        test_put_le16(raw, 120, (uint16_t)(4u << 10));
+        test_put_le16(raw, 122, (uint16_t)(1u << 10));
+        test_put_le16(raw, 124, 0xfffeu);
+        test_put_le16(raw, 136, 0xfffeu);
+        test_put_le16(raw, 138,
+                      (uint16_t)(1u | (1u << 5) | (1u << 10) |
+                                 (1u << 13) | (audible ? 0x8000u : 0u)));
+        test_put_le16(raw, 140, (uint16_t)(1u << 8));
+        test_put_le16(raw, 152, 0xfffeu);
+        test_put_le16(raw, 154, 0u);
+        raw[156] = 9u;
+        raw[157] = 0u;
+        test_put_le16(raw, 158, 40u);
+        test_put_le16(raw, 160, 0u);
+        test_put_le16(raw, 162, 0u);
+        test_put_le16(raw, 164, 0u);
+        test_put_le16(raw, 166, 0x0207u);
 
-    csb_v1_runtime_init(&profile, NULL);
-    profile.chaos_magic.magic_initialized = 1;
-    profile.dungeon_handle = &dungeon;
-    profile.current_level = 0;
-    profile.party_x = 0;
-    profile.party_y = 2;
-    profile.champion_count = 1;
-    profile.party_state_valid = 1;
-    profile.party_state.ChampionCount = 1;
-    profile.party_state.LeaderIndex = 0;
-    profile.leader_index = 0;
-    profile.party_state.Champions[0].CurrentHealth = 100;
-    profile.party_state.Champions[0].MaximumHealth = 100;
-    profile.party_state.Champions[0].Attributes = 0;
-    profile.party_state.Champions[0].Cell = 0;
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 0;
+        profile.party_y = 2;
+        profile.champion_count = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderIndex = 0;
+        profile.leader_index = 0;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].MaximumHealth = 100;
+        profile.party_state.Champions[0].Attributes = 0;
+        profile.party_state.Champions[0].Cell = 0;
 
-    memset(&ev, 0, sizeof(ev));
-    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
-    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
-    ev.priority = 234u;
-    ev.b_mapX = 0;
-    ev.b_mapY = 0;
-    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
-          "C37 cross-map group teleporter fixture queues the approach event");
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C37 cross-map group teleporter fixture dispatches the approach event");
-    CHECK(test_get_le16(raw, 120) == 0xfffeu,
-          "C37 cross-map group teleporter removes the group from map 0 source");
-    CHECK(test_get_le16(raw, 122) == (uint16_t)(1u << 10),
-          "C37 cross-map group teleporter leaves the source C05 in place");
-    CHECK(test_get_le16(raw, 124) == (uint16_t)(4u << 10),
-          "C37 cross-map group teleporter links the group at map 1 target");
-    CHECK(test_get_le16(raw, 152) == 0xfffeu,
-          "C37 cross-map group teleporter terminates the moved group chain");
-    flags = test_get_le16(raw, 166);
-    CHECK(raw[157] == 1u && ((flags >> 8) & 0x03u) == 3u,
-          "C37 cross-map group teleporter applies F0262 relative rotation");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
-    CHECK(event_index >= 0 &&
-              DM1_MAP_TIME_MAP(
-                  profile.timeline_queue.events[event_index].map_time) == 1 &&
-              profile.timeline_queue.events[event_index].b_mapX == 1 &&
-              profile.timeline_queue.events[event_index].b_mapY == 1,
-          "C37 cross-map group teleporter requeues behavior from map 1 target");
+        memset(&ev, 0, sizeof(ev));
+        ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        ev.priority = 234u;
+        ev.b_mapX = 0;
+        ev.b_mapY = 0;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+              "C37 cross-map group teleporter fixture queues the approach event");
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "C37 cross-map group teleporter fixture dispatches the approach event");
+        CHECK(test_get_le16(raw, 120) == 0xfffeu,
+              "C37 cross-map group teleporter removes the group from map 0 source");
+        CHECK(test_get_le16(raw, 122) == (uint16_t)(1u << 10),
+              "C37 cross-map group teleporter leaves the source C05 in place");
+        CHECK(test_get_le16(raw, 124) == (uint16_t)(4u << 10),
+              "C37 cross-map group teleporter links the group at map 1 target");
+        CHECK(test_get_le16(raw, 152) == 0xfffeu,
+              "C37 cross-map group teleporter terminates the moved group chain");
+        flags = test_get_le16(raw, 166);
+        CHECK(raw[157] == 1u && ((flags >> 8) & 0x03u) == 3u,
+              "C37 cross-map group teleporter applies F0262 relative rotation");
+        event_index = find_queued_event_type(&profile,
+                                             DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        CHECK(event_index >= 0 &&
+                  DM1_MAP_TIME_MAP(
+                      profile.timeline_queue.events[event_index].map_time) == 1 &&
+                  profile.timeline_queue.events[event_index].b_mapX == 1 &&
+                  profile.timeline_queue.events[event_index].b_mapY == 1,
+              "C37 cross-map group teleporter requeues behavior from map 1 target");
+
+        if (!audible) silent_requests = profile.audio_runtime.totalRequests;
+        else CHECK(profile.audio_runtime.totalRequests == silent_requests,
+                   "F0267 does not request prioritized teleporter buzz on another map");
+        }
+    }
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 3;
@@ -19496,6 +19787,12 @@ int main(void)
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_f0249_audible_teleporter_moves_object_silently();
+    test_f0249_pit_then_teleporter_skips_intermediate_sensor();
+    test_f0267_initial_stairs_cell();
+    test_f0267_teleporter_stairs_skips_intermediate_sensor();
+    test_f0267_object_chain_edition_limit();
+    test_f0267_self_teleporter_rotated_cell();
+    test_f0249_chained_teleporter_skips_intermediate_sensor();
     test_csb_open_pit_moves_empty_party();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();

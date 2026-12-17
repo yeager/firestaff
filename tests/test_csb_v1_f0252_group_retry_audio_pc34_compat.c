@@ -99,6 +99,60 @@ static void run_retry(int audible)
     }
 }
 
+static void run_offparty_retry(int audible)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    unsigned char raw[128];
+    const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+
+    make_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = 2;
+    dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 2;
+    dungeon.square_first_thing_base = 96;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 112;
+    raw[0] = 0x20u;
+    raw[1] = 0x20u;
+    raw[2] = 0x30u;
+    raw[3] = 0x30u;
+    put_le16(raw, 76, 0u);
+    put_le16(raw, 78, 0u);
+    put_le16(raw, 80, 0u);
+    put_le16(raw, 82, 1u);
+    put_le16(raw, 96, group);
+    put_le16(raw, 98, THING_ENDOFLIST);
+    put_le16(raw, 112, THING_ENDOFLIST);
+    raw[116] = 9u;
+    raw[117] = 0xffu;
+    put_le16(raw, 118, 40u);
+    put_le16(raw, 126, 7u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 0;
+    memset(&event, 0, sizeof(event));
+    event.type = audible ? DM1_EVENT_MOVE_GROUP_AUDIBLE
+                         : DM1_EVENT_MOVE_GROUP_SILENT;
+    event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+    event.b_mapX = 1;
+    event.c_cell = (unsigned char)(group & 0xffu);
+    event.c_effect = (unsigned char)(group >> 8);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "off-party C60/C61 timer dispatches");
+    CHECK(get_le16(raw, 96) == THING_ENDOFLIST &&
+              get_le16(raw, 98) == group,
+          "off-party C60/C61 relocates its C04");
+    CHECK(profile.audio_runtime.totalRequests == 0u,
+          "F0252 and F0267 reject prioritized sound on the off-party map");
+}
+
 int main(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -109,6 +163,8 @@ int main(void)
 
     run_retry(0);
     run_retry(1);
+    run_offparty_retry(0);
+    run_offparty_retry(1);
 
     make_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);

@@ -827,6 +827,10 @@ static void csb_v1_runtime_trigger_remote_sensor_event(
     int target_x,
     int target_y,
     int target_cell);
+static void csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t placed_thing, int level, int map_x, int map_y, int add_thing,
+    int party_square);
 static void csb_v1_runtime_process_object_floor_sensors_at(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -6147,8 +6151,8 @@ static void csb_v1_runtime_request_buzz_sound(
     request.mapX = (int16_t)map_x;
     request.mapY = (int16_t)map_y;
     request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-    /* ReDMCSB GROUP.C F0209 line 2283 requests M560_SOUND_BUZZ at the
-     * archenemy double-move destination with C01_MODE_PLAY_IF_PRIORITIZED. */
+    /* ReDMCSB GROUP.C F0209 and MOVESENS.C F0267 request M560_SOUND_BUZZ
+     * with C01_MODE_PLAY_IF_PRIORITIZED. */
     (void)csb_v1_runtime_request_source_sound(profile, &request);
 }
 
@@ -7694,13 +7698,21 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             (scope & 0x01) == 0) {
             break;
         }
+        if (teleporter.target_map_index < 0 ||
+            teleporter.target_map_index >= dungeon->level_count) {
+            break;
+        }
+        /* MOVESENS.C F0267 sets the current map to the teleporter target
+         * before requesting BUZZ, even for a self-target or blocked target.
+         * SOUND.C F0064 rejects prioritized sounds on other maps. */
+        if (teleporter.audible &&
+            teleporter.target_map_index == profile->current_level) {
+            csb_v1_runtime_request_buzz_sound(
+                profile, teleporter.target_map_x, teleporter.target_map_y);
+        }
         if (teleporter.target_map_index == current_map_index &&
             teleporter.target_map_x == *inout_map_x &&
             teleporter.target_map_y == *inout_map_y) {
-            break;
-        }
-        if (teleporter.target_map_index < 0 ||
-            teleporter.target_map_index >= dungeon->level_count) {
             break;
         }
         if (csb_v1_runtime_group_destination_is_blocked(
@@ -9775,27 +9787,11 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
                    source_y, target_level, target_x, target_y)) {
         return -1;
     }
-    /* ReDMCSB TIMELINE.C F0252 emits C17 only for C61 after its linked
-     * C04 admission.  Keep the sound behind the committed move so a stale
-     * timer or malformed Thing chain cannot publish an audible side effect. */
-    if (record->eventType == DM1_EVENT_MOVE_GROUP_AUDIBLE) {
+    /* TIMELINE.C F0252 requests C61's BUZZ on the event map.
+     * SOUND.C F0064 rejects prioritized requests outside the party map. */
+    if (record->eventType == DM1_EVENT_MOVE_GROUP_AUDIBLE &&
+        record->mapIndex == profile->current_level) {
         csb_v1_runtime_request_buzz_sound(profile, target_x, target_y);
-    }
-    {
-        int thing_type = -1;
-        int thing_size = 0;
-        uint8_t *group_record = csb_v1_runtime_mutable_thing_record(
-            dungeon,
-            group_thing,
-            &thing_type,
-            &thing_size);
-        if (group_record && thing_type == 4 && thing_size >= 16) {
-            csb_v1_runtime_request_creature_movement_sound(
-                profile,
-                (int)group_record[4],
-                target_x,
-                target_y);
-        }
     }
     /* ReDMCSB: MOVESENS.C F0265 lines 169-189 schedules C60/C61 with
      * destination map/x/y and group thing in C.Slot after a blocked group
@@ -9809,6 +9805,18 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         &target_x,
         &target_y,
         &group_alive);
+    /* MOVESENS.C F0267 requests movement audio on the final destination
+     * map after traversing teleporters, pits and stairs. */
+    if (group_alive && target_level == profile->current_level) {
+        int thing_type = -1;
+        int thing_size = 0;
+        uint8_t *group_record = csb_v1_runtime_mutable_thing_record(
+            dungeon, group_thing, &thing_type, &thing_size);
+        if (group_record && thing_type == 4 && thing_size >= 16) {
+            csb_v1_runtime_request_creature_movement_sound(
+                profile, (int)group_record[4], target_x, target_y);
+        }
+    }
     if (group_alive) {
         int thing_type = -1;
         int thing_size = 0;
@@ -11232,6 +11240,82 @@ static int csb_v1_runtime_location_after_level_change(
     return 1;
 }
 
+/* Resolve the F0267 destination before the single F0276 source/destination
+ * transaction. The caller has already traversed the first pit or teleporter. */
+static int csb_v1_runtime_resolve_object_transit_chain(
+    const CSB_V1_RuntimeProfile *profile,
+    CSB_V1_DungeonData *dungeon, int source_map_x,
+    int *out_level, int *out_x, int *out_y, uint16_t *out_thing,
+    int self_target)
+{
+    int target_level = *out_level, target_x = *out_x, target_y = *out_y;
+    uint16_t target_thing = *out_thing;
+    int hop;
+    int limit = profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+        ? 999 : 99;
+    if (dungeon->square_bytes != 1) return self_target;
+    for (hop = 1; hop < limit && !self_target; ++hop) {
+        int square = csb_v1_dungeon_get_raw_square(
+            dungeon, target_level, target_x, target_y);
+        if (square < 0) break;
+        if (((square >> 5) & 7) == 5 && (square & 8)) {
+            CSB_V1_TeleporterRotationRuntimeTeleporterPc34 next;
+            CSB_V1_TeleporterRotationRuntimeObjectResultPc34 rotated;
+            int next_scope;
+            if (csb_v1_runtime_decode_group_teleporter_at_square(
+                    dungeon, target_level, target_x, target_y,
+                    square, &next, &next_scope) <= 0 ||
+                next_scope == 1 ||
+                csb_v1_teleporter_rotation_apply_object_cell_pc34_compat(
+                    &next, target_thing, source_map_x, &rotated) != 0)
+                break;
+            self_target = next.target_map_index == target_level &&
+                          next.target_map_x == target_x &&
+                          next.target_map_y == target_y;
+            target_level = next.target_map_index;
+            target_x = next.target_map_x;
+            target_y = next.target_map_y;
+            target_thing = rotated.thing;
+        } else if (((square >> 5) & 7) == 2 &&
+                   (square & 8) && !(square & 1)) {
+            int next_level, next_x = target_x, next_y = target_y;
+            if (!csb_v1_runtime_location_after_level_change(
+                    dungeon, target_level, 1, &next_x, &next_y,
+                    &next_level)) break;
+            target_level = next_level;
+            target_x = next_x;
+            target_y = next_y;
+        } else if (((square >> 5) & 7) == 3) {
+            static const int step_x[4] = { 0, 1, 0, -1 };
+            static const int step_y[4] = { -1, 0, 1, 0 };
+            int stair_level = target_level, stair_x = target_x, stair_y = target_y;
+            int direction, opposite, cell;
+            if (!(square & 4) &&
+                !csb_v1_runtime_location_after_level_change(
+                    dungeon, target_level, 1, &stair_x, &stair_y, &stair_level))
+                break;
+            direction = csb_v1_runtime_stairs_exit_direction(
+                dungeon, stair_level, stair_x, stair_y);
+            if (direction < 0 || direction > 3) break;
+            opposite = (direction + 2) & 3;
+            cell = (target_thing >> 14) & 3;
+            cell = ((((cell - opposite + 1) & 2) >> 1) + opposite) & 3;
+            target_thing = (uint16_t)((target_thing & 0x3fffu) | (cell << 14));
+            target_level = stair_level;
+            target_x = stair_x + step_x[direction];
+            target_y = stair_y + step_y[direction];
+        } else {
+            break;
+        }
+    }
+    *out_level = target_level;
+    *out_x = target_x;
+    *out_y = target_y;
+    *out_thing = target_thing;
+    return self_target || hop >= limit;
+}
+
 static int csb_v1_runtime_apply_object_consequences_at_square(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -11298,20 +11382,43 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                         &target_level)) {
                     break;
                 }
-                csb_v1_runtime_process_object_floor_sensors_at(
-                    profile, dungeon, *inout_thing, old_level, old_x, old_y,
-                    0);
-                if (!csb_v1_runtime_unlink_thing_from_square(
-                        dungeon,
-                        *inout_thing,
-                        old_level,
-                        old_x,
-                        old_y)) {
-                    break;
+                {
+                    uint16_t target_thing = *inout_thing;
+                    int stop = csb_v1_runtime_resolve_object_transit_chain(
+                        profile, dungeon, source_map_x, &target_level, &target_x, &target_y,
+                        &target_thing, 0);
+                    if (target_level == old_level && target_x == old_x &&
+                        target_y == old_y && target_thing == old_thing)
+                        break;
+                    int same_square = target_level == old_level &&
+                        target_x == old_x && target_y == old_y;
+                    csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                        profile, dungeon, *inout_thing, old_level, old_x, old_y,
+                        0, same_square ? 1 : -1);
+                    if (!csb_v1_runtime_unlink_thing_from_square(
+                            dungeon, *inout_thing, old_level, old_x, old_y))
+                        break;
+                    *inout_thing = target_thing;
+                    *inout_map_index = target_level;
+                    *inout_map_x = target_x;
+                    *inout_map_y = target_y;
+                    if (!csb_v1_runtime_append_thing_to_square_tail(
+                            dungeon, *inout_thing, target_level, target_x, target_y)) {
+                        *inout_thing = old_thing;
+                        *inout_map_index = old_level;
+                        *inout_map_x = old_x;
+                        *inout_map_y = old_y;
+                        (void)csb_v1_runtime_append_thing_to_square_tail(
+                            dungeon, old_thing, old_level, old_x, old_y);
+                        break;
+                    }
+                    ++moved_count;
+                    csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                        profile, dungeon, *inout_thing, target_level, target_x, target_y,
+                        1, same_square ? 1 : -1);
+                    if (stop) break;
+                    continue;
                 }
-                *inout_map_index = target_level;
-                *inout_map_x = target_x;
-                *inout_map_y = target_y;
             } else if (square_type == 3) {
                 static const int step_east[4] = { 0, 1, 0, -1 };
                 static const int step_north[4] = { -1, 0, 1, 0 };
@@ -11347,7 +11454,11 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                     break;
                 }
                 cell = (*inout_thing >> 14) & 0x03;
-                cell = (((cell - direction + 1) & 0x02) >> 1) + direction;
+                /* F0267 rotates the cell using the opposite exit direction. */
+                {
+                    int opposite = (direction + 2) & 3;
+                    cell = (((cell - opposite + 1) & 0x02) >> 1) + opposite;
+                }
                 cell &= 0x03;
                 moved_thing = (uint16_t)((*inout_thing & 0x3FFFu) |
                                          (uint16_t)(cell << 14));
@@ -11419,12 +11530,30 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                 &result) != 0) {
             break;
         }
-        self_target = teleporter.target_map_index == *inout_map_index &&
-                      teleporter.target_map_x == *inout_map_x &&
-                      teleporter.target_map_y == *inout_map_y;
-        csb_v1_runtime_process_object_floor_sensors_at(
-            profile, dungeon, *inout_thing, *inout_map_index, *inout_map_x,
-            *inout_map_y, 0);
+        {
+            int target_level = teleporter.target_map_index;
+            int target_x = teleporter.target_map_x;
+            int target_y = teleporter.target_map_y;
+            self_target = target_level == *inout_map_index &&
+                          target_x == *inout_map_x && target_y == *inout_map_y;
+            self_target = csb_v1_runtime_resolve_object_transit_chain(
+                profile, dungeon, source_map_x, &target_level, &target_x, &target_y,
+                &result.thing, self_target);
+            if (target_level == *inout_map_index &&
+                target_x == *inout_map_x && target_y == *inout_map_y &&
+                result.thing == *inout_thing)
+                break;
+            teleporter.target_map_index = target_level;
+            teleporter.target_map_x = target_x;
+            teleporter.target_map_y = target_y;
+        }
+        {
+            int same_square = teleporter.target_map_index == *inout_map_index &&
+                teleporter.target_map_x == *inout_map_x &&
+                teleporter.target_map_y == *inout_map_y;
+            csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, *inout_thing, *inout_map_index, *inout_map_x,
+                *inout_map_y, 0, same_square ? 1 : -1);
         if (!csb_v1_runtime_unlink_thing_from_square(
                 dungeon,
                 *inout_thing,
@@ -11448,14 +11577,10 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
         moved_count++;
         /* F0267 requests teleporter buzz only for the party or C04 groups.
          * Ordinary objects pass through silently even on audible teleporters. */
-        csb_v1_runtime_process_object_floor_sensors_at(
-            profile,
-            dungeon,
-            *inout_thing,
-            *inout_map_index,
-            *inout_map_x,
-            *inout_map_y,
-            1);
+            csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, *inout_thing, *inout_map_index, *inout_map_x,
+                *inout_map_y, 1, same_square ? 1 : -1);
+        }
         if (self_target) break;
     }
     /* ReDMCSB MOVESENS.C F0267: object teleportation with rotation,
@@ -15883,14 +16008,15 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
     }
 }
 
-static void csb_v1_runtime_process_object_floor_sensors_at(
+static void csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint16_t placed_thing,
     int level,
     int map_x,
     int map_y,
-    int add_thing)
+    int add_thing,
+    int party_square)
 {
     int raw_square;
     int first_thing;
@@ -16017,8 +16143,9 @@ static void csb_v1_runtime_process_object_floor_sensors_at(
             /* MOVESENS.C F0267:806,896 passes PartySquare for object
              * moves too. F0276:1666-1669 excludes C001 when the party,
              * another object or a group already occupies the square. */
-            if ((level == profile->current_level &&
-                 map_x == profile->party_x && map_y == profile->party_y) ||
+            if ((party_square >= 0 ? party_square :
+                 (level == profile->current_level &&
+                  map_x == profile->party_x && map_y == profile->party_y)) ||
                 object_present || group_present) {
                 thing = csb_v1_runtime_sensor_next_thing(
                     dungeon, (uint16_t)thing);
@@ -16098,6 +16225,14 @@ static void csb_v1_runtime_process_object_floor_sensors_at(
             map_y,
             -1);
     }
+}
+
+static void csb_v1_runtime_process_object_floor_sensors_at(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t placed_thing, int level, int map_x, int map_y, int add_thing)
+{
+    csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+        profile, dungeon, placed_thing, level, map_x, map_y, add_thing, -1);
 }
 
 static void csb_v1_runtime_process_object_wall_sensors_at(
