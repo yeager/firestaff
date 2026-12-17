@@ -1,6 +1,6 @@
 ## 2026-12-17 — complete direct native startup
 
-The source-backed game entry and timed JP/US tests now reach the first pending IRQ after the VRAM and palette clear. Verify IRQ acceptance and service, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
+The source-backed game entry and timed JP/US tests now reach the first pending IRQ after the VRAM and palette clear. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
 
 ## 2026-12-17 — bind live ground projection state
 

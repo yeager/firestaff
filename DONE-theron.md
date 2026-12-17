@@ -1,3 +1,9 @@
+## 2026-12-17 — coordinate native startup and input ownership
+
+- Execute the first source IRQ1 and RTI on the timed game bus. Paired JP/US tests verify restoration of the interrupted CPU. Entry counters and previous pad samples are explicit inputs to the direct-entry contract.
+- Verify 132 read-before-write offsets through the first IRQ return using reproducible reference captures. Changed traces, RAM, completion markers and regions are rejected.
+- Carry the selected native mouse clock across stage handoff and publish keyboard, gamepad and mouse button state through the physical port. Selection remains explicit and full world interaction remains open.
+
 ## 2026-12-17 — verify native startup through the video clear
 
 - Initialize the observed regional game entry clock and IRQ state. Authentic JP/US timed tests execute the source through the VRAM and palette clear and leave the first unmasked IRQ pending. IRQ acceptance and service remain separate.
