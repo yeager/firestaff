@@ -1,3 +1,10 @@
+## 2026-12-17 — continue graphics and interrupt setup
+
+The startup owner executes the timed graphics delay and preserves the
+live stack through the nested regional graphics call. IRQ1 continues
+through the source counter update to the next service call. Original-media
+JP/US tests and the System Card source verifier pass on trv2.
+
 ## 2026-12-17 — execute native reset IRQ1 prefix
 
 The separate IRQ1 projection uses the live stack and hardware bus for

@@ -15,3 +15,4 @@ assert at(0xe892,0x10)==bytes.fromhex(
     "73 0c 22 02 00 02 00 03 08 73 10 22 02 00 02 00")
 assert at(0xe509,0x11)==bytes.fromhex(
     "ad 1f 22 d0 01 60 29 01 f0 02 d0 64 a9 e3 8d 86 22")
+assert at(0xe8a5,0x0c)==bytes.fromhex("ee 49 22 a5 e7 c9 01 d0 03 20 cf e6")

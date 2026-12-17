@@ -132,7 +132,21 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.pc+=2; n=2; break;
     case 0xe511: c.pc=(c.p&2u) ? 0xe515 : 0xe513; n=(c.p&2u) ? 4 : 2; break;
     case 0xe513: c.pc=0xe579; n=4; break;
-    case 0xe86d: case 0xe515: case 0xe579: case 0xe8a5: case 0xe8b4: case 0xe8b9: return 1;
+    case 0xe8a5:
+        if (!theron_v1_scene_cold_bus_read(&o->bus,0x2249,&v)) return -1;
+        v++; if (!theron_v1_scene_cold_bus_write(&o->bus,0x2249,v)) return -1;
+        c.p=(uint8_t)((c.p&~0x82u)|(v&0x80u)|(v ? 0u : 2u));
+        c.pc+=3; n=7; break;
+    case 0xe8a8:
+        if (!theron_v1_scene_cold_bus_read(&o->bus,0x20e7,&c.a)) return -1;
+        c.p=(uint8_t)((c.p&~0x82u)|(c.a&0x80u)|(c.a ? 0u : 2u));
+        c.pc+=2; n=4; break;
+    case 0xe8aa:
+        v=(uint8_t)(c.a-1u);
+        c.p=(uint8_t)((c.p&~0x83u)|(v&0x80u)|(v ? 0u : 2u)|(c.a>=1u ? 1u : 0u));
+        c.pc+=2; n=2; break;
+    case 0xe8ac: c.pc=(c.p&2u) ? 0xe8ae : 0xe8b1; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe86d: case 0xe515: case 0xe579: case 0xe8ae: case 0xe8b1: case 0xe8b4: case 0xe8b9: return 1;
     default: return -1;
     }
     o->cpu=c;

@@ -172,13 +172,62 @@ static void startup_nz(TheronV1ColdCpu *c,uint8_t v)
  * boundary. All data, including stack frames, comes from the live bus. */
 /* Post-draw BSR advances the live source pointer, then returns to the
  * $47D1 caller with carry clear. */
+/* Save the live graphics zero-page registers before the nested operation. */
+static bool startup_graphics_target_pc(TheronV1SceneColdHost *h)
+{
+    uint8_t region;
+    return theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region) &&
+        h->cpu.pc==(region==0xbc ? 0x4973 : 0x499b);
+}
+static bool startup_graphics_save_pc(TheronV1SceneColdHost *h)
+{
+    uint8_t region;
+    if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
+    uint16_t base=region==0xbc ? 0x4873 : 0x4897;
+    return h->cpu.pc>=base && h->cpu.pc<=base+12u;
+}
+static TheronV1ColdHostResult startup_graphics_save_step(TheronV1SceneColdHost *h,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa5,0x00,0x48,0xa5,0x01,0x48,0xa5,0x04,0x48,
+        0xa5,0x05,0x48,0x20,0x9b,0x49,0x68,0x85,0x05,0x68,0x85,0x04,
+        0x68,0x85,0x01,0x68,0x85,0x00,0x60};
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t region,v;
+    if (!theron_v1_scene_cold_bus_read(b,0x45c5,&region) || !startup_graphics_save_pc(h))
+        return THERON_COLD_HOST_INVALID;
+    bool us=region==0xbc;
+    uint16_t base=us ? 0x4873 : 0x4897;
+    for (unsigned i=0;i<sizeof code;i++) {
+        uint8_t expected=us && i==13 ? 0x73 : code[i];
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=expected)
+            return THERON_COLD_HOST_INVALID;
+    }
+    unsigned off=(unsigned)(c.pc-base),n;
+    if (off==0 || off==3 || off==6 || off==9) {
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2000u|code[off+1]),&c.a))
+            return THERON_COLD_HOST_INVALID;
+        startup_nz(&c,c.a); c.pc+=2; n=4;
+    } else if (off==2 || off==5 || off==8 || off==11) {
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),c.a))
+            return THERON_COLD_HOST_INVALID;
+        --c.sp; ++c.pc; n=3;
+    } else if (off==12) {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),(uint8_t)(ret>>8)) ||
+            !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),(uint8_t)ret))
+            return THERON_COLD_HOST_INVALID;
+        c.sp=(uint8_t)(c.sp-2u); c.pc=us ? 0x4973 : 0x499b; n=7;
+    } else return THERON_COLD_HOST_INVALID;
+    h->cpu=c; *cycles=n; return THERON_COLD_HOST_STEP;
+}
 /* After the marker, the source either loops or calls the next graphics
  * operation with the previous $4757 value saved on the live stack. */
 static bool startup_marker_return_pc(uint16_t pc)
 {
     switch (pc) {
     case 0x47e9: case 0x47eb: case 0x47ee: case 0x47f0: case 0x47f3:
-    case 0x47f4: case 0x47f6: case 0x47f9: return true;
+    case 0x47f4: case 0x47f6: case 0x47f9: case 0x47fc: case 0x47fd: case 0x4800: return true;
     default: return false;
     }
 }
@@ -188,12 +237,13 @@ static TheronV1ColdHostResult startup_marker_return_step(TheronV1SceneColdHost *
     TheronV1ColdCpu c=h->cpu;
     uint8_t region,v;
     static const uint8_t code[]={0x90,0xe4,0xad,0x96,0x48,0xf0,0x10,
-        0xad,0x57,0x47,0x48,0xa9,0x0a,0x8d,0x57,0x47,0x20,0x83,0x47};
+        0xad,0x57,0x47,0x48,0xa9,0x0a,0x8d,0x57,0x47,0x20,0x83,0x47,
+        0x68,0x8d,0x57,0x47,0x20,0x97,0x48};
     if (!theron_v1_scene_cold_bus_read(b,0x45c5,&region) || !startup_marker_return_pc(c.pc))
         return THERON_COLD_HOST_INVALID;
     bool us=region==0xbc;
     for (unsigned i=0;i<sizeof code;i++) {
-        uint8_t expected=us && i==3 ? 0x72 : code[i];
+        uint8_t expected=us && i==3 ? 0x72 : us && i==24 ? 0x73 : code[i];
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x47e9u+i),&v) || v!=expected)
             return THERON_COLD_HOST_INVALID;
     }
@@ -223,6 +273,19 @@ static TheronV1ColdHostResult startup_marker_return_step(TheronV1SceneColdHost *
             !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),0xfb))
             return THERON_COLD_HOST_INVALID;
         c.sp=(uint8_t)(c.sp-2u); c.pc=0x4783; n=7; break;
+    case 0x47fc:
+        ++c.sp;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&c.a))
+            return THERON_COLD_HOST_INVALID;
+        startup_nz(&c,c.a); ++c.pc; n=4; break;
+    case 0x47fd:
+        if (!theron_v1_scene_cold_bus_write(b,0x4757,c.a)) return THERON_COLD_HOST_INVALID;
+        c.pc+=3; n=5; break;
+    case 0x4800:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),0x48) ||
+            !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),0x02))
+            return THERON_COLD_HOST_INVALID;
+        c.sp=(uint8_t)(c.sp-2u); c.pc=us ? 0x4873 : 0x4897; n=7; break;
     default: return THERON_COLD_HOST_INVALID;
     }
     h->cpu=c; *cycles=n; return THERON_COLD_HOST_STEP;
@@ -531,9 +594,10 @@ static TheronV1ColdHostResult startup_draw_delay_step(TheronV1SceneColdHost *h,u
             if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
                 !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
                 ((uint16_t)(lo|((uint16_t)hi<<8))!=(us ? 0x4b31u : 0x4b96u) &&
-                 (uint16_t)(lo|((uint16_t)hi<<8))!=(us ? 0x4b40u : 0x4ba5u)))
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=(us ? 0x4b40u : 0x4ba5u) &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x47fbu))
                 return THERON_COLD_HOST_INVALID;
-            c.sp=(uint8_t)(c.sp+2u); c.pc=(lo==(us ? 0x31 : 0x96)) ?
+            c.sp=(uint8_t)(c.sp+2u); c.pc=hi==0x47 ? 0x47fc : (lo==(us ? 0x31 : 0x96)) ?
                 (us ? 0x4b32 : 0x4b97) : (us ? 0x4b41 : 0x4ba6); n=7; break;
         default: return THERON_COLD_HOST_INVALID;
         }
@@ -1140,11 +1204,13 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     }
     if (t->startup_call_active) {
         uint16_t pc=t->host->cpu.pc;
-        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || pc==0x4800 || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
+        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_graphics_target_pc(t->host) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
             t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
         TheronV1ColdHostResult hr;
-        if (startup_marker_return_pc(pc)) {
+        if (startup_graphics_save_pc(t->host)) {
+            hr=startup_graphics_save_step(t->host,&cycles);
+        } else if (startup_marker_return_pc(pc)) {
             hr=startup_marker_return_step(t->host,&cycles);
         } else if (startup_marker_pc(t->host)) {
             hr=startup_marker_step(t->host,&cycles);
