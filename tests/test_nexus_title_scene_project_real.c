@@ -200,6 +200,27 @@ int main(int argc, char **argv)
                     !nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 26, 26, &flat) ||
                     flat.structure3_index != 0x38)
                     return 86;
+                {
+                    Nexus_V1_TitleSceneTransform nodes[16];
+                    static Nexus_V1_Level resource_level;
+                    static Workspace resource_workspace;
+                    Nexus_V1_SceneNodeProjectionBuffers buffers;
+                    Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
+                    size_t count = 0, j;
+                    if (!nexus_v1_title_scene_transforms(level_data, (size_t)level_size,
+                            26, 26, 0, &camera, dm, (size_t)dm_size,
+                            parent, parent, nodes, 16, &count) ||
+                        nexus_v1_level_load(&resource_level, level_data, level_size, 1))
+                        return 94;
+                    bind_workspace(&resource_workspace, &buffers);
+                    for (j = 1; j + 1 < count; ++j)
+                        if (nodes[j].node.placement.resource_key == key) break;
+                    if (j + 1 >= count || nodes[j].node.mesh_index != 0x38 ||
+                        !nexus_v1_title_scene_project_transformed(&nodes[j], &resource_level,
+                            level_data, level_size, direction, -0x140000, -0x1999,
+                            -0x3e800, -0x3e800, 256, 256, &buffers, &mesh) ||
+                        mesh.entry_index != 0x38 || !mesh.face_count) return 95;
+                }
                 key = 0xbeef;
                 if (nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 64, 0, &key) ||
                     key != 0xbeef) return 87;
