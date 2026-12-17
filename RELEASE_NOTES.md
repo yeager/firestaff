@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Respect CSB source-edition wall-collision damage returns before moving.
+
 - Verify CSB closing-door reactions for surviving and destroyed groups.
 
 - Store and read CSB poison continuations in the native timeline attack field.

@@ -14759,6 +14759,65 @@ static void test_csb_f0318_death_drops_slots_in_source_order(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+/* F0366 uses the return from F0321 as the geometry-blocking
+ * predicate. MEDIA593 fixes the no-target return in later ports. */
+static void test_csb_wall_collision_rejected_damage(void)
+{
+    const int variants[] = {CSB_V1_VARIANT_AMIGA31_EN,
+                            CSB_V1_VARIANT_AMIGA35_EN,
+                            CSB_V1_VARIANT_ST20_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int reason = 0; reason < 4; ++reason) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData dungeon;
+            struct Dm1V1InputCommandQueuePc34Compat queue;
+            CSB_V1_InputCommandRuntimeResult result;
+            uint8_t raw[192];
+            int blocked = variants[v] == CSB_V1_VARIANT_ST20_EN;
+            if (reason == 3 && blocked) continue;
+            make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+            raw[real_format_square_offset(1, 0)] = 0;
+            csb_v1_runtime_init(&p, NULL);
+            p.dungeon_handle = &dungeon;
+            p.variant_id = variants[v];
+            p.current_level = 0;
+            p.party_x = 1;
+            p.party_y = 1;
+            p.party_dir = 0;
+            p.party_state_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 1;
+            p.party_state.Champions[0].CurrentHealth = reason == 2 ? 0 : 100;
+            p.party_state.Champions[0].MaximumHealth = 100;
+            p.party_state.Champions[0].Cell = 0;
+            memset(p.party_state.Champions[0].Slots, 0xff,
+                   sizeof(p.party_state.Champions[0].Slots));
+            p.csbwin_random_seed_valid = 1;
+            p.csbwin_random_seed = 123;
+            if (reason == 0) p.candidate_champion_ordinal = 1;
+            if (reason == 1) p.victory = 1;
+            if (reason == 3) {
+                /* F0313 clamps each slot defense to 100. F0321 C2
+                 * halves the average and adds ninja skill, which
+                 * can make attack 1 round down to zero. */
+                p.party_state.Champions[0].ActionDefense = 300;
+                p.party_state.Champions[0].SkillExperience[1] = UINT32_MAX;
+                p.party_state.Champions[0].SkillExperienceValid = 1;
+            }
+            DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+            CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                      &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0),
+                  "F0366 rejected damage queues movement");
+            CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1,
+                  "F0366 rejected damage dispatches");
+            CHECK(result.movement_blocked_by_wall == blocked &&
+                      result.movement_step_applied == !blocked &&
+                      p.party_y == (blocked ? 1 : 0) &&
+                      p.champion_pending_damage[0] == 0,
+                  "F0366 uses F0321 rejection return for geometry blocking");
+        }
+    }
+}
+
 static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense, int variant, int edge)
 {
     CSB_V1_RuntimeProfile p;
@@ -18247,6 +18306,7 @@ int main(void)
     test_input_forward_c008_party_possession_sensor();
     test_csb_f0318_death_drops_slots_in_source_order();
     test_csb_f0313_zero_vitality();
+    test_csb_wall_collision_rejected_damage();
     test_csb_blocked_input_variant_policy();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_input_floor_sensor_leave_before_enter();

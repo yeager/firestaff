@@ -1,3 +1,11 @@
+## CSB wall collision return values (2026-12-17)
+
+ReDMCSB CLIKMENU.C F0366:277–310 uses the F0321 damage return to
+decide whether geometry blocks movement. The runtime now resolves that
+return before committing the step, including the Atari ST no-target
+behavior described by BUG0_43. Focused tests cover rejected targets and
+zero damage. Original interactive behavior remains unverified.
+
 ## CSB door collision and surviving groups (2026-12-17)
 
 ReDMCSB TIMELINE.C F0241:774–788 requests a danger reaction only

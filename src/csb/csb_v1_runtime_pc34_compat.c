@@ -41280,29 +41280,34 @@ static void csb_v1_runtime_record_party_scent(
  * cells, then F0321(C2, attack 1, torso|legs) once per distinct target.
  * F0313 evaluates each hand shield through F0312 before its vitality roll,
  * separately for each eligible wound slot. Resting remains gated here. */
-static void csb_v1_runtime_apply_wall_collision_f0366(
+static int csb_v1_runtime_apply_wall_collision_f0366(
     CSB_V1_RuntimeProfile *profile, int target_x, int target_y, int cell)
 {
     struct RngState_Compat rng;
-    int previous = -1, damaged = 0;
+    int previous = -1, damaged = 0, legacy_rejected = 0;
+    int legacy;
     if (!profile || !profile->party_state_valid ||
         profile->party_state.ChampionCount <= 0 ||
         !profile->csbwin_random_seed_valid || profile->csbwin_party_sleeping ||
         !profile->dungeon_handle)
-        return;
+        return 1;
     {
         const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
         int level = profile->current_level;
         if (!dungeon->raw_data || level < 0 || level >= dungeon->level_count ||
             dungeon->level_widths[level] <= 0 || dungeon->level_heights[level] <= 0)
-            return;
+            return 1;
         /* DUNGEON.C F0151 returns a wall outside the map. A missing
          * in-bounds record is still an invalid dungeon, not a wall. */
         if (target_x >= 0 && target_x < dungeon->level_widths[level] &&
             target_y >= 0 && target_y < dungeon->level_heights[level] &&
             csb_v1_dungeon_get_raw_square(dungeon, level, target_x, target_y) < 0)
-            return;
+            return 1;
     }
+    legacy = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J;
     rng.seed = profile->csbwin_random_seed;
     for (int pass = 0; pass < 2; ++pass) {
         int cells[4], target = -1;
@@ -41314,12 +41319,20 @@ static void csb_v1_runtime_apply_wall_collision_f0366(
                 &profile->party_state, cells[i]);
             if (target >= 0) break;
         }
-        if (target < 0 || target == previous) continue;
+        if (target < 0) {
+            /* F0366 BUG0_43 describes the nonzero no-target return
+             * in Atari ST versions of F0321. */
+            if (legacy) legacy_rejected = 1;
+            continue;
+        }
+        if (target == previous) continue;
         previous = target;
         /* F0321 rejects the candidate and a victorious party before
          * consuming any defense or wound randomness. */
-        if (target + 1 == profile->candidate_champion_ordinal || profile->victory)
+        if (target + 1 == profile->candidate_champion_ordinal || profile->victory) {
+            if (legacy) legacy_rejected = 1;
             continue;
+        }
         {
             struct CombatantChampionSnapshot_Compat defender;
             int defense = 0, wounds = 0, damage, ninja = 0, valid = 1;
@@ -41399,6 +41412,35 @@ static void csb_v1_runtime_apply_wall_collision_f0366(
         sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
         (void)csb_v1_runtime_request_source_sound(profile, &sound);
     }
+    return damaged || legacy_rejected;
+}
+
+/* F0366 resolves geometry collision damage before F0267. The group
+ * branch is an else of the original geometry test, so a zero damage
+ * return must not subsequently test a group on the same square. */
+static int csb_v1_runtime_movement_probe_f0366(
+    const CSB_V1_RuntimeProfile *profile, int x, int y, void *context)
+{
+    CSB_V1_RuntimeProfile *mutable_profile = (CSB_V1_RuntimeProfile *)profile;
+    const int *command = context;
+    if (csb_v1_runtime_default_wall_probe(profile, x, y, NULL)) {
+        const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+        int level = profile->current_level;
+        int raw, type, cell;
+        if (!dungeon || level < 0 || level >= dungeon->level_count) return 1;
+        raw = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+        if (raw < 0) {
+            /* F0151 treats coordinates outside the map as a wall. */
+            if (x >= 0 && x < dungeon->level_widths[level] &&
+                y >= 0 && y < dungeon->level_heights[level]) return 1;
+        } else {
+            type = dungeon->square_bytes == 1 ? ((raw >> 5) & 7) : (raw & 31);
+            if (type != 0 && type != 4 && type != 6 && type != 1) return 1;
+        }
+        cell = (profile->party_dir + *command - DM1_V1_COMMAND_MOVE_FORWARD + 2) & 3;
+        return csb_v1_runtime_apply_wall_collision_f0366(mutable_profile, x, y, cell);
+    }
+    return csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL);
 }
 
 int csb_v1_runtime_process_input_queue(
@@ -41521,8 +41563,8 @@ int csb_v1_runtime_process_input_queue(
                 csb_v1_movement_command_step_runtime_apply_pc34_compat(
                     profile,
                     local_result.queue_result.command,
-                    csb_v1_runtime_party_destination_is_blocked,
-                    NULL,
+                    csb_v1_runtime_movement_probe_f0366,
+                    &local_result.queue_result.command,
                     &step_result);
             if (step_status < 0) {
                 return -1;
@@ -41566,16 +41608,6 @@ int csb_v1_runtime_process_input_queue(
                     local_result.disabled_movement_ticks_after = 0;
                 }
                 if (local_result.movement_blocked_by_wall) {
-                    if (local_result.movement_destination_square_type == 0 ||
-                        local_result.movement_destination_square_type == 4 ||
-                        local_result.movement_destination_square_type == 6) {
-                        int cell = (profile->party_dir +
-                            local_result.queue_result.command -
-                            DM1_V1_COMMAND_MOVE_FORWARD + 2) & 3;
-                        csb_v1_runtime_apply_wall_collision_f0366(profile,
-                            local_result.movement_destination_x,
-                            local_result.movement_destination_y, cell);
-                    }
                     if (local_result.movement_destination_square_type == 4) {
                         local_result.movement_blocked_by_door = 1;
                     } else if (local_result.movement_destination_square_type == 6) {
