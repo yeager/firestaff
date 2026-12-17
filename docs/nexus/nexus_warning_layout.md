@@ -23,7 +23,8 @@ these status values and the complete live display path remain open.
 ## Verification
 
 Run `nexus_v1_warning_layout_real` with `FIRESTAFF_NEXUS_DATA_DIR`
-pointing to the local directory containing DM.BIN and WARNING.BIN.
+pointing to the local directory containing DM.BIN and the Japanese
+warning member. Set `FIRESTAFF_NEXUS_WARNING_JA` if needed.
 The test checks all four positions, every surface pixel and palette
 entry, and rejection of changed sources. Missing files skip the test.
 This verifies source layout and indexed presentation. Saturn display
@@ -64,3 +65,17 @@ Run `nexus_v1_warning_destination_real` with
 set to the retail and capture directories. The test checks the
 initializer and mapping opcodes, the captured descriptor and signed
 arithmetic.
+
+## Indexed VRAM writes
+
+The byte copier at `0x06023124` copies each index and advances the
+destination by one. The outer loop adds pitch minus width after each row.
+The bounded VRAM helper checks every destination row before writing the
+selected Japanese DGT2 plane. It leaves the palette and display state to
+the caller. The test uses an explicit descriptor and checks untouched
+bytes and failure without partial writes.
+
+Run `nexus_v1_warning_vram_real` with the Japanese warning member in
+`WARNING-JA.BIN` under the data directory, or set
+`FIRESTAFF_NEXUS_WARNING_JA` to its path. The layout regression uses the
+same verified member.
