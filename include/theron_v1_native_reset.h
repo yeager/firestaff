@@ -24,7 +24,7 @@ typedef enum {
 bool theron_v1_native_reset_bind(TheronV1NativeReset *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *);
 /* One source instruction. cycles is CPU cycles. speed_high changes on the
- * last cycle of CSH. The current boundary is the $E5DA call target or the live
+ * last cycle of CSH. The current boundary is the $CBC3 call target or the live
  * controller dispatch target. No subsequent instructions are executed. */
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *,
     unsigned *cycles,bool *speed_high);

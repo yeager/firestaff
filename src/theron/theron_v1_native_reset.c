@@ -641,7 +641,33 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe41e:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
-    case 0xcbc2: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xcb29:
+        if (!call(r,&c,0xcb2b,0xe3cf)) goto fault;
+        *cycles=7; break;
+    case 0xe3cf:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20f3,&lo) ||
+            !theron_v1_scene_cold_bus_write(r->bus,0x20f3,(uint8_t)(lo|8u))) goto fault;
+        c.pc+=2; *cycles=7; break;
+    case 0xe3d1: c.pc=0xe3d5; *cycles=4; break;
+    case 0xcb2c:
+        if (!call(r,&c,0xcb2e,0xcbc3)) goto fault;
+        *cycles=7; break;
+    case 0xcbc3: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xcbc2:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xe109:
+        if (!call(r,&c,0xe10b,0xc860)) goto fault;
+        *cycles=7; break;
+    case 0xc860: case 0xc864:
+        c.a=c.pc==0xc860 ? 0x7b : 0xc9; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc862: case 0xc866:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xc862 ? 0x20f8 : 0x20f9,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc868:
+        if (!call(r,&c,0xc86a,0xc950)) goto fault;
+        *cycles=7; break;
+    case 0xc950: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

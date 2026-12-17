@@ -1,3 +1,9 @@
+## 2026-12-17 — continue the reset return
+
+The reset projection returns through $CBC2 and executes the $CB29
+interrupt setup call, leaving the live $CBC3 call frame. The pinned
+source verifier and JP/US power-on tests pass on trv2.
+
 ## 2026-12-17 — restore the reset SATB register
 
 The reset projection executes the $E40B VDC register setup and returns

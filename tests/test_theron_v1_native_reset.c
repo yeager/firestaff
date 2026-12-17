@@ -113,7 +113,7 @@ int main(void)
         if (result==THERON_NATIVE_RESET_BOUNDARY) break;
         assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<2500);
     }
-    assert(cpu.pc==0xcbc2 && cpu.y==5 && scans==10 && clear_words==256);
+    assert(cpu.pc==0xcbc3 && cpu.y==5 && scans==10 && clear_words==256);
     for (unsigned i=0;i<5;i++) {
         assert(main_ram[0x228+i]==0xef);
         assert(main_ram[0x22d+i]==0);
