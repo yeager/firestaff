@@ -24,6 +24,11 @@ int main(void)
         return 77;
     }
     if (cue_path && cue_path[0]) {
+        FILE *cue_file = fopen(cue_path, "rb");
+        if (cue_file) fclose(cue_file);
+        else cue_path = NULL;
+    }
+    if (cue_path && cue_path[0]) {
         Nexus_ISOReader iso;
         const Nexus_ISOFile *dm_bin;
         memset(&iso, 0, sizeof(iso));
@@ -48,7 +53,7 @@ int main(void)
         nexus_iso_close(&iso);
         source_is_cue = 1;
     } else {
-        if (snprintf(path, sizeof(path), "%s/DM.BIN", root) >=
+        if (!root || !root[0] || snprintf(path, sizeof(path), "%s/DM.BIN", root) >=
                 (int)sizeof(path) || !(file = fopen(path, "rb")) ||
             fseek(file, 0, SEEK_END) != 0 || (size = ftell(file)) <= 0 ||
             fseek(file, 0, SEEK_SET) != 0) {

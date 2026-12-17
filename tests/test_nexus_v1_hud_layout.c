@@ -42,6 +42,13 @@ int main(void)
     Nexus_HudElement entries[NEXUS_HUD_LAYOUT_ENTRY_COUNT];
     size_t count = 0U;
 
+    /* CMake may supply a default CUE path even when extracted retail files
+     * are the only staged source. Use the authenticated file in that case. */
+    if (cue_path && cue_path[0]) {
+        FILE *cue_file = fopen(cue_path, "rb");
+        if (cue_file) fclose(cue_file);
+        else cue_path = NULL;
+    }
     if (cue_path && cue_path[0]) {
         Nexus_ISOReader iso;
         const Nexus_ISOFile *dm_bin;
