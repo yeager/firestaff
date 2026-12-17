@@ -110,6 +110,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_descriptor",
     "theron_v1_scene_descriptor_trace",
     "theron_v1_scene_object_draw",
+    "theron_v1_scene_object_pipeline",
     "theron_v1_scene_direction_zero_queue",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",

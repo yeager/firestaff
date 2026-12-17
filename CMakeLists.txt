@@ -70052,7 +70052,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_clip_finish scene_clip_pipeline)
+    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_clip_finish scene_clip_pipeline scene_object_pipeline)
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
             add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
             target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
