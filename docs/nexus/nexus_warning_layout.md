@@ -49,3 +49,18 @@ observed branch outcomes.
 
 The [Sega backup library manual](https://antime.kapsi.fi/sega/files/ST-162-R1-092994.pdf)
 defines BupConfig and BUP_Stat status names.
+
+## Destination mapping
+
+The initializer at `0x0602273e` sets a descriptor with bus base
+`0x25e00000`, pitch 512, dimensions 320×224 and zero signed origins.
+The frame-8037 WRAM descriptor agrees. The helper reproduces the
+32-bit arithmetic of `0x06022898` using a caller-supplied descriptor.
+The resulting bus address still needs bounds checking by its consumer.
+The descriptor's state at the actual warning time remains unverified.
+
+Run `nexus_v1_warning_destination_real` with
+`FIRESTAFF_NEXUS_DATA_DIR` and `FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE`
+set to the retail and capture directories. The test checks the
+initializer and mapping opcodes, the captured descriptor and signed
+arithmetic.

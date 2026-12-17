@@ -47466,6 +47466,17 @@ add_test(NAME nexus_v1_warning_decision_real
         $<TARGET_FILE:test_nexus_v1_warning_decision_real>)
 set_tests_properties(nexus_v1_warning_decision_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;saturn;warning;disassembly;real-data;skip-safe")
+add_executable(test_nexus_v1_warning_destination_real
+    tests/test_nexus_v1_warning_destination_real.c)
+target_include_directories(test_nexus_v1_warning_destination_real PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_warning_destination_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_warning_destination_real
+    COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_nexus_warning_destination_real.py
+        $<TARGET_FILE:test_nexus_v1_warning_destination_real>)
+set_tests_properties(nexus_v1_warning_destination_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;saturn;warning;disassembly;real-data;skip-safe")
 add_library(nexus_v1_test_retail_member OBJECT
     tests/nexus_v1_test_retail_member.c
     src/shared/firestaff_x68k_media_receipt.c
