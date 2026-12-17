@@ -42,6 +42,9 @@ typedef struct {
     uint16_t pad_pc;
     TheronV1CpuClockSpeed pad_speed;
     bool pad_enabled,pad_active,pad_boundary;
+    TheronV1ColdCpu colors_entry;
+    uint64_t colors_remaining;
+    bool colors_enabled,colors_active;
     uint64_t game_irq_remaining;
     uint16_t game_irq_base;
     unsigned game_irq_end;
@@ -96,6 +99,9 @@ bool theron_v1_native_game_timed_enable_display_tail(TheronV1NativeGameTimed *,
  * the live MPRs and hardware IRQ frame through RTI. */
 bool theron_v1_native_game_timed_enable_irq_return(TheronV1NativeGameTimed *,
     const TheronV1NativeGameIrqReturnSource *);
+/* Run the source-owned $E07B color wait with live IRQ sampling.
+ * Other services retain the external ownership contract. */
+bool theron_v1_native_game_timed_enable_colors_wait(TheronV1NativeGameTimed *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1

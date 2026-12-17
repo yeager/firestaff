@@ -1,5 +1,7 @@
 #include "theron_v1_native_game_timed.h"
 #include <string.h>
+#include "theron_v1_syscard_vblank_wait.h"
+#include "theron_v1_cold_startup_colors.h"
 
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *g,
     TheronV1ColdStage2Timed *t,TheronV1NativeGameIrqSample sample,void *context,uint8_t p)
@@ -62,6 +64,50 @@ bool theron_v1_native_game_timed_enable_irq_return(TheronV1NativeGameTimed *g,
         return false;
     g->irq_return_source=*source; g->irq_return_enabled=true;
     return true;
+}
+
+bool theron_v1_native_game_timed_enable_colors_wait(TheronV1NativeGameTimed *g)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || g->service_pending)
+        return false;
+    g->colors_enabled=true;
+    return true;
+}
+
+/* Return 0 after a complete instruction, 1 at a frame, -1 on failure. */
+static int colors_wait_step(TheronV1NativeGameTimed *g,
+    TheronV1CpuClockSpeed speed,uint64_t budget)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+    if (!theron_v1_host_line_clock_can_advance(t->audio->line,8u*ratio,budget))
+        return -1;
+    TheronV1AdpcmSchedule probe=*t->audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return -1;
+    TheronV1ColdCpu after=t->host->cpu;
+    unsigned cycles=0;
+    if (!theron_v1_syscard_vblank_wait_step(&t->host->bus,&after,&cycles) || cycles>8)
+        return -1;
+    g->previous_p=t->host->cpu.p;
+    t->host->cpu=after;
+    uint8_t low;
+    if (!theron_v1_scene_cold_bus_read(&t->host->bus,0x40f8,&low)) return -1;
+    uint16_t resumed=low==0xb2 ? 0x4bb8u : low==0x4d ? 0x4b53u : 0u;
+    if (!resumed) return -1;
+    if (after.pc==resumed) {
+        /* Validate the original live JSR frame against the actual RTS. */
+        t->host->cpu=g->colors_entry;
+        if (!theron_v1_cold_stage2_timed_colors_resume(t,&after)) return -1;
+        g->colors_active=false;
+    }
+    g->colors_remaining=(uint64_t)cycles*ratio;
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        t->audio,g->colors_remaining,budget,&used);
+    g->colors_remaining-=used;
+    if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return 1;
+    return r==THERON_V1_CLOCK_BRIDGE_ADVANCED ? 0 : -1;
 }
 
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
@@ -454,7 +500,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdStage2Timed *t=g->timed;
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
-    if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->colors_remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            t->audio,g->colors_remaining,budget,&used);
+        g->colors_remaining-=used;
+        if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->service_pending) {
+        if (!g->colors_enabled || !t->colors_wait_active)
+            return THERON_NATIVE_GAME_TIMED_SERVICE;
+        unsigned cycles;
+        if (theron_v1_cold_startup_colors_step(&t->host->bus,cpu,&cycles)!=
+            THERON_STAGE2_ENTRY_BOUNDARY || cpu->pc!=0xe07b) goto fault;
+        g->colors_entry=*cpu;
+        g->colors_active=true;
+        g->service_pending=false;
+    }
     if (g->irq_return.active) {
         bool instruction=!g->irq_return.remaining_master && !g->irq_return.returned;
         uint8_t p=cpu->p;
@@ -662,7 +726,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         }
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
-    if (t->service_wait) {
+    if (t->service_wait && !g->colors_active) {
         g->service_pending=true;
         return THERON_NATIVE_GAME_TIMED_SERVICE;
     }
@@ -675,6 +739,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             sample,&g->irq,budget)) goto fault;
         return t->audio->line->between_frames ? THERON_NATIVE_GAME_TIMED_FRAME :
             THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->colors_active) {
+        int result=colors_wait_step(g,speed,budget);
+        if (result<0) goto fault;
+        return result ? THERON_NATIVE_GAME_TIMED_FRAME : THERON_NATIVE_GAME_TIMED_STEP;
     }
     uint8_t p=cpu->p;
     TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_step(t,speed,budget);

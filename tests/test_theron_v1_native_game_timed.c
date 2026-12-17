@@ -183,11 +183,13 @@ int main(int argc,char **argv)
     }
     for (unsigned i=0;i<512;i++) assert(vce.colors[i]==0);
     /* Continue the actual restored CPU, stack, mappings and devices. */
+    assert(theron_v1_native_game_timed_enable_colors_wait(&game));
     bool saw_palette=false,saw_tiles=false,saw_colors=false;
+    TheronV1ColdCpu colors_caller={0};
     for (unsigned i=0;i<200000 && host->cpu.pc!=0xe07b;i++) {
         saw_palette |= host->cpu.pc==0x447c;
         saw_tiles |= host->cpu.pc==0x4438;
-        saw_colors |= host->cpu.pc==0x40f7;
+        if (host->cpu.pc==0x40f7) { saw_colors=true; colors_caller=host->cpu; }
         uint16_t vector=0;
         TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
             &game,THERON_CPU_CLOCK_HIGH,8,&vector);
@@ -201,7 +203,27 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(saw_palette && saw_tiles && saw_colors && host->cpu.pc==0xe07b);
-    fprintf(stderr,"post RTI reached live color wait %04x sp=%02x\n",host->cpu.pc,host->cpu.sp);
+    bool saw_wait=false,wait_irq=false;
+    for (unsigned i=0;i<200000 && host->cpu.pc!=0x40fa;i++) {
+        saw_wait |= host->cpu.pc==0xe3b5;
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        wait_irq |= game.irq.entered;
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else if (r==THERON_NATIVE_GAME_TIMED_SERVICE && host->cpu.pc==0xe07b) {}
+        else if (r!=THERON_NATIVE_GAME_TIMED_STEP) {
+            fprintf(stderr,"color wait result=%d pc=%04x vector=%04x step=%u\n",r,host->cpu.pc,vector,i);
+            abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(saw_wait && wait_irq && host->cpu.pc==0x40fa && !timed->service_wait);
+    assert(host->cpu.sp==colors_caller.sp && host->cpu.a==colors_caller.a &&
+        host->cpu.x==colors_caller.x && host->cpu.y==colors_caller.y);
+    fprintf(stderr,"post RTI completed live color wait %04x sp=%02x\n",host->cpu.pc,host->cpu.sp);
     /* Restore the isolated controlled-test coordinator configuration. */
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     /* Exercise the live regional IRQ prologue with bytes projected from
