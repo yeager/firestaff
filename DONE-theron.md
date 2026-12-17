@@ -13707,3 +13707,5 @@ native scene or timing parity.
 - Timed startup can return from $41AB/$4142 to the stage-two owner and execute the positive $4125 path and bounded $4512 service. The $412A and $42EE continuations remain open.
 
 - The timed CD owner executes completion polling and source RTS, stopping at unsupported error or further-read paths. See [CD completion](docs/theron-cold-cd-finish.md).
+
+- Timed startup now continues the $412A regional setup to $45C7 and the $42EE fallback to the $42FA BM_FORMAT boundary. The remaining setup and format service are open.

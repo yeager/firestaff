@@ -147,8 +147,25 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         host->cpu.pc=0x4128; host->cpu.p|=0x80;
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
         assert(host->cpu.pc==0x412a);
-        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x475b,3));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x476c,0x12));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x476d,0x34));
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<20 && host->cpu.pc!=0x45c7 && r==THERON_STAGE2_TIMED_STEP;i++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x45c7);
+        uint8_t v=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4762,&v) && v==0x12);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4763,&v) && v==0x34);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x475b,&v) && v==4);
+        assert(host->cpu.sp==0xfb);
+        /* Controlled entry into the format fallback. Stop before BM_FORMAT. */
         host->cpu.pc=0x42ee;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<8 && host->cpu.pc!=0x42fa && r==THERON_STAGE2_TIMED_STEP;i++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x42fa);
+        assert(ram[0xf8]==0x0c && ram[0xf9]==0x43 && host->cpu.sp==0xf9);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
