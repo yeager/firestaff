@@ -24,6 +24,10 @@ uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right);
  * control chord. The title's primary button supplies Run. */
 uint8_t theron_v1_host_native_mouse_pad(TheronV1HostPadMode,uint8_t held,
     uint8_t panel,bool left,bool right,bool focused);
+/* Native pointer steering owns clicks when no direction is held. When
+ * keyboard or gamepad directions are held, right mouse supplies Button II
+ * for the original pad's turn chord. */
+uint8_t theron_v1_host_native_direction_chord(uint8_t held,bool right,bool focused);
 /* Publish only the held bits. Preserve the physical port's select latch and
  * fallback owners. An unfocused sample releases all buttons. */
 bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *,

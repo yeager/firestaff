@@ -340,3 +340,12 @@ also follows the initial return through $4F65 to the next descriptor call.
 The native desktop keyboard exposes physical Run on R and Select on Tab.
 Hold R for several seconds during startup. Z supplies Button I and X
 supplies Button II. The native pointer uses the source cursor route.
+
+The held-Run regression now executes the $32E7 dispatch, the shared
+$37D8 transfer with its alternate bank mapping, and the $3300/$32DD
+address calculation through the return to $32F8. Subsequent execution
+remains under development.
+
+When a direction is held, the right mouse button supplies Button II for
+the native pad's turn chord. Without a held direction, pointer steering
+retains its normal mouse behavior.

@@ -54,3 +54,9 @@ uint8_t theron_v1_host_native_mouse_pad(TheronV1HostPadMode mode,uint8_t held,
         mode==THERON_HOST_PAD_TITLE_RUN ? THERON_PAD_RUN : THERON_PAD_I;
     return held;
 }
+
+uint8_t theron_v1_host_native_direction_chord(uint8_t held,bool right,bool focused)
+{
+    if (focused && right && (held&0xf0u)) held|=THERON_PAD_II;
+    return held;
+}

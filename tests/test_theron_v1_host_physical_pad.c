@@ -49,6 +49,18 @@ int main(void)
         THERON_PAD_UP,0,true,false,true)==(THERON_PAD_UP|THERON_PAD_RUN));
     assert(theron_v1_host_native_mouse_pad(THERON_HOST_PAD_DUNGEON,
         THERON_PAD_UP,0,true,true,true)==(THERON_PAD_UP|THERON_PAD_I|THERON_PAD_II));
+    /* A right click can steer the pointer on its own. It becomes a
+     * Button II chord only while a physical direction is held. */
+    for (unsigned held=0;held<256;held++) {
+        assert(theron_v1_host_native_direction_chord((uint8_t)held,true,true)==
+            (held|((held&0xf0u) ? THERON_PAD_II : 0u)));
+        assert(theron_v1_host_native_direction_chord((uint8_t)held,false,true)==held);
+        assert(theron_v1_host_native_direction_chord((uint8_t)held,true,false)==held);
+    }
+    assert(theron_v1_host_native_direction_chord(THERON_PAD_LEFT,true,true)==
+        (THERON_PAD_LEFT|THERON_PAD_II));
+    assert(theron_v1_host_native_direction_chord(THERON_PAD_RIGHT,true,true)==
+        (THERON_PAD_RIGHT|THERON_PAD_II));
     out=(uint8_t)(THERON_PAD_LEFT|THERON_PAD_II);
     TheronV1ScenePhysicalPad pad={.select=3};
     assert(theron_v1_host_physical_pad_publish(&pad,out,true));
