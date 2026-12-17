@@ -118,6 +118,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_row_callback",
     "theron_v1_scene_row_callback_trace",
     "theron_v1_scene_activation_refresh",
+    "theron_v1_scene_visibility",
+    "theron_v1_scene_visibility_trace",
     "theron_v1_scene_direction_zero_queue",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
