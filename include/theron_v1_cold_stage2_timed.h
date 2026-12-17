@@ -15,6 +15,7 @@ typedef struct {
     TheronV1ColdCpu bm_entry;
     bool bm_active;
     bool cd_exec_active, cd_exec_read_wait, cd_exec_handoff;
+    unsigned cd_prefix_phase;
     bool bound,busy,faulted,service_wait;
 } TheronV1ColdStage2Timed;
 
@@ -30,7 +31,8 @@ typedef enum {
     THERON_STAGE2_TIMED_SERVICE,
     THERON_STAGE2_TIMED_FRAME,
     THERON_STAGE2_TIMED_WAIT,
-    THERON_STAGE2_TIMED_HANDOFF
+    THERON_STAGE2_TIMED_HANDOFF,
+    THERON_STAGE2_TIMED_CD_HARDWARE
 } TheronV1ColdStage2TimedResult;
 
 bool theron_v1_cold_stage2_timed_bind(TheronV1ColdStage2Timed *,
@@ -86,4 +88,12 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_exec_step(
 /* Apply the independently completed nested CD_READ RTS to $EBF8. */
 bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
     TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
+/* Continue a source-initialized CD_READ at $F104 through the command
+ * builder, mode-1 read prefix and hardware selection prefix. Earlier BIOS
+ * initialization remains caller-owned and must have executed on the live
+ * CPU and clock. At CD_HARDWARE the CPU is before the first unsupported
+ * hardware instruction. No device status or completion is inferred.
+ * Drain and acknowledge frames before retrying. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t boundary_budget);
 #endif

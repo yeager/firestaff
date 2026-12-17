@@ -13689,3 +13689,7 @@ native scene or timing parity.
 - Added [CD command resolution](docs/theron-cold-cd-command.md) through the hardware handoff.
 - Extended the timed stage-two path through the VRAM clear and BAT initialization.
 - Added the source-backed [joypad IRQ prefix](docs/theron-native-joypad-prefix.md) through the next callee handoff.
+- Added the source-locked [CD hardware prefix](docs/theron-cold-cd-hardware-prefix.md) through its first device-dependent branches.
+
+- Source-backed cold startup tile upload at $40F4/$4438 is dispatched through the live mapped bus. JP and US original media tests check all 1,316 VDC data writes and stop at $40F7.
+- The timed stage-two owner can continue a source-initialized $F104 through the CD command builder, read prefix and hardware selection prefix. It stops before the remaining hardware handshake.

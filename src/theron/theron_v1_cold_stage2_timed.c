@@ -2,6 +2,9 @@
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_syscard_cd_exec.h"
+#include "theron_v1_syscard_cd_command.h"
+#include "theron_v1_syscard_cd_read_prefix.h"
+#include "theron_v1_syscard_cd_hw_prefix.h"
 
 static bool current(const TheronV1ColdStage2Timed *t)
 {
@@ -116,7 +119,7 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_service_advance(
 bool theron_v1_cold_stage2_timed_resume(TheronV1ColdStage2Timed *t,
     const TheronV1ColdCpu *returned)
 {
-    if (!current(t) || t->busy || t->faulted || t->bm_active || t->cd_exec_active || t->pending_master || !t->service_wait ||
+    if (!current(t) || t->busy || t->faulted || t->bm_active || t->cd_exec_active || t->cd_prefix_phase || t->pending_master || !t->service_wait ||
         t->audio->line->between_frames || (t->host->cpu.pc!=0xe04e && t->host->cpu.pc!=0xe054) ||
         !theron_v1_cold_stage2_entry_resume(&t->host->bus,&t->host->cpu,returned)) return false;
     t->service_wait=false; return true;
@@ -213,7 +216,7 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_poll(
 bool theron_v1_cold_stage2_timed_cd_resume(TheronV1ColdStage2Timed *t,
     const TheronV1ColdCpu *returned)
 {
-    if (!current(t) || t->busy || t->faulted || t->bm_active || t->cd_exec_active || t->pending_master ||
+    if (!current(t) || t->busy || t->faulted || t->bm_active || t->cd_exec_active || t->cd_prefix_phase || t->pending_master ||
         !t->service_wait || t->audio->line->between_frames ||
         !theron_v1_cold_stage2_cd_resume(&t->host->bus,&t->host->cpu,returned))
         return false;
@@ -236,7 +239,7 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_exec_step(
     if (!current(t)) return THERON_STAGE2_TIMED_INVALID;
     if (t->faulted || t->audio->faulted || t->audio->line->faulted) return THERON_STAGE2_TIMED_FAILED;
     if (t->busy || t->audio->busy || t->pending_master || !t->service_wait ||
-        t->bm_active) return THERON_STAGE2_TIMED_BLOCKED;
+        t->bm_active || t->cd_prefix_phase) return THERON_STAGE2_TIMED_BLOCKED;
     if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
     if (!t->cd_exec_active && t->host->cpu.pc!=0xe00fu) return THERON_STAGE2_TIMED_UNSUPPORTED;
     if (t->cd_exec_read_wait) return THERON_STAGE2_TIMED_SERVICE;
@@ -277,7 +280,7 @@ bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
     TheronV1ColdStage2Timed *t,const TheronV1ColdCpu *returned)
 {
     if (!current(t) || !returned || t->busy || t->faulted || t->pending_master ||
-        !t->service_wait || !t->cd_exec_active || !t->cd_exec_read_wait ||
+        !t->service_wait || !t->cd_exec_active || !t->cd_exec_read_wait || t->cd_prefix_phase ||
         t->audio->line->between_frames || t->host->cpu.pc!=0xec05u ||
         t->host->bus.mpr[0]!=0xff || t->host->bus.mpr[1]!=0xf8 ||
         t->host->bus.mpr[2]!=0x80 || t->host->bus.mpr[7]!=0 ||
@@ -288,4 +291,52 @@ bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
     t->host->cpu=*returned;
     t->cd_exec_read_wait=false;
     return true;
+}
+
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
+    TheronV1ColdStage2Timed *t,TheronV1CpuClockSpeed speed,uint64_t budget)
+{
+    if (!current(t)) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted)
+        return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy || t->pending_master || !t->service_wait ||
+        t->bm_active || (t->cd_exec_active && !t->cd_exec_read_wait))
+        return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    if (!t->cd_prefix_phase && t->host->cpu.pc!=0xf104u)
+        return THERON_STAGE2_TIMED_UNSUPPORTED;
+    unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : speed==THERON_CPU_CLOCK_LOW ? 12u : 0u;
+    if (!ratio) return THERON_STAGE2_TIMED_INVALID;
+    TheronV1ColdStage2TimedResult ready=preflight(t,8u*ratio,budget);
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    t->busy=true;
+    unsigned cycles=0;
+    bool valid=false;
+    for (;;) {
+        if (t->cd_prefix_phase<=1u) {
+            TheronV1CdCommandResult r=theron_v1_syscard_cd_command_step(&t->host->bus,&t->host->cpu,&cycles);
+            if (r==THERON_CD_COMMAND_READY) { t->cd_prefix_phase=2; continue; }
+            valid=r==THERON_CD_COMMAND_STEP;
+            if (valid) t->cd_prefix_phase=1;
+        } else if (t->cd_prefix_phase==2u) {
+            TheronV1CdReadPrefixResult r=theron_v1_syscard_cd_read_prefix_step(&t->host->bus,&t->host->cpu,&cycles);
+            if (r==THERON_CD_READ_PREFIX_HARDWARE) { t->cd_prefix_phase=3; continue; }
+            valid=r==THERON_CD_READ_PREFIX_STEP;
+        } else if (t->cd_prefix_phase==3u) {
+            TheronV1CdHwPrefixResult r=theron_v1_syscard_cd_hw_prefix_step(&t->host->bus,&t->host->cpu,&cycles);
+            if (r==THERON_CD_HW_PREFIX_BOUNDARY) {
+                t->busy=false; return THERON_STAGE2_TIMED_CD_HARDWARE;
+            }
+            valid=r==THERON_CD_HW_PREFIX_STEP;
+        }
+        break;
+    }
+    if (!valid || cycles>8u) {
+        t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+    }
+    t->pending_master=(uint64_t)cycles*ratio;
+    if (t->pending_master) ready=advance(t,budget);
+    t->busy=false;
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    return THERON_STAGE2_TIMED_STEP;
 }

@@ -12,9 +12,9 @@ static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 static bool scan_fail(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return false; }
 static bool read_io(void *ctx,uint32_t addr,uint8_t *v)
-{ (void)ctx; if (addr==0x1ff803u) { *v=0; return true; } return false; }
+{ (void)ctx; if (addr==0x1ff800u) { *v=0x80; return true; } if (addr==0x1ff803u) { *v=0; return true; } return false; }
 static bool write_io(void *ctx,uint32_t addr,uint8_t v)
-{ (void)ctx; (void)addr; (void)v; return false; }
+{ (void)ctx; (void)v; return addr==0x1ff801u; }
 static bool speed(void *ctx,bool high) { (void)ctx; (void)high; return true; }
 static bool speed_probe(void *ctx,bool high)
 {
@@ -22,7 +22,7 @@ static bool speed_probe(void *ctx,bool high)
     assert(*count<2 && high==(*count==1));
     ++*count; return true;
 }
-static void check(const char *path,const char *md5,bool bm_case)
+static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(!fseek(f,0,SEEK_END)); long size=ftell(f); assert(size>0);
@@ -56,6 +56,31 @@ static void check(const char *path,const char *md5,bool bm_case)
     TheronV1SceneColdHost *host=&native->runtime.host;
     TheronV1HostLineClock *line=&native->runtime.line;
     assert(timed->host==host && timed->audio==&native->runtime.audio && timed->audio->line==line);
+    if (cd_case) {
+        /* Controlled source-initialized $F104 entry. Game arguments are
+         * authenticated by the Track 02 bootstrap reader above. */
+        host->cpu.pc=0xf104; host->cpu.sp=0xf7;
+        ram[0xfc]=boot.bytes[0xdc]; ram[0xfe]=boot.bytes[0xdd]; ram[0xfd]=boot.bytes[0xde];
+        ram[0x273]=0; ram[0x274]=0x9a; ram[0x275]=0x0e; ram[0x276]=0;
+        ram[0x24c]=8; ram[0xff]=1; ram[0xf8]=2;
+        ram[0x1f8]=0x15; ram[0x1f9]=0xec;
+        ram[0x1fa]=0xf7; ram[0x1fb]=0xeb; ram[0x1fc]=0xa6; ram[0x1fd]=0x40;
+        assert(theron_v1_cold_stage2_timed_cd_prefix_step(timed,THERON_CPU_CLOCK_HIGH,8)==
+            THERON_STAGE2_TIMED_BLOCKED);
+        timed->service_wait=true; timed->cd_exec_active=true; timed->cd_exec_read_wait=true;
+        TheronV1ColdCpu initial=host->cpu;
+        assert(theron_v1_cold_stage2_timed_cd_prefix_step(timed,99,8)==
+            THERON_STAGE2_TIMED_INVALID && !memcmp(&initial,&host->cpu,sizeof initial));
+        uint64_t elapsed=line->master.elapsed_master;
+        TheronV1ColdStage2TimedResult r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<100 && r==THERON_STAGE2_TIMED_STEP;i++)
+            r=theron_v1_cold_stage2_timed_cd_prefix_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xe913);
+        assert(timed->service_wait && timed->cd_prefix_phase==3 && !timed->faulted);
+        assert(line->master.elapsed_master>elapsed && ram[0x280]==2 && ram[0xf9]==16);
+        assert(!theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&initial));
+        free(native); free(profile); free(vdc); free(cd); free(ram); return;
+    }
     if (bm_case) {
         /* Start at the authenticated caller, using a controlled formatted
          * empty hardware directory. The instruction path sets arguments. */
@@ -171,8 +196,21 @@ static void check(const char *path,const char *md5,bool bm_case)
         assert(host->cpu.pc==0x40f4 && host->cpu.a==1);
         assert(vce.colors[0xcc]==0 && vce.colors[0xcf]==0x1ff &&
             vce.colors[0xdc]==7 && vce.colors[0xdf]==0x1ff && vce.address==0xe0);
+        steps=0;
+        while (host->cpu.pc!=0x40f7 && steps++<20000) {
+            TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(
+                timed,THERON_CPU_CLOCK_HIGH,8);
+            if (step==THERON_STAGE2_TIMED_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending)
+                    assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+            } else assert(step==THERON_STAGE2_TIMED_STEP);
+        }
+        assert(steps<20000 && host->cpu.pc==0x40f7);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
-            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f4);
+            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f7);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
     TheronV1ColdCpu before=host->cpu;
@@ -278,7 +316,7 @@ int main(void)
         getenv("FIRESTAFF_THERON_TRACK02_RAW"),getenv("FIRESTAFF_THERON_TRACK02_US_ISO")};
     const char *ids[]={THERON_TRACK02_MD5_JP_BIN,THERON_TRACK02_MD5_JP_ISO,
         THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
-    unsigned n=0; for (unsigned i=0;i<4;i++) if (paths[i]) { check(paths[i],ids[i],false); check(paths[i],ids[i],true); ++n; }
+    unsigned n=0; for (unsigned i=0;i<4;i++) if (paths[i]) { check(paths[i],ids[i],false,false); check(paths[i],ids[i],true,false); check(paths[i],ids[i],false,true); ++n; }
     if (!n) return 77;
     puts("PASS: source-authenticated stage 2 timed prefix"); return 0;
 }
