@@ -27,3 +27,7 @@ $2923/$2925 after drawing. Live scene ownership and other branches remain open.
 The corresponding JP $C7DE branch composes the initial draw through $C85D
 with the same stage-zero and single-slot restrictions. Both regional paths
 remain standalone until supplied with live scene state.
+
+Both regions now have a bounded repeat draw for stage zero with one slot.
+It skips the initial canvas and redraws bands, text, neighbors and intervening
+objects. Other stage transitions and the live scene handoff remain open.

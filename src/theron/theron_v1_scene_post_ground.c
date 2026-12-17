@@ -1,6 +1,9 @@
 #include "theron_v1_scene_post_ground.h"
 #include "theron_v1_scene_media_internal.h"
 
+#include "theron_v1_scene_intervening_draw.h"
+#include "theron_v1_scene_live_stages.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define POST_TAG UINT32_C(0x50475231)
@@ -164,6 +167,97 @@ bool theron_v1_scene_post_ground_draw_us(const TheronV1ScenePostGroundSource *so
      * writes. $C815 commits X to $2E3A before $C71E increments its counters. */
     if (!theron_v1_scene_initial_draw_with_ram_us(device,assets,font,text,ram,
             slots,active_count,&state->previous_2e3a,0,flags,direction,rows))
+        return false;
+    ++counters->count_2923;
+    ++counters->count_2925;
+    return true;
+}
+
+static bool redraw_bands(Theron_V1_VdcDevice *device,const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font,const TheronV1SceneStageTextSource *text,
+    const uint8_t *name,const TheronV1SceneStageSlot slots[4],
+    uint8_t flags[6],uint8_t direction,const uint8_t rows[16])
+{
+    uint8_t visibility[4];
+    const uint8_t (*surfaces)[8]=(const uint8_t (*)[8])assets->surfaces.entries;
+    size_t count=sizeof assets->surfaces.entries/sizeof surfaces[0];
+    return theron_v1_scene_stage_visibility(slots,1,visibility) &&
+        theron_v1_scene_stage_bands_to_vdc(device,0,surfaces,count,&assets->stage_bands) &&
+        theron_v1_scene_stage_text_draw(device,text,&assets->surfaces,font,0,name,8u) &&
+        theron_v1_scene_neighbors_to_vdc(device,0,visibility,flags,surfaces,count,
+                                          &assets->neighbors) &&
+        theron_v1_scene_intervening_draw_to_vdc(device,assets,font,0,direction,rows);
+}
+
+static bool redraw_checked(Theron_V1_VdcDevice *device,const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font,const TheronV1SceneStageTextSource *text,
+    const uint8_t *name,const TheronV1SceneStageSlot slots[4],
+    uint8_t flags[6],uint8_t direction,const uint8_t rows[16])
+{
+    Theron_V1_VdcDevice *trial=malloc(sizeof *trial);
+    if (!trial) return false;
+    *trial=*device;
+    trial->vwr_observer=NULL;
+    trial->vwr_observer_context=NULL;
+    uint8_t trial_flags[6];
+    memcpy(trial_flags,flags,sizeof trial_flags);
+    bool valid=redraw_bands(trial,assets,font,text,name,slots,trial_flags,direction,rows);
+    free(trial);
+    return valid && redraw_bands(device,assets,font,text,name,slots,flags,direction,rows);
+}
+
+static bool redraw_inputs(const Theron_V1_VdcDevice *device,const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font,const TheronV1SceneStageTextSource *text,
+    const void *ram,const TheronV1SceneStageSlot *slots,uint8_t count,
+    const uint8_t *flags,uint8_t direction,const uint8_t *rows,bool jp)
+{
+    if (!device || !assets || !assets->ready || !font || !font->ready ||
+        !text || !text->ready || !ram || !slots || count!=1u || !flags ||
+        !rows || rows[0] || direction>=4u ||
+        !memchr(assets->track02_md5,0,sizeof assets->track02_md5)) return false;
+    const char *md5=assets->track02_md5;
+    return jp ? (!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+                 !strcmp(md5,THERON_TRACK02_MD5_JP_ISO)) :
+                (!strcmp(md5,THERON_TRACK02_MD5_US_BIN) ||
+                 !strcmp(md5,THERON_TRACK02_MD5_US_ISO));
+}
+
+bool theron_v1_scene_post_ground_redraw_jp(const TheronV1ScenePostGroundSource *source,
+    TheronV1ScenePostGroundState *state,TheronV1ScenePostGroundCountersJP *counters,
+    Theron_V1_VdcDevice *device,const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font,const TheronV1SceneStageTextSource *text,
+    const TheronV1SceneStageTextRamJP *ram,const TheronV1SceneStageSlot slots[4],
+    uint8_t count,uint8_t flags[6],uint8_t direction,const uint8_t rows[16])
+{
+    TheronV1SceneStageTextMeasure measure;
+    if (!source || source->tag!=POST_TAG || !state || !counters ||
+        !redraw_inputs(device,assets,font,text,ram,slots,count,flags,direction,rows,true) ||
+        state->count_da!=1u || state->selected_2df3!=0u || state->previous_2e39!=0u ||
+        !state->stage0_bounds || state->stage0_bounds!=(uint16_t)(slots[0].bound_2977 |
+            (uint16_t)slots[0].bound_297b<<8) ||
+        !theron_v1_scene_stage_text_measure_jp(text,ram,0,&measure) ||
+        !redraw_checked(device,assets,font,text,ram->bytes,slots,flags,direction,rows))
+        return false;
+    ++counters->count_2923;
+    ++counters->count_2925;
+    return true;
+}
+
+bool theron_v1_scene_post_ground_redraw_us(const TheronV1ScenePostGroundSource *source,
+    TheronV1ScenePostGroundStateUS *state,TheronV1ScenePostGroundCountersUS *counters,
+    Theron_V1_VdcDevice *device,const TheronV1SceneAssets *assets,
+    const TheronV1CompactFont *font,const TheronV1SceneStageTextSource *text,
+    const TheronV1SceneStageTextRamUS *ram,const TheronV1SceneStageSlot slots[4],
+    uint8_t count,uint8_t flags[6],uint8_t direction,const uint8_t rows[16])
+{
+    TheronV1SceneStageTextMeasureUS measure;
+    if (!source || source->tag!=POST_US_TAG || !state || !counters ||
+        !redraw_inputs(device,assets,font,text,ram,slots,count,flags,direction,rows,false) ||
+        state->count_da!=1u || state->selected_2df4!=0u || state->previous_2e3a!=0u ||
+        !state->stage0_bounds || state->stage0_bounds!=(uint16_t)(slots[0].bound_2977 |
+            (uint16_t)slots[0].bound_297b<<8) ||
+        !theron_v1_scene_stage_text_measure_us(text,ram,0,&measure) ||
+        !redraw_checked(device,assets,font,text,ram->bytes,slots,flags,direction,rows))
         return false;
     ++counters->count_2923;
     ++counters->count_2925;

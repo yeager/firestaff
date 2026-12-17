@@ -1,5 +1,7 @@
 #include "theron_v1_scene_post_ground.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_intervening_draw.h"
+#include "theron_v1_scene_live_stages.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +14,52 @@ static void observe(void *context,uint16_t address,uint16_t word)
     Writes *w=context;
     w->hash=(w->hash ^ (((uint32_t)address<<16)|word))*UINT64_C(1099511628211);
     ++w->count;
+}
+
+static void test_repeat(const TheronV1ScenePostGroundSource *source,
+    const TheronV1SceneAssets *assets,const TheronV1CompactFont *font,
+    const TheronV1SceneStageTextSource *text,const uint8_t *name,
+    const void *ram,bool jp)
+{
+    TheronV1SceneStageSlot slots[4]={{0}};
+    slots[0].bound_2977=0xaf;
+    uint8_t rows[16]={0},af[6],ef[6],visible[4];
+    memcpy(af,assets->neighbors.initial_flags,sizeof af);
+    memcpy(ef,af,sizeof ef);
+    const uint8_t (*surfaces)[8]=(const uint8_t (*)[8])assets->surfaces.entries;
+    size_t count=sizeof assets->surfaces.entries/sizeof surfaces[0];
+    theron_v1_vdc_device_init(&actual);
+    theron_v1_vdc_device_init(&expected);
+    Writes a={0,0},e={0,0};
+    theron_v1_vdc_device_set_vwr_observer(&actual,observe,&a);
+    theron_v1_vdc_device_set_vwr_observer(&expected,observe,&e);
+    assert(theron_v1_scene_stage_visibility(slots,1,visible));
+    assert(theron_v1_scene_stage_bands_to_vdc(&expected,0,surfaces,count,&assets->stage_bands));
+    assert(theron_v1_scene_stage_text_draw(&expected,text,&assets->surfaces,font,0,name,8));
+    assert(theron_v1_scene_neighbors_to_vdc(&expected,0,visible,ef,surfaces,count,&assets->neighbors));
+    assert(theron_v1_scene_intervening_draw_to_vdc(&expected,assets,font,0,0,rows));
+    if (jp) {
+        TheronV1ScenePostGroundState state={1,0,0,0xaf,{1,2,3},{1,2,3}};
+        TheronV1ScenePostGroundCountersJP counters={0xff,0x12};
+        assert(theron_v1_scene_post_ground_redraw_jp(source,&state,&counters,&actual,
+            assets,font,text,ram,slots,1,af,0,rows));
+        assert(counters.count_2923==0 && counters.count_2925==0x13 && !state.previous_2e39);
+        before=actual; state.previous_2e39=0xff;
+        assert(!theron_v1_scene_post_ground_redraw_jp(source,&state,&counters,&actual,
+            assets,font,text,ram,slots,1,af,0,rows));
+    } else {
+        TheronV1ScenePostGroundStateUS state={1,0,0,0xaf,{1,2,3},{1,2,3}};
+        TheronV1ScenePostGroundCountersUS counters={0xff,0x12};
+        assert(theron_v1_scene_post_ground_redraw_us(source,&state,&counters,&actual,
+            assets,font,text,ram,slots,1,af,0,rows));
+        assert(counters.count_2923==0 && counters.count_2925==0x13 && !state.previous_2e3a);
+        before=actual; state.previous_2e3a=0xff;
+        assert(!theron_v1_scene_post_ground_redraw_us(source,&state,&counters,&actual,
+            assets,font,text,ram,slots,1,af,0,rows));
+    }
+    assert(a.count && a.count==e.count && a.hash==e.hash);
+    assert(!memcmp(af,ef,sizeof af) && !memcmp(&before,&actual,sizeof actual));
+    assert(!memcmp(actual.vram,expected.vram,sizeof actual.vram));
 }
 
 static void test_draw_jp(const uint8_t *media,size_t size,const char *md5,
@@ -33,6 +81,7 @@ static void test_draw_jp(const uint8_t *media,size_t size,const char *md5,
     receipt.record.selected_handle=(uint16_t)(0x0800u+index);
     receipt.record.packed=names.packed[index];
     assert(theron_v1_scene_stage_text_ram_write_jp(&names,&receipt,&ram));
+    test_repeat(source,&assets,&font,&text,ram.bytes,&ram,true);
     TheronV1SceneStageSlot slots[4]={{0}};
     slots[0].bound_2977=0xaf;
     uint8_t rows[16]={0}, af[6], ef[6], previous=0xff;
@@ -82,6 +131,7 @@ static void test_draw_us(const uint8_t *media,size_t size,const char *md5,
     receipt.record.selected_handle=(uint16_t)(0x0800u+index);
     receipt.record.packed=names.packed[index];
     assert(theron_v1_scene_stage_text_ram_write_us(&names,&receipt,&ram));
+    test_repeat(source,&assets,&font,&text,ram.bytes,&ram,false);
     TheronV1SceneStageSlot slots[4]={{0}};
     slots[0].bound_2977=0xaf;
     uint8_t rows[16]={0}, af[6], ef[6], previous=0xff;

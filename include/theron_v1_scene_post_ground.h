@@ -68,4 +68,23 @@ bool theron_v1_scene_post_ground_draw_jp(const TheronV1ScenePostGroundSource *,
     const TheronV1SceneStageTextRamJP *, const TheronV1SceneStageSlot slots[4],
     uint8_t active_count, uint8_t flags[6], uint8_t direction,
     const uint8_t rows[16]);
+/* Revisit stage zero with one active slot. $C7DE/$C7EC skips the initial
+ * canvas when the previous stage is nonnegative, then commits stage zero
+ * and executes the same band, text, neighbor and intervening draws.
+ * The live state and counters have the same meaning as in the cold draw.
+ * These bounded calls leave outputs unchanged on failure. */
+bool theron_v1_scene_post_ground_redraw_jp(const TheronV1ScenePostGroundSource *,
+    TheronV1ScenePostGroundState *, TheronV1ScenePostGroundCountersJP *,
+    Theron_V1_VdcDevice *, const TheronV1SceneAssets *,
+    const TheronV1CompactFont *, const TheronV1SceneStageTextSource *,
+    const TheronV1SceneStageTextRamJP *, const TheronV1SceneStageSlot slots[4],
+    uint8_t active_count, uint8_t flags[6], uint8_t direction,
+    const uint8_t rows[16]);
+bool theron_v1_scene_post_ground_redraw_us(const TheronV1ScenePostGroundSource *,
+    TheronV1ScenePostGroundStateUS *, TheronV1ScenePostGroundCountersUS *,
+    Theron_V1_VdcDevice *, const TheronV1SceneAssets *,
+    const TheronV1CompactFont *, const TheronV1SceneStageTextSource *,
+    const TheronV1SceneStageTextRamUS *, const TheronV1SceneStageSlot slots[4],
+    uint8_t active_count, uint8_t flags[6], uint8_t direction,
+    const uint8_t rows[16]);
 #endif
