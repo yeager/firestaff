@@ -3,6 +3,7 @@
 #include "theron_v1_cold_stage2_dispatch.h"
 #include "theron_v1_host_audio_clock_bridge.h"
 #include "theron_v1_syscard_bm_read_empty.h"
+#include "theron_v1_scene_cold_service.h"
 
 /* Exclusive, borrowed CPU/bus and clock owners at the live $4002 entry.
  * Do not run the alternate $40FA controller concurrently. Callbacks must not
@@ -16,7 +17,8 @@ typedef struct {
     bool bm_active;
     bool cd_exec_active, cd_exec_read_wait, cd_exec_handoff;
     unsigned cd_prefix_phase;
-    bool colors_wait_active, colors_wait_complete;
+    bool colors_wait_active, colors_wait_complete, startup_call_active, startup_service_active;
+    TheronV1ColdService startup_service;
     bool bound,busy,faulted,service_wait;
 } TheronV1ColdStage2Timed;
 
@@ -71,6 +73,13 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_begin(
 TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_advance(
     TheronV1ColdStage2Timed *,uint64_t ticks,uint64_t boundary_budget,uint64_t *consumed);
 TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_poll(
+    TheronV1ColdStage2Timed *);
+/* Start/poll the bounded cold System Card service reached by the persistent
+ * startup host. Advance its elapsed hardware time using service_advance.
+ * The caller owns speed changes, VDC status and elapsed time. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_service_begin(
+    TheronV1ColdStage2Timed *,TheronColdServiceSpeed,void *);
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_service_poll(
     TheronV1ColdStage2Timed *);
 /* Resume from a real external $E04E or $E054 return when the bounded
  * empty-directory owner does not apply. */

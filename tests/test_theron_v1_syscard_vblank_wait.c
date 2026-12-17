@@ -49,7 +49,7 @@ static bool run(const char *path)
     }
     TheronV1ColdCpu cpu={0xe07b,0,0,0,0,0xfd};
     unsigned cycles=99;
-    rom[0x7b]^=1;
+    bus.mpr[7]=1;
     CHECK(!theron_v1_syscard_vblank_wait_step(&bus,&cpu,&cycles) && cpu.pc==0xe07b && cycles==99);
     ok=true;
 done:

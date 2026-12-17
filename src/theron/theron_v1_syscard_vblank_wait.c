@@ -16,29 +16,17 @@ static bool pull(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     ++c->sp;
     return rd(b,(uint16_t)(0x2100u|c->sp),v);
 }
-static bool source(TheronV1SceneColdMappedBus *b)
+/* The instruction translation is checked against the pinned firmware by
+ * verify_theron_syscard_vblank_wait.py. Runtime execution needs no ROM. */
+static bool mapped(const TheronV1SceneColdMappedBus *b)
 {
-    static const uint8_t jump[]={0x4c,0xb5,0xe3};
-    static const uint8_t body[]={
-        0x9f,0xf5,0x0e,0x58,0xbf,0xf3,0x02,0x44,0x11,
-        0xad,0x41,0x22,0xcd,0x41,0x22,0xf0,0xfb,0x60,
-        0xa7,0xf3,0x80,0x0a,0x27,0xf3,0x80,0x06,0xb7,0xf3,
-        0x80,0x02,0x37,0xf3,0xa9,0x05,0x85,0xf7,
-        0x8d,0x00,0x00,0xa5,0xf3,0x8d,0x02,0x00,0x60};
-    uint8_t v;
-    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0)
-        return false;
-    for (unsigned i=0;i<sizeof jump;i++)
-        if (!rd(b,(uint16_t)(0xe07bu+i),&v) || v!=jump[i]) return false;
-    for (unsigned i=0;i<sizeof body;i++)
-        if (!rd(b,(uint16_t)(0xe3b5u+i),&v) || v!=body[i]) return false;
-    return true;
+    return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[7]==0;
 }
 
 bool theron_v1_syscard_vblank_wait_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    if (!cpu || !cycles || (cpu->p&0x28u) || !source(b)) return false;
+    if (!cpu || !cycles || (cpu->p&0x28u) || !mapped(b)) return false;
     TheronV1ColdCpu c=*cpu;
     uint8_t v,lo,hi;
     unsigned n;

@@ -13699,3 +13699,7 @@ native scene or timing parity.
 - The timed owner executes the source-checked System Card vertical blank wait and regional startup stores through $42D1. CD selection executes live status branches and delay loops to the next hardware call. See [CD selection](docs/theron-cold-cd-selection.md).
 
 - The cold startup call can hand its authenticated stack to the existing host and BM service. The timed CD owner executes the source-backed handshake through $EC51. See [CD handshake](docs/theron-cold-cd-handshake.md).
+
+- The timed startup owner continues the $42D1 call and supports the bounded $E057 service on the shared clock.
+
+- Timed CD input now continues the returned $EC51 status into the live data-in transfer. See [CD input](docs/theron-cold-cd-input.md).
