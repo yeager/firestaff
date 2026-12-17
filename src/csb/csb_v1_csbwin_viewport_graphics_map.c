@@ -1154,3 +1154,26 @@ int csb_v1_csbwin_atari_door_button_blit(
     }
     return 1;
 }
+
+int csb_v1_csbwin_atari_door_animation_prepare(
+    CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, unsigned width,
+    unsigned height)
+{
+    int horizontal, vertical;
+    if (!runtime || !pixels || !width || !height || width > 96u || height > 88u)
+        return 0;
+    /* M005_RANDOM(2) is evaluated horizontally, then vertically. */
+    horizontal = csb_v1_runtime_main_random_bit(runtime);
+    vertical = csb_v1_runtime_main_random_bit(runtime);
+    if (horizontal < 0 || vertical < 0) return 0;
+    if (horizontal || vertical) {
+        uint8_t flipped[96u * 88u];
+        for (unsigned y = 0; y < height; ++y)
+            for (unsigned x = 0; x < width; ++x)
+                flipped[(size_t)y * width + x] = pixels[
+                    csb_v1_csbwin_atari_door_animation_index(width, height,
+                        x, y, horizontal, vertical)];
+        for (unsigned i = 0; i < width * height; ++i) pixels[i] = flipped[i];
+    }
+    return 1;
+}

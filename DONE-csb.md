@@ -2793,14 +2793,12 @@ source sampler and reflects the destination coordinate. A data-free
 test covers asymmetric samples and clipped bounds. Native inscription
 bitmaps retain their separate unscaled route.
 
-## CSB F20 sound queue and transport (2026-12-17)
+## CSB audio profile identification (2026-12-17)
 
-SOUND.C F0064/F0065 MEDIA551 uses a 0–127 volume and one pending
-entry per sound index for F20E/F20J. The runtime now uses the FM-Towns
-queue for these variants. Controlled tests cover multiple requests and
-flush order. The F20 transport reads the old graphics table and converts
-RF5C68 samples for the Towns audio sink. Synthetic tests cover decoding;
-original-media playback remains to be verified.
+The ST_F20 aliases bind Atari ST GRAPHICS.DAT hashes. Preserve the Atari
+PSG path for these profiles. ReDMCSB F20 denotes a separate FM Towns
+executable and does not establish a Towns audio format for the Atari data.
+A separately authenticated F20 media route remains open.
 
 ## CSB Atari floor ornament coordinates (2026-12-17)
 
@@ -2821,3 +2819,21 @@ DUNVIEW.C F0115:5466 flips the side bitmap when party direction minus
 creature direction is one. The F31 renderer now follows that convention.
 A data-free test covers both sides and all party directions. Per-slot
 attack and front/attack flip state still require a separate handoff.
+
+## CSB Atari animated doors and FM Towns creature aspects (2026-12-17)
+
+DUNVIEW.C F0111 animates the complete Ra door panel using two random
+bits before applying the destroyed mask and F0102 clipping. The Atari
+renderer follows this order. A controlled test covers the random state
+and pixel flips.
+
+F31 F0115 now receives the active creature slot aspect through the
+viewport placement and sprite handoff. The source plan selects attack
+and flip bitmaps using those bits. Controlled tests cover the handoff
+and bitmap selection. Matched original framebuffer comparisons remain
+open.
+
+F31 derived creature surfaces now use F0675 pixel dimensions and
+F0129 fixed-point sample origins. The cold path installs the native
+source before materializing the derived cache entry. A data-free
+scaling test covers rounding and sample positions.

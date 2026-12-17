@@ -4109,9 +4109,7 @@ static void csb_v1_runtime_flush_sound_pc34(CSB_V1_RuntimeProfile *profile)
         (void)csb_v1_audio_runtime_flush_pending_amiga(
             &profile->audio_runtime);
     } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         (void)csb_v1_audio_runtime_flush_pending_fmtowns(
             &profile->audio_runtime);
     } else {
@@ -5956,26 +5954,6 @@ int csb_v1_runtime_request_source_sound(
             event.b_mapY = (uint8_t)request->mapY;
             event.c_effect = (uint8_t)request->soundIndex;
             return csb_v1_runtime_add_timeline_event(profile, &event) >= 0;
-        }
-        /* F20E/F20J are FM-Towns editions (MEDIA70/80). SOUND.C
-         * F0064 MEDIA551 uses a 0..127 scalar and G4080 per sound
-         * index, as F31 does. S20/S21 retain the single PSG slot. */
-        if (profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-            profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
-            if (!st_spec || distance > (int)st_spec->softDistance) return 0;
-            if (distance < (int)st_spec->loudDistance) {
-                volume = 127;
-            } else {
-                int divisor = (int)st_spec->softDistance + 2 -
-                              (int)st_spec->loudDistance;
-                volume = (127 / divisor) *
-                         ((int)st_spec->softDistance + 1 - distance);
-            }
-            if (volume < 1) return 0;
-            request->volume = (int16_t)volume;
-            request->priority = st_spec->priority;
-            return csb_v1_audio_runtime_request_fmtowns(
-                &profile->audio_runtime, request);
         }
         if (!st_spec || distance >= (int)st_spec->softDistance) return 0;
         request->volume = (int16_t)(

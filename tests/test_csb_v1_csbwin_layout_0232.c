@@ -1658,6 +1658,31 @@ static void check_atari_door_button_scaling(void)
     }
 }
 
+static void check_atari_door_animation_indices(void)
+{
+    static const unsigned expected[4][6] = {
+        {0,1,2,3,4,5}, {2,1,0,5,4,3},
+        {3,4,5,0,1,2}, {5,4,3,2,1,0}
+    };
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t pixels[6] = {0,1,2,3,4,5};
+    memset(&runtime, 0, sizeof(runtime));
+    runtime.csbwin_random_seed_valid = 1;
+    runtime.csbwin_random_seed = 0;
+    CHECK(csb_v1_csbwin_atari_door_animation_prepare(&runtime, pixels, 3, 2));
+    /* Seed 0 gives horizontal=0, vertical=1 after two F0028 draws. */
+    CHECK(runtime.csbwin_random_seed == UINT32_C(0x0bc9e3fa));
+    CHECK(pixels[0] == 3 && pixels[1] == 4 && pixels[2] == 5 &&
+          pixels[3] == 0 && pixels[4] == 1 && pixels[5] == 2);
+    runtime.csbwin_random_seed_valid = 0;
+    CHECK(!csb_v1_csbwin_atari_door_animation_prepare(&runtime, pixels, 3, 2));
+    for (unsigned mode = 0; mode < 4; ++mode)
+        for (unsigned y = 0; y < 2; ++y)
+            for (unsigned x = 0; x < 3; ++x)
+                CHECK(csb_v1_csbwin_atari_door_animation_index(3, 2, x, y,
+                    mode & 1u, mode & 2u) == expected[mode][y*3+x]);
+}
+
 int main(void)
 {
     uint8_t graphic[CSB_V1_CSBWIN_LAYOUT_0232_DECODED_SIZE];
@@ -1993,6 +2018,7 @@ int main(void)
      * this at a legally supplied Atari/CSBWin GRAPHICS.DAT to prove that the
      * fixed offsets survive real source bytes. */
     check_atari_floor_coordinate_sets();
+    check_atari_door_animation_indices();
     check_atari_door_button_scaling();
     real_graphics_dat = getenv("FIRESTAFF_CSBWIN_GRAPHICS_DAT");
     real_dungeon_dat = getenv("FIRESTAFF_CSBWIN_DUNGEON_DAT");

@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 
 /* CSBWin CSBCode.cpp:2933-2940: Atari/CSBWin uses 13 records per wall set,
  * starting at 77. Entries 0..6 are door bitmaps, 7..12 wall bitmaps. */
@@ -463,5 +464,19 @@ int csb_v1_csbwin_atari_door_button_blit(
     uint16_t source_height,
     const CSB_V1_CSBWinViewportProjectionRectangle *projection,
     uint8_t *frame, int frame_width, int frame_height);
+
+/* F0111 flips the complete ornamented panel before F0102 crops it. */
+static inline size_t csb_v1_csbwin_atari_door_animation_index(
+    unsigned width, unsigned height, unsigned x, unsigned y,
+    int flip_horizontal, int flip_vertical)
+{
+    return (size_t)(flip_vertical ? height - 1u - y : y) * width +
+        (flip_horizontal ? width - 1u - x : x);
+}
+
+/* Consume the two F0111 animation bits and transform the full panel. */
+int csb_v1_csbwin_atari_door_animation_prepare(
+    CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, unsigned width,
+    unsigned height);
 
 #endif

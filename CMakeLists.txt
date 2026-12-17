@@ -75101,9 +75101,20 @@ add_executable(test_csb_v1_atari_media009_wall_ornament_route tests/test_csb_v1_
 target_include_directories(test_csb_v1_atari_media009_wall_ornament_route PRIVATE include)
 add_test(NAME csb_v1_atari_media009_wall_ornament_route COMMAND test_csb_v1_atari_media009_wall_ornament_route)
 
-# ReDMCSB DUNVIEW.C F0115:5466, FM Towns side bitmap orientation.
-add_executable(test_csb_fmtowns_f0115_side_mirror
-    tests/test_fmtowns_f0115_side_mirror.c)
-target_include_directories(test_csb_fmtowns_f0115_side_mirror PRIVATE include)
-add_test(NAME csb_fmtowns_f0115_side_mirror
-    COMMAND test_csb_fmtowns_f0115_side_mirror)
+if(BUILD_TESTING AND UNIX)
+    add_executable(test_csb_fmtowns_f0115_aspect tests/test_fmtowns_f0115_aspect.c)
+    target_include_directories(test_csb_fmtowns_f0115_aspect PRIVATE include)
+    target_compile_options(test_csb_fmtowns_f0115_aspect PRIVATE -ffunction-sections -fdata-sections)
+    if(APPLE)
+        target_link_options(test_csb_fmtowns_f0115_aspect PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(test_csb_fmtowns_f0115_aspect PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME csb_fmtowns_f0115_aspect COMMAND test_csb_fmtowns_f0115_aspect)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_fmtowns_f0115_scale tests/test_fmtowns_f0115_scale.c)
+    target_include_directories(test_csb_fmtowns_f0115_scale PRIVATE include)
+    add_test(NAME csb_fmtowns_f0115_scale COMMAND test_csb_fmtowns_f0115_scale)
+endif()

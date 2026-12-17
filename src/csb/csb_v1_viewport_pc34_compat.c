@@ -1924,9 +1924,11 @@ static int csb_v1_viewport_runtime_group_overlay_info(
         if (active) return 0;
         active = candidate;
     }
+    for (i = 0u; i < 4u; ++i) out_info->aspect_frames[i] = -1;
     if (!active) return 1;
 
     for (i = 0u; i < (uint16_t)out_info->visible_count; ++i) {
+        out_info->aspect_frames[i] = active->aspect[i];
         out_info->cells[i] = (active->cells >> (i << 1)) & 0x03u;
         out_info->directions[i] = (active->directions >> (i << 1)) & 0x03u;
     }
@@ -1934,6 +1936,16 @@ static int csb_v1_viewport_runtime_group_overlay_info(
         out_info->direction = out_info->directions[0];
     }
     return 1;
+}
+
+/* Keep the active group's ordinal attached to the same sprite handoff
+ * as its direction. F0115 reads ACTIVE_GROUP.Aspect[creatureIndex]. */
+static void csb_v1_viewport_runtime_group_apply_slot(
+    const CSB_V1_RuntimeGroupOverlayInfo *info, int slot,
+    CSB_V1_ViewportRuntimeGroupOverlayPlacement *placement)
+{
+    placement->sprite_direction = info->directions[slot];
+    placement->sprite_aspect_frame = info->aspect_frames[slot];
 }
 
 size_t csb_v1_viewport_runtime_collect_thing_overlays(
@@ -2114,8 +2126,8 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     overlay.group_slot_index = slot;
                     overlay.group_cell = group_cell;
                     overlay.group_info = group_info;
-                    overlay.group_placement.sprite_direction =
-                        group_info.directions[slot];
+                    csb_v1_viewport_runtime_group_apply_slot(
+                        &group_info, slot, &overlay.group_placement);
                     if (out_overlays && count < out_capacity) {
                         out_overlays[count] = overlay;
                     }
@@ -2675,6 +2687,7 @@ int csb_v1_viewport_runtime_group_overlay_slot_placement(
     placement.depth_index = forward - 1;
     placement.sprite_creature_type = -1;
     placement.sprite_direction = 0;
+    placement.sprite_aspect_frame = -1;
     placement.sprite_relative_side = side;
     placement.sprite_coordinate_set = coordinate_set;
     placement.sprite_source_zone = -1;
@@ -2749,6 +2762,7 @@ int csb_v1_viewport_runtime_group_sprite_blit(
 
     blit.creature_type = placement->sprite_creature_type;
     blit.direction = placement->sprite_direction;
+    blit.aspect_frame = placement->sprite_aspect_frame;
     blit.relative_side = placement->sprite_relative_side;
     blit.x = placement->sprite_x;
     blit.y = placement->sprite_y;

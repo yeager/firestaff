@@ -1175,6 +1175,7 @@ struct CSB_V1_ViewportRuntimeGroupOverlayPlacement {
     int depth_index;
     int sprite_creature_type;
     int sprite_direction;
+    int sprite_aspect_frame;
     int sprite_relative_side;
     int sprite_x;
     int sprite_y;
@@ -1191,6 +1192,7 @@ struct CSB_V1_ViewportRuntimeGroupOverlayPlacement {
 
 struct CSB_V1_ViewportRuntimeGroupSpriteBlit {
     int creature_type;
+    int aspect_frame;
     int direction;
     int relative_side;
     int x;

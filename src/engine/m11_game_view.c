@@ -1,4 +1,5 @@
-#include "csb_v1_fmtowns_f0115_side_mirror.h"
+#include "csb_v1_fmtowns_f0115_scale.h"
+#include "csb_v1_fmtowns_f0115_aspect.h"
 #include "csb_v1_atari_media009_wall_ornament_route.h"
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
@@ -1014,7 +1015,8 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
     int depthIndex,
     int creatureDir,
     int useAttackPose,
-    unsigned int derivedIndex)
+    unsigned int derivedIndex,
+    unsigned int selectedNative)
 {
     M11_GameViewState *mutableState;
     const M11_AssetSlot *existing;
@@ -1044,9 +1046,9 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         party_direction = profile->runtime.party_dir;
     }
-    nativeIndex = dm1_creature_native_sprite_for_view(
-        creatureType, creatureDir, party_direction,
-        useAttackPose);
+    nativeIndex = selectedNative ? selectedNative :
+        dm1_creature_native_sprite_for_view(
+            creatureType, creatureDir, party_direction, useAttackPose);
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         !m11_csb_install_runtime_source_graphic(state, nativeIndex)) {
         return NULL;
@@ -1057,16 +1059,29 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
         return NULL;
     }
     scale32 = depthIndex == 1 ? 21 : 14;
-    width = (unsigned short)(((int)native->width * scale32 + 16) >> 5);
-    height = (unsigned short)(((int)native->height * scale32 + 16) >> 5);
+    if (selectedNative && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        width = (unsigned short)csb_v1_fmtowns_f0115_scaled_dimension(
+            native->width, scale32);
+        height = (unsigned short)csb_v1_fmtowns_f0115_scaled_dimension(
+            native->height, scale32);
+    } else {
+        width = (unsigned short)(((int)native->width * scale32 + 16) >> 5);
+        height = (unsigned short)(((int)native->height * scale32 + 16) >> 5);
+    }
     if (width == 0 || height == 0) return NULL;
     pixels = (unsigned char *)malloc((size_t)width * (size_t)height);
     if (!pixels) return NULL;
     for (y = 0; y < (int)height; ++y) {
-        int sourceY = y * (int)native->height / (int)height;
+        int sourceY = selectedNative ?
+            csb_v1_fmtowns_f0115_sample(native->height, height, y) :
+            y * (int)native->height / (int)height;
         int x;
         for (x = 0; x < (int)width; ++x) {
-            int sourceX = x * (int)native->width / (int)width;
+            int sourceX = selectedNative ?
+                csb_v1_fmtowns_f0115_sample(native->width, width, x) :
+                x * (int)native->width / (int)width;
             pixels[y * (int)width + x] =
                 native->pixels[sourceY * (int)native->width + sourceX];
         }
@@ -1241,7 +1256,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 int depthIndex,
                                                 int sideHint,
                                                 int creatureDir,
-                                                int transparentColor);
+                                                int transparentColor,
+                                                int csbAspectFrame);
 static int m11_draw_creature_sprite_source_anchored(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -5361,7 +5377,8 @@ static int m11_csb_viewport_group_sprite_drawer(
     return m11_draw_creature_sprite_ex_material(
         ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
         blit->x, blit->y, blit->w, blit->h, blit->creature_type,
-        blit->depth_index, 0, blit->direction, blit->transparent_color);
+        blit->depth_index, 0, blit->direction, blit->transparent_color,
+        blit->aspect_frame);
 }
 
 /* CSB F0098 receives C079/C078 through the same M10-expanded, verified
@@ -7520,6 +7537,7 @@ done:
  * its moving panels. Compose once, so ornaments move with both halves. */
 static int m11_csb_atari_st_blit_ornamented_door(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon, int level,
+    CSB_V1_RuntimeProfile *runtime, int animated,
     uint16_t door_word, uint8_t door_state, uint8_t depth,
     uint16_t graphic, const CSB_V1_CSBWinViewportProjectionRectangle *first,
     const CSB_V1_CSBWinViewportProjectionRectangle *second,
@@ -7541,7 +7559,7 @@ static int m11_csb_atari_st_blit_ornamented_door(
                 dungeon, level, door_word, door_state, depth, layer,
                 &plans[count])) ++count;
     }
-    if (!count) {
+    if (!count && !animated) {
         return (!first || m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, 0, first, viewport,
                     viewport_width, viewport_height)) &&
@@ -7555,6 +7573,21 @@ static int m11_csb_atari_st_blit_ornamented_door(
         asset->width != width || asset->height != height) return 0;
     memcpy(pixels, asset->pixels, (size_t)width * height);
     for (layer = 0u; layer < count; ++layer) {
+        if (plans[layer].graphic_index == 301u) continue;
+        if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
+            return 0;
+        asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            !csb_v1_csbwin_atari_door_ornament_composite(&plans[layer],
+                asset->pixels, asset->width, asset->height, pixels, width, height))
+            return 0;
+    }
+    /* F0111 animates the complete ornamented panel before F0102 crops it. */
+    if (animated && !csb_v1_csbwin_atari_door_animation_prepare(
+            runtime, pixels, width, height)) return 0;
+    /* The destroyed mask is applied after the animated panel flips. */
+    for (layer = 0u; layer < count; ++layer) {
+        if (plans[layer].graphic_index != 301u) continue;
         if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
@@ -10120,6 +10153,10 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     &panel_first, &panel_second)) return 0;
             if (!m11_csb_atari_st_blit_ornamented_door(
                     state, dungeon, profile->runtime.current_level,
+                    (CSB_V1_RuntimeProfile *)&profile->runtime,
+                    ((door_word & 1u) ? dungeon->map_door_set1[
+                        profile->runtime.current_level] : dungeon->map_door_set0[
+                        profile->runtime.current_level]) == 3,
                     door_word, door_state,
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 ? 0u :
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 ? 1u : 2u,
@@ -24132,23 +24169,13 @@ static void m11_audio_emit_source_sound_with_volume(
         memset(&amigaPayload, 0, sizeof(amigaPayload));
         memset(&atariPayload, 0, sizeof(atariPayload));
         memset(&fmtownsPayload, 0, sizeof(fmtownsPayload));
-        if (csbProfile && csbProfile->graphics_path[0] != '\0' &&
-            (csbProfile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-             csbProfile->variant_id == CSB_V1_VARIANT_ST_F20J) &&
-            csb_v1_audio_runtime_load_fmtowns_f20_sound_payload(
-                csbProfile->graphics_path, (int16_t)soundIndex,
-                &fmtownsPayload)) {
-            (void)M11_Audio_PlayCsbFmtownsRuntimePcm(
-                &state->audioState, (const int8_t*)fmtownsPayload.bytes,
-                (int)fmtownsPayload.byteCount, sourceVolume,
-                m11_audio_source_fnv1a(fmtownsPayload.bytes,
-                                        fmtownsPayload.byteCount));
-            csb_v1_audio_runtime_fmtowns_sound_payload_free(&fmtownsPayload);
-            return;
-        }
+        /* ST_F20 aliases bind the same Atari GRAPHICS.DAT as ST20/ST21.
+         * The executable label does not change the source PSG payload. */
         if (csbProfile && csbProfile->graphics_path[0] != '\0' &&
             (csbProfile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-             csbProfile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+             csbProfile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+             csbProfile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+             csbProfile->variant_id == CSB_V1_VARIANT_ST_F20J) &&
             csb_v1_audio_runtime_load_atari_st_sound_payload(
                 csbProfile->graphics_path, (int16_t)soundIndex,
                 &atariPayload)) {
@@ -24230,9 +24257,7 @@ static void m11_audio_emit_source_sound(M11_GameViewState* state,
     /* SOUND.C MEDIA551 uses 127 for a local full-volume Towns event. */
     int volume = state->dm1FmtownsStartupReceiptValid ||
                  (profile && (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
-                              profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-                              profile->variant_id == CSB_V1_VARIANT_ST_F20J))
+                              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA))
         ? 127 : 3;
     m11_audio_emit_source_sound_with_volume(state, soundIndex, volume,
                                             fallbackMarker);
@@ -68869,7 +68894,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 int depthIndex,
                                                 int sideHint,
                                                 int creatureDir,
-                                                int transparentColor);
+                                                int transparentColor,
+                                                int csbAspectFrame);
 
 /* Draw a creature sprite from GRAPHICS.DAT at the given viewport position.
  * depthIndex 0 = near (large sprite), 1 = mid, 2 = far (small sprite).
@@ -68908,7 +68934,7 @@ static int m11_draw_creature_sprite_ex(const M11_GameViewState* state,
     return m11_draw_creature_sprite_ex_material(
         state, framebuffer, fbW, fbH,
         x, y, w, h, creatureType, depthIndex, sideHint, creatureDir,
-        dm1_creature_transparent_color(creatureType));
+        dm1_creature_transparent_color(creatureType), -1);
 }
 
 /* ReDMCSB: DUNVIEW.C F0115:5442-5463 derives D2/D3 creature surfaces from
@@ -68966,7 +68992,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 int depthIndex,
                                                 int sideHint,
                                                 int creatureDir,
-                                                int transparentColor) {
+                                                int transparentColor,
+                                                int csbAspectFrame) {
     unsigned int spriteIdx;
     const M11_AssetSlot* slot;
     int spriteW, spriteH;
@@ -68974,6 +69001,7 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
     int useAttackPose = 0;
     int useMirror = 0;
     int partyDirection;
+    unsigned int selectedNative = 0;
     uint8_t palette[16];
 
     if (!state->assetsAvailable || creatureType < 0) return 0;
@@ -69006,19 +69034,39 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
     if (spriteIdx == 0) return 0;
 
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        state->csbBootProfile && creatureDir >= 0 &&
+        state->csbBootProfile && creatureDir >= 0 && csbAspectFrame >= 0 &&
         m11_csb_is_fmtowns_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        dm1_creature_has_side_bitmap(creatureType) &&
-        ((partyDirection - creatureDir) & 1)) {
-        useMirror = csb_v1_fmtowns_f0115_side_mirror(creatureDir,
-                                                       partyDirection);
+        creatureType < DM1_CREATURE_TYPE_COUNT) {
+        const DM1_CreatureAspect *aspect = &dm1_creature_aspects()[creatureType];
+        CSB_V1_FmtownsF0115AspectPlan plan = csb_v1_fmtowns_f0115_aspect_plan(
+            aspect->graphicInfo, partyDirection, creatureDir, csbAspectFrame);
+        selectedNative = 584u + (unsigned int)aspect->firstNativeBitmapRelativeIndex +
+            (unsigned int)plan.bitmap_offset;
+        spriteIdx = depthIndex <= 0 ? selectedNative :
+            (unsigned int)aspect->firstDerivedBitmapIndex +
+            (unsigned int)(2 * plan.bitmap_offset) + (depthIndex >= 2 ? 0u : 1u);
+        useMirror = plan.mirror;
+        if (depthIndex == 1 && plan.bitmap_offset == 0 &&
+            (aspect->graphicInfo & 0x80) &&
+            (aspect->graphicInfo & 0x100)) useMirror = 1;
+    } else if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+               state->csbBootProfile && creatureDir >= 0 &&
+               m11_csb_is_fmtowns_profile(
+                   (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+               dm1_creature_has_side_bitmap(creatureType) &&
+               ((partyDirection - creatureDir) & 1)) {
+        useMirror = ((partyDirection - creatureDir) & 3) == 1;
     }
+    if (spriteIdx == 0) return 0;
 
     if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) return 0;
 
+    /* Derived cache keys are host-owned. Install the selected native
+     * source first, then materialize the derived bitmap on a cache miss. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        !m11_csb_install_runtime_source_graphic(state, spriteIdx)) {
+        !m11_csb_install_runtime_source_graphic(
+            state, selectedNative ? selectedNative : spriteIdx)) {
         return 0;
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, spriteIdx);
@@ -69030,7 +69078,7 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
          state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)) {
         slot = m11_dm1_creature_derived_source(
             state, creatureType, depthIndex, creatureDir, useAttackPose,
-            spriteIdx);
+            spriteIdx, selectedNative);
     }
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0 || sideHint != 0) return 0;
@@ -69166,7 +69214,7 @@ static int m11_draw_creature_sprite_source_anchored(
          state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)) {
         slot = m11_dm1_creature_derived_source(
             state, creatureType, placement->source_depth_index,
-            creatureDir, useAttackPose, spriteIdx);
+            creatureDir, useAttackPose, spriteIdx, 0);
     }
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) {
@@ -98370,7 +98418,7 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
         state, framebuffer, framebufferWidth, framebufferHeight,
         M11_VIEWPORT_X + 48, M11_VIEWPORT_Y + 40, 96, 72,
         DM1_CREATURE_MUMMY, 1, 0, 0,
-        dm1_creature_transparent_color(DM1_CREATURE_MUMMY));
+        dm1_creature_transparent_color(DM1_CREATURE_MUMMY), -1);
 }
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(

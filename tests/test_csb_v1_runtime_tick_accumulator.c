@@ -18860,44 +18860,79 @@ static void test_f0261_dispatch_limit(void)
           "F0261 drains the retained event on the following tick");
 }
 
-/* SOUND.C F0064/F0065 MEDIA551: F20E/F20J keep one volume
- * per sound index and flush all nonzero entries in index order. */
-static void test_f20_sound_pending_by_index(void)
+/* The ST_F20 aliases bind the same Atari GRAPHICS.DAT as ST20/ST21.
+ * SOUND.C F0064/F0065 MEDIA168/167 selects one PSG slot and
+ * distance < loud / < soft. F20 Towns scalar volumes must never
+ * enter this path for the Atari-bound aliases. */
+static void test_st_f20_alias_psg_queue(void)
 {
-    CSB_V1_RuntimeProfile p;
-    CsbV1AudioRequest request;
-    int16_t sound = -1, volume = 0;
-    csb_v1_runtime_init(&p, NULL);
-    p.variant_id = CSB_V1_VARIANT_ST_F20E;
-    p.party_x = p.party_y = 0;
-    memset(&request, 0, sizeof(request));
-    request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-    request.soundIndex = 0;
-    request.mapX = 4;
-    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
-          p.audio_runtime.fmtownsPendingVolume[0] == 75,
-          "F20 F0064 computes the source scalar volume");
-    request.mapX = 0;
-    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
-          p.audio_runtime.fmtownsPendingVolume[0] == 127,
-          "F20 F0064 retains the loudest request for each index");
-    request.soundIndex = 4;
-    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
-          p.audio_runtime.fmtownsPendingVolume[4] == 127,
-          "F20 F0064 keeps another sound index pending");
-    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
-          p.audio_runtime.totalCompletedPlays == 2 &&
-          csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 1, &sound, &volume) &&
-          sound == 0 && volume == 127 &&
-          csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 2, &sound, &volume) &&
-          sound == 4 && volume == 127,
-          "F20 F0065 flushes both sounds in index order");
-    csb_v1_runtime_cleanup(&p);
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J
+    };
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CsbV1AudioRequest r;
+        int16_t played, played_volume;
+        int found = 0;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.current_level = 0;
+        p.party_x = p.party_y = 0;
+        p.game_time = 100;
+        memset(&r, 0, sizeof(r));
+        r.soundIndex = 0;
+        r.mapX = 2;
+        r.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        CHECK(csb_v1_runtime_request_source_sound(&p, &r) &&
+              r.volume == 2 && r.priority == 11 &&
+              p.audio_runtime.pendingSoundIndex == 0 &&
+              p.audio_runtime.pendingVolume == 2 &&
+              p.audio_runtime.fmtownsPendingVolume[0] == 0,
+              "F20 alias queues one loud Atari PSG sound");
+        r.soundIndex = 2;
+        r.mapX = 3;
+        CHECK(!csb_v1_runtime_request_source_sound(&p, &r) &&
+              r.volume == 1 && p.audio_runtime.pendingSoundIndex == 0,
+              "F20 soft sound cannot replace a loud PSG sound");
+        r.mapX = 2;
+        CHECK(csb_v1_runtime_request_source_sound(&p, &r) &&
+              p.audio_runtime.pendingSoundIndex == 2 &&
+              p.audio_runtime.pendingVolume == 2 &&
+              p.audio_runtime.pendingPriority == 72,
+              "F20 equal-volume PSG arbitration uses source priority");
+        CHECK(csb_v1_audio_runtime_flush_pending(&p.audio_runtime) &&
+              csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 1, &played, &played_volume) &&
+              played == 2 && played_volume == 2,
+              "F20 PSG flush records the winning loud table");
+        r.soundIndex = 0;
+        r.mapX = 5;
+        r.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+        CHECK(csb_v1_runtime_request_source_sound(&p, &r) &&
+              r.volume == 1 &&
+              csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 2, &played, &played_volume) &&
+              played == 0 && played_volume == 1,
+              "F20 immediate sound uses the soft PSG table");
+        r.mapX = 6;
+        CHECK(!csb_v1_runtime_request_source_sound(&p, &r),
+              "F20 rejects sound at the soft-distance boundary");
+        r.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+        r.mapX = 10;
+        CHECK(csb_v1_runtime_request_source_sound(&p, &r),
+              "F20 schedules before evaluating distance");
+        for (int j = 0; j < p.timeline_queue.maxEvents; ++j) {
+            const struct DM1_Event_V1 *e = &p.timeline_queue.events[j];
+            if (e->type == DM1_EVENT_PLAY_SOUND && e->c_effect == 0 &&
+                e->c_cell == 0 && e->b_mapX == 10 &&
+                e->map_time == DM1_MAP_TIME_MAKE(0, 101)) found = 1;
+        }
+        CHECK(found, "F20 C20 retains the sound index and location");
+        csb_v1_runtime_cleanup(&p);
+    }
 }
 
 int main(void)
 {
-    test_f20_sound_pending_by_index();
+    test_st_f20_alias_psg_queue();
     test_f0261_zero_delay_remote_sensor();
     test_f0261_dispatch_limit();
     test_f0165_arrow_generator_reclaims_weapon();

@@ -917,6 +917,7 @@ typedef struct {
     int visible_count;
     int cells[4];
     int directions[4];
+    int aspect_frames[4];
 } CSB_V1_RuntimeGroupOverlayInfo;
 
 typedef struct {
