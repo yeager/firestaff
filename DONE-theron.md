@@ -14117,3 +14117,6 @@ including the live VDC address writes and block transfer. JP/US tests cover
 The source-backed VDC kernel executes the patched plain and masked tile
 paths through $C71A. JP/US tests compare complete VRAM against the independent
 projection for 32 control cases.
+
+Tile cursor execution now includes the partial VDC transfer and the live
+return to $C525. JP/US tests compare VRAM and cursor state for 640 cases.
