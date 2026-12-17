@@ -10,7 +10,7 @@ active panel. Interactive comparison remains necessary for full parity.
 
 Atari F0387 draws C010 and native text using the runtime acting champion
 and action hand. The original-media check covers the native panel geometry;
-F0383 eligibility filtering remains open. Amiga F0354 has a focused M11
+F0383 eligibility filtering was verified in the subsequent Atari pass. Amiga F0354 has a focused M11
 test for the selected portrait and invisibility hatch.
 
 Atari F0387/F0386 now composes the idle action area from native icon
@@ -2255,3 +2255,8 @@ The remaining localized graphics and UI text still require separate source
 binding. FM Towns F0342 now draws the native panel and object icon even when
 an English description is unavailable. The saved F31J route permits a
 campaign without a nonempty chest while the new-game test still requires one.
+## Amiga action movement controls (2026-12-17)
+
+The dungeon action panel now draws native C013 independently of C010,
+following ReDMCSB MENUDRAW.C F0395. The inventory path retains its hatch.
+A synthetic raster test checks bounds and placement.

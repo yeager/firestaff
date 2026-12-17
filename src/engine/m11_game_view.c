@@ -13673,6 +13673,23 @@ static void m11_csb_draw_amiga_spell_controls(
     }
 }
 
+/* MENUDRAW.C F0395 draws C013 independently of ACTIDRAW.C F0387's
+ * C010 action menu. Selecting an acting champion does not hide movement
+ * controls. The inventory path deliberately hatches this zone (PANEL.C
+ * F0355), so its caller must only invoke this for the dungeon action view. */
+int m11_csb_blit_amiga_action_movement_arrows(
+    const M11_AssetSlot *arrows, unsigned char *framebuffer, int width, int height)
+{
+    int row;
+    if (!arrows || !arrows->loaded || !arrows->pixels ||
+        arrows->width != 87u || arrows->height != 45u ||
+        !framebuffer || width < 320 || height < 200) return 0;
+    for (row = 0; row < 45; ++row)
+        memcpy(framebuffer + (size_t)(124 + row) * (size_t)width + 233u,
+               arrows->pixels + (size_t)row * 87u, 87u);
+    return 1;
+}
+
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -13818,6 +13835,10 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    if (graphic_index == 10u &&
+        !m11_csb_blit_amiga_action_movement_arrows(
+            M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),
+            framebuffer, framebuffer_width, framebuffer_height)) goto done;
     m11_csb_draw_amiga_inventory_status_portrait(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_status_names(

@@ -12,6 +12,9 @@ void m11_csb_draw_amiga_inventory_status_portrait(
     const M11_GameViewState *, const CSB_V1_BootProfile *,
     unsigned char *, int, int);
 
+int m11_csb_blit_amiga_action_movement_arrows(
+    const M11_AssetSlot *, unsigned char *, int, int);
+
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 int main(void)
@@ -50,6 +53,27 @@ int main(void)
     profile->runtime.party_state.Champions[1].CurrentHealth = 0;
     m11_csb_draw_amiga_inventory_status_portrait(view, profile, frame, 320, 200);
     CHECK(frame[76] == 0xEE);
+    {
+        M11_AssetSlot arrows = {0};
+        unsigned char pixels[87 * 45];
+        for (int i = 0; i < (int)sizeof(pixels); ++i) pixels[i] = (unsigned char)(i % 16);
+        arrows.loaded = 1;
+        arrows.width = 87;
+        arrows.height = 45;
+        arrows.pixels = pixels;
+        memset(frame, 0xEE, sizeof(frame));
+        CHECK(m11_csb_blit_amiga_action_movement_arrows(&arrows, frame, 320, 200));
+        CHECK(frame[124 * 320 + 233] == pixels[0]);
+        CHECK(frame[168 * 320 + 319] == pixels[45 * 87 - 1]);
+        CHECK(frame[123 * 320 + 233] == 0xEE && frame[124 * 320 + 232] == 0xEE);
+        CHECK(frame[169 * 320 + 233] == 0xEE);
+        memset(frame, 0xEE, sizeof(frame));
+        arrows.width = 86;
+        CHECK(!m11_csb_blit_amiga_action_movement_arrows(&arrows, frame, 320, 200));
+        CHECK(frame[124 * 320 + 233] == 0xEE);
+        arrows.width = 87;
+        CHECK(!m11_csb_blit_amiga_action_movement_arrows(&arrows, frame, 319, 200));
+    }
     free(profile);
     free(view);
     puts("PASS: Amiga F0354 M11 selected portrait and invisibility");
