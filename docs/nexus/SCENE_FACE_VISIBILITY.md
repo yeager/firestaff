@@ -30,3 +30,19 @@ The Japanese retail frame 1605 capture yielded 155 matching flags and
 20 skipped inputs whose shared workspace could not be reconstructed
 reliably. The current Nexus debug build completed the capture successfully. These
 results validate the selected trace records only.
+
+## Retail scene comparison
+
+`scripts/verify_nexus_ymir_scene_visibility.py` combines the verified
+scene transforms with retail Structure3 vertices and normals. It compares
+the transformed normal and the first two vertex MAC products with the
+visibility capture before checking the native flag. Geometry shared by
+multiple retail entries does not establish a unique source owner.
+
+The Japanese retail frame 1605 comparison matched 111 flags. Sixty
+records lacked a bound retail geometry and normal combination, and four
+remained ambiguous. The scene and visibility captures are separate runs.
+The comparison does not establish complete scene ownership or rendering.
+Run the script with the same scene inputs as
+`analyze_nexus_ymir_scene_chain.py`, a visibility dump directory, and a
+shared library containing the scene and visibility helpers.
