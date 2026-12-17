@@ -667,6 +667,48 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_read(bus,0x4d7b,&bv) && bv==parameter);
         assert(theron_v1_scene_cold_bus_read(bus,0x3009,&cval) &&
             cval==(uint8_t)(4u*parameter+work));
+        /* Run the real stage trampoline against the loaded game RAM. */
+        TheronV1ColdCpu far=*cpu;
+        far.pc=0x464f; far.sp=0xff;
+        uint8_t prior[8],base;
+        memcpy(prior,bus->mpr,sizeof prior);
+        assert(theron_v1_scene_cold_bus_read(bus,0x3009,&base));
+        for (unsigned n=0;n<40 && far.pc!=0x4875;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,&far,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(far.pc==0x4875 && far.sp==0xf6 && far.a==6 && far.x==6 && far.y==3);
+        assert(bus->mpr[2]==0x82 && bus->mpr[3]==base &&
+            bus->mpr[4]==(uint8_t)(base+1u) && bus->mpr[5]==(uint8_t)(base+2u) &&
+            bus->mpr[6]==(uint8_t)(base+3u));
+        assert(theron_v1_scene_cold_bus_read(bus,0x21f7,&a) && a==0xd4);
+        assert(theron_v1_scene_cold_bus_read(bus,0x21f8,&a) && a==0x3a);
+        for (unsigned j=0;j<5;j++)
+            assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x21f9u+j),&a) &&
+                a==prior[6u-j]);
+        /* Model only the callee's RTS here to check the trampoline's
+         * restoration of the actual saved mapping and caller frame. */
+        far.sp=(uint8_t)(far.sp+2u); far.pc=0x3ad5;
+        for (unsigned n=0;n<16 && far.pc!=0x464c;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,&far,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(far.pc==0x464c && far.sp==0xff);
+        assert(!memcmp(prior,bus->mpr,sizeof prior));
+        puts("PASS: authentic stage far-call trampoline");
+        /* The nested dispatcher first maps the SysCard-selected bank. */
+        TheronV1ColdCpu scan=*cpu;
+        scan.pc=0x40cc; scan.sp=0xff;
+        for (unsigned n=0;n<8 && scan.pc!=0x40cf;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,&scan,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(scan.pc==0x40cf && scan.sp==0xff && scan.a==0x81 && bus->mpr[3]==0x81);
+        memcpy(bus->mpr,prior,sizeof prior);
+        puts("PASS: authentic stage scan bank setup");
         puts("PASS: authentic tile-stage parameter and transfer call");
         puts("PASS: authentic stage install and live joy retry jump");
         puts("PASS: authentic stage call trampoline");

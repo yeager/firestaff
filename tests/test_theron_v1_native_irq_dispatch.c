@@ -1,4 +1,5 @@
 #include "theron_v1_native_irq_dispatch.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <assert.h>
@@ -33,7 +34,7 @@ static void check(const char *path,const char *md5,unsigned sector)
     TheronV1ColdCpu cpu={.pc=0x53cd,.sp=0xf8,.p=4,.y=0x77};
     unsigned cycles=0;
     for (unsigned n=0;cpu.pc!=0x535d && n<100;n++)
-        assert(theron_v1_native_irq_dispatch_step(&bus,&cpu,&cycles) && cycles);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP && cycles);
     assert(cpu.pc==0x535d && cpu.sp==0xf8 && ram[0x3e]==5);
     assert(ram[0x601]==0x12 && ram[0x602]==0x34 && ram[0x603]==0x56 && ram[0x604]==0x78);
     assert(!theron_v1_native_irq_dispatch_step(&bus,&cpu,&cycles));

@@ -71579,6 +71579,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_run_stage_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_RUN_STAGE=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_idle_stage_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_idle_stage_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_IDLE_STAGE=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
     endforeach()
     add_executable(test_theron_v1_native_boot_bridge tests/test_theron_v1_native_boot_bridge.c)
     target_link_libraries(test_theron_v1_native_boot_bridge PRIVATE firestaff_theron)
@@ -72375,6 +72382,24 @@ if(BUILD_TESTING AND TARGET firestaff_theron)
     add_test(NAME theron_v1_native_irq_519f COMMAND test_theron_v1_native_irq_519f)
     set_tests_properties(theron_v1_native_irq_519f PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_idle_call tests/test_theron_v1_native_idle_call.c)
+    target_link_libraries(test_theron_v1_native_idle_call PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_idle_call PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_idle_call PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_idle_call COMMAND test_theron_v1_native_idle_call)
+    set_tests_properties(theron_v1_native_idle_call PROPERTIES LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_graphics_4875 tests/test_theron_v1_native_graphics_4875.c)
+    target_link_libraries(test_theron_v1_native_graphics_4875 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_graphics_4875 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_graphics_4875 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_graphics_4875 COMMAND test_theron_v1_native_graphics_4875)
+    set_tests_properties(theron_v1_native_graphics_4875 PROPERTIES LABELS "theron;real_data;disassembly")
     add_executable(test_theron_v1_native_irq_dispatch tests/test_theron_v1_native_irq_dispatch.c)
     target_link_libraries(test_theron_v1_native_irq_dispatch PRIVATE firestaff_theron)
     if(MSVC)

@@ -300,3 +300,13 @@ $555D and their $55FF/$5617/$562A helpers. Routing requires the live IRQ
 caller frame. The held-Run regression also reaches the $4910 RAM clear,
 returns through $40E4 and arrives at the $464F bank trampoline. The
 trampoline and subsequent scene execution still require implementation.
+
+## Idle dispatch and bank setup
+
+Without Run, the live dispatcher can select $4291. Its cursor-preserving
+wrapper resolves the original $6800 table and calls the nested $40CC
+dispatcher. The $4AF7 bank setup uses the authenticated SysCard bank byte
+when the live mapping establishes $80. Nested return frames remain on the
+CPU stack. JP and US idle regressions reach the nested indexed dispatch,
+while the held-Run regressions reach $4875. Neither path establishes a
+playable dungeon.
