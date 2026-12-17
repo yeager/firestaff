@@ -1,4 +1,5 @@
 #include "nexus_v1_title_menu_layout.h"
+#include "nexus_v1_scene_vram_pool.h"
 
 #include <string.h>
 
@@ -205,6 +206,24 @@ static int descriptor_matches_source(const uint8_t *descriptor,
         (size & 255U) == source->height && read_be16(descriptor + 4) == 0x80U &&
         read_be16(descriptor + 8) * 8U ==
             (unsigned)source->width * source->height / 2U;
+}
+
+int nexus_v1_title_menu_release_sprite(
+    uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, uint8_t *vram, size_t vram_size,
+    uint32_t *free_head)
+{
+    Nexus_V1_TitleMenuSource source;
+    uint16_t blocks;
+    if (!descriptor || descriptor_size != 10u || !descriptor_join_verified ||
+        !nexus_v1_title_menu_sprite_source(sprite_id, &source) ||
+        !descriptor_matches_source(descriptor, &source) ||
+        (read_be16(descriptor + 6) & 0xfc0fU) != 0x5000U) return 0;
+    /* The menu allocator reserves 16-bit pixel storage, even though the
+     * descriptor describes a packed 4bpp image. Release the reservation. */
+    blocks = (uint16_t)(((unsigned)source.width * source.height * 2U + 31U) / 32U);
+    return nexus_v1_scene_vram_release(vram, vram_size, free_head,
+        (uint32_t)read_be16(descriptor) * 8u, blocks);
 }
 
 static int title_menu_source_valid(const uint8_t *title, size_t size)

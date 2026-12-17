@@ -65,6 +65,13 @@ int nexus_v1_title_menu_allocate_sprite(
     uint16_t sprite_id, uint16_t colour, uint8_t *vram, size_t vram_size,
     uint32_t *free_head, uint8_t *descriptor, size_t descriptor_size);
 
+/* Return the allocation owned by a joined menu descriptor to the VRAM pool.
+ * Retire all references first. Failure leaves the pool unchanged. */
+int nexus_v1_title_menu_release_sprite(
+    uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, uint8_t *vram, size_t vram_size,
+    uint32_t *free_head);
+
 /* Encode the eight words written for a normal menu sprite by the SH-2
  * command builder. The caller binds the 10-byte runtime descriptor to
  * sprite->sprite_id and supplies the allocator's link word. The remaining

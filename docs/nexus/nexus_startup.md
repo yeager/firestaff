@@ -2443,3 +2443,12 @@ in force.
 The M11 retail input test checks this handoff after both keyboard and mouse
 activation. Passing this check establishes entry to DGN evaluation. The test
 also reports the remaining presentation blocker when the viewport is not ready.
+
+## Title menu VRAM retirement
+
+The Japanese title-menu allocator reserves 16-bit pixel storage rounded to
+32-byte blocks. The descriptor addresses a packed 4bpp image within that
+reservation. The release helper returns the full reservation to the VRAM
+free list after the caller retires the descriptor references. The authenticated
+layout test checks allocation and release for all menu sprite IDs and rejects
+an unverified descriptor and a second release.

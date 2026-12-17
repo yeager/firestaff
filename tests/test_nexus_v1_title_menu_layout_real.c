@@ -138,6 +138,21 @@ static int check_palette_uploads(void)
                 memcmp(texture_output, vram, node + 4U) ||
                 memcmp(texture_output + node + 6U, vram + node + 6U,
                        sizeof(vram) - node - 6U)) return 0;
+            if (nexus_v1_title_menu_release_sprite((uint16_t)id, generated, 10, 0,
+                    texture_output, sizeof(texture_output), &head)) return 0;
+            if (!nexus_v1_title_menu_release_sprite((uint16_t)id, generated, 10, 1,
+                    texture_output, sizeof(texture_output), &head)) {
+                fprintf(stderr, "menu sprite release rejected for %u, head %08x\n", id, head);
+                return 0;
+            }
+            if (head != node + 0x25c00000U || memcmp(texture_output, vram, sizeof(vram))) {
+                size_t k;
+                for (k = 0; k < sizeof(vram) && texture_output[k] == vram[k]; ++k) {}
+                fprintf(stderr, "menu pool differs for %u at %zu, head %08x\n", id, k, head);
+                return 0;
+            }
+            if (nexus_v1_title_menu_release_sprite((uint16_t)id, generated, 10, 1,
+                    texture_output, sizeof(texture_output), &head)) return 0;
         }
         {
             uint32_t head = ((uint32_t)work[0x95248] << 24) |
