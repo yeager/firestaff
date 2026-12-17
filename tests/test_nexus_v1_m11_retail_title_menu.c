@@ -440,7 +440,15 @@ int main(void)
                            engine->game.party_x,
                            engine->game.party_y);
                     if (live_state.nexusState.title_active)
-                        puts("Nexus presentation remains blocked at the title");
+                        printf("Nexus presentation blocked: render_ready=%d render_blocked=%d "
+                               "viewport_blocked=%d viewport_status=%d "
+                               "commands=%d pixels=%d\n",
+                               live_state.nexusState.startup_dgn_render_ready,
+                               live_state.nexusState.startup_dgn_render_blocked,
+                               live_state.nexusState.startup_dgn_viewport_host_blocks_runtime,
+                               live_state.nexusState.startup_dgn_viewport_host_route_status,
+                               live_state.nexusState.startup_dgn_viewport_host_rasterized_commands,
+                               live_state.nexusState.startup_dgn_viewport_host_written_pixels);
                 }
                 M11_GameView_Shutdown(&live_state);
                 nexus_v1_launcher_shutdown();
