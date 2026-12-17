@@ -116,6 +116,30 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
     memcpy(b->track_md5,profile->graphics_md5,sizeof b->track_md5);
     return b;
 }
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_power(
+    TheronV1NativePowerMachine *machine,const Theron_V1_BootProfile *profile)
+{
+    if (!machine || !machine->bound || !machine->boundary || machine->vector ||
+        !machine->owner || !profile || machine->owner->cpu.pc!=0x4002u)
+        return NULL;
+    const TheronV1SceneColdBootstrap *receipt=theron_v1_boot_cold_bootstrap(profile);
+    if (!receipt || !receipt->ready) return NULL;
+    TheronV1NativePowerOn *power=machine->owner;
+    TheronV1NativeBootBridge *b=calloc(1,sizeof *b);
+    if (!b) return NULL;
+    b->power=power; b->speed=power->reset.speed;
+    if (!theron_v1_native_power_on_stage2_handoff(power,&b->stage,profile,
+            speed_change,b,b->speed) ||
+        !theron_v1_native_game_timed_bind(&b->game,&b->stage.stage2,
+            sample_irq,b,b->stage.runtime.host.cpu.p)) {
+        if (power->handed_off) power->io_line=NULL;
+        free(b); return NULL;
+    }
+    b->previous=b->stage.runtime.host.cpu.p;
+    memcpy(b->track_md5,receipt->track02_md5,sizeof b->track_md5);
+    return b;
+}
+
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_live(
     TheronV1NativePowerOn *power,const Theron_V1_BootProfile *profile,
     const TheronV1NativeBootTransport *transport,TheronV1CpuClockSpeed speed)

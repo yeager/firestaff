@@ -53,7 +53,8 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
             return false;
     }
     const uint8_t *ram=b->storage.backup_ram;
-    if (!ram || b->storage.backup_size<2048 || memcmp(ram,"HUBM",4)) return false;
+    if (!ram || b->storage.backup_size<2048) return false;
+    if (memcmp(ram,"HUBM",4)) return true;
     unsigned limit=ram[4]|((unsigned)ram[5]<<8);
     if (limit<0x8012u || limit>0x8800u || ram[6]!=0x10 || ram[7]!=0x80 ||
         ram[16] || ram[17]) return false;
@@ -66,6 +67,8 @@ static TheronV1BmReadResult begin(
     TheronColdServiceSpeed speed,void *context,bool deleting,const TheronV1BmPrefix *prefix)
 {
     uint8_t lo,hi,cr;
+    if (!prefix && (!b || !b->storage.backup_ram || b->storage.backup_size<2048 ||
+        memcmp(b->storage.backup_ram,"HUBM",4))) return THERON_BM_READ_UNSUPPORTED;
     const TheronV1ColdCpu *initial=prefix ? &prefix->initial : cpu;
     if (!s || s->bus || !cpu || !speed || !eligible(b,initial,deleting,&cr) ||
         !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi))
@@ -151,7 +154,7 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
 {
     if (!s || !s->bus || !cpu || s->phase>1 ||
         cpu->pc!=(s->phase ? 0xfcbfu : 0xfcb8u) ||
-        cpu->sp!=(uint8_t)(s->sp-1u)) return THERON_BM_READ_ERROR;
+        cpu->sp!=(uint8_t)(s->sp-(s->signature_unwind ? 5u : 1u))) return THERON_BM_READ_ERROR;
     TheronV1SceneColdMappedBus *b=s->bus;
     uint8_t status,cr,sel,lo,hi;
     if (!rd(b,0,&status)) { s->phase=0xff; return THERON_BM_READ_ERROR; }
@@ -163,10 +166,19 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
     if (!(status&0x20u)) return THERON_BM_READ_LOW;
     s->phase=0xff;
     if (!rd(b,0x20f3,&cr) || !wr(b,2,cr) || !rd(b,0x20f7,&sel) ||
-        !wr(b,0,sel) || !pop(b,cpu,&cpu->a) || cpu->a!=1 ||
-        !pop(b,cpu,&lo) || !pop(b,cpu,&hi) || (uint16_t)(lo|((uint16_t)hi<<8))!=s->return_address)
-        return THERON_BM_READ_ERROR;
+        !wr(b,0,sel) || !pop(b,cpu,&cpu->a)) return THERON_BM_READ_ERROR;
     nz(cpu,cpu->a); cpu->p&=(uint8_t)~4u;
+    if (s->signature_unwind) {
+        if (!pop(b,cpu,&lo) || !pop(b,cpu,&hi) || lo!=0x43 || hi!=0xfc ||
+            !pop(b,cpu,&lo) || !pop(b,cpu,&hi) ||
+            lo!=(s->return_address==0x4165 ? 0xe5 : 0x1c) ||
+            hi!=(s->return_address==0x4165 ? 0xf8 : 0xfa))
+            return THERON_BM_READ_ERROR;
+        cpu->a=0xff; nz(cpu,cpu->a);
+    } else if (cpu->a!=1) return THERON_BM_READ_ERROR;
+    if (!pop(b,cpu,&lo) || !pop(b,cpu,&hi) ||
+        (uint16_t)(lo|((uint16_t)hi<<8))!=s->return_address)
+        return THERON_BM_READ_ERROR;
     cpu->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
     return THERON_BM_READ_RETURNED;
 }

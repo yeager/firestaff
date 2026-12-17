@@ -1,4 +1,5 @@
 #include "theron_v1_native_power_machine.h"
+#include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_track02.h"
@@ -193,7 +194,7 @@ int main(int argc,char **argv)
         for (unsigned j=0;;j++) {
             palette_return |= owner->cpu.pc==0xe578 || owner->cpu.pc==0xe5d6;
             irq_restore |= owner->cpu.pc==0xe8e2;
-            if (j==1999999) {
+            if (j==4999999) {
                 uint8_t f3=0,f5=0;
                 theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&f3);
                 theron_v1_scene_cold_bus_read(&owner->bus,0x20f5,&f5);
@@ -201,7 +202,7 @@ int main(int argc,char **argv)
                     owner->cpu.pc,owner->cpu.p,f3,f5,owner->irq_disable_mask,display.status,
                     display.irq_asserted,vdc->ports.registers[5],frames);
             }
-            assert(j<2000000);
+            assert(j<5000000);
             if (getenv("THERON_TEST_POWER_AUTO_RUN")) {
                 sent_run=machine.direct_start_phase==2;
             } else if (!sent_run && !machine.splash_phase && owner->cpu.pc==0xc8c4) {
@@ -238,33 +239,31 @@ int main(int argc,char **argv)
                     if (getenv("THERON_TEST_POWER_AUTO_RUN"))
                         assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
-                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0x2c9b));
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0x4002));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
-                        uint8_t lo,hi;
+                        uint8_t byte;
+                        assert(owner->cpu.sp==0xff);
                         for (unsigned page=2;page<=6;page++)
                             assert(owner->bus.mpr[page]==0x80u+page-2u);
-                        for (unsigned j=0;j<8;j++) {
-                            uint8_t from,to;
-                            assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x3000u+j),&from));
-                            assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2001u+j),&to) && from==to);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2000,&byte) && !byte);
+                        unsigned sectors=(strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0 ||
+                            strcmp(argv[2],THERON_TRACK02_MD5_JP_ISO)==0) ? 3u : 4u;
+                        for (unsigned sector=0;sector<sectors;sector++) {
+                            uint8_t data[2048];
+                            assert(theron_v1_cd_media_read_sector(m2,0x3a3u+sector,data));
+                            for (unsigned j=0;j<2048;j++) {
+                                assert(theron_v1_scene_cold_bus_read(&owner->bus,
+                                    (uint16_t)(0x4000u+sector*2048u+j),&byte) && byte==data[j]);
+                            }
                         }
-                        assert(owner->cpu.x==0 && owner->cpu.y==0x4a);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2000,&lo) && lo==0x40);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2100u|(uint8_t)(owner->cpu.sp+1u)),&lo) && lo==0x08);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2100u|(uint8_t)(owner->cpu.sp+2u)),&hi) && hi==0xe2);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20ec,&lo) && lo==0x1f);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20ed,&hi) && hi==0x2d);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20fc,&lo) && lo==0xb6);
-                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20fd,&hi) && hi==0xdf);
                         for (unsigned j=0;j<4096;j++) {
-                            uint8_t byte;
                             assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2800u+j),&byte));
                             assert(byte==t2[(n2==6596608u ? 0u : (strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0 ? 224u : 225u))* (n2==6596608u ? 2048u : 2352u) +
                                 (j/2048u)*(n2==6596608u ? 2048u : 2352u) +
                                 (n2==6596608u ? 0u : 16u) + j%2048u]);
                         }
-                        uint8_t track,mid;
+                        uint8_t track,lo,mid,hi;
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2269,&track) && track==2);
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2274,&hi));
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2275,&mid));
@@ -273,6 +272,34 @@ int main(int argc,char **argv)
                     }
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
+                    if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        TheronV1NativeBootBridge *bridge=
+                            theron_v1_native_boot_bridge_open_power(&machine,p);
+                        assert(bridge);
+                        TheronV1NativeColdStage2 *out=theron_v1_native_boot_bridge_stage(bridge);
+                        assert(owner->handed_off && out->runtime.host.cpu.pc==0x4002);
+                        assert(out->runtime.line.master.elapsed_master==drive.now);
+                        assert(theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
+                        bool frame=false;
+                        for (unsigned j=0;j<2000000u && !frame;j++) {
+                            TheronV1BootBridgeResult br=theron_v1_native_boot_bridge_step(bridge,200);
+                            if (br!=THERON_BOOT_BRIDGE_STEP && br!=THERON_BOOT_BRIDGE_FRAME)
+                                fprintf(stderr,"live bridge result=%d pc=%04x vector=%04x step=%u\n",
+                                    br,out->runtime.host.cpu.pc,
+                                    theron_v1_native_boot_bridge_vector(bridge),j);
+                            assert(br==THERON_BOOT_BRIDGE_STEP || br==THERON_BOOT_BRIDGE_FRAME);
+                            frame=br==THERON_BOOT_BRIDGE_FRAME;
+                            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                            while (audio.pending)
+                                assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                        }
+                        assert(frame && theron_v1_native_boot_bridge_next_frame(bridge));
+                        theron_v1_native_boot_bridge_close(bridge);
+                        free(owner); theron_v1_cd_media_close(m19);
+                        theron_v1_cd_media_close(m2);
+                        free(t2); free(t19); free(p); free(main); free(cd); free(vdc);
+                        return 0;
+                    }
                 }
                 break;
             }

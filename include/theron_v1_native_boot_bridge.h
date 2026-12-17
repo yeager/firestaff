@@ -3,6 +3,7 @@
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_native_boot_entry.h"
+#include "theron_v1_native_power_machine.h"
 
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
 typedef enum {
@@ -29,6 +30,10 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_live(
     TheronV1NativePowerOn *,const Theron_V1_BootProfile *,
     const TheronV1NativeBootTransport *,TheronV1CpuClockSpeed);
+/* Transfer a completed native cold boot at $4002. The caller retains the
+ * power machine and all borrowed devices until the bridge is closed. */
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open_power(
+    TheronV1NativePowerMachine *,const Theron_V1_BootProfile *);
 
 /* Authenticate and enable the regional game IRQ continuations before the
  * first step. The track is borrowed only for this call. */

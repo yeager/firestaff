@@ -36,6 +36,19 @@ bool theron_v1_syscard_bm_empty_body_begin(TheronV1BmEmptyBody *s,
     return true;
 }
 
+/* Stage-two read/delete may encounter an unformatted physical backup.
+ * Execute the signature failure with the live stack and mapped window. */
+bool theron_v1_syscard_bm_cold_body_begin(TheronV1BmEmptyBody *s,
+    const TheronV1BmPrefix *p,TheronV1SceneColdHost *h)
+{
+    if (!s || s->host || !p || !p->bound || !p->ready || p->draining ||
+        p->faulted || p->startup_target || !h || !h->bound || p->bus!=&h->bus ||
+        h->cpu.pc!=0xfc78 || !(h->cpu.p&4u) || h->cpu.sp!=(uint8_t)(p->initial.sp-5u) ||
+        h->bus.mpr[4]!=0xf7 || p->speed!=THERON_CPU_CLOCK_LOW) return false;
+    *s=(TheronV1BmEmptyBody){.host=h,.pc=0xfc78,.speed=p->speed,.bound=true};
+    return true;
+}
+
 /* Source paths are bounded to the validated HUBM empty first entry.
  * Each operation uses the live bus, stack and MPRs. */
 static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
@@ -75,7 +88,13 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
         if (c.x>3) return false;
         cmp(&c,signature[c.x]); c.pc+=3; n=5; break;
     }
-    case 0xfc3c: if (!(c.p&2u)) return false; c.pc+=2; n=2; break;
+    case 0xfc3c:
+        if (!(c.p&2u)) { c.pc=0xfc42; n=4; s->signature_unwind=true; }
+        else { c.pc+=2; n=2; }
+        break;
+    case 0xfc42:
+        if (!push(b,&c,0xfc) || !push(b,&c,0x43)) return false;
+        c.pc=0xfc7f; n=8; break;
     case 0xfc3e: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
     case 0xfc3f: c.pc=(c.p&0x80u) ? 0xfc41 : 0xfc36; n=(c.p&0x80u)?2:4; break;
     case 0xfa75: c.a=0x10; nz(&c,c.a); c.pc+=2; n=2; break;

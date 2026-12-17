@@ -8,6 +8,7 @@ typedef struct {
     TheronV1SceneColdMappedBus *bus;
     uint8_t sp, phase;
     uint16_t return_address;
+    bool signature_unwind;
 } TheronV1BmReadEmpty;
 
 typedef enum {

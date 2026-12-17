@@ -130,6 +130,40 @@ static void run(const char *path,const char *md5,bool jp)
         else if (route==0) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_CALL);
         else assert(cpu.pc==s.entry_pc+0x1deu || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN);
     }
+    for (unsigned x=0;x<256;x++) for (unsigned empty=0;empty<2;empty++) {
+        memset(ram,0,8192); memcpy(ram+0x1cd0,s.sprite_clear,sizeof s.sprite_clear);
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.sprite_clear_pc,.a=empty ? 0xffu : 1u,
+            .x=(uint8_t)x,.y=0x5a,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<20)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        unsigned zp=jp ? 0xe7au : 0xe7bu;
+        assert(ram[0xbb]==x && ram[0xba]==(empty ? 0xffu : 1u) &&
+            ram[0xb9]==(uint8_t)(x+2u) && ram[zp+(uint8_t)(x+2u)]==0xff);
+        if (empty) assert(r==THERON_NATIVE_TILE_HELPER_SPRITE_RETURN &&
+            cpu.pc==0x9000 && cpu.sp==0xf0);
+        else assert(r==THERON_NATIVE_TILE_HELPER_SPRITE_NESTED &&
+            cpu.pc==(jp ? 0x5dd3u : 0x5dd5u) && cpu.sp==0xec);
+    }
+    for (unsigned lo=0;lo<256;lo++) for (unsigned carry=0;carry<2;carry++) {
+        memset(ram,0,8192);
+        unsigned zp=jp ? 0x934u : 0x935u;
+        ram[zp]=0x81; ram[zp+1]=0x82; ram[zp+2]=0x12;
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.position_pc,.a=(uint8_t)lo,.x=0x5a,
+            .y=carry ? 0xffu : 0,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<12)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        unsigned low=lo+0x81u, high=(carry ? 0xffu : 0u)+0x82u+(low>>8);
+        assert(r==THERON_NATIVE_TILE_HELPER_POSITION_RETURN && cpu.pc==0x9000 &&
+            cpu.sp==0xf0 && cpu.a==(uint8_t)high && ram[zp]==(uint8_t)low &&
+            ram[zp+1]==(uint8_t)high && ram[zp+2]==(uint8_t)(0x12u-(high>>8)) &&
+            ram[zp+3]==0x5a);
+    }
     for (unsigned packed=0;packed<2;packed++) for (unsigned type=0;type<16;type++) {
         memset(ram,0,8192); ram[0]=0x68; ram[0x36]=0x23; ram[0x37]=(uint8_t)(type<<2);
         ram[0x1ef]=0xff; ram[0x1f0]=0x8f; bus.mpr[3]=0x69;

@@ -87,6 +87,14 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
             return THERON_NATIVE_BM_STEP;
         }
         if (r!=THERON_BM_BODY_READY) goto fault;
+        if (!c->prefix.startup_target) {
+            t->bm_read=(TheronV1BmReadEmpty){.bus=&t->host->bus,
+                .sp=c->prefix.initial.sp,.phase=0,
+                .return_address=c->prefix.deleting ? 0x4174 : 0x4165,
+                .signature_unwind=c->body.signature_unwind};
+            t->bm_active=true; c->active=false;
+            return THERON_NATIVE_BM_WAIT;
+        }
         t->startup_service=(TheronV1ColdService){.host=t->host,.speed=speed,
             .context=context,.phase=THERON_COLD_SERVICE_HIGH};
         t->bm_active=false; t->startup_service_active=true;
@@ -127,6 +135,13 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
     if (r==THERON_BM_PREFIX_READY) {
         if (c->prefix.startup_target) {
             bool ok=theron_v1_syscard_bm_empty_body_begin(&c->body,&c->prefix,t->host);
+            t->busy=false;
+            if (!ok) goto fault;
+            return THERON_NATIVE_BM_STEP;
+        } else if (t->host->bus.storage.backup_ram &&
+            t->host->bus.storage.backup_size>=2048u &&
+            memcmp(t->host->bus.storage.backup_ram,"HUBM",4)) {
+            bool ok=theron_v1_syscard_bm_cold_body_begin(&c->body,&c->prefix,t->host);
             t->busy=false;
             if (!ok) goto fault;
             return THERON_NATIVE_BM_STEP;

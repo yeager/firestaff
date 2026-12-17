@@ -10,12 +10,14 @@ typedef struct {
     uint64_t remaining;
     uint16_t pc;
     TheronV1CpuClockSpeed speed;
-    bool bound,faulted;
+    bool bound,faulted,signature_unwind;
 } TheronV1BmEmptyBody;
 typedef enum {
     THERON_BM_BODY_ERROR=-1, THERON_BM_BODY_STEP,
     THERON_BM_BODY_FRAME, THERON_BM_BODY_READY, THERON_BM_BODY_WRITE
 } TheronV1BmBodyResult;
+bool theron_v1_syscard_bm_cold_body_begin(TheronV1BmEmptyBody *,
+    const TheronV1BmPrefix *,TheronV1SceneColdHost *);
 bool theron_v1_syscard_bm_empty_body_begin(TheronV1BmEmptyBody *,
     const TheronV1BmPrefix *,TheronV1SceneColdHost *);
 TheronV1BmBodyResult theron_v1_syscard_bm_empty_body_step(TheronV1BmEmptyBody *,

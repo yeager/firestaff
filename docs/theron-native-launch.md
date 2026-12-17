@@ -131,16 +131,17 @@ has not yet been verified. Unsupported source boundaries remain explicit.
 ## Direct game entry bridge
 
 The native boot bridge advances from the direct $4002 game ABI through
-the authenticated CD and startup services. It currently reaches $803F
-after the source-backed RAM clear, display geometry and two video calls. It can bind the authenticated game
-IRQ continuations before execution and retains the live device clocks.
+the authenticated CD and startup services. The power-machine handoff retains
+the live memory mapping, device clocks and IRQ state. JP and US tests advance
+from cold startup to a native frame, including the unformatted backup RAM
+read path. Source-backed loaded-entry and tile routines are also tested with
+authentic media.
 
-The bridge requires the caller's verified $4002 horizontal phase, IRQ
-mask, prior pad samples and VBlank counters. The JP and US tests use
-values from a specific held-RUN capture. Those values do not establish
-a general boot timeline. The live reset-to-$4002 transition and frontend
-binding remain open. The bridge is therefore not yet the playable
-frontend launch path.
+The separate capture-based bridge entry requires the caller's verified $4002
+horizontal phase, IRQ mask, prior pad samples and VBlank counters. Its tests
+use values from a specific held-RUN capture. The live power-machine entry
+passes its own state at $4002. Frontend binding and complete interactive
+gameplay remain open.
 
 The reset splash reads System Card data whose effects have not been proven
 unobservable before the game clears VRAM. The offline verifier

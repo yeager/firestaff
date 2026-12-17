@@ -67,6 +67,9 @@ static bool cold_cd_step(TheronV1NativePowerMachine *m,unsigned *cycles)
             return r==THERON_CD_FINISH_STEP || r==THERON_CD_FINISH_RETURN;
         }
         case 8:
+            if (c->pc==0x2ccau) {
+                m->phase=POWER_BOOT_GAMECHECK; m->cold_cd_phase=0; *cycles=0; return true;
+            }
             if (c->pc!=0xe1a4u) return false;
             if (!theron_v1_cd_media_read_sector(o->line.cd->media,0,m->boot_sector)) return false;
             m->boot_sector_ready=true;
@@ -304,6 +307,69 @@ static bool boot_gamecheck_step(TheronV1NativePowerMachine *m,unsigned *cycles)
     case 0x2c8a:
         c.pc=(c.p&2u) ? 0x2c8c : 0x2c9b;
         n=(c.p&2u) ? 2 : 4; break;
+    case 0x2c9b: case 0x2cc0: {
+        uint16_t src=c.pc==0x2c9b ? 0x2001u : 0x2005u;
+        uint16_t dst=c.pc==0x2c9b ? 0x20fcu : 0x20fau;
+        unsigned count=c.pc==0x2c9b ? 3u : 2u;
+        for (unsigned j=0;j<count;j++) {
+            if (!boot_read(o,(uint16_t)(src+j),&v) ||
+                !boot_write(o,(uint16_t)(dst+j),v)) return false;
+        }
+        c.pc+=7; n=17+6*count; break;
+    }
+    case 0x2ca2: case 0x2cac: case 0x2cb0:
+        c.a=c.pc==0x2ca2 ? 1 : c.pc==0x2cac ? 0xff : 0x2f;
+        boot_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x2ca4: case 0x2ca8: case 0x2caa:
+        z=c.pc==0x2ca4 ? 0xff : c.pc==0x2ca8 ? 0xf8 : 0xf9;
+        if (!boot_write(o,0x2000u|z,c.pc==0x2caa ? 0 : c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0x2ca6:
+        if (!boot_read(o,0x2004,&c.a)) return false;
+        boot_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x2cae:
+        if (!boot_read(o,0x2005,&v)) return false;
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u));
+        boot_nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=4; break;
+    case 0x2cb2: {
+        if (!boot_read(o,0x2006,&v) || (c.p&8u)) return false;
+        uint8_t before=c.a;
+        unsigned diff=(unsigned)c.a-v-((c.p&1u) ? 0u : 1u);
+        c.a=(uint8_t)diff;
+        c.p=(uint8_t)((c.p&~0x41u)|(diff<=255u ? 1u : 0u)|
+            (((before^c.a)&(before^v)&0x80u) ? 0x40u : 0u));
+        boot_nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0x2cb4:
+        c.pc=(c.p&1u) ? 0x2cb6 : 0x2cc0;
+        n=(c.p&1u) ? 2 : 4; break;
+    case 0x2cc7:
+        if (!boot_write(o,0x2100u|c.sp,0x2c)) return false;
+        c.sp--;
+        if (!boot_write(o,0x2100u|c.sp,0xc9)) return false;
+        c.sp--; c.pc=0xe009; n=7; break;
+    case 0xe009: c.pc=0xec05; n=4; break; /* System Card CD_READ entry. */
+    case 0x2cca: {
+        uint8_t before=c.a;
+        c.p=(uint8_t)((c.p&~1u)|1u);
+        boot_nz(&c,before); c.pc+=2; n=2; break;
+    }
+    case 0x2ccc:
+        c.pc=(c.p&2u) ? 0x2cce : 0x2cd4;
+        n=(c.p&2u) ? 2 : 4; break;
+    case 0x2cce: c.x=0xff; boot_nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0x2cd0: c.sp=c.x; c.pc++; n=2; break;
+    case 0x2cd1: {
+        uint8_t lo,hi;
+        if (!boot_read(o,0x2007,&lo) || !boot_read(o,0x2008,&hi)) return false;
+        c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7; break;
+    }
+    case 0x4000:
+        /* Verify the live loaded STZ $00 before entering the game. */
+        if (!boot_read(o,0x4000,&v) || v!=0x64 ||
+            !boot_read(o,0x4001,&v) || v!=0 ||
+            !boot_write(o,0x2000,0)) return false;
+        c.pc+=2; n=4; break;
     default: return false;
     }
     o->cpu=c; *cycles=n; return true;
@@ -496,6 +562,10 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         if (o->reset.reset.irq_window && !theron_v1_native_reset_irq_resume(&o->reset.reset,sample))
             return THERON_POWER_MACHINE_FAILED;
     }
+    if (m->phase==POWER_BOOT_GAMECHECK && o->cpu.pc==0xec05u) {
+        m->phase=POWER_BOOT_CD; m->cold_cd_phase=0;
+        return THERON_POWER_MACHINE_STEP;
+    }
     if (m->phase==POWER_BOOT_CHECK && o->cpu.pc==0x2b26u) {
         if (!theron_v1_cd_media_read_sector(o->line.cd->media,1,m->boot_sector))
             return THERON_POWER_MACHINE_FAILED;
@@ -503,12 +573,14 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         return THERON_POWER_MACHINE_STEP;
     }
     if (m->phase==POWER_BOOT_CHECK || m->phase==POWER_BOOT_GAMECHECK) {
-        if (o->cpu.pc==0xe209u || o->cpu.pc==0x2b52u || o->cpu.pc==0x2c8cu || o->cpu.pc==0x2c9bu || o->cpu.pc==0x2c49u ||
-            o->cpu.pc==0x2bffu) {
+        if (o->cpu.pc==0xe209u || o->cpu.pc==0x2b52u || o->cpu.pc==0x2c8cu ||
+            o->cpu.pc==0x2cb6u || o->cpu.pc==0x2cd4u || o->cpu.pc==0x4002u ||
+            o->cpu.pc==0x2c49u || o->cpu.pc==0x2bffu) {
             m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
         }
         uint64_t ratio=o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        uint64_t max_cycles=o->cpu.pc==0x2c81u ? 65u : 8u;
+        uint64_t max_cycles=o->cpu.pc==0x2c81u ? 65u :
+            o->cpu.pc==0x2c9bu ? 35u : o->cpu.pc==0x2cc0u ? 29u : 8u;
         if (!theron_v1_host_line_clock_can_advance(&o->line,max_cycles*ratio,budget))
             return THERON_POWER_MACHINE_BLOCKED;
         TheronV1AdpcmSchedule probe=*o->audio.audio;

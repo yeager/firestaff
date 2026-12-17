@@ -41,7 +41,7 @@ static bool speed(void *p,bool high)
 }
 static bool scan(void *p,TheronV1HostScanEvent e,unsigned line,int event)
 { (void)p; (void)e; (void)line; (void)event; return true; }
-static bool run(const char *path,const char *md5,const char *bram,bool timed)
+static bool run(const char *path,const char *md5,const char *bram,unsigned timed)
 {
     FILE *f=fopen(path,"rb"); uint8_t *track=NULL,*main=NULL,*cd=NULL;
     uint8_t backup[2048]={0}; bool ok=false;
@@ -71,6 +71,45 @@ static bool run(const char *path,const char *md5,const char *bram,bool timed)
     CHECK(cpu.pc==0xe04e);
     TheronV1ColdCpu entry=cpu;
     TheronV1BmReadEmpty service={0};
+    if (timed==2) {
+        memset(backup,0,sizeof backup);
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+        CHECK(vdc);
+        theron_v1_vdc_device_init(vdc);
+        TheronV1VdcDisplayClock video={0};
+        TheronV1HostLineClock line={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1HostAudioClockBridge bridge={0};
+        uint8_t control=0;
+        CHECK(theron_v1_vdc_display_frame_begin(&video,vdc));
+        CHECK(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,scan,NULL));
+        CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+        CHECK(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
+        TheronV1SceneColdHost host={.bus=bus,.cpu=cpu,.bound=true};
+        TheronV1ColdStage2Timed stage={.host=&host,.audio=&bridge,
+                                      .bound=true,.service_wait=true};
+        TheronV1NativeBmCoordinator coord={0};
+        CHECK(theron_v1_native_bm_begin(&coord,&stage,false,THERON_CPU_CLOCK_HIGH));
+        TheronV1NativeBmResult result=THERON_NATIVE_BM_STEP;
+        TheronV1CpuIrqSample idle={0};
+        unsigned steps=0;
+        while (result==THERON_NATIVE_BM_STEP && steps++<200)
+            result=theron_v1_native_bm_step(&coord,idle,speed,&q,20);
+        CHECK(result==THERON_NATIVE_BM_WAIT && stage.bm_read.signature_unwind);
+        CHECK(host.cpu.pc==0xfcb8 && !host.bus.backup_enabled &&
+            !memcmp(host.bus.mpr,mpr,8));
+        cpu=host.cpu; service=stage.bm_read; bus=host.bus;
+        free(vdc);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_HIGH);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_LOW);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_LOW);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_RETURNED);
+        CHECK(cpu.pc==0x4166 && cpu.sp==(uint8_t)(entry.sp+2) &&
+            cpu.a==0xff && (cpu.p&0x80) && !(cpu.p&4));
+        for (unsigned i=0;i<sizeof backup;i++) CHECK(!backup[i]);
+        CHECK(theron_v1_cold_stage2_entry_resume(&bus,&entry,&cpu));
+        ok=true; goto done;
+    }
     if (bram) {
         f=fopen(bram,"rb"); CHECK(f);
         uint8_t saved[2048]; CHECK(fread(saved,1,sizeof saved,f)==sizeof saved && fgetc(f)==EOF);
@@ -168,8 +207,8 @@ int main(void)
     const char *ids[]={THERON_TRACK02_MD5_JP_BIN,THERON_TRACK02_MD5_JP_ISO,THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;i++) if (paths[i]) {
-        for (unsigned mode=0;mode<2;mode++)
-            if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"),mode!=0)) return 1;
+        for (unsigned mode=0;mode<3;mode++)
+            if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"),mode)) return 1;
         ++n;
     }
     if (!n) return 77;

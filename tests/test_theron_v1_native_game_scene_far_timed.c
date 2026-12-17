@@ -201,6 +201,7 @@ static void run(const char *path,const char *md5,unsigned mode)
     assert(scene_media_copy_user(track,(size_t)len,md5,base+5u*8192u,cd+5u*8192u,8192));
     assert(scene_media_copy_user(track,(size_t)len,md5,base+12u*8192u,cd+12u*8192u,8192));
     if (mode>=17) assert(scene_media_copy_user(track,(size_t)len,md5,base,cd,8192));
+    if (mode>=21) memcpy(ram+0x1cd0,tile_helper.sprite_clear,sizeof tile_helper.sprite_clear);
     block(&host.bus,0xc52e,row_resume.code,sizeof row_resume.code);
     ram[0]=0x68; ram[1]=0x76; ram[2]=0x98;
     if (mode) { ram[0xa0]=0; ram[0xa1]=0x22; host.bus.mpr[3]=0x69; ram[0x200]=(mode>=2 ? 1 : 0); }
@@ -220,8 +221,25 @@ static void run(const char *path,const char *md5,unsigned mode)
     bool reference_fixture=false,reference_seen=false; uint8_t reference_sp=0;
     bool bit_fixture=false,bit_seen=false; uint8_t bit_sp=0;
     bool split_fixture=false,split_seen=false; uint8_t split_sp=0;
+    bool position_fixture=false,position_seen=false; uint8_t position_sp=0;
+    bool sprite_fixture=false,sprite_seen=false; uint8_t sprite_sp=0;
     uint8_t builder_sp=0;
     for (unsigned i=0;i<1000000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+        if (mode>=21 && game.scene_phase==42 && !sprite_fixture) {
+            host.cpu.pc=tile_helper.entry_pc==0x5527u ? 0x5670u : 0x5672u;
+            host.cpu.a=mode==21 ? 0xffu : 1u; host.cpu.x=0; host.cpu.y=3;
+            sprite_sp=host.cpu.sp; sprite_fixture=true;
+        }
+        if (mode>=21 && game.scene_phase==61) sprite_seen=true;
+        if (mode==21 && sprite_seen && game.scene_phase==42 &&
+            host.cpu.pc==(tile_helper.entry_pc==0x5527u ? 0x5673u : 0x5675u)) break;
+        if (mode==20 && game.scene_phase==42 && !position_fixture) {
+            host.cpu.pc=0x563au; host.cpu.a=0x81; host.cpu.x=0x5a; host.cpu.y=0xff;
+            ram[0x934]=0x81; ram[0x935]=0x82; ram[0x936]=0x12;
+            position_sp=host.cpu.sp; position_fixture=true;
+        }
+        if (mode==20 && game.scene_phase==60) position_seen=true;
+        if (mode==20 && position_seen && game.scene_phase==42 && host.cpu.pc==0x563du) break;
         if (mode==19 && game.scene_phase==42 && !split_fixture) {
             host.cpu.pc=tile_helper.entry_pc==0x5527u ? 0x5601u : 0x55fcu;
             ram[0x36]=0; ram[0x37]=0; split_sp=host.cpu.sp; split_fixture=true;
@@ -308,6 +326,24 @@ static void run(const char *path,const char *md5,unsigned mode)
         }
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    if (mode==21 || mode==22) {
+        assert(sprite_fixture && sprite_seen && ram[0xbb]==0 && ram[0xb9]==2);
+        if (mode==21) assert((r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME) &&
+            game.scene_phase==42 && host.cpu.sp==sprite_sp);
+        else assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && game.scene_phase==35 &&
+            host.cpu.pc==(tile_helper.entry_pc==0x5527u ? 0x5dd3u : 0x5dd5u) &&
+            host.cpu.sp==(uint8_t)(sprite_sp-4u));
+        free(track); free(ram); free(cd); free(vdc);
+        puts("Timed native sprite clear: live RAM prefix and nested boundary"); return;
+    }
+    if (mode==20) {
+        assert((r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME) &&
+            position_fixture && position_seen && game.scene_phase==42 && host.cpu.sp==position_sp &&
+            host.cpu.a==0x82 && ram[0x934]==2 && ram[0x935]==0x82 &&
+            ram[0x936]==0x11 && ram[0x937]==0x5a);
+        free(track); free(ram); free(cd); free(vdc);
+        puts("Timed native scene position: live coordinate carry and RTS"); return;
     }
     if (mode==19) {
         assert((r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME) &&
@@ -468,7 +504,7 @@ int main(void)
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
     const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp && !us) return 77;
-    if (jp) { run(jp,"b7afb338ad31be1025b53f9aff12d73a",0); run(jp,"b7afb338ad31be1025b53f9aff12d73a",1); run(jp,"b7afb338ad31be1025b53f9aff12d73a",2); run(jp,"b7afb338ad31be1025b53f9aff12d73a",3); run(jp,"b7afb338ad31be1025b53f9aff12d73a",4); run(jp,"b7afb338ad31be1025b53f9aff12d73a",5); run(jp,"b7afb338ad31be1025b53f9aff12d73a",6); run(jp,"b7afb338ad31be1025b53f9aff12d73a",7); run(jp,"b7afb338ad31be1025b53f9aff12d73a",8); run(jp,"b7afb338ad31be1025b53f9aff12d73a",9); run(jp,"b7afb338ad31be1025b53f9aff12d73a",10); run(jp,"b7afb338ad31be1025b53f9aff12d73a",11); run(jp,"b7afb338ad31be1025b53f9aff12d73a",12); run(jp,"b7afb338ad31be1025b53f9aff12d73a",13); run(jp,"b7afb338ad31be1025b53f9aff12d73a",14); run(jp,"b7afb338ad31be1025b53f9aff12d73a",15); run(jp,"b7afb338ad31be1025b53f9aff12d73a",16); run(jp,"b7afb338ad31be1025b53f9aff12d73a",17); run(jp,"b7afb338ad31be1025b53f9aff12d73a",18); run(jp,"b7afb338ad31be1025b53f9aff12d73a",19); }
-    if (us) { run(us,"f23601102138f87c33025877767ebf76",0); run(us,"f23601102138f87c33025877767ebf76",1); run(us,"f23601102138f87c33025877767ebf76",2); run(us,"f23601102138f87c33025877767ebf76",3); run(us,"f23601102138f87c33025877767ebf76",4); run(us,"f23601102138f87c33025877767ebf76",5); run(us,"f23601102138f87c33025877767ebf76",6); run(us,"f23601102138f87c33025877767ebf76",7); run(us,"f23601102138f87c33025877767ebf76",8); run(us,"f23601102138f87c33025877767ebf76",9); run(us,"f23601102138f87c33025877767ebf76",10); run(us,"f23601102138f87c33025877767ebf76",11); run(us,"f23601102138f87c33025877767ebf76",12); run(us,"f23601102138f87c33025877767ebf76",13); run(us,"f23601102138f87c33025877767ebf76",14); run(us,"f23601102138f87c33025877767ebf76",15); run(us,"f23601102138f87c33025877767ebf76",16); run(us,"f23601102138f87c33025877767ebf76",17); run(us,"f23601102138f87c33025877767ebf76",18); run(us,"f23601102138f87c33025877767ebf76",19); }
+    if (jp) { run(jp,"b7afb338ad31be1025b53f9aff12d73a",0); run(jp,"b7afb338ad31be1025b53f9aff12d73a",1); run(jp,"b7afb338ad31be1025b53f9aff12d73a",2); run(jp,"b7afb338ad31be1025b53f9aff12d73a",3); run(jp,"b7afb338ad31be1025b53f9aff12d73a",4); run(jp,"b7afb338ad31be1025b53f9aff12d73a",5); run(jp,"b7afb338ad31be1025b53f9aff12d73a",6); run(jp,"b7afb338ad31be1025b53f9aff12d73a",7); run(jp,"b7afb338ad31be1025b53f9aff12d73a",8); run(jp,"b7afb338ad31be1025b53f9aff12d73a",9); run(jp,"b7afb338ad31be1025b53f9aff12d73a",10); run(jp,"b7afb338ad31be1025b53f9aff12d73a",11); run(jp,"b7afb338ad31be1025b53f9aff12d73a",12); run(jp,"b7afb338ad31be1025b53f9aff12d73a",13); run(jp,"b7afb338ad31be1025b53f9aff12d73a",14); run(jp,"b7afb338ad31be1025b53f9aff12d73a",15); run(jp,"b7afb338ad31be1025b53f9aff12d73a",16); run(jp,"b7afb338ad31be1025b53f9aff12d73a",17); run(jp,"b7afb338ad31be1025b53f9aff12d73a",18); run(jp,"b7afb338ad31be1025b53f9aff12d73a",19); run(jp,"b7afb338ad31be1025b53f9aff12d73a",20); run(jp,"b7afb338ad31be1025b53f9aff12d73a",21); run(jp,"b7afb338ad31be1025b53f9aff12d73a",22); }
+    if (us) { run(us,"f23601102138f87c33025877767ebf76",0); run(us,"f23601102138f87c33025877767ebf76",1); run(us,"f23601102138f87c33025877767ebf76",2); run(us,"f23601102138f87c33025877767ebf76",3); run(us,"f23601102138f87c33025877767ebf76",4); run(us,"f23601102138f87c33025877767ebf76",5); run(us,"f23601102138f87c33025877767ebf76",6); run(us,"f23601102138f87c33025877767ebf76",7); run(us,"f23601102138f87c33025877767ebf76",8); run(us,"f23601102138f87c33025877767ebf76",9); run(us,"f23601102138f87c33025877767ebf76",10); run(us,"f23601102138f87c33025877767ebf76",11); run(us,"f23601102138f87c33025877767ebf76",12); run(us,"f23601102138f87c33025877767ebf76",13); run(us,"f23601102138f87c33025877767ebf76",14); run(us,"f23601102138f87c33025877767ebf76",15); run(us,"f23601102138f87c33025877767ebf76",16); run(us,"f23601102138f87c33025877767ebf76",17); run(us,"f23601102138f87c33025877767ebf76",18); run(us,"f23601102138f87c33025877767ebf76",19); run(us,"f23601102138f87c33025877767ebf76",21); run(us,"f23601102138f87c33025877767ebf76",22); }
     return 0;
 }
