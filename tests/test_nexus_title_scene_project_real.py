@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 
 def main():
@@ -36,7 +37,24 @@ def main():
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
-    return subprocess.run([sys.argv[1], *map(str, paths)], check=False).returncode
+    trace = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE")
+    if not trace:
+        return subprocess.run([sys.argv[1], *map(str, paths)], check=False).returncode
+    if hashlib.sha256(Path(trace).read_bytes()).hexdigest() != (
+            "f43664064a4f7aeea7aee9f1d1b3752e1636760f1d92a1b8f12107c995742362"):
+        raise ValueError(f"Unexpected SHA-256: {trace}")
+    # Keep temporary evidence inside the build directory.
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
+        queue = str(Path(directory) / "queue.csv")
+        env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
+        result = subprocess.run([sys.argv[1], *map(str, paths)], env=env, check=False)
+        if result.returncode:
+            return result.returncode
+        comparison = Path(__file__).resolve().parents[1] / "scripts" / "compare_nexus_scene_queue_trace.py"
+        return subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
+                               "--frame", "8037", "--require-matches", "132",
+                               "--require-shading", "132", "--require-packet", "132"],
+                              check=False).returncode
 
 
 if __name__ == "__main__":

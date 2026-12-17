@@ -445,6 +445,11 @@ colour and Gouraud address together with the texture and corners. All 132
 packets match for frame 8037. The control comparison excludes the link and
 jump bits, which depend on command-list placement.
 
+Set `FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE` to the authenticated
+`vdp1-command-trace.csv` to run the packet comparison within the real-data
+CTest. The test verifies its SHA-256 before use. The frame comparison also
+enforces the recorded display and VDP1 matching-pixel floors.
+
 The source luminance levels at DM.BIN offset `0x3a180` expand into 32
 four-corner RGB555 Gouraud tables. The real-data test reconstructs all
 256 bytes and compares them with the captured VDP1 VRAM at table base

@@ -729,6 +729,10 @@ int main(int argc, char **argv)
                                 equal += pipeline_frame.rgba[pixel] == reference_frame.rgba[pixel];
                             printf("Retained projection: %zu commands, %zu equal display pixels\n",
                                    rendered.queued, equal);
+                            /* Authenticated frame 8037 provides a regression floor.
+                             * The remaining differences are still measured. */
+                            if (same < 69019 || source_only || captured_only > 710 ||
+                                equal < 69725) return 63;
                             before = rendered;
                             /* A populated queue cannot be reused without initialization. */
                             if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
