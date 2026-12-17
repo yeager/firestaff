@@ -55,6 +55,9 @@ int main(void)
     engine->current_level_dgn_data[0] ^= 1U;
     for (image = 0; image < capacity; ++image)
         if (pixels[image] != 0x5a) goto shutdown;
+    for (image = 0; image < 16; ++image)
+        if (palette[image] != 0x5a5aU) goto shutdown;
+    if (active.level_index != -1 || active.texture.source_verified) goto shutdown;
     ok = 1;
 shutdown:
     nexus_v1_launcher_shutdown();
