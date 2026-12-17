@@ -1,3 +1,7 @@
+## DM2 DOS magic-map fixture (2026-12-17)
+
+The original-media moneybox test now sets the source map subtype for the stored-destination scout case. With fresh runtime, boot and renderer objects the full test passes against the local DOS English archive. Other linked libraries were reused for this focused check.
+
 ## DM2 spell selection and hand highlighting (2026-12-17)
 
 Spell selection now publishes the source spell sentinel before refreshing the right panel. Hand highlighting uses that selection rather than the physical casting hand, following SKProject SKWINDOS/dm2byb.cpp and SKWINSPX/skguidrw.cpp. A focused original DOS save check covers the transition. Full HUD raster verification remains open.

@@ -302,6 +302,8 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         if (!placed) goto done;
     }
     if (scout == 2) {
+        /* Source subtype 2 uses the stored destination directly. */
+        record[5] = (uint8_t)((record[5] & 0x1fu) | 0x40u);
         uint16_t position = (uint16_t)(source->state.party_x |
             (source->state.party_y << 5) | (source->state.party_map << 10));
         record[6] = (uint8_t)position;
