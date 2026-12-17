@@ -27,6 +27,11 @@ int nexus_v1_retail_title_menu_render_native_rgba(
     const Nexus_TitleScreen *title, const Nexus_V1_RetailTitleMenuState *state,
     int animation_frame, uint8_t *rgba, size_t capacity);
 
+/* Present the source-bound boot title at its native 320x224 size.
+ * Warning frames and incomplete MAPD sources are rejected without output. */
+int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
+                                  int boot_frame, uint8_t *rgba, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

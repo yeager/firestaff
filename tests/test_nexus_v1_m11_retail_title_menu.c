@@ -12,6 +12,38 @@
 
 #include <stdio.h>
 
+/* Compare native boot output with the loaded retail title at each MAPD change. */
+static int check_live_native_boot(const Nexus_TitleScreen *title)
+{
+    static const int starts[] = {0, 40, 81, 121, 161};
+    Nexus_Framebuffer *frame = malloc(sizeof(*frame));
+    uint8_t *rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    size_t i, pixel;
+    int ok = frame && rgba;
+    if (ok) {
+        memset(rgba, 0x5a, NEXUS_FB_W * NEXUS_FB_H * 4U);
+        ok = !nexus_v1_title_render_boot_rgba(title, 0, rgba,
+                  NEXUS_FB_W * NEXUS_FB_H * 4U) && rgba[0] == 0x5a;
+    }
+    for (i = 0; ok && i < sizeof(starts) / sizeof(starts[0]); ++i) {
+        int boot = nexus_title_boot_warning_frames() + starts[i];
+        nexus_fb_init(frame);
+        ok = nexus_render_boot_title_frame(title, frame, boot) &&
+             nexus_v1_title_render_boot_rgba(title, boot, rgba,
+                 NEXUS_FB_W * NEXUS_FB_H * 4U);
+        for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+            uint32_t color = frame->palette[frame->color_buffer[pixel]];
+            ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
+                 rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
+                 rgba[pixel * 4U + 2U] == (uint8_t)color &&
+                 rgba[pixel * 4U + 3U] == 255U;
+        }
+    }
+    free(rgba);
+    free(frame);
+    return ok;
+}
+
 /* Exercise the host draw route using the title loaded by the real launcher.
  * Compare its indexed pixels with the source-bound menu renderer. */
 static int check_live_japanese_menu_draw(M11_GameViewState *state,
@@ -436,6 +468,10 @@ int main(void)
                     M11_GameView_Shutdown(&live_state);
                     nexus_v1_launcher_shutdown();
                     break;
+                }
+                if (!check_live_native_boot(live_title)) {
+                    fprintf(stderr, "FAIL: native retail boot composition\n");
+                    ++failures;
                 }
                 live_state.nexusTitleScreen = live_title;
                 (void)M11_GameView_HandleInput(

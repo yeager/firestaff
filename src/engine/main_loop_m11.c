@@ -1940,6 +1940,21 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             return result == M11_RENDER_OK;
         }
     }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        gameView->nexusState.title_active &&
+        !gameView->nexusState.retail_title_menu.menu_active &&
+        gameView->nexusTitleScreen) {
+        static unsigned char nexus_boot_rgba[NEXUS_FB_W * NEXUS_FB_H * 4];
+        if (nexus_v1_title_render_boot_rgba(
+                (const Nexus_TitleScreen *)gameView->nexusTitleScreen,
+                gameView->nexusState.title_frame, nexus_boot_rgba,
+                sizeof(nexus_boot_rgba))) {
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(0);
+            result = M11_Render_PresentRGBA(nexus_boot_rgba, NEXUS_FB_W, NEXUS_FB_H);
+            return result == M11_RENDER_OK;
+        }
+    }
     /* QuickTime Cinepak is a 24-bit true-colour source. Keep its decoded
      * channels intact instead of reducing every movie frame to RGB332 before
      * sending it through the indexed game palette. */

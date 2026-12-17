@@ -490,25 +490,46 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
     return 1;
 }
 
-int nexus_v1_retail_title_menu_render_native_rgba(
-    const Nexus_TitleScreen *title, const Nexus_V1_RetailTitleMenuState *state,
-    int animation_frame, uint8_t *rgba, size_t capacity)
+static void framebuffer_to_rgba(const Nexus_Framebuffer *frame, uint8_t *rgba)
 {
-    Nexus_Framebuffer frame;
     size_t pixel;
     const size_t count = (size_t)NEXUS_FB_W * NEXUS_FB_H;
-    if (!title || title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
-        !rgba || capacity < count * 4U) return 0;
-    nexus_fb_init(&frame);
-    if (!nexus_v1_retail_title_menu_render(title, state, &frame, animation_frame))
-        return 0;
     for (pixel = 0; pixel < count; ++pixel) {
-        uint32_t color = frame.palette[frame.color_buffer[pixel]];
+        uint32_t color = frame->palette[frame->color_buffer[pixel]];
         rgba[pixel * 4U] = (uint8_t)(color >> 16U);
         rgba[pixel * 4U + 1U] = (uint8_t)(color >> 8U);
         rgba[pixel * 4U + 2U] = (uint8_t)color;
         /* The indexed host surface is opaque, including its black clear entry. */
         rgba[pixel * 4U + 3U] = 255U;
     }
+}
+
+int nexus_v1_retail_title_menu_render_native_rgba(
+    const Nexus_TitleScreen *title, const Nexus_V1_RetailTitleMenuState *state,
+    int animation_frame, uint8_t *rgba, size_t capacity)
+{
+    Nexus_Framebuffer frame;
+    const size_t count = (size_t)NEXUS_FB_W * NEXUS_FB_H;
+    if (!title || title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
+        !rgba || capacity < count * 4U) return 0;
+    nexus_fb_init(&frame);
+    if (!nexus_v1_retail_title_menu_render(title, state, &frame, animation_frame))
+        return 0;
+    framebuffer_to_rgba(&frame, rgba);
+    return 1;
+}
+
+int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
+                                  int boot_frame, uint8_t *rgba, size_t capacity)
+{
+    Nexus_V1_TitleRenderPlan plan;
+    Nexus_Framebuffer frame;
+    const size_t count = (size_t)NEXUS_FB_W * NEXUS_FB_H;
+    if (!rgba || capacity < count * 4U ||
+        !nexus_v1_title_build_render_plan(title, boot_frame, &plan) ||
+        plan.boot_phase != NEXUS_V1_BOOT_PHASE_TITLE) return 0;
+    nexus_fb_init(&frame);
+    if (!nexus_render_boot_title_frame(title, &frame, boot_frame)) return 0;
+    framebuffer_to_rgba(&frame, rgba);
     return 1;
 }

@@ -2514,3 +2514,8 @@ native dimensions. Other title phases retain their existing route. The
 retail host test compares every RGBA pixel across menu selections and
 Configuration rows, including insufficient output capacity. The native
 route preserves the current source-bound composition limits.
+
+The source-bound MAPD boot title also uses the native 320x224 RGBA
+presentation during title frames. Warning frames and incomplete MAPD
+sources are rejected by this route. The retail host test checks all five
+letter transitions against the loaded title renderer.
