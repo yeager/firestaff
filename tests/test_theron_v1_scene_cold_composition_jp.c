@@ -91,6 +91,7 @@ typedef struct {
     TheronV1SceneColdShadows shadows;
     uint8_t flags[6],mode;
     uint8_t cold_fill[2]; /* $3985/$3986 from the cold-loaded Track 02 sector. */
+    uint8_t override_267c[7];
 } Context;
 typedef struct Bank { uint8_t bytes[2][8192]; } Bank;
 static bool bank_view(void *opaque, uint8_t bank, TheronV1SceneGroundBank *out)
@@ -99,6 +100,23 @@ static bool bank_view(void *opaque, uint8_t bank, TheronV1SceneGroundBank *out)
     Bank *b=opaque;
     *out=(TheronV1SceneGroundBank){bank,b->bytes[bank-0x74u],sizeof b->bytes[0]};
     return true;
+}
+/* Fresh BRAM fixture, following Mednafen 1.32.1 pce_fast/huc.cpp
+ * BRAM_Init_String and its initialization before LoadSaveMemory.
+ * No external .sav is supplied in this test. Saved BRAM is caller-owned
+ * and must be loaded separately for a resumed session. */
+static void cold_fresh_override(uint8_t out[7],uint8_t entry_a)
+{
+    uint8_t bram[2048];
+    static const uint8_t header[8]={'H','U','B','M',0x00,0x88,0x10,0x80};
+    memset(bram,0,sizeof bram);
+    memcpy(bram,header,sizeof header);
+    /* BIOS $FD1B/$FD1D copies BRAM $20..$26 to $267C..$2682.
+     * $3892 masks the first byte to bit 7, then $3895..$3899
+     * ORs the A saved at $3808. entry_a is a controlled CPU input,
+     * observed as $00 in the private cold replay. */
+    memcpy(out,bram+0x20,7);
+    out[0]=(uint8_t)((out[0]&0x80u)|entry_a);
 }
 static void tick(TheronV1SceneClock *clock)
 {
@@ -118,9 +136,9 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     Context *c=opaque;
     ++c->inner;
     assert(theron_v1_scene_cold_schedule_in_4200_jp(s) && c->mode==1);
-    const uint8_t overrides[7]={0};
+    assert(!memcmp(c->override_267c,c->ram+0x67c,sizeof c->override_267c));
     assert(theron_v1_boot_scene_initializing_jp(c->profile,c->world,c->runtime,
-        &s->startup,c->clock,overrides,false,c->receipt));
+        &s->startup,c->clock,c->override_267c,false,c->receipt));
     TheronV1SceneStageOwnerJP *owner=&c->runtime->owner.jp;
     assert(owner->busy==1 && owner->active_count==1 && owner->slots[0].flags==4);
     assert(theron_v1_scene_cold_shadows_stage_jp(c->shadow_source,&c->shadows,0));
@@ -319,6 +337,13 @@ int main(int argc,char **argv)
     assert(!memcmp(loaded_tai,expected_tai,sizeof loaded_tai));
     assert(scene_media_copy_user(raw,(size_t)len,md5,cold_sector_user+0x185u,
         loaded_fill,sizeof loaded_fill));
+    static const uint8_t override_code[]={
+        0xad,0x7c,0x26,0x29,0x80,0x8d,0x7c,0x26,0x68,0x0d,0x7c,0x26,0x8d,0x7c,0x26
+    };
+    uint8_t check_override[sizeof override_code];
+    assert(scene_media_copy_user(raw,(size_t)len,md5,cold_sector_user+0x8du,
+        check_override,sizeof check_override));
+    assert(!memcmp(check_override,override_code,sizeof check_override));
     free(raw);
     theron_v1_vdc_device_init(&vdc);
     initialize_display(profile);
@@ -335,6 +360,8 @@ int main(int argc,char **argv)
         .initial_slots=&initial_slots,
         .ram=captured_ram,.bank=&bank};
     memcpy(c.cold_fill,loaded_fill,sizeof c.cold_fill);
+    /* The cold entry's A is a controlled CPU input for this fixture. */
+    cold_fresh_override(c.override_267c,0x00u);
     assert(theron_v1_scene_cold_shadows_start_jp(&shadow_source,&c.shadows));
     memcpy(c.flags,profile->scene_assets.neighbors.initial_flags,sizeof c.flags);
     bool irq=false;
