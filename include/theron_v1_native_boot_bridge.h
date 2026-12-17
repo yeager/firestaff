@@ -19,6 +19,10 @@ typedef enum {
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
     TheronV1NativePowerOn *,const Theron_V1_BootProfile *,
     const TheronV1NativeGameEntryIo *,uint16_t horizontal_phase,uint8_t irq_mask);
+/* Authenticate and enable the regional game IRQ continuations before the
+ * first step. The track is borrowed only for this call. */
+bool theron_v1_native_boot_bridge_enable_game_sources(
+    TheronV1NativeBootBridge *,const uint8_t *,size_t,const char *md5);
 /* Budget must be at least 32 scanlines to accommodate grouped source
  * instructions without partially issuing them. */
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(

@@ -69,6 +69,8 @@ int main(int argc,char **argv)
     TheronV1NativeBootBridge *bridge=theron_v1_native_boot_bridge_open(
         power,profile,&io,jp ? 306u : 18u,0);
     assert(bridge);
+    assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,"invalid"));
+    assert(theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(bridge);
     assert(stage && stage->runtime.host.cpu.pc==0x4002);
     assert(theron_v1_native_boot_bridge_pad(bridge)==&stage->runtime.pad);
@@ -87,6 +89,7 @@ int main(int argc,char **argv)
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
+    assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
     assert(stage->runtime.host.cpu.pc==0x8006 && stage->runtime.host.cpu.sp==0xfc);
     assert(psg_balance_writes && psg_balance==0 && frames>0);

@@ -23,7 +23,8 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase;
-    bool irq_active,boundary,failed,poll_due;
+    bool irq_active,boundary,failed,poll_due,started;
+    char track_md5[33];
 };
 
 static bool speed_change(void *ctx,bool high)
@@ -109,12 +110,48 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
         free(b); return NULL;
     }
     b->previous=power->cpu.p;
+    memcpy(b->track_md5,profile->graphics_md5,sizeof b->track_md5);
     return b;
+}
+bool theron_v1_native_boot_bridge_enable_game_sources(
+    TheronV1NativeBootBridge *b,const uint8_t *track,size_t n,const char *md5)
+{
+    if (!b || b->started || !track || !md5 || strlen(md5)!=32 ||
+        memcmp(b->track_md5,md5,33)) return false;
+    TheronV1NativeGameRasterSource raster={0};
+    TheronV1NativeGamePaletteSource palette={0};
+    TheronV1NativeGameDisplaySource display={0};
+    TheronV1NativeGameSpriteSource sprite={0};
+    TheronV1NativeGameDisplayTailSource tail={0};
+    TheronV1NativeGameIrqReturnSource irq_return={0};
+    TheronV1HostPadSource pad={0};
+    TheronV1HostIrqTailSource pad_tail={0};
+    TheronV1NativeJoypadSource joy={0};
+    if (!theron_v1_native_game_raster_source(track,n,md5,&raster) ||
+        !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
+        !theron_v1_native_game_display_source(track,n,md5,&display) ||
+        !theron_v1_native_game_sprite_source(track,n,md5,&sprite) ||
+        !theron_v1_native_game_display_tail_source(track,n,md5,&tail) ||
+        !theron_v1_native_game_irq_return_source(track,n,md5,&irq_return) ||
+        !theron_v1_host_pad_source_read(track,n,md5,&pad) ||
+        !theron_v1_host_irq_tail_source_read(track,n,md5,&pad_tail) ||
+        !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
+    TheronV1NativeGameTimed game=b->game;
+    if (!theron_v1_native_game_timed_enable_raster(&game,&raster) ||
+        !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||
+        !theron_v1_native_game_timed_enable_joypad(&game,&joy) ||
+        !theron_v1_native_game_timed_enable_palette(&game,&palette) ||
+        !theron_v1_native_game_timed_enable_display(&game,&display,&sprite) ||
+        !theron_v1_native_game_timed_enable_display_tail(&game,&tail) ||
+        !theron_v1_native_game_timed_enable_irq_return(&game,&irq_return)) return false;
+    b->game=game;
+    return true;
 }
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
 {
     if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
     if (b->boundary) return THERON_BOOT_BRIDGE_BOUNDARY;
+    b->started=true;
     TheronV1ColdStage2Timed *t=&b->stage.stage2;
     TheronV1SceneColdHost *h=t->host;
     if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
