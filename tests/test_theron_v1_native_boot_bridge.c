@@ -580,6 +580,36 @@ int main(int argc,char **argv)
     assert(ram[0x1dd]==(uint8_t)(jp ? 0x563d : 0x55c3) &&
         ram[0x1de]==(jp ? 0x56 : 0x55));
     for (unsigned j=0;j<4;j++) assert(ram[0x1df+j]==saved_args[3u-j]);
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x563e : 0x55c4); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x563e : 0x55c4));
+    uint8_t tail_count,tail_wordlo=ram[6],tail_wordhi=ram[7],bytelo=ram[14],bytehi=ram[15];
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8d,&tail_count));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x5647 : 0x55cd); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5647 : 0x55cd) &&
+        stage->runtime.host.cpu.sp==0xde && stage->runtime.host.cpu.x==(uint8_t)(tail_count-2u));
+    assert(ram[6]==(uint8_t)(tail_wordlo+1u) && ram[7]==(uint8_t)(tail_wordhi+(tail_wordlo==0xff)));
+    assert(ram[14]==(uint8_t)(bytelo+1u) && ram[15]==(uint8_t)(bytehi+(bytelo==0xff)));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x5670 : 0x55f6); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5670 : 0x55f6) &&
+        stage->runtime.host.cpu.sp==0xda);
+    assert(ram[0x1db]==(uint8_t)(jp ? 0x565b : 0x55e1) &&
+        ram[0x1dc]==(jp ? 0x56 : 0x55) &&
+        ram[0x1dd]==(uint8_t)(jp ? 0x5648 : 0x55ce));
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

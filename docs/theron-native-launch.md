@@ -195,3 +195,9 @@ file. Malformed files and externally changed images are left untouched.
 An exclusive lock prevents concurrent native sessions for the same region.
 Stable changes are saved after one second and remaining changes are saved
 on exit.
+
+The loaded-entry graphics callback now executes its nested VDC writes and
+return frames. JP and US tests verify the live callback path and published
+scanout. The graphical smoke test also verifies that native backup RAM survives
+a graceful shutdown. Loading a nonempty game-generated backup still requires
+additional System Card service support.

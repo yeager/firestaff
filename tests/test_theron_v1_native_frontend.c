@@ -80,7 +80,7 @@ int main(int argc,char **argv)
             }
             int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
             while (theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX)) {}
-            if (ready_frames>=2) break;
+            if (ready_frames>=2 && frames>=100) break;
             assert(theron_v1_native_frontend_next_frame(s));
             r=THERON_FRONTEND_STEP;
         }
@@ -88,7 +88,7 @@ int main(int argc,char **argv)
     assert(theron_v1_native_frontend_psg_writes(s)>0);
     fprintf(stderr,"native frontend result=%d frames=%u ready=%u steps=%u vector=%04x\n",
         r,frames,ready_frames,steps,theron_v1_native_frontend_vector(s));
-    assert(game_frames>=2 && ready_frames>=2 &&
+    assert(game_frames>=2 && ready_frames>=2 && !memcmp(backup,"HUBM",4) &&
         theron_v1_native_frontend_game_started(s));
     theron_v1_native_frontend_close(s);
     free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
