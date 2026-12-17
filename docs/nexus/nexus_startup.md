@@ -2463,3 +2463,15 @@ emission order using the live colour-bank words. Layout retirement releases
 all five reservations in reverse order. Both operations stage their changes
 and preserve the caller's buffers on failure. The Ymir capture test checks
 assembled commands and pixels, failed builds, and failed retirement.
+
+### Structure2 image span validation
+
+The level loader checks indexed image sizes using byte-aligned rows and
+calculates direct-color spans with 64-bit arithmetic. Indexed descriptors
+with a zero palette offset must resolve a preceding palette ID, following
+the DMWeb DGN format. These checks establish bounded source spans only.
+They do not authorize a VDP1 draw or establish scene composition.
+
+The geometry readiness test exercises missing and reused palettes, odd-width
+rows and oversized direct-color dimensions. The retail texture decoder test
+covers the sixteen original levels.

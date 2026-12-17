@@ -1496,11 +1496,14 @@ static int nexus_v1_level_copy_structure2_textures(Nexus_V1_Level *level,
                      ++descriptor_index) {
                     const Nexus_V1_DgnStructure2Texture *tex =
                         &level->structure2_textures[descriptor_index];
-                    uint32_t image_bytes;
+                    uint64_t image_bytes;
+                    /* Each indexed row starts on a byte boundary. Use wide
+                     * arithmetic for direct-color dimensions before checking
+                     * the span against the bounded Structure2 payload. */
                     if (tex->encoding == 0x0008U)
-                        image_bytes = ((uint32_t)tex->width * tex->height + 1U) / 2U;
+                        image_bytes = ((uint64_t)tex->width + 1U) / 2U * tex->height;
                     else if (tex->encoding == 0x0028U)
-                        image_bytes = (uint32_t)tex->width * tex->height * 2U;
+                        image_bytes = (uint64_t)tex->width * tex->height * 2U;
                     else { proven = 0; break; }
                     if (image_bytes == 0U ||
                         tex->image_relative_offset < (uint32_t)opaque_offset ||
@@ -1508,12 +1511,30 @@ static int nexus_v1_level_copy_structure2_textures(Nexus_V1_Level *level,
                         image_bytes > structure2_useful -
                             tex->image_relative_offset)
                     { proven = 0; break; }
-                    if (tex->palette_relative_offset != 0U &&
-                        (tex->palette_relative_offset < (uint32_t)opaque_offset ||
-                         tex->palette_relative_offset > structure2_useful ||
-                         32U > structure2_useful -
-                            tex->palette_relative_offset))
-                    { proven = 0; break; }
+                    {
+                        uint32_t palette_offset = tex->palette_relative_offset;
+                        /* Indexed descriptors can reuse an earlier palette ID
+                         * when their own offset is zero (DMWeb Structure2). */
+                        if (tex->encoding == 0x0008U && !palette_offset) {
+                            int previous;
+                            for (previous = descriptor_index - 1; previous >= 0;
+                                 --previous) {
+                                const Nexus_V1_DgnStructure2Texture *candidate =
+                                    &level->structure2_textures[previous];
+                                if (candidate->palette_id == tex->palette_id &&
+                                    candidate->palette_relative_offset) {
+                                    palette_offset = candidate->palette_relative_offset;
+                                    break;
+                                }
+                            }
+                            if (!palette_offset) { proven = 0; break; }
+                        }
+                        if (palette_offset &&
+                            (palette_offset < (uint32_t)opaque_offset ||
+                             palette_offset > structure2_useful ||
+                             32U > structure2_useful - palette_offset))
+                        { proven = 0; break; }
+                    }
                 }
                 level->structure2_payload.material_or_image_data_proven = proven;
             }

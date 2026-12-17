@@ -4743,6 +4743,40 @@ static void test_structure1g_animated_floor_material_handoff(void) {
               .local_payload_word_bounded_offset_pattern_observed &&
           !level.structure2_payload.material_or_image_data_proven,
           "Structure2 retains only a bounded opaque payload after its FFFF terminator");
+    {
+        uint8_t *structure2 = dgn + NEXUS_DGN_BLOCK_SIZE * 20;
+        uint8_t saved_descriptors[240];
+        int descriptor;
+        memcpy(saved_descriptors, structure2, sizeof(saved_descriptors));
+        wb32(dgn + 0x18, 512U);
+        for (descriptor = 0; descriptor < 11; ++descriptor) {
+            uint8_t *entry = structure2 + descriptor * 20;
+            wb16(entry + 6, 1U);
+            wb16(entry + 8, 1U);
+            wb32(entry + 12, 222U);
+        }
+        CHECK(nexus_v1_level_load(&level, dgn, (int)sizeof(dgn), 1) == 0 &&
+              !level.structure2_payload.material_or_image_data_proven,
+              "Structure2 rejects indexed images without an associated palette");
+        wb32(structure2 + 16, 256U);
+        CHECK(nexus_v1_level_load(&level, dgn, (int)sizeof(dgn), 1) == 0 &&
+              level.structure2_payload.material_or_image_data_proven,
+              "Structure2 accepts bounded images and reused palette IDs");
+        wb16(structure2 + 6, 3U);
+        wb16(structure2 + 8, 9U);
+        wb32(structure2 + 12, 498U);
+        CHECK(nexus_v1_level_load(&level, dgn, (int)sizeof(dgn), 1) == 0 &&
+              !level.structure2_payload.material_or_image_data_proven,
+              "Structure2 bounds indexed images using byte-aligned rows");
+        wb16(structure2 + 2, 0x0028U);
+        wb16(structure2 + 6, 33025U);
+        wb16(structure2 + 8, 65026U);
+        CHECK(nexus_v1_level_load(&level, dgn, (int)sizeof(dgn), 1) == 0 &&
+              !level.structure2_payload.material_or_image_data_proven,
+              "Structure2 rejects oversized direct-color spans without overflow");
+        memcpy(structure2, saved_descriptors, sizeof(saved_descriptors));
+        wb32(dgn + 0x18, 240U);
+    }
     wb32(dgn + NEXUS_DGN_BLOCK_SIZE * 20 + 12, 222U);
     wb32(dgn + NEXUS_DGN_BLOCK_SIZE * 20 + 16, 224U);
     dgn[NEXUS_DGN_BLOCK_SIZE * 20 + 222] = 0xa5U;
