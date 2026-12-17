@@ -14228,3 +14228,7 @@ Debug and JP/US boot, power and CD drive tests pass on trv2.
 An opt-in direct-start policy holds the physical Run input at the firmware
 title poll and releases it after acceptance. JP/US cold tests pass with
 automatic Run, manual Select and forced UI interrupts.
+
+Loaded startup now executes the VDC write-address setup. The tile helper
+executes the live facing calculation for both regional source variants.
+The Debug executable and JP/US bridge and timed scene tests pass on trv2.

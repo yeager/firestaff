@@ -251,6 +251,17 @@ static void run(const char *path,const char *md5,bool jp)
         assert((cpu.x|((unsigned)cpu.y<<8))==quotient);
         if (divisor) assert(ram[0x0b]==dividend%divisor);
     }
+    for (unsigned v=0;v<256;v++) {
+        memset(ram,0,8192); ram[0x37]=(uint8_t)v;
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.facing_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<8)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        assert(r==THERON_NATIVE_TILE_HELPER_FACING_RETURN && cpu.pc==0x9000 &&
+            cpu.sp==0xf0 && cpu.a==((v>>6)&3u));
+    }
     free(track); free(ram); free(cd);
 }
 int main(void)
