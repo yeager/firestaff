@@ -3,7 +3,7 @@
 #include <string.h>
 #include "../src/csb/csb_v1_viewport_pc34_compat.c"
 
-static uint8_t panel[96 * 88], ornament[16], mask[96 * 88], eye[80 * 74];
+static uint8_t panel[96 * 88], ornament[16], mask[96 * 88], eye[80 * 74], button[8 * 9];
 static int panel_width = 96, panel_height = 88;
 static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
 {
@@ -14,6 +14,7 @@ static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int
     *w = 4; *h = 4;
     if (graphic == 441 || graphic == 442 || graphic == 447 || graphic == 452) *pixels = ornament;
     else if (graphic == 439) { *pixels = mask; *w = 96; *h = 88; }
+    else if (graphic == 453) { *pixels = button; *w = 8; *h = 9; }
     else if (graphic == 440) { *pixels = eye; *w = 80; *h = 74; }
     else return 0;
     return 1;
@@ -192,6 +193,47 @@ int main(void)
         if (page[44*DM1_VIEWPORT_WIDTH+171] != 6) {
             fprintf(stderr, "F31 D3R destroyed mask must follow animated flip\n");
             ++failures;
+        }
+    }
+    /* F0110 D3R C1950 is center-anchored at (199,41).
+     * An open door keeps the button visible without a panel overlay. */
+    {
+        uint8_t raw_button[256] = {0};
+        raw_button[70] = 0x98;
+        raw_button[92] = 0x40;
+        dungeon->raw_data = raw_button;
+        dungeon->raw_size = sizeof(raw_button);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        memset(button, 10, sizeof(button));
+        button[1*8+1] = 2;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_BUTTON_D3R);
+        if (page[39*DM1_VIEWPORT_WIDTH+197] != 0x1c ||
+            page[39*DM1_VIEWPORT_WIDTH+198] != 0xee) {
+            fprintf(stderr, "F31 D3R button anchor or scale mismatch\n");
+            ++failures;
+        }
+    }
+    /* C1950..53 are centered anchors; D3/D2 shrink with G0198/G0199,
+     * while D1 retains native colors and dimensions. */
+    {
+        static const int x[4] = {197, 137, 150, 167};
+        static const int y[4] = {39, 41, 42, 43};
+        static const int color[4] = {0x1c, 0x1c, 0x11, 0x12};
+        memset(button, 2, sizeof(button));
+        for (int view = 0; view < 4; ++view) {
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            if (!csb_v1_viewport_f31_door_button_raster_pc34(
+                    button, 8, 9, view, page, DM1_VIEWPORT_WIDTH) ||
+                page[y[view]*DM1_VIEWPORT_WIDTH+x[view]] != color[view]) {
+                fprintf(stderr, "F31 button view %d mismatch\n", view);
+                ++failures;
+            }
         }
     }
     free(page); free(dungeon); free(runtime); free(cfg);

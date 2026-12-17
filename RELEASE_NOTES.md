@@ -9195,3 +9195,5 @@ does not switch to a neighboring copy.
 - Match CSB movement stamina and poison damage handling after victory, and wake sleeping parties on projectile damage.
 - Restore native CSB Amiga background parity and D0C fake wall and side stair ceiling composition.
 - Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.
+
+- Corrected CSB F31 door button anchors and scaling using the native C696 coordinates.

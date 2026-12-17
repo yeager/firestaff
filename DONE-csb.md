@@ -2931,3 +2931,7 @@ these draws and the health and cell calculations. It uses map difficulty
 and the edition's active-group limit. F0185 writes health in descending
 creature-index order. Tests cover exhausted slots, the active limit,
 and the difficulty fallback.
+
+F31 door buttons now use the native C1950..C1953 center anchors and
+F0675 scaling for D3/D2. A targeted test covers all four anchors and
+palette banks, including the active D3R door transaction.

@@ -338,6 +338,47 @@ static int csb_v1_viewport_f31_d3r_door_blits_pc34(
     return 2;
 }
 
+/* F0110/F0791: C1950..53 are type-0 C696 anchors in
+ * CDATA and CJDATA. F0675 scales the 8x9 native button before F0635
+ * centers it at the anchor. F0109 and F0110 share G0198/G0199. */
+static int csb_v1_viewport_f31_door_button_raster_pc34(
+    const uint8_t *source, int width, int height, int view,
+    uint8_t *destination, int stride)
+{
+    static const int anchor_x[4] = {199, 139, 153, 171};
+    static const int anchor_y[4] = {41, 43, 45, 48};
+    uint8_t palette[16];
+    int scale, dw, dh, ox, oy;
+    unsigned rx, ry;
+    if (!source || width != 8 || height != 9 || !destination ||
+        stride < DM1_VIEWPORT_WIDTH || view < DM1_VIEW_DOOR_BUTTON_D3R ||
+        view > DM1_VIEW_DOOR_BUTTON_D1C) return 0;
+    scale = view == DM1_VIEW_DOOR_BUTTON_D1C ? 32 :
+        (view == DM1_VIEW_DOOR_BUTTON_D2C ? 21 : 14);
+    dw = scale == 32 ? width : (width * scale + (scale >> 1)) >> 5;
+    dh = scale == 32 ? height : (height * scale + (scale >> 1)) >> 5;
+    ox = anchor_x[view] - ((dw + 1) >> 1);
+    oy = anchor_y[view] - ((dh + 1) >> 1);
+    if (!csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+            scale == 32 ? 12 : scale == 21 ? 7 : 0, palette)) return 0;
+    rx = ((unsigned)width << 6) / (unsigned)dw;
+    ry = ((unsigned)height << 6) / (unsigned)dh;
+    for (int y = 0; y < dh; ++y) {
+        unsigned sy = scale == 32 ? (unsigned)y : ((ry >> 1) + y * ry) >> 6;
+        for (int x = 0; x < dw; ++x) {
+            unsigned sx = scale == 32 ? (unsigned)x : ((rx >> 1) + x * rx) >> 6;
+            uint8_t color;
+            if (sx >= (unsigned)width || sy >= (unsigned)height) return 0;
+            color = source[sy * width + sx];
+            if (color > 15) return 0;
+            color = palette[color];
+            if (color != 10)
+                destination[(size_t)(oy + y) * stride + ox + x] = 0x10u | color;
+        }
+    }
+    return 1;
+}
+
 static void csb_v1_viewport_f31_door_front_transaction_pc34(
     void *user_data, int map_x, int map_y, int view_index)
 {
@@ -374,10 +415,9 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
         if (cfg->graphic_provider_callback &&
             cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 453, &button_pixels, &button_width, &button_height)) {
-            (void)csb_v1_viewport_f0110_door_button_raster_pc34(
+            (void)csb_v1_viewport_f31_door_button_raster_pc34(
                 button_pixels, button_width, button_height, view_index,
-                cfg->viewport_pixels, cfg->viewport_stride,
-                DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT);
+                cfg->viewport_pixels, cfg->viewport_stride);
         }
     }
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R) {
