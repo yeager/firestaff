@@ -21,3 +21,8 @@ assert at(0xe49a,0x14)==bytes.fromhex(
     "a9 01 8d 00 10 a9 03 8d 00 10 c2 a9 01 8d 00 10 48 68 ea ea")
 assert at(0xe6cf,0x17)==bytes.fromhex(
     "43 10 48 43 20 48 43 40 48 ad eb 22 53 10 ad ec 22 53 20 a9 02 53 40")
+assert at(0xe8b4,0x2f)==bytes.fromhex(
+    "4f f5 02 44 b1 2f f6 1e ff f5 16 44 a5 44 a3 03 07 "
+    "73 0e 22 02 00 02 00 03 08 73 12 22 02 00 02 00 "
+    "6f f5 02 44 8d a5 f7 8d 00 00 7a fa 68 40")
+assert at(0xe866,9)==bytes.fromhex("60 6c 0a 22 6c 08 22 6c 02")

@@ -77,6 +77,7 @@ int main(int argc,char **argv)
             TheronV1NativeResetIrqEntry entry={0};
             bool alternate=getenv("THERON_TEST_IRQ_MPR")!=NULL;
             if (alternate) main[0xe7]=1;
+            TheronV1ColdCpu initial_cpu=owner->cpu;
             uint8_t initial_sp=owner->cpu.sp;
             assert(theron_v1_native_reset_irq_enter(owner,sample,&entry,200));
             assert(owner->cpu.pc==0xe870 && entry.entered);
@@ -93,8 +94,39 @@ int main(int argc,char **argv)
                         assert(main[0x100u|(uint8_t)(owner->cpu.sp+4)]==0x83);
                         assert(main[0x100u|(uint8_t)(owner->cpu.sp+5)]==0x82);
                     } else {
-                        assert(owner->cpu.pc==0xe8b4);
-                        assert(owner->cpu.sp==(uint8_t)(initial_sp-6));
+                        assert(owner->cpu.pc==0xe8e2);
+                        assert(owner->cpu.sp==(uint8_t)(initial_sp-3));
+                        uint64_t remaining=0;
+                        for (unsigned k=0;;k++) {
+                            assert(k<20);
+                            TheronV1PowerRestoreResult rr=
+                                theron_v1_native_power_on_irq_restore(owner,&remaining,200);
+                            if (rr==THERON_POWER_RESTORE_READY) break;
+                            if (rr==THERON_POWER_RESTORE_FRAME)
+                                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+                            else assert(rr==THERON_POWER_RESTORE_STEP);
+                        }
+                        assert(owner->cpu.pc==initial_cpu.pc && owner->cpu.sp==initial_cpu.sp);
+                        assert(owner->cpu.a==initial_cpu.a && owner->cpu.x==initial_cpu.x &&
+                            owner->cpu.y==initial_cpu.y && owner->cpu.p==initial_cpu.p);
+                        uint16_t vector;
+                        assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==
+                            THERON_POWER_IRQ_RESUMED && vector==0);
+                        /* Exercise the source branch and the two VDC transfers
+                         * with the live bus and clock. The branch inputs and PC
+                         * are controlled test setup. */
+                        main[0xf6]=0;
+                        owner->cpu.pc=0xe8b9;
+                        uint64_t before=owner->line.master.elapsed_master;
+                        assert(theron_v1_native_reset_irq1_step(owner,&entry,200)==0);
+                        assert(owner->cpu.pc==0xe8da);
+                        owner->cpu.pc=0xe8c3;
+                        main[0xf5]=0;
+                        uint8_t sp=owner->cpu.sp;
+                        for (unsigned k=0;k<8 && owner->cpu.pc!=0xe8df;k++)
+                            assert(theron_v1_native_reset_irq1_step(owner,&entry,200)==0);
+                        assert(owner->cpu.pc==0xe8df && owner->cpu.sp==sp);
+                        assert(owner->line.master.elapsed_master>before);
                     }
                     assert(owner->line.master.elapsed_master==drive.now);
                     free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
