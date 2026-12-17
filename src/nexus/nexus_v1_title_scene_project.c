@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_project.h"
 #include <limits.h>
+#include "nexus_v1_flat_grid_geometry.h"
 
 int nexus_v1_title_scene_project_node(const Nexus_V1_TitleSceneNode *node,
     const int32_t parent[12], const uint8_t *dm_bin, size_t dm_size,
@@ -44,4 +45,13 @@ int nexus_v1_title_scene_project_ground(const Nexus_V1_TitleSceneTransform *node
     return nexus_v1_flat_grid_project(dgn, size, window->x, window->z,
         window->width, window->height, selector_base, render_flags, node->view,
         direction, zmin, zmax, sx, sy, dx, dy, buffers, receipt);
+}
+
+int nexus_v1_title_scene_empty_ceiling(const Nexus_V1_TitleSceneTransform *node,
+    const uint8_t *dgn, size_t size, const Nexus_V1_SceneWindow *window)
+{
+    if (!node || !window || node->node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
+        node->node.mesh_index != 2U) return 0;
+    return nexus_v1_flat_grid_empty_ceiling(dgn, size, window->x, window->z,
+                                          window->width, window->height);
 }

@@ -207,6 +207,25 @@ int main(int argc, char **argv)
             if (nexus_v1_scene_ground_bank_candidates(&ga, &ba, &bank_state,
                     bank_candidates, ga.face_count - 1, &na) || na != 123) return 30;
         }
+        {
+            size_t start = (size_t)(((unsigned)dgn[12] << 8) | dgn[13]) * 2048u;
+            size_t grid = start + longword(dgn + start + 0x14);
+            size_t cell = grid + 8u * (window.z * 64u + window.x);
+            uint8_t old = dgn[cell + 1];
+            /* Captured second built-in header shares the ground vertices
+             * and contains zero faces for this title window. */
+            if (ram[0x6a53c + 4] != 1 || ram[0x6a53c + 5] != 0xe4 ||
+                ram[0x6a53c + 6] || ram[0x6a53c + 7] ||
+                longword(ram + 0x6a53c + 8) != longword(ram + 0x6a514 + 8) ||
+                !nexus_v1_title_scene_empty_ceiling(&transformed[count - 1], dgn,
+                    (size_t)dgn_size, &window) ||
+                nexus_v1_title_scene_empty_ceiling(&transformed[0], dgn,
+                    (size_t)dgn_size, &window)) return 31;
+            dgn[cell + 1] |= 8;
+            if (nexus_v1_title_scene_empty_ceiling(&transformed[count - 1], dgn,
+                    (size_t)dgn_size, &window)) return 32;
+            dgn[cell + 1] = old;
+        }
         ga.vertex_count = 123;
         if (nexus_v1_title_scene_project_ground(&transformed[count - 1], dgn,
                 (size_t)dgn_size, &window, selector, grid_flags.flags, direction,

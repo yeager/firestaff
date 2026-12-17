@@ -76,3 +76,28 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
     *output = result;
     return 1;
 }
+
+int nexus_v1_flat_grid_empty_ceiling(const uint8_t *d, size_t size,
+    uint32_t x0, uint32_t z0, uint32_t width, uint32_t height)
+{
+    uint64_t start, bytes, offset;
+    uint32_t x, z;
+    const uint8_t *grid;
+    if (!d || size < 20 || !width || !height || x0 >= 63 || z0 >= 63 ||
+        width > 63 - x0 || height > 63 - z0) return 0;
+    start = (uint64_t)word(d + 12) * 2048;
+    bytes = longword(d + 16);
+    if (!start || start > size || bytes > size - start || bytes < 0x38 ||
+        d[start + 2] != 64 || d[start + 3] != 64) return 0;
+    offset = longword(d + start + 0x14);
+    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
+    grid = d + start + offset;
+    /* Include the corner cells used by the adjoining face tests. */
+    for (z = z0; z <= z0 + height; ++z) {
+        for (x = x0; x <= x0 + width; ++x) {
+            const uint8_t *cell = grid + 8u * (z * 64u + x);
+            if (cell[3] || (cell[1] & 0x38u)) return 0;
+        }
+    }
+    return 1;
+}

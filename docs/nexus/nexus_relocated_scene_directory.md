@@ -317,3 +317,12 @@ clip sentinel corners are skipped for raster purposes. The title test compares
 the generated face records with the captured ground records and checks the
 candidate results for both. Command ordering and live scene ownership remain
 unverified.
+
+## Empty title ceiling
+
+The second built-in title header shares the ground vertex pointer and has zero
+faces in the authenticated title capture. The supported flat-window check
+rejects ceiling-marked cells and non-flat corners, including the adjoining
+corner row and column. The title test verifies the captured header and rejects
+a source cell with the ceiling bit set. Windows containing ceiling cells require
+the separate ceiling face generation path.

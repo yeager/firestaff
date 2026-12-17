@@ -33,4 +33,8 @@ int nexus_v1_title_scene_project_ground(const Nexus_V1_TitleSceneTransform *node
     const int32_t direction[3], int32_t depth_min, int32_t depth_max,
     int32_t scale_x, int32_t scale_y, int32_t dividend_x, int32_t dividend_y,
     Nexus_V1_SceneNodeProjectionBuffers *buffers, Nexus_V1_FlatGridProjection *receipt);
+/* Establish that the trailing title ceiling node has no faces for this
+ * supported flat window. The caller must retain the shared ground vertices. */
+int nexus_v1_title_scene_empty_ceiling(const Nexus_V1_TitleSceneTransform *node,
+    const uint8_t *dgn, size_t size, const Nexus_V1_SceneWindow *window);
 #endif
