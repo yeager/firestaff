@@ -212,3 +212,16 @@ return to the launcher with Escape.
 The optional `FIRESTAFF_THERON_BRAM_REFERENCE_JP` test compares the full
 2048-byte cold-start backup image against a private, pre-existing Mednafen
 JP save. The reference stays outside the repository and is opened read only.
+
+## Private dungeon reference
+
+A JP dungeon reference was reached from a cold Mednafen session using the
+original disc and System Card. Run and Button I were held for four seconds
+with releases, followed by sixteen one-second Button I presses with releases.
+The resulting state was saved on graceful exit and reloaded in a separate
+profile. The reloaded screenshot matched the dungeon screenshot.
+
+The private state, BRAM and screenshots remain outside the repository.
+The Mednafen state is a development reference and cannot be loaded by the
+native runtime. The native session still needs to reach and render the same
+scene before gameplay parity can be claimed.

@@ -128,6 +128,47 @@ int main(void)
     }
     assert(clock.scan.line==0);
     assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    /* IncRCR resets on VDW entry and compares RCR minus $40 using live CR.
+     * Status reads acknowledge the raster IRQ without losing other bits. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[5]=4;
+    vdc->ports.registers[6]=0x42;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<7;line++) {
+        assert(begin_line(&clock)==0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+        assert(clock.irq_asserted==(line==6));
+    }
+    assert(clock.raster_count==2 && clock.status==4);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
+    assert(!clock.irq_asserted && !clock.status);
+    /* Changing the compare register takes effect on the next line. */
+    vdc->ports.registers[6]=0x43;
+    assert(begin_line(&clock)==0);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0 && clock.irq_asserted);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
+    vdc->ports.registers[5]=0;
+    vdc->ports.registers[6]=0x44;
+    assert(begin_line(&clock)==0);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0 && !clock.irq_asserted);
+    while (clock.scan.active) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    vdc->ports.registers[5]=4;
+    vdc->ports.registers[6]=0x40;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<5;line++) {
+        assert(begin_line(&clock)==0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+        assert(clock.irq_asserted==(line==4));
+    }
+    assert(clock.raster_count==0 && clock.status==4);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
     free(other);free(vdc);
     puts("PASS: VDC scan status timing");
     return 0;

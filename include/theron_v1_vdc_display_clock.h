@@ -9,7 +9,9 @@ typedef struct {
     Theron_V1_VdcScanClock scan;
     Theron_V1_VdcDevice *device;
     uint8_t status, vblank_phase;
-    bool irq_asserted;
+    /* RCRCount survives physical frame boundaries until VDW starts. */
+    unsigned raster_count;
+    bool irq_asserted, raster_count_valid;
 } TheronV1VdcDisplayClock;
 
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,

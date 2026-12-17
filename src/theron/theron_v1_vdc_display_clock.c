@@ -47,6 +47,21 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
         clock->status|=0x08u;
         clock->irq_asserted=true;
     }
+    if (event>=0) {
+        /* At the horizontal display boundary IncRCR advances the counter.
+         * Entry into VDW resets it before the live RCR/CR comparison.
+         * This line clock publishes that event at the line boundary. */
+        if (clock->scan.display_counter==clock->scan.display_start_counter) {
+            clock->raster_count=0;
+            clock->raster_count_valid=true;
+        } else if (clock->raster_count_valid) ++clock->raster_count;
+        unsigned rcr=clock->device->ports.registers[6]&0x3ffu;
+        if (clock->raster_count_valid && (clock->device->ports.registers[5]&4u) &&
+            rcr>=0x40u && clock->raster_count==rcr-0x40u) {
+            clock->status|=0x04u;
+            clock->irq_asserted=true;
+        }
+    }
     return event;
 }
 
