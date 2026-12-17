@@ -1,0 +1,128 @@
+#include "nexus_v1_bkr_continue_projection.h"
+#include "firestaff_x68k_media_receipt.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    const char *name, *sha;
+    unsigned count, leader;
+    int stamina;
+} Corpus;
+
+static const Corpus corpus[] = {
+    {"nexus-two-champion-retail-written-20260926.bkr",
+     "3d60856119df55ffa4937d13b5dc7487157c7c6b131a999a2e61683316679634", 2, 0, 66},
+    {"nexus-three-champion-retail-written-20260926.bkr",
+     "d9c86de3b0c668f9961a16529b1d5fd72f3e095823f8f0021cf8db8bfba48e9b", 3, 0, 66},
+    {"nexus-four-champion-retail-written-20260926.bkr",
+     "87d041baecca76a629b18b34e13b47adca1d5995a69bcac769aaca54c8f34035", 4, 0, 66},
+    {"nexus-four-champion-leader-3-retail-written-20260926.bkr",
+     "319ed84080a90eaeafb1bfa85ca4405a0153f4c85fda76ee7c557b34ac276867", 4, 3, 67}
+};
+
+static unsigned be16(const unsigned char *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static int check_card(const char *root, const Corpus *c)
+{
+    static unsigned char image[32768], storage[32768];
+    Nexus_V1_SaturnBkrEntry entries[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+    Nexus_V1_SaturnBkrReceipt card;
+    Nexus_V1_SaturnBkrNexusPayloadReceipt payload, invalid;
+    Nexus_V1_ChampionPool pool, expected, before;
+    Nexus_V1_BkrContinuePose pose, unchanged;
+    const unsigned char *bytes;
+    char path[2048], digest[65];
+    FILE *f;
+    unsigned i;
+    int n = snprintf(path, sizeof(path), "%s/%s", root, c->name);
+    if (n < 0 || (size_t)n >= sizeof(path) || !(f = fopen(path, "rb"))) return 0;
+    n = (int)fread(image, 1, sizeof(image), f);
+    if (fgetc(f) != EOF) { fclose(f); return 0; }
+    fclose(f);
+    if (n != (int)sizeof(image) ||
+        firestaff_x68k_media_receipt_sha256_hex(image, sizeof(image), digest, sizeof(digest)) ||
+        strcmp(digest, c->sha) ||
+        !nexus_v1_saturn_bkr_parse(image, sizeof(image), entries,
+            NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, sizeof(storage), &card) ||
+        card.entry_count != 1 || entries[0].payload_offset > sizeof(storage) ||
+        entries[0].payload_bytes > sizeof(storage) - entries[0].payload_offset)
+        return 0;
+    bytes = storage + entries[0].payload_offset;
+    if (!nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], bytes,
+            entries[0].payload_bytes, &payload) ||
+        payload.champion_count != c->count || payload.party_leader_index != c->leader)
+        return 0;
+    if (!nexus_v1_bkr_continue_pose(&payload, &pose) ||
+        pose.level != (int)be16(bytes + 0x10) ||
+        pose.x != (int)be16(bytes + 0x14) || pose.y != (int)be16(bytes + 0x16) ||
+        (be16(bytes + 0x12) == 0x8000 ? pose.direction != 0 :
+         be16(bytes + 0x12) == 0x4000 ? pose.direction != 1 : 1)) return 0;
+    memset(&pool, 0, sizeof(pool));
+    pool.champion_count = (int)c->count;
+    pool.party_count = (int)c->count;
+    pool.leader_index = -1;
+    for (i = 0; i < c->count; ++i) {
+        pool.party[i] = (int)(c->count - 1 - i);
+        pool.champions[i].health = 100 + (int)i;
+        pool.champions[i].mana = 200 + (int)i;
+    }
+    expected = pool;
+    for (i = 0; i < c->count; ++i) {
+        Nexus_V1_Champion *ch = &expected.champions[expected.party[i]];
+        ch->health = 47;
+        ch->max_health = 47;
+        ch->mana = 18;
+        ch->max_mana = 20;
+        ch->stamina = c->stamina;
+        ch->max_stamina = 67;
+        if (be16(bytes + 0x11c + i * 0xe0 + 0x38) != 47U ||
+            be16(bytes + 0x11c + i * 0xe0 + 0x3a) != 47U ||
+            be16(bytes + 0x11c + i * 0xe0 + 0x40) != 18U ||
+            be16(bytes + 0x11c + i * 0xe0 + 0x42) != 20U ||
+            be16(bytes + 0x11c + i * 0xe0 + 0x3c) != (unsigned)c->stamina ||
+            be16(bytes + 0x11c + i * 0xe0 + 0x3e) != 67U) return 0;
+    }
+    expected.leader_index = (int)c->leader;
+    if (!nexus_v1_bkr_continue_apply_vitals(&payload, &pool) ||
+        memcmp(&pool, &expected, sizeof(pool))) return 0;
+    before = pool;
+    pool.party[1] = pool.party[0];
+    expected = pool;
+    if (nexus_v1_bkr_continue_apply_vitals(&payload, &pool) ||
+        memcmp(&pool, &expected, sizeof(pool))) return 0;
+    pool = before;
+    invalid = payload;
+    invalid.party_leader_index = invalid.champion_count;
+    if (nexus_v1_bkr_continue_apply_vitals(&invalid, &pool) ||
+        memcmp(&pool, &before, sizeof(pool))) return 0;
+    invalid = payload;
+    invalid.loader_tuple.heading = 0xc000;
+    unchanged = pose;
+    if (nexus_v1_bkr_continue_pose(&invalid, &pose) ||
+        memcmp(&pose, &unchanged, sizeof(pose))) return 0;
+    invalid = payload;
+    invalid.loader_tuple.x = 64;
+    if (nexus_v1_bkr_continue_pose(&invalid, &pose) ||
+        memcmp(&pose, &unchanged, sizeof(pose))) return 0;
+    return 1;
+}
+
+int main(void)
+{
+    const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+    size_t i;
+    if (!root || !*root) return 77;
+    for (i = 0; i < sizeof(corpus) / sizeof(corpus[0]); ++i) {
+        if (!check_card(root, &corpus[i])) {
+            fprintf(stderr, "FAIL: BKR Continue projection %s\n", corpus[i].name);
+            return 1;
+        }
+    }
+    puts("PASS: four authentic BKR Continue projections");
+    return 0;
+}

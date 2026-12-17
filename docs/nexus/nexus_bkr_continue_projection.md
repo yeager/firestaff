@@ -1,0 +1,38 @@
+# BKR Continue projection
+
+The bounded projection in `nexus_v1_bkr_continue_projection` consumes the
+validated payload receipt from `nexus_v1_saturn_bkr_nexus_payload_probe`.
+It provides a candidate native pose and applies the verified health, stamina
+and mana pairs and leader slot to a party whose roster order has already been established.
+
+The retail Continue transfer copies payload offsets `+0x10..+0x17` to
+WRAM-HI `0x06064544..0x0606454b`. The two traced movement directions map
+`0x8000` to North and `0x4000` to East. Other headings are rejected.
+The pose bounds are checked against the native level and map limits. The
+caller still needs to validate the actual destination cell and level.
+
+The decompiled loader projects each `0xe0`-byte record from payload offset
+`0x11c` into a `0x13c`-byte runtime record. Source offsets `+0x3c` and
+`+0x3e` become runtime offsets `+0x08` and `+0x0c`. The traced updater
+subtracts from and clamps these values as documented in
+[the SH-2 analysis](nexus_sh2_startup_decompilation.md). The projection
+copies them into the corresponding native stamina fields. The signed
+leader slot at payload `+0x61` is checked against the record count at
+`+0x62` and applied as a party-slot index.
+
+The caller supplies the existing party in retail record order. The operation
+validates every slot before changing any field and rejects duplicate or
+out-of-range champion indices. The projection preserves all other fields.
+The source `+0x38/+0x3a` and `+0x40/+0x42` pairs project to runtime
+`+0/+4` and `+0x10/+0x14`. The New Game initializer fills those
+cells from PLRD health and mana respectively, as documented in
+[nexus_save_format.md](nexus_save_format.md). The mana updater also
+increments the current value toward its maximum. Names, equipment,
+inventory, world state, card selection and the full load transition remain
+unresolved.
+
+The real-data test uses the four SHA-256-pinned retail-written BKR images under
+`FIRESTAFF_NEXUS_DATA_DIR`. It checks the pose against the source tuple,
+checks stamina against the raw source records, and verifies atomic rejection
+of invalid slots, leader indices, headings and coordinates. Run the
+`nexus_v1_bkr_continue_projection_real` test when the corpus is mounted.
