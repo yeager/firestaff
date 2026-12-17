@@ -13538,3 +13538,10 @@ native scene or timing parity.
 - Corrected the captured cold JP IRQ route through $E86D and $2202.
   The original trace bypasses $E876 and enters the game prologue
   without a System Card register frame. See the pinned trace verifier.
+
+## 2026-12-17 — direct row staging
+
+- Added $CD0A row staging and the $C6C3 transfer continuation through
+  the existing masked/plain bitmap paths. See
+  [row staging](docs/theron-v1-scene-row-staging.md).
+  The $C721 empty continuation and source CPU scheduling remain open.

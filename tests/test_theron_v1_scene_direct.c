@@ -3,6 +3,7 @@
 #include "theron_v1_host_vdc_bus.h"
 #include "theron_v1_scene_plane.h"
 #include "theron_v1_scene_row_prefix.h"
+#include "theron_v1_scene_row_staging.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_media_internal.h"
 #ifdef NDEBUG
@@ -86,6 +87,14 @@ static int run(const char *path,const char *md5,bool jp)
             assert(theron_v1_scene_row_prefix_read(data,(size_t)n,md5,&row));
             assert(theron_v1_scene_row_prefix_begin(&row,&bus,theron_v1_host_vdc_map_mpr,0x69,false,
                 &rs,&rc)==THERON_ROW_PREFIX_NEXT && rc.pc==0xcd0a);
+            TheronV1SceneRowStagingSource staging;
+            assert(theron_v1_scene_row_staging_read(data,(size_t)n,md5,&staging));
+            /* A controlled empty stream exercises the source's $C721
+             * handoff after the real direct prefix on the same bus. */
+            m->ram[0xbe]=0; m->ram[0xbf]=0x23; m->ram[0xc0]=0;
+            assert(theron_v1_scene_row_staging_begin(&staging,&bus,
+                theron_v1_host_vdc_map_mpr,0x69,false)==THERON_ROW_STAGING_ADVANCE);
+            assert(m->ram[0xc0]==1);
             /* The remaining row routine is caller-owned in this test. */
             map(m,5,0x72);
             assert(theron_v1_scene_direct_finish(&direct,&bus,m->ram,sizeof m->ram,
