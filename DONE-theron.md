@@ -14290,3 +14290,7 @@ suite passes with the US CloneCD audio skip.
 
 Loaded startup now enters its next source helper with a live JSR frame.
 JP/US keyboard and mouse Debug bridge tests pass on trv2.
+
+Cold startup executes the source bank mapping and header copy through $2C9B.
+The offline verifier checks the System Card mapping constant. The native
+Debug suite passes on trv2 with the US CloneCD audio skip.

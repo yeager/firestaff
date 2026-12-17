@@ -23,6 +23,10 @@ def main():
     card = args.syscard.read_bytes()
     if len(card) != 262656 or hashlib.md5(card).hexdigest() != CARD_MD5:
         raise SystemExit("Unrecognized System Card image")
+    # $2C58..$2C7C add the mapped $FFF5 byte to the disc's
+    # bank selectors. The System Card value equals the CD RAM bank base.
+    if card[512 + 0x1FF5] != 0x80:
+        raise SystemExit("System Card CD RAM bank base mismatch")
     offset = 512 + 31 * 8192 + 0x1AE1
     reference = card[offset:offset + 0x4D5]
     if hashlib.sha256(reference).hexdigest() != REFERENCE_SHA256:

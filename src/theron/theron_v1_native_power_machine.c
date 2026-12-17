@@ -197,7 +197,8 @@ static bool boot_gamecheck_step(TheronV1NativePowerMachine *m,unsigned *cycles)
     uint8_t v,z=0;
     uint16_t a,ref;
     unsigned n=0;
-    if (o->bus.mpr[1]!=0xf8u || o->bus.mpr[6]!=0x1fu || o->bus.mpr[7]!=0)
+    if (o->bus.mpr[1]!=0xf8u ||
+        (c.pc<=0x2b42u && o->bus.mpr[6]!=0x1fu) || o->bus.mpr[7]!=0)
         return false;
     switch (c.pc) {
     case 0x2b26: c.y=0; c.pc++; n=2; break; /* CLY leaves flags intact. */
@@ -252,6 +253,57 @@ static bool boot_gamecheck_step(TheronV1NativePowerMachine *m,unsigned *cycles)
         else { c.pc=0x2b50; n=6; } break;
     case 0x2b50: c.pc=0x2bc8; n=4; break;
     case 0x2bc8: c.pc=0x2bfc; n=4; break;
+    case 0x2bfc: case 0x2c43: case 0x2c46: {
+        if (!boot_read(o,0x2000,&v)) return false;
+        bool branch=c.pc==0x2bfc ? !(v&2u) :
+            c.pc==0x2c43 ? (v&0x20u)!=0 : !(v&1u);
+        uint16_t target=c.pc==0x2bfc ? 0x2c43 :
+            c.pc==0x2c43 ? 0x2c4c : 0x2c4c;
+        c.pc=branch ? target : (uint16_t)(c.pc+3u);
+        n=branch ? 8 : 6; break;
+    }
+    case 0x2c4c: c.a=0xff; boot_nz(&c,c.a); c.pc=0x2c4e; n=2; break;
+    case 0x2c4e: case 0x2c52: case 0x2c5b: case 0x2c64:
+    case 0x2c6d: case 0x2c76: case 0x2c7f: {
+        unsigned page=c.pc==0x2c4e ? 0 : c.pc==0x2c52 ? 1 :
+            c.pc==0x2c5b ? 2 : c.pc==0x2c64 ? 3 :
+            c.pc==0x2c6d ? 4 : c.pc==0x2c76 ? 5 : 6;
+        if (!theron_v1_scene_cold_bus_set_mpr(&o->bus,page,c.a)) return false;
+        c.pc+=2; n=5; break;
+    }
+    case 0x2c50: c.a=0xf8; boot_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x2c54: case 0x2c5d: case 0x2c66: case 0x2c6f: case 0x2c78:
+        a=(uint16_t)(0x3008u+(c.pc==0x2c54 ? 0u : c.pc==0x2c5d ? 1u :
+            c.pc==0x2c66 ? 2u : c.pc==0x2c6f ? 3u : 4u));
+        if (!boot_read(o,a,&c.a)) return false;
+        boot_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x2c57: case 0x2c60: case 0x2c69: case 0x2c72: case 0x2c7b:
+        c.p&=(uint8_t)~1u; c.pc++; n=2; break;
+    case 0x2c58: case 0x2c61: case 0x2c6a: case 0x2c73: case 0x2c7c: {
+        /* $FFF5 in System Card bank zero is $80. This is the CD RAM
+         * bank base; the offline verifier checks the source byte. */
+        const unsigned bank_base=0x80u;
+        if (c.p&8u) return false;
+        unsigned sum=(unsigned)c.a+bank_base+(c.p&1u);
+        uint8_t before=c.a;
+        c.a=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            ((~(before^bank_base)&(before^c.a)&0x80u) ? 0x40u : 0u));
+        boot_nz(&c,c.a); c.pc+=3; n=5; break;
+    }
+    case 0x2c81:
+        /* TII $3000,$2001,$0008 is a single interrupt-atomic instruction. */
+        for (unsigned j=0;j<8;j++) {
+            if (!boot_read(o,(uint16_t)(0x3000u+j),&v) ||
+                !boot_write(o,(uint16_t)(0x2001u+j),v)) return false;
+        }
+        c.pc+=7; n=65; break;
+    case 0x2c88:
+        if (!boot_read(o,0x2004,&c.a)) return false;
+        boot_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x2c8a:
+        c.pc=(c.p&2u) ? 0x2c8c : 0x2c9b;
+        n=(c.p&2u) ? 2 : 4; break;
     default: return false;
     }
     o->cpu=c; *cycles=n; return true;
@@ -451,20 +503,22 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         return THERON_POWER_MACHINE_STEP;
     }
     if (m->phase==POWER_BOOT_CHECK || m->phase==POWER_BOOT_GAMECHECK) {
-        if (o->cpu.pc==0xe209u || o->cpu.pc==0x2b52u || o->cpu.pc==0x2bfcu) {
+        if (o->cpu.pc==0xe209u || o->cpu.pc==0x2b52u || o->cpu.pc==0x2c8cu || o->cpu.pc==0x2c9bu || o->cpu.pc==0x2c49u ||
+            o->cpu.pc==0x2bffu) {
             m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
         }
         uint64_t ratio=o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        if (!theron_v1_host_line_clock_can_advance(&o->line,8u*ratio,budget))
+        uint64_t max_cycles=o->cpu.pc==0x2c81u ? 65u : 8u;
+        if (!theron_v1_host_line_clock_can_advance(&o->line,max_cycles*ratio,budget))
             return THERON_POWER_MACHINE_BLOCKED;
         TheronV1AdpcmSchedule probe=*o->audio.audio;
-        if (theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+        if (theron_v1_adpcm_schedule_advance(&probe,max_cycles*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
             return THERON_POWER_MACHINE_BLOCKED;
         unsigned cycles=0;
         m->previous_p=o->cpu.p;
         bool ok=m->phase==POWER_BOOT_CHECK ? boot_check_step(m,&cycles) :
             boot_gamecheck_step(m,&cycles);
-        if (!ok || cycles>8u) return THERON_POWER_MACHINE_FAILED;
+        if (!ok || cycles>max_cycles) return THERON_POWER_MACHINE_FAILED;
         m->splash_remaining=cycles*ratio;
         m->sample_due=true;
         return THERON_POWER_MACHINE_STEP;

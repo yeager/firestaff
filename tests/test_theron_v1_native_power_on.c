@@ -238,11 +238,17 @@ int main(int argc,char **argv)
                     if (getenv("THERON_TEST_POWER_AUTO_RUN"))
                         assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
-                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0x2bfc));
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0x2c9b));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
                         uint8_t lo,hi;
-                        assert(owner->bus.mpr[6]==0x1f);
+                        for (unsigned page=2;page<=6;page++)
+                            assert(owner->bus.mpr[page]==0x80u+page-2u);
+                        for (unsigned j=0;j<8;j++) {
+                            uint8_t from,to;
+                            assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x3000u+j),&from));
+                            assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2001u+j),&to) && from==to);
+                        }
                         assert(owner->cpu.x==0 && owner->cpu.y==0x4a);
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2000,&lo) && lo==0x40);
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2100u|(uint8_t)(owner->cpu.sp+1u)),&lo) && lo==0x08);
