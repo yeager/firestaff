@@ -38,7 +38,9 @@ int nexus_v1_title_menu_layout(
             marker.y = (int16_t)read_be16(record + 16);
             sprites[count++] = marker;
         }
-        sprites[count].sprite_id = read_be16(record);
+        /* The selected label uses the adjacent highlighted descriptor. */
+        sprites[count].sprite_id = (uint16_t)(read_be16(record) +
+                                              (row == selected_row ? 1U : 0U));
         sprites[count].x = (int16_t)read_be16(record + 2);
         sprites[count].y = (int16_t)read_be16(record + 4);
         sprites[count].width = read_be16(record + 6);
@@ -77,5 +79,28 @@ int nexus_v1_title_menu_marker_span(
     image = 0xb76U + (size_t)frame * 0x150U;
     *image_offset = image;
     *palette_offset = image - 32U;
+    return 1;
+}
+
+int nexus_v1_title_menu_sprite_source(uint16_t sprite_id,
+                                      Nexus_V1_TitleMenuSource *output)
+{
+    /* Descriptor IDs and their TITLE.BIN spans were joined against the
+     * Japanese runtime descriptor table and VDP1 VRAM. */
+    static const Nexus_V1_TitleMenuSource labels[] = {
+        {0x316U, 0x2f6U, 64U, 8U}, {0x446U, 0x2f6U, 64U, 8U},
+        {0x576U, 0x2f6U, 64U, 8U}, {0x6a6U, 0x2f6U, 64U, 8U},
+        {0x7d6U, 0x2f6U, 104U, 8U}, {0x9a6U, 0x2f6U, 104U, 8U}
+    };
+    Nexus_V1_TitleMenuSource source;
+    if (!output) return 0;
+    if (sprite_id >= 0x330U && sprite_id <= 0x335U) {
+        source = labels[sprite_id - 0x330U];
+    } else if (sprite_id >= 0x336U && sprite_id <= 0x344U) {
+        if (!nexus_v1_title_menu_marker_span(sprite_id - 0x336U,
+                &source.image_offset, &source.palette_offset)) return 0;
+        source.width = source.height = 24U;
+    } else return 0;
+    *output = source;
     return 1;
 }

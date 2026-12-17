@@ -39,4 +39,15 @@ int nexus_v1_title_menu_marker_advance(
 int nexus_v1_title_menu_marker_span(
     unsigned int frame, size_t *image_offset, size_t *palette_offset);
 
+typedef struct {
+    size_t image_offset, palette_offset;
+    uint16_t width, height;
+} Nexus_V1_TitleMenuSource;
+
+/* Resolve a Japanese runtime sprite ID to its retail TITLE.BIN spans.
+ * The caller authenticates TITLE.BIN before consuming the returned offsets.
+ * Failure leaves output unchanged. */
+int nexus_v1_title_menu_sprite_source(uint16_t sprite_id,
+                                      Nexus_V1_TitleMenuSource *output);
+
 #endif

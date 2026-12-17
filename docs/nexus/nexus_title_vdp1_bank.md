@@ -51,3 +51,10 @@ The trace verifier checks all 15 descriptor joins and 40 consecutive frames.
 Its initial phase and elapsed value are inferred from the observed cadence.
 Run `scripts/verify_nexus_title_marker_frames.py` with the title trace root
 and the pr212 frame-8037 evidence root.
+
+The SH-2 loop at `0x0603ffd0` increments the selected row's label ID.
+The six label descriptors resolve to distinct TITLE.BIN image spans and
+the shared palette at `0x2f6`. The verifier checks their image bytes against
+VDP1 VRAM and their palette bytes against CRAM. It also checks the five
+selected-menu command descriptors in frame 8037. The host menu uses these
+resolved IDs when the authenticated DM.BIN layout is available.

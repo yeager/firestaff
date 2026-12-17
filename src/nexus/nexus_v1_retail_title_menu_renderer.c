@@ -394,9 +394,15 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         const Nexus_V1_TitleMenuLayoutSprite *layout =
             title->retail_menu_layout[state->selection];
         for (index = 0; index < sprite_count; ++index) {
+            Nexus_V1_TitleMenuSource asset;
             if (sprites[index].width != layout[index].width ||
-                sprites[index].height != layout[index].height) return 0;
+                sprites[index].height != layout[index].height ||
+                !nexus_v1_title_menu_sprite_source(layout[index].sprite_id, &asset) ||
+                asset.width != layout[index].width ||
+                asset.height != layout[index].height) return 0;
             resolved[index] = sprites[index];
+            resolved[index].source_offset = (uint32_t)asset.image_offset;
+            resolved[index].palette_offset = (uint32_t)asset.palette_offset;
             resolved[index].x = layout[index].x;
             resolved[index].y = layout[index].y;
             resolved[index].flip_x = (layout[index].control_flags & 0x10U) != 0;

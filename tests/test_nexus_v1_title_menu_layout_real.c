@@ -127,7 +127,7 @@ int main(void)
                         a->control_flags != 0 || b->control_flags != 0x10)
                         return 1;
                 }
-                if (sprites[n].sprite_id != 0x330 + 2*i ||
+                if (sprites[n].sprite_id != 0x330 + 2*i + (i == row ? 1U : 0U) ||
                     sprites[n].x != label_x[i] || sprites[n].y != label_y[i] ||
                     sprites[n].width != label_width[i] || sprites[n].height != 8 ||
                     sprites[n].control_flags != 0) return 1;
@@ -137,6 +137,25 @@ int main(void)
         }
     }
     memcpy(saved, sprites, sizeof(saved));
+    {
+        static const size_t offsets[] = {0x316,0x446,0x576,0x6a6,0x7d6,0x9a6};
+        Nexus_V1_TitleMenuSource asset, before;
+        for (i = 0; i < 6; ++i) {
+            if (!nexus_v1_title_menu_sprite_source((uint16_t)(0x330U + i), &asset) ||
+                asset.image_offset != offsets[i] || asset.palette_offset != 0x2f6U ||
+                asset.width != (i < 4 ? 64U : 104U) || asset.height != 8U)
+                return 1;
+        }
+        for (i = 0; i < 15; ++i) {
+            if (!nexus_v1_title_menu_sprite_source((uint16_t)(0x336U + i), &asset) ||
+                asset.image_offset != 0xb76U + i * 0x150U ||
+                asset.palette_offset + 32U != asset.image_offset ||
+                asset.width != 24U || asset.height != 24U) return 1;
+        }
+        before = asset;
+        if (nexus_v1_title_menu_sprite_source(0x345U, &asset) ||
+            memcmp(&before, &asset, sizeof(asset))) return 1;
+    }
     if (nexus_v1_title_menu_layout(dm, sizeof(dm), 3, 0, sprites, 5) ||
         nexus_v1_title_menu_layout(dm, sizeof(dm), 0, 15, sprites, 5) ||
         nexus_v1_title_menu_layout(dm, sizeof(dm), 0, 0, sprites, 4) ||
