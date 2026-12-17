@@ -33,11 +33,55 @@ static const char *expected_dgn_md5(int level_index)
     return level_index >= 0 && level_index < 16 ? hashes[level_index] : NULL;
 }
 
+/* Exercise malformed descriptors derived from a verified retail image.
+ * Restore the original descriptor before continuing the corpus census. */
+static int check_descriptor_bounds(uint8_t *data, int size, uint8_t *descriptor,
+                                   uint8_t *pixels, int capacity)
+{
+    uint8_t saved[20];
+    uint16_t palette[16];
+    Nexus_V1_DgnTextureDecodeReceipt receipt;
+    int status;
+    memcpy(saved, descriptor, sizeof(saved));
+    descriptor[6] = descriptor[7] = descriptor[8] = descriptor[9] = 0xff;
+    status = nexus_v1_dgn_texture_decode(data, size, read_be16(saved),
+                                         pixels, capacity, palette, 16, &receipt);
+    memcpy(descriptor, saved, sizeof(saved));
+    if (status != NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_BOUNDS) return 0;
+    descriptor[12] = descriptor[13] = descriptor[14] = descriptor[15] = 0xff;
+    status = nexus_v1_dgn_texture_decode(data, size, read_be16(saved),
+                                         pixels, capacity, palette, 16, &receipt);
+    memcpy(descriptor, saved, sizeof(saved));
+    return status == NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_BOUNDS;
+}
+
+/* A shortened retail row retains its original byte stride when the
+ * original width is even. Verify the reported span includes every row. */
+static int check_odd_row_span(uint8_t *data, int size, uint8_t *descriptor,
+                              uint8_t *pixels, int capacity)
+{
+    uint8_t saved[20];
+    uint16_t width = read_be16(descriptor + 6);
+    uint16_t height = read_be16(descriptor + 8);
+    uint16_t palette[16];
+    Nexus_V1_DgnTextureDecodeReceipt receipt;
+    int status;
+    memcpy(saved, descriptor, sizeof(saved));
+    --width;
+    descriptor[6] = (uint8_t)(width >> 8);
+    descriptor[7] = (uint8_t)width;
+    status = nexus_v1_dgn_texture_decode(data, size, read_be16(saved),
+                                         pixels, capacity, palette, 16, &receipt);
+    memcpy(descriptor, saved, sizeof(saved));
+    return status == NEXUS_V1_DGN_TEXTURE_DECODE_OK &&
+        receipt.image_bytes == ((uint32_t)width + 1U) / 2U * height;
+}
+
 int main(void)
 {
     const char *dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     char default_dir[1024];
-    char path[1024];
+    char path[2048];
     FILE *f;
     long size;
     uint8_t *data;
@@ -45,6 +89,7 @@ int main(void)
     uint16_t palette[16];
     Nexus_V1_DgnTextureDecodeReceipt r;
     int rc, level_index, image_id, decoded = 0, indexed4 = 0, direct555 = 0;
+    int bounds_checked = 0, odd_rows_checked = 0;
     size_t nonzero_pixels = 0U;
     size_t nonzero_palette_words = 0U;
     const size_t pixel_capacity = 1024U * 1024U;
@@ -63,7 +108,10 @@ int main(void)
         uint32_t structure2_offset;
         uint32_t structure2_useful;
         int texture_count = 0;
-        snprintf(path, sizeof(path), "%s/LEV%02d.DGN", dir, level_index);
+        if (snprintf(path, sizeof(path), "%s/LEV%02d.DGN", dir, level_index)
+                >= (int)sizeof(path)) {
+            free(pixels); return 1;
+        }
         f = fopen(path, "rb");
         if (!f || fseek(f, 0, SEEK_END) != 0) {
             if (f) fclose(f);
@@ -125,6 +173,25 @@ int main(void)
                         r.decoded);
                 free(data); free(pixels); return 1;
             }
+            if (!bounds_checked) {
+                if (!check_descriptor_bounds(data, (int)size,
+                        data + structure2_offset + (uint32_t)image_id * 20U,
+                        pixels, (int)pixel_capacity)) {
+                    fprintf(stderr, "FAIL: malformed descriptor accepted\n");
+                    free(data); free(pixels); return 1;
+                }
+                bounds_checked = 1;
+            }
+            if (r.indexed4 && !odd_rows_checked && r.width >= 2 &&
+                !(r.width & 1U) && r.height > 1) {
+                if (!check_odd_row_span(data, (int)size,
+                        data + structure2_offset + (uint32_t)image_id * 20U,
+                        pixels, (int)pixel_capacity)) {
+                    fprintf(stderr, "FAIL: indexed row span mismatch\n");
+                    free(data); free(pixels); return 1;
+                }
+                odd_rows_checked = 1;
+            }
             if (r.indexed4) {
                 if (!r.palette_decoded || r.palette_entries != 16) {
                     fprintf(stderr, "FAIL: LEV%02d image=%d missing indexed palette\n",
@@ -152,7 +219,7 @@ int main(void)
         free(data);
     }
     free(pixels);
-    if (decoded != 1678 || indexed4 != 1553 || direct555 != 125 ||
+    if (!bounds_checked || !odd_rows_checked || decoded != 1678 || indexed4 != 1553 || direct555 != 125 ||
         nonzero_pixels == 0U || nonzero_palette_words == 0U) {
         fprintf(stderr, "FAIL: real texture census decoded=%d indexed4=%d direct555=%d nonzero_pixels=%zu nonzero_palette_words=%zu\n",
                 decoded, indexed4, direct555, nonzero_pixels,

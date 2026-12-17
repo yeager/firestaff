@@ -14,6 +14,7 @@ int nexus_v1_dgn_texture_decode(const uint8_t *dgn, int dgn_size,
     uint32_t block, blocks, useful, descriptor_count, cursor, descriptor_bytes;
     uint16_t encoding, width, height, palette_id;
     uint32_t image_rel, palette_rel, image_bytes, image_abs, palette_abs;
+    uint64_t pixel_count, source_bytes, output_bytes;
     int x, y;
     if (!out) return NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_INPUT;
     memset(out, 0, sizeof(*out));
@@ -39,12 +40,21 @@ int nexus_v1_dgn_texture_decode(const uint8_t *dgn, int dgn_size,
     image_rel = rd32(dgn + cursor + 12); palette_rel = rd32(dgn + cursor + 16);
     if (!width || !height || (encoding != 0x0008U && encoding != 0x0028U))
         return NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_DESCRIPTOR;
-    image_bytes = encoding == 0x0008U ? ((uint32_t)width * height + 1U) / 2U : (uint32_t)width * height * 2U;
-    image_abs = block * NEXUS_DGN_BLOCK_SIZE + image_rel;
-    if (image_rel < descriptor_bytes + 2U || image_rel > useful || image_bytes > useful - image_rel || image_abs > (uint32_t)dgn_size || image_bytes > (uint32_t)dgn_size - image_abs)
+    /* Calculate dimensions in wide arithmetic before converting to the
+     * on-disk address space. Indexed rows each start on a byte boundary. */
+    pixel_count = (uint64_t)width * height;
+    source_bytes = encoding == 0x0008U
+        ? (uint64_t)((width + 1U) / 2U) * height : pixel_count * 2U;
+    output_bytes = encoding == 0x0008U ? pixel_count : pixel_count * 2U;
+    if (source_bytes > UINT32_MAX || image_rel < descriptor_bytes + 2U ||
+        image_rel > useful || source_bytes > useful - image_rel)
         return NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_BOUNDS;
-    if ((encoding == 0x0008U ? (uint32_t)width * height :
-         (uint32_t)width * height * 2U) > (uint32_t)pixel_capacity)
+    image_bytes = (uint32_t)source_bytes;
+    image_abs = block * NEXUS_DGN_BLOCK_SIZE + image_rel;
+    if (image_abs > (uint32_t)dgn_size ||
+        image_bytes > (uint32_t)dgn_size - image_abs)
+        return NEXUS_V1_DGN_TEXTURE_DECODE_BLOCKED_BOUNDS;
+    if (output_bytes > (uint32_t)pixel_capacity)
         return NEXUS_V1_DGN_TEXTURE_DECODE_OUTPUT_TOO_SMALL;
     if (encoding == 0x0008U) {
         if (!palette || palette_capacity < 16 || useful < 32U ||
