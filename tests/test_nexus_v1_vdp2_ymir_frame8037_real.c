@@ -1,5 +1,6 @@
 #include "firestaff_x68k_media_receipt.h"
 #include "nexus_v1_vdp2_capture_compositor.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,6 +183,78 @@ int main(void)
                 receipt.vdp1_palette_pixels, receipt.nbg0_overlay_pixels,
                 receipt.renderer_permitted);
         goto done;
+    }
+    {
+        Nexus_V1_SceneVdp1WordSurface *words = malloc(sizeof(*words));
+        Nexus_V1_Vdp2SceneFrame *scene = malloc(sizeof(*scene));
+        Nexus_V1_Vdp2SceneInput scene_input;
+        Nexus_V1_Vdp2SceneReceipt scene_receipt;
+        if (!words || !scene) { free(words); free(scene); goto done; }
+        for (pixel = 0; pixel < FRAME_PIXELS; ++pixel) {
+            size_t offset = FBS_BYTES + ((pixel / FRAME_WIDTH) * 512U +
+                pixel % FRAME_WIDTH) * 2U;
+            words->words[pixel] = (uint16_t)(((uint16_t)fbs.data[offset] << 8U) |
+                fbs.data[offset + 1U]);
+            words->command_owner[pixel] = UINT16_MAX;
+        }
+        memset(&scene_input, 0, sizeof(scene_input));
+        scene_input.display = words;
+        scene_input.vram = vram.data; scene_input.vram_size = vram.size;
+        scene_input.cram = cram.data; scene_input.cram_size = cram.size;
+        scene_input.registers = registers.data;
+        scene_input.registers_size = registers.size;
+        memset(scene, 0x5a, sizeof(*scene));
+        if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+            scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a)) {
+            fprintf(stderr, "unverified display state was accepted\n");
+            free(words); free(scene); goto done;
+        }
+        scene_input.display_state_verified = 1;
+        if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+            !scene_receipt.valid || scene_receipt.direct_pixels != 70185U ||
+            scene_receipt.palette_pixels != 1495U ||
+            scene_receipt.nbg0_pixels != (unsigned)receipt.nbg0_overlay_pixels) {
+            fprintf(stderr, "source scene composition rejected\n");
+            free(words); free(scene); goto done;
+        }
+        for (pixel = 0; pixel < FRAME_PIXELS; ++pixel) {
+            uint32_t expected = framebuffer->rgba_buffer[pixel];
+            if (scene->rgba[pixel] != expected) {
+                fprintf(stderr, "source scene mismatch pixel %u\n", pixel);
+                free(words); free(scene); goto done;
+            }
+        }
+        {
+            uint8_t *bytes = malloc(RGBX_BYTES);
+            if (!bytes) { free(words); free(scene); goto done; }
+            memset(bytes, 0x5a, RGBX_BYTES);
+            if (nexus_v1_vdp2_scene_rgba_bytes(scene, bytes, RGBX_BYTES - 1U) ||
+                bytes[0] != 0x5a ||
+                !nexus_v1_vdp2_scene_rgba_bytes(scene, bytes, RGBX_BYTES)) {
+                free(bytes); free(words); free(scene); goto done;
+            }
+            for (pixel = 0; pixel < FRAME_PIXELS; ++pixel)
+                if (memcmp(bytes + pixel * 4U, passes[0].data + pixel * 4U, 3U) ||
+                    bytes[pixel * 4U + 3U] != 255U) {
+                    free(bytes); free(words); free(scene); goto done;
+                }
+            free(bytes);
+        }
+        /* An unsupported late palette/overlay combination must leave the
+         * complete output unchanged. Use an actual NBG0-covered position. */
+        for (pixel = 0; pixel < FRAME_PIXELS; ++pixel)
+            if (vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH]) break;
+        if (pixel == FRAME_PIXELS) { free(words); free(scene); goto done; }
+        words->words[pixel] = 0x5001U;
+        memset(scene, 0x5a, sizeof(*scene));
+        if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+            scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
+            scene->rgba[FRAME_PIXELS - 1U] != UINT32_C(0x5a5a5a5a)) {
+            fprintf(stderr, "unsupported palette overlap modified output\n");
+            free(words); free(scene); goto done;
+        }
+        printf("PASS: source scene compositor matches %u title pixels\n", FRAME_PIXELS);
+        free(words); free(scene);
     }
     for (pixel = 0U; pixel < FRAME_PIXELS; ++pixel) {
         uint32_t rgba = framebuffer->rgba_buffer[pixel];

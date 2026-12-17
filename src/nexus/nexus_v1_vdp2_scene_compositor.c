@@ -1,0 +1,109 @@
+#include "nexus_v1_vdp2_scene_compositor.h"
+
+#include <string.h>
+
+static uint16_t bus_word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
+}
+
+static uint32_t rgb555(uint16_t word)
+{
+    return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |
+        ((uint32_t)((word >> 5U) & 31U) << 11U) |
+        ((uint32_t)((word >> 10U) & 31U) << 3U);
+}
+
+/* Ymir's normal color calculation operates on the expanded RGB channels. */
+static uint32_t blend(uint16_t top, uint32_t below, unsigned ratio)
+{
+    uint32_t color = rgb555(top), result = UINT32_C(0xff000000);
+    unsigned shift;
+    for (shift = 0; shift <= 16U; shift += 8U) {
+        unsigned a = (color >> shift) & 255U, b = (below >> shift) & 255U;
+        result |= ((a * ratio + b * (32U - ratio)) >> 5U) << shift;
+    }
+    return result;
+}
+
+int nexus_v1_vdp2_scene_compose_title(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneReceipt *receipt)
+{
+    Nexus_V1_Vdp2SceneReceipt result = {0};
+    const uint8_t *r;
+    size_t x, y;
+    uint32_t back;
+    unsigned ratio;
+    if (!receipt) return 0;
+    *receipt = result;
+    if (!output || !input || !input->display || !input->display_state_verified ||
+        !input->vram || input->vram_size != 0x80000U ||
+        !input->cram || input->cram_size != 0x1000U ||
+        !input->registers || input->registers_size < 0x120U) return 0;
+    r = input->registers;
+#define REG(offset) bus_word(r + (offset))
+    if (REG(0x00) != 0x8000U || REG(0x0e) != 0x0300U ||
+        REG(0x20) != 1U || REG(0x28) != 0x0013U || REG(0x2c) != 0U ||
+        REG(0x3c) != 0U || REG(0xe4) != 0U || REG(0xe6) != 0U ||
+        REG(0xe8) != 0U || REG(0xe0) != 0x1536U || REG(0xec) != 0x0043U ||
+        REG(0xf0) != 0x0102U || REG(0xf2) != 0x0300U ||
+        REG(0xf4) != 0x0504U || REG(0xf6) != 0x0706U ||
+        (REG(0xf8) & 7U) != 4U || REG(0x100) != 0x1000U ||
+        REG(0x70) || REG(0x72) || REG(0x74) || REG(0x76) ||
+        REG(0x78) != 1U || REG(0x7a) || REG(0x7c) != 1U || REG(0x7e) ||
+        REG(0xac) != 0x8003U || REG(0xae) != 0xf800U) return 0;
+    /* Preflight every pixel so a rejected combination leaves output intact. */
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            uint16_t sprite = input->display->words[y * NEXUS_FB_W + x];
+            uint8_t nbg = input->vram[y * 512U + x];
+            if (sprite && !(sprite & 0x8000U)) {
+                if (((sprite >> 12U) & 7U) != 5U ||
+                    ((sprite >> 10U) & 3U) != 0U ||
+                    (sprite & 0x03ffU) == 0x03feU || nbg != 0U) return 0;
+            }
+        }
+    }
+    ratio = 31U - (REG(0x108) & 31U);
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            size_t p = y * NEXUS_FB_W + x;
+            uint16_t sprite = input->display->words[p];
+            uint8_t nbg = input->vram[y * 512U + x];
+            if (sprite && !(sprite & 0x8000U)) {
+                uint16_t color = bus_word(input->cram + (sprite & 0x03ffU) * 2U);
+                output->rgba[p] = blend(color, 0, 31U - (REG(0x100) & 31U));
+                ++result.palette_pixels;
+            } else {
+                back = (sprite & 0x8000U) && sprite != 0x8000U ? rgb555(sprite) : UINT32_C(0xff000000);
+                if (nbg) {
+                    output->rgba[p] = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
+                    ++result.nbg0_pixels;
+                } else output->rgba[p] = back;
+                ++result.direct_pixels;
+            }
+        }
+    }
+#undef REG
+    result.valid = 1;
+    *receipt = result;
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,
+                                  uint8_t *rgba, size_t capacity)
+{
+    size_t i;
+    const size_t count = NEXUS_FB_W * NEXUS_FB_H;
+    if (!frame || !rgba || capacity < count * 4U) return 0;
+    for (i = 0; i < count; ++i) {
+        uint32_t color = frame->rgba[i];
+        rgba[i * 4U] = (uint8_t)(color >> 16U);
+        rgba[i * 4U + 1U] = (uint8_t)(color >> 8U);
+        rgba[i * 4U + 2U] = (uint8_t)color;
+        rgba[i * 4U + 3U] = (uint8_t)(color >> 24U);
+    }
+    return 1;
+}
