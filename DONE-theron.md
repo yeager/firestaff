@@ -1,3 +1,10 @@
+## 2026-12-17 — complete the reset display subroutine
+
+The reset projection now executes the shared display-register subroutine
+and returns to $CB97 on both dimension paths. Invalid dimensions execute
+the source retry call. The firmware source windows and focused reset,
+timed reset and JP/US power-on tests pass on trv2.
+
 ## 2026-12-17 — extend native reset display setup
 
 Both System Card dimension paths now project their VDC writes and arithmetic
