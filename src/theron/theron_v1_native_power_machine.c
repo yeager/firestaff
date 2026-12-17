@@ -12,7 +12,7 @@
 #include "theron_v1_syscard_cd_command.h"
 
 
-enum { POWER_RESET, POWER_IRQ1, POWER_TIMER, POWER_CD, POWER_RESTORE, POWER_BOOT_CD };
+enum { POWER_RESET, POWER_IRQ1, POWER_TIMER, POWER_CD, POWER_RESTORE, POWER_BOOT_CD, POWER_BOOT_CHECK };
 
 /* Run the same source-checked CD_READ instruction owners used by the
  * loaded stage. The cold selector supplies its own live caller frame. */
@@ -68,7 +68,9 @@ static bool cold_cd_step(TheronV1NativePowerMachine *m,unsigned *cycles)
         }
         case 8:
             if (c->pc!=0xe1a4u) return false;
-            m->phase=POWER_RESET; m->cold_cd_phase=0; *cycles=0; return true;
+            if (!theron_v1_cd_media_read_sector(o->line.cd->media,0,m->boot_sector)) return false;
+            m->boot_sector_ready=true;
+            m->phase=POWER_BOOT_CHECK; m->cold_cd_phase=0; *cycles=0; return true;
         case 9: {
             TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(&o->bus,c,cycles);
             if (r==THERON_CD_RECOVERY_RESUME) { m->cold_cd_phase=7; continue; }
@@ -85,6 +87,104 @@ static bool cold_cd_step(TheronV1NativePowerMachine *m,unsigned *cycles)
         default: return false;
         }
     }
+}
+
+/* $E1A4 compares the first $04D5 bytes of the freshly read sector
+ * against System Card bank $1F:$DAE1. For the authenticated Track 02
+ * identities, those reference bytes equal sector zero of the disc. Use
+ * that immutable media projection without requiring firmware at runtime.
+ * The following $004A bytes are checked against zero by the source itself. */
+static bool boot_read(TheronV1NativePowerOn *o,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(&o->bus,a,v); }
+static bool boot_write(TheronV1NativePowerOn *o,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(&o->bus,a,v); }
+static void boot_nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u)); }
+static bool boot_pointer(TheronV1NativePowerOn *o,uint8_t zp,uint16_t *value)
+{
+    uint8_t lo,hi;
+    if (!boot_read(o,0x2000u|zp,&lo) || !boot_read(o,0x2000u|(uint8_t)(zp+1u),&hi))
+        return false;
+    *value=(uint16_t)(lo|((uint16_t)hi<<8)); return true;
+}
+static bool boot_check_step(TheronV1NativePowerMachine *m,unsigned *cycles)
+{
+    TheronV1NativePowerOn *o=m->owner;
+    TheronV1ColdCpu c=o->cpu;
+    uint8_t v,z=0;
+    uint16_t a,ref;
+    unsigned n=0;
+    if (o->bus.mpr[1]!=0xf8u || o->bus.mpr[7]!=0) return false;
+    switch (c.pc) {
+    case 0xe1a4: case 0xe1ac: case 0xe1b0: case 0xe1b4:
+    case 0xe1b8: case 0xe1bc: case 0xe1e0: case 0xe1e4:
+        c.a=c.pc==0xe1a4 ? 0x1f : c.pc==0xe1ac ? 0x28 :
+            c.pc==0xe1b0 ? 0xe1 : c.pc==0xe1b4 ? 0xda :
+            c.pc==0xe1b8 ? 0xd5 : c.pc==0xe1bc ? 4 :
+            c.pc==0xe1e0 ? 0x4a : 0;
+        boot_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe1a6:
+        if (!theron_v1_scene_cold_bus_set_mpr(&o->bus,6,c.a)) return false;
+        c.pc+=2; n=5; break;
+    case 0xe1a8: c.a=0; boot_nz(&c,0); c.pc+=2; n=2; break;
+    case 0xe1aa: case 0xe1ae: case 0xe1b2: case 0xe1b6:
+    case 0xe1ba: case 0xe1be: case 0xe1e2: case 0xe1e6:
+        z=c.pc==0xe1aa ? 0xec : c.pc==0xe1ae ? 0xed :
+            c.pc==0xe1b2 ? 0xee : c.pc==0xe1b6 ? 0xef :
+            c.pc==0xe1be || c.pc==0xe1e6 ? 0xfd : 0xfc;
+        if (!boot_write(o,0x2000u|z,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xe1c0: case 0xe1e8:
+        if (!boot_pointer(o,0xec,&a) || !boot_read(o,a,&c.a)) return false;
+        boot_nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0xe1c2:
+        if (!m->boot_sector_ready || !boot_pointer(o,0xee,&ref) ||
+            ref<0xdae1u || ref>=0xdfb6u || o->bus.mpr[6]!=0x1fu) return false;
+        v=m->boot_sector[ref-0xdae1u];
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u));
+        boot_nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=7; break;
+    case 0xe209: case 0x2b26: return false;
+    default: break;
+    }
+    if (!n) {
+        switch (c.pc) {
+        case 0xe1c4: case 0xe1ea:
+            if (c.p&2u) { c.pc+=2; n=2; }
+            else { c.pc=0xe209; n=4; } break;
+        case 0xe1c6: case 0xe1ca: case 0xe1cc: case 0xe1d0:
+        case 0xe1ec: case 0xe1f0: case 0xe1f2: case 0xe1f6:
+        case 0xe1d8: case 0xe1d6: case 0xe1fc: case 0xe1fe:
+            z=c.pc==0xe1c6 || c.pc==0xe1ec ? 0xec :
+                c.pc==0xe1ca || c.pc==0xe1f0 ? 0xed :
+                c.pc==0xe1cc || c.pc==0xe1f2 ? 0xee :
+                c.pc==0xe1d0 || c.pc==0xe1f6 ? 0xef :
+                c.pc==0xe1d6 || c.pc==0xe1fc ? 0xfd : 0xfc;
+            if (!boot_read(o,0x2000u|z,&v)) return false;
+            v=(uint8_t)(v+((c.pc==0xe1d8 || c.pc==0xe1d6 || c.pc==0xe1d4 ||
+                c.pc==0xe1fe || c.pc==0xe1fc || c.pc==0xe1fa) ? -1 : 1));
+            if (!boot_write(o,0x2000u|z,v)) return false;
+            boot_nz(&c,v); c.pc+=2; n=6; break;
+        case 0xe1c8: case 0xe1ce: case 0xe1d4:
+        case 0xe1ee: case 0xe1f4: case 0xe1fa:
+            if (!(c.p&2u)) { c.pc+=4; n=4; } else { c.pc+=2; n=2; } break;
+        case 0xe1d2: case 0xe1f8: case 0xe1da: case 0xe200:
+            if (!boot_read(o,0x20fc,&c.a)) return false;
+            boot_nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xe1dc: case 0xe202:
+            if (!boot_read(o,0x20fd,&v)) return false;
+            c.a|=v; boot_nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xe1de: case 0xe204:
+            if (c.p&2u) { c.pc+=2; n=2; }
+            else { c.pc=c.pc==0xe1de ? 0xe1c0 : 0xe1e8; n=4; } break;
+        case 0xe206:
+            if (!boot_write(o,0x2100u|c.sp,0xe2)) return false;
+            c.sp--;
+            if (!boot_write(o,0x2100u|c.sp,0x08)) return false;
+            c.sp--; c.pc=0x2b26; n=7; break;
+        default: return false;
+        }
+    }
+    o->cpu=c; *cycles=n; return true;
 }
 
 bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *m,
@@ -222,7 +322,7 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         m->irq=(TheronV1NativeResetIrqEntry){0};
         if (shadow) return THERON_POWER_MACHINE_STEP;
     }
-    if (m->phase!=POWER_RESET && m->phase!=POWER_BOOT_CD) return THERON_POWER_MACHINE_INVALID;
+    if (m->phase!=POWER_RESET && m->phase!=POWER_BOOT_CD && m->phase!=POWER_BOOT_CHECK) return THERON_POWER_MACHINE_INVALID;
     /* Splash instructions use the same clock, IRQ controller and live VDC
      * as the rest of reset. Finish any instruction before sampling IRQs. */
     if (m->splash_remaining) {
@@ -273,6 +373,23 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         }
         if (o->reset.reset.irq_window && !theron_v1_native_reset_irq_resume(&o->reset.reset,sample))
             return THERON_POWER_MACHINE_FAILED;
+    }
+    if (m->phase==POWER_BOOT_CHECK) {
+        if (o->cpu.pc==0x2b26u || o->cpu.pc==0xe209u) {
+            m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
+        }
+        uint64_t ratio=o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+        if (!theron_v1_host_line_clock_can_advance(&o->line,8u*ratio,budget))
+            return THERON_POWER_MACHINE_BLOCKED;
+        TheronV1AdpcmSchedule probe=*o->audio.audio;
+        if (theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+            return THERON_POWER_MACHINE_BLOCKED;
+        unsigned cycles=0;
+        m->previous_p=o->cpu.p;
+        if (!boot_check_step(m,&cycles) || cycles>8u) return THERON_POWER_MACHINE_FAILED;
+        m->splash_remaining=cycles*ratio;
+        m->sample_due=true;
+        return THERON_POWER_MACHINE_STEP;
     }
     if (m->phase==POWER_BOOT_CD) {
         uint64_t ratio=o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;

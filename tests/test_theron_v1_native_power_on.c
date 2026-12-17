@@ -238,9 +238,17 @@ int main(int argc,char **argv)
                     if (getenv("THERON_TEST_POWER_AUTO_RUN"))
                         assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
-                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe1a4));
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0x2b26));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        uint8_t lo,hi;
+                        assert(owner->bus.mpr[6]==0x1f);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2100u|(uint8_t)(owner->cpu.sp+1u)),&lo) && lo==0x08);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2100u|(uint8_t)(owner->cpu.sp+2u)),&hi) && hi==0xe2);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20ec,&lo) && lo==0x1f);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20ed,&hi) && hi==0x2d);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20fc,&lo) && !lo);
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20fd,&hi) && !hi);
                         for (unsigned j=0;j<4096;j++) {
                             uint8_t byte;
                             assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2800u+j),&byte));
@@ -248,7 +256,7 @@ int main(int argc,char **argv)
                                 (j/2048u)*(n2==6596608u ? 2048u : 2352u) +
                                 (n2==6596608u ? 0u : 16u) + j%2048u]);
                         }
-                        uint8_t track,lo,mid,hi;
+                        uint8_t track,mid;
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2269,&track) && track==2);
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2274,&hi));
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2275,&mid));

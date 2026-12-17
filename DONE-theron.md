@@ -14277,3 +14277,8 @@ the original CCD/IMG pair is unavailable.
 
 Timed tile scanning now executes the live reference call and resumes with
 the source stack. The paired timed Debug tests pass.
+
+Cold startup verifies the disc-derived boot signature and reaches $2B26.
+The offline check confirms the original System Card comparison bytes match
+both authenticated Track 02 images. Loaded startup and timed tile execution
+also advance. The Debug native suite passes with the US CloneCD audio skip.

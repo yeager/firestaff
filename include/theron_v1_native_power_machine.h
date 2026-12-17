@@ -13,6 +13,8 @@ typedef struct {
     uint64_t restore_remaining, splash_remaining;
     TheronV1ResetSplashOpaque splash_opaque;
     unsigned splash_phase, cold_cd_phase;
+    uint8_t boot_sector[2048];
+    bool boot_sector_ready;
     unsigned direct_start_phase;
     bool direct_start;
     unsigned phase, interrupted_phase, irq_depth;
