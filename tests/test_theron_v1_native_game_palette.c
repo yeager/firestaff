@@ -1,5 +1,6 @@
 #include "theron_v1_native_game_palette.h"
 #include "theron_v1_vce_palette_ports.h"
+#include "theron_v1_native_game_timed.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
@@ -9,6 +10,8 @@
 
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool sample_unused(void *ctx,uint8_t p,TheronV1CpuIrqSample *sample)
+{ (void)ctx; (void)p; (void)sample; return false; }
 static bool palette_write(void *ctx,uint32_t address,uint8_t value)
 {
     if (address<0x1fe402u || address>0x1fe405u) return false;
@@ -21,10 +24,12 @@ static void check(const char *path,const char *md5)
     uint8_t *track=malloc((size_t)length); assert(track);
     assert(fread(track,1,(size_t)length,f)==(size_t)length); fclose(f);
     TheronV1NativeGamePaletteSource source={0};
+    TheronV1NativeGameRasterSource raster_source={0};
     TheronV1SceneColdBanks68To6B *banks=malloc(sizeof *banks); assert(banks);
     assert(theron_v1_native_game_palette_source(track,(size_t)length,md5,&source));
     assert(!theron_v1_native_game_palette_source(track,(size_t)length,"invalid",&source));
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)length,md5,banks));
+    assert(theron_v1_native_game_raster_source(track,(size_t)length,md5,&raster_source));
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -66,6 +71,30 @@ static void check(const char *path,const char *md5)
         assert(line.master.elapsed_master-before==(count?103u:15u)*3u);
         if (count) assert(vce.colors[0x15c]==0x121 && vce.colors[0x15d]==0x45 && vce.address==0x15e);
     }
+    /* The timed coordinator executes the actual raster BSR and palette RTS
+     * on one live stack and clock. */
+    host.cpu=(TheronV1ColdCpu){source.jp?0x42cau:0x42cdu,0x55,0x23,0x45,4,0xf0};
+    unsigned counter=source.jp?0x2bau:0x2bdu;
+    cd[counter]=1; cd[counter+1]=2; ram[8]=0;
+    ram[0xd3]=2; ram[0xcf]=0xbc; ram[0xd0]=0x28; ram[0xd1]=0x5c; ram[0xd2]=1;
+    TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
+    TheronV1NativeGameTimed game;
+    assert(theron_v1_native_game_timed_bind(&game,&timed,sample_unused,NULL,4));
+    assert(theron_v1_native_game_timed_enable_raster(&game,&raster_source));
+    assert(theron_v1_native_game_timed_enable_palette(&game,&source));
+    assert(theron_v1_native_game_raster_begin(&game.raster,&raster_source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+    uint64_t before=line.master.elapsed_master;
+    for (unsigned i=0;;i++) {
+        assert(i<80);
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) break;
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME) assert(theron_v1_host_audio_clock_next_frame(&bridge));
+        else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+    }
+    assert(host.cpu.pc==(source.jp?0x42e9u:0x42ecu) && host.cpu.sp==0xee);
+    assert(line.master.elapsed_master-before==(58u+103u)*3u);
     free(vdc); free(cd); free(ram);
 }
 int main(void)

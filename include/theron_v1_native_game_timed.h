@@ -3,6 +3,7 @@
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_native_reset_irq.h"
 #include "theron_v1_native_game_raster.h"
+#include "theron_v1_native_game_palette.h"
 #include "theron_v1_host_pad_irq.h"
 #include "theron_v1_host_irq_tail.h"
 
@@ -17,6 +18,8 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     TheronV1NativeGameRasterSource raster_source;
     TheronV1NativeGameRaster raster;
+    TheronV1NativeGamePaletteSource palette_source;
+    TheronV1NativeGamePalette palette;
     uint64_t pad_remaining;
     uint16_t pad_pc;
     TheronV1CpuClockSpeed pad_speed;
@@ -25,7 +28,7 @@ typedef struct {
     uint16_t game_irq_base;
     unsigned game_irq_end;
     uint8_t previous_p;
-    bool bound,service_pending,faulted,raster_enabled;
+    bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done;
 } TheronV1NativeGameTimed;
 
 typedef enum {
@@ -53,6 +56,11 @@ bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *,
  * handler or reset boundary after this fragment. */
 bool theron_v1_native_game_timed_enable_pad(TheronV1NativeGameTimed *,
     const TheronV1HostPadSource *,const TheronV1HostIrqTailSource *);
+/* Opt in to the authenticated palette BSR target. The timed owner
+ * executes the palette subroutine through RTS and leaves the caller
+ * continuation at $42E9 JP/$42EC US. */
+bool theron_v1_native_game_timed_enable_palette(TheronV1NativeGameTimed *,
+    const TheronV1NativeGamePaletteSource *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1

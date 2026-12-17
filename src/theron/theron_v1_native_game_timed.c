@@ -23,6 +23,16 @@ bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_palette(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGamePaletteSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->raster_enabled ||
+        !source || !source->ready || source->jp!=g->raster_source.jp) return false;
+    g->palette_source=*source;
+    g->palette_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->service_pending ||
@@ -331,6 +341,21 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
         return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
     }
+    if (g->palette_done) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+    if (g->palette.active) {
+        bool instruction=!g->palette.remaining_master && !g->palette.returned;
+        uint8_t p=cpu->p;
+        if (speed!=g->palette.speed) goto fault;
+        TheronV1NativeGamePaletteResult r=theron_v1_native_game_palette_step(&g->palette,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_PALETTE_ERROR) goto fault;
+        if (r==THERON_GAME_PALETTE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_PALETTE_RETURN) {
+            g->palette.active=false; g->palette_done=true;
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->raster.active) {
         bool instruction=!g->raster.remaining_master && !g->raster.boundary;
         uint8_t p=cpu->p;
@@ -340,6 +365,12 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_GAME_RASTER_ERROR) goto fault;
         if (r==THERON_GAME_RASTER_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==THERON_GAME_RASTER_BOUNDARY) {
+            if (g->palette_enabled && cpu->pc==(g->palette_source.jp ? 0x4359u : 0x435cu)) {
+                if (!theron_v1_native_game_palette_begin(&g->palette,&g->palette_source,
+                    t->host,t->audio,speed)) goto fault;
+                g->raster.active=false;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
             if (g->pad_enabled && cpu->pc==g->pad_pc) {
                 if (!pad_begin(g,speed)) goto fault;
                 g->raster.active=false;
