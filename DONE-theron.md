@@ -14287,3 +14287,6 @@ Cold startup completes the second live boot comparison and reaches $2BFC.
 Loaded startup executes the indexed copy and returns to the next service.
 Timed tile execution follows the source split helper. The Debug native
 suite passes with the US CloneCD audio skip.
+
+Loaded startup now enters its next source helper with a live JSR frame.
+JP/US keyboard and mouse Debug bridge tests pass on trv2.

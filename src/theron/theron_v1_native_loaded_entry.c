@@ -2517,10 +2517,46 @@ static TheronV1LoadedEntryResult loaded_item_copy_pairs(TheronV1SceneColdMappedB
 #undef CHECK
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* Enter the next source helper after the indexed copy returns. */
+static TheronV1LoadedEntryResult loaded_item_call_helper(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+#define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+    uint8_t v,lo,hi;
+    CHECK(READ(0x831f,&v) && (v==0x57 || v==0x27));
+    bool jp=v==0x57;
+    uint16_t base=jp ? 0x56a6 : 0x562c;
+    CHECK(cpu->pc==base && READ(base,&v) && v==0x20 &&
+        READ((uint16_t)(base+1u),&lo) && lo==(jp ? 0x18 : 0xa2) &&
+        READ((uint16_t)(base+2u),&hi) && hi==(jp ? 0x53 : 0x52) &&
+        dir_frame(b,cpu->sp,3,jp ? 0x5598 : 0x551e) &&
+        dir_frame(b,cpu->sp,5,jp ? 0x555b : 0x54e1) &&
+        dir_frame(b,cpu->sp,7,jp ? 0x5950 : 0x58d6) &&
+        dir_frame(b,cpu->sp,9,jp ? 0x5918 : 0x589e) &&
+        dir_frame(b,cpu->sp,13,jp ? 0x575a : 0x56e0) &&
+        dir_frame(b,cpu->sp,17,0x8326) && dir_frame(b,cpu->sp,19,0x8023) &&
+        dir_frame(b,cpu->sp,21,0x4013));
+    TheronV1ColdCpu c=*cpu;
+    uint16_t ret=(uint16_t)(base+2u);
+    CHECK(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+    c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
+#undef READ
+#undef CHECK
+    *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if ((cpu->pc==0x56a6 || cpu->pc==0x562c) && b &&
+        (dir_frame(b,cpu->sp,3,0x5598) || dir_frame(b,cpu->sp,3,0x551e)))
+        return loaded_item_call_helper(b,cpu,cycles);
+
     uint8_t copy_region;
     if (b && theron_v1_scene_cold_bus_read(b,0x831f,&copy_region) &&
         ((copy_region==0x57 && cpu->pc>=0x56d1 && cpu->pc<=0x56e0) ||
