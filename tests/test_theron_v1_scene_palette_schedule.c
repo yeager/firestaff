@@ -162,12 +162,35 @@ static int run(const char *path,const char *md5,bool jp)
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_DONE);
     assert(schedule.phase==THERON_PAL_COMPLETE && !queue.count);
-    /* Nonzero record takes the unimplemented $C1E4 branch. */
+    /* Nonzero record enters the caller-owned $C1E4 subroutine sequence. */
     bank74_bytes[index_offset]=1;
     schedule.phase=THERON_PAL_BACKGROUND_DONE;
     assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,0,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_CONTINUE_C1E4);
     assert(schedule.phase==THERON_PAL_BASE_EXTERNAL && mpr3==0x74 && !ram.palette_2dfe);
+    TheronV1ScenePaletteSelectorSource select_source;
+    uint8_t table[9];
+    /* The selector source and table are authenticated against the media. */
+    f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long source_size=ftell(f); assert(source_size>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *source_raw=malloc((size_t)source_size);
+    assert(source_raw && fread(source_raw,1,(size_t)source_size,f)==(size_t)source_size);
+    fclose(f);
+    assert(theron_v1_scene_palette_selector_read(source_raw,(size_t)source_size,md5,&select_source));
+    assert(scene_media_copy_user(source_raw,(size_t)source_size,md5,
+        base+2u*8192u+0x283u,table,sizeof table));
+    free(source_raw);
+    TheronV1SceneBaseContinuation continuation={.call=THERON_BASE_CALL_5B60};
+    assert(theron_v1_palette_schedule_base_index(&schedule,&continuation,&background,
+        0x68,8,table,sizeof table,&bank,&mpr3,&selector,scratch,&ram)
+        ==THERON_PALETTE_OWNER_INVALID);
+    /* The completed call sequence is tested in the selector test. */
+    continuation.call=THERON_BASE_CALL_DONE;
+    assert(theron_v1_palette_schedule_base_index(&schedule,&continuation,&background,
+        0x68,8,table,sizeof table,&bank,&mpr3,&selector,scratch,&ram)
+        ==THERON_PALETTE_OWNER_DONE);
+    assert(schedule.phase==THERON_PAL_BASE_DONE && selector==table[8] && ram.palette_2dfe==1);
+    schedule.phase=THERON_PAL_BASE_EXTERNAL;
     display.route=THERON_MAIN_DISPLAY_MERGE;
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_INVALID);

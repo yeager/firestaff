@@ -49,7 +49,7 @@ bool theron_v1_scene_open_project_begin(const TheronV1SceneOpenProjectSource *s,
     return true;
 }
 
-bool theron_v1_scene_open_project_after_far(const TheronV1SceneOpenProjectSource *s,
+bool theron_v1_scene_open_project_after_save(const TheronV1SceneOpenProjectSource *s,
     TheronV1SceneOpenProject *state,uint8_t *ram,size_t size,uint8_t a,uint8_t x,uint8_t y,
     bool decimal,TheronV1SceneOpenProjectCall *out)
 {
@@ -72,7 +72,7 @@ bool theron_v1_scene_open_project_after_far(const TheronV1SceneOpenProjectSource
     ram[0xb7]=(uint8_t)(ram[0xb7]+0x0bu+(sum>>8));
     state->phase=2;
     /* Registers at the JSR $570D are A=final high byte, X/Y unchanged
-     * from the far return. */
+     * by the scratch-save trampoline and operand construction. */
     *out=(TheronV1SceneOpenProjectCall){(uint16_t)(s->jp ? 0x570du : 0x570fu),
                                       ram[0xb7],x,y};
     return true;
@@ -88,4 +88,18 @@ bool theron_v1_scene_open_project_finish(const TheronV1SceneOpenProjectSource *s
     *out=(TheronV1SceneOpenProjectCall){(uint16_t)(s->jp ? 0x57cau : 0x57ccu),
                                       value,0,0};
     state->phase=3; return true;
+}
+
+
+bool theron_v1_scene_open_project_resolve(const TheronV1SceneOpenProjectSource *s,
+    const TheronV1SceneProjectArithmeticSource *arithmetic,TheronV1SceneOpenProject *state,
+    uint8_t *ram,size_t size,bool decimal,TheronV1SceneOpenProjectCall *out)
+{
+    TheronV1SceneProjectArithmeticResult result;
+    if (!s || s->tag!=PROJECT_TAG || !arithmetic || s->jp!=arithmetic->jp ||
+        !state || state->phase!=2 || !ram || size<8192u || decimal || !out)
+        return false;
+    if (!theron_v1_scene_project_arithmetic(arithmetic,ram,size,false,&result))
+        return false;
+    return theron_v1_scene_open_project_finish(s,state,ram,size,result.a,out);
 }

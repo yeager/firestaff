@@ -15,10 +15,8 @@ typedef struct {
     uint8_t sample, remainder_0b, value_4d, mpr3;
 } TheronV1SceneGroundProjection;
 
-/* Live source bytes at the $5764 far return. $BB is the live compare
- * threshold, which need not equal the table sample passed to the far call.
- * $29 is the source
- * table index, independent of the party facing at $3F. */
+/* Live source bytes at $57C3. $BB is the comparison threshold.
+ * $29 is the source table index, independent of party facing at $3F. */
 typedef struct {
     uint8_t index_29, width_2d, height_2e, threshold_bb;
 } TheronV1SceneGroundLive;
@@ -28,10 +26,12 @@ bool theron_v1_scene_ground_projection_read(const uint8_t *track,size_t size,
 
 /* Project $5678/$567A through $5764/$5766 and $570D/$570F.
  * Uses the supplied live $29/$2D/$2E, the setup's $42/$43 target,
- * and the live $00+$0C bank view. The caller supplies $BB after the far call. The dimensions must match the
- * authenticated world. $29 is independent of the party facing.
- * The caller must establish that the far return preserves these inputs
- * and the setup's target, and returns X=$1E. On success scan_setup
+ * and the live $00+$0C bank view. The caller supplies $BB at the
+ * comparison. The dimensions must match the authenticated world.
+ * $453A/$4540 saves scratch and preserves incoming A/X/Y, then
+ * $5768/$576A stores A at $BB. The $5678/$567A entry supplies the
+ * table sample as A and $1E as X. Other callers may supply a
+ * different A. On success scan_setup
  * enters $568D/$568F, with $BA=1 and $4D=value_4d. The caller owns all
  * other scratch effects and may pass scan_setup to ground_scan_begin.
  * Binary arithmetic only. Failure leaves out unchanged. */

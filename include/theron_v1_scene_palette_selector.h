@@ -24,6 +24,31 @@ TheronV1SceneDirectionRoute theron_v1_scene_direction_prefix(
     const TheronV1ScenePaletteSelectorSource *source, uint8_t x, uint8_t bank_base,
     const TheronV1ScenePaletteBank *bank, TheronV1SceneDirectionPrefix *state);
 
+/* Bounded $C1E4..$C218 continuation. Each action requests an external
+ * source subroutine. The caller executes it and supplies its returned A/X/Z,
+ * while keeping $BB and $B1..$B8 live across calls. No subroutine or IRQ is
+ * simulated here. Stores outside the eight slots and a second store whose
+ * X changes the loop index are unsupported. Call names use JP addresses. */
+typedef enum {
+    THERON_BASE_CALL_INVALID = -1, THERON_BASE_CALL_DONE = 0,
+    THERON_BASE_CALL_5B60, THERON_BASE_CALL_5BC6_FIRST,
+    THERON_BASE_CALL_58E0_FIRST, THERON_BASE_CALL_52A1_FIRST,
+    THERON_BASE_CALL_5B62, THERON_BASE_CALL_5BC6_SECOND,
+    THERON_BASE_CALL_58E0_SECOND, THERON_BASE_CALL_52A1_SECOND
+} TheronV1SceneBaseCall;
+typedef struct { TheronV1SceneBaseCall call; uint8_t loop_x; } TheronV1SceneBaseContinuation;
+/* Only A, X and Z are represented. The caller owns other CPU state. */
+typedef struct { uint8_t a, x; bool zero; } TheronV1SceneBaseRegisters;
+
+bool theron_v1_scene_base_continue_begin(
+    const TheronV1ScenePaletteSelectorSource *source,
+    TheronV1SceneBaseContinuation *state, TheronV1SceneBaseRegisters *registers,
+    uint8_t *bb);
+bool theron_v1_scene_base_continue_return(
+    const TheronV1ScenePaletteSelectorSource *source,
+    TheronV1SceneBaseContinuation *state, TheronV1SceneBaseRegisters *registers,
+    uint8_t *bb, uint8_t slots[8]);
+
 /* At $C219 after the preceding nonzero $C1D1 path. slots are live
  * $20B1..$20B8. Sort descending in place, increment $B1, and calculate
  * $B9 and the clamped Y used by base_index. offset is the live $C28C

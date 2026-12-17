@@ -15,7 +15,7 @@ static bool code(const uint8_t *track, size_t size, const char *md5, size_t base
 bool theron_v1_scene_palette_selector_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1ScenePaletteSelectorSource *out)
 {
-    uint8_t prefix[21], continuation[47], calc[99], table[9], offset[14];
+    uint8_t prefix[21], continuation[47], calc[99], table[9], offset[14], loop[53];
     if (!track || !md5 || !out ||
         !theron_v1_track02_raw_bytes_match_md5(track,size,md5)) return false;
     bool jp = scene_media_jp(md5);
@@ -24,9 +24,20 @@ bool theron_v1_scene_palette_selector_read(const uint8_t *track, size_t size,
     size_t base = jp ? 0x81800u : 0x82000u;
     if (!code(track,size,md5,base,0x68,jp?0x4f6e:0x4f73,prefix,sizeof prefix) ||
         !code(track,size,md5,base,0x68,jp?0x4f83:0x4f88,continuation,sizeof continuation) ||
+        !code(track,size,md5,base,0x6a,0xc1e4,loop,sizeof loop) ||
         !code(track,size,md5,base,0x6a,0xc219,calc,sizeof calc) ||
         !code(track,size,md5,base,0x6a,0xc283,table,sizeof table) ||
         !code(track,size,md5,base,0x6a,0xc28c,offset,sizeof offset)) return false;
+    const uint8_t expected_loop[53] = {
+        0xa2,0x03,0x86,0xbb,0x20,jp?0x60:0x62,0x5b,
+        0x20,jp?0xc6:0xc8,0x5b,0xa6,0xbb,0x20,jp?0xe0:0xe2,0x58,0xf0,0x07,
+        0x20,jp?0xa1:0xa6,0x52,0x95,0xb1,0x80,0x02,0x74,0xb1,
+        0xa9,0x00,0x20,jp?0x62:0x64,0x5b,0x20,jp?0xc6:0xc8,0x5b,
+        0xa6,0xbb,0x20,jp?0xe0:0xe2,0x58,0xf0,0x07,
+        0x20,jp?0xa1:0xa6,0x52,0x95,0xb5,0x80,0x02,0x74,0xb5,
+        0xca,0x10,0xcd
+    };
+    if (memcmp(loop,expected_loop,sizeof loop)) return false;
     if (prefix[0]!=0xe4 || prefix[1]!=0x29 || prefix[9]!=0x86 || prefix[10]!=0x29 ||
         prefix[11]!=0xbd || prefix[12]!=(jp?0x1d:0xf1) || prefix[16]!=0xbd ||
         continuation[0]!=0x8a || continuation[1]!=0x0a || continuation[2]!=0xaa ||
@@ -113,5 +124,68 @@ bool theron_v1_scene_direction_continue(
     pointer = (uint16_t)(pointer + (source->region == 1u ? 0x6979u : 0x694du));
     *out = (TheronV1SceneDirectionContinuation){bank->bytes[tile], high, page,
                                                 (uint8_t)(2u*x),pointer};
+    return true;
+}
+
+bool theron_v1_scene_base_continue_begin(
+    const TheronV1ScenePaletteSelectorSource *source,
+    TheronV1SceneBaseContinuation *state, TheronV1SceneBaseRegisters *r,
+    uint8_t *bb)
+{
+    if (!valid(source) || !state || !r || !bb) return false;
+    r->x=3; r->zero=false; *bb=3;
+    state->call=THERON_BASE_CALL_5B60; state->loop_x=3;
+    return true;
+}
+
+bool theron_v1_scene_base_continue_return(
+    const TheronV1ScenePaletteSelectorSource *source,
+    TheronV1SceneBaseContinuation *state, TheronV1SceneBaseRegisters *r,
+    uint8_t *bb, uint8_t slots[8])
+{
+    if (!valid(source) || !state || !r || !bb || !slots) return false;
+    switch (state->call) {
+    case THERON_BASE_CALL_5B60:
+        state->call=THERON_BASE_CALL_5BC6_FIRST; return true;
+    case THERON_BASE_CALL_5BC6_FIRST:
+        r->x=*bb; r->zero=r->x==0;
+        state->call=THERON_BASE_CALL_58E0_FIRST; return true;
+    case THERON_BASE_CALL_58E0_FIRST:
+        if (!r->zero) { state->call=THERON_BASE_CALL_52A1_FIRST; return true; }
+        if (r->x>=4) return false;
+        slots[r->x]=0;
+        break;
+    case THERON_BASE_CALL_52A1_FIRST:
+        if (r->x>=4) return false;
+        slots[r->x]=r->a;
+        break;
+    case THERON_BASE_CALL_5B62:
+        state->call=THERON_BASE_CALL_5BC6_SECOND; return true;
+    case THERON_BASE_CALL_5BC6_SECOND:
+        r->x=*bb; r->zero=r->x==0;
+        state->call=THERON_BASE_CALL_58E0_SECOND; return true;
+    case THERON_BASE_CALL_58E0_SECOND:
+        if (!r->zero) { state->call=THERON_BASE_CALL_52A1_SECOND; return true; }
+        if (r->x>=4 || r->x!=state->loop_x) return false;
+        slots[4u+r->x]=0;
+        goto next;
+    case THERON_BASE_CALL_52A1_SECOND:
+        if (r->x>=4 || r->x!=state->loop_x) return false;
+        slots[4u+r->x]=r->a;
+        goto next;
+    default: return false;
+    }
+    /* $C1FE: LDA #0, followed by the second call. */
+    r->a=0; r->zero=true;
+    state->call=THERON_BASE_CALL_5B62;
+    return true;
+next:
+    /* $C216: DEX/BPL. Limit stores to the four supported indices. */
+    r->x=(uint8_t)(r->x-1u); r->zero=r->x==0;
+    if (r->x & 0x80u) state->call=THERON_BASE_CALL_DONE;
+    else {
+        *bb=r->x; state->loop_x=r->x; r->zero=r->x==0;
+        state->call=THERON_BASE_CALL_5B60;
+    }
     return true;
 }

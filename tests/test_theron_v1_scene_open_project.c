@@ -54,6 +54,8 @@ static int run(const char *path,const char *md5)
     assert(fread(data,1,(size_t)n,f)==(size_t)n); fclose(f);
     TheronV1SceneOpenProjectSource source,save;
     assert(theron_v1_scene_open_project_read(data,(size_t)n,md5,&source));
+    TheronV1SceneProjectArithmeticSource arithmetic;
+    assert(theron_v1_scene_project_arithmetic_read(data,(size_t)n,md5,&arithmetic));
     save=source; data[0]^=1;
     assert(!theron_v1_scene_open_project_read(data,(size_t)n,md5,&source));
     assert(!memcmp(&source,&save,sizeof source)); data[0]^=1;
@@ -75,7 +77,7 @@ static int run(const char *path,const char *md5)
         TheronV1SceneOpenProject state={0}; TheronV1SceneOpenProjectCall call={0};
         assert(theron_v1_scene_open_project_begin(&source,&step,&state,&call));
         assert(call.pc==step.next_pc && call.a==a.a && call.x==a.x && call.y==a.y);
-        assert(theron_v1_scene_open_project_after_far(&source,&state,b.ram,
+        assert(theron_v1_scene_open_project_after_save(&source,&state,b.ram,
             sizeof b.ram,b.a,b.x,b.y,false,&call));
         reference(&a,code,(uint16_t)(0x5768u+shift),(uint16_t)(0x57c0u+shift));
         assert(b.ram[0xbb]==(uint8_t)(y+variant));
@@ -86,7 +88,24 @@ static int run(const char *path,const char *md5)
                 fprintf(stderr,"$%04x source=%02x native=%02x\n",i,a.ram[i],b.ram[i]);
             abort();
         }
-        /* $570D is external and may change $BB before returning. */
+        if (x==0 && y<32u) {
+            uint8_t composed[8192],separate[8192];
+            memcpy(composed,b.ram,sizeof composed);
+            memcpy(separate,b.ram,sizeof separate);
+            TheronV1SceneOpenProject combined=state,split=state;
+            TheronV1SceneOpenProjectCall c1,c2;
+            TheronV1SceneProjectArithmeticResult result;
+            assert(!theron_v1_scene_open_project_resolve(&source,&arithmetic,&combined,
+                composed,sizeof composed,true,&c1));
+            assert(!memcmp(composed,b.ram,sizeof composed) && combined.phase==state.phase);
+            assert(theron_v1_scene_project_arithmetic(&arithmetic,separate,sizeof separate,false,&result));
+            assert(theron_v1_scene_open_project_finish(&source,&split,separate,sizeof separate,result.a,&c2));
+            assert(theron_v1_scene_open_project_resolve(&source,&arithmetic,&combined,
+                composed,sizeof composed,false,&c1));
+            assert(c1.pc==c2.pc && c1.a==c2.a && combined.phase==split.phase);
+            assert(!memcmp(composed,separate,sizeof composed));
+        }
+        /* Control $570D's return and $BB independently at the test boundary. */
         a.a=b.a=(uint8_t)(y+variant*64u);
         a.ram[0xbb]=b.ram[0xbb]=(uint8_t)(x+variant*31u);
         assert(theron_v1_scene_open_project_finish(&source,&state,b.ram,

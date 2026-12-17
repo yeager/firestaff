@@ -2,6 +2,7 @@
 #define THERON_V1_SCENE_PALETTE_SCHEDULE_H
 
 #include "theron_v1_scene_sprite_palette.h"
+#include "theron_v1_scene_palette_selector.h"
 #include "theron_v1_scene_vblank_wait.h"
 #include "theron_v1_scene_palette_publication.h"
 
@@ -70,6 +71,16 @@ TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,
     const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
     uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram);
+
+/* Rejoin $C26C after the nonzero continuation and $C219 selection.
+ * Y and table are the live results of the caller's selector calculation.
+ * No IRQ is delivered during this bounded copy. */
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_index(
+    TheronV1PaletteSchedule *state, const TheronV1SceneBaseContinuation *continuation,
+    const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t y,
+    const uint8_t *table, size_t table_size, const TheronV1ScenePaletteBank *bank76,
+    uint8_t *mpr3, uint8_t *selector, uint8_t scratch[32],
+    TheronV1SceneMainDisplayRam *ram);
 
 /* At the main-display entry ($4222 JP / $4225 US), map MPR5 and
  * hand $A097 to the caller. The caller executes the scene and all other

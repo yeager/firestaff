@@ -25,6 +25,50 @@ static void verify(const char *path, const char *md5, bool jp)
     track[0]^=1;
     assert(!theron_v1_scene_palette_selector_read(track,(size_t)length,md5,&source));
     free(track);
+    /* The external callees are represented by explicit register returns.
+     * Alternate both conditional stores, including Z independent of A. */
+    TheronV1SceneBaseContinuation continuation={0};
+    TheronV1SceneBaseRegisters regs={.a=0x9a};
+    uint8_t bb=0xff, collected[8]; memset(collected,0xee,sizeof collected);
+    assert(theron_v1_scene_base_continue_begin(&source,&continuation,&regs,&bb));
+    assert(bb==3 && regs.x==3 && !regs.zero);
+    for (int x=3;x>=0;--x) {
+        assert(continuation.call==THERON_BASE_CALL_5B60 && bb==(uint8_t)x);
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        assert(continuation.call==THERON_BASE_CALL_5BC6_FIRST);
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        assert(continuation.call==THERON_BASE_CALL_58E0_FIRST && regs.x==(uint8_t)x);
+        regs.zero=(x&1)!=0; regs.a=0x71;
+        if (regs.zero) {
+            TheronV1SceneBaseContinuation saved=continuation;
+            regs.x=4;
+            assert(!theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+            assert(continuation.call==saved.call);
+            regs.x=(uint8_t)x;
+        }
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        if (!(x&1)) {
+            assert(continuation.call==THERON_BASE_CALL_52A1_FIRST);
+            regs.a=(uint8_t)(0x40+x); regs.x=(uint8_t)x;
+            assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        }
+        assert(collected[x]==((x&1)?0:0x40+x));
+        assert(continuation.call==THERON_BASE_CALL_5B62 && !regs.a && regs.zero);
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        assert(continuation.call==THERON_BASE_CALL_5BC6_SECOND);
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        assert(continuation.call==THERON_BASE_CALL_58E0_SECOND && regs.x==(uint8_t)x);
+        regs.zero=(x&1)==0; regs.a=0x62;
+        assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        if (x&1) {
+            assert(continuation.call==THERON_BASE_CALL_52A1_SECOND);
+            regs.a=(uint8_t)(0x50+x); regs.x=(uint8_t)x;
+            assert(theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
+        }
+        assert(collected[4+x]==((x&1)?0x50+x:0));
+    }
+    assert(continuation.call==THERON_BASE_CALL_DONE && regs.x==255);
+    assert(!theron_v1_scene_base_continue_return(&source,&continuation,&regs,&bb,collected));
     TheronV1ScenePaletteBank view={0x74,bank,sizeof bank};
     TheronV1SceneDirectionPrefix direction={0xff,0,0,0};
     assert(theron_v1_scene_direction_prefix(&source,2,0x68,&view,&direction)==

@@ -118,6 +118,22 @@ TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     return r;
 }
 
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_index(
+    TheronV1PaletteSchedule *s, const TheronV1SceneBaseContinuation *continuation,
+    const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t y,
+    const uint8_t *table, size_t table_size, const TheronV1ScenePaletteBank *bank76,
+    uint8_t *mpr3, uint8_t *selector, uint8_t scratch[32],
+    TheronV1SceneMainDisplayRam *ram)
+{
+    if (!s || s->phase!=THERON_PAL_BASE_EXTERNAL || !continuation ||
+        continuation->call!=THERON_BASE_CALL_DONE || !ram)
+        return THERON_PALETTE_OWNER_INVALID;
+    TheronV1ScenePaletteOwnerRoute r=theron_v1_scene_base_index(source,base,y,
+        table,table_size,bank76,mpr3,selector,scratch,&ram->palette_2dfe);
+    if (r==THERON_PALETTE_OWNER_DONE) s->phase=THERON_PAL_BASE_DONE;
+    return r;
+}
+
 TheronV1SceneMainDisplayRoute theron_v1_palette_schedule_display_begin(
     TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
     const TheronV1SceneMainDisplaySource *source, TheronV1SceneMainDisplayRam *ram,

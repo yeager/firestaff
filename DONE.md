@@ -1,5 +1,29 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron host scene scan
+
+Bound pending regional scene publication to the host scan start event.
+The adapter forwards scan events and rejects stale poses. Source CPU
+scheduling and SDL runtime integration remain open.
+
+## 2026-12-17 — Theron base palette continuation
+
+Added the source-owned $C1E4 continuation with explicit external
+call returns and live scratch. The scheduler rejoins the selector at
+$C26C. Regional media tests cover the supported transitions.
+
+## 2026-12-17 — Theron ground entry bridge
+
+Bound the source ground entry to live selector fields and the mapped
+sample. Verified the scratch-save trampoline and corrected its API
+description. The bridge stops at the ground scan boundary.
+
+## 2026-12-17 — Theron projection arithmetic
+
+Added the bounded source arithmetic routine with scratch and register
+results. Regional instruction comparisons cover controlled inputs.
+Live scene entry and CPU timing remain caller-owned.
+
 ## 2026-12-17 — Theron sprite palette scheduling
 
 Bound the first sprite palette resume to the live mapped bank. The US

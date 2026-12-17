@@ -1,0 +1,44 @@
+#ifndef THERON_V1_HOST_SCENE_SCAN_H
+#define THERON_V1_HOST_SCENE_SCAN_H
+#include "theron_v1_host_scan_frame.h"
+#include "theron_v1_boot_scene_present_jp.h"
+#include "theron_v1_boot_scene_present_us.h"
+
+typedef enum {
+    THERON_HOST_SCENE_JP=1,
+    THERON_HOST_SCENE_US=2
+} TheronV1HostSceneRegion;
+
+typedef enum {
+    THERON_HOST_SCENE_NO_PUBLICATION,
+    THERON_HOST_SCENE_PUBLISHED,
+    THERON_HOST_SCENE_PUBLICATION_FAILED
+} TheronV1HostScenePublication;
+
+/* The caller owns all devices, source execution and frame storage. A pending
+ * draw must belong to the supplied device. The selected presentation and all
+ * of its resources must remain live throughout the scan. */
+typedef struct {
+    TheronV1HostSceneRegion region;
+    union {
+        TheronV1BootScenePresentationJP *jp;
+        TheronV1BootScenePresentationUS *us;
+    } presentation;
+    const TheronV1VcePalettePorts *vce;
+    const uint8_t *vce_control;
+    int presentation_is_v2, hud_launch_mode;
+    unsigned char *framebuffer;
+    int width, height;
+} TheronV1HostSceneScan;
+
+/* Publish a pending draw at the first qualifying active line, before the
+ * caller's LINE_STARTED callback. All scan events are forwarded in order.
+ * The callback still owns CPU work, IRQs and device changes. It must not
+ * advance the scan clock. No source draw or CPU timing is synthesized.
+ * A false result can leave scan/device state partially advanced, including a
+ * consumed draw. publication reports whether publication was attempted.
+ * The caller must recover or discard an interrupted scan clock. */
+bool theron_v1_host_scene_scan_frame(TheronV1HostSceneScan *,
+    TheronV1VdcDisplayClock *, Theron_V1_VdcDevice *,
+    TheronV1HostScanCallback, void *, TheronV1HostScenePublication *);
+#endif
