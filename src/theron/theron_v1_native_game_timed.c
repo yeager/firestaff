@@ -323,6 +323,96 @@ static int pad_step(TheronV1NativeGameTimed *g,uint64_t budget)
     return g->pad_remaining ? 0 : (int)g->pad_boundary;
 }
 
+bool theron_v1_native_game_timed_enable_joypad(TheronV1NativeGameTimed *g,
+    const TheronV1NativeJoypadSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !source || !source->ready ||
+        !g->pad_enabled || g->pad_pc!=(source->jp ? 0x4346u : 0x4349u)) return false;
+    g->joy_source=*source; g->joy_enabled=true; return true;
+}
+
+static uint16_t joy_base(bool jp) { return jp ? 0x470au : 0x4710u; }
+static uint16_t joy_map(bool jp) { return jp ? 0x4505u : 0x450bu; }
+static bool joy_begin(TheronV1NativeGameTimed *g)
+{
+    TheronV1SceneColdHost *h=g->timed->host;
+    bool jp=g->joy_source.jp;
+    uint8_t code[]={0xad,0x0d,0x29,0xc9,0,0xd0,7,0xad,0xb8,0x28,0x29,0x0f,0xd0,0x0a,
+        0xa9,3,0x20,0x05,0x45,0x20,0x6b,0xd2,0x80,6,0x9c,0x20,0x29,0x9c,0x21,0x29};
+    static const uint8_t mapper[]={0x08,0x48,0x18,0x65,0,0x53,0x40,0x68,0x28,0x60};
+    if (!jp) { code[17]=0x0b; code[20]=0x79; }
+    if (!g->joy_source.ready || h->cpu.pc!=joy_base(jp) ||
+        (h->cpu.p&0x2cu)!=4u || h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
+        !pad_matches(&h->bus,joy_base(jp),code,sizeof code) ||
+        !pad_matches(&h->bus,joy_map(jp),mapper,sizeof mapper)) return false;
+    g->joy_active=true; g->joy_boundary=false; return true;
+}
+/* 2 requests the source MPR helper, 1 transfers the callee/post boundary. */
+static int joy_step(TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint64_t budget)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *b=&t->host->bus;
+    TheronV1ColdCpu c=t->host->cpu;
+    if (g->joy_remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            t->audio,g->joy_remaining,budget,&used);
+        g->joy_remaining-=used;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+            return -1;
+        if (g->joy_remaining) return 0;
+    }
+    if (g->joy_boundary) return 1;
+    if (g->map.active) return 0;
+    if (c.pc==joy_map(g->joy_source.jp)) return 2;
+    uint16_t base=joy_base(g->joy_source.jp);
+    unsigned off=(uint16_t)(c.pc-base),cycles;
+    switch (off) {
+    case 0: case 7: cycles=5; break;
+    case 3: case 10: case 14: cycles=2; break;
+    case 5: case 12: cycles=(c.p&2u)?2:4; break;
+    case 16: case 19: cycles=7; break;
+    case 24: case 27: cycles=5; break;
+    default: return -1;
+    }
+    uint64_t ticks=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!theron_v1_host_line_clock_can_advance(t->audio->line,ticks,budget)) return -1;
+    TheronV1AdpcmSchedule probe=*t->audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return -1;
+    uint8_t old_p=c.p,v;
+    switch (off) {
+    case 0: case 7:
+        if (!theron_v1_scene_cold_bus_read(b,off ? 0x28b8u : 0x290du,&c.a)) return -1;
+        pad_nz(&c,c.a); c.pc+=3; break;
+    case 3:
+        c.p=(uint8_t)((c.p&~1u)|1u); pad_nz(&c,c.a); c.pc+=2; break;
+    case 5: case 12: c.pc+=(c.p&2u)?2u:(off==5 ? 9u : 12u); break;
+    case 10: c.a&=15u; pad_nz(&c,c.a); c.pc+=2; break;
+    case 14: c.a=3; pad_nz(&c,c.a); c.pc+=2; break;
+    case 16: case 19: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!pad_push(b,&c,(uint8_t)(ret>>8)) || !pad_push(b,&c,(uint8_t)ret)) return -1;
+        c.pc=off==16 ? joy_map(g->joy_source.jp) : (g->joy_source.jp?0xd26bu:0xd279u);
+        if (off==19) g->joy_boundary=true;
+        break;
+    }
+    case 24: case 27:
+        v=0;
+        if (!theron_v1_scene_cold_bus_write(b,off==24?0x2920u:0x2921u,v)) return -1;
+        c.pc+=3; if (off==27) g->joy_boundary=true; break;
+    default: return -1;
+    }
+    g->previous_p=old_p; t->host->cpu=c; g->joy_remaining=ticks;
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        t->audio,ticks,budget,&used);
+    g->joy_remaining-=used;
+    if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED && r!=THERON_V1_CLOCK_BRIDGE_FRAME)
+        return -1;
+    return g->joy_remaining ? 0 : (int)g->joy_boundary;
+}
+
 TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint64_t budget,uint16_t *vector)
 {
@@ -334,11 +424,40 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
     if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->map.active) {
+        bool instruction=!g->map.remaining_master && !g->map.returned;
+        uint8_t p=cpu->p;
+        if (speed!=g->map.speed) goto fault;
+        TheronV1NativeGameMapResult r=theron_v1_native_game_map_step(&g->map,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_MAP_ERROR) goto fault;
+        if (r==THERON_GAME_MAP_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_MAP_RETURN) g->map.active=false;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->joy_active) {
+        if (speed!=g->pad_speed) goto fault;
+        int r=joy_step(g,speed,budget);
+        if (r<0) goto fault;
+        if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==2) {
+            TheronV1NativeGameMapSource source={true,g->joy_source.jp};
+            if (!theron_v1_native_game_map_begin(&g->map,&source,t->host,t->audio,speed))
+                goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->pad_active) {
         if (speed!=g->pad_speed) goto fault;
         int r=pad_step(g,budget);
         if (r<0) goto fault;
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==1 && g->joy_enabled && cpu->pc==joy_base(g->joy_source.jp)) {
+            if (!joy_begin(g)) goto fault;
+            g->pad_active=false;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->palette_done) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;

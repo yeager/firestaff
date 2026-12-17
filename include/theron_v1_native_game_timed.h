@@ -6,6 +6,8 @@
 #include "theron_v1_native_game_palette.h"
 #include "theron_v1_host_pad_irq.h"
 #include "theron_v1_host_irq_tail.h"
+#include "theron_v1_native_pad_irq.h"
+#include "theron_v1_native_game_map.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -20,6 +22,10 @@ typedef struct {
     TheronV1NativeGameRaster raster;
     TheronV1NativeGamePaletteSource palette_source;
     TheronV1NativeGamePalette palette;
+    TheronV1NativeJoypadSource joy_source;
+    TheronV1NativeGameMap map;
+    uint64_t joy_remaining;
+    bool joy_enabled,joy_active,joy_boundary;
     uint64_t pad_remaining;
     uint16_t pad_pc;
     TheronV1CpuClockSpeed pad_speed;
@@ -56,6 +62,11 @@ bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *,
  * handler or reset boundary after this fragment. */
 bool theron_v1_native_game_timed_enable_pad(TheronV1NativeGameTimed *,
     const TheronV1HostPadSource *,const TheronV1HostIrqTailSource *);
+/* Continue the zero-gate branch through the source-verified joypad
+ * prefix and MPR helper. The caller owns the $D26B/$D279 callee and
+ * the subsequent IRQ continuation. */
+bool theron_v1_native_game_timed_enable_joypad(TheronV1NativeGameTimed *,
+    const TheronV1NativeJoypadSource *);
 /* Opt in to the authenticated palette BSR target. The timed owner
  * executes the palette subroutine through RTS and leaves the caller
  * continuation at $42E9 JP/$42EC US. */

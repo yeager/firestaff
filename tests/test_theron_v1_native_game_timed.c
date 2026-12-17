@@ -248,6 +248,48 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x2927,&v) && v==(gate_set==1 ? 0 : 0xff));
         game.pad_active=false; game.pad_boundary=false; game.pad_remaining=0;
     }
+    /* Continue the live zero gate with authenticated joypad and mapper
+     * code. Controlled RAM covers both call paths and the no-call path. */
+    TheronV1NativeJoypadSource joy={0};
+    assert(theron_v1_native_joypad_source_read(t2,n2,argv[2],&joy));
+    assert(theron_v1_native_game_timed_enable_joypad(&game,&joy));
+    uint16_t joy_pc=jp?0x470a:0x4710, map_pc=jp?0x4505:0x450b;
+    uint16_t joy_starts[]={joy_pc,map_pc}; unsigned joy_lengths[]={30,10};
+    for (unsigned k=0;k<2;k++) {
+        size_t u=(jp ? 0x81800u : 0x82000u)+(joy_starts[k]&8191u);
+        size_t r=iso ? u-(jp ? 224u : 225u)*2048u : (u/2048u)*2352u+16u+u%2048u;
+        assert(r+joy_lengths[k]<=n2);
+        for (unsigned j=0;j<joy_lengths[k];j++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,joy_starts[k]+j,t2[r+j]));
+    }
+    for (unsigned route=0;route<3;route++) {
+        game.pad_active=true; game.pad_boundary=true; game.pad_speed=THERON_CPU_CLOCK_HIGH;
+        game.joy_active=false; game.joy_boundary=false;
+        memset(&game.map,0,sizeof game.map);
+        host->cpu=(TheronV1ColdCpu){.pc=joy_pc,.p=4,.sp=0xf0};
+        host->bus.mpr[6]=0x70;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x7d));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x290d,route==0 ? 1 : 0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b8,route==1 ? 0 : 0x11));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2922,0));
+        uint64_t ticks=timed->audio->line->master.elapsed_master;
+        TheronV1NativeGameTimedResult result=THERON_NATIVE_GAME_TIMED_STEP;
+        for (unsigned i=0;i<100;i++) {
+            uint16_t vector=0;
+            result=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            if (result==THERON_NATIVE_GAME_TIMED_FRAME)
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            else if (result==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) break;
+            else assert(result==THERON_NATIVE_GAME_TIMED_STEP);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(result==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER);
+        assert(host->cpu.pc==(route==2 ? joy_pc+30u : jp ? 0xd26bu : 0xd279u));
+        assert(host->cpu.sp==(route==2 ? 0xf0u : 0xeeu));
+        assert(host->bus.mpr[6]==(route==2 ? 0x70u : 0x80u));
+        assert(timed->audio->line->master.elapsed_master==ticks+(route==0 ? 59u : route==1 ? 66u : 30u)*3u);
+    }
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
