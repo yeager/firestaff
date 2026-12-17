@@ -5,6 +5,7 @@
 #include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_boot.h"
@@ -382,6 +383,27 @@ int main(int argc,char **argv)
         assert(stage->runtime.host.cpu.pc==0x40b7 &&
             stage->runtime.host.cpu.sp==(uint8_t)(caller_sp+1u) &&
             bus->mpr[5]==0x85 && bus->mpr[6]==0x86);
+        static const uint16_t pcs[]={0x40b7,0x40b9,0x4814,0x4816,0x4818,
+            0x481a,0x481c,0x481d,0x481f,0x4821,0x4823,0x4825,0x4826,
+            0x4827,0x4829,0x482b,0x482c,0x482e,0x4830,0x4832,0x4834,
+            0x4836,0x4838,0x483a,0x483c,0x483e};
+        TheronV1ColdCpu *cpu=&stage->runtime.host.cpu;
+        for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
+            unsigned cycles=0;
+            assert(cpu->pc==pcs[i]);
+            if (!theron_v1_native_boot_pointer_step(bus,cpu,&cycles)) {
+                fprintf(stderr,"pointer rejected PC %04x, SP %02x\n",cpu->pc,cpu->sp);
+                abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==0x383e && cpu->sp==0xf9 && cpu->a==1 &&
+            cpu->x==3 && cpu->y==2 && (cpu->p&0xcfu)==0);
+        static const uint8_t stack[]={0x40,0x48,0xbb,0x40,0x1d,0x40};
+        for (unsigned i=0;i<sizeof stack;i++) assert(ram[0x1fa+i]==stack[i]);
+        assert(ram[0]==0xd3 && ram[1]==0x37 && ram[2]==0);
+        assert(ram[0x20]==0 && ram[0x21]==0x28 && ram[0x22]==0 &&
+            ram[0x23]==3 && ram[0x24]==0xff && ram[0x25]==1 && ram[0x1e]==1);
         goto cleanup_case;
     }
     assert(probe_absent && !probe_present && !probe_io_swapped);

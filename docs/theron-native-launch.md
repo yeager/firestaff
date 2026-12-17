@@ -236,3 +236,5 @@ The optional System Card tests compare the projected display rows and vector
 source windows against a private, hash-verified firmware image. Runtime
 execution requires no firmware image. JP and US boot-bridge tests exercise
 the loaded return and bank mapping with original media.
+The subsequent $40B7 and $4814 routines initialize the next pointers and
+call $383E. The live frontend tests verify that both regions reach this call.

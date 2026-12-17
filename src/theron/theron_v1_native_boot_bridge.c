@@ -415,13 +415,6 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
-        /* The loaded bank restore calls the game continuation at $40B7. */
-        if (b->phase==BOOT_LOADED && h->cpu.pc==0x40b7u) {
-            if (b->game.service_pending)
-                return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
-            b->game.previous_p=b->previous; b->phase=BOOT_GAME;
-            return THERON_BOOT_BRIDGE_STEP;
-        }
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;

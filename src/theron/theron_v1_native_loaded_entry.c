@@ -1,4 +1,5 @@
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_native_loaded_vdc.h"
 #include "theron_v1_native_loaded_video_init.h"
@@ -4238,6 +4239,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x40b7 || cpu->pc==0x40b9 || (cpu->pc>=0x4814 && cpu->pc<=0x483e))
+        return theron_v1_native_boot_pointer_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (cpu->pc==0x4014 || cpu->pc==0x4015 || cpu->pc==0x4016 ||
         cpu->pc==0x4018 || cpu->pc==0x4019 || cpu->pc==0x401b)
         return loaded_bank_return(b,cpu,cycles);
