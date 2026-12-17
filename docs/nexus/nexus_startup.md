@@ -2489,3 +2489,12 @@ require independent verification.
 The real-media test compares all 1,596 textures in playable LEV01 through
 LEV15 against the byte-format decoder and checks rejection of modified source
 bytes and insufficient output capacity.
+
+### Japanese title background admission
+
+The Japanese title menu requires its decoded NBG0 bitmap before the layout is
+admitted or rendered. A missing bitmap leaves the framebuffer unchanged. The
+retail layout test compares all three selections and 15 marker frames against
+an independently assembled reference from the packed TITLE.BIN sprites and
+the NBG0 source. The optional Ymir snapshot checks also verify the title
+command, texture and palette joins.

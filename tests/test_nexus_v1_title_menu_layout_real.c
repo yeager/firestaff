@@ -265,10 +265,13 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
                vram, sizeof(vram), &head) && head == initial_head;
 }
 
+static uint32_t expected_nbg_colour(const uint8_t *word);
+
 static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     static uint8_t source[112216];
+    static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
     static Nexus_TitleScreen title;
     static Nexus_Framebuffer framebuffer;
     Nexus_V1_RetailTitleMenuState state;
@@ -299,6 +302,14 @@ static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
     for (x = 0; x < sizeof(framebuffer); ++x)
         if (((const unsigned char *)&framebuffer)[x] != 0x5a) return 0;
     title.retail_menu_layout_valid = 1;
+    /* A Japanese layout without its authenticated background cannot draw. */
+    if (nexus_v1_retail_title_menu_render(&title, &state, &framebuffer, 0))
+        return 0;
+    for (x = 0; x < sizeof(framebuffer); ++x)
+        if (((const unsigned char *)&framebuffer)[x] != 0x5a) return 0;
+    if (!nexus_v1_title_nbg0_build_bitmap(source, sizeof(source), bitmap, sizeof(bitmap)))
+        return 0;
+    title.retail_menu_nbg0_bitmap = bitmap;
     {
         uint16_t flags = title.retail_menu_layout[0][0].control_flags;
         title.retail_menu_layout[0][0].control_flags = 0xffffU;
@@ -319,16 +330,21 @@ static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
                 unsigned pixel = y * 24 + x;
                 unsigned packed = source[image + pixel / 2];
                 unsigned texel = pixel & 1 ? packed & 15U : packed >> 4;
-                unsigned expected = texel ? 224U + texel : 0U;
-                if (framebuffer.color_buffer[(144 + y) * NEXUS_FB_W + 104 + x] != expected)
-                    return 0;
-                if (x >= 2 && framebuffer.color_buffer[
-                        (144 + y) * NEXUS_FB_W + 191 + x] !=
-                    ((source[image + (y * 24 + 23 - x) / 2] >>
-                      (((y * 24 + 23 - x) & 1U) ? 0U : 4U)) & 15U
-                     ? 224U + ((source[image + (y * 24 + 23 - x) / 2] >>
-                      (((y * 24 + 23 - x) & 1U) ? 0U : 4U)) & 15U) : 0U))
-                    return 0;
+                unsigned side;
+                for (side = 0; side < 2; ++side) {
+                    unsigned sx = side ? 191U + x : 104U + x;
+                    unsigned sample = side ? y * 24U + 23U - x : pixel;
+                    unsigned colour = side ?
+                        (source[image + sample / 2U] >> ((sample & 1U) ? 0U : 4U)) & 15U : texel;
+                    unsigned bg = bitmap[(144U + y) * 512U + sx];
+                    uint32_t expected = colour ? expected_nbg_colour(source + image - 32U + colour * 2U) :
+                        (bg ? expected_nbg_colour(source + 0x2326U + bg * 2U) : UINT32_C(0xff000000));
+                    size_t dst = (144U + y) * NEXUS_FB_W + sx;
+                    /* The label is submitted after the right marker and
+                     * covers its first two columns. */
+                    if (side && x < 2U) continue;
+                    if (framebuffer.palette[framebuffer.color_buffer[dst]] != expected) return 0;
+                }
             }
         }
     }
@@ -350,7 +366,8 @@ static int check_indexed_nbg0_menu(const uint8_t *dm, size_t dm_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     static uint8_t source[112216], bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
-    static Nexus_Framebuffer foreground, composed;
+    static Nexus_Framebuffer composed;
+    static uint32_t expected[NEXUS_FB_W * NEXUS_FB_H];
     Nexus_TitleScreen title;
     Nexus_V1_RetailTitleMenuState state;
     unsigned row, frame, x, y;
@@ -367,32 +384,48 @@ static int check_indexed_nbg0_menu(const uint8_t *dm, size_t dm_size)
         if (!nexus_v1_title_menu_layout(dm, dm_size, row, 0,
                                          title.retail_menu_layout[row], 5)) return 0;
     title.retail_menu_layout_valid = 1;
+    title.retail_menu_nbg0_bitmap = bitmap;
     nexus_v1_retail_title_menu_init(&state);
     state.menu_active = 1;
     for (row = 0; row < 3; ++row) {
         state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
         for (frame = 0; frame < 15; ++frame) {
             state.marker_clock.frame = (uint16_t)frame;
-            memset(&foreground, 0, sizeof(foreground));
             memset(&composed, 0, sizeof(composed));
-            title.retail_menu_nbg0_bitmap = NULL;
-            if (!nexus_v1_retail_title_menu_render(&title, &state, &foreground, 0))
-                return 0;
-            title.retail_menu_nbg0_bitmap = bitmap;
             if (!nexus_v1_retail_title_menu_render(&title, &state, &composed, 0))
                 return 0;
             for (y = 0; y < NEXUS_FB_H; ++y) {
                 for (x = 0; x < NEXUS_FB_W; ++x) {
                     size_t p = (size_t)y * NEXUS_FB_W + x;
-                    uint8_t fg = foreground.color_buffer[p];
                     uint8_t bg = bitmap[(size_t)y * 512U + x];
-                    uint32_t expected = fg ? foreground.palette[fg] :
-                        (bg ? expected_nbg_colour(source + 0x2326U + bg * 2U) :
-                              UINT32_C(0xff000000));
-                    if (composed.palette[composed.color_buffer[p]] != expected)
-                        return 0;
+                    expected[p] = bg ? expected_nbg_colour(source + 0x2326U + bg * 2U) :
+                                       UINT32_C(0xff000000);
                 }
             }
+            /* Build the reference directly from retail packed texels. This
+             * also checks sprite order, transparency and the mirrored marker. */
+            {
+                size_t i;
+                for (i = 0; i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+                    const Nexus_V1_TitleMenuLayoutSprite *s = &title.retail_menu_layout[row][i];
+                    Nexus_V1_TitleMenuSource asset;
+                    uint16_t id = s->sprite_id;
+                    if (id >= 0x336U && id <= 0x344U) id = (uint16_t)(0x336U + frame);
+                    if (!nexus_v1_title_menu_sprite_source(id, &asset)) return 0;
+                    for (y = 0; y < s->height; ++y) for (x = 0; x < s->width; ++x) {
+                        int dx = s->x + (int)x, dy = s->y + (int)y;
+                        size_t sample = (size_t)y * s->width +
+                            ((s->control_flags & 0x10U) ? s->width - 1U - x : x);
+                        unsigned texel = (source[asset.image_offset + sample / 2U] >>
+                                          ((sample & 1U) ? 0U : 4U)) & 15U;
+                        if (texel && dx >= 0 && dx < NEXUS_FB_W && dy >= 0 && dy < NEXUS_FB_H)
+                            expected[(size_t)dy * NEXUS_FB_W + (size_t)dx] =
+                                expected_nbg_colour(source + asset.palette_offset + texel * 2U);
+                    }
+                }
+            }
+            for (x = 0; x < NEXUS_FB_W * NEXUS_FB_H; ++x)
+                if (composed.palette[composed.color_buffer[x]] != expected[x]) return 0;
         }
     }
     return 1;

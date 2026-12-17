@@ -419,6 +419,7 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         unsigned int labels = 0, markers = 0;
         const Nexus_V1_TitleMenuLayoutSprite *layout;
         if (!title->retail_menu_layout_valid ||
+            !title->retail_menu_nbg0_bitmap ||
             source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64 ||
             (unsigned int)state->selection >= 3U ||
             state->marker_clock.frame >= NEXUS_V1_TITLE_MENU_MARKER_FRAMES)
