@@ -14213,3 +14213,6 @@ execution reaches the live projection service call.
 The CD completion handshake reaches $E118 on the successful cold path.
 The timed tile projection executes live multiplication through the divide
 call. Loaded item services advance the source-backed pointer and word copy.
+
+The timed tile projection executes the source divide and resumes through
+the live caller stack. Debug build and JP/US timed scene tests pass on trv2.

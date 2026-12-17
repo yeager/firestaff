@@ -3397,3 +3397,6 @@ Connect the reset splash loop to timed IRQ handling and the tile gate to
 the timed scene scheduler. Complete the native frontend and gameplay path.
 
 Continue the tile-family dispatch and the $C950 firmware UI table projection.
+
+Continue the timed projection after the divide return and verify the
+remaining tile-family dispatch against the original code.

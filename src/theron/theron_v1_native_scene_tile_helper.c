@@ -11,7 +11,7 @@ bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
     size_t base=jp ? 0x81800u : 0x82000u;
     TheronV1NativeSceneTileHelperSource s={.entry_pc=jp?0x5527u:0x5529u,
         .trampoline_pc=jp?0x453au:0x4540u,.next_pc=jp?0x5034u:0x5039u,
-        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.type_pc=jp?0x510cu:0x5111u,.open_scan_pc=jp?0x57cbu:0x57cdu,.kernel_pc=jp?0x5764u:0x5766u,.projection_pc=jp?0x5705u:0x5707u,.product_pc=jp?0x59b9u:0x59bbu,.tag=TAG};
+        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.type_pc=jp?0x510cu:0x5111u,.open_scan_pc=jp?0x57cbu:0x57cdu,.kernel_pc=jp?0x5764u:0x5766u,.projection_pc=jp?0x5705u:0x5707u,.product_pc=jp?0x59b9u:0x59bbu,.divide_pc=jp?0x5a74u:0x5a76u,.tag=TAG};
     const uint8_t prefix[]={0x20,(uint8_t)s.trampoline_pc,(uint8_t)(s.trampoline_pc>>8),
         0x06,0x64,0x4d,0x64,0x4e,0x64,0x4f,0x64,0x50,0x20,
         (uint8_t)s.next_pc,(uint8_t)(s.next_pc>>8)};
@@ -24,6 +24,7 @@ bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
         !scene_media_copy_user(track,n,md5,base+(s.kernel_pc&8191u),s.kernel,sizeof s.kernel) ||
         !scene_media_copy_user(track,n,md5,base+(s.projection_pc&8191u),s.projection,sizeof s.projection) ||
         !scene_media_copy_user(track,n,md5,base+(s.product_pc&8191u),s.product,sizeof s.product) ||
+        !scene_media_copy_user(track,n,md5,base+(s.divide_pc&8191u),s.divide,sizeof s.divide) ||
         memcmp(s.entry,prefix,sizeof prefix) || s.entry[15]!=0xa6u ||
         s.entry[16]!=0x42u || s.entry[17]!=0xa4u || s.entry[18]!=0x43u ||
         s.entry[19]!=0x20u || s.entry[20]!=(uint8_t)s.gate_pc ||
@@ -47,6 +48,7 @@ static bool fetch(const TheronV1NativeSceneTileHelperSource *s,
     else if ((off=(uint16_t)(c->pc-s->kernel_pc))<sizeof s->kernel) e=s->kernel[off];
     else if ((off=(uint16_t)(c->pc-s->projection_pc))<sizeof s->projection) e=s->projection[off];
     else if ((off=(uint16_t)(c->pc-s->product_pc))<sizeof s->product) e=s->product[off];
+    else if ((off=(uint16_t)(c->pc-s->divide_pc))<sizeof s->divide) e=s->divide[off];
     else return false;
     unsigned t=(uint16_t)(c->pc-s->trampoline_pc);
     bool patched=t==0x35u || t==0x37u || t==0x5au || t==0x5eu;
@@ -170,6 +172,20 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         adc(&c,(uint8_t)~v); n=5; break;
     case 0xaa: c.x=c.a; nz(&c,c.x); n=2; break;
     case 0x8a: c.a=c.x; nz(&c,c.a); n=2; break;
+    case 0xa0: F(c.y); nz(&c,c.y); n=2; break;
+    case 0xc8: ++c.y; nz(&c,c.y); n=2; break;
+    case 0x88: --c.y; nz(&c,c.y); n=2; break;
+    case 0xe8: ++c.x; nz(&c,c.x); n=2; break;
+    case 0x5a: REQ(push(b,&c,c.y)); n=3; break;
+    case 0x7a: REQ(pop(b,&c,&c.y)); nz(&c,c.y); n=4; break;
+    case 0x22: v=c.a; c.a=c.x; c.x=v; n=3; break; /* SAX preserves P */
+    case 0x2a: {
+        uint8_t carry=c.p&1u; c.p=(uint8_t)((c.p&~1u)|(c.a>>7));
+        c.a=(uint8_t)((c.a<<1)|carry); nz(&c,c.a); n=2; break;
+    }
+    case 0x25: F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); c.a&=v; nz(&c,c.a); n=4; break;
+    case 0x49: F(l); c.a^=l; nz(&c,c.a); n=2; break;
+    case 0xe5: F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); adc(&c,(uint8_t)~v); n=4; break;
     case 0x05:
         F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); c.a|=v; nz(&c,c.a); n=4; break;
     case 0x06: case 0x26: case 0x46: case 0x66: {
@@ -231,6 +247,8 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         if (at==s->type_pc+6u) r=THERON_NATIVE_TILE_HELPER_TYPE_RETURN;
         else if (at==s->open_scan_pc+55u) r=THERON_NATIVE_TILE_HELPER_OPEN_RETURN;
         else if (at==s->kernel_pc+102u) r=THERON_NATIVE_TILE_HELPER_KERNEL_RETURN;
+        else if (at>=s->divide_pc && at<s->divide_pc+sizeof s->divide)
+            r=THERON_NATIVE_TILE_HELPER_DIVIDE_RETURN;
         else if (at>=s->projection_pc && at<s->projection_pc+sizeof s->projection)
             r=THERON_NATIVE_TILE_HELPER_PROJECT_RETURN;
         else if (at>=s->entry_pc+136u && at<s->entry_pc+sizeof s->entry)

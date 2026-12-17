@@ -233,6 +233,24 @@ static void run(const char *path,const char *md5,bool jp)
         uint16_t dividend=(uint16_t)((uint16_t)(p+(uint16_t)(second*11u)+8u)>>2u);
         assert(cpu.x==(uint8_t)dividend && cpu.y==(uint8_t)(dividend>>8));
     }
+    const uint16_t dividends[]={0,1,29,30,31,255,256,1023,16383,32767};
+    for (unsigned divisor=0;divisor<256;divisor++)
+        for (unsigned j=0;j<sizeof dividends/sizeof dividends[0];j++) {
+        memset(ram,0,8192); ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        uint16_t dividend=dividends[j];
+        TheronV1ColdCpu cpu={.pc=s.divide_pc,.a=(uint8_t)divisor,
+            .x=(uint8_t)dividend,.y=(uint8_t)(dividend>>8),.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<2000)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (r!=THERON_NATIVE_TILE_HELPER_DIVIDE_RETURN)
+            fprintf(stderr,"divide invalid d=%u v=%u pc=%04x r=%d\n",divisor,dividend,cpu.pc,r);
+        assert(r==THERON_NATIVE_TILE_HELPER_DIVIDE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0);
+        unsigned quotient=divisor ? dividend/divisor : 0u;
+        assert((cpu.x|((unsigned)cpu.y<<8))==quotient);
+        if (divisor) assert(ram[0x0b]==dividend%divisor);
+    }
     free(track); free(ram); free(cd);
 }
 int main(void)
