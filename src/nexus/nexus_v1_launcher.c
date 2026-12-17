@@ -5251,7 +5251,7 @@ static int nexus_v1_launcher_dgn_viewport_host_route_receipt(
     if (nexus_viewport_dgn_host_route_receipt(
             &viewport,
             engine,
-            &receipt) != 0) {
+            &receipt) < 0) {
         return 0;
     }
     if (out_receipt) {

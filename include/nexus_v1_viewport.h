@@ -302,6 +302,7 @@ int nexus_viewport_last_dgn_render_receipt(
     const Nexus_Viewport *vp,
     Nexus_V1_DgnViewportRenderReceipt *out_receipt);
 
+/* Returns 1 for a ready route, 0 for a blocked route, and -1 for invalid arguments. */
 int nexus_viewport_dgn_host_route_receipt(
     const Nexus_Viewport *vp,
     const Nexus_V1_Engine *engine,

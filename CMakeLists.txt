@@ -75,6 +75,12 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_test(NAME nexus_host_route_callers
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_host_route_callers.py)
+    set_tests_properties(nexus_host_route_callers PROPERTIES
+        LABELS "nexus;viewport;regression"
+        ENVIRONMENT "FIRESTAFF_TEST_BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/host-route-test")
     add_test(NAME nexus_ymir_scene_projection_parser
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_ymir_scene_projection.py)

@@ -34851,7 +34851,7 @@ static void m11_nexus_update_viewport_host_route(
     if (nexus_viewport_dgn_host_route_receipt(
             &viewport,
             state->nexusEngine,
-            &receipt) != 0) {
+            &receipt) < 0) {
         return;
     }
     state->nexusState.startup_dgn_viewport_host_route_status =
@@ -83050,7 +83050,7 @@ static int m11_draw_nexus_dgn_host_plan(
     memset(&receipt, 0, sizeof(receipt));
     if (nexus_viewport_dgn_host_route_receipt(&viewport,
                                               state->nexusEngine,
-                                              &receipt) != 0 ||
+                                              &receipt) != 1 ||
         !receipt.can_present_runtime_dgn || receipt.blocks_runtime_dgn ||
         !receipt.written_pixels ||
         (!receipt.material_surface_count &&
