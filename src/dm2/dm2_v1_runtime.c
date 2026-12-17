@@ -5793,6 +5793,8 @@ int dm2_v1_runtime_add_spell_rune(int hero_index, int symbol_index)
     rune_count = hero->nrunes;
     if (hero->curHP <= 0 || rune_count < 0 || rune_count >= 4) return 0;
     cost = rune_mana_power[rune_count * 6 + symbol_index];
+    /* SKWINSPX/v5/skevents.cpp:1924 requests a panel update even if mana is insufficient. */
+    rt->source_v1e0b6c = 1;
     if (rune_count != 0) {
         power_index = (uint8_t)hero->rune[0] - 0x60;
         if (power_index < 0 || power_index >= 6) return 0;
