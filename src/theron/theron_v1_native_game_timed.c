@@ -77,6 +77,33 @@ bool theron_v1_native_game_timed_enable_scene_prelude(TheronV1NativeGameTimed *g
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_main(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneMainSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered ||
+        !g->scene_prelude_enabled || g->scene_main_active || g->scene_main_waiting ||
+        !source || source->tag!=UINT32_C(0x4d474131)) return false;
+    g->scene_main_source=*source;
+    g->scene_main_enabled=true;
+    return true;
+}
+
+bool theron_v1_native_game_timed_scene_main_resume(TheronV1NativeGameTimed *g,
+    uint8_t previous_p)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_main_waiting ||
+        g->scene_prelude_remaining || !g->timed || g->timed->pending_master ||
+        !g->timed->host) return false;
+    TheronV1SceneColdHost *host=g->timed->host;
+    if (host->cpu.pc!=g->scene_main_resume_pc ||
+        host->cpu.sp!=g->scene_main_resume_sp) return false;
+    g->scene_main_waiting=false;
+    g->scene_main_active=theron_v1_native_scene_main_owns(
+        &g->scene_main_source,&host->bus,host->cpu.pc);
+    g->previous_p=previous_p;
+    return true;
+}
+
 bool theron_v1_native_game_timed_enable_scene_chain(TheronV1NativeGameTimed *g,
     const TheronV1NativeSceneA000Source *a,const TheronV1NativeSceneCameraSource *c,
     const TheronV1NativeSceneTileGateSource *gate,const TheronV1NativeSceneTileLookupSource *lookup)
@@ -966,6 +993,38 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             sample,&g->irq,budget)) goto fault;
         return t->audio->line->between_frames ? THERON_NATIVE_GAME_TIMED_FRAME :
             THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->scene_main_waiting) return THERON_NATIVE_GAME_TIMED_MAIN_CALL;
+    if (g->scene_main_enabled && !g->scene_main_active && cpu->pc==0x4050u &&
+        theron_v1_native_scene_main_owns(&g->scene_main_source,&t->host->bus,cpu->pc))
+        g->scene_main_active=true;
+    if (g->scene_main_active) {
+        uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,7u*ratio,budget))
+            goto fault;
+        TheronV1AdpcmSchedule probe=*t->audio->audio;
+        if (theron_v1_adpcm_schedule_advance(&probe,7u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+            goto fault;
+        uint8_t p=cpu->p,sp=cpu->sp;
+        uint16_t pc=cpu->pc;
+        unsigned cycles=0;
+        TheronV1NativeSceneMainResult r=theron_v1_native_scene_main_step(
+            &g->scene_main_source,&t->host->bus,cpu,&cycles);
+        if (r==THERON_NATIVE_MAIN_INVALID || !cycles || cycles>7u) goto fault;
+        if (r==THERON_NATIVE_MAIN_CALL) {
+            g->scene_main_waiting=true;
+            g->scene_main_resume_pc=(uint16_t)(pc+3u);
+            g->scene_main_resume_sp=sp;
+        } else if (r==THERON_NATIVE_MAIN_CALL_A097) g->scene_main_active=false;
+        g->previous_p=p;
+        g->scene_prelude_remaining=cycles*ratio;
+        uint64_t used=0;
+        TheronV1HostAudioClockResult clock=theron_v1_host_audio_clock_advance(
+            t->audio,g->scene_prelude_remaining,budget,&used);
+        g->scene_prelude_remaining-=used;
+        if (clock==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (clock!=THERON_V1_CLOCK_BRIDGE_ADVANCED) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->scene_prelude_call) return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
     if (g->scene_chain_enabled && g->scene_phase) {

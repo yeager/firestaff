@@ -1,3 +1,7 @@
+## 2026-12-17 — connect timed main-gate owner
+
+- Add opt-in live timing and explicit service-call handoffs to the scene gate. Verify the JP/US timed paths with controlled service returns. Production enablement and real external services remain open.
+
 ## 2026-12-17 — advance banked startup setup
 
 - Verify the live $401F setup through the $4696 call on JP and US.

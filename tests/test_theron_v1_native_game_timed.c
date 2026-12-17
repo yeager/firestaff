@@ -621,6 +621,61 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2200u+2u*i),0));
         assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2201u+2u*i),0x60));
     }
+    /* The main-loop owner must use the live timer, stack and region-specific
+     * JSR operands. External service bodies are owned by the caller. */
+    TheronV1NativeSceneMainSource main_gate={0};
+    assert(theron_v1_native_scene_main_read(t2,n2,argv[2],&main_gate));
+    for (unsigned i=0;i<sizeof main_gate.main;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x4050u+i),main_gate.main[i]));
+    for (unsigned i=0;i<sizeof main_gate.wait;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(main_gate.wait_pc+i),main_gate.wait[i]));
+    for (unsigned i=0;i<sizeof main_gate.display;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(main_gate.display_pc+i),main_gate.display[i]));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2044,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20db,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2dfa,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2dfb,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,0));
+    host->cpu=(TheronV1ColdCpu){.pc=0x4050,.p=4,.sp=0xf0};
+    unsigned main_samples=0,main_calls=0,compares=0;
+    assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&main_samples,host->cpu.p));
+    assert(theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude));
+    TheronV1NativeSceneMainSource invalid_main={0};
+    assert(!theron_v1_native_game_timed_enable_scene_main(&game,&invalid_main));
+    assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+    bool main_reached=false;
+    for (unsigned i=0;i<1000;i++) {
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult mr=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (host->cpu.pc==main_gate.wait_pc+5u && ++compares==3u)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
+        if (mr==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
+            ++main_calls;
+            if (main_calls==1) assert(host->cpu.pc==0x411f);
+            if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
+            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
+            assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
+            uint64_t paused=timed->audio->line->master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
+                THERON_NATIVE_GAME_TIMED_MAIN_CALL);
+            assert(timed->audio->line->master.elapsed_master==paused);
+            /* Test-only RTS effect for these external service boundaries. */
+            uint8_t lo,hi;
+            ++host->cpu.sp;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|host->cpu.sp,&lo));
+            ++host->cpu.sp;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|host->cpu.sp,&hi));
+            host->cpu.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u);
+            assert(theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
+        } else if (mr==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(mr==THERON_NATIVE_GAME_TIMED_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        if (host->cpu.pc==0xa097u) { main_reached=true; break; }
+    }
+    assert(main_reached && main_calls==3 && !game.scene_main_active && host->bus.mpr[5]==0x70);
     host->cpu=(TheronV1ColdCpu){.pc=0xa097,.a=0x5a,.x=0x34,.y=0x12,.p=4,.sp=0xf0};
     samples=0;
     assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&samples,host->cpu.p));

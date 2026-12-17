@@ -13,6 +13,7 @@
 #include "theron_v1_native_pad_irq.h"
 #include "theron_v1_native_game_map.h"
 #include "theron_v1_native_scene_prelude.h"
+#include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_native_scene_a000.h"
 #include "theron_v1_native_scene_a000_return.h"
 #include "theron_v1_native_scene_camera.h"
@@ -62,6 +63,10 @@ typedef struct {
     TheronV1NativeGameIrqReturn irq_return;
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
+    TheronV1NativeSceneMainSource scene_main_source;
+    uint16_t scene_main_resume_pc;
+    uint8_t scene_main_resume_sp;
+    bool scene_main_enabled,scene_main_active,scene_main_waiting;
     TheronV1NativeScenePreludeSource scene_prelude_source;
     uint64_t scene_prelude_remaining;
     bool scene_prelude_enabled,scene_prelude_active,scene_prelude_call;
@@ -123,12 +128,24 @@ typedef enum {
     THERON_NATIVE_GAME_TIMED_SERVICE,
     THERON_NATIVE_GAME_TIMED_IRQ_OTHER,
     THERON_NATIVE_GAME_TIMED_IRQ_HANDLER,
-    THERON_NATIVE_GAME_TIMED_SCENE_CALL
+    THERON_NATIVE_GAME_TIMED_SCENE_CALL,
+    THERON_NATIVE_GAME_TIMED_MAIN_CALL
 } TheronV1NativeGameTimedResult;
 
 /* Borrow the live stage-two owner. The caller supplies the last instruction's
  * preceding P, including at a fresh ABI entry. The caller owns service
  * execution and unsupported IRQ handlers. No concurrent CPU/clock execution. */
+/* Opt in at the game-owned $4050 (MPR2=$68). Requires the scene prelude
+ * owner. MAIN_CALL leaves the actual JSR frame and target PC live for the
+ * caller to execute. The $A097 call passes directly to the scene owner. */
+bool theron_v1_native_game_timed_enable_scene_main(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneMainSource *);
+/* After executing the external subroutine and its RTS with real clocks,
+ * verify the restored PC/SP. Supply P from before the last instruction for
+ * the next IRQ sample. No service is executed by this function. */
+bool theron_v1_native_game_timed_scene_main_resume(TheronV1NativeGameTimed *,
+    uint8_t previous_p);
+
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
     TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);
 /* Opt in to $A097 and its MPR helper. The timed owner samples IRQs
