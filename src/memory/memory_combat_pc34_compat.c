@@ -1175,13 +1175,13 @@ static int combat_resolve_creature_melee(
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
         if (dexteritySource) {
-            if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity, i34Source)) return 0;
+            if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity, i34Source != 0)) return 0;
             out->rngCallCount += 3;
         }
         rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         out->rawAttackRoll = rand1;
-        if (i34Source) {
+        if (i34Source == 1) {
             /* I34E FIRES image27AD CMP DX,AX / 27AF JB: WORD arithmetic
              * wraps a negative threshold; do not use host signed compare. */
             uint16_t threshold = (uint16_t)rand1;
@@ -1201,7 +1201,7 @@ static int combat_resolve_creature_melee(
         }
         if (dexFails) {
             luckyRngCalls = 0;
-            if(i34Source){
+            if(i34Source == 1){
                 if(!combat_f0308_i34e_counted(defender,rng,60,
                         &defenderEscapes,&luckyRngCalls))return 0;
             }else{
@@ -1403,6 +1403,22 @@ int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
     if (!resolveDamage || !postlude || !dexteritySource) return 0;
     return combat_resolve_creature_melee(attacker, defender, rng, out,
         resolveDamage, context, postlude, dexteritySource, 0);
+}
+
+/* MEDIA609 editions use the clamped F0311 calculation without I34E's
+ * executable-specific unsigned hit comparison and signed Luck handling. */
+int F0736_COMBAT_ResolveCreatureMeleeForClampedSource_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude,
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource)
+{
+    if (postlude) memset(postlude, 0, sizeof(*postlude));
+    if (!resolveDamage || !postlude || !dexteritySource) return 0;
+    return combat_resolve_creature_melee(attacker, defender, rng, out,
+        resolveDamage, context, postlude, dexteritySource, 2);
 }
 
 /* ==========================================================

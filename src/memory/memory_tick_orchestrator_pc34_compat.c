@@ -21865,10 +21865,10 @@ static int orch_apply_f0207_creature_attack_compat(
                 &attacker, &defender, &world->masterRng, &combat,
                 orch_resolve_f0230_champion_damage_source_compat,
                 &sourceDamage, &postlude, &dexteritySource);
-        } else if (world->pc34F0306FirstOperandFirst) {
-            /* CHAMPION.C F0311 and PROJEXPL.C F0230: Atari and F20
-             * calculate load-adjusted dexterity before the hit roll.
-             * These editions do not have MEDIA609's minimum of two. */
+        } else {
+            /* CHAMPION.C F0311 and PROJEXPL.C F0230: calculate
+             * load-adjusted dexterity before the hit roll. Atari/F20 lack
+             * MEDIA609's minimum of two. */
             const struct ChampionState_Compat* champion =
                 &world->party.champions[targetChampion];
             DM1F0230DexteritySourceInputPc34_Compat dexteritySource = {0};
@@ -21881,15 +21881,17 @@ static int orch_apply_f0207_creature_attack_compat(
                     world->pc34F0306FirstOperandFirst);
                 dexteritySource.resting = world->partyIsResting || world->lifecycle.rest.isResting;
             }
-            meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
-                &attacker, &defender, &world->masterRng, &combat,
-                orch_resolve_f0230_champion_damage_source_compat,
-                &sourceDamage, &postlude, &dexteritySource);
-        } else {
-            meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
-                &attacker, &defender, &world->masterRng, &combat,
-                orch_resolve_f0230_champion_damage_source_compat,
-                &sourceDamage, &postlude);
+            if (world->pc34F0306FirstOperandFirst) {
+                meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
+                    &attacker, &defender, &world->masterRng, &combat,
+                    orch_resolve_f0230_champion_damage_source_compat,
+                    &sourceDamage, &postlude, &dexteritySource);
+            } else {
+                meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForClampedSource_Compat(
+                    &attacker, &defender, &world->masterRng, &combat,
+                    orch_resolve_f0230_champion_damage_source_compat,
+                    &sourceDamage, &postlude, &dexteritySource);
+            }
         }
         if (!meleeResolved) return 0;
         /* Preserve the earlier source wake independently of hit/damage. */

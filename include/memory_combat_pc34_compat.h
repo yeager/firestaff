@@ -412,6 +412,13 @@ int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
 /* PROJEXPL.C F0230:1387-1407: invoke the native damage owner before the
  * poison coin/F0307. Missing callback/postlude fails closed; no legacy
  * damage or scalar poison fallback is used on this source boundary. */
+int F0736_COMBAT_ResolveCreatureMeleeForClampedSource_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude,
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource);
 int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
     const struct CombatantCreatureSnapshot_Compat* attacker,
     struct CombatantChampionSnapshot_Compat* defender,
