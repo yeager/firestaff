@@ -2431,3 +2431,15 @@ layout state leaves the framebuffer and selection unchanged. Configuration
 uses its separate source-bound page. The real-media title layout test checks
 the missing-layout rejection and all three selections across the 15 marker
 frames.
+
+### Committed retail start and runtime handoff
+
+A loaded New Game with a ready dungeon-start receipt proceeds to the DGN
+handoff checks independently of the legacy champion-menu and startup-audio
+asset route. The loaded level must match the committed start level. All
+subsequent DGN provenance, material, viewport and presentation checks remain
+in force.
+
+The M11 retail input test checks this handoff after both keyboard and mouse
+activation. Passing this check establishes entry to DGN evaluation. The test
+also reports the remaining presentation blocker when the viewport is not ready.

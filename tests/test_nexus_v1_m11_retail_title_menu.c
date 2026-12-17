@@ -439,6 +439,25 @@ int main(void)
                            engine->game.current_level,
                            engine->game.party_x,
                            engine->game.party_y);
+                    {
+                        Nexus_V1_StartupRuntimeState runtime = {0};
+                        Nexus_V1_StartupChampionExecution execution = {0};
+                        Nexus_V1_StartupRuntimeRouteReceipt route;
+                        runtime.engine = engine;
+                        execution.kind = NEXUS_V1_STARTUP_CHAMPION_EXEC_START_DUNGEON;
+                        if (!nexus_v1_launcher_startup_runtime_route_from_champion_execution(
+                                &runtime, &execution, NULL, NULL, 0, &route) ||
+                            route.route == NEXUS_V1_STARTUP_RUNTIME_HANDOFF_ASSET_BLOCKED ||
+                            route.route == NEXUS_V1_STARTUP_RUNTIME_HANDOFF_INVALID) {
+                            fprintf(stderr, "FAIL: committed retail start did not reach DGN evaluation\n");
+                            ++failures;
+                        } else {
+                            printf("Retail runtime route: %s; handoff=%s; structure1=%d\n",
+                                   route.status ? route.status : "unknown",
+                                   route.runtime_handoff.status ? route.runtime_handoff.status : "unknown",
+                                   route.runtime_handoff.structure1_host_provenance.status);
+                        }
+                    }
                     if (live_state.nexusState.title_active)
                         printf("Nexus presentation blocked: render_ready=%d render_blocked=%d "
                                "viewport_blocked=%d viewport_status=%d "

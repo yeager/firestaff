@@ -5704,9 +5704,20 @@ int nexus_v1_launcher_startup_runtime_handoff_from_champion_execution(
     out_receipt->fallback_visuals_permitted =
         asset_handoff.fallback_visuals_permitted;
 
-    if (asset_handoff.blocks_main_menu_route ||
-        !asset_handoff.real_asset_route_ready ||
-        !assets.champion_menu_route_ready) {
+    /* A committed retail New Game has already left the title menu.
+     * Its DGN handoff is validated below against the loaded level and
+     * source material. Unrelated champion-menu and startup-audio assets
+     * must not prevent that runtime route from being evaluated. */
+    if (!(state->engine && state->engine->level_loaded &&
+          state->engine->game.game_started &&
+          state->engine->game.dungeon_start.status ==
+              NEXUS_V1_DUNGEON_START_READY &&
+          !state->engine->game.dungeon_start.blocks_runtime &&
+          state->engine->game.current_level ==
+              state->engine->game.dungeon_start.level) &&
+        (asset_handoff.blocks_main_menu_route ||
+         !asset_handoff.real_asset_route_ready ||
+         !assets.champion_menu_route_ready)) {
         out_receipt->route =
             NEXUS_V1_STARTUP_RUNTIME_HANDOFF_ASSET_BLOCKED;
         out_receipt->dgn_render_blocked = 1;
