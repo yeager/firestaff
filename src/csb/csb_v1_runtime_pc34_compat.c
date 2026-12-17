@@ -15654,53 +15654,6 @@ static void csb_v1_runtime_trigger_floor_sensor_event(
     profile->game_time = old_time;
 }
 
-static int csb_v1_runtime_queue_remote_square_event(
-    CSB_V1_RuntimeProfile *profile,
-    int sensor_effect,
-    int target_x,
-    int target_y,
-    int target_cell)
-{
-    const CSB_V1_DungeonData *dungeon;
-    struct DM1_Event_V1 event;
-    int raw_square;
-    int square_type;
-    int event_type;
-
-    if (!profile) return 0;
-    dungeon = (profile->dungeon_handle)
-        ? (const CSB_V1_DungeonData *)profile->dungeon_handle
-        : csb_v1_dungeon_get_current();
-    if (!dungeon || !dungeon->raw_data) return 0;
-
-    raw_square = csb_v1_dungeon_get_raw_square(
-        dungeon,
-        profile->current_level,
-        target_x,
-        target_y);
-    if (raw_square < 0) return 0;
-    square_type = (dungeon->square_bytes == 1)
-        ? ((raw_square >> 5) & 0x07)
-        : (raw_square & 0x1F);
-    event_type = csb_v1_runtime_square_event_type_for_sensor_target(square_type);
-    if (event_type == DM1_EVENT_NONE) return 0;
-    /* ReDMCSB MOVESENS.C F0272:1201-1207 preserves Remote.TargetCell only
-     * for a wall target. F0268 receives CELL_NORTHWEST for every other
-     * square type, including fakewalls, teleporters, pits, and doors. */
-    if (square_type != DM1_SQUARE_WALL) target_cell = 0;
-
-    memset(&event, 0, sizeof(event));
-    event.map_time = DM1_MAP_TIME_MAKE(
-        profile->current_level,
-        profile->game_time);
-    event.type = (uint8_t)event_type;
-    event.b_mapX = (uint8_t)target_x;
-    event.b_mapY = (uint8_t)target_y;
-    event.c_cell = (uint8_t)target_cell;
-    event.c_effect = (uint8_t)sensor_effect;
-    return dm1v1_event_add(&profile->timeline_queue, &event) >= 0 ? 1 : 0;
-}
-
 static int csb_v1_runtime_object_type_from_thing(
     const CSB_V1_DungeonData *dungeon,
     uint16_t thing)
@@ -16491,7 +16444,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
     int previous_thing;
     int guard;
     int triggered = 0;
-    int rotation_pending = 0;
+    int pending_local_effect = DM1_EFFECT_NONE;
     int leader_hand_empty = object_type_override < 0;
     uint16_t hand_thing = 0xFFFFu;
     int object_type = object_type_override;
@@ -16744,6 +16697,16 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
             continue;
         }
 
+        if (flags_word & 0x0040u) {
+            CsbV1AudioRequest request;
+
+            memset(&request, 0, sizeof(request));
+            request.soundIndex = CSB_V1_SOUND_SWITCH;
+            request.mapX = (int16_t)profile->party_x;
+            request.mapY = (int16_t)profile->party_y;
+            request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+            (void)csb_v1_runtime_request_source_sound(profile, &request);
+        }
         if (storage_action == 1) {
             if (!csb_v1_runtime_unlink_thing_from_square(
                     dungeon,
@@ -16849,7 +16812,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
                 square_thing);
         }
         if (storage_action == 1 || storage_action == 2 || rotate_after)
-            rotation_pending = 1;
+            pending_local_effect = DM1_EFFECT_TOGGLE;
         if (remove_current_sensor) {
             (void)csb_v1_runtime_remove_wall_sensor_after_previous(
                 dungeon,
@@ -16867,12 +16830,23 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
         target_cell = (int)((target_word >> 4) & 0x03u);
         target_x = (int)((target_word >> 6) & 0x1Fu);
         target_y = (int)((target_word >> 11) & 0x1Fu);
-        (void)csb_v1_runtime_queue_remote_square_event(
-            profile,
-            sensor_effect,
-            target_x,
-            target_y,
-            target_cell);
+        /* MOVESENS.C F0275/F0272 handles the audible, one-shot,
+         * local-effect and delayed remote branches for wall clicks too. */
+        if (flags_word & 0x0004u) {
+            csb_v1_runtime_write_u16(record + 2, (uint16_t)(type_data & 0xFF80u));
+        }
+        if (flags_word & 0x0800u) {
+            int local_effect = (int)((target_word >> 4) & 0x0FFFu);
+
+            if (local_effect == 10)
+                csb_v1_runtime_add_party_steal_skill_experience(profile, 1);
+            else
+                pending_local_effect = local_effect;
+        } else {
+            csb_v1_runtime_trigger_remote_sensor_event_after(
+                profile, profile->current_level, sensor_effect,
+                target_x, target_y, target_cell, (int)((flags_word >> 7) & 0x0Fu));
+        }
         if (leader_hand_thing) {
             hand_thing = *leader_hand_thing;
             leader_hand_empty = hand_thing == 0xFFFEu || hand_thing == 0xFFFFu;
@@ -16887,7 +16861,8 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
         thing = next_thing;
     }
 
-    if (rotation_pending) {
+    if (pending_local_effect == DM1_EFFECT_CLEAR ||
+        pending_local_effect == DM1_EFFECT_TOGGLE) {
         (void)csb_v1_runtime_rotate_wall_cell_sensors(
             dungeon, profile->current_level, map_x, map_y, cell);
     }

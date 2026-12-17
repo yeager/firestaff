@@ -1,3 +1,10 @@
+## CSB wall sensor effects (2026-12-17)
+
+ReDMCSB MOVESENS.C F0275/F0272 handles audible, one-shot, delayed
+remote and local wall effects. The native click path now follows those
+branches. Controlled tests cover switch sound, disabling and delayed
+events. Interactive comparison remains open.
+
 ## CSB floor sensor applicability (2026-12-17)
 
 ReDMCSB MOVESENS.C F0276 tests C008 possession on both addition and

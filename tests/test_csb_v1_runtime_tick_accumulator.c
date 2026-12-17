@@ -18357,8 +18357,46 @@ static void test_input_floor_object_sensor_ignores_party(void)
           "C004 ignores party before HOLD, revert and sound");
 }
 
+static void test_wall_f0272_remote_flags(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        0, 1, (uint16_t)((DM1_EFFECT_SET << 3) | 4u | 64u | (3u << 7)),
+        make_sensor_target(1, 0, 2));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 4u);
+    test_put_le16(raw, 66, (uint16_t)(3u << 10));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click(&profile, 0, 0, 0, -1) == 1,
+          "F0275 wall click triggers");
+    CHECK((test_get_le16(raw, 70) & 0x7fu) == 0,
+          "F0272 disables a one-shot wall sensor");
+    CHECK(profile.audio_runtime.totalRequests == 1,
+          "F0275 requests the audible switch sound");
+    CHECK(profile.timeline_queue.eventCount == 1 &&
+          DM1_MAP_TIME_TIME(profile.timeline_queue.events[0].map_time) == 3,
+          "F0272 schedules the wall sensor remote effect after its value delay");
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click(&profile, 0, 0, 0, -1) == 0 &&
+          profile.timeline_queue.eventCount == 1,
+          "F0272 one-shot wall sensor cannot trigger again");
+
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        0, 1, (uint16_t)((DM1_EFFECT_SET << 3) | 0x0800u), 0);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click(&profile, 0, 0, 0, -1) == 1 &&
+          profile.timeline_queue.eventCount == 0,
+          "F0272 local wall effect does not schedule a remote event");
+}
+
 int main(void)
 {
+    test_wall_f0272_remote_flags();
     test_input_floor_object_sensor_ignores_party();
     test_csb_f0284_compass_status_refresh();
     test_csb_f0338_torch_icon_tiers();

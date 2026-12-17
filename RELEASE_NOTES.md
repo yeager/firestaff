@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB wall sensor sound, one-shot and delayed/local effects.
+
 - Correct CSB floor sensor applicability and possession checks on departure.
 
 - Correct CSB stair sensor ordering and teleporter returns to the source square.
