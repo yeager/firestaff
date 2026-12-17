@@ -3,6 +3,7 @@
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_bank.h"
+#include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include <stdio.h>
@@ -53,7 +54,9 @@ int main(int argc, char **argv)
     static Workspace a, b;
     static uint8_t vram[0x80000], vram_le[0x80000], descriptors[82 * 10];
     static Nexus_V1_SceneFaceCandidate bank_candidates[CAP], reference_candidates[CAP];
-    uint8_t context[64] = {0};
+    uint8_t context[64] = {0}, header[10] = {0};
+    Nexus_V1_GridTextureFlags grid_flags = {{0},0,0,0};
+    Nexus_V1_LoaderBases bases;
     Nexus_V1_SceneCandidateState reference_state = {0};
     Nexus_V1_SceneBankCandidateState bank_state = {0};
     size_t candidate_total = 0;
@@ -105,9 +108,14 @@ int main(int argc, char **argv)
         if (!nexus_v1_scene_vram_release(vram, sizeof(vram), &head, (uint32_t)source * 8u, blocks))
             return 18;
     }
-    if (!nexus_v1_scene_texture_bank_load(dgn, (size_t)dgn_size, 1, 0, 82, palette, 0x2a,
-            vram, sizeof(vram), &head, descriptors, sizeof(descriptors)) ||
-        memcmp(descriptors, ram + 0x4be44 + 0x14cu * 10u, sizeof(descriptors))) return 19;
+    /* Recover the overwritten header words from retained loader globals. */
+    memcpy(header+4, ram+0x49b06, 2);
+    memcpy(header+8, ram+0x49b0a, 2);
+    if (!nexus_v1_scene_load(dgn, (size_t)dgn_size, 1, header, sizeof(header), palette,
+            vram, sizeof(vram), &head, descriptors, sizeof(descriptors), &grid_flags, &bases) ||
+        bases.descriptor_count != 82 || bases.palette_count != 80 ||
+        memcmp(descriptors, ram + 0x4be44 + (size_t)bases.material_base * 10u,
+               sizeof(descriptors))) return 19;
     for (i = 0; i < sizeof(vram); i += 2) {
         vram_le[i] = vram[i + 1]; vram_le[i + 1] = vram[i];
     }
@@ -118,7 +126,7 @@ int main(int argc, char **argv)
     bank_state.bank.colour_base = palette / 8u;
     context[32] = 0x06; context[33] = 0x04; context[34] = 0xbe; context[35] = 0x44;
     reference_state.bounds = (Nexus_V1_SceneClipBounds){-320, 320, -224, 224};
-    reference_state.material_base = 0x14c;
+    reference_state.material_base = bases.material_base;
     reference_state.remap_bytes = ram + 0x747a8;
     reference_state.remap_size = (size_t)ram_size - 0x747a8;
     reference_state.context_bytes = context;
@@ -131,7 +139,7 @@ int main(int argc, char **argv)
     bank_state.remap = reference_state.remap_bytes;
     bank_state.remap_size = reference_state.remap_size;
     bank_state.bank.descriptors = descriptors;
-    bank_state.bank.first = 0x14c;
+    bank_state.bank.first = bases.material_base;
     bank_state.bank.count = 82;
     count = 61;
     bind_workspace(&a, &ba); bind_workspace(&b, &bb);
@@ -200,7 +208,7 @@ int main(int argc, char **argv)
                     Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
                     Nexus_V1_SceneVdp1PacketState ps = {0};
                     Nexus_V1_SceneVdp1RasterReceipt rr;
-                    Nexus_V1_SceneVdp1Bank bank = {descriptors, 82, 0x14c, palette, vram, sizeof(vram)};
+                    Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count, bases.material_base, palette, vram, sizeof(vram)};
                     rs.state_verified = rs.source_palette_active = rs.single_density = 1;
                     rs.local_x = 160; rs.local_y = 112;
                     rs.sys_clip_h = 319; rs.sys_clip_v = 223;
