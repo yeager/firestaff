@@ -3,6 +3,7 @@
 #include "theron_v1_cold_startup_colors.h"
 #include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_syscard_cd_select.h"
+#include "theron_v1_syscard_cd_handshake.h"
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_syscard_cd_command.h"
@@ -337,9 +338,16 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
             TheronV1CdSelectResult r=theron_v1_syscard_cd_select_step(&t->host->bus,&t->host->cpu,&cycles);
             if (r==THERON_CD_SELECT_BOUNDARY) {
                 if (t->host->cpu.pc==0xe908u) { t->cd_prefix_phase=3; continue; }
-                t->busy=false; return THERON_STAGE2_TIMED_CD_HARDWARE;
+                t->cd_prefix_phase=5; continue;
             }
             valid=r==THERON_CD_SELECT_STEP;
+        } else if (t->cd_prefix_phase==5u) {
+            TheronV1CdHandshakeResult r=theron_v1_syscard_cd_handshake_step(&t->host->bus,&t->host->cpu,&cycles);
+            if (r==THERON_CD_HANDSHAKE_BOUNDARY) {
+                if (t->host->cpu.pc!=0xec51u) { t->cd_prefix_phase=4; continue; }
+                t->busy=false; return THERON_STAGE2_TIMED_CD_HARDWARE;
+            }
+            valid=r==THERON_CD_HANDSHAKE_STEP;
         }
         break;
     }
@@ -371,6 +379,11 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_colors_wait_step(
         return THERON_STAGE2_TIMED_FAILED;
     if (t->busy || t->audio->busy || t->pending_master || !t->service_wait ||
         !t->colors_wait_active) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    if (t->colors_wait_complete) {
+        t->colors_wait_complete=false; t->colors_wait_active=false; t->service_wait=false;
+        return THERON_STAGE2_TIMED_READY;
+    }
     unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : speed==THERON_CPU_CLOCK_LOW ? 12u : 0u;
     if (!ratio) return THERON_STAGE2_TIMED_INVALID;
     TheronV1ColdStage2TimedResult ready=preflight(t,8u*ratio,budget);
@@ -391,7 +404,8 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_colors_wait_step(
     } else t->host->cpu=after;
     t->pending_master=(uint64_t)cycles*ratio;
     ready=advance(t,budget); t->busy=false;
-    if (done) { t->service_wait=false; t->colors_wait_active=false; }
+    if (done && ready==THERON_STAGE2_TIMED_FRAME) t->colors_wait_complete=true;
     if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    if (done) { t->service_wait=false; t->colors_wait_active=false; }
     return done ? THERON_STAGE2_TIMED_READY : THERON_STAGE2_TIMED_STEP;
 }

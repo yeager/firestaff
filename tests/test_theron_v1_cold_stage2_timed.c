@@ -82,7 +82,7 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
             THERON_STAGE2_TIMED_INVALID && !memcmp(&initial,&host->cpu,sizeof initial));
         uint64_t elapsed=line->master.elapsed_master;
         TheronV1ColdStage2TimedResult r=THERON_STAGE2_TIMED_STEP;
-        for (unsigned i=0;i<100000 && r==THERON_STAGE2_TIMED_STEP;i++) {
+        for (unsigned i=0;i<100000 && r==THERON_STAGE2_TIMED_STEP && timed->cd_prefix_phase!=5;i++) {
             r=theron_v1_cold_stage2_timed_cd_prefix_step(timed,THERON_CPU_CLOCK_HIGH,8);
             if (r==THERON_STAGE2_TIMED_FRAME) {
                 assert(theron_v1_cold_stage2_timed_next_frame(timed));
@@ -92,8 +92,8 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
                 r=THERON_STAGE2_TIMED_STEP;
             }
         }
-        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xe933);
-        assert(timed->service_wait && timed->cd_prefix_phase==4 && !timed->faulted);
+        assert(r==THERON_STAGE2_TIMED_STEP && timed->cd_prefix_phase==5 && host->cpu.pc==0xea27);
+        assert(timed->service_wait && !timed->faulted);
         assert(line->master.elapsed_master>elapsed && ram[0x280]==2 && ram[0xf9]==16);
         assert(!theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&initial));
         free(native); free(profile); free(vdc); free(cd); free(ram); free(rom); return;

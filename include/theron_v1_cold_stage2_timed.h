@@ -16,7 +16,7 @@ typedef struct {
     bool bm_active;
     bool cd_exec_active, cd_exec_read_wait, cd_exec_handoff;
     unsigned cd_prefix_phase;
-    bool colors_wait_active;
+    bool colors_wait_active, colors_wait_complete;
     bool bound,busy,faulted,service_wait;
 } TheronV1ColdStage2Timed;
 
