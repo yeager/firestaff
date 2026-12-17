@@ -6870,6 +6870,15 @@ int main(void)
                     view.originalFontAvailable = savedFontAvailable;
                     f31_draw_source_frame(&view, framebuffer, 320, 200);
                 }
+                if (mode == 0) {
+                    CHECK(f31_damage_test_record(live_profile, 251, 9, 13, 70, 11) &&
+                          f31_damage_test_record(live_profile, 252, 1, 251, 1, 21),
+                          "F31 F0398 native symbol container and anchor");
+                    for (int cell = 0; cell < 4; ++cell)
+                        CHECK(f31_damage_test_record(live_profile, 261 + cell,
+                                  18, 252, 8 + 9 * cell, 0),
+                              "F31 F0398 native centered symbol zone");
+                }
                 mismatch = 0;
                 /* MENUDRAW.C:62-78 and105-119 draw six available/four
                  * selected cells. The original M653 bitmap is the oracle,
@@ -6881,7 +6890,9 @@ int main(void)
                         unsigned char ch = line ?
                             (unsigned char)live_profile->runtime.party_state.Champions[caster].Incantation[cell] :
                             (unsigned char)(96 + 6 * live_profile->runtime.party_state.Champions[caster].SymbolStep + cell);
-                        int px = line ? 241 + 9 * cell : 239 + 14 * cell;
+                        /* C261's left anchor is C013's x233 + C252's x1
+                         * + C261's x8; it is one pixel right of PC34. */
+                        int px = line ? 242 + 9 * cell : 239 + 14 * cell;
                         int py = (line ? 66 : 54) + offsetY;
                         if (line)
                             for (int prior = 0; prior <= cell; ++prior)

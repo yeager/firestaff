@@ -1,5 +1,10 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB D1C teleporter and F31 spell runes
+
+D1C draws the native visible teleporter field. F31 spell runes use the
+original C261–C264 zone centers, including the one pixel horizontal offset.
+
 ## 2026-12-17 — CSB teleporter fields and hand labels
 
 D3C and D2C now draw the visible native teleporter fields. Turning refreshes the

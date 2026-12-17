@@ -84755,7 +84755,11 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
             DM1_V1_CPSAO_LINE2_Y1_PC34 - DM1_V1_CPSAO_LINE2_Y0_PC34 + 1);
     }
     /* MENUDRAW.C F0398 owns exactly four output cells, space-padding the
-     * tail so recant/caster changes cannot retain stale source glyphs. */
+     * tail so recant/caster changes cannot retain stale source glyphs.
+     * F31 C696 C251=(9,13,70,11), C252=(1,251,1,21), and
+     * C261..264=(18,252,8+9*i,0). F0650/F0635 center the
+     * 5x5 measured glyphs vertically, starting at x=242+9*i.
+     * The shared PC34 plan starts at x=241; keep its other callers unchanged. */
     for (i = 0; i < plan.champion_symbol_count; ++i) {
         /* MENU.C F0392:884-910 stops at the first NUL in the newly
          * copied legacy row; it does not paint PC34 space-padding cells. */
@@ -84764,7 +84768,7 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
                 state->dm1SpellCasting.magicCasterIndex].symbols[i]) break;
         (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
             g_activeOriginalFont, framebuffer, framebufferWidth,
-            framebufferHeight, plan.line3[i].screen_x,
+            framebufferHeight, plan.line3[i].screen_x + (csbTownsSpellPanel ? 1 : 0),
             plan.line3[i].screen_y + spellYOffset,
             (unsigned char)plan.line3[i].drawn_character,
             DM1_V1_CPSAO_COLOR_CYAN_PC34,
