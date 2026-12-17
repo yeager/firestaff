@@ -6688,17 +6688,14 @@ static int csb_v1_runtime_f0202_destination_is_blocked(
     if (square_type == 0 || square_type == 3) return 1;
     /* F0202 permits a closed pit, an explicitly permitted imaginary pit, or
      * a levitating creature; an ordinary open pit blocks the C37 move. */
-    if (square_type == 2) {
-        if ((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls)
-            return 0;
-        if ((raw_square & 0x08) == 0 || levitates) return 0;
-        return 1;
-    }
-    /* F0202's fakewall gate has the same opt-in imaginary exception. */
-    if (square_type == 6) {
-        if (raw_square & 0x04) return 0;
-        if ((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls)
-            return 0;
+    /* Passing a terrain gate still requires the subsequent Fluxcage,
+     * teleporter, party, door and group checks (GROUP.C F0202). */
+    if (square_type == 2 &&
+        !(((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls) ||
+          ((raw_square & 0x08) == 0) || levitates)) return 1;
+    if (square_type == 6 &&
+        !((raw_square & 0x04) ||
+          ((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls))) {
         return 1;
     }
     if ((creature->attributes & CREATURE_ATTR_MASK_ARCHENEMY) != 0) {
@@ -14118,6 +14115,16 @@ static void csb_v1_runtime_schedule_impact_group_reaction(
     active_group = csb_v1_runtime_active_group_state_for_thing(
         profile, group_thing);
     if (!group_record || !active_group) return;
+
+    /* GROUP.C F0209 checks FreezeLifeTicks before converting a direct
+     * negative C29/C30 request into a queued reaction. Only an archenemy
+     * is immune to the freeze. Queued events have a separate retry path. */
+    if (level == profile->current_level && profile->party_state_valid &&
+        profile->party_state.FreezeLifeTicks) {
+        const struct CreatureBehaviorProfile_Compat *creature =
+            CREATURE_GetProfile_Compat((int)group_record[4]);
+        if (!creature || !(creature->attributes & DM1_ATTR_ARCHENEMY)) return;
+    }
 
     movement_ticks = csb_v1_runtime_creature_movement_ticks(
         profile, group_record[4]);

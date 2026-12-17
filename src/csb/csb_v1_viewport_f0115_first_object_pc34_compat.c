@@ -90,3 +90,24 @@ int csb_v1_viewport_f0115_first_object_native_graphic_pc34(
     return csb_v1_viewport_f0115_object_native_graphic_pc34(
         thingType, subtype, 0);
 }
+
+int csb_v1_viewport_f0115_native_floor_mirror_pc34(
+    int native_graphic, int source_zone, int source_zone_row, int view_cell)
+{
+    /* ReDMCSB DUNVIEW.C G2026/G2028 map C2500 rows back to the
+     * MEDIA720 view lane. G0209 aspects 0, 63 and 79 have FLIP_ON_RIGHT.
+     * F0115: the right lane always flips; the center flips its right cells.
+     */
+    static const signed char lane_by_row[12] = {
+        0, -1, 1, -2, 2, 0, -1, 1, 0, -1, 1, 0
+    };
+    const int zone = source_zone & ~0x8000;
+    int lane;
+    if (source_zone < 0 || zone < 2500 || zone >= 2548 ||
+        source_zone_row < 0 || source_zone_row >= 12 ||
+        view_cell < 0 || view_cell > 3) return -1;
+    lane = lane_by_row[source_zone_row];
+    if (native_graphic != 498 && native_graphic != 562 &&
+        native_graphic != 578) return 0;
+    return lane > 0 || (lane == 0 && (view_cell == 1 || view_cell == 3));
+}

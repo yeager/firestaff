@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Correct CSB native floor object mirroring by source graphic and view lane.
+
+- Prevent CSB archenemies from bypassing Fluxcage checks on permitted terrain.
+
+- Ignore direct CSB creature reactions during Freeze Life except for archenemies.
+
 - Correct CSB Atari floor object pile shifts and creature reaction priority.
 
 - Restore CSB native wake and edition-specific input queue handling.

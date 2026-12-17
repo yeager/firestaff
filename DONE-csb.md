@@ -1,3 +1,21 @@
+## Native F0115 floor mirroring (2026-12-17)
+
+MEDIA720 floor objects now use the G0209 flip flag and G2026/G2028
+source lane rather than the shared relative-cell guess. The source fixture
+covers left, right and center lanes and unflagged graphics. Alcove paths
+retain their existing handling.
+
+## Fluxcage checks after terrain admission (2026-12-17)
+
+F0202 continues through the archenemy Fluxcage check after admitting a
+closed pit or open fakewall. The C37 fixture covers all three terrain routes.
+
+## Freeze Life and direct creature reactions (2026-12-17)
+
+F0209 now ignores direct danger reactions for frozen creatures except
+archenemies. A door collision fixture covers both the Giggler and Lord Chaos
+routes while preserving the separate queued-event retry behavior.
+
 ## Atari floor object shifts and creature reaction priority (2026-12-17)
 
 F0115 wraps the floor object shift index after sixteen entries, allowing

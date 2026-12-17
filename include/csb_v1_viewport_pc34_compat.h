@@ -1775,6 +1775,11 @@ int csb_v1_viewport_near_wall_d2_wall_uses_flipped_blit( int view_square, int us
 int csb_v1_viewport_f0115_object_native_graphic_pc34(
     int thingType, int subtype, int alcoveSlot);
 
+/* MEDIA720 F0115 uses G0209 GraphicInfo and G2026 view lanes.
+ * Returns -1 for a non-floor zone or an invalid source row/cell. */
+int csb_v1_viewport_f0115_native_floor_mirror_pc34(
+    int native_graphic, int source_zone, int source_zone_row, int view_cell);
+
 /* ReDMCSB DUNVIEW.C F0115:4854-4860 chooses the second native bitmap only
  * for a C2548 alcove pass whose ObjectAspect GraphicInfo has MASK0x0010.
  * Keep the source-zone decision beside the native G0209 -> M612 mapping so

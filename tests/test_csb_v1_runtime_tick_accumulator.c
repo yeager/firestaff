@@ -5030,6 +5030,9 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
 
+    int terrain;
+
+    for (terrain = 0; terrain < 3; ++terrain) {
     printf("\n-- CSB C37 F0204 Fluxcage alternate candidate --\n");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
@@ -5043,8 +5046,9 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
     dungeon.thing_type_counts[15] = 1;
     raw[2 * 5 + 1] =
         (uint8_t)((1u << 5) | 0x10u);
-    raw[2 * 5 + 2] =
-        (uint8_t)((1u << 5) | 0x10u);
+    raw[2 * 5 + 2] = (uint8_t)(terrain == 0 ? ((1u << 5) | 0x10u)
+        : terrain == 1 ? ((2u << 5) | 0x10u) /* closed pit */
+        : ((6u << 5) | 0x14u)); /* open fakewall */
     raw[1 * 5 + 1] = 0u; /* West blocks the ordinary single step. */
     raw[3 * 5 + 1] = 0u; /* East blocks the ordinary single step. */
     test_put_le16(raw, 60 + 0 * 2, 0);
@@ -5106,6 +5110,7 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
               profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ &&
               profile.audio_runtime.totalRequests == 1u,
           "successful Fluxcage-count fallback requests the landing buzz");
+    }
 }
 
 static void test_c37_visible_diagonal_party_starts_pursuit(void)
@@ -5809,6 +5814,52 @@ static void test_f0209_immobile_reaction_priority(void)
     reaction = reaction_index >= 0 ? &profile.timeline_queue.events[reaction_index] : NULL;
     CHECK(reaction && reaction->priority == 0u,
           "F0209 immobile C29 retains priority 255 - raw MovementTicks");
+}
+
+/* GROUP.C F0209 ignores direct reactions while life is frozen, except
+ * for archenemies. F0241 still performs the door collision itself. */
+static void test_f0209_frozen_impact_reaction(void)
+{
+    static const uint8_t types[] = {2u, 23u};
+    unsigned int n;
+    for (n = 0; n < sizeof(types) / sizeof(types[0]); ++n) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[0] = 70;
+        dungeon.thing_type_counts[0] = 1;
+        dungeon.thing_data_bases[4] = 74;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(0, 1)] = (uint8_t)((4u << 5) | 0x10u | 2u);
+        test_put_le16(raw, 60, 0);
+        test_put_le16(raw, 66, 0u);
+        test_put_le16(raw, 70, (uint16_t)(4u << 10));
+        test_put_le16(raw, 72, 0x0020u);
+        test_put_le16(raw, 74, THING_ENDOFLIST);
+        raw[78] = types[n];
+        raw[79] = 0xffu;
+        test_put_le16(raw, 80, 40u);
+        test_put_le16(raw, 88, 0x0207u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 2;
+        profile.party_y = 2;
+        profile.party_state_valid = 1;
+        profile.party_state.FreezeLifeTicks = 10;
+        seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                      0, 0, 1, 0, 0);
+        queue_square_event(&profile, DM1_EVENT_DOOR_ANIMATION, DM1_EFFECT_CLEAR, 0, 1);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "F0241 frozen-life door collision dispatches");
+        CHECK(count_queued_event_type(&profile,
+                  DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == (n == 1 ? 1 : 0),
+              "F0209 frozen direct reaction is ignored except for an archenemy");
+    }
 }
 
 static void test_f0241_vertical_door_group_collision(void)
@@ -16937,6 +16988,7 @@ int main(void)
     test_c37_f0202_exhaustion_preserves_group();
     test_c37_vertical_material_door_blocks_short_creature();
     test_f0241_vertical_door_group_collision();
+    test_f0209_frozen_impact_reaction();
     test_f0209_immobile_reaction_priority();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();

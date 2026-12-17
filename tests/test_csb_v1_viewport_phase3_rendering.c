@@ -2122,6 +2122,27 @@ static void test_csb_f0115_native_object_graphic_mapping(void)
                   THING_TYPE_SCROLL, 0, 2548), 500);
 }
 
+static void test_csb_f0115_native_floor_mirror(void)
+{
+    /* G2028 row 1 is left, row 2 is right, row 0 is center.
+     * G0209 MEDIA720 marks native graphics 498, 562 and 578, while
+     * adjacent 563 and 580 have no FLIP_ON_RIGHT bit. */
+    check_int("csb.f0115.mirror.left", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        562, 2504, 1, 1), 0);
+    check_int("csb.f0115.mirror.right", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        562, 2508, 2, 0), 1);
+    check_int("csb.f0115.mirror.center.right", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        578, 2501, 0, 1), 1);
+    check_int("csb.f0115.mirror.center.left", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        498, 2500, 0, 0), 0);
+    check_int("csb.f0115.mirror.unflagged.563", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        563, 2501, 0, 1), 0);
+    check_int("csb.f0115.mirror.unflagged.580", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        580, 2501, 0, 1), 0);
+    check_int("csb.f0115.mirror.alcove.unknown", csb_v1_viewport_f0115_native_floor_mirror_pc34(
+        498, 2548, 0, 1), -1);
+}
+
 static void test_csb_f0115_object_blit_contracts(void)
 {
     static const struct {
@@ -4326,6 +4347,7 @@ int main(void)
     test_csb_thing_pass_order_contracts();
     test_csb_object_visibility_filter_contracts();
     test_csb_f0115_native_object_graphic_mapping();
+    test_csb_f0115_native_floor_mirror();
     test_csb_f0115_object_blit_contracts();
     test_csb_f0115_projectile_blit_contracts();
     test_csb_creature_visibility_zone_contracts();

@@ -1298,8 +1298,8 @@ static int m11_csb_blit_verified_native_object_slot(
         draw_y + draw_h > framebuffer_height) {
         return 0;
     }
-    flip = mirror && (native_graphic == 498 || native_graphic == 563 ||
-                      native_graphic == 578 || native_graphic == 580);
+    flip = mirror && (native_graphic == 498 || native_graphic == 562 ||
+                      native_graphic == 578);
     /* ReDMCSB BLTSHRNK.C F0129 uses this same six-bit shrink accumulator for
      * F31's native G0209 object bitmaps and applies G0213/G0214 directly to
      * each source index before the C10 transparency test. */
@@ -67134,10 +67134,14 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         /* CSB F0115's G0209 -> M612 object route is source-owned. Do not
          * substitute DM1 object art when its mapping is present; unsupported
          * CSB aspects still fail closed at the native mapping boundary. */
+        const int native_floor_mirror =
+            csb_v1_viewport_f0115_native_floor_mirror_pc34(
+                csb_native_graphic, sourceZone, effectiveSourceZoneRow,
+                relativeCell);
         const int drawn = m11_csb_blit_verified_native_object_slot(
             slot, csb_native_graphic, framebuffer, fbW, fbH,
             plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
-            plan.use_mirror ? 1 : 0,
+            native_floor_mirror >= 0 ? native_floor_mirror : plan.use_mirror,
             effectiveTransparentColor, csb_object_palette_map) > 0;
         if (drawn) {
             s_m11_csb_last_object_sprite_receipt.valid = 1;
