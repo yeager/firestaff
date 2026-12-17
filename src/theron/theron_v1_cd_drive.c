@@ -1,0 +1,256 @@
+#include "theron_v1_cd_drive.h"
+#include <string.h>
+
+/* Reference PCE CD transfer model, expressed in the project's master ticks.
+ * These are model deadlines, not measurements of physical drive latency. */
+#define SECTOR_TICKS (UINT64_C(2048)*UINT64_C(236250000)/(UINT64_C(11)*126000u))
+#define FIRST_TICKS (UINT64_C(3)*2048u*UINT64_C(236250000)/(UINT64_C(11)*126000u))
+#define AUTO_ACK_TICKS UINT64_C(45)
+
+static uint8_t signals(const TheronV1CdDrive *d)
+{
+    uint8_t s=d->phase==THERON_CD_BUS_FREE ? 0u : 0x80u;
+    if (d->req) s|=0x40u;
+    if (d->phase==THERON_CD_COMMAND || d->phase==THERON_CD_READ_WAIT) s|=0x10u;
+    if (d->phase==THERON_CD_STATUS) s|=0x18u;
+    if (d->phase==THERON_CD_MESSAGE) s|=0x38u;
+    if (d->phase==THERON_CD_DATA_IN) s|=0x08u;
+    return s;
+}
+static bool deadline(uint64_t now,uint64_t delta,uint64_t *out)
+{
+    if (delta>UINT64_MAX-now) return false;
+    *out=now+delta; return true;
+}
+static bool settle(TheronV1CdDrive *d);
+static uint8_t bcd(unsigned n)
+{ return (uint8_t)(((n/10u)<<4)|(n%10u)); }
+static bool msf(uint32_t lba,uint8_t out[3])
+{
+    uint64_t frame=(uint64_t)lba+150u;
+    if (frame>=100u*60u*75u) return false;
+    out[0]=bcd((unsigned)(frame/(60u*75u)));
+    out[1]=bcd((unsigned)(frame/75u%60u));
+    out[2]=bcd((unsigned)(frame%75u));
+    return true;
+}
+static bool directory(TheronV1CdDrive *d)
+{
+    /* Only documented modes with valid track addresses are admitted. */
+    unsigned mode=d->command[1], track;
+    if (mode==0u) {
+        d->sector[0]=bcd(1); d->sector[1]=bcd(d->toc.count);
+        d->sector_len=2;
+    } else if (mode==1u) {
+        if (!msf(d->toc.leadout,d->sector)) return false;
+        d->sector_len=3;
+    } else if (mode==2u) {
+        uint8_t q=d->command[2];
+        /* Leadout control is not supplied by this TOC. */
+        if (q==0xaau) return false;
+        if ((q>>4)>9u || (q&15u)>9u) return false;
+        track=(q>>4)*10u+(q&15u);
+        if (!track) track=1;
+        if (track>d->toc.count ||
+            !msf(d->toc.tracks[track-1u].start_lba,d->sector)) return false;
+        d->sector[3]=d->toc.tracks[track-1u].control;
+        d->sector_len=4;
+    } else return false;
+    d->sector_pos=0; d->sectors_left=0; d->sector_pending=false;
+    d->phase=THERON_CD_DATA_IN;
+    return settle(d);
+}
+static bool dispatch(TheronV1CdDrive *d)
+{
+    if (d->command[0]==0u) {
+        for (unsigned i=1;i<6;i++) if (d->command[i]) goto unsupported;
+        d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
+        return true;
+    }
+    if (d->command[0]==0xdeu) {
+        if (!directory(d)) goto unsupported;
+        return true;
+    }
+    if (d->command[0]!=0x08u || (d->command[1]&0xe0u) || d->command[5])
+        goto unsupported;
+    uint32_t lba=((uint32_t)(d->command[1]&31u)<<16)|
+        ((uint32_t)d->command[2]<<8)|d->command[3];
+    unsigned count=d->command[4] ? d->command[4] : 256u;
+    uint32_t start=d->toc.tracks[1].start_lba;
+    const TheronV1CdMedia *media=d->media;
+    for (unsigned i=0;i<d->toc.count;i++) {
+        uint32_t end=i+1u<d->toc.count ? d->toc.tracks[i+1u].start_lba : d->toc.leadout;
+        if (lba>=d->toc.tracks[i].start_lba && lba<end) {
+            start=d->toc.tracks[i].start_lba;
+            media=d->toc.tracks[i].number==2u ? d->media :
+                  d->toc.tracks[i].number==19u ? d->track19 : NULL;
+            break;
+        }
+    }
+    size_t sectors=theron_v1_cd_media_sector_count(media);
+    if (!media || lba<start || (uint64_t)(lba-start)+count>sectors ||
+        !deadline(d->now,FIRST_TICKS,&d->sector_due)) goto unsupported;
+    d->active_media=media; d->active_start=start;
+    d->next_lba=lba; d->sectors_left=count; d->sector_pos=2048; d->sector_len=2048;
+    d->sector_pending=true; d->phase=THERON_CD_READ_WAIT;
+    /* The command phase remains busy with REQ low until the first sector. */
+    return true;
+unsupported:
+    d->unsupported=true; return false;
+}
+static bool settle(TheronV1CdDrive *d)
+{
+    if (d->req && d->ack) {
+        if (d->phase==THERON_CD_COMMAND) {
+            if (d->command_size>=sizeof d->command) return false;
+            d->command[d->command_size++]=d->db;
+        }
+        d->req=false;
+    }
+    if (d->req || d->ack) return true;
+    switch(d->phase) {
+    case THERON_CD_BUS_FREE: case THERON_CD_READ_WAIT: return true;
+    case THERON_CD_COMMAND:
+        /* CDB group lengths for the PCE CD command bus. */
+        static const uint8_t lengths[16]={6,6,10,10,10,10,10,10,10,10,12,12,10,10,10,10};
+        if (d->command_size &&
+            d->command_size==lengths[d->command[0]>>4]) return dispatch(d);
+        d->req=true; return true;
+    case THERON_CD_DATA_IN:
+        if (d->sector_pos<d->sector_len) {
+            d->db=d->sector[d->sector_pos++]; d->req=true;
+        } else {
+            d->irq_flags&=(uint8_t)~0x40u;
+            if (!d->sectors_left && !d->sector_pending) {
+                d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
+                d->irq_flags|=0x20u;
+            }
+        }
+        return true;
+    case THERON_CD_STATUS:
+        d->phase=THERON_CD_MESSAGE; d->db=0; d->req=true; return true;
+    case THERON_CD_MESSAGE:
+        d->phase=THERON_CD_BUS_FREE; d->irq_flags&=(uint8_t)~0x20u; return true;
+    }
+    return false;
+}
+bool theron_v1_cd_drive_bind(TheronV1CdDrive *d,const TheronV1CdMedia *m,
+    const TheronV1CdToc *toc)
+{
+    size_t sectors=theron_v1_cd_media_sector_count(m);
+    if (!d || !m || theron_v1_cd_media_track(m)!=2u || !toc || !sectors || toc->count<2u ||
+        toc->count>THERON_CD_DRIVE_TRACKS || toc->tracks[1].number!=2u ||
+        !(toc->tracks[1].control&4u)) return false;
+    for (unsigned i=0;i<toc->count;i++) {
+        if (toc->tracks[i].number!=i+1u || toc->tracks[i].control>15u ||
+            toc->tracks[i].start_lba>=toc->leadout ||
+            (i && toc->tracks[i].start_lba<=toc->tracks[i-1].start_lba))
+            return false;
+    }
+    uint32_t start=toc->tracks[1].start_lba;
+    uint32_t end=toc->count>2u ? toc->tracks[2].start_lba : toc->leadout;
+    if (end<start || sectors>(size_t)(end-start)) return false;
+    *d=(TheronV1CdDrive){.media=m,.toc=*toc,.bound=true,.sector_pos=2048};
+    return true;
+}
+bool theron_v1_cd_drive_bind_disc(TheronV1CdDrive *d,const TheronV1CdMedia *m,
+    const TheronV1CdMedia *m19,const TheronV1CdToc *toc)
+{
+    TheronV1CdDrive temp;
+    if (!d || !m19 || theron_v1_cd_media_track(m19)!=19u ||
+        theron_v1_cd_media_region(m19)!=theron_v1_cd_media_region(m) ||
+        !theron_v1_cd_drive_bind(&temp,m,toc) || toc->count<19u ||
+        !(toc->tracks[18].control&4u)) return false;
+    uint32_t start=toc->tracks[18].start_lba;
+    uint32_t end=toc->count>19u ? toc->tracks[19].start_lba : toc->leadout;
+    if (end<start || theron_v1_cd_media_sector_count(m19)>(size_t)(end-start))
+        return false;
+    temp.track19=m19; *d=temp; return true;
+}
+bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
+{
+    uint64_t target;
+    if (!d || !d->bound || d->unsupported || !deadline(d->now,ticks,&target))
+        return false;
+    while ((d->ack_pending && d->ack_due<=target) ||
+           (d->sector_pending && d->sector_due<=target)) {
+        bool ack_first=d->ack_pending && (!d->sector_pending || d->ack_due<=d->sector_due);
+        d->now=ack_first ? d->ack_due : d->sector_due;
+        if (ack_first) {
+            d->ack_pending=false; d->ack=false;
+            if (!settle(d)) return false;
+        } else {
+            if (d->sector_pos<d->sector_len) {
+                /* A full FIFO postpones the next sector one period at a
+                 * time. Skip equivalent retries up to the next ACK event. */
+                uint64_t horizon=target;
+                if (d->ack_pending && d->ack_due<=horizon) horizon=d->ack_due-1u;
+                uint64_t delta=SECTOR_TICKS-((horizon-d->sector_due)%SECTOR_TICKS);
+                if (!deadline(horizon,delta,&d->sector_due)) return false;
+                continue;
+            }
+            size_t relative=d->next_lba-d->active_start;
+            if (!theron_v1_cd_media_read_sector(d->active_media,relative,d->sector)) {
+                d->unsupported=true; return false;
+            }
+            ++d->next_lba; --d->sectors_left; d->sector_pos=0; d->sector_len=2048;
+            d->sector_pending=d->sectors_left!=0;
+            if (d->sector_pending &&
+                !deadline(d->sector_due,SECTOR_TICKS,&d->sector_due)) return false;
+            d->phase=THERON_CD_DATA_IN; d->irq_flags|=0x40u;
+            if (!settle(d)) return false;
+        }
+    }
+    d->now=target; return true;
+}
+bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
+{
+    TheronV1CdDrive *d=ctx;
+    if (!d || !d->bound || d->unsupported || !v) return false;
+    switch(addr) {
+    case 0x1ff800u: *v=signals(d); return true;
+    case 0x1ff801u: *v=d->db; return true;
+    case 0x1ff802u: *v=d->port2; return true;
+    case 0x1ff803u:
+        *v=d->irq_flags|d->port3; d->port3^=2u; return true;
+    case 0x1ff804u: *v=d->port4; return true;
+    case 0x1ff808u:
+        *v=d->db;
+        if (d->req && !d->ack && d->phase==THERON_CD_DATA_IN) {
+            if (!deadline(d->now,AUTO_ACK_TICKS,&d->ack_due)) return false;
+            d->ack=true; d->ack_pending=true;
+            return settle(d);
+        }
+        return true;
+    default: return false;
+    }
+}
+bool theron_v1_cd_drive_write(void *ctx,uint32_t addr,uint8_t v)
+{
+    TheronV1CdDrive *d=ctx;
+    if (!d || !d->bound || d->unsupported) return false;
+    switch(addr) {
+    case 0x1ff800u:
+        d->irq_flags&=(uint8_t)~0x60u;
+        if (d->phase==THERON_CD_BUS_FREE && !(d->port4&2u)) {
+            d->phase=THERON_CD_COMMAND; d->command_size=0; d->req=true;
+        }
+        return true;
+    case 0x1ff801u: d->db=v; return true;
+    case 0x1ff802u:
+        d->port2=v; d->ack=(v&0x80u)!=0;
+        if (!d->ack) d->ack_pending=false;
+        return settle(d);
+    case 0x1ff804u:
+        d->port4=v;
+        if (v&2u) {
+            d->phase=THERON_CD_BUS_FREE; d->req=false; d->ack=false;
+            d->sector_pending=false; d->ack_pending=false; d->sectors_left=0;
+            d->command_size=0; d->irq_flags&=(uint8_t)~0x70u;
+        }
+        return true;
+    default: return false;
+    }
+}
+bool theron_v1_cd_drive_irq_pending(const TheronV1CdDrive *d)
+{ return d && d->bound && (d->port2&d->irq_flags&0x60u)!=0; }

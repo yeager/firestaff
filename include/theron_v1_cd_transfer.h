@@ -8,7 +8,17 @@
 typedef struct TheronV1CdMedia TheronV1CdMedia;
 TheronV1CdMedia *theron_v1_cd_media_open(const uint8_t *track, size_t size,
     const char *md5);
+/* Optional second data track. Only the authenticated Track 19 transports
+ * recognized by the project are accepted. */
+TheronV1CdMedia *theron_v1_cd_media_open_track19(const uint8_t *track,
+    size_t size,const char *md5);
+unsigned theron_v1_cd_media_track(const TheronV1CdMedia *media);
+unsigned theron_v1_cd_media_region(const TheronV1CdMedia *media);
 void theron_v1_cd_media_close(TheronV1CdMedia *media);
+/* Track-relative MODE1 user sectors. The opened image remains immutable. */
+size_t theron_v1_cd_media_sector_count(const TheronV1CdMedia *media);
+bool theron_v1_cd_media_read_sector(const TheronV1CdMedia *media,
+    size_t sector,uint8_t out[2048]);
 
 typedef struct {
     const TheronV1CdMedia *media;

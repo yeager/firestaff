@@ -247,6 +247,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_syscard_cd_finish_bios",
     "theron_syscard_cd_recovery",
     "theron_syscard_cd_recovery_bios",
+    "theron_v1_cd_drive",
     "theron_syscard_cd_init",
     "theron_syscard_cd_init_bios",
     "theron_v1_syscard_vblank_wait",

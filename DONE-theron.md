@@ -13716,3 +13716,6 @@ native scene or timing parity.
 
 - Timed startup executes the regional graphics setup and pointer fetch through $47D1. The hardware continuation remains open.
 - Cold CD_READ initialization now executes the source-backed $E009/$EC05 path through $F104, including nested recovery restart. See [CD initialization](docs/theron-cold-cd-init.md).
+
+- Added a bounded [native CD drive](docs/theron-native-cd-drive.md) with timed READ(6), directory and ready commands, authenticated Track 02/19 media, and real JP CUE-based testing. Host routing and full boot remain open.
+- Timed regional startup continues through the source-backed graphics dispatch and returns through the live stack or stops at the next hardware boundary.
