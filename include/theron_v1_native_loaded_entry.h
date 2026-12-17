@@ -13,8 +13,8 @@ typedef enum {
  * The same owner executes the $804B and $823F calls and the live
  * VBlank wait, $8243 table copy and $81D4 setup. The $E006 CD_READ
  * initializer and read prefix run through the live CD selection path.
- * RETURN leaves the command transfer or another source CD boundary
- * unexecuted after the live handshake and status probe.
+ * RETURN leaves the next handshake or another source CD boundary
+ * unexecuted after the live command-byte write and delay.
  * The caller owns instruction timing and interrupt sampling between steps.
  * $FFF5 is the verified System Card 3 vector-bank byte for this boot ABI. */
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(

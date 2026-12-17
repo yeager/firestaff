@@ -386,15 +386,11 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     }
     if ((cpu->pc>=0xe95au && cpu->pc<0xe985u) || cpu->pc==0xe98au ||
         cpu->pc==0xe908u || cpu->pc==0xe933u) {
-        if (cpu->pc==0xe97au) {
-            /* The next source instruction loads the command byte from
-             * $224C,X. Stop before the command transfer begins. */
-            *cycles=0;
-            return THERON_LOADED_ENTRY_RETURN;
-        }
+        bool command_written=cpu->pc==0xe984u;
         TheronV1CdSelectResult r=theron_v1_syscard_cd_select_step(b,cpu,cycles);
         if (r==THERON_CD_SELECT_INVALID) return THERON_LOADED_ENTRY_INVALID;
-        return r==THERON_CD_SELECT_BOUNDARY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+        return (r==THERON_CD_SELECT_BOUNDARY || command_written) ?
+            THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc==0xe985u || cpu->pc==0xe988u ||
         (cpu->pc>=0xea27u && cpu->pc<=0xea3au)) {

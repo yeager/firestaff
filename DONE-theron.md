@@ -14105,3 +14105,7 @@ returns through the original rejection path.
 The loaded CD handshake resumes through the status probe to $E97A.
 The scene clip finish owner executes the nested coordinate operations
 through the live reject or draw return. JP/US source tests cover 2048 cases.
+
+The loaded CD command sender now writes the first live command byte and
+returns to the next handshake boundary. Paired boot tests verify the byte
+and observed handshake.
