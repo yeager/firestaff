@@ -71,6 +71,17 @@ static int check_palette_uploads(void)
         !read_pinned(vram_path, vram, sizeof(vram),
             "807d5f5eb7314e58c4c1207695e0bb5752aedeac6f58999aeb21848600cda84a"))
         return 0;
+    {
+        uint32_t head = ((uint32_t)work[0x95248] << 24) |
+            ((uint32_t)work[0x95249] << 16) | ((uint32_t)work[0x9524a] << 8) |
+            work[0x9524b];
+        size_t node;
+        if (head < 0x25c00000U || head - 0x25c00000U > sizeof(vram) - 32U)
+            return 0;
+        node = head - 0x25c00000U;
+        if (vram[node] || vram[node+1] || vram[node+2] || vram[node+3])
+            return 0;
+    }
     for (id = 0x330; id <= 0x344; ++id) {
         const uint8_t *desc = work + 0x4be44U + id * 10U;
         uint8_t generated[10], saved[10];
@@ -103,6 +114,51 @@ static int check_palette_uploads(void)
             !nexus_v1_title_menu_upload_texture((uint16_t)id, desc, 10, 1,
                 title, sizeof(title), texture_output, sizeof(texture_output)) ||
             memcmp(texture_output, vram, sizeof(vram))) return 0;
+        {
+            uint32_t head = ((uint32_t)work[0x95248] << 24) |
+                ((uint32_t)work[0x95249] << 16) |
+                ((uint32_t)work[0x9524a] << 8) | work[0x9524b];
+            size_t node = head - 0x25c00000U;
+            unsigned blocks = ((unsigned)vram[node+4] << 8) | vram[node+5];
+            unsigned request = ((unsigned)desc[8] << 8) | desc[9];
+            size_t expected;
+            if (blocks <= request) return 0;
+            expected = (node + (blocks - request) * 32U) / 8U;
+            memcpy(texture_output, vram, sizeof(vram));
+            if (!nexus_v1_title_menu_allocate_sprite((uint16_t)id, colour_word,
+                    texture_output, sizeof(texture_output), &head, generated, 10) ||
+                head != node + 0x25c00000U ||
+                (((unsigned)generated[0] << 8) | generated[1]) != expected ||
+                memcmp(generated + 2, desc + 2, 8) ||
+                (((unsigned)texture_output[node+4] << 8) | texture_output[node+5]) !=
+                    blocks - request ||
+                memcmp(texture_output, vram, node + 4U) ||
+                memcmp(texture_output + node + 6U, vram + node + 6U,
+                       sizeof(vram) - node - 6U)) return 0;
+        }
+        {
+            uint32_t head = ((uint32_t)work[0x95248] << 24) |
+                ((uint32_t)work[0x95249] << 16) |
+                ((uint32_t)work[0x9524a] << 8) | work[0x9524b];
+            uint32_t original_head = head;
+            size_t destination;
+            memcpy(texture_output, vram, sizeof(vram));
+            memcpy(output, cram, sizeof(cram));
+            memset(output + bank, 0, 32);
+            if (!nexus_v1_title_menu_build_sprite((uint16_t)id, colour_word,
+                    title, sizeof(title), texture_output, sizeof(texture_output),
+                    &head, output, sizeof(output), generated, sizeof(generated)) ||
+                head != original_head || memcmp(generated + 2, desc + 2, 8) ||
+                memcmp(output, cram, sizeof(output))) return 0;
+            destination = (size_t)(((unsigned)generated[0] << 8) | generated[1]) * 8U;
+            if (destination > sizeof(vram) || bytes > sizeof(vram) - destination ||
+                memcmp(texture_output + destination, vram + texture, bytes)) return 0;
+            title[0] ^= 1U;
+            if (nexus_v1_title_menu_build_sprite((uint16_t)id, colour_word,
+                    title, sizeof(title), texture_output, sizeof(texture_output),
+                    &head, output, sizeof(output), generated, sizeof(generated))) return 0;
+            title[0] ^= 1U;
+        }
     }
     return 1;
 }

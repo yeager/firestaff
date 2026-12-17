@@ -133,6 +133,70 @@ int nexus_v1_title_menu_describe_sprite(
     return 1;
 }
 
+static uint32_t read_be32(const uint8_t *p)
+{
+    return ((uint32_t)read_be16(p) << 16U) | read_be16(p + 2);
+}
+
+static void write_be32(uint8_t *p, uint32_t value)
+{
+    write_be16(p, (uint16_t)(value >> 16U));
+    write_be16(p + 2, (uint16_t)value);
+}
+
+int nexus_v1_title_menu_allocate_sprite(
+    uint16_t sprite_id, uint16_t colour, uint8_t *vram, size_t vram_size,
+    uint32_t *free_head, uint8_t *descriptor, size_t descriptor_size)
+{
+    const uint32_t base = UINT32_C(0x25c00000);
+    uint8_t visited[0x80000U / 32U / 8U] = {0};
+    uint8_t result[10];
+    Nexus_V1_TitleMenuSource source;
+    uint32_t node, previous = 0, best = 0, best_previous = 0;
+    unsigned best_blocks = 0xffffU, request;
+    size_t offset, slot, address;
+    if (!vram || vram_size != 0x80000U || !free_head || !descriptor ||
+        descriptor_size < sizeof(result) || (colour & 0xfc0fU) != 0x5000U ||
+        !nexus_v1_title_menu_sprite_source(sprite_id, &source)) return 0;
+    /* SH-2 reserves 16-bit pixel storage, rounded to 32-byte blocks. */
+    request = ((unsigned)source.width * source.height * 2U + 31U) / 32U;
+    node = *free_head;
+    while (node) {
+        unsigned blocks;
+        if (node < base || node - base > vram_size - 32U ||
+            ((node - base) & 31U)) return 0;
+        offset = node - base;
+        slot = offset / 32U;
+        if (visited[slot >> 3U] & (1U << (slot & 7U))) return 0;
+        visited[slot >> 3U] |= (uint8_t)(1U << (slot & 7U));
+        blocks = read_be16(vram + offset + 4U);
+        if (!blocks || (size_t)blocks * 32U > vram_size - offset) return 0;
+        if (blocks >= request && blocks < best_blocks) {
+            best = node;
+            best_previous = previous;
+            best_blocks = blocks;
+        }
+        previous = node;
+        node = read_be32(vram + offset);
+    }
+    if (!best) return 0;
+    offset = best - base;
+    address = offset + (size_t)(best_blocks - request) * 32U;
+    if (!address || address / 8U > 0xffffU ||
+        !nexus_v1_title_menu_describe_sprite(sprite_id, (uint16_t)(address / 8U),
+            colour, result, sizeof(result))) return 0;
+    /* Allocate from the end of the smallest fitting free block. */
+    if (best_blocks == request) {
+        uint32_t next = read_be32(vram + offset);
+        if (best_previous) write_be32(vram + (best_previous - base), next);
+        else *free_head = next;
+    } else {
+        write_be16(vram + offset + 4U, (uint16_t)(best_blocks - request));
+    }
+    memcpy(descriptor, result, sizeof(result));
+    return 1;
+}
+
 static int descriptor_matches_source(const uint8_t *descriptor,
                                      const Nexus_V1_TitleMenuSource *source)
 {
@@ -221,5 +285,29 @@ int nexus_v1_title_menu_upload_texture(
         source.image_offset > title_size || bytes > title_size - source.image_offset ||
         !title_menu_source_valid(title_bin, title_size)) return 0;
     memmove(vram + destination, title_bin + source.image_offset, bytes);
+    return 1;
+}
+
+int nexus_v1_title_menu_build_sprite(
+    uint16_t sprite_id, uint16_t colour, const uint8_t *title_bin, size_t title_size,
+    uint8_t *vram, size_t vram_size, uint32_t *free_head,
+    uint8_t *cram, size_t cram_size, uint8_t *descriptor, size_t descriptor_size)
+{
+    Nexus_V1_TitleMenuSource source;
+    uint8_t result[10];
+    size_t texture, palette, bytes;
+    if (!vram || vram_size != 0x80000U || !free_head || !cram ||
+        cram_size != 0x1000U || !descriptor || descriptor_size < sizeof(result) ||
+        (colour & 0xfc0fU) != 0x5000U ||
+        !nexus_v1_title_menu_sprite_source(sprite_id, &source) ||
+        !title_menu_source_valid(title_bin, title_size)) return 0;
+    if (!nexus_v1_title_menu_allocate_sprite(sprite_id, colour, vram, vram_size,
+            free_head, result, sizeof(result))) return 0;
+    texture = (size_t)read_be16(result) * 8U;
+    palette = (size_t)(colour & 0x03f0U) * 2U;
+    bytes = (size_t)source.width * source.height / 2U;
+    memmove(vram + texture, title_bin + source.image_offset, bytes);
+    memmove(cram + palette, title_bin + source.palette_offset, 32U);
+    memcpy(descriptor, result, sizeof(result));
     return 1;
 }

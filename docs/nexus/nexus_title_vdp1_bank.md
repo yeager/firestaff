@@ -79,3 +79,11 @@ allocation address and colour bank and derives the remaining words from the
 verified sprite dimensions. The real-data test reconstructs all 21 descriptors,
 textures and palettes against the retained snapshots. The allocator and its
 scene lifetime still need to supply the address and colour bank.
+
+The bounded allocator follows the free-list search at `0x06083cfa` and
+allocates from the end of the smallest fitting 32-byte block. The sprite
+builder combines that allocation with the authenticated texture and palette
+uploads. It requires the caller's live free-list head and colour-bank
+allocation. Tests exercise the retained VRAM free node and reconstruct each
+of the 21 sprite payloads. The host startup route still needs to bind the
+allocator lifetime and command submission to the same scene.

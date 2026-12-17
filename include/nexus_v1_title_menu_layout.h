@@ -57,6 +57,14 @@ int nexus_v1_title_menu_describe_sprite(
     uint16_t sprite_id, uint16_t source_address, uint16_t colour,
     uint8_t *output, size_t output_size);
 
+/* Allocate the original 32-byte VRAM blocks from a caller-owned Saturn
+ * free list and build a menu descriptor. Nodes contain a big-endian next
+ * pointer and a 16-bit block count. The head uses the 0x25c00000 VRAM
+ * address space. The descriptor, head and VRAM must be distinct. */
+int nexus_v1_title_menu_allocate_sprite(
+    uint16_t sprite_id, uint16_t colour, uint8_t *vram, size_t vram_size,
+    uint32_t *free_head, uint8_t *descriptor, size_t descriptor_size);
+
 /* Encode the eight words written for a normal menu sprite by the SH-2
  * command builder. The caller binds the 10-byte runtime descriptor to
  * sprite->sprite_id and supplies the allocator's link word. The remaining
@@ -81,5 +89,13 @@ int nexus_v1_title_menu_upload_texture(
     uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
     int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,
     uint8_t *vram, size_t vram_size);
+
+/* Allocate and upload one authenticated sprite. The caller supplies the
+ * live colour-bank allocation. All buffers and the head must be distinct.
+ * Failure leaves the descriptor, free list, VRAM and CRAM unchanged. */
+int nexus_v1_title_menu_build_sprite(
+    uint16_t sprite_id, uint16_t colour, const uint8_t *title_bin, size_t title_size,
+    uint8_t *vram, size_t vram_size, uint32_t *free_head,
+    uint8_t *cram, size_t cram_size, uint8_t *descriptor, size_t descriptor_size);
 
 #endif
