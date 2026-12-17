@@ -131,8 +131,8 @@ has not yet been verified. Unsupported source boundaries remain explicit.
 ## Direct game entry bridge
 
 The native boot bridge advances from the direct $4002 game ABI through
-the authenticated CD and startup services. It currently reaches $8009
-after the source-backed RAM clear. It can bind the authenticated game
+the authenticated CD and startup services. It currently reaches $8039
+after the source-backed RAM clear and display geometry setup. It can bind the authenticated game
 IRQ continuations before execution and retains the live device clocks.
 
 The bridge requires the caller's verified $4002 horizontal phase, IRQ
@@ -141,3 +141,8 @@ values from a specific held-RUN capture. Those values do not establish
 a general boot timeline. The live reset-to-$4002 transition and frontend
 binding remain open. The bridge is therefore not yet the playable
 frontend launch path.
+
+The reset splash reads System Card data whose effects have not been proven
+unobservable before the game clears VRAM. The offline verifier
+`scripts/verify_theron_syscard_reset_splash.py` checks the private firmware
+source and payload identity. The runtime has no firmware dependency.

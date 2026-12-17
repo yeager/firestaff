@@ -1,6 +1,6 @@
 ## 2026-12-17 — complete direct native startup
 
-The source-backed game entry and timed JP/US tests now reach the first pending IRQ after the VRAM and palette clear. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
+The direct-entry JP/US tests now reach $8039 after RAM clear and display geometry setup. The game IRQ path reaches the next startup service in bounded tests. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
 
 ## 2026-12-17 — bind live ground projection state
 
@@ -3316,3 +3316,10 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Continue the normal $4050 startup path from the live $E009 CD_READ request.
   The $40FA cold-host entry belongs to the alternate nonzero BM_READ path.
   Preserve the caller's live mapping and device state at each handoff.
+
+## 2026-12-17 — establish live reset ownership
+
+The reset splash transfers private System Card data to VRAM. Its
+unobservability before the game clear remains unproven, including during
+interrupts. Establish a source-backed, BIOS-independent path to the live
+$4002 handoff. The offline splash verifier checks the source only.
