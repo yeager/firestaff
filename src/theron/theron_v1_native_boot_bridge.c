@@ -508,7 +508,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v[i]))
                     return fail(b);
             bool original_caller=v[2]==0x40 && v[3]==0x48;
-            bool descriptor_caller=false;
+            bool descriptor_caller=false, stage_caller=false;
+            if (v[2]==0xfa && v[3]==0x32 && h->bus.mpr[2]==0x80 &&
+                h->bus.mpr[3]==0x68) {
+                uint8_t call[3];
+                for (unsigned i=0;i<3;i++)
+                    if (!theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x32f8u+i),&call[i]))
+                        return fail(b);
+                stage_caller=call[0]==0x20 && call[1]==0x3e && call[2]==0x38;
+            }
             if (v[2]==0xf7 && v[3]==0x36 && h->bus.mpr[2]==0x80) {
                 uint8_t call[3];
                 descriptor_caller=true;
@@ -518,7 +526,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 descriptor_caller=call[0]==0x20 && call[1]==0x3e && call[2]==0x38;
             }
             if (v[0]!=0x42 || v[1]!=0x38 ||
-                (!original_caller && !descriptor_caller) || t->service_wait) return fail(b);
+                (!original_caller && !descriptor_caller && !stage_caller) || t->service_wait) return fail(b);
             t->service_wait=true;
             if (!theron_v1_native_cd_begin(&b->cd,t)) {
                 t->service_wait=false; return fail(b);

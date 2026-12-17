@@ -10,6 +10,8 @@
 
 - Correct CSB group prior squares, projectile origins and restored sound/scent behavior.
 
+- Advance native Theron startup and expose Run, Select and mouse turn controls. Full dungeon play remains under development.
+
 - Correct CSB group direction, native animation slots, map audio and viewport clipping.
 
 - Correct CSB F31 object raster scaling, Atari sight and off-party sound.

@@ -22,7 +22,9 @@ typedef struct {
     uint8_t x, y, cursor, index; /* index is $FF at the $5034 boundary */
 } TheronV1SceneScanResume;
 
-/* Authenticate the JP handler-return and scan code. */
+/* Authenticate the region's handler-return and scan code. */
+bool theron_v1_scene_scan_resume_read_us(const uint8_t *, size_t, const char *,
+    TheronV1SceneScanResumeSource *);
 bool theron_v1_scene_scan_resume_read_jp(const uint8_t *, size_t, const char *,
     TheronV1SceneScanResumeSource *);
 /* Resume after the supported type-6 handler. Supply the saved pre-handler
@@ -31,6 +33,10 @@ bool theron_v1_scene_scan_resume_read_jp(const uint8_t *, size_t, const char *,
  * No handler, ground lookup or other game routine is executed. Failure
  * leaves out unchanged. Inputs and output must not overlap. */
 bool theron_v1_scene_scan_resume_jp(const TheronV1SceneScanResumeSource *,
+    uint16_t saved_handle, uint8_t saved_y, uint8_t saved_cursor,
+    uint8_t x, uint8_t direction, const uint8_t *ram, size_t ram_size,
+    TheronV1SceneScanResume *out);
+bool theron_v1_scene_scan_resume_us(const TheronV1SceneScanResumeSource *,
     uint16_t saved_handle, uint8_t saved_y, uint8_t saved_cursor,
     uint8_t x, uint8_t direction, const uint8_t *ram, size_t ram_size,
     TheronV1SceneScanResume *out);

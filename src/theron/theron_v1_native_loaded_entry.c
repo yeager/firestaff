@@ -4833,7 +4833,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_stage_far_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_49d3_owns(cpu->pc) &&
-        (cpu->pc<0x4f31u || cpu->pc>=0x4f48u || dir_frame(b,cpu->sp,0,0x4f49)))
+        (cpu->pc<0x4f31u || cpu->pc>=0x4f48u || dir_frame(b,cpu->sp,0,0x4f49) ||
+         dir_frame(b,cpu->sp,0,0x4f0a)))
         return theron_v1_native_stage_49d3_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_work_clear_owns(cpu->pc) &&
@@ -4863,6 +4864,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_boot_return_owns(cpu->pc))
         return theron_v1_native_boot_return_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 && theron_v1_native_stage_3879_owns(cpu->pc))
+        return theron_v1_native_stage_3879_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && cpu->pc>=0x37d8u && cpu->pc<=0x3835u &&
         (dir_frame(b,cpu->sp,0,0x36d4) || dir_frame(b,cpu->sp,2,0x36d4) ||

@@ -1,3 +1,9 @@
+## 2026-12-17 — verify native Run and regional source paths
+
+- Execute the held-Run transfer, address calculation and second CD return in paired JP/US frontend tests.
+- Verify the US render-slot, handler-return and scan-resume readers alongside JP source checks.
+- Expose native Run and Select keys, preserve right-mouse turn chords, and test the native CLI debug clock gate.
+
 ## 2026-12-17 — verify native boot and IRQ continuations
 
 - Bind authenticated game IRQ sources to the direct-entry boot bridge.

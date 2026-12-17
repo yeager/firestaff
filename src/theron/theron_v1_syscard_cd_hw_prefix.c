@@ -13,7 +13,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,
 static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
     if (frame(b,sp,0,0x50,0xec) && frame(b,sp,2,0x42,0x38) &&
-        frame(b,sp,4,0x40,0x48)) return true;
+        (frame(b,sp,4,0x40,0x48) ||
+         (b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+          frame(b,sp,4,0xfa,0x32) && frame(b,sp,6,0x41,0x31)))) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
     if (frame(b,sp,0,0xc8,0xec) && frame(b,sp,2,0x42,0x38) &&
         frame(b,sp,4,0xf7,0x36) && frame(b,sp,6,0x41,0x31)) return true;

@@ -349,3 +349,12 @@ remains under development.
 When a direction is held, the right mouse button supplies Button II for
 the native pad's turn chord. Without a held direction, pointer steering
 retains its normal mouse behavior.
+
+The held-Run path also completes the $32F8 CD call and returns to
+$32FB in both regions. The native CLI debug test checks session activation
+and a nonzero first-frame master clock using complete media directories.
+This test does not establish dungeon rendering.
+
+The held-Run tests also execute the $4EF4 lookup and the $3879 record
+append, reaching $48AC on both regions. The record append uses the live
+self-modifying scratch operands and caller stack.

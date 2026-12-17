@@ -18,7 +18,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
-        frame(b,sp,off+4u,0x40,0x48)) return true;
+        (frame(b,sp,off+4u,0x40,0x48) ||
+         (b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+          frame(b,sp,off+4u,0xfa,0x32) && frame(b,sp,off+6u,0x41,0x31)))) return true;
     if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
         frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
@@ -32,7 +34,9 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         frame(b,sp,off+4u,0x41,0x31)) return true;
 
     /* $383E called directly by $483E. */
-    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
+    if (frame(b,sp,off,0x42,0x38) && (frame(b,sp,off+2u,0x40,0x48) ||
+         (b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+          frame(b,sp,off+2u,0xfa,0x32) && frame(b,sp,off+4u,0x41,0x31))))
         return true;
 
     /* Cold game loader: JSR $E009, inside $2B26, inside $E11D. */

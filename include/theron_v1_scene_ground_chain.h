@@ -35,4 +35,10 @@ bool theron_v1_scene_ground_chain_read_jp(const uint8_t *, size_t,
 bool theron_v1_scene_ground_chain_jp(const TheronV1SceneGroundChainSource *,
     uint8_t base, uint16_t handle, TheronV1SceneGroundBankView, void *context,
     uint8_t *mpr3, TheronV1SceneGroundChainResult *out);
+/* US source-bound variants use the US type-table offsets. */
+bool theron_v1_scene_ground_chain_read_us(const uint8_t *, size_t,
+    const char *, TheronV1SceneGroundChainSource *);
+bool theron_v1_scene_ground_chain_us(const TheronV1SceneGroundChainSource *,
+    uint8_t base, uint16_t handle, TheronV1SceneGroundBankView, void *context,
+    uint8_t *mpr3, TheronV1SceneGroundChainResult *out);
 #endif

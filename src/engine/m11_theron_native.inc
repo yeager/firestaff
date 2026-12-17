@@ -25,9 +25,9 @@ typedef struct {
     uint64_t backup_changed_ns, backup_attempt_ns;
     bool backup_exists, backup_ready;
     SDL_AudioStream *stream;
-    uint64_t epoch_ns,deadline_ns;
+    uint64_t epoch_ns,deadline_ns,native_frames;
     uint8_t open_bus;
-    bool started,frame_waiting,stopped;
+    bool started,frame_waiting,stopped,debug_game_started;
 } M11_TheronNativeOwner;
 
 static bool m11_theron_native_read(void *ctx,uint32_t a,uint8_t *v)
@@ -226,6 +226,15 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
             m11_theron_native_audio(o);
             m11_theron_native_save(o,false);
             uint64_t master=theron_v1_native_frontend_master(o->session);
+            bool game_started=theron_v1_native_frontend_game_started(o->session);
+            ++o->native_frames;
+            if (v->debugMovementTraceEnabled &&
+                (o->native_frames==1 || (game_started && !o->debug_game_started))) {
+                fprintf(stderr,"firestaff: theron-native-clock frame=%llu master=%llu pc=%04x game-started=%d\n",
+                    (unsigned long long)o->native_frames,(unsigned long long)master,
+                    theron_v1_native_frontend_pc(o->session),(int)game_started);
+                o->debug_game_started=game_started;
+            }
             o->deadline_ns=(master/THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)+
                 (master%THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)/THERON_V1_MASTER_HZ_NUM;
             o->frame_waiting=true;

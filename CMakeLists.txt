@@ -74140,10 +74140,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_scene_cold_detach_jp COMMAND test_theron_v1_scene_cold_detach_jp)
     set_tests_properties(theron_v1_scene_cold_detach_jp PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
-    add_test(NAME theron_v1_timing_debug_runtime COMMAND "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_timing_debug_runtime.py"
+    add_test(NAME theron_v1_native_debug_runtime COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_debug_runtime.py"
         "$<TARGET_FILE:firestaff>")
-    set_tests_properties(theron_v1_timing_debug_runtime PROPERTIES
+    set_tests_properties(theron_v1_native_debug_runtime PROPERTIES
         LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
 endif()
 

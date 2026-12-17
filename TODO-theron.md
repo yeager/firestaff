@@ -1,3 +1,10 @@
+## 2026-12-17 — continue the native held-Run path
+
+The paired live tests reach $48AC after the $3879 record append. Continue
+the source-owned startup path from $48AC and verify dungeon scanout and
+keyboard and mouse interaction against original media. The US render-slot, handler-return and
+scan-resume readers remain standalone projections until the live scene owns them.
+
 ## 2026-12-17 — complete direct native startup
 
 The direct-entry JP/US tests now reach $803F after RAM clear, display geometry and two video calls. The game IRQ path reaches the next startup service in bounded tests. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.

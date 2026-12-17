@@ -25,6 +25,8 @@ typedef enum {
     THERON_RENDER_SCAN_END
 } TheronV1SceneRenderSlotScanResult;
 
+bool theron_v1_scene_render_slot_scan_read_us(const uint8_t *track,
+    size_t size, const char *md5, TheronV1SceneRenderSlotScanSource *out);
 bool theron_v1_scene_render_slot_scan_read_jp(const uint8_t *track,
     size_t size, const char *md5, TheronV1SceneRenderSlotScanSource *out);
 
@@ -41,6 +43,16 @@ bool theron_v1_scene_render_slot_scan_begin_jp(
  * the $5034 boundary. The helper does not execute $5D8B or change RAM.
  * Output is unchanged on INVALID or END. */
 TheronV1SceneRenderSlotScanResult theron_v1_scene_render_slot_scan_next_jp(
+    const TheronV1SceneRenderSlotScanSource *source, uint8_t direction,
+    uint8_t cursor, const uint8_t *ram, size_t ram_size,
+    TheronV1SceneRenderSlotScanItem *out);
+/* The US source has relocated calls and scratch addresses. Its scan
+ * follows the same slot ordering and uses the same live RAM contract. */
+bool theron_v1_scene_render_slot_scan_begin_us(
+    const TheronV1SceneRenderSlotScanSource *source,
+    uint8_t gate, uint8_t count, uint8_t x, uint8_t y, uint8_t facing,
+    TheronV1SceneRenderSlotScanStart *out);
+TheronV1SceneRenderSlotScanResult theron_v1_scene_render_slot_scan_next_us(
     const TheronV1SceneRenderSlotScanSource *source, uint8_t direction,
     uint8_t cursor, const uint8_t *ram, size_t ram_size,
     TheronV1SceneRenderSlotScanItem *out);

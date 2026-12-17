@@ -12,6 +12,14 @@ typedef struct {
     bool scan_again;
 } TheronV1SceneHandlerReturn;
 
+bool theron_v1_scene_handler_return_read_us(const uint8_t *, size_t, const char *,
+    TheronV1SceneHandlerReturnSource *);
+bool theron_v1_scene_handler_return_us(const TheronV1SceneHandlerReturnSource *,
+    uint16_t saved_handle, uint8_t saved_y, uint8_t saved_cursor,
+    TheronV1SceneHandlerReturn *);
+
+/* US uses relocated handler and scratch operands with the same bounded
+ * type-6 return contract. Other handler types remain unsupported. */
 bool theron_v1_scene_handler_return_read_jp(const uint8_t *, size_t, const char *,
     TheronV1SceneHandlerReturnSource *);
 /* $CC80 restores the original stacked handle. After the far return, $CDBD

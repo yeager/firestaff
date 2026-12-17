@@ -20,3 +20,10 @@ $03/$04/$05 and then reached $CD9A at $04/$05/$06. The corresponding scan
 trace reached $CDF4 with ground handle $CC02 at (1,0). These observations
 cover one route. The unit test uses a format-only slot snapshot and checks
 the source instructions against authentic JP BIN or normalized ISO.
+
+## US source
+
+The US scan-resume reader checks the relocated source windows and
+continues the bounded slot scan with a US source tag. The original-media
+tests cover both regions and representations. Live scene integration
+remains open.

@@ -34,4 +34,14 @@ bool theron_v1_scene_ground_attribute_write_jp(const TheronV1SceneGroundWriteSou
     uint8_t base, uint16_t handle, const TheronV1SceneGroundTables *tables,
     TheronV1SceneGroundBank *target, uint8_t *mpr3, TheronV1SceneGroundWrite *result);
 
+/* US source-bound variants use the US type-table offsets. */
+bool theron_v1_scene_ground_write_read_us(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneGroundWriteSource *out);
+bool theron_v1_scene_ground_link_write_us(const TheronV1SceneGroundWriteSource *source,
+    uint8_t base, uint16_t predecessor, uint16_t successor,
+    const TheronV1SceneGroundTables *tables, TheronV1SceneGroundBank *target,
+    uint8_t *mpr3, TheronV1SceneGroundWrite *result);
+bool theron_v1_scene_ground_attribute_write_us(const TheronV1SceneGroundWriteSource *source,
+    uint8_t base, uint16_t handle, const TheronV1SceneGroundTables *tables,
+    TheronV1SceneGroundBank *target, uint8_t *mpr3, TheronV1SceneGroundWrite *result);
 #endif

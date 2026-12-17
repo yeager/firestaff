@@ -24,3 +24,21 @@ or any VDC operations. It does not derive $DA or $2EFB from game state.
 Only the alternate branch and counts 1 through 4 are admitted.
 Run the standalone test with `bin <JP raw track>` or
 `iso <JP normalized ISO>`.
+
+## US source
+
+The US branch checks $2EFC and calls $CD52 in bank $6A. Its setup
+at $CD9F and scan at $CDAD use relocated scratch addresses. The
+index helper is at $68:5B8F. The region-specific source checks
+admit the same bounded slot ordering and reject a source from the
+other region. The media test accepts JP and US BIN and ISO paths.
+
+The US projection remains a standalone source reader. The live native
+renderer does not yet consume it.
+
+## Reference context
+
+The [DMWeb item documentation](../reference/dmweb-community-docs/html/community/documentation/dungeon-master-and-chaos-strikes-back/items-properties.html)
+and [Greatstone's Dungeon Master resource index](http://greatstone.free.fr/dm/g_dm.html)
+provide context for the related games. The regional instruction bytes and
+slot layout above are checked against the original Theron tracks.
