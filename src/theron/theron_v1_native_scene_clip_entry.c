@@ -73,7 +73,7 @@ TheronV1NativeClipEntryResult theron_v1_native_scene_clip_entry_step(
         c.pc=0xc3a5; n=17+6*32; break;
     case 0xc3a5:
         REQ(push(b,&c,0xc3) && push(b,&c,0xa7));
-        c.pc=0xc200; n=8; break;
+        c.pc=0xc200; n=7; break;
     case 0xc200: ZW(0x27,0); c.pc+=2; n=4; break;
     case 0xc202: ZW(0xa0,c.x); c.pc+=2; n=4; break;
     case 0xc204: ZW(0xa1,c.y); c.pc+=2; n=4; break;

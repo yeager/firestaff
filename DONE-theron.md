@@ -14075,3 +14075,7 @@ Paired boot tests check the live command reset, shadow copy and JSR frames.
 The source-backed scene far-call dispatch and clip entry execute through
 descriptor classification to the $C240 mapper call. Paired source tests
 verify the regional instruction streams and live stack effects.
+
+The scene clip mapper now executes the regional bank mapping through $C247.
+Paired tests cover all 256 bank values and the live stack and MPR effects.
+The clip entry JSR uses seven HuC6280 cycles.
