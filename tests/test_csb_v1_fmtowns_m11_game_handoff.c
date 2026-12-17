@@ -7153,8 +7153,14 @@ int main(void)
                               mutable_profile->runtime.csbwin_random_seed == rng_before,
                           "F31 F0409-invalid cast clears only source symbols through authenticated G0487");
 
-                    /* F31 F0409 checks Symbols[1] before reading G0487, so
-                     * one power rune follows the same F0408 clear path. */
+                    /* F0370 ignores an empty cast click, then passes a
+                     * lone power rune to F0408/F0409. Exercise the pointer
+                     * route, including the guard before CastSpell. */
+                    CHECK(M11_GameView_HandlePointerButton(&view, 250, 68 + offsetY,
+                                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED &&
+                          view.spellBuffer.runeCount == 0 &&
+                          source_champion->Incantation[0] == 0,
+                          "F31 empty cast pointer is ignored");
                     view.spellBuffer.runes[0] = 0x60u;
                     view.spellBuffer.runeCount = 1;
                     memset(source_champion->Incantation, 0,
@@ -7162,7 +7168,8 @@ int main(void)
                     source_champion->Incantation[0] = 0x60;
                     source_champion->SymbolStep = 1u;
                     rng_before = mutable_profile->runtime.csbwin_random_seed;
-                    CHECK(M11_GameView_CastSpell(&view) == 1 &&
+                    CHECK(M11_GameView_HandlePointerButton(&view, 250, 68 + offsetY,
+                                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
                               view.spellPanelOpen && view.spellBuffer.runeCount == 0 &&
                               source_champion->Incantation[0] == 0 &&
                               source_champion->SymbolStep == 0u &&

@@ -1,5 +1,10 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB single rune input
+
+The F31 spell control accepts a single power rune through the native cast
+route, which clears the incomplete spell. Empty spells remain rejected.
+
 ## 2026-12-17 — CSB D1C teleporter and F31 spell runes
 
 D1C draws the native visible teleporter field. F31 spell runes use the

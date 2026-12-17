@@ -31190,9 +31190,13 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
                    : M11_GAME_INPUT_IGNORED;
     }
     if (zone.commandId == DM1_V1_CPSAO_CMD_CAST_PC34) {
+        /* CLIKMENU.C F0370:484-492 rejects only an empty source
+         * incantation. A single power symbol reaches F0408/F0409 and
+         * produces the meaningless-spell feedback and symbol reset. */
         if (state->sourceKind != M11_GAME_SOURCE_DM2_BOOT &&
             state->spellBuffer.runeCount <
-                (m11_is_dm1_source_kind(state->sourceKind) ? 1 : 2)) {
+                ((m11_is_dm1_source_kind(state->sourceKind) ||
+                  state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) ? 1 : 2)) {
             return M11_GAME_INPUT_IGNORED;
         }
         (void)M11_GameView_CastSpell(state);
