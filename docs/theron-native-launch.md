@@ -208,3 +208,7 @@ An optional test accepts a private original Mednafen BRAM file through
 `FIRESTAFF_THERON_BRAM_RESTART_JP`. The original file is read only.
 The native session reports its live CPU address when it stops and can
 return to the launcher with Escape.
+
+The optional `FIRESTAFF_THERON_BRAM_REFERENCE_JP` test compares the full
+2048-byte cold-start backup image against a private, pre-existing Mednafen
+JP save. The reference stays outside the repository and is opened read only.
