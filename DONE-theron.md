@@ -14109,3 +14109,7 @@ path as CD_READ were corrected.
 The timed bitmap owner now dispatches tile entry and the live tile-plane
 transfers. Paired source tests cover the plane mapper and block moves.
 Empty and plane-tail execution remain explicit boundaries.
+
+The source-backed tile address owner now executes $C6B2 through $C70C,
+including the live VDC address writes and block transfer. JP/US tests cover
+64 control cases. The following VDC kernels remain separate.
