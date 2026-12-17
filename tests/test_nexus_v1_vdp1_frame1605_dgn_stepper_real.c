@@ -228,7 +228,8 @@ int main(void)
     Nexus_V1_Vdp1YmirCaptureSurface *surface = NULL, *native_surface = NULL,
         *reference_surface = NULL;
     uint8_t *decoded = NULL, *packed = NULL;
-    unsigned int native_matches = 0;
+    Nexus_V1_SceneVdp1WordSurface *word_surface = NULL;
+    unsigned int native_matches = 0, word_matches = 0;
     Nexus_V1_Vdp1DgnMaterialResolverInput dgn_input = {0};
     Nexus_V1_Vdp1YmirCaptureInput input;
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
@@ -296,10 +297,11 @@ int main(void)
     surface = (Nexus_V1_Vdp1YmirCaptureSurface *)calloc(1U, sizeof(*surface));
     native_surface = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*native_surface));
     reference_surface = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*reference_surface));
+    word_surface = (Nexus_V1_SceneVdp1WordSurface *)malloc(sizeof(*word_surface));
     decoded = (uint8_t *)malloc(504U * 255U * 2U);
     packed = (uint8_t *)malloc(504U * 255U * 2U);
     if (!le_vram || !trace_copy || !surface || !native_surface ||
-        !reference_surface || !decoded || !packed) { fprintf(stderr, "out of memory\n"); goto done; }
+        !reference_surface || !word_surface || !decoded || !packed) { fprintf(stderr, "out of memory\n"); goto done; }
     for (i = 0U; i < blobs[1].size; i += 2U) {
         le_vram[i] = blobs[1].bytes[i + 1U];
         le_vram[i + 1U] = blobs[1].bytes[i];
@@ -520,6 +522,51 @@ int main(void)
                         fprintf(stderr, "source raster differs at row %lu\n", index);
                         goto done;
                     }
+                    /* Compare an isolated word draw against the RGB preview.
+                     * VDP1 words preserve bit 15, which the preview can discard. */
+                    memset(word_surface->words, 0, sizeof(word_surface->words));
+                    memset(word_surface->command_owner, 0xff, sizeof(word_surface->command_owner));
+                    memset(reference_surface->rgba, 0, sizeof(reference_surface->rgba));
+                    memset(reference_surface->command_owner, 0xff, sizeof(reference_surface->command_owner));
+                    if (!nexus_v1_scene_vdp1_rasterize_words(word_surface, dgn.bytes,
+                            (int)dgn.size, 1, &face, &candidate, &packet_state,
+                            &state, &workspace, &native_receipt) ||
+                        !nexus_v1_scene_vdp1_rasterize(reference_surface, dgn.bytes,
+                            (int)dgn.size, 1, &face, &candidate, &packet_state,
+                            &state, &workspace, &native_receipt)) {
+                        fprintf(stderr, "word raster rejected row %lu\n", index);
+                        goto done;
+                    }
+                    uint8_t allowed_words[65536] = {0};
+                    int check_words = !(parsed.draw_mode & 4U) &&
+                        !(parsed.draw_mode & 0x8000U) &&
+                        ((parsed.draw_mode & 3U) == 0U || (parsed.draw_mode & 3U) == 3U);
+                    if (check_words) {
+                        size_t n = parsed.colour_mode == 1U ? 16U : parsed.texture_byte_count / 2U;
+                        const uint8_t *source_words = parsed.colour_mode == 1U ? palette : texture;
+                        for (size_t w = 0; w < n; ++w) {
+                            uint16_t value = parsed.colour_mode == 1U
+                                ? read_le16(source_words + w * 2U)
+                                : read_be16(source_words + w * 2U);
+                            allowed_words[value] = 1;
+                        }
+                    }
+                    for (size_t pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                        if (check_words &&
+                            word_surface->command_owner[pixel] != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER &&
+                            !allowed_words[word_surface->words[pixel]]) {
+                            fprintf(stderr, "word raster lost source bits row %lu pixel %zu\n", index, pixel);
+                            goto done;
+                        }
+                        if (word_surface->command_owner[pixel] != reference_surface->command_owner[pixel] ||
+                            (word_surface->command_owner[pixel] != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER &&
+                             (word_surface->words[pixel] & 0x7fffU) !=
+                                rgba_to_555(reference_surface->rgba[pixel]))) {
+                            fprintf(stderr, "word raster mismatch row %lu pixel %zu\n", index, pixel);
+                            goto done;
+                        }
+                    }
+                    ++word_matches;
                     ++native_matches;
                 }
             }
@@ -564,7 +611,8 @@ int main(void)
         goto done;
     }
     if (native_matches != 108U) { fprintf(stderr, "expected 108 source-bound raster matches, got %u\n", native_matches); goto done; }
-    printf("Source-bound VDP1 primitive matches=%u\n", native_matches);
+    if (word_matches != native_matches) goto done;
+    printf("Source-bound VDP1 primitive matches=%u word_draws=%u\n", native_matches, word_matches);
     printf("Ymir VDP1 frame-1605 capture replay: rows=%lu retail_image_joins=%u indexed=%u retail_palette_joins=%u direct_rgb=%u flat_polygons=%u opaque=%llu rgb_exact=%llu alpha_exact=%llu renderer_permitted=false\n",
         frame_rows, dgn_image_joins, mode1_draws, dgn_palette_joins,
         mode5_draws, polygon_draws, (unsigned long long)opaque,
@@ -572,7 +620,7 @@ int main(void)
     printf("PASS: all 71,680 viewport RGB555 pixels and opacity bits match authentic Ymir VDP1 FBS; production renderer admission remains blocked\n");
     result = 0;
 done:
-    free(packed); free(decoded); free(reference_surface); free(native_surface);
+    free(word_surface); free(packed); free(decoded); free(reference_surface); free(native_surface);
     free(le_vram); free(trace_copy); free(surface); free_blob(&dgn);
     for (i = 0U; i < file_count; ++i) free_blob(&blobs[i]);
     return result;

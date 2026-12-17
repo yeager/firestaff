@@ -44,3 +44,11 @@ and checks that rejected inputs leave the surface unchanged.
 
 This primitive does not establish scene ownership, command order, active state
 or frame presentation. Those remain the responsibility of the scene producer.
+
+The word-surface variant, `nexus_v1_scene_vdp1_rasterize_words`, retains the
+16-bit VDP1 pixel values and last-writer indices for subsequent VDP2 processing.
+Its color calculations preserve the source or destination MSB according to the
+VDP1 operation. The same 108 real-source draws are checked against the preview
+and against the original source words for unshaded replacement draws. A caller
+must initialize the clear words and owner indices and establish the live
+command sequence and state.

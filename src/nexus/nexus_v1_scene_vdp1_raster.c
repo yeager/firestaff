@@ -5,8 +5,8 @@
 #include <limits.h>
 #include <string.h>
 
-int nexus_v1_scene_vdp1_rasterize(
-    Nexus_V1_SceneVdp1Surface *surface,
+static int rasterize(
+    Nexus_V1_SceneVdp1Surface *surface, Nexus_V1_SceneVdp1WordSurface *words,
     const uint8_t *dgn, int dgn_size, int source_hash_verified,
     const Nexus_V1_DgnStructure3Face *source_face,
     const Nexus_V1_SceneTextureFace *command,
@@ -27,7 +27,7 @@ int nexus_v1_scene_vdp1_rasterize(
     size_t i, decoded_bytes;
     if (!receipt) return 0;
     *receipt = result;
-    if (!surface || !state || !state->state_verified || !workspace ||
+    if ((!surface && !words) || !state || !state->state_verified || !workspace ||
         !workspace->decoded_pixels || !workspace->packed_image ||
         workspace->decoded_capacity > INT_MAX ||
         !nexus_v1_scene_vdp1_packet(command, packet_state, packet, sizeof(packet)))
@@ -91,8 +91,10 @@ int nexus_v1_scene_vdp1_rasterize(
     input.even_odd_coord_select_verified = state->even_odd_verified;
     input.even_odd_coord_select = state->even_odd_coord_select;
     input.single_density_verified = state->single_density;
-    if (!nexus_v1_vdp1_ymir_rasterize_source_distorted(surface, &input,
-                                                        &raster, mode)) return 0;
+    if (!(words ? nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
+                    words, &input, &raster, mode)
+                : nexus_v1_vdp1_ymir_rasterize_source_distorted(
+                    surface, &input, &raster, mode))) return 0;
     result.valid = 1;
     result.pixels_written = raster.pixels_written;
     result.transparent_texels = raster.transparent_texels;
@@ -100,4 +102,32 @@ int nexus_v1_scene_vdp1_rasterize(
                             raster.user_clipped_pixels;
     *receipt = result;
     return 1;
+}
+
+int nexus_v1_scene_vdp1_rasterize(
+    Nexus_V1_SceneVdp1Surface *surface,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_DgnStructure3Face *source_face,
+    const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1PacketState *packet_state,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    return rasterize(surface, NULL, dgn, dgn_size, source_hash_verified,
+                     source_face, command, packet_state, state, workspace, receipt);
+}
+
+int nexus_v1_scene_vdp1_rasterize_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_DgnStructure3Face *source_face,
+    const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1PacketState *packet_state,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    return rasterize(NULL, surface, dgn, dgn_size, source_hash_verified,
+                     source_face, command, packet_state, state, workspace, receipt);
 }

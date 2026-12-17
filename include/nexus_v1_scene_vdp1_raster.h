@@ -50,4 +50,21 @@ int nexus_v1_scene_vdp1_rasterize(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace,
     Nexus_V1_SceneVdp1RasterReceipt *receipt);
+/* Native VDP1 framebuffer words retain the MSB and palette codes required
+ * by VDP2. Initialize words to the hardware clear value and owners to
+ * NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER before the first draw. */
+typedef struct {
+    uint16_t words[NEXUS_FB_W * NEXUS_FB_H];
+    uint16_t command_owner[NEXUS_FB_W * NEXUS_FB_H];
+} Nexus_V1_SceneVdp1WordSurface;
+
+int nexus_v1_scene_vdp1_rasterize_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_DgnStructure3Face *source_face,
+    const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1PacketState *packet_state,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt);
 #endif
