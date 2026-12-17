@@ -53,6 +53,7 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
         return THERON_STAGE2_DISPATCH_INVALID;
     }
     case 0x40e3: case 0x40e6: case 0x40e8: case 0x40e9: case 0x40eb: case 0x40ee:
+    case 0x40f4: case 0x447c: case 0x447e: case 0x4481: case 0x4483: case 0x4486: case 0x4488: case 0x448b: case 0x448d: case 0x4490: case 0x4492: case 0x4495: case 0x4497: case 0x449a: case 0x449c: case 0x449f: case 0x44a1: case 0x44a4: case 0x44a6: case 0x44a9: case 0x44ab: case 0x44ae: case 0x44b0: case 0x44b3: case 0x44b5: case 0x44b8: case 0x44ba: case 0x44bd: case 0x44bf: case 0x44c2: case 0x44c4: case 0x44c7: case 0x44c9: case 0x44cc:
     case 0x40f1: case 0x44cd: case 0x44ce: case 0x44d0: case 0x44d2:
     case 0x44d4: case 0x44d6: case 0x44d9: case 0x44db: case 0x44dd:
     case 0x44df: case 0x44e1: case 0x44e3: case 0x44e5: case 0x44ec:
@@ -72,7 +73,7 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     case 0x4177: case 0x4178: {
         TheronStage2EntryResult r=theron_v1_cold_stage2_entry_step(b,c,cycles);
         if (r==THERON_STAGE2_ENTRY_STEP) return THERON_STAGE2_DISPATCH_STEP;
-        if (r==THERON_STAGE2_ENTRY_BOUNDARY && c->pc==0x40f1) return THERON_STAGE2_DISPATCH_UNSUPPORTED;
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && c->pc==0x40f4) return THERON_STAGE2_DISPATCH_UNSUPPORTED;
         if (r==THERON_STAGE2_ENTRY_BOUNDARY && (c->pc==0xe04e || c->pc==0xe054))
             return THERON_STAGE2_DISPATCH_SERVICE;
         return THERON_STAGE2_DISPATCH_INVALID;

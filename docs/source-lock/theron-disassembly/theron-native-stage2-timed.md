@@ -88,7 +88,14 @@ time remain caller-owned. A frame crossing requires a drain before retry.
 $40EE calls $44CD. The source routine masks interrupts, clears the VDC
 display bits, writes 32,768 zero words from MAWR zero, resets MAWR,
 then writes 2,048 words of $0100. It restores the background-enable bit,
-executes CLI and returns to $40F1. The next $447C call remains unsupported.
+executes CLI and returns to $40F1. The next $447C call initializes four VCE colors.
 The $44E5/$44FB ST1/ST2/DEX/BNE groups advance at most 14 CPU cycles
 per word. The caller retains frame debt and owns IRQ arbitration. VDC
 address increments and writes use the live device transport.
+
+## Post-clear palette initialization
+
+$40F1 calls $447C. The source writes VCE entries $0CC=$000,
+$0CF=$1FF, $0DC=$007 and $0DF=$1FF through $0402–$0405,
+then returns to $40F4. The next $4438 call remains unsupported.
+Each LDA/STA is projected separately through the live video bus.

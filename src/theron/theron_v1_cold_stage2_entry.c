@@ -97,6 +97,43 @@ static TheronStage2EntryResult geometry_step(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return THERON_STAGE2_ENTRY_STEP;
 }
 
+/* $447C writes four VCE entries through the live palette ports.
+ * $40F4 is the next source call boundary. */
+static TheronStage2EntryResult palette_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa9,0xcc,0x8d,0x02,0x04,0xa9,0x00,0x8d,0x03,0x04,0xa9,0x00,0x8d,0x04,0x04,0xa9,0x00,0x8d,0x05,0x04,0xa9,0xcf,0x8d,0x02,0x04,0xa9,0x00,0x8d,0x03,0x04,0xa9,0xff,0x8d,0x04,0x04,0xa9,0x01,0x8d,0x05,0x04,0xa9,0xdc,0x8d,0x02,0x04,0xa9,0x00,0x8d,0x03,0x04,0xa9,0x07,0x8d,0x04,0x04,0xa9,0x00,0x8d,0x05,0x04,0xa9,0xdf,0x8d,0x02,0x04,0xa9,0x00,0x8d,0x03,0x04,0xa9,0xff,0x8d,0x04,0x04,0xa9,0x01,0x8d,0x05,0x04,0x60};
+    static const uint8_t caller[]={0x20,0x7c,0x44,0x20,0x38,0x44};
+    uint8_t v;
+    if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
+        b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 || (cpu->p&0x28u))
+        return THERON_STAGE2_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof caller;i++)
+        if (!rd(b,(uint16_t)(0x40f1u+i),&v) || v!=caller[i])
+            return THERON_STAGE2_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x447cu+i),&v) || v!=code[i])
+            return THERON_STAGE2_ENTRY_INVALID;
+    if (cpu->pc==0x40f4) {
+        if (!frame(b,cpu->sp,0,0x4f,0x40)) return THERON_STAGE2_ENTRY_INVALID;
+        *cycles=0; return THERON_STAGE2_ENTRY_BOUNDARY;
+    }
+    if (!frame(b,cpu->sp,0,0xf3,0x40) || !frame(b,cpu->sp,2,0x4f,0x40) ||
+        cpu->pc<0x447c || cpu->pc>0x44cc) return THERON_STAGE2_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=c.pc-0x447c, n;
+    if (off==sizeof code-1u) {
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x40f4; n=7;
+    } else if (off%5u==0) {
+        c.a=code[off+1u]; geometry_nz(&c,c.a); c.pc+=2; n=2;
+    } else if (off%5u==2) {
+        uint16_t address=(uint16_t)(code[off+1u]|((uint16_t)code[off+2u]<<8));
+        if (!wr(b,address,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc+=3; n=5;
+    } else return THERON_STAGE2_ENTRY_INVALID;
+    *cpu=c; *cycles=n; return THERON_STAGE2_ENTRY_STEP;
+}
+
 /* $44CD clears VRAM and initializes the first BAT words. The two
  * ST1/ST2/DEX/BNE loops are grouped per word. IRQs are masked during
  * the writes; the caller owns clock advancement and scanout. */
@@ -117,7 +154,10 @@ static TheronStage2EntryResult clear_step(TheronV1SceneColdMappedBus *b,
             return THERON_STAGE2_ENTRY_INVALID;
     if (cpu->pc==0x40f1) {
         if (!frame(b,cpu->sp,0,0x4f,0x40)) return THERON_STAGE2_ENTRY_INVALID;
-        *cycles=0; return THERON_STAGE2_ENTRY_BOUNDARY;
+        TheronV1ColdCpu c=*cpu;
+        if (!geometry_push(b,&c,0x40) || !geometry_push(b,&c,0xf3))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0x447c; *cpu=c; *cycles=7; return THERON_STAGE2_ENTRY_STEP;
     }
     if (!frame(b,cpu->sp,0,0xf0,0x40) || !frame(b,cpu->sp,2,0x4f,0x40))
         return THERON_STAGE2_ENTRY_INVALID;
@@ -174,6 +214,8 @@ static TheronStage2EntryResult clear_step(TheronV1SceneColdMappedBus *b,
 TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && ((cpu->pc>=0x447c && cpu->pc<=0x44cc) || cpu->pc==0x40f4))
+        return palette_step(b,cpu,cycles);
     if (cpu && ((cpu->pc>=0x44cd && cpu->pc<=0x4511) || cpu->pc==0x40f1))
         return clear_step(b,cpu,cycles);
     if (cpu && (cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee ||

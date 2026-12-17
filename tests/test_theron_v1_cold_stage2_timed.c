@@ -163,8 +163,16 @@ static void check(const char *path,const char *md5,bool bm_case)
         for (unsigned i=0;i<THERON_V1_VDC_VRAM_WORDS;i++) {
             assert(vdc->vram[2*i]==0 && vdc->vram[2*i+1]==(i<2048 ? 1 : 0));
         }
+        vce.colors[0xcc]=0x123; vce.colors[0xcf]=0x123;
+        vce.colors[0xdc]=0x123; vce.colors[0xdf]=0x123;
+        for (unsigned i=0;i<40 && host->cpu.pc!=0x40f4;i++)
+            assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
+                THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x40f4 && host->cpu.a==1);
+        assert(vce.colors[0xcc]==0 && vce.colors[0xcf]==0x1ff &&
+            vce.colors[0xdc]==7 && vce.colors[0xdf]==0x1ff && vce.address==0xe0);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
-            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f1);
+            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f4);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
     TheronV1ColdCpu before=host->cpu;
