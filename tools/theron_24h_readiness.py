@@ -90,6 +90,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_ground_projection",
     "theron_v1_scene_ground_dispatch",
     "theron_v1_scanout_reference",
+    "theron_v1_host_scanout",
+    "theron_v1_host_scanout_reference",
     "theron_v1_scene_ground_return",
     "theron_v1_scene_ground_owner",
     "theron_v1_scene_draw_gates",

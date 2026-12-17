@@ -58269,6 +58269,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_device.c")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_host_scanout tests/test_theron_v1_host_scanout.c)
+    target_link_libraries(test_theron_v1_host_scanout PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_scanout PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_scanout PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_scanout COMMAND test_theron_v1_host_scanout)
+    set_tests_properties(theron_v1_host_scanout PROPERTIES LABELS "theron;runtime")
+    add_test(NAME theron_v1_host_scanout_reference COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scanout_reference.py"
+        "$<TARGET_FILE:test_theron_v1_host_scanout>")
+    set_tests_properties(theron_v1_host_scanout_reference PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     add_executable(test_theron_v1_scanout_reference tests/test_theron_v1_scanout_reference.c)
     target_link_libraries(test_theron_v1_scanout_reference PRIVATE firestaff_theron)
     if(MSVC)

@@ -17,3 +17,16 @@ The focused test covers 262- and 263-line frames, a delayed wrap, SAT completion
 acknowledgment between VBlank sampling and commitment, and interrupted
 execution. Authentic scan timing is verified separately by the existing
 captured VDC trace tests.
+
+The optional host scanout adapter samples live VDC/VCE state at each active
+line before forwarding the line-start event. The caller supplies the live
+background Y counter and updates device state at the appropriate boundaries.
+Geometry must remain stable during the frame. The adapter publishes a
+completed scanout to the native viewport, preserving the previous viewport
+on failure. Staging storage must be separate from the viewport. The caller
+still owns source execution, IRQ timing and cold-scene pose binding.
+
+The host scanout reference test uses the same pinned private US frame 2951
+capture as `theron_v1_scanout_reference` and verifies the indexed viewport's
+pixels. Set `FIRESTAFF_THERON_US_SCANOUT_2951_PREFIX` and
+`FIRESTAFF_THERON_US_SCANOUT_2951_SURFACE` to the private capture paths.

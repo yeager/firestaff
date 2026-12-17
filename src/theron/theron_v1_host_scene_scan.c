@@ -66,3 +66,96 @@ bool theron_v1_host_scene_scan_frame(TheronV1HostSceneScan *s,
     SceneScanContext ctx={s,clock,callback,context,publication};
     return theron_v1_host_scan_frame(clock,device,s->vce_control,scene_scan_event,&ctx);
 }
+
+typedef struct {
+    const TheronV1HostScanout *input;
+    TheronV1VdcDisplayClock *clock;
+    Theron_V1_VdcDevice *device;
+    TheronV1HostScanCallback callback;
+    void *context;
+    TheronV1VceScanFrame frame;
+    uint16_t timing[5];
+    uint8_t active_control;
+    bool started;
+} HostScanoutContext;
+
+static bool memory_overlaps(const void *a,size_t an,const void *b,size_t bn)
+{
+    uintptr_t x=(uintptr_t)a,y=(uintptr_t)b;
+    if (an>UINTPTR_MAX-x || bn>UINTPTR_MAX-y) return true;
+    return x<y+bn && y<x+an;
+}
+
+static bool scanout_event(void *opaque,TheronV1HostScanEvent event,
+    unsigned line,int flags)
+{
+    HostScanoutContext *ctx=opaque;
+    const TheronV1HostScanout *s=ctx->input;
+    const Theron_V1_VdcScanClock *scan=&ctx->clock->scan;
+    if (event==THERON_HOST_SCAN_LINE_STARTED) {
+        unsigned first=scan->display_start_counter;
+        unsigned height=scan->display_height;
+        unsigned dc=scan->display_counter;
+        if (dc>=first && dc-first<height) {
+            unsigned row=dc-first;
+            if (ctx->clock->device!=ctx->device || !scan->line_started ||
+                ctx->clock->vblank_phase || height!=s->height ||
+                first+height!=scan->vblank_counter ||
+                row!=ctx->frame.next_line ||
+                !(ctx->device->ports.registers[5]&0xc0u)) return false;
+            for (unsigned i=0;i<5;++i)
+                if (ctx->device->ports.registers[0x0au+i]!=ctx->timing[i])
+                    return false;
+            if (!ctx->started) {
+                ctx->active_control=*s->vce_control & 7u;
+                ctx->started=true;
+            } else if ((*s->vce_control & 7u)!=ctx->active_control) return false;
+            if (!theron_v1_vce_scan_line(&ctx->frame,ctx->device,s->vce,
+                    ctx->device->ports.registers[7]&0x3ffu,*s->background_y))
+                return false;
+        }
+    }
+    return ctx->callback(ctx->context,event,line,flags);
+}
+
+bool theron_v1_host_scanout_frame(const TheronV1HostScanout *s,
+    TheronV1VdcDisplayClock *clock,Theron_V1_VdcDevice *device,
+    TheronV1HostScanCallback callback,void *context,
+    TheronV1HostScenePublication *publication)
+{
+    if (!publication) return false;
+    *publication=THERON_HOST_SCENE_NO_PUBLICATION;
+    if (!s || !clock || !device || !callback || !s->viewport ||
+        !s->viewport->initialized || !s->viewport->fb.data ||
+        s->viewport->vram_trace_loaded || !s->vce || !s->vce_control ||
+        !s->background_y ||
+        s->viewport->fb.w<=0 || s->viewport->fb.h<=0 ||
+        s->viewport->fb.stride<s->viewport->fb.w ||
+        (size_t)s->viewport->fb.stride>SIZE_MAX/(size_t)s->viewport->fb.h ||
+        s->capacity>SIZE_MAX/sizeof(uint32_t) ||
+        s->width!=((device->ports.registers[0x0b]&0x7fu)+1u)*8u ||
+        s->height!=(device->ports.registers[0x0d]&0x1ffu)+1u)
+        return false;
+    HostScanoutContext ctx={.input=s,.clock=clock,.device=device,
+        .callback=callback,.context=context};
+    for (unsigned i=0;i<5;++i) ctx.timing[i]=device->ports.registers[0x0au+i];
+    if (!theron_v1_vce_scan_begin(&ctx.frame,s->staging_rgba,s->stride,
+            s->capacity,s->width,s->height)) return false;
+    size_t staging_bytes=((size_t)(s->height-1u)*s->stride+s->width)*sizeof(uint32_t);
+    size_t viewport_bytes=(size_t)s->viewport->fb.stride*s->viewport->fb.h;
+    if (memory_overlaps(s->staging_rgba,staging_bytes,s->viewport->fb.data,viewport_bytes) ||
+        memory_overlaps(s->staging_rgba,staging_bytes,s->viewport,sizeof *s->viewport))
+        return false;
+    if (!theron_v1_host_scan_frame(clock,device,s->vce_control,scanout_event,&ctx) ||
+        !ctx.started || !theron_v1_vce_scan_finish(&ctx.frame)) {
+        *publication=THERON_HOST_SCENE_PUBLICATION_FAILED;
+        return false;
+    }
+    if (!theron_vp_publish_native_scanout(s->viewport,s->staging_rgba,s->stride,
+            s->capacity,s->width,s->height)) {
+        *publication=THERON_HOST_SCENE_PUBLICATION_FAILED;
+        return false;
+    }
+    *publication=THERON_HOST_SCENE_PUBLISHED;
+    return true;
+}

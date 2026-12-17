@@ -1,6 +1,7 @@
 #ifndef THERON_V1_HOST_SCENE_SCAN_H
 #define THERON_V1_HOST_SCENE_SCAN_H
 #include "theron_v1_host_scan_frame.h"
+#include "theron_v1_viewport_native_frame.h"
 #include "theron_v1_boot_scene_present_jp.h"
 #include "theron_v1_boot_scene_present_us.h"
 
@@ -44,4 +45,28 @@ typedef struct {
 bool theron_v1_host_scene_scan_frame(TheronV1HostSceneScan *,
     TheronV1VdcDisplayClock *, Theron_V1_VdcDevice *,
     TheronV1HostScanCallback, void *, TheronV1HostScenePublication *);
+/* Live active-line scanout. Storage, device, palette and the background Y
+ * counter remain caller-owned. Update live state before LINE_STARTED through
+ * the callback's BEFORE_LINE work. The callback owns CPU and IRQ timing.
+ * Geometry must stay stable for the frame. */
+typedef struct {
+    Theron_V1_Viewport *viewport;
+    const TheronV1VcePalettePorts *vce;
+    const uint8_t *vce_control;
+    const uint16_t *background_y;
+    uint32_t *staging_rgba;
+    size_t stride, capacity;
+    unsigned width, height;
+} TheronV1HostScanout;
+
+/* Sample VDC/VCE before forwarding each active LINE_STARTED event. Publish
+ * only after every active line and the entire physical frame succeed.
+ * Failure leaves the viewport unchanged. Staging and device state can be
+ * partially advanced and must be discarded or recovered by the caller.
+ * This generic route does not consume a pending boot-scene presentation. */
+bool theron_v1_host_scanout_frame(const TheronV1HostScanout *scanout,
+    TheronV1VdcDisplayClock *clock, Theron_V1_VdcDevice *device,
+    TheronV1HostScanCallback callback, void *context,
+    TheronV1HostScenePublication *publication);
+
 #endif
