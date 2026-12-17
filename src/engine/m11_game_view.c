@@ -51374,10 +51374,12 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
                               NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH);
             Nexus_V1_RetailTitleMenuResult menu_result;
             if (title && title->retail_menu_source_region ==
-                             NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-                title->retail_menu_layout_valid &&
-                state->nexusState.retail_title_menu.selection >= NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
-                state->nexusState.retail_title_menu.selection <= NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
+                             NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+                if (!title->retail_menu_layout_valid ||
+                    state->nexusState.retail_title_menu.selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
+                    state->nexusState.retail_title_menu.selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
+                    return M11_GAME_INPUT_IGNORED;
+                }
                 menu_result = nexus_v1_retail_title_menu_select_layout_pointer(
                     &state->nexusState.retail_title_menu,
                     title->retail_menu_layout[state->nexusState.retail_title_menu.selection],
