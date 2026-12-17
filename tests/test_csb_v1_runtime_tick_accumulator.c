@@ -14727,6 +14727,13 @@ static void test_input_forward_c008_party_possession_sensor(void)
               &profile, &queue, 0, 0, 0, &result) == 1 &&
               result.movement_step_applied == 1,
           "second C008 forward movement commits at game time one");
+    /* F0276 C008 queries possession on both addition and removal.
+     * The carried object remains in the champion's slot on departure. */
+    CHECK(result.sensor_trigger_count == 1 &&
+          result.sensor_last_type == DM1_SENSOR_FLOOR_PARTY_POSSESSION &&
+          result.sensor_last_effect == DM1_EFFECT_SET &&
+          result.sensor_event_count == 1,
+          "C008 departure rechecks possession and queues SET");
     CHECK(profile.pc34_party_scents.count == 2u &&
               profile.pc34_party_scents.entries[0].mapY == 1u &&
               profile.pc34_party_scents.entries[0].strength == 25u &&
@@ -18310,8 +18317,49 @@ static void test_csb_f0284_compass_status_refresh(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* F0276 C004 jumps past the effect for a party, even with HOLD or
+ * Revert set. The party's F0032 object type is C0xFFFF_ICON_NONE. */
+static void test_input_floor_object_sensor_ignores_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_PartyState party;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    uint8_t raw[128];
+    make_real_format_sensor_dungeon(
+        &dungeon, raw, sizeof(raw), 0, 1, (uint8_t)(1u << 5),
+        (uint16_t)((8u << 7) | 4u),
+        (uint16_t)((DM1_EFFECT_HOLD << 3) | (1u << 5) | (1u << 6)),
+        make_sensor_target(2, 0, 0));
+    raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    seed_two_champion_party(&party);
+    party.ChampionCount = 1;
+    party.PartyDirection = CSB_V1_DIR_SOUTH;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "C004 fixture party enters runtime");
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.party_dir = CSB_V1_DIR_SOUTH;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+              &queue, (struct Dm1V1InputEventPc34Compat){
+                  DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
+          "C004 fixture queues movement");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.movement_step_applied, "C004 fixture moves onto sensor");
+    CHECK(result.sensor_trigger_count == 0 && result.sensor_event_count == 0 &&
+          result.sensor_audible_count == 0 && profile.timeline_queue.eventCount == 0,
+          "C004 ignores party before HOLD, revert and sound");
+}
+
 int main(void)
 {
+    test_input_floor_object_sensor_ignores_party();
     test_csb_f0284_compass_status_refresh();
     test_csb_f0338_torch_icon_tiers();
     test_csb_f0329_cursor_throw_ownership();

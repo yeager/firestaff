@@ -1,3 +1,10 @@
+## CSB floor sensor applicability (2026-12-17)
+
+ReDMCSB MOVESENS.C F0276 tests C008 possession on both addition and
+removal. Sensors whose source case jumps to the next Thing now skip
+the HOLD, revert and sound processing. Controlled tests cover departure
+with a carried object and an inapplicable C004 HOLD sensor.
+
 ## CSB stair sensors and returns to the source square (2026-12-17)
 
 ReDMCSB CLIKMENU.C F0366 and F0364 remove the entered stair without

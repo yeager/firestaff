@@ -25081,7 +25081,8 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
              * the source; this slice has no levitation state). */
             if (party_square || square_contains_object ||
                 square_contains_group) {
-                trigger = 0;
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
             }
             break;
         case 2: /* C002_SENSOR_FLOOR_THERON_PARTY_CREATURE */
@@ -25089,12 +25090,14 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
              * (implicit here: this path only runs party additions), when the
              * party was already on the square, or when a group is present. */
             if (party_square || square_contains_group) {
-                trigger = 0;
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
             }
             break;
         case 3: /* C003_SENSOR_FLOOR_PARTY */
             if (profile->champion_count <= 0) {
-                trigger = 0;
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
             } else if (sensor_data != 0) {
                 trigger = add_party &&
                     (sensor_data == ((profile->party_dir & 3) + 1));
@@ -25125,12 +25128,15 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                     ((dungeon->square_bytes == 1)
                         ? ((raw_square >> 5) & 0x07)
                         : (raw_square & 0x1F));
-                trigger = (square_type == 3) ? trigger : 0;
+                if (square_type != 3) {
+                    thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                    continue;
+                }
             }
             break;
         case 8: /* C008_SENSOR_FLOOR_PARTY_POSSESSION */
-            trigger = add_party &&
-                csb_v1_runtime_f0274_is_object_in_party_possession_pc34(
+            /* F0276 queries F0274 on both addition and removal. */
+            trigger = csb_v1_runtime_f0274_is_object_in_party_possession_pc34(
                     profile,
                     sensor_data);
             break;
@@ -25138,13 +25144,19 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
             /* ReDMCSB MOVESENS.C F0276:1716-1720: only a party addition that
              * newly enters the square can trigger the version checker. Its
              * F0272/F0268 successor belongs to this exact save clock. */
-            trigger = add_party && !party_square &&
-                csb_v1_runtime_f0276_pc34_version_checker_passes(sensor_data) &&
+            if (!add_party || party_square) {
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
+            }
+            trigger = csb_v1_runtime_f0276_pc34_version_checker_passes(sensor_data) &&
                 csb_v1_runtime_save_clock_is_current(profile);
             break;
         default:
-            trigger = 0;
-            break;
+            /* F0276's floor switch jumps to T0276079 for object,
+             * group-generator, creature and unknown sensors when
+             * the moving Thing is the party. */
+            thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+            continue;
         }
 
         sensor_effect = (int)((flags_word >> 3) & 0x03u);
