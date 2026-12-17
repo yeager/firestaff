@@ -529,6 +529,20 @@ dispatch with authentic source assets and a constructed hardware state.
 The LEV01 live allocator, display state and camera offsets still require
 same-frame verification.
 
+The retained New Game control capture provides an independent LEV01 texture
+bank join. Run
+
+```sh
+python3 scripts/verify_nexus_new_game_texture_bank.py CAPTURE_DUMPS LEV01.DGN
+```
+
+Use the `replay_new_game_from_menu/control/dumps` directory from the
+`nexus_new_game_capture_20261028` evidence set. The verifier pins the
+WRAM, VDP1 VRAM and retail DGN hashes and checks all 122 descriptor records,
+122 image payloads and 119 indexed palettes. The capture establishes the
+loaded texture bank at the captured endpoint. It does not establish
+continuous allocation timing or full frame parity.
+
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
 The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and
