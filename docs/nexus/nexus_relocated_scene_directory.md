@@ -517,3 +517,11 @@ window. An optional test combines title geometry with an independently
 authenticated frame-300 gameplay display to verify pipeline dispatch. This
 combination does not establish same-frame gameplay parity. The live engine
 still lacks the complete source-state binding and presentation path.
+
+The LEV01 start-window test also projects all 121 ground cells and 15
+retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
+The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and
+2 of the second cell byte do not participate in this selector. Six cells
+in the tested window set those bits. The test checks their selectors and
+material flags with a relative selector base. Live texture allocation and
+same-frame display parity remain unverified.

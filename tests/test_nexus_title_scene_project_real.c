@@ -207,6 +207,45 @@ int main(int argc, char **argv)
                 if (nexus_v1_level_load(&game_level, level_data, level_size, 1))
                     return 75;
                 bind_workspace(&game_workspace, &projection);
+                {
+                    Nexus_V1_GridTextureFlags flags = {{0},0,0,0};
+                    Nexus_V1_FlatGridProjection ground;
+                    size_t written = 0, special = 0;
+                    size_t start = (size_t)(((unsigned)level_data[12] << 8) |
+                                             level_data[13]) * 2048u;
+                    size_t grid = start + longword(level_data + start + 0x14);
+                    /* Material selectors are relative in this geometry check.
+                     * Live texture allocation is bound separately. */
+                    if (!nexus_v1_scene_grid_texture_flags(level_data,
+                            (size_t)level_size, &flags) ||
+                        !nexus_v1_title_scene_project_ground(&game_nodes[0], level_data,
+                            (size_t)level_size, &selected, 0, flags.flags, direction,
+                            -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256,
+                            &projection, &ground) || ground.vertex_count != 484 ||
+                        ground.face_count != 121 ||
+                        !nexus_v1_title_scene_empty_ceiling(&game_nodes[game_count - 1],
+                            level_data, (size_t)level_size, &selected)) return 78;
+                    for (node = 0; node < ground.face_count; ++node) {
+                        const uint8_t *cell = level_data + grid + 8u *
+                            ((selected.z + node / selected.width) * 64u +
+                             selected.x + node % selected.width);
+                        unsigned index = ((cell[0] & 15u) << 1) | (cell[1] >> 7);
+                        unsigned selector = (cell[4] & 2u) ? (0x800u | index) : index;
+                        if (cell[0] & 0x20u) selector |= 0x8000u;
+                        if (cell[0] & 0x10u) selector |= 0x4000u;
+                        if (cell[1] & 6u) ++special;
+                        if (game_workspace.faces[node].fill_selector != selector ||
+                            game_workspace.faces[node].flags != (flags.flags[index] >> 8) ||
+                            game_workspace.faces[node].raw_byte_9 != (uint8_t)flags.flags[index])
+                            return 80;
+                    }
+                    if (special != 6) return 81;
+                    for (node = 0; node < ground.vertex_count; ++node)
+                        if (game_workspace.masks[node] & 8u) ++written;
+                    if (!written) return 79;
+                    printf("Retail LEV01 ground: %zu faces, %zu projected X coordinates\n",
+                           ground.face_count, written);
+                }
                 for (node = 1; node + 1 < game_count; ++node) {
                     Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
                     if (!nexus_v1_title_scene_project_transformed(&game_nodes[node],

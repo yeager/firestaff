@@ -114,10 +114,10 @@ int nexus_v1_grid_material(const uint8_t *cell, size_t cell_size,
     Nexus_V1_GridMaterial result;
     unsigned index;
     uint16_t selector;
-    if (!cell || cell_size < 8 || !render_flags || !output ||
-        (cell[1] & 0x06u)) return 0;
+    if (!cell || cell_size < 8 || !render_flags || !output) return 0;
     /* SH-2 0x06012eac..0x06012f14 selects the texture slot and
-     * adds the two source control bits to the selector. */
+     * adds the two source control bits to the selector. Bits 1 and 2
+     * of cell byte 1 are not read by this ground material path. */
     index = ((unsigned)(cell[0] & 15u) << 1) | (cell[1] >> 7);
     selector = (uint16_t)((cell[4] & 2u) ? (0x0800u | index) : (selector_base + index));
     if (cell[0] & 0x20u) selector |= 0x8000u;
