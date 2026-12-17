@@ -8036,6 +8036,7 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_title_cg\\.c$")
 # callbacks copy decoded WARNING.BIN planes into a host framebuffer, which is
 # not a Saturn VDP capture and must not be exported by firestaff_nexus.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_warning_dgt2_m11_presentation\\.c$")
+list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_warning_layout\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_warning_dgt2_resource_corpus\\.c$")
 # MNS animation/texture math is a source-format probe only.  No production
 # caller binds its approximate pose transform to a Saturn VDP1/VDP2 receipt;
@@ -47441,6 +47442,19 @@ add_test(NAME nexus_v1_warning_dgt2_resource_corpus
         $<TARGET_FILE:test_nexus_v1_warning_dgt2_resource_corpus>)
 set_tests_properties(nexus_v1_warning_dgt2_resource_corpus PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;saturn;warning;m11;real_data;skip_safe")
+add_executable(test_nexus_v1_warning_layout_real
+    tests/test_nexus_v1_warning_layout_real.c
+    src/nexus/nexus_v1_warning_layout.c
+    src/nexus/nexus_v1_warning_dgt2_resource_corpus.c)
+target_include_directories(test_nexus_v1_warning_layout_real PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_warning_layout_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_warning_layout_real
+    COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_nexus_warning_layout_real.py
+        $<TARGET_FILE:test_nexus_v1_warning_layout_real>)
+set_tests_properties(nexus_v1_warning_layout_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;saturn;warning;real-data;skip-safe")
 add_library(nexus_v1_test_retail_member OBJECT
     tests/nexus_v1_test_retail_member.c
     src/shared/firestaff_x68k_media_receipt.c
