@@ -8399,6 +8399,7 @@ static void test_live_defender_luck_snapshot(void) {
 }
 
 int main(void) {
+    test_f0308_luck_bounds();
     test_live_defender_luck_snapshot();
     if (getenv("FIRESTAFF_TEST_LIVE_LUCK_ONLY")) return 0;
     test_orch_f0303_inventory_and_rest_query();

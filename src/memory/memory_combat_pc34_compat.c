@@ -387,13 +387,11 @@ static int combat_champion_is_lucky(
             if (outRngCalls) *outRngCalls += 1;
             isLucky = (r > (unsigned int)percentage) ? 1 : 0;
         }
-        /* CHAMPION.C:1138: ±2 with F0026_MAIN_GetBoundedValue clamp. */
-        luckNew = isLucky
-                      ? luckCur - 2
-                      : luckCur + 2;
-        if (luckMax > 0 && luckNew > luckMax) luckNew = luckMax;
-        if (luckMin < 0 && luckNew < luckMin) luckNew = luckMin;
-        if (luckNew < 0) luckNew = 0;        /* CHAMPION.C:1138 unsigned clamp */
+        /* CHAMPION.C F0308:1153 calls F0026 with the actual minimum
+         * and maximum. Both bounds apply even when they are positive or zero. */
+        luckNew = luckCur + (isLucky ? -2 : 2);
+        luckNew = luckNew < luckMin ? luckMin :
+            luckNew > luckMax ? luckMax : luckNew;
         champ->statisticLuck = luckNew;
     }
     return isLucky;
@@ -1099,6 +1097,16 @@ int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
     struct RngState_Compat* rng,int percentage,int* outLucky)
 {
     return combat_f0308_i34e_counted(champion,rng,percentage,outLucky,NULL);
+}
+
+int F0308_COMBAT_IsChampionLuckyForSource_Compat(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng, int percentage, int* outLucky)
+{
+    if (!champion || !rng || !outLucky || percentage < 0 || percentage > 100)
+        return 0;
+    *outLucky = combat_champion_is_lucky(champion, rng, percentage, NULL);
+    return 1;
 }
 
 static int combat_resolve_creature_melee(

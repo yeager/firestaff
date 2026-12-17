@@ -399,6 +399,9 @@ typedef struct DM1F0230DexteritySourceInputPc34_Compat {
 int F0311_COMBAT_GetDexterityForI34ESource_Compat(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
     struct RngState_Compat* rng,int* outDexterity);
+int F0308_COMBAT_IsChampionLuckyForSource_Compat(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng, int percentage, int* outLucky);
 int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
     struct CombatantChampionSnapshot_Compat* champion,
     struct RngState_Compat* rng,int percentage,int* outLucky);
