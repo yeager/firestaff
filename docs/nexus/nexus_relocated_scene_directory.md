@@ -31,3 +31,21 @@ is meshless. Corrupt directory and vertex data are rejected.
 The projected face count verifies integration with the native projector.
 Independent vertex and pixel parity, live directory discovery and scene
 construction remain separate work.
+
+## Captured vertex comparisons
+
+The frame-1605 verifier binds LEV01 vertex streams through the relocated
+directory and compares native fixed-point projection with SH2 table
+stores. Read-register snapshots identify the source stream, matrix slot
+and output table. Matrix stores provide the candidate transforms.
+
+Entries 9, 11 and 12 reproduce 117/117, 39/39 and 24/24 vertices with
+one best matrix candidate each. Other groups can be tied or partial.
+The comparison uses sets of observed values per address, so temporal
+ownership remains unresolved. The title frame 8037 capture lacks the
+projected-table stores needed for the same independent comparison.
+
+Run `nexus_captured_vertices_real` with
+`FIRESTAFF_NEXUS_VERTEX_CAPTURE` pointing to the frame-1605 dump
+directory and `FIRESTAFF_NEXUS_VERTEX_LEV01` pointing to LEV01.DGN.
+The verifier pins the source and trace hashes and checks trace receipts.

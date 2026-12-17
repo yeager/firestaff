@@ -73162,6 +73162,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_bound_projection_real PROPERTIES
         LABELS "nexus;projection;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_captured_vertices_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_captured_vertices_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_captured_vertices_real PROPERTIES
+        LABELS "nexus;projection;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
 endif()
 
 add_executable(test_nexus_v1_scene_camera
