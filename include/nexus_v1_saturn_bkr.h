@@ -89,6 +89,13 @@ typedef struct {
 int nexus_v1_saturn_bkr_format_slot_label(
     const Nexus_V1_SaturnBkrEntry *entry, char *out, size_t capacity);
 
+/* Encode the supported Load label alphabet with the retail glyph converter's
+ * byte representation. The returned size includes the final zero byte.
+ * Glyphs may contain zero bytes, so consumers must use the returned size.
+ * Unsupported characters or insufficient capacity return zero without writes. */
+size_t nexus_v1_saturn_bkr_encode_slot_label(
+    const Nexus_V1_SaturnBkrEntry *entry, uint8_t *out, size_t capacity);
+
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size
  * bytes, which bounds the total copied payload for every valid card image.

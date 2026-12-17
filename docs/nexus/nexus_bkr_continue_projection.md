@@ -59,3 +59,10 @@ cards exercise the observed `N` to ` NORMAL` path. The `E` to ` EASY`
 branch is supported by retail decompilation and still lacks an authentic
 runtime capture. Unknown suffixes and non-ASCII comments are rejected.
 The formatter does not draw the label or admit the Continue transition.
+
+The label encoder follows the uppercase, digit, space and colon branches of
+the Japanese retail converter at `0x06039ab8`. The real-card test compares
+its complete output with the frame-6 SH-2 writes at `0x06039ba6`,
+`0x06039baa` and `0x06039bb6`. Glyph identifiers can contain zero bytes, so
+the encoder returns the byte count including the final terminator.
+Other characters are rejected until their consumer paths are verified.

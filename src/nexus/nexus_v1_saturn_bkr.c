@@ -175,6 +175,35 @@ int nexus_v1_saturn_bkr_format_slot_label(
     return 1;
 }
 
+size_t nexus_v1_saturn_bkr_encode_slot_label(
+    const Nexus_V1_SaturnBkrEntry *entry, uint8_t *out, size_t capacity)
+{
+    char label[32];
+    uint8_t encoded[64];
+    size_t i, n = 0;
+    if (!out || !nexus_v1_saturn_bkr_format_slot_label(entry, label, sizeof(label)))
+        return 0;
+    for (i = 0; label[i]; ++i) {
+        unsigned char ch = (unsigned char)label[i];
+        if (ch >= 'A' && ch <= 'Z') {
+            encoded[n++] = 0xe0U;
+            encoded[n++] = (uint8_t)(ch - 'A');
+        } else if (ch >= '0' && ch <= '9') {
+            encoded[n++] = (uint8_t)(0x06U + ch - '0');
+        } else if (ch == ' ') {
+            encoded[n++] = 0xe0U;
+            encoded[n++] = 0x34U;
+        } else if (ch == ':') {
+            encoded[n++] = 0xe0U;
+            encoded[n++] = 0xf3U;
+        } else return 0;
+    }
+    encoded[n++] = 0;
+    if (capacity < n) return 0;
+    memcpy(out, encoded, n);
+    return n;
+}
+
 int nexus_v1_saturn_bkr_parse(
     const uint8_t *image, size_t image_size,
     Nexus_V1_SaturnBkrEntry *entries, size_t entry_capacity,

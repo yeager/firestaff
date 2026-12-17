@@ -143,10 +143,29 @@ int main(void)
             image, image_size, entries, NEXUS_V1_SATURN_BKR_MAX_ENTRIES,
             payload, image_size, &receipt);
         if (parse_valid && receipt.entry_count == 1U) {
+            /* Frame 6 retail writes from FUN_06039ab8, including terminator. */
+            static const uint8_t captured_glyphs[] = {
+                0xe0, 0x01, 0x06, 0x07, 0xe0, 0x34, 0xe0, 0x34,
+                0x06, 0xe0, 0xf3, 0x06, 0x0c, 0xe0, 0x34,
+                0xe0, 0x0d, 0xe0, 0x0e, 0xe0, 0x11, 0xe0, 0x0c,
+                0xe0, 0x00, 0xe0, 0x0b, 0x00
+            };
+            uint8_t glyphs[64];
+            size_t glyph_count;
             char label[32], rejected[32];
             Nexus_V1_SaturnBkrEntry invalid = entries[0];
             memset(label, 0, sizeof(label));
             memset(rejected, 0x5a, sizeof(rejected));
+            memset(glyphs, 0x5a, sizeof(glyphs));
+            glyph_count = nexus_v1_saturn_bkr_encode_slot_label(
+                &entries[0], glyphs, sizeof(glyphs));
+            if (glyph_count != sizeof(captured_glyphs) ||
+                memcmp(glyphs, captured_glyphs, sizeof(captured_glyphs)) != 0 ||
+                nexus_v1_saturn_bkr_encode_slot_label(&entries[0], glyphs, 1U) ||
+                memcmp(glyphs, captured_glyphs, sizeof(captured_glyphs)) != 0) {
+                fprintf(stderr, "FAIL: retail Load-panel glyph encoding\n");
+                failed = 1;
+            }
             invalid.comment[9] = '?';
             if (!nexus_v1_saturn_bkr_format_slot_label(&entries[0], label,
                                                         sizeof(label)) ||
