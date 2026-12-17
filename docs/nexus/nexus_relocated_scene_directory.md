@@ -579,3 +579,9 @@ offset remain to be bound before live gameplay rendering can use it.
 The scene transform entry point can also consume a cell-centered position
 directly. The LEV01 regression compares its camera, window and complete
 transforms with the existing world-position route.
+The native game-state adapter selects the cardinal heading from the party
+direction and checks the requested DGN level against the active game level.
+The caller supplies the remaining tilt angles and vertical offsets. The
+LEV01 test compares the resulting scene with the world-position route and
+rejects mismatched levels and invalid directions. This adapter prepares
+transforms and does not authorize presentation of an incomplete frame.

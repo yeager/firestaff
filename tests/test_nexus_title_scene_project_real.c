@@ -1,4 +1,6 @@
 #include "nexus_v1_title_scene_project.h"
+#include "nexus_v1_game_scene.h"
+#include "nexus_v1_movement.h"
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_scene_placement.h"
@@ -386,8 +388,13 @@ int main(int argc, char **argv)
                 Nexus_V1_SceneCamera grid_camera, position_camera;
                 Nexus_V1_SceneWindow grid_window, position_window;
                 size_t grid_count = 0, position_count = 0;
-                if (!nexus_v1_scene_grid_transforms(level_data, (size_t)level_size,
-                        29, 47, 5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
+                Nexus_V1_GameState game = {0};
+                game.current_level = 1;
+                game.party_x = 29;
+                game.party_y = 47;
+                game.party_dir = NEXUS_DIR_NORTH;
+                if (!nexus_v1_game_scene_transforms(&game, 1, level_data, (size_t)level_size,
+                        5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
                         parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count) ||
                     !nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
                         &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent, parent,
@@ -396,6 +403,17 @@ int main(int argc, char **argv)
                     memcmp(&grid_camera, &position_camera, sizeof(grid_camera)) ||
                     memcmp(&grid_window, &position_window, sizeof(grid_window)) ||
                     memcmp(from_grid, from_position, grid_count * sizeof(*from_grid))) return 97;
+                game.current_level = 2;
+                if (nexus_v1_game_scene_transforms(&game, 1, level_data, (size_t)level_size,
+                        5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
+                        parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count))
+                    return 98;
+                game.current_level = 1;
+                game.party_dir = -1;
+                if (nexus_v1_game_scene_transforms(&game, 1, level_data, (size_t)level_size,
+                        5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
+                        parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count))
+                    return 99;
             }
             {
                 uint16_t key = 0;

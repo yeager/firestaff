@@ -1,0 +1,19 @@
+#ifndef NEXUS_V1_GAME_SCENE_H
+#define NEXUS_V1_GAME_SCENE_H
+
+#include "nexus_v1_game.h"
+#include "nexus_v1_title_scene_transforms.h"
+
+/* Convert the native game pose to the source scene transform route.
+ * The caller supplies the DGN and its level index, camera configuration,
+ * and independently owned vertical and tilt offsets. The grid pose is
+ * cell-centered until continuous movement state is available. */
+int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
+    int dgn_level, const uint8_t *dgn, size_t dgn_size, uint32_t radius,
+    int32_t vertical_offset, const uint16_t tilt[3],
+    const Nexus_V1_SceneCamera *previous, int32_t height_offset,
+    int16_t vertical_step, const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_TitleSceneTransform *output, size_t capacity, size_t *count);
+#endif
