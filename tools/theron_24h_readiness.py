@@ -112,6 +112,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_object_draw",
     "theron_v1_scene_object_pipeline",
     "theron_v1_scene_object_pipeline_trace",
+    "theron_v1_scene_object_render_trace",
     "theron_v1_scene_bitmap",
     "theron_v1_scene_bitmap_trace",
     "theron_v1_scene_row_callback",
