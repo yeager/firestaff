@@ -13,7 +13,7 @@ typedef struct {
     const uint8_t *media;
     size_t size;
     bool jp,iso,fail,short_view;
-    uint8_t bytes[2][8192];
+    uint8_t loaded[24], bytes[24][8192];
 } Banks;
 
 static bool view(void *context,uint8_t bank,TheronV1SceneGroundBank *out)
@@ -21,13 +21,17 @@ static bool view(void *context,uint8_t bank,TheronV1SceneGroundBank *out)
     Banks *b=context;
     if (b->fail || bank<0x68u || bank>0x7fu) return false;
     size_t user=(b->jp ? 0x81800u : 0x82000u)+(bank-0x68u)*8192u;
-    uint8_t *dest=b->bytes[bank==0x74u ? 0 : 1];
-    for (size_t i=0;i<8192u;++i) {
-        size_t pos=user+i;
-        pos=b->iso ? pos-(b->jp ? 224u : 225u)*2048u :
-            pos/2048u*2352u+16u+pos%2048u;
-        if (pos>=b->size) return false;
-        dest[i]=b->media[pos];
+    unsigned slot=bank-0x68u;
+    uint8_t *dest=b->bytes[slot];
+    if (!b->loaded[slot]) {
+        for (size_t i=0;i<8192u;++i) {
+            size_t pos=user+i;
+            pos=b->iso ? pos-(b->jp ? 224u : 225u)*2048u :
+                pos/2048u*2352u+16u+pos%2048u;
+            if (pos>=b->size) return false;
+            dest[i]=b->media[pos];
+        }
+        b->loaded[slot]=1;
     }
     *out=(TheronV1SceneGroundBank){bank,dest,b->short_view ? 1u : 8192u};
     return true;
@@ -95,6 +99,31 @@ static void check(const char *path,const char *md5,bool jp,bool iso)
         assert(theron_v1_scene_visibility_follow(&source,handle,0x68,view,banks,&result));
         assert(result.pointer_3a==step.pointer && result.mpr3==step.bank &&
                result.next_handle==step.next_handle);
+    }
+    /* Check every possible handle against the actual regional table bytes.
+     * Unsupported windows and banks must fail without changing the result. */
+    TheronV1SceneGroundBank table;
+    assert(view(banks,0x74,&table));
+    unsigned t=jp ? 0x9e3u : 0x9b7u;
+    for (unsigned h=0;h<65536u;++h) {
+        unsigned type=(h>>10u)&15u;
+        uint16_t start=(uint16_t)(table.bytes[t+0x10u+type] |
+            (unsigned)table.bytes[t+0x20u+type]<<8u);
+        uint16_t ptr=(uint16_t)(start+(h&0x3ffu)*table.bytes[t+type]);
+        uint8_t bank=(uint8_t)(0x68u+table.bytes[t+0x30u+type]);
+        bool valid=h!=0xfffeu && ptr>=0x6000u && ptr<=0x7ffeu &&
+                   bank>=0x68u && bank<=0x7fu;
+        TheronV1SceneVisibilityFollow actual={0},before=actual;
+        assert(theron_v1_scene_visibility_follow(&source,(uint16_t)h,0x68,
+               view,banks,&actual)==valid);
+        if (!valid) { assert(!memcmp(&actual,&before,sizeof actual)); continue; }
+        TheronV1SceneGroundBank record;
+        assert(view(banks,bank,&record));
+        unsigned offset=ptr-0x6000u;
+        assert(actual.restored_handle==h && actual.type==type &&
+               actual.pointer_3a==ptr && actual.mpr3==bank &&
+               actual.next_handle==(uint16_t)(record.bytes[offset] |
+                   (unsigned)record.bytes[offset+1u]<<8u));
     }
     saved=result;
     assert(!theron_v1_scene_visibility_follow(&source,0xfffe,0x68,view,banks,&result));
