@@ -345,7 +345,7 @@ static int m11_dm2_host_save_log_allowed(const M11_GameViewState* gameView)
 
 int M11_ResolveScaleModeForWindowMode(int requestedScaleMode, int windowMode);
 static int m11_running_from_macos_app_bundle(void);
-/* The admitted Japanese menu is presented at Saturn's full 320x224 size. */
+/* Admitted retail menus are presented at Saturn's full 320x224 size. */
 static int m11_nexus_native_title_menu_active(const M11_GameViewState *view)
 {
     const Nexus_TitleScreen *title;
@@ -354,8 +354,10 @@ static int m11_nexus_native_title_menu_active(const M11_GameViewState *view)
         !view->nexusState.retail_title_menu.menu_active ||
         !view->nexusTitleScreen) return 0;
     title = (const Nexus_TitleScreen *)view->nexusTitleScreen;
-    return title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-           title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap;
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE)
+        return title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap;
+    return title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+           title->decoded_map_source_bound;
 }
 
 static int m11_map_window_pointer_to_game_source(const M11_GameViewState* gameView,

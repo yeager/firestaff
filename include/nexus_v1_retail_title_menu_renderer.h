@@ -21,7 +21,8 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                      Nexus_Framebuffer *framebuffer,
                                      int animation_frame);
 
-/* Render the admitted Japanese menu at its full 320x224 native size.
+/* Render an admitted Japanese or English menu at 320x224.
+ * English menus retain the source-bound MAPD base used by the host route.
  * The caller supplies RGBA32 storage. Failure leaves it unchanged. */
 int nexus_v1_retail_title_menu_render_native_rgba(
     const Nexus_TitleScreen *title, const Nexus_V1_RetailTitleMenuState *state,

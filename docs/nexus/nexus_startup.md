@@ -2519,3 +2519,13 @@ The source-bound MAPD boot title also uses the native 320x224 RGBA
 presentation during title frames. Warning frames and incomplete MAPD
 sources are rejected by this route. The retail host test checks all five
 letter transitions against the loaded title renderer.
+
+### Native English menu presentation
+
+The English menu uses the native 320x224 host presentation and native
+pointer coordinates. Its ordinary menu retains the existing source-bound
+MAPD base and its Configuration page retains the separate foreground route.
+The retail test can check every output pixel for all menu selections and
+Configuration rows with `FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR` pointing to the
+original English TITLE.BIN and TITLE.CG. This check covers host composition
+without establishing the missing dungeon background.

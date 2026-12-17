@@ -2,6 +2,7 @@
 #include "nexus_v1_title_nbg0_source.h"
 
 #include <string.h>
+#include <limits.h>
 
 enum {
     NEXUS_TITLE_BIN_BYTES = 112216,
@@ -510,9 +511,23 @@ int nexus_v1_retail_title_menu_render_native_rgba(
 {
     Nexus_Framebuffer frame;
     const size_t count = (size_t)NEXUS_FB_W * NEXUS_FB_H;
-    if (!title || title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
+    if (!title || !state ||
+        (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+         title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH) ||
         !rgba || capacity < count * 4U) return 0;
     nexus_fb_init(&frame);
+    /* Match the host's existing base composition for English menus.
+     * Configuration has its own foreground route. */
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
+        !state->configuration_active) {
+        Nexus_V1_TitleRenderPlan plan;
+        if (animation_frame < 0 ||
+            animation_frame > INT_MAX - nexus_title_boot_warning_frames() ||
+            !nexus_v1_title_build_render_plan(title,
+                animation_frame + nexus_title_boot_warning_frames(), &plan))
+            return 0;
+        nexus_render_title(title, &frame, animation_frame);
+    }
     if (!nexus_v1_retail_title_menu_render(title, state, &frame, animation_frame))
         return 0;
     framebuffer_to_rgba(&frame, rgba);

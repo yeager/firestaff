@@ -12,6 +12,85 @@
 
 #include <stdio.h>
 
+/* Read the deliberately staged original English title assets for this test. */
+static uint8_t *read_title_asset(const char *root, const char *name, size_t *size)
+{
+    char path[4096];
+    FILE *file;
+    long length;
+    uint8_t *data;
+    if (snprintf(path, sizeof(path), "%s/%s", root, name) >= (int)sizeof(path))
+        return NULL;
+    file = fopen(path, "rb");
+    if (!file) return NULL;
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) <= 0 ||
+        length > 1024 * 1024 || fseek(file, 0, SEEK_SET)) {
+        fclose(file);
+        return NULL;
+    }
+    data = malloc((size_t)length);
+    if (!data || fread(data, 1, (size_t)length, file) != (size_t)length) {
+        free(data);
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    *size = (size_t)length;
+    return data;
+}
+
+static int check_english_native_menu(void)
+{
+    const char *root = getenv("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR");
+    Nexus_TitleScreen title = {0};
+    Nexus_V1_RetailTitleMenuState menu;
+    Nexus_Framebuffer *frame;
+    uint8_t *bin, *cg, *rgba;
+    size_t bin_size = 0, cg_size = 0, pixel;
+    unsigned row;
+    int ok;
+    if (!root || !root[0]) return 1;
+    bin = read_title_asset(root, "TITLE.BIN", &bin_size);
+    cg = read_title_asset(root, "TITLE.CG", &cg_size);
+    frame = malloc(sizeof(*frame));
+    rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    ok = bin && cg && frame && rgba && bin_size == 112216U &&
+         nexus_v1_title_decode_mapd(bin + 0xe278U, bin_size - 0xe278U,
+                                   cg, cg_size, &title);
+    if (ok) {
+        title.retail_menu_source_bytes = bin;
+        title.retail_menu_source_size = bin_size;
+        title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH;
+        bin = NULL;
+        nexus_v1_retail_title_menu_init(&menu);
+        menu.menu_active = 1;
+    }
+    for (row = 0; ok && row < 8U; ++row) {
+        int animation = (int)row * 7;
+        menu.selection = (Nexus_V1_RetailTitleMenuSelection)(row < 3U ? row : 2U);
+        menu.configuration_active = row >= 3U;
+        menu.configuration_row = (Nexus_V1_RetailConfigurationRow)(row >= 3U ? row - 3U : 0U);
+        nexus_fb_init(frame);
+        if (!menu.configuration_active) nexus_render_title(&title, frame, animation);
+        ok = nexus_v1_retail_title_menu_render(&title, &menu, frame, animation) &&
+             nexus_v1_retail_title_menu_render_native_rgba(&title, &menu, animation,
+                 rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
+        for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+            uint32_t color = frame->palette[frame->color_buffer[pixel]];
+            ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
+                 rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
+                 rgba[pixel * 4U + 2U] == (uint8_t)color &&
+                 rgba[pixel * 4U + 3U] == 255U;
+        }
+    }
+    nexus_title_free(&title);
+    free(bin);
+    free(cg);
+    free(frame);
+    free(rgba);
+    return ok;
+}
+
 /* Compare native boot output with the loaded retail title at each MAPD change. */
 static int check_live_native_boot(const Nexus_TitleScreen *title)
 {
@@ -609,6 +688,10 @@ int main(void)
         } else {
             puts("SKIP: authentic Nexus media unavailable for M11 New Game handoff");
         }
+    }
+    if (!check_english_native_menu()) {
+        fprintf(stderr, "FAIL: native English retail menu composition\n");
+        ++failures;
     }
     if (failures == 0) {
         puts("PASS: Nexus retail title input stays within its evidence-bounded state");
