@@ -27,6 +27,14 @@ static bool read_io(void *context,uint32_t a,uint8_t *v)
         *v=(uint8_t)((status&~7u)|live_irq_status(o,status));
         return true;
     }
+    /* Pinned reference: ares PCE pcd/io.cpp and adpcm.cpp at
+     * 43af5c298b70815aa23b165f344c38a8f37b7d97. */
+    if (a==0x1ff80bu) { *v=o->adpcm_dma; return true; }
+    if (a==0x1ff80du) {
+        const Theron_V1_AdpcmDevice *d=o->audio.audio->host.device;
+        *v=(uint8_t)(o->adpcm_control|((d && d->busy) ? 0x20u : 0u));
+        return true;
+    }
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_read(&o->pad,a,v);
     if (a==0x1ff803u) {
         uint8_t other,cd;
@@ -46,6 +54,26 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
     if (irq_register(a)) {
         if (!(a&1u)) { o->irq_disable_mask=v&7u; return true; }
         if (o->line.timer) { theron_v1_huc_timer_ack(o->line.timer); return true; }
+    }
+    if (a==0x1ff80bu) { o->adpcm_dma=v; return true; }
+    if (a==0x1ff80du) {
+        TheronV1AdpcmHost *host=&o->audio.audio->host;
+        Theron_V1_AdpcmDevice *d=host->device;
+        if (v&0x80u) {
+            if (d) theron_v1_adpcm_stop(d);
+            theron_v1_adpcm_host_reset(host);
+            o->adpcm_control=0;
+            return true;
+        }
+        /* Address/length latch edges and playback start need the timed
+         * ADPCM bus. Reject before changing any state. */
+        if (v&0x3au) return false;
+        if (d && d->busy) {
+            theron_v1_adpcm_stop(d);
+            theron_v1_adpcm_host_reset(host);
+        }
+        o->adpcm_control=v&0x45u;
+        return true;
     }
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_write(&o->pad,a,v);
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
@@ -71,6 +99,7 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
         !theron_v1_host_line_clock_bind(&o->line,display,control,0,0,scan,context) ||
         !theron_v1_host_line_clock_attach_cd(&o->line,cd) ||
         !theron_v1_host_audio_clock_bind(&o->audio,&o->line,audio)) return false;
+    o->audio.adpcm_dma=&o->adpcm_dma;
     theron_v1_scene_physical_pad_bind(&o->pad,0,NULL,NULL,NULL);
     if (!theron_v1_native_reset_timed_bind(&o->reset,&o->bus,&o->cpu,&o->audio,
         THERON_CPU_CLOCK_LOW)) return false;

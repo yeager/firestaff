@@ -269,7 +269,22 @@ int main(int argc,char **argv)
             assert(owner->cpu.pc==0xe7c2 && !remaining);
             theron_v1_huc_timer_ack(&timer);
             assert(theron_v1_native_reset_irq2_cd_step(owner,&remaining,200,owner->cpu.p)==THERON_POWER_TIMER_STEP);
-            assert(owner->cpu.pc==0xe7c5 && last_write_address==0x1ff80bu && last_write_value==2);
+            assert(owner->cpu.pc==0xe7c5 && owner->adpcm_dma==2);
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180b,&value) && value==2);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x80));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x45));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0x45);
+            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x20));
+            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x02));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0x45);
+            /* No fabricated DMA byte when a real CD transfer is due. */
+            drive.phase=THERON_CD_DATA_IN; drive.req=true; drive.ack=false;
+            uint64_t used=99;
+            assert(theron_v1_host_audio_clock_advance(&owner->audio,1,200,&used)==
+                THERON_V1_CLOCK_BRIDGE_ADPCM_BOUNDARY && !used);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180b,0));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180b,&value) && value==0);
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;

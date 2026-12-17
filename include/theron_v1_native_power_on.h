@@ -19,6 +19,9 @@ typedef struct {
     TheronV1NativeResetTimed reset;
     TheronV1IncrementalScanout scanout;
     uint8_t irq_disable_mask;
+    /* ADPCM register control latches; unsupported transfer edges stop at
+     * the bus boundary. The audio schedule owns any active decoder. */
+    uint8_t adpcm_control,adpcm_dma;
     bool bound,handed_off;
 } TheronV1NativePowerOn;
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,

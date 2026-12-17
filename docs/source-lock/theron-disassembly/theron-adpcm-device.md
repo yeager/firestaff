@@ -38,3 +38,17 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+## Native control register boundary
+
+The native power-on bus owns $180B and the supported idle, stop and reset
+operations of $180D. The System Card 3 bytes at $F37F and $E84E exercise
+these registers. The pinned [ares PCE I/O implementation](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/io.cpp)
+defines the register readback and DMA latch, and [the control implementation](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/adpcm.cpp)
+defines reset and control edges. The existing audio schedule owns the
+borrowed logical decoder when a BIOS playback is active.
+
+Address and length latch edges and playback start are rejected. A pending
+CD data request with DMA enabled stops clock advancement at an explicit
+ADPCM boundary. Timed RAM transfers, DMA service, playback start through
+registers and ADPCM interrupt status remain unimplemented.
