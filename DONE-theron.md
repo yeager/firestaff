@@ -14239,3 +14239,7 @@ destination and resumes the next service. JP/US boot bridge tests pass.
 Cold menu selection follows the authenticated track directory and reaches
 $E1A1. Loaded startup advances the live VDC destination pointer before the
 next source service. JP/US Debug tests pass.
+
+The timed tile scheduler now follows the live trampoline stack and executes
+the facing helper. JP reaches $5192 and the US fixture stops at its explicit
+unsupported return. The paired timed Debug tests pass.

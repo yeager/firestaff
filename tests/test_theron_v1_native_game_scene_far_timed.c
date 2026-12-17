@@ -214,7 +214,7 @@ static void run(const char *path,const char *md5,unsigned mode)
     unsigned callers=0;
     uint16_t last_caller=0;
     bool type_fixture=false,open_fixture=false;
-    for (unsigned i=0;i<100000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+    for (unsigned i=0;i<1000000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
         if (mode==14 && game.scene_phase==42 && !type_fixture) {
             /* Exercise the in-bounds ground scan as a separate fixture. */
             host.cpu.pc=(uint16_t)(tile_helper.entry_pc+0x166u);
@@ -287,6 +287,8 @@ static void run(const char *path,const char *md5,unsigned mode)
                     host.cpu.pc==0x5a76u || host.cpu.pc==0x51c5u || host.cpu.pc==0x51cau;
                 bool scan_return=mode>=13 && (host.cpu.pc<tile_helper.entry_pc ||
                     host.cpu.pc>=tile_helper.entry_pc+sizeof tile_helper.entry);
+                if (mode>=15) assert(host.cpu.pc<tile_helper.trampoline_pc ||
+                    host.cpu.pc>=tile_helper.trampoline_pc+sizeof tile_helper.trampoline);
                 assert(route || call || scan_return);
                 if (mode==14) assert(type_fixture && (phases & (UINT64_C(1)<<43)));
                 if (mode==15) assert(open_fixture && (phases & (UINT64_C(1)<<44)) &&
@@ -294,6 +296,10 @@ static void run(const char *path,const char *md5,unsigned mode)
                     (phases & (UINT64_C(1)<<47)) && (phases & (UINT64_C(1)<<48)) &&
                     (phases & (UINT64_C(1)<<49)) && (phases & (UINT64_C(1)<<50)) &&
                     (phases & (UINT64_C(1)<<51)));
+                if (mode==15 && tile_helper.trampoline_pc==0x453au)
+                    assert((phases & (UINT64_C(1)<<52)) && host.cpu.pc==0x5192u);
+                if (mode==15 && tile_helper.trampoline_pc==0x4540u)
+                    assert(host.cpu.pc==0xb0a8u);
                 if (mode>=13) assert(phases & (UINT64_C(1)<<42));
                 assert((phases & (UINT64_C(1)<<36)) && (phases & (UINT64_C(1)<<37)) &&
                     (phases & (UINT64_C(1)<<40)));

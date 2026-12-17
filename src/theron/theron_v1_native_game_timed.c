@@ -1308,8 +1308,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_TILE_HELPER_INVALID || r==THERON_NATIVE_TILE_HELPER_CALL ||
                 r==THERON_NATIVE_TILE_HELPER_GATE) goto fault;
             if (r==THERON_NATIVE_TILE_HELPER_TYPE_CALL) g->scene_phase=43;
+            if (r==THERON_NATIVE_TILE_HELPER_FACING_CALL) g->scene_phase=52;
             if (r==THERON_NATIVE_TILE_HELPER_OPEN_CALL) g->scene_phase=45;
-            if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN ||
+            if (r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN &&
+                cpu->pc>=g->scene_tile_helper.trampoline_pc &&
+                cpu->pc<g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
+                g->scene_phase=49;
+            else if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN ||
                 (r==THERON_NATIVE_TILE_HELPER_ROUTE && cpu->pc==g->scene_tile_helper.entry_pc+0x1deu)) {
                 g->scene_phase=35; g->scene_prelude_call=true;
             }
@@ -1371,7 +1376,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_KERNEL_CALL) g->scene_phase=50;
             else if (r==THERON_NATIVE_TILE_HELPER_KERNEL_RETURN) {
-                if (cpu->pc>=g->scene_tile_helper.open_scan_pc &&
+                if (cpu->pc>=g->scene_tile_helper.trampoline_pc &&
+                    cpu->pc<g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
+                    g->scene_phase=49;
+                else if (cpu->pc>=g->scene_tile_helper.open_scan_pc &&
                     cpu->pc<g->scene_tile_helper.open_scan_pc+sizeof g->scene_tile_helper.open_scan)
                     g->scene_phase=45;
                 else { g->scene_phase=35; g->scene_prelude_call=true; }
@@ -1384,8 +1392,18 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             if (cpu->pc<g->scene_tile_helper.trampoline_pc ||
-                cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
-                g->scene_phase=48;
+                cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline) {
+                if (cpu->pc>=g->scene_tile_helper.open_scan_pc &&
+                    cpu->pc<g->scene_tile_helper.open_scan_pc+sizeof g->scene_tile_helper.open_scan)
+                    g->scene_phase=45;
+                else if (cpu->pc>=g->scene_tile_helper.kernel_pc &&
+                    cpu->pc<g->scene_tile_helper.kernel_pc+sizeof g->scene_tile_helper.kernel)
+                    g->scene_phase=48;
+                else if (cpu->pc>=g->scene_tile_helper.entry_pc &&
+                    cpu->pc<g->scene_tile_helper.entry_pc+sizeof g->scene_tile_helper.entry)
+                    g->scene_phase=42;
+                else { g->scene_phase=35; g->scene_prelude_call=true; }
+            }
             break;
         }
         case 50: {
@@ -1399,6 +1417,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_DIVIDE_RETURN) g->scene_phase=50;
+            else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            break;
+        }
+        case 52: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_FACING_RETURN) g->scene_phase=42;
             else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             break;
         }
