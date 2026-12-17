@@ -14263,3 +14263,8 @@ JP/US keyboard and mouse bridge tests pass in Debug.
 
 Loaded startup now copies live item bounds and calls the next preparation
 service. JP/US keyboard and mouse bridge tests pass in Debug.
+
+Corrected the System Card reset TRB operation and added a regression test
+with selected and unselected interrupt bits. Loaded startup now appends
+indexed bounds and returns to the next service. The Debug native suite
+passes on trv2 with the private firmware and palette checks enabled.

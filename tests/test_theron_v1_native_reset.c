@@ -41,6 +41,8 @@ int main(void)
     unsigned total=0,steps=0,speed_events=0,irq_windows=0;
     for (;;) {
         if (cpu.pc==0xe2f9) break;
+        /* Exercise TRB with both selected and unselected bits set. */
+        if (cpu.pc==0xf38c) control[0x1802]=0xf5;
         unsigned cycles=0;
         bool speed=false;
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
@@ -61,7 +63,7 @@ int main(void)
     assert(!memcmp(bus.mpr,expected,sizeof expected));
     assert(cpu.pc==0xe2f9 && cpu.a==0 && cpu.x==0x1f && cpu.y==0xdd);
     assert(control[0]==0x0b && control[2]==0x1f && control[3]==0x04 && control[0x400]==4);
-    assert(control[0x1804]==0x81 && control[0x1802]==0x6f && control[0x180b]==0 && control[0x180d]==0 && control[0x180f]==0);
+    assert(control[0x1804]==0x81 && control[0x1802]==0x90 && control[0x180b]==0 && control[0x180d]==0 && control[0x180f]==0);
     assert(main_ram[0x27e]==0x5a && (cpu.p&1));
     assert(cpu.sp==0xf9 && (cpu.p&0x0c)==0 && speed_events==1 && irq_windows==1);
     assert(main_ram[0x1ff]==0xe1 && main_ram[0x1fe]==0x08);
