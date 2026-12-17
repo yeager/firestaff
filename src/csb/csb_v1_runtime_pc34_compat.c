@@ -10524,7 +10524,10 @@ static void csb_v1_runtime_mark_champion_dead(
         profile->leader_index == champion_index) {
         next_leader = csb_v1_runtime_first_living_champion(
             &profile->party_state);
-        (void)csb_v1_runtime_set_leader(profile, next_leader);
+        /* F0319 returns on the final knockout before F0368 is called.
+         * The last leader and the held object's load remain assigned. */
+        if (next_leader >= 0)
+            (void)csb_v1_runtime_set_leader(profile, next_leader);
     }
     /* ReDMCSB CHAMPION.C F0319 scans all champions independently of
      * the leader selector. A party can have no selected leader. */

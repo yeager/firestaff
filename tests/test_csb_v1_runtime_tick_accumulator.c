@@ -633,6 +633,7 @@ static void test_csb_f0002_final_damage_stops_clock(void)
     profile.party_state.LeaderIndex = 0;
     profile.leader_index = 0;
     profile.party_state.Champions[0].CurrentHealth = 1;
+    profile.party_state.Champions[0].Load = 42u;
     profile.champion_pending_damage[0] = 1u;
     profile.champion_count = 1;
     profile.game_time = 63u;
@@ -649,6 +650,9 @@ static void test_csb_f0002_final_damage_stops_clock(void)
     CHECK(profile.game_time == 63u && profile.tick_count == 63u &&
           profile.pc34_party_scents.entries[0].strength == 24u,
           "F0002 does not advance G0313 or run F0331 after the final knockout");
+    CHECK(profile.leader_index == 0 && profile.party_state.LeaderIndex == 0 &&
+          profile.party_state.Champions[0].Load == 42u,
+          "F0319 returns before F0368 on the final knockout");
 }
 
 static void test_csb_f0319_party_dead_without_leader(void)
@@ -4205,9 +4209,9 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.party_state.Champions[1].CurrentHealth == 0 &&
               (profile.party_state.Champions[1].Attributes & 0x1000u),
           "bounded final C38 marks the last living champion dead");
-    CHECK(profile.party_state.LeaderIndex == -1 && profile.leader_index == -1 &&
+    CHECK(profile.party_state.LeaderIndex == 1 && profile.leader_index == 1 &&
               profile.game_over == 1,
-          "bounded final C38 clears leadership and marks CSB runtime game over");
+          "bounded final C38 retains source leadership and marks CSB runtime game over");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 0,
           "game-over CSB runtime blocks further V1 ticks after final knockout");
 }

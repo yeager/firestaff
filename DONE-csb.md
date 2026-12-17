@@ -1,3 +1,7 @@
+## CSB final knockout leadership (2026-12-17)
+
+F0319 preserves the last leader and held-object load when the party dies, matching the source return before F0368. The runtime still enters game over. The tick accumulator regression test covers both state and load.
+
 ## CSB D1 corridor ceilings and F31 map ownership (2026-12-17)
 
 D1C ceiling classification now accepts native closed pits, open fake walls and nonvisible teleporters. F0347 reads the inventory champion slots for magic map scrolls, while F0342 retains the leader hand.
