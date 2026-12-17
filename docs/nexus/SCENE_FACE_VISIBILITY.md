@@ -107,3 +107,25 @@ retail mesh geometry. The projection parameters are supplied explicitly
 and checked against the captured registers. The verifier uses a zero
 direction for the face flag calculation, so this comparison validates
 vertex stores only. Face flags have their own trace comparison.
+
+## Face corner gathering
+
+`nexus_v1_scene_face_gather` gathers the four packed screen words in
+source face order as the SH-2 routine at `0x0608f0bc` does. It checks
+indices before writing output. Clipping, material binding and submission
+remain separate operations.
+
+The companion verifier compares screen lookup register snapshots and
+stack stores from two Ymir runs. It requires identical store sequences
+between runs. On Japanese retail frame 1605, 137 gathers and 548 words
+matched. The lookup values are reconstructed from the following
+register snapshot, with the final word taken from the second run.
+This verifies gathering and packing for those records. It does not
+establish the source mesh identity or authorize rendering.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_face_gather.c -o gather.so
+python3 scripts/verify_nexus_ymir_scene_face_gather.py \
+  --lookups /path/to/lookup/dumps --end /path/to/end/dumps \
+  --library ./gather.so --frame 1605 --require-matches 137
+```

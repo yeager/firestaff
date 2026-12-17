@@ -72246,3 +72246,11 @@ add_executable(test_nexus_v1_scene_project_mesh
 target_include_directories(test_nexus_v1_scene_project_mesh PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_project_mesh COMMAND test_nexus_v1_scene_project_mesh)
 set_tests_properties(nexus_v1_scene_project_mesh PROPERTIES LABELS "nexus;projection")
+
+add_executable(test_nexus_v1_scene_face_gather
+    tests/test_nexus_v1_scene_face_gather.c
+    src/nexus/nexus_v1_scene_face_gather.c
+)
+target_include_directories(test_nexus_v1_scene_face_gather PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_face_gather COMMAND test_nexus_v1_scene_face_gather)
+set_tests_properties(nexus_v1_scene_face_gather PROPERTIES LABELS "nexus;projection")
