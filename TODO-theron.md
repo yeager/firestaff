@@ -3300,3 +3300,9 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Connect the master clock's line callbacks to VDC scan events and the
   cold host's instruction-cycle callback. Subline IRQ timing and CPU
   stalls still require a live scheduling owner.
+- Connect line-clock advancement to the cold host while preserving any
+  unconsumed master ticks across frame boundaries. Route audio through
+  the same elapsed master clock.
+- Complete native services for nonempty backup RAM and the pending video
+  initialization call. The bounded empty-directory service requires a
+  caller-owned status source and clock speed control.

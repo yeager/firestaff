@@ -1,0 +1,80 @@
+#include "theron_v1_host_line_clock.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    TheronV1HostLineClock *owner;
+    unsigned started, before, ended, blank, fail_line;
+    bool fail, reenter;
+} Probe;
+
+static bool event(void *context,TheronV1HostScanEvent event,unsigned line,int flags)
+{
+    Probe *p=context;
+    assert(p->owner->busy && p->owner->master.phase==0);
+    if (p->reenter) {
+        uint64_t consumed=123;
+        assert(theron_v1_host_line_clock_advance(p->owner,1,1,&consumed)==
+            THERON_HOST_LINE_CLOCK_INVALID && consumed==0);
+        assert(!theron_v1_host_line_clock_next_frame(p->owner));
+        p->reenter=false;
+    }
+    if (event==THERON_HOST_SCAN_BEFORE_LINE) {
+        assert(line==p->before++);
+    } else if (event==THERON_HOST_SCAN_LINE_STARTED) {
+        assert(line==p->started++);
+    } else if (event==THERON_HOST_SCAN_VBLANK_SAMPLED) {
+        assert(flags&THERON_V1_SCAN_VBLANK);
+        ++p->blank;
+        if (p->fail && line==p->fail_line) return false;
+    } else if (event==THERON_HOST_SCAN_BEFORE_LINE_END) {
+        assert(line==p->ended++);
+    }
+    return true;
+}
+
+int main(void)
+{
+    Theron_V1_VdcDevice *device=calloc(1,sizeof *device);
+    assert(device);
+    theron_v1_vdc_device_init(device);
+    device->ports.registers[0x0c]=0x0202;
+    device->ports.registers[0x0d]=239;
+    device->ports.registers[0x0e]=16;
+    TheronV1VdcDisplayClock display={0};
+    TheronV1HostLineClock owner={0};
+    uint8_t vce=0;
+    Probe p={.owner=&owner,.reenter=true};
+    uint64_t used=999;
+    assert(!theron_v1_host_line_clock_bind(&owner,&display,&vce,0,0,event,&p));
+    assert(theron_v1_vdc_display_frame_begin(&display,device));
+    assert(theron_v1_host_line_clock_bind(&owner,&display,&vce,1360,0,event,&p));
+    assert(theron_v1_host_line_clock_advance(&owner,5,0,&used)==
+        THERON_HOST_LINE_CLOCK_INVALID && !used && owner.master.phase==1360);
+    assert(theron_v1_host_line_clock_advance_cpu(&owner,1,THERON_CPU_CLOCK_HIGH,0,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==3 && !p.before && owner.master.phase==1363);
+    assert(theron_v1_host_line_clock_advance(&owner,2,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==2 && p.before==1 && p.started==1 && p.ended==1);
+    uint64_t until_wrap=261u*1365u;
+    assert(theron_v1_host_line_clock_advance(&owner,until_wrap+7,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME && used==until_wrap);
+    assert(owner.between_frames && owner.master.completed_lines==262 && p.before==262 &&
+        p.started==262 && p.ended==262 && p.blank==1);
+    assert(theron_v1_host_line_clock_advance(&owner,7,0,&used)==
+        THERON_HOST_LINE_CLOCK_INVALID && !used);
+    assert(theron_v1_host_line_clock_next_frame(&owner));
+    p.before=p.started=p.ended=0;
+    assert(theron_v1_host_line_clock_advance(&owner,7,0,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==7 && owner.master.phase==7);
+    p.fail=true; p.fail_line=244;
+    assert(theron_v1_host_line_clock_advance(&owner,246u*1365u,246,&used)==
+        THERON_HOST_LINE_CLOCK_FAILED && used==245u*1365u-7u);
+    assert(owner.faulted && !owner.busy && display.vblank_phase==2);
+    assert(theron_v1_host_line_clock_advance(&owner,1,1,&used)==
+        THERON_HOST_LINE_CLOCK_INVALID && !used);
+    assert(!theron_v1_host_line_clock_next_frame(&owner));
+    free(device);
+    puts("PASS: host line clock frame, failure and reentrancy");
+    return 0;
+}

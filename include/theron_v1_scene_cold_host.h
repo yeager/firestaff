@@ -36,6 +36,11 @@ bool theron_v1_scene_cold_host_bind(TheronV1SceneColdHost *host,
  * TII performs ordered live copies. No cycle or IRQ timing is modeled. */
 TheronV1ColdHostResult theron_v1_scene_cold_host_step(TheronV1SceneColdHost *host);
 
+/* Inspect the next source-checked instruction without effects. A zero
+ * cycle count indicates an existing external or boundary handoff. */
+bool theron_v1_scene_cold_host_cycles(TheronV1SceneColdHost *host,
+    unsigned *cycles);
+
 /* Optional instruction-level clock handoff. The callback runs once after
  * a successful instruction, including the JSR that enters an external
  * service. It receives base HuC6280 CPU cycles. Bus stalls, subcycle

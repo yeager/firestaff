@@ -13651,3 +13651,16 @@ native scene or timing parity.
   with explicit phase, CPU speed and bounded line callbacks. The boot
   profile can bind the cold host after the initial CD transfer completes.
   The caller supplies live registers and owns the transfer boundary.
+- Added a [line clock owner](docs/source-lock/theron-disassembly/theron-host-line-clock.md)
+  with explicit frame wrap and fault handling, and an
+  [ADPCM master schedule](docs/source-lock/theron-disassembly/theron-adpcm-master-schedule.md)
+  that converts elapsed master ticks to bounded host-frame debt.
+- Connected the bounded cold host to the line clock through the
+  [cold line bridge](docs/source-lock/theron-disassembly/theron-cold-line-bridge.md).
+  The [audio clock bridge](docs/source-lock/theron-disassembly/theron-host-audio-clock-bridge.md)
+  accounts for consumed ticks on frame wrap and partial failure.
+- Added the [cold audio execution owner](docs/source-lock/theron-disassembly/theron-cold-audio-execution.md)
+  to preflight audio debt before CPU execution and preserve clock remainder.
+- Added bounded native [empty backup-directory services](docs/source-lock/theron-disassembly/theron-cold-bm-services.md)
+  and a [mapped VCE bus](docs/source-lock/theron-disassembly/theron-host-vce-bus.md)
+  sharing the live control byte with the line clock.

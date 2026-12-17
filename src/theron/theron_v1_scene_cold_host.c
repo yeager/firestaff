@@ -130,30 +130,40 @@ TheronV1ColdHostResult theron_v1_scene_cold_host_step(TheronV1SceneColdHost *h)
     TheronV1ColdCpu c=h->cpu;
     uint16_t addr=(uint16_t)(bytes[1]|((uint16_t)bytes[2]<<8));
     uint8_t v;
-    switch (bytes[0]) {
-    case 0x9c: /* STZ absolute */
-    case 0x8d: /* STA absolute */
+    /* Each case names source instruction sites, after code_valid has
+     * verified the live instruction window. This is a bounded native
+     * translation of these blocks, not a general opcode dispatcher. */
+    switch (pc) {
+    case 0x40fa: case 0x40fd: case 0x42d1: case 0x417e: /* STZ abs */
+    case 0x4102: case 0x4107: case 0x410c: case 0x4111:
+    case 0x4116: case 0x411b: case 0x42e9: /* STA abs */
         if (!writable(&h->bus,addr) ||
-            !theron_v1_scene_cold_bus_write(&h->bus,addr,bytes[0]==0x9c ? 0 : c.a))
+            !theron_v1_scene_cold_bus_write(&h->bus,addr,(pc==0x40fau || pc==0x40fdu || pc==0x42d1u || pc==0x417eu) ? 0 : c.a))
             return THERON_COLD_HOST_INVALID;
         c.pc=(uint16_t)(pc+3u);
         break;
-    case 0xa9: c.a=bytes[1]; nz(&c,c.a); c.pc=(uint16_t)(pc+2u); break;
-    case 0xa5:
+    case 0x4100: case 0x4105: case 0x410a: case 0x410f:
+    case 0x4114: case 0x4119: case 0x42d4: case 0x42d8: case 0x42dc:
+    case 0x4188: case 0x418c: case 0x4190: case 0x4194:
+    case 0x4198: case 0x419c: case 0x41a0: case 0x41a4: /* LDA # */
+        c.a=bytes[1]; nz(&c,c.a); c.pc=(uint16_t)(pc+2u); break;
+    case 0x42e7: case 0x4515: case 0x4519: /* LDA direct page */
         if (!read_bytes(&h->bus,(uint16_t)(0x2000u|bytes[1]),&c.a,1))
             return THERON_COLD_HOST_INVALID;
         nz(&c,c.a); c.pc=(uint16_t)(pc+2u); break;
-    case 0x85:
+    case 0x42d6: case 0x42da: case 0x42de: /* STA direct page */
+    case 0x418a: case 0x418e: case 0x4192: case 0x4196:
+    case 0x419a: case 0x419e: case 0x41a2: case 0x41a6:
         addr=(uint16_t)(0x2000u|bytes[1]);
         if (!writable(&h->bus,addr) || !theron_v1_scene_cold_bus_write(&h->bus,addr,c.a))
             return THERON_COLD_HOST_INVALID;
         c.pc=(uint16_t)(pc+2u); break;
-    case 0xc9: {
+    case 0x42e3: case 0x4517: { /* CMP # */
         uint8_t r=(uint8_t)(c.a-bytes[1]);
         c.p=(uint8_t)((c.p&~1u)|(c.a>=bytes[1] ? 1u : 0u));
         nz(&c,r); c.pc=(uint16_t)(pc+2u); break;
     }
-    case 0xe9: {
+    case 0x451b: { /* SBC # */
         if (c.p&0x28u) return THERON_COLD_HOST_INVALID;
         unsigned borrow=(c.p&1u) ? 0u : 1u;
         int diff=(int)c.a-(int)bytes[1]-(int)borrow;
@@ -162,14 +172,15 @@ TheronV1ColdHostResult theron_v1_scene_cold_host_step(TheronV1SceneColdHost *h)
         c.p=(uint8_t)((c.p&~0x41u)|(diff>=0 ? 1u : 0u)|(overflow ? 0x40u : 0u));
         c.a=r; nz(&c,r); c.pc=(uint16_t)(pc+2u); break;
     }
-    case 0x18: c.p&=(uint8_t)~1u; c.pc=(uint16_t)(pc+1u); break;
-    case 0xb0: case 0xf0: case 0x30: case 0x10: {
-        bool take=bytes[0]==0xb0 ? (c.p&1u)!=0 :
-            bytes[0]==0xf0 ? (c.p&2u)!=0 :
-            bytes[0]==0x30 ? (c.p&0x80u)!=0 : (c.p&0x80u)==0;
+    case 0x42ec: c.p&=(uint8_t)~1u; c.pc=(uint16_t)(pc+1u); break; /* CLC */
+    case 0x4121: case 0x4123: case 0x42e5: case 0x417c: {
+        /* BCS, BEQ, BEQ and BMI respectively. */
+        bool take=pc==0x4121u ? (c.p&1u)!=0 :
+            (pc==0x4123u || pc==0x42e5u) ? (c.p&2u)!=0 : (c.p&0x80u)!=0;
         c.pc=(uint16_t)(pc+2u+(take ? (int8_t)bytes[1] : 0)); break;
     }
-    case 0x20: {
+    case 0x411e: case 0x413f: case 0x42e0: case 0x4179:
+    case 0x4512: case 0x41a8: { /* JSR */
         uint8_t sp=c.sp;
         uint16_t ret=(uint16_t)(pc+2u);
         if (!writable(&h->bus,(uint16_t)(0x2100u|sp)) ||
@@ -183,13 +194,13 @@ TheronV1ColdHostResult theron_v1_scene_cold_host_step(TheronV1SceneColdHost *h)
         }
         break;
     }
-    case 0x60: {
+    case 0x42ed: case 0x451d: { /* RTS */
         uint8_t lo,hi;
         if (!stack_pop(&h->bus,&c,&lo) || !stack_pop(&h->bus,&c,&hi))
             return THERON_COLD_HOST_INVALID;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); break;
     }
-    case 0x73: {
+    case 0x4181: { /* TII */
         uint8_t tii[7];
         TheronV1SceneColdClearTransfer t;
         if (!read_bytes(&h->bus,pc,tii,7) ||
@@ -218,36 +229,54 @@ TheronV1ColdHostResult theron_v1_scene_cold_host_step(TheronV1SceneColdHost *h)
     return h->waiting ? THERON_COLD_HOST_EXTERNAL : THERON_COLD_HOST_STEP;
 }
 
-/* Base instruction cycles match the HuC6280 cycle table and the taken
- * branch and block-move additions in Mednafen pce_fast/huc6280.cpp. */
-static unsigned instruction_cycles(uint8_t op,uint8_t p)
+/* Base cycles for the validated source sites. Branches include the
+ * taken penalty and TII includes its fixed 408-byte transfer. */
+static unsigned instruction_cycles(uint16_t pc,uint8_t p)
 {
-    switch (op) {
-    case 0xa9: case 0xc9: case 0xe9: case 0x18: return 2u;
-    case 0xa5: case 0x85: return 4u;
-    case 0x9c: case 0x8d: return 5u;
-    case 0x20: case 0x60: return 7u;
-    case 0xb0: return (p&1u) ? 4u : 2u;
-    case 0xf0: return (p&2u) ? 4u : 2u;
-    case 0x30: return (p&0x80u) ? 4u : 2u;
-    case 0x10: return (p&0x80u) ? 2u : 4u;
-    case 0x73: return 17u+6u*408u; /* Validated $4181 TII only. */
+    switch (pc) {
+    case 0x4100: case 0x4105: case 0x410a: case 0x410f:
+    case 0x4114: case 0x4119: case 0x42d4: case 0x42d8: case 0x42dc:
+    case 0x4188: case 0x418c: case 0x4190: case 0x4194:
+    case 0x4198: case 0x419c: case 0x41a0: case 0x41a4:
+    case 0x42e3: case 0x4517: case 0x451b: case 0x42ec: return 2u;
+    case 0x42e7: case 0x4515: case 0x4519:
+    case 0x42d6: case 0x42da: case 0x42de: case 0x418a: case 0x418e:
+    case 0x4192: case 0x4196: case 0x419a: case 0x419e:
+    case 0x41a2: case 0x41a6: return 4u;
+    case 0x40fa: case 0x40fd: case 0x42d1: case 0x417e:
+    case 0x4102: case 0x4107: case 0x410c: case 0x4111:
+    case 0x4116: case 0x411b: case 0x42e9: return 5u;
+    case 0x411e: case 0x413f: case 0x42e0: case 0x4179:
+    case 0x4512: case 0x41a8: case 0x42ed: case 0x451d: return 7u;
+    case 0x4121: return (p&1u) ? 4u : 2u;
+    case 0x4123: case 0x42e5: return (p&2u) ? 4u : 2u;
+    case 0x417c: return (p&0x80u) ? 4u : 2u;
+    case 0x4181: return 17u+6u*408u;
     default: return 0u;
     }
+}
+
+bool theron_v1_scene_cold_host_cycles(TheronV1SceneColdHost *host,unsigned *cycles)
+{
+    if (!host || !host->bound || !cycles) return false;
+    *cycles=0;
+    uint16_t pc=host->cpu.pc;
+    if (host->waiting || pc==0x4125u || pc==0x42eeu || pc==0x41abu) return true;
+    if (!code_valid(&host->bus,pc)) return false;
+    unsigned count=instruction_cycles(pc,host->cpu.p);
+    if (!count) return false;
+    *cycles=count;
+    return true;
 }
 
 TheronV1ColdHostResult theron_v1_scene_cold_host_step_timed(
     TheronV1SceneColdHost *host,TheronV1ColdAdvance advance,void *context)
 {
-    uint8_t op;
-    if (!host || !host->bound || !advance) return THERON_COLD_HOST_INVALID;
-    if (host->waiting || host->cpu.pc==0x4125u || host->cpu.pc==0x42eeu ||
-        host->cpu.pc==0x41abu) return theron_v1_scene_cold_host_step(host);
-    if (!read_bytes(&host->bus,host->cpu.pc,&op,1)) return THERON_COLD_HOST_INVALID;
-    unsigned cycles=instruction_cycles(op,host->cpu.p);
-    if (!cycles) return THERON_COLD_HOST_INVALID;
+    unsigned cycles;
+    if (!advance || !theron_v1_scene_cold_host_cycles(host,&cycles))
+        return THERON_COLD_HOST_INVALID;
     TheronV1ColdHostResult result=theron_v1_scene_cold_host_step(host);
-    if (result==THERON_COLD_HOST_STEP || result==THERON_COLD_HOST_EXTERNAL)
+    if (cycles && (result==THERON_COLD_HOST_STEP || result==THERON_COLD_HOST_EXTERNAL))
         advance(context,cycles);
     return result;
 }

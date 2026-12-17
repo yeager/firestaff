@@ -1,0 +1,128 @@
+#include "theron_v1_scene_cold_service.h"
+
+#include <string.h>
+
+static bool rd(TheronV1SceneColdHost *h, uint16_t a, uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(&h->bus,a,v); }
+static bool wr(TheronV1SceneColdHost *h, uint16_t a, uint8_t v)
+{ return theron_v1_scene_cold_bus_write(&h->bus,a,v); }
+static bool push(TheronV1SceneColdHost *h, TheronV1ColdCpu *c, uint8_t v)
+{
+    if (!wr(h,(uint16_t)(0x2100u|c->sp),v)) return false;
+    --c->sp;
+    return true;
+}
+static bool pop(TheronV1SceneColdHost *h, TheronV1ColdCpu *c, uint8_t *v)
+{
+    ++c->sp;
+    return rd(h,(uint16_t)(0x2100u|c->sp),v);
+}
+static void nz(TheronV1ColdCpu *c, uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
+static TheronColdServiceResult fail(TheronV1ColdService *s)
+{ s->phase=THERON_COLD_SERVICE_ERROR; return s->phase; }
+
+TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
+    TheronV1SceneColdHost *h, TheronColdServiceSpeed speed, void *context)
+{
+    uint8_t lo,hi,cr,sel;
+    if (!s || s->host || !h || !speed || !h->bound || !h->waiting ||
+        !h->bus.bound || !h->bus.storage.read_other || !h->bus.storage.write_other ||
+        h->bus.backup_enabled || h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
+        h->cpu.pc!=h->external_target || (h->cpu.p&0x28u) ||
+        (h->external_target!=0xe057u && h->external_target!=0xe04bu) ||
+        h->cpu.sp!=(uint8_t)(h->external_sp-2u)) return THERON_COLD_SERVICE_UNSUPPORTED;
+    if (!rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
+        !rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
+        (uint16_t)((lo|((uint16_t)hi<<8))+1u)!=h->external_resume ||
+        !rd(h,0x20f3u,&cr) || !rd(h,0x20f7u,&sel))
+        return THERON_COLD_SERVICE_UNSUPPORTED;
+    /* Preflight live backup storage while its mapped window is disabled.
+     * BM_FILES only takes the empty first-entry branch. BM_FREE uses
+     * the same header and subtracts the source's 18-byte overhead. */
+    const uint8_t *b=h->bus.storage.backup_ram;
+    if (!b || h->bus.storage.backup_size<2048u || memcmp(b,"HUBM",4) ||
+        b[6]!=0x10 || b[7]!=0x80 || b[0x10] || b[0x11])
+        return THERON_COLD_SERVICE_UNSUPPORTED;
+    unsigned end=(unsigned)b[4]|((unsigned)b[5]<<8);
+    if (end<0x8022u || end>0x8800u) return THERON_COLD_SERVICE_UNSUPPORTED;
+
+    *s=(TheronV1ColdService){h,speed,context,THERON_COLD_SERVICE_ERROR};
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t a=c.a, v;
+    uint16_t jsrret=h->external_target==0xe057u ? 0xfa74u : 0xf8bau;
+    /* JSR FC32, BSR FC49, PHA and their returns. Stack is live RAM. */
+    if (!push(h,&c,(uint8_t)(jsrret>>8)) || !push(h,&c,(uint8_t)jsrret) ||
+        !push(h,&c,0xfcu) || !push(h,&c,0x33u) || !push(h,&c,a)) return fail(s);
+    uint8_t saved[8];
+    memcpy(saved,h->bus.mpr,sizeof saved);
+    for (unsigned i=0;i<8;i++)
+        if (!wr(h,(uint16_t)(0x22b5u+i),saved[i])) return fail(s);
+    if (!theron_v1_scene_cold_bus_set_mpr(&h->bus,4,0xf7u) ||
+        !speed(context,false)) return fail(s);
+    c.p|=4u;
+    if (!wr(h,0x1807u,0x80u) || !theron_v1_scene_cold_bus_set_backup(&h->bus,true) ||
+        !pop(h,&c,&v) || v!=a) return fail(s);
+    for (int i=3;i>=0;--i) {
+        if (!rd(h,(uint16_t)(0x8000+i),&v) || v!=(uint8_t)"HUBM"[i]) return fail(s);
+    }
+    const uint8_t nested[]={0x33u,0xfcu,(uint8_t)jsrret,(uint8_t)(jsrret>>8)};
+    for (unsigned i=0;i<sizeof nested;i++)
+        if (!pop(h,&c,&v) || v!=nested[i]) return fail(s);
+    c.x=0xffu;
+    if (h->external_target==0xe057u) {
+        if (!wr(h,0x20f0u,0x10u) || !wr(h,0x20f1u,0x80u) ||
+            !rd(h,0x20f8u,&v) || !wr(h,0x22b3u,v) ||
+            !wr(h,0x20f8u,0)) return fail(s);
+        c.y=1; c.a=1;
+    } else {
+        unsigned free_bytes=end-0x8010u-0x12u;
+        if (!wr(h,0x20fcu,(uint8_t)free_bytes) ||
+            !wr(h,0x20fdu,(uint8_t)(free_bytes>>8))) return fail(s);
+        c.a=0;
+    }
+    if (h->external_target==0xe04bu) c.p&=(uint8_t)~0x40u;
+    c.p|=1u;
+    nz(&c,c.a);
+    /* FC7F PHA, restore all MPRs, lock backup, CSH, set VDC CR. */
+    if (!push(h,&c,c.a)) return fail(s);
+    for (unsigned i=0;i<8;i++) {
+        if (!rd(h,(uint16_t)(0x22b5u+i),&v) ||
+            !theron_v1_scene_cold_bus_set_mpr(&h->bus,i,v)) return fail(s);
+    }
+    if (!rd(h,0x1803u,&v) || !theron_v1_scene_cold_bus_set_backup(&h->bus,false) ||
+        !speed(context,true) || !wr(h,0x0000u,5) ||
+        !wr(h,0x0002u,(uint8_t)(cr|8u))) return fail(s);
+    c.a=(uint8_t)(cr|8u); nz(&c,c.a); c.pc=0xfcb8u;
+    h->cpu=c;
+    s->phase=THERON_COLD_SERVICE_HIGH;
+    return s->phase;
+}
+
+TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *s)
+{
+    uint8_t status,cr,sel,lo,hi;
+    if (!s || !s->host ||
+        (s->phase!=THERON_COLD_SERVICE_HIGH && s->phase!=THERON_COLD_SERVICE_LOW))
+        return THERON_COLD_SERVICE_ERROR;
+    TheronV1SceneColdHost *h=s->host;
+    if (!h->bound || !h->waiting ||
+        h->cpu.pc!=(s->phase==THERON_COLD_SERVICE_HIGH ? 0xfcb8u : 0xfcbfu) ||
+        !rd(h,0x0000u,&status)) return fail(s);
+    h->cpu.a=(uint8_t)(status&0x20u); nz(&h->cpu,h->cpu.a);
+    if (s->phase==THERON_COLD_SERVICE_HIGH) {
+        if (status&0x20u) { s->phase=THERON_COLD_SERVICE_LOW; h->cpu.pc=0xfcbfu; }
+        return s->phase;
+    }
+    if (status&0x20u) return s->phase;
+    if (!rd(h,0x20f3u,&cr) || !wr(h,0x0002u,cr) ||
+        !rd(h,0x20f7u,&sel) || !wr(h,0x0000u,sel) ||
+        !pop(h,&h->cpu,&h->cpu.a)) return fail(s);
+    nz(&h->cpu,h->cpu.a); h->cpu.p&=(uint8_t)~4u;
+    if (!pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi)) return fail(s);
+    h->cpu.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+    TheronV1ColdCpu returned=h->cpu;
+    if (!theron_v1_scene_cold_host_resume(h,&returned)) return fail(s);
+    s->phase=THERON_COLD_SERVICE_RETURNED;
+    return s->phase;
+}
