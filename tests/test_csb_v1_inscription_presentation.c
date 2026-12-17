@@ -374,8 +374,44 @@ static void test_f31_door_button(void)
           "F31 F0377 rejects a different parent");
 }
 
+static void test_f31_wall_knock(void)
+{
+    unsigned char layout[32] = {0};
+    put16(layout, 0xfc0d); put16(layout + 2, 1);
+    put16(layout + 4, 744); put16(layout + 6, 746);
+    put16(layout + 8, 9); put16(layout + 10, 4);
+    put16(layout + 12, 80); put16(layout + 14, 56);
+    put16(layout + 16, 2); put16(layout + 18, 744);
+    put16(layout + 20, 111); put16(layout + 22, 14);
+    put16(layout + 24, 1); put16(layout + 26, 744);
+    put16(layout + 28, 112); put16(layout + 30, 14);
+    check(csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 0, 32, 14) == 2 &&
+          csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 0, 191, 69) == 2,
+          "F31 F0664 imaginary wall at inclusive C745/C746 edges");
+    check(csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0x00, 0, 112, 14) == 1 &&
+          csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc0, 0, 111, 69) == 1 &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc5, 0, 112, 14) &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 1, 112, 14) &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0x20, 0, 112, 14) &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 0, 31, 14) &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 0, 192, 69) &&
+          !csb_v1_fmtowns_f0664_wall_knock_kind(layout, sizeof(layout),
+              0xc1, 0, 112, 70),
+          "F31 F0664 wall classification and click exclusions");
+}
+
 int main(void)
 {
+    test_f31_wall_knock();
     test_f31_door_button();
     {
         /* C696 status/name and inventory portrait anchors for champion 3. */

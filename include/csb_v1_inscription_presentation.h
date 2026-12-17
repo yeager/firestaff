@@ -190,6 +190,11 @@ int csb_v1_media720_f0635_object_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int shift_x, int shift_y,
     int *out_x, int *out_y);
+/* F31 F0377/F0664. Returns 1 for the wooden thud and 2 for
+ * pressing a closed imaginary wall. Zero means no knock. */
+int csb_v1_fmtowns_f0664_wall_knock_kind(
+    const uint8_t *layout, size_t size, int square, int wall_ordinal,
+    int x, int y);
 /* F31 F0377 uses the C05 rectangle copied by F0110 from F0791 C1953.
  * The native door button is graphic 453. Coordinates are viewport-local. */
 int csb_v1_fmtowns_f0377_door_button_contains(

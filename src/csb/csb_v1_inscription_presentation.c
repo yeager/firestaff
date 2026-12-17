@@ -1314,6 +1314,33 @@ int csb_v1_media720_f0635_object_origin(
     return 1;
 }
 
+int csb_v1_fmtowns_f0664_wall_knock_kind(
+    const uint8_t *layout, size_t size, int square, int wall_ordinal,
+    int x, int y)
+{
+    CSB_V1_LayoutRecordView parent, left, right;
+    /* ReDMCSB CLIKVIEW.C F0377 checks C745/C746 after the C05
+     * ornament lane. F0635 clips the two child zones to C004. */
+    if (square < 0 || wall_ordinal != 0 ||
+        !layout_record(layout, size, 0, 744, &parent) ||
+        parent.type != 9 || parent.parent != 4 ||
+        parent.data1 <= 0 || parent.data2 <= 0 ||
+        !layout_record(layout, size, 0, 745, &left) ||
+        !layout_record(layout, size, 0, 746, &right) ||
+        left.type != 2 || right.type != 1 ||
+        left.parent != 744 || right.parent != 744 ||
+        left.data2 != right.data2 || left.data1 + 1 != right.data1 ||
+        x < 0 || x >= 224 || y < 0 || y >= 136 ||
+        x < left.data1 - parent.data1 + 1 ||
+        x >= right.data1 + parent.data1 ||
+        y < left.data2 || y >= left.data2 + parent.data2)
+        return 0;
+    if ((square >> 5) == 0) return 1;
+    if ((square >> 5) == 6 && !(square & 4))
+        return (square & 1) ? 2 : 1;
+    return 0;
+}
+
 int csb_v1_fmtowns_f0377_door_button_contains(
     const uint8_t *layout, size_t size, int x, int y)
 {

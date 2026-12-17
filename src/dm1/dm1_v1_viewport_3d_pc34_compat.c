@@ -2543,7 +2543,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
         /* MEDIA720 F0122 draws C713/C714 after F0115. */
-        if (state->csb_native_door_floor_ornaments &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments &&
             d1l_element == DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 1, -1, 0x1C);
         if (side_result == 0 && d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -2594,7 +2595,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
         /* MEDIA720 F0123 draws C713/C714 after F0115. */
-        if (state->csb_native_door_floor_ornaments &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments &&
             d1r_element == DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 1, 1, 0x1C);
         if (side_result == 0 && d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {

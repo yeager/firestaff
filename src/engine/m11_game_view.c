@@ -235,6 +235,7 @@ enum {
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "firestaff/dm1/v1/projectile/ra_door_projectile_reject_pc34_compat.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_fmtowns_entrance_viewport.h"
 #include "dm1_v1_fmtowns_layout_crop.h"
@@ -422,6 +423,7 @@ static int m11_draw_dm1_pc34_interface_text(
     int framebufferWidth, int framebufferHeight, int x, int y,
     const char *text, unsigned char foreground, unsigned char background);
 static unsigned int m11_audio_source_fnv1a(const uint8_t *bytes, size_t count);
+static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state);
 static const char *m11_nexus_startup_render_blocker_message(
     const M11_GameViewState *state);
 
@@ -44113,6 +44115,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                      * the animation counter until it reaches 32. */
                     ++state->csbState.startup_entrance_opening_step;
                 }
+                /* F0438 checks (step % 3) == 1 for steps 1 through 31.
+                 * Publish once as each source composite becomes current. */
+                if (state->csbState.startup_entrance_opening_step < 32 &&
+                    state->csbState.startup_entrance_opening_step % 3 == 1)
+                    m11_csb_play_atari_st_entrance_rattle(state);
                 if (state->csbState.startup_entrance_opening_step >= 32) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
@@ -44584,6 +44591,25 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
     return M11_GAME_INPUT_REDRAW;
+}
+
+/* ENTRANCE.C F0438 on S20/S21 plays the same GRAPHICS.DAT item
+ * 535 as C02, but overrides Timer A to 145 and selects the loud table
+ * with volume flag 1. G0565 is loaded from C535 in F0441. */
+static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    CsbV1AtariStSoundPayload payload;
+    memset(&payload, 0, sizeof(payload));
+    if (!profile || !profile->graphics_path[0] ||
+        !csb_v1_audio_runtime_load_atari_st_sound_payload(
+            profile->graphics_path, CSB_V1_SOUND_DOOR_RATTLE, &payload))
+        return;
+    (void)M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
+        &state->audioState, payload.bytes, (int)payload.byteCount, 145,
+        m11_audio_source_fnv1a(payload.bytes, payload.byteCount), 1);
+    csb_v1_audio_runtime_atari_st_sound_payload_free(&payload);
 }
 
 /* A nested source callback can reject after public ingress. Preserve its
@@ -56582,6 +56608,23 @@ static void m11_release_dm1_wall_if_front_changed(M11_GameViewState *state)
     M11_ViewportCell front;
     unsigned char square;
     if (!state || !state->dm1PressingClosedWall) return;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        /* GAMELOOP.C F0261 releases the pointer when the square ahead
+         * ceases to be a closed imaginary fake wall. */
+        if (square >= 0 && (square >> 5) == 6 && (square & 1) && !(square & 4))
+            return;
+        state->dm1PressingClosedWall = 0;
+        state->dm1IgnoreMouseMovements = 0;
+        state->dm1SourcePointerHidden = 0;
+        return;
+    }
     if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
         !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world)) return;
     if (m11_get_front_cell(state,&front) && front.valid &&
@@ -59612,6 +59655,58 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                        throwSide ? "THROWN RIGHT" : "THROWN LEFT");
         m11_refresh_hash(state);
         return M11_GAME_INPUT_REDRAW;
+    }
+
+    /* F0377 tests C745/C746 after its C05 and object lanes. Restrict
+     * this handoff to an undecorated front wall so the ornament lane keeps
+     * ownership of all visible switches. */
+    if (m11_csb_is_fmtowns_profile(profile) &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int map_x, map_y, lines = 0;
+        int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        if (square >= 0 && ((square >> 5) == 0 || (square >> 5) == 6) &&
+            csb_v1_dungeon_f0150_get_relative_location_pc34(
+                runtime->party_dir, 1, 0, runtime->party_x, runtime->party_y,
+                &map_x, &map_y) == 0) {
+            int ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+                (void *)runtime, map_x, map_y,
+                DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &lines);
+            int kind = csb_v1_fmtowns_f0664_wall_knock_kind(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                square, ordinal, localX, localY);
+            if (kind) {
+                if (kind == 2) {
+                    if (state->dm1PressingClosedWall) return M11_GAME_INPUT_IGNORED;
+                    state->dm1PressingClosedWall = 1;
+                    state->dm1IgnoreMouseMovements = 1;
+                    if (m11_dm1_current_left(state)) {
+                        state->dm1SourcePointerHidden = 1;
+                    } else {
+                        state->dm1PressingClosedWall = 0;
+                        state->dm1IgnoreMouseMovements = 0;
+                    }
+                } else {
+                    CsbV1AudioRequest sound;
+                    memset(&sound, 0, sizeof(sound));
+                    sound.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
+                    sound.mapX = (int16_t)map_x;
+                    sound.mapY = (int16_t)map_y;
+                    sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+                    (void)csb_v1_runtime_request_source_sound(
+                        &((CSB_V1_BootProfile *)profile)->runtime, &sound);
+                    m11_sync_csb_state_from_boot_profile(state, profile);
+                }
+                /* F0664 sets StopWaiting even if LEFT was released. */
+                state->vblankTiming.stopWaitingForInput = 1;
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "WAIT")) return M11_GAME_INPUT_IGNORED;
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
     }
 
     /* ReDMCSB CLIKVIEW.C F0377 reaches MOVESENS.C F0275 after the

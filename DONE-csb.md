@@ -3038,3 +3038,21 @@ strides. Full original-frame comparison remains open.
 F31 door-button clicks now use C1953 and the native graphic 453 bounds.
 Both original language editions contain an 8x9 button. The geometry test
 covers inclusive edges and rejects an invalid layout.
+
+The bounded D1C teleporter pass now composes its open ceiling pit first.
+A focused rendering test checks the overlap and random-state order.
+Other mixed scenes and matched original frames remain open.
+
+Atari F0438 now replays the native C535 rattle at steps 1, 4, through 31
+with Timer-A period 145 and the loud amplitude table. A synthetic test
+checks all 22 cues across both editions. Original sample identity was
+checked locally.
+
+The bounded D1 side-teleporter pass now draws the field after its objects
+as in F0122/F0123. Tests cover both sides and overlap ordering. Other
+mixed scenes remain open.
+
+F31 F0377/F0664 now handles undecorated wall knocks and the held closed
+imaginary wall pointer. Original F31 dungeons contain two such walls.
+A public M11 pointer test and a geometry test cover the bounded route.
+Decorated walls remain on the existing ornament path.

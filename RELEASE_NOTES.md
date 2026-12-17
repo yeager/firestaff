@@ -1,5 +1,13 @@
 # Unreleased development notes
 
+- Restore CSB FM Towns wall-knock and imaginary-wall pointer handling.
+
+- Correct CSB D1 side-field and object ordering.
+
+- Restore native Atari CSB entrance rattles.
+
+- Correct CSB D1C ceiling and teleporter composition.
+
 - Correct CSB FM Towns door-button click bounds.
 
 - Correct the CSB Atari entrance viewport screen position.

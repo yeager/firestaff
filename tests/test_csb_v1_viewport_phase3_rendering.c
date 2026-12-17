@@ -7090,6 +7090,62 @@ static void test_native_d2c_teleporter_field(void)
 
 /* F0124:7942-7956 draws the visible D1C field in C712 after
  * the open-square route. A closed or invisible teleporter is a corridor. */
+static int test_d1c_ceiling_field_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    if (index == 67) return test_d1c_ceiling_graphic(user, index, pixels, width, height);
+    return test_teleporter_field_provider(user, index, pixels, width, height);
+}
+
+static void test_native_d1c_ceiling_and_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    raw[3 * 7 + 2] = 0xac;
+    raw[49 + 3 * 7 + 2] = 0x48;
+    aspects[2 * 7 + 3] = 5;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d1c_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d1c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("ceiling.d1c_field.geometry", calls, 1);
+    check_int("ceiling.d1c_field.ceiling", screen[8 * 320 + 42], 7);
+    check_int("ceiling.d1c_field.overlap", screen[9 * 320 + 100], 4);
+    check_true("ceiling.d1c_field.rng", random_state == expected);
+}
+
 static void test_native_d1c_teleporter_field(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -7315,6 +7371,76 @@ static void test_native_d1c_field_after_object(void)
     check_true("teleporter.d1c.interleave_rng", random_state == expected);
 }
 
+static int test_d1_side_interleave_object(void *user,
+    const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit, uint8_t *screen, int stride)
+{
+    (void)blit;
+    ++*(int *)user;
+    screen[20 * stride + 5] = screen[20 * stride + 205] = 9;
+    return 1;
+}
+
+static void test_native_d1_side_field_after_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256] = {0}, grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 180;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    memset(raw + 100, 0x20, 49);
+    raw[100 + 2 * 7 + 2] = 0xbc;
+    aspects[2 * 7 + 2] = 5;
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
+    write_fixture_u16(raw, 0, THING_ENDOFLIST);
+    write_fixture_u16(raw, 2, 8);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2_side_field_graphic;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d1_side_interleave_object;
+    cfg.object_sprite_user = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d1_side.object_once", calls, 1);
+    check_int("teleporter.d1_side.field_after_object", screen[20 * 320 + 5], 4);
+    check_true("teleporter.d1_side.interleave_rng", random_state == expected);
+    raw[100 + 2 * 7 + 2] = 0x20;
+    raw[100 + 4 * 7 + 2] = 0xbc;
+    aspects[2 * 7 + 2] = 1;
+    aspects[2 * 7 + 4] = 5;
+    calls = 0;
+    random_state = UINT32_C(12345);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("teleporter.d1_side.right_object_once", calls, 1);
+    check_int("teleporter.d1_side.right_field_after_object", screen[20 * 320 + 205], 4);
+    check_true("teleporter.d1_side.right_rng", random_state == expected);
+}
+
 static void test_source_evidence(void)
 {
     const char *e = csb_v1_viewport_source_evidence();
@@ -7436,6 +7562,7 @@ int main(void)
     test_native_d1_side_teleporter_fields();
     test_native_d2_side_teleporter_fields();
     test_native_d1c_teleporter_field();
+    test_native_d1c_ceiling_and_field();
     test_native_d2c_teleporter_field();
     test_native_d3c_teleporter_field();
     test_native_d0c_teleporter_after_things();
@@ -7472,6 +7599,7 @@ int main(void)
     test_csb_teleporter_field_route_contracts();
     test_csb_f0111_door_panel_blit_contracts();
     test_native_d1c_field_after_object();
+    test_native_d1_side_field_after_object();
     test_source_evidence();
 
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);

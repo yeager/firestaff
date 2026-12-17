@@ -3895,11 +3895,11 @@ static int csb_v1_viewport_native_side_teleporters(
 static void csb_v1_viewport_draw_native_field_at(
     CSB_V1_ViewportConfig *cfg, int forward, int side, int graphic_index);
 
-/* Admit only a D1C teleporter whose visible dynamic sprites all belong
- * to D1C. The foreground must have no geometry that the late field could
- * cover. Other scenes retain the existing rendering path. */
-static int csb_v1_viewport_can_defer_d1c_field(
-    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+/* Admit a D1 teleporter whose visible dynamic sprites all belong
+ * to its square. Foreground geometry must not be covered by the late
+ * field. Other scenes retain the existing rendering path. */
+static int csb_v1_viewport_can_defer_d1_field(
+    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y, int target_side)
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
@@ -3912,28 +3912,23 @@ static int csb_v1_viewport_can_defer_d1c_field(
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
         runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
         !cfg->field_random_state || !cfg->graphic_provider_callback ||
-        !cfg->object_sprite_drawer_source_bound ||
-        !cfg->object_sprite_drawer || cfg->post_teleport_projectile_handoff_count ||
+        cfg->post_teleport_projectile_handoff_count ||
         (cfg->runtime_overlay_source_required &&
          (!cfg->runtime_overlay_source_admitted || !cfg->runtime_overlay_source_hash)))
         return 0;
-    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-            dm1_v1_field_graphic_index_pc34(), &field_pixels,
-            &field_width, &field_height) || !field_pixels ||
-        field_width <= 0 || field_height <= 0) return 0;
     if (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA &&
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
         runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
-    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
+    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, target_side, &sx, &sy);
     raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
     if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x0c) != 0x0c) return 0;
     /* No other visible field may consume RNG out of source order. */
     for (int forward = 0; forward <= 3; ++forward) {
         for (int side = -2; side <= 2; ++side) {
-            if (forward == 1 && side == 0) continue;
+            if (forward == 1 && side == target_side) continue;
             csb_v1_viewport_runtime_map_from_relative(dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
             if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)
@@ -3956,6 +3951,26 @@ static int csb_v1_viewport_can_defer_d1c_field(
             if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) return 0;
         }
     }
+    if (target_side) {
+        /* Side fields precede the next D1 square. Restrict the deferred
+         * pass to empty corridors around the target, with no ceiling
+         * pits or ornaments that the late field could cover. */
+        for (int side = -1; side <= 1; ++side) {
+            csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, side, &sx, &sy);
+            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+            if (raw < 0 || (side != target_side &&
+                (((raw >> 5) & 7) != 1 || (raw & 0x18)))) return 0;
+            if (cfg->floor_ornament_ordinal_callback && side != target_side &&
+                cfg->floor_ornament_ordinal_callback(cfg->floor_ornament_ordinal_user_data,
+                                                      1, side) != 0) return 0;
+            above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                dungeon, runtime->current_level, -1, &sx, &sy);
+            if (above >= 0) {
+                raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
+                if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) return 0;
+            }
+        }
+    }
     if (cfg->runtime_projectiles)
         for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
             if (cfg->runtime_projectiles->entries[i].reserved3 &&
@@ -3965,10 +3980,26 @@ static int csb_v1_viewport_can_defer_d1c_field(
             if (cfg->runtime_explosions->entries[i].reserved0 &&
                 cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
     count = csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80);
-    if (!count || count > 80) return 0;
-    for (size_t i = 0; i < count; ++i)
-        if (overlays[i].forward != 1 || overlays[i].side != 0) return 0;
-    return 1;
+    if (!count) {
+        if (target_side) return 0;
+        /* F0124 draws F0112 before the field even when F0115 has
+         * no things. Defer only for an open pit directly above D1C. */
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &ax, &ay);
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            dungeon, runtime->current_level, -1, &ax, &ay);
+        if (above < 0) return 0;
+        raw = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
+        if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return 0;
+    } else {
+        if (count > 80 || !cfg->object_sprite_drawer_source_bound ||
+            !cfg->object_sprite_drawer) return 0;
+        for (size_t i = 0; i < count; ++i)
+            if (overlays[i].forward != 1 || overlays[i].side != target_side) return 0;
+    }
+    return cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+            dm1_v1_field_graphic_index_pc34(), &field_pixels,
+            &field_width, &field_height) && field_pixels &&
+        field_width > 0 && field_height > 0;
 }
 
 static void csb_v1_viewport_draw_runtime_thing_overlays(
@@ -4008,8 +4039,9 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     for (int pass = 0; pass < (interleave ? 2 : 1); ++pass) {
         if (interleave && pass == 1) {
             const CSB_V1_RuntimeProfile *runtime = cfg->runtime_profile;
-            if (interleave == 3) {
-                csb_v1_viewport_draw_native_field_at(cfg, 1, 0,
+            if (interleave >= 3) {
+                int side = interleave == 3 ? 0 : interleave == 4 ? -1 : 1;
+                csb_v1_viewport_draw_native_field_at(cfg, 1, side,
                     dm1_v1_field_graphic_index_pc34());
             } else if (interleave == 2) {
                 (void)csb_v1_viewport_native_side_teleporters(
@@ -4551,7 +4583,7 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
  * geometry owns placement. Restrict this late pass to empty corridors
  * without foreground things or fields that would occlude the ceiling. */
 static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
-    CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+    CSB_V1_ViewportConfig *cfg, int dir, int x, int y, int defer_field)
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
@@ -4590,7 +4622,7 @@ static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
         int front_stairs = type == 3 && ((raw >> 3) & 1) != (dir & 1);
         if (type != 1 && type != 2 && !front_stairs &&
             !(type == 6 && (raw & 0x04)) &&
-            !(type == 5 && (raw & 0x0c) != 0x0c)) return;
+            !(type == 5 && ((raw & 0x0c) != 0x0c || defer_field))) return;
     }
     if (cfg->runtime_explosions) {
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
@@ -7045,19 +7077,26 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * are handled by dm1_viewport_3d_draw_csb_back_wall and
      * dm1_viewport_3d_draw_csb_near_wall, which are invoked from the
      * dm1_viewport_3d_draw_frame wall loop for D3L2/D3R2/D2L2/D2R2 positions. */
-    vp.csb_defer_d1c_teleporter_field =
-        csb_v1_viewport_can_defer_d1c_field(cfg, party_dir, party_x, party_y);
+    int d1_field_pass = 0;
+    if (csb_v1_viewport_can_defer_d1_field(cfg, party_dir, party_x, party_y, 0))
+        d1_field_pass = 3;
+    else if (csb_v1_viewport_can_defer_d1_field(cfg, party_dir, party_x, party_y, -1))
+        d1_field_pass = 4;
+    else if (csb_v1_viewport_can_defer_d1_field(cfg, party_dir, party_x, party_y, 1))
+        d1_field_pass = 5;
+    vp.csb_defer_d1c_teleporter_field = d1_field_pass != 0;
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
     csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_native_d1_side_ceiling_pits(cfg, party_dir, party_x, party_y);
-    csb_v1_viewport_draw_native_d1c_ceiling_pit(cfg, party_dir, party_x, party_y);
+    csb_v1_viewport_draw_native_d1c_ceiling_pit(cfg, party_dir, party_x, party_y,
+        vp.csb_defer_d1c_teleporter_field);
     csb_v1_viewport_draw_native_d0_ceiling_pits(cfg, party_dir, party_x, party_y);
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);
-    if (vp.csb_defer_d1c_teleporter_field) interleave = 3;
+    if (d1_field_pass) interleave = d1_field_pass;
     if (!interleave && csb_v1_viewport_native_side_teleporters(
             cfg, party_dir, party_x, party_y, 1, 0)) interleave = 2;
     if (cfg->runtime_profile) {
