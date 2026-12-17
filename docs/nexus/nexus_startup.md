@@ -2604,8 +2604,8 @@ destination bounds before writing. The helper does not select live HUD state.
 the captured NBG2 panel positions, starting at pixel (8,0) with a 64-pixel
 stride. It validates every map and the destination before drawing. The retail
 test checks the four-panel selection against source palette values and checks
-that invalid selections leave the destination untouched. The live mapping
-from champion state to panel variants remains unverified.
+that invalid selections leave the destination untouched. The four observed
+leader-to-panel combinations are checked against the native capture results.
 
 For additional captures, run
 `python3 scripts/inspect_nexus_stabg_nbg2_panels.py <STABG.BIN> <dumps>`.
@@ -2617,8 +2617,7 @@ infer which gameplay state selected them or authenticate an unpinned capture.
 The retained leader-cycle screenshots also identify the panel variants. Run
 `python3 scripts/verify_nexus_stabg_leader_screenshots.py <STABG.BIN> <screenshot-directory>`
 with Pillow installed. The first and fourth slots switch between their gold
-and silver variants when the leader changes. The middle-slot gold variants
-follow the same source map ordering and still need independent capture checks.
+and silver variants when the leader changes.
 
 For native 640x448 Ymir screenshots, use
 `python3 scripts/verify_nexus_stabg_native_screenshot.py <STABG.BIN> <screenshot.png> --sha256 <hash> --maps 1,6,7,8`.
@@ -2631,6 +2630,15 @@ frame-17000 screenshot with SHA-256
 The source comparison identifies maps 5, 6, 7 and 4 in slot order.
 The retained capture and reproduction details are in the external evidence
 archive. This independently confirms the fourth leader selection.
+
+Loading a Ymir state captured from that authentic BKR and sending L or R
+produced three further native screenshots. The observed maps by leader slot
+are 1,6,7,8 for slot 0, 5,2,7,8 for slot 1, 5,6,3,8 for slot 2, and
+5,6,7,4 for slot 3. Run
+`python3 scripts/verify_nexus_stabg_native_leaders.py <STABG.BIN> <slots-directory> <fourth.png>`
+with the retained screenshots in slot0, slot1 and slot2 subdirectories.
+The verifier pins their hashes. The captures establish panel selection for
+these states. The guest RAM field owning leader selection remains unproven.
 
 The gameplay scene can now render directly from the 16-byte Saturn placement
 record with `nexus_v1_game_scene_render_placement`. It checks that the

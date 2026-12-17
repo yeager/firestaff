@@ -229,12 +229,16 @@ static int test_retail_maps(void)
             if (ok) {
                 uint8_t indexed[320U * 224U], saved[320U * 224U];
                 uint8_t palette_rgb[256][3], saved_palette[256][3];
+                /* Native Ymir captures of each leader establish these maps. */
+                static const int captured_maps[4][4] = {
+                    {1, 6, 7, 8}, {5, 2, 7, 8}, {5, 6, 3, 8}, {5, 6, 7, 4}
+                };
                 int maps[4], leader;
                 size_t slot, p;
                 for (leader = 0; ok && leader < 4; ++leader) {
                     ok = nexus_ui_stabg_party_panel_maps(4, leader, maps, 4);
                     for (slot = 0; ok && slot < 4; ++slot)
-                        ok = maps[slot] == (int)slot + ((int)slot == leader ? 1 : 5);
+                        ok = maps[slot] == captured_maps[leader][slot];
                     for (p = 0; p < sizeof(indexed); ++p) indexed[p] = (uint8_t)(p & 1U);
                     for (p = 0; p < 256; ++p) {
                         palette_rgb[p][0] = 1;
