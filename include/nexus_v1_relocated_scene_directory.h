@@ -19,4 +19,14 @@ Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
     uint32_t directory_address, const uint8_t *payload, size_t payload_size,
     uint32_t mesh_address, uint32_t *entry_index);
 
+/* Copy a Structure3 payload and relocate its directory and four mesh-header
+ * pointers to the supplied bus base. Face material state remains in source
+ * form. The caller authenticates the payload. Output is unchanged on failure. */
+int nexus_v1_scene_directory_relocate_headers(const uint8_t *payload,
+    size_t payload_size, uint32_t base, uint8_t *output, size_t output_size);
+
+/* Resolve a directory entry in the relocated payload produced above. */
+int nexus_v1_scene_directory_entry_address(const uint8_t *relocated,
+    size_t size, uint32_t base, uint32_t index, uint32_t *address);
+
 #endif

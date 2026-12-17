@@ -283,5 +283,20 @@ all 61 traversal prefixes and links against the authenticated title WRAM and
 checks graph transforms. The static outer root is copied from the pinned
 Japanese DM.BIN at offset 0x39b10 and linked to the pool. The real-data test
 compares the complete 62-node traversal and matrices with the captured graph.
-The test takes mesh addresses from the capture, so it does not prove live
-mesh allocation, relocation or scene selection.
+The test resolves the 59 retail mesh addresses from the source directory.
+Only the two built-in mesh addresses come from the capture. Live allocation,
+material state and scene selection remain unverified.
+
+## Source directory relocation
+
+`nexus_v1_scene_directory_relocate_headers` copies the Structure3 payload and
+relocates the directory and four header pointers to a caller-supplied bus
+base. Face material state remains in source form. The entry-address helper
+resolves a source mesh index in that relocated copy. Neither function
+allocates VDP1 resources or establishes scene lifetime.
+
+The `nexus_scene_directory_real` CTest checks every byte of the relocated
+payload at two bases for all 16 hash-verified Japanese levels. Set
+`FIRESTAFF_NEXUS_DATA_DIR` to the extracted retail directory. The title
+placement test also binds the resulting source meshes against their original
+vertices and faces before constructing the traversal pool.

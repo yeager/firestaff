@@ -95,6 +95,14 @@ def main():
                            C.POINTER(C.c_uint32), C.c_void_p, C.c_size_t, C.c_uint32]
     link_root = lib.nexus_v1_title_scene_link_root
     link_root.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_void_p, C.c_size_t]
+    relocate = lib.nexus_v1_scene_directory_relocate_headers
+    relocate.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_void_p, C.c_size_t]
+    entry_address = lib.nexus_v1_scene_directory_entry_address
+    entry_address.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                              C.POINTER(C.c_uint32)]
+    bind_directory = lib.nexus_v1_relocated_scene_directory_bind
+    bind_directory.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                               C.c_void_p, C.c_size_t, C.c_uint32, C.POINTER(C.c_uint32)]
     Matrix = C.c_int32 * 12
     parent = Matrix(65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0)
     n = C.c_size_t()
@@ -200,6 +208,33 @@ def main():
         current, = read(current + (32 if i == 0 else 28), "I")
     if current:
         raise ValueError("Captured title graph has an unexpected tail")
+    # Resolve retail mesh addresses from the source directory. The capture
+    # supplies only the two built-in mesh addresses and the comparison target.
+    block, = struct.unpack_from(">H", dgn, 0x1c)
+    payload_size, = struct.unpack_from(">I", dgn, 0x20)
+    payload = dgn[block * 2048:block * 2048 + payload_size]
+    relocated = C.create_string_buffer(payload_size)
+    directory_base = 0x060d0564
+    if not relocate(payload, len(payload), directory_base, relocated, len(relocated)):
+        raise ValueError("Source mesh directory relocation failed")
+    for i in range(1, 60):
+        resolved = C.c_uint32()
+        if not entry_address(relocated, len(relocated), directory_base,
+                             title_nodes[i].mesh_index, C.byref(resolved)) or \
+                resolved.value != mesh_addresses[i]:
+            raise ValueError(f"Source mesh address differs at {i}")
+        bound = C.c_uint32()
+        if bind_directory(relocated, len(relocated), directory_base, directory_base,
+                          payload, len(payload), resolved.value, C.byref(bound)) != 2 or \
+                bound.value != title_nodes[i].mesh_index:
+            raise ValueError(f"Relocated source mesh failed binding at {i}")
+        mesh_addresses[i] = resolved.value
+    bad_payload = C.create_string_buffer(payload)
+    C.memset(C.addressof(bad_payload) + 4, 0xff, 4)
+    unchanged = C.create_string_buffer(b"x" * payload_size, payload_size)
+    if relocate(bad_payload, payload_size, directory_base, unchanged, payload_size) or \
+            unchanged.raw != b"x" * payload_size:
+        raise ValueError("Invalid source directory changed the output")
     title_pool = C.create_string_buffer(61 * 0x34)
     if not build_pool(title_nodes, 61, mesh_addresses, title_pool, len(title_pool), 0x06067634):
         raise ValueError("Title traversal pool construction failed")

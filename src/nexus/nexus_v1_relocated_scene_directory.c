@@ -1,4 +1,5 @@
 #include "nexus_v1_relocated_scene_directory.h"
+#include <stdlib.h>
 #include <string.h>
 
 /* Japanese LEV00 Structure3 is relocated in WRAM at 0x060d0564 in
@@ -21,6 +22,69 @@ static const uint8_t *span(const uint8_t *data, size_t size,
 {
     if (offset > size || length > (uint64_t)size - offset) return NULL;
     return data + (size_t)offset;
+}
+
+static void write32(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_scene_directory_relocate_headers(const uint8_t *payload,
+    size_t size, uint32_t base, uint8_t *output, size_t capacity)
+{
+    uint8_t *pending;
+    uint32_t count, i;
+    if (!payload || !output || size < 4U || capacity < size || !base ||
+        (base & 3U) || size - 1U > UINT32_MAX - base) return 0;
+    count = read32(payload);
+    if (!count || count > 4096U || count > (size - 4U) / 4U) return 0;
+    pending = (uint8_t *)malloc(size);
+    if (!pending) return 0;
+    memcpy(pending, payload, size);
+    for (i = 0; i < count; ++i) {
+        uint32_t offset = read32(payload + 4U + (size_t)i * 4U);
+        const uint8_t *header;
+        unsigned field;
+        uint32_t j;
+        if ((offset & 3U) || offset < 4U + count * 4U ||
+            !(header = span(payload, size, offset, 24U))) goto failed;
+        for (j = 0; j < i; ++j) {
+            uint32_t prior = read32(payload + 4U + (size_t)j * 4U);
+            if ((uint64_t)offset < (uint64_t)prior + 24U &&
+                (uint64_t)prior < (uint64_t)offset + 24U) goto failed;
+        }
+        write32(pending + 4U + (size_t)i * 4U, base + offset);
+        for (field = 8U; field <= 20U; field += 4U) {
+            uint32_t pointer = read32(header + field);
+            if (pointer >= size && pointer != 0U) goto failed;
+            write32(pending + offset + field, pointer ? base + pointer : 0U);
+        }
+    }
+    memcpy(output, pending, size);
+    free(pending);
+    return 1;
+failed:
+    free(pending);
+    return 0;
+}
+
+int nexus_v1_scene_directory_entry_address(const uint8_t *data, size_t size,
+    uint32_t base, uint32_t index, uint32_t *address)
+{
+    uint32_t count, entry;
+    if (!data || !address || size < 4U || !base || (base & 3U) ||
+        size - 1U > UINT32_MAX - base) return 0;
+    count = read32(data);
+    if (!count || count > 4096U || count > (size - 4U) / 4U || index >= count)
+        return 0;
+    entry = read32(data + 4U + (size_t)index * 4U);
+    if ((entry & 3U) || entry < base || entry - base < 4U + count * 4U ||
+        entry - base > size || size - (entry - base) < 24U) return 0;
+    *address = entry;
+    return 1;
 }
 
 Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
