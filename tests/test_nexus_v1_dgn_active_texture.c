@@ -85,7 +85,11 @@ int main(void)
         engine->structure2_surface_count != 0) goto shutdown;
     for (image = 0; image < NEXUS_DGN_MAX_STRUCTURE2_TEXTURES; ++image)
         if (engine->structure2_surfaces[image].pixels ||
-            engine->structure2_surfaces[image].direct_pixels) goto shutdown;
+            engine->structure2_surfaces[image].direct_pixels ||
+            engine->structure2_surfaces[image].valid ||
+            engine->structure2_surfaces[image].width ||
+            engine->structure2_surfaces[image].height ||
+            engine->structure2_surfaces[image].direct_color) goto shutdown;
     ok = 1;
 shutdown:
     nexus_v1_launcher_shutdown();

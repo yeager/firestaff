@@ -348,8 +348,8 @@ static void nexus_v1_free_structure2_surfaces(Nexus_V1_Engine *engine) {
         free(engine->structure2_surfaces[i].pixels);
         engine->structure2_surfaces[i].pixels = NULL;
         free(engine->structure2_surfaces[i].direct_pixels);
-        engine->structure2_surfaces[i].direct_pixels = NULL;
-        engine->structure2_surfaces[i].direct_pixel_count = 0U;
+        memset(&engine->structure2_surfaces[i], 0,
+               sizeof(engine->structure2_surfaces[i]));
     }
     engine->structure2_surface_count = 0;
     memset(&engine->structure2_decode_receipt, 0,
