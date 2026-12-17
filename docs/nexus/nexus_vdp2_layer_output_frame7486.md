@@ -61,6 +61,19 @@ Incomplete or overlapping row spans and unsupported register profiles are
 rejected without changing the output. The caller must establish the
 provenance and timing of the supplied row state.
 
+`nexus_v1_vdp2_scene_build_startup_rows` reconstructs the NBG0 vertical
+accumulator from ordered, line-start register snapshots. It advances the
+accumulator using each line's vertical increment, following Ymir's
+`VDP2FinishLine`. The current profile excludes interlacing, mosaic and
+line or vertical-cell scrolling. The caller must provide snapshots from
+the same frame and establish the remaining composition state.
+
+The real-data test projects the captured Ymir scroll fields into register
+snapshots, omits the recorded fractional accumulators from the input, and
+checks the reconstructed values against every trace row before composing.
+This verifies the conversion. The runtime still needs a source of correctly
+timed register snapshots.
+
 The frame 7486 real-data test also exercises this scene entry point and
 compares its full output with the independently verified capture replay.
 The Python wrapper compares that replay with the pinned Ymir framebuffer.

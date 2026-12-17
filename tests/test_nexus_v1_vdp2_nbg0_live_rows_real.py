@@ -155,12 +155,29 @@ def main() -> int:
     if vram[0x20000:0x20020] != bytes(32):
         raise SystemExit("authentic NBG1 character 0x1000 is not fully transparent")
 
+    # Project the authentic per-line scroll fields into bus-order register
+    # snapshots. Fractional accumulators are deliberately omitted so that
+    # the native builder must reconstruct them.
+    snapshots = bytearray()
+    for row in rows:
+        snapshot = bytearray(registers)
+        for offset, field, mask in (
+            (0x70, "scroll_h_11_8", 0x7ff), (0x74, "scroll_v_11_8", 0x7ff),
+            (0x78, "scroll_inc_h_11_8", 7), (0x7c, "scroll_inc_v_11_8", 7),
+        ):
+            value = int(row[field])
+            snapshot[offset:offset + 2] = ((value >> 8) & mask).to_bytes(2, "big")
+            snapshot[offset + 2:offset + 4] = ((value & 255) << 8).to_bytes(2, "big")
+        snapshots.extend(snapshot)
+    snapshot_path = output.with_suffix(".registers")
+    snapshot_path.write_bytes(snapshots)
     env = os.environ.copy()
     env["FIRESTAFF_NEXUS_NBG0_LIVE_REPLAY_RGB"] = str(output)
-    process = subprocess.run([sys.argv[1]], env=env, check=False)
-    if process.returncode:
-        return process.returncode
+    env["FIRESTAFF_NEXUS_NBG0_LINE_REGISTERS"] = str(snapshot_path)
     try:
+        process = subprocess.run([sys.argv[1]], env=env, check=False)
+        if process.returncode:
+            return process.returncode
         actual = output.read_bytes()
         if len(actual) != 320 * 224 * 3:
             raise SystemExit("unexpected RGB replay dimensions")
@@ -174,6 +191,7 @@ def main() -> int:
         return 0
     finally:
         output.unlink(missing_ok=True)
+        snapshot_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

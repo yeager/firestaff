@@ -89,8 +89,31 @@ int main(void)
         Nexus_V1_Vdp2SceneFrame *scene = malloc(sizeof(*scene));
         Nexus_V1_Vdp2SceneInput scene_input = {0};
         Nexus_V1_Vdp2StartupRowsReceipt scene_receipt;
+        Nexus_V1_Vdp2YmirNbg0RowState built_rows[224];
+        Blob snapshots = read_file(getenv("FIRESTAFF_NEXUS_NBG0_LINE_REGISTERS"));
         size_t x, y;
         int scene_ok = 0;
+        if (!snapshots.data || snapshots.size != 224U * 512U ||
+            !nexus_v1_vdp2_scene_build_startup_rows(built_rows, 224U,
+                snapshots.data, 512U, 224U)) {
+            free(snapshots.data); free(surface); free(scene); goto done;
+        }
+        for (y = 0U; y < 224U; ++y) {
+            if (built_rows[y].first_output_row != y || built_rows[y].row_count != 1U ||
+                built_rows[y].scroll_h_11_8 != 8057U || built_rows[y].scroll_v_11_8 != 3021U ||
+                built_rows[y].increment_h_8_8 != 205U || built_rows[y].increment_v_8_8 != 205U ||
+                built_rows[y].fractional_scroll_x_11_8 != 0U ||
+                built_rows[y].fractional_scroll_y_11_8 != y * 205U) {
+                free(snapshots.data); free(surface); free(scene); goto done;
+            }
+        }
+        snapshots.data[223U * 512U + 0x99U] |= 1U;
+        if (nexus_v1_vdp2_scene_build_startup_rows(built_rows, 224U,
+                snapshots.data, 512U, 224U) ||
+            built_rows[223].fractional_scroll_y_11_8 != 223U * 205U) {
+            free(snapshots.data); free(surface); free(scene); goto done;
+        }
+        free(snapshots.data);
         if (!surface || !scene) { free(surface); free(scene); goto done; }
         for (y = 0; y < 224U; ++y) for (x = 0; x < 320U; ++x) {
             size_t offset = 512U * 256U * 2U + (y * 512U + x) * 2U;
@@ -102,8 +125,8 @@ int main(void)
         scene_input.cram = cram.data; scene_input.cram_size = cram.size;
         scene_input.registers = regs.data; scene_input.registers_size = regs.size;
         memset(scene, 0xa5, sizeof(*scene));
-        if (nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, rows, 1U, 0, &scene_receipt) ||
-            nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, rows, 1U, 1, &scene_receipt) == 0 ||
+        if (nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, built_rows, 224U, 0, &scene_receipt) ||
+            nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, built_rows, 224U, 1, &scene_receipt) == 0 ||
             !scene_receipt.valid || scene_receipt.nbg0_pixels != 21455U ||
             scene_receipt.sprite_pixels != 41341U || scene_receipt.back_pixels != 8884U ||
             memcmp(scene->rgba, fb->rgba_buffer, sizeof(scene->rgba)) != 0) goto scene_done;

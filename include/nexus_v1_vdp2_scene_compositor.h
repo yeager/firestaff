@@ -29,6 +29,14 @@ typedef struct {
 int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
+/* Build NBG0 accumulators from bus-order register snapshots taken at
+ * the start of each line. Only non-interlaced, non-mosaic lines without
+ * line or vertical-cell scroll are supported. The caller supplies complete
+ * snapshots in output order from the same frame. */
+int nexus_v1_vdp2_scene_build_startup_rows(
+    Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
+    const uint8_t *line_registers, size_t register_stride, size_t line_count);
+
 typedef struct {
     int valid;
     unsigned int nbg0_pixels, sprite_pixels, back_pixels;
