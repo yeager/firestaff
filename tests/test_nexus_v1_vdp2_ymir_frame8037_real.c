@@ -1,6 +1,7 @@
 #include "firestaff_x68k_media_receipt.h"
 #include "nexus_v1_vdp2_capture_compositor.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_title_nbg0_source.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,8 +80,10 @@ static int contains(const Blob *blob, const char *text)
     return blob->data && strstr((const char *)blob->data, text) != NULL;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    int source_test = argc > 1 && strcmp(argv[1], "--source") == 0;
+    const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     const char *capture_root = getenv("FIRESTAFF_NEXUS_YMIR_FRAME8037_CAPTURE_DIR");
     const char *reference_root = getenv("FIRESTAFF_NEXUS_YMIR_FRAME8037_REFERENCE_DIR");
     static const char *const pass_names[2] = {
@@ -100,6 +103,7 @@ int main(void)
     unsigned int pass, pixel, exact = 0U;
     int result = 1;
 
+    if (source_test && (!title_path || !*title_path)) return 77;
     if (!capture_root || !*capture_root || !reference_root || !*reference_root) {
         fprintf(stderr, "SKIP: set both authentic frame-8037 capture directories\n");
         return 77;
@@ -239,6 +243,39 @@ int main(void)
                     free(bytes); free(words); free(scene); goto done;
                 }
             free(bytes);
+        }
+        if (source_test) {
+            Blob title = read_file(title_path);
+            uint8_t *source_vram = malloc(vram.size);
+            uint8_t *source_cram = malloc(cram.size);
+            int valid = title.data && source_vram && source_cram && title.size == 112216U &&
+                has_sha256(&title, "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3");
+            if (valid) {
+                memcpy(source_vram, vram.data, vram.size);
+                memcpy(source_cram, cram.data, cram.size);
+                valid = nexus_v1_title_nbg0_build_palette(title.data, title.size,
+                            source_cram, cram.size) &&
+                    memcmp(source_cram, cram.data, NEXUS_V1_TITLE_NBG0_PALETTE_BYTES) == 0 &&
+                    nexus_v1_title_nbg0_build_bitmap(title.data, title.size,
+                            source_vram, vram.size) &&
+                    memcmp(source_vram, vram.data, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) == 0;
+            }
+            if (valid) {
+                scene_input.vram = source_vram;
+                scene_input.cram = source_cram;
+                valid = nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) &&
+                    memcmp(scene->rgba, framebuffer->rgba_buffer, sizeof(scene->rgba)) == 0;
+                scene_input.vram = vram.data;
+                scene_input.cram = cram.data;
+            }
+            free(source_cram);
+            free(source_vram);
+            free_blob(&title);
+            if (!valid) {
+                fprintf(stderr, "retail title bitmap composition failed\n");
+                free(words); free(scene); goto done;
+            }
+            printf("PASS: retail TITLE.BIN NBG0 bitmap and palette with captured VDP1 matches Ymir\n");
         }
         /* An unsupported late palette/overlay combination must leave the
          * complete output unchanged. Use an actual NBG0-covered position. */

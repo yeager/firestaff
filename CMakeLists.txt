@@ -751,6 +751,16 @@ set_tests_properties(nexus_v1_title_nbg0_source_retail PROPERTIES SKIP_RETURN_CO
 set_tests_properties(nexus_v1_title_nbg0_source nexus_v1_title_nbg0_source_retail
     PROPERTIES LABELS "nexus;title;capture-aligned")
 
+add_executable(test_nexus_v1_title_nbg0_transfers_real
+    tests/test_nexus_v1_title_nbg0_transfers_real.c
+    src/shared/firestaff_x68k_media_receipt.c
+    src/shared/firestaff_x68k_media_classify.c)
+target_include_directories(test_nexus_v1_title_nbg0_transfers_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_nbg0_transfers_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_nbg0_transfers_real COMMAND test_nexus_v1_title_nbg0_transfers_real)
+set_tests_properties(nexus_v1_title_nbg0_transfers_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)
@@ -43921,6 +43931,10 @@ add_executable(test_nexus_v1_dgn_material_raster
         NAME nexus_v1_vdp2_ymir_frame8037_real
         COMMAND test_nexus_v1_vdp2_ymir_frame8037_real
     )
+    add_test(NAME nexus_v1_vdp2_ymir_frame8037_source_real
+        COMMAND test_nexus_v1_vdp2_ymir_frame8037_real --source)
+    set_tests_properties(nexus_v1_vdp2_ymir_frame8037_source_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
     set_tests_properties(nexus_v1_vdp2_ymir_frame8037_real PROPERTIES
         LABELS "nexus;saturn;ymir;frame8037;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77
