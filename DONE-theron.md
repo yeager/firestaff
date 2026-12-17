@@ -14020,3 +14020,8 @@ VBlank regression test pass on trv2.
 The scene prelude now composes with the $A000 call through the camera boundary.
 The camera owner executes the source instructions for all eight call arguments
 and four facings in JP/US tests. These owners still require live scheduling.
+
+## 2026-12-17 — timed scene prelude
+
+The timed game owner can schedule the source-backed scene prelude with live
+clock and IRQ sampling. JP and US timed game and boot bridge tests pass.

@@ -1,4 +1,5 @@
 #include "theron_v1_system_irq1_dispatch.h"
+#include "theron_v1_scene_a097.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_host_physical_pad.h"
@@ -26,6 +27,13 @@ static bool sample_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
     if (!theron_v1_scene_cold_bus_read(bus,0x1402,&mask) ||
         !theron_v1_scene_cold_bus_read(bus,0x1403,&status)) return false;
     *s=(TheronV1CpuIrqSample){p,(uint8_t)(~mask&7u),(uint8_t)(status&7u)};
+    return true;
+}
+static bool count_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
+{
+    unsigned *count=context;
+    ++*count;
+    *s=(TheronV1CpuIrqSample){p,0,0};
     return true;
 }
 static bool speed(void *c,bool h) { (void)c; (void)h; return true; }
@@ -525,6 +533,49 @@ int main(int argc,char **argv)
         assert(host->bus.mpr[6]==(route==2 ? 0x70u : 0x80u));
         assert(timed->audio->line->master.elapsed_master==ticks+(route==0 ? 59u : route==1 ? 66u : 30u)*3u);
     }
+    /* Controlled live-bus fixture for the authenticated $A097 fragment.
+     * CPU inputs are explicit test inputs; this is not a boot snapshot. */
+    TheronV1NativeScenePreludeSource prelude={0};
+    TheronV1SceneA097Source projection={0};
+    assert(theron_v1_native_scene_prelude_read(t2,n2,argv[2],&prelude));
+    assert(theron_v1_scene_a097_read(t2,n2,argv[2],&projection));
+    host->bus.mpr[1]=0xf8; host->bus.mpr[2]=0x68; host->bus.mpr[5]=0x70;
+    for (unsigned i=0;i<sizeof prelude.prelude;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xa097u+i,prelude.prelude[i]));
+    for (unsigned i=0;i<sizeof prelude.mapper;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,prelude.mapper_pc+i,prelude.mapper[i]));
+    for (unsigned i=0;i<2;i++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x411du+i,projection.fill_pair[i]));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2040,2));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2041,3));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x203f,1));
+    host->cpu=(TheronV1ColdCpu){.pc=0xa097,.a=0x5a,.x=0x34,.y=0x12,.p=4,.sp=0xf0};
+    unsigned samples=0;
+    assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&samples,host->cpu.p));
+    TheronV1NativeScenePreludeSource invalid={0};
+    assert(!theron_v1_native_game_timed_enable_scene_prelude(&game,&invalid));
+    assert(theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude));
+    uint64_t start=timed->audio->line->master.elapsed_master;
+    TheronV1NativeGameTimedResult scene=THERON_NATIVE_GAME_TIMED_STEP;
+    for (unsigned i=0;i<200 && scene!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+        uint16_t scene_vector=0;
+        scene=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&scene_vector);
+        if (scene==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(scene==THERON_NATIVE_GAME_TIMED_STEP || scene==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(scene==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host->cpu.pc==0xa000);
+    assert(host->cpu.sp==0xee && host->cpu.x==0x34 && host->cpu.y==0x12);
+    assert(ram[0x1ef]==0xc8 && ram[0x1f0]==0xa0);
+    assert(samples>=20 && timed->audio->line->master.elapsed_master>start);
+    uint64_t end=timed->audio->line->master.elapsed_master;
+    uint16_t scene_vector=0;
+    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&scene_vector)==
+        THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+    assert(timed->audio->line->master.elapsed_master==end);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);

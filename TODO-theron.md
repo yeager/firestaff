@@ -3339,3 +3339,8 @@ startup call and connect the live scene owners. Native gameplay remains unbound.
 
 Connect the $A000 and camera owners to the timed scene scheduler, preserving
 IRQ boundaries and live bus state. Verify the complete path from direct startup.
+
+## 2026-12-17 — continue timed scene
+
+Extend timed scheduling through the $A000 and camera owners, then verify the
+complete native path from startup.

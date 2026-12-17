@@ -118,6 +118,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
 {
     if (!b || b->started || !track || !md5 || strlen(md5)!=32 ||
         memcmp(b->track_md5,md5,33)) return false;
+    TheronV1NativeScenePreludeSource prelude={0};
     TheronV1NativeGameRasterSource raster={0};
     TheronV1NativeGamePaletteSource palette={0};
     TheronV1NativeGameDisplaySource display={0};
@@ -127,7 +128,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1HostPadSource pad={0};
     TheronV1HostIrqTailSource pad_tail={0};
     TheronV1NativeJoypadSource joy={0};
-    if (!theron_v1_native_game_raster_source(track,n,md5,&raster) ||
+    if (!theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
+        !theron_v1_native_game_raster_source(track,n,md5,&raster) ||
         !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
         !theron_v1_native_game_display_source(track,n,md5,&display) ||
         !theron_v1_native_game_sprite_source(track,n,md5,&sprite) ||
@@ -137,7 +139,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_host_irq_tail_source_read(track,n,md5,&pad_tail) ||
         !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
     TheronV1NativeGameTimed game=b->game;
-    if (!theron_v1_native_game_timed_enable_colors_wait(&game) ||
+    if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
+        !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||
         !theron_v1_native_game_timed_enable_joypad(&game,&joy) ||
@@ -177,6 +180,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else return boundary(b,0);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (r==THERON_NATIVE_GAME_TIMED_SCENE_CALL) return boundary(b,0);
         if (r==THERON_NATIVE_GAME_TIMED_UNSUPPORTED || r==THERON_NATIVE_GAME_TIMED_IRQ_OTHER ||
             r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) return boundary(b,vec);
         return fail(b);

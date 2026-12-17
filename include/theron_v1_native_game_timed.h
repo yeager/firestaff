@@ -12,6 +12,7 @@
 #include "theron_v1_host_irq_tail.h"
 #include "theron_v1_native_pad_irq.h"
 #include "theron_v1_native_game_map.h"
+#include "theron_v1_native_scene_prelude.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -36,6 +37,9 @@ typedef struct {
     TheronV1NativeGameIrqReturn irq_return;
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
+    TheronV1NativeScenePreludeSource scene_prelude_source;
+    uint64_t scene_prelude_remaining;
+    bool scene_prelude_enabled,scene_prelude_active,scene_prelude_call;
     uint64_t joy_remaining;
     bool joy_enabled,joy_active,joy_boundary;
     uint64_t pad_remaining;
@@ -59,7 +63,8 @@ typedef enum {
     THERON_NATIVE_GAME_TIMED_FRAME,
     THERON_NATIVE_GAME_TIMED_SERVICE,
     THERON_NATIVE_GAME_TIMED_IRQ_OTHER,
-    THERON_NATIVE_GAME_TIMED_IRQ_HANDLER
+    THERON_NATIVE_GAME_TIMED_IRQ_HANDLER,
+    THERON_NATIVE_GAME_TIMED_SCENE_CALL
 } TheronV1NativeGameTimedResult;
 
 /* Borrow the live stage-two owner. The caller supplies the last instruction's
@@ -67,6 +72,10 @@ typedef enum {
  * execution and unsupported IRQ handlers. No concurrent CPU/clock execution. */
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
     TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);
+/* Opt in to $A097 and its MPR helper. The timed owner samples IRQs
+ * between instructions and stops before the first $A000 callee. */
+bool theron_v1_native_game_timed_enable_scene_prelude(TheronV1NativeGameTimed *,
+    const TheronV1NativeScenePreludeSource *);
 /* Opt in to the authenticated regional raster prefix. The timed owner
  * executes it after the game status branch and stops at its JMP/BSR target.
  * The caller owns all work after that boundary and the eventual RTI. */
