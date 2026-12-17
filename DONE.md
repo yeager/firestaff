@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron open-scan projection
+
+Added the bounded $5764 projection through the $570D call and return
+boundary. Regional instruction tests cover all coordinate bytes and four
+selector/dimension variants. Far-call execution and live timing remain
+caller-owned.
+
 ## 2026-12-17 — Theron open-scan continuation
 
 Added the bounded $5803 source projection through the $5764 call boundary.
