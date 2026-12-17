@@ -39,15 +39,18 @@ pp. 50–51.
 
 2026-12-17 DM2 DOS merchant fixture census: the opt-in authentic-data CAII
 owner test now also walks the admitted DOS EN map record chains and reports
-only source AI type 33. Running it against the local retail ZIP found four
-merchants: two on map 5 and two on map 23. This establishes that merchant
-records and their exact map tiles are present in authenticated campaign data;
-it does not exercise CAII allocation, the merchant timer/CCM loop, either
-barter table, or an exchange. The archive's eight bundled save slots resume
-on maps 8, 11, and 24, so a supported save route does not yet start near these
-merchants. Keep commerce end-to-end open until a source-faithful, in-memory
-play route reaches one and verifies item ownership through purchase, sale,
-change, and rejection.
+only source AI type 33 and KAI AI type 12 (TRADING TABLE). Running it against
+the local retail ZIP found four merchant records: two on map 5 and two on map
+23. The scan found no AI-12 records in the admitted static map chains. This
+establishes merchant records and exact map tiles in authenticated campaign
+data, but does not establish how the original shop tables are represented or
+exercise CAII allocation, the merchant timer/CCM loop, either barter table,
+or an exchange. The retail manual describes the real sale/purchase loop; its
+shop terms must not be inferred from static AI type census alone. The archive's
+eight bundled save slots resume on maps 8, 11, and 24, so a supported save
+route does not yet start near these merchants. Keep commerce end-to-end open
+until a source-faithful, in-memory play route reaches one and verifies item
+ownership through purchase, sale, change, and rejection.
 
 2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
 text and to ignore separator characters the same way SKWIN does. Authentic

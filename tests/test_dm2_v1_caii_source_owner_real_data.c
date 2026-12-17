@@ -7,11 +7,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* SKWINSPX/src/v4/skcore.cpp::getAIName labels AI 12 TRADING TABLE. */
+#define DM2_DOS_AI_TRADING_TABLE 12
+
 typedef struct {
     int merchants;
     int map[32];
     int x[32];
     int y[32];
+    int tables;
+    int table_map[32];
+    int table_x[32];
+    int table_y[32];
 } MerchantCensus;
 
 static int scan_merchant(void *context, uint16_t thing, int type, int index,
@@ -21,15 +28,23 @@ static int scan_merchant(void *context, uint16_t thing, int type, int index,
     MerchantCensus *census = (MerchantCensus *)context;
     (void)thing;
     (void)index;
-    if (!census || !record || type != 4 || record_size < 5 ||
-        record[4] != DM2_AI_MERCHANT)
+    if (!census || !record || type != 4 || record_size < 5)
         return 0;
-    if (census->merchants < 32) {
-        census->map[census->merchants] = level;
-        census->x[census->merchants] = x;
-        census->y[census->merchants] = y;
+    if (record[4] == DM2_AI_MERCHANT) {
+        if (census->merchants < 32) {
+            census->map[census->merchants] = level;
+            census->x[census->merchants] = x;
+            census->y[census->merchants] = y;
+        }
+        ++census->merchants;
+    } else if (record[4] == DM2_DOS_AI_TRADING_TABLE) {
+        if (census->tables < 32) {
+            census->table_map[census->tables] = level;
+            census->table_x[census->tables] = x;
+            census->table_y[census->tables] = y;
+        }
+        ++census->tables;
     }
-    ++census->merchants;
     return 0;
 }
 
@@ -125,6 +140,16 @@ int main(void)
                    merchants.map[i], merchants.x[i], merchants.y[i]);
     } else {
         puts("DM2 DOS merchant census: no AI-33 creatures in admitted static map chains");
+    }
+    if (merchants.tables) {
+        printf("DM2 DOS trading-table census: %d AI-12 records\n",
+               merchants.tables);
+        for (int i = 0; i < merchants.tables && i < 32; ++i)
+            printf("  table %d: map=%d tile=(%d,%d)\n", i + 1,
+                   merchants.table_map[i], merchants.table_x[i],
+                   merchants.table_y[i]);
+    } else {
+        puts("DM2 DOS trading-table census: no AI-12 records in admitted static map chains");
     }
     dm2_v1_caii_source_owner_free(&owner);
     dm2_v1_boot_cleanup(&profile);
