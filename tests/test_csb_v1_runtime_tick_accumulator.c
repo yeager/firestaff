@@ -14992,6 +14992,50 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
           "F0364 stair removal does not add a destination scent");
 }
 
+/* F0276 C005 uses the wrong variable in MEDIA176 until the
+ * MEDIA346 fix. The older case jumps past even inverted/HOLD effects. */
+static void test_csb_stairs_sensor_source_versions(void)
+{
+    const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST_F20E,
+                            CSB_V1_VARIANT_ST_F20J, CSB_V1_VARIANT_ST21_EN,
+                            CSB_V1_VARIANT_AMIGA31_EN};
+    for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        for (int invert = 0; invert < 2; ++invert) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_PartyState party;
+            struct Dm1V1InputCommandQueuePc34Compat queue;
+            CSB_V1_InputCommandRuntimeResult result;
+            uint8_t raw[128];
+            make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw),
+                1, 0, (uint8_t)(3u << 5), DM1_SENSOR_FLOOR_PARTY_ON_STAIRS,
+                (uint16_t)((DM1_EFFECT_HOLD << 3) | (invert << 5)),
+                make_sensor_target(2, 0, 0));
+            raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[i];
+            p.dungeon_handle = &dungeon;
+            seed_two_champion_party(&party);
+            party.ChampionCount = 1;
+            party.PartyMapX = party.PartyMapY = 1;
+            party.PartyDirection = CSB_V1_DIR_NORTH;
+            CHECK(csb_v1_runtime_set_party_state(&p, &party) == 0,
+                  "C005 source-version fixture imports party");
+            p.party_x = p.party_y = 1;
+            p.party_dir = CSB_V1_DIR_NORTH;
+            DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+            CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                      &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1 &&
+                  csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1,
+                  "C005 source-version fixture enters stairs");
+            CHECK((result.sensor_trigger_count > 0) == (i >= 3),
+                  "C005 stairs sensor skips all effects before MEDIA346");
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+}
+
 static void test_input_floor_sensor_leave_before_enter(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -18309,6 +18353,7 @@ int main(void)
     test_csb_wall_collision_rejected_damage();
     test_csb_blocked_input_variant_policy();
     test_input_current_stairs_turn_and_back_take_stairs();
+    test_csb_stairs_sensor_source_versions();
     test_input_floor_sensor_leave_before_enter();
     test_input_turn_nondirectional_hold_sensor();
     test_input_turn_directional_floor_sensor();

@@ -25111,6 +25111,14 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
             }
             break;
         case 5: /* C005_SENSOR_FLOOR_PARTY_ON_STAIRS */
+            /* MOVESENS.C F0276:1699-1705 tests the wrong variable
+             * before MEDIA346. The jump skips HOLD and revert as well. */
+            if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
+            }
             {
                 int raw_square = csb_v1_dungeon_get_raw_square(
                     dungeon,
@@ -25956,6 +25964,14 @@ static int csb_v1_runtime_build_projectile_digest(
         }
     }
 
+    /* F0219 checks the square containing the new cell. Intra-square
+     * flips inspect the source square, including its door state. */
+    int crosses_square = projectile->direction == projectile->cell ||
+        ((projectile->direction + 1) & 3) == projectile->cell;
+    if (!crosses_square) {
+        dest_x = projectile->mapX;
+        dest_y = projectile->mapY;
+    }
     out->destMapIndex = projectile->mapIndex;
     out->destMapX = dest_x;
     out->destMapY = dest_y;
@@ -25972,7 +25988,8 @@ static int csb_v1_runtime_build_projectile_digest(
 
     out->destSquareType =
         csb_v1_runtime_square_type_from_raw(dungeon, dest_raw_square);
-    if (out->destSquareType == PROJECTILE_ELEMENT_TELEPORTER &&
+    if (crosses_square &&
+        out->destSquareType == PROJECTILE_ELEMENT_TELEPORTER &&
         (dest_raw_square & 0x08) != 0) {
         int chain_map_index = projectile->mapIndex;
         int chain_x = dest_x;
@@ -26022,7 +26039,23 @@ static int csb_v1_runtime_build_projectile_digest(
         } else if (door_state == 5) {
             out->destDoorState = PROJECTILE_DOOR_STATE_DESTROYED;
         }
-        out->destDoorAllowsProjectilePassThrough = 0;
+        /* DUNGEON.C F0174 binds each map's two door sets to
+         * G0275; PROJEXPL.C F0217 tests their passage flag. */
+        int first = csb_v1_dungeon_get_first_thing(
+            dungeon, out->destMapIndex, dest_x, dest_y);
+        int type = -1, size = 0;
+        const uint8_t *door = first < 0 ? NULL :
+            csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)first,
+                                            &type, NULL, &size);
+        if (door && type == 0 && size >= 4) {
+            int set = (csb_v1_runtime_read_u16(door + 2) & 1u)
+                ? dungeon->map_door_set1[out->destMapIndex]
+                : dungeon->map_door_set0[out->destMapIndex];
+            if (set >= 0 && set < 4)
+                out->destDoorAllowsProjectilePassThrough =
+                    (CSB_doorInfo[set].flags &
+                     CSB_MASK_DOOR_PROJECTILES_CAN_PASS_THROUGH) != 0;
+        }
     }
     /* F0219 commits the C14 to F0267's resolved destination before checking
      * champions, groups, or another C14.  A C05 chain may therefore change
@@ -26746,14 +26779,34 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
                 ((uint32_t)projectile->mapY << 16) ^
                 (uint32_t)(slot << 24));
     }
+    /* F0217 reads the associated object's live G0237 slots and F0033
+     * icon when testing a permeable door. These are transient projections. */
+    struct ProjectileInstance_Compat source_projectile;
+    if (uses_shared_rng &&
+        projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+        (unsigned short)projectile->reserved1 != THING_NONE) {
+        uint16_t object = (uint16_t)projectile->reserved1;
+        source_projectile = *projectile;
+        source_projectile.reserved0 = csb_v1_runtime_object_icon_index(profile, object);
+        source_projectile.reserved2 = csb_v1_runtime_object_allowed_slots(profile, object);
+        projectile = &source_projectile;
+    }
     if (uses_shared_rng &&
         !F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
             projectile, &digest, profile->game_time,
-            profile->current_level, 0, &rng, &new_state, &tick_result,
+            /* PROJEXPL.C F0217 CHANGE2_04 applies to CSB door passage. */
+            profile->current_level, 1, &rng, &new_state, &tick_result,
             csb_v1_runtime_resolve_projectile_impact_f0216,
             &impact_context)) {
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
+    }
+    if (projectile == &source_projectile) {
+        /* The object metadata is a projection for F0219 only. Continue
+         * publishing to the live C14 owner after the source call. */
+        projectile = &profile->projectiles.entries[slot];
+        new_state.reserved0 = projectile->reserved0;
+        new_state.reserved2 = projectile->reserved2;
     }
     if (!uses_shared_rng && !F0811_PROJECTILE_Advance_Compat(
             projectile, &digest, profile->game_time, &rng, &new_state,

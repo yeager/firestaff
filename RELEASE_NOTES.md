@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB projectile door passage and edition-specific stairs sensor behavior.
+
 - Respect CSB source-edition wall-collision damage returns before moving.
 
 - Verify CSB closing-door reactions for surviving and destroyed groups.

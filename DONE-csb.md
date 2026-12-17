@@ -1,3 +1,16 @@
+## CSB projectile doors and stairs sensors (2026-12-17)
+
+ReDMCSB PROJEXPL.C F0219 checks the current square on an intra-square
+flip. The runtime now resolves door permeability from the map's door
+set and projects the associated object's slots and icon for F0217.
+Keys retain the source passage roll before colliding. A synthetic native
+C49 dispatch test covers portcullises, keys, wooden doors and corridor
+flips. Original interactive verification remains open.
+
+MOVESENS.C F0276 C005 skips stairs sensors in the older editions affected
+by BUG0_31. Focused tests cover normal and inverted HOLD behavior across
+the affected Atari editions and later source routes.
+
 ## CSB wall collision return values (2026-12-17)
 
 ReDMCSB CLIKMENU.C F0366:277–310 uses the F0321 damage return to
