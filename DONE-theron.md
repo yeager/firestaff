@@ -1,3 +1,7 @@
+## 2026-12-17 — compose US post-ground initial draw
+
+- Verify the bounded $C7EC initial branch against original US media, including VDC write order and counter wrapping.
+
 ## 2026-12-17 — advance native stage and US post-ground readers
 
 - Execute the $48AC stage reader and $48DE VCE countdown on the live JP/US held-Run path through $4433.

@@ -19,3 +19,7 @@ the relevant instructions. No VDC writes or other scratch RAM are modeled.
 The US reader authenticates five regional bank windows through $C7EC.
 The bounded initial copy requires $DA=1, X=$00, previous=$FF and nonzero
 stage bounds. Subsequent drawing remains outside this projection.
+
+The bounded US initial draw now composes $C7EC through $C86B for stage
+zero with one active slot. It commits the previous stage and increments
+$2923/$2925 after drawing. Live scene ownership and other branches remain open.

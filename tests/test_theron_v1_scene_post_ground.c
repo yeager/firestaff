@@ -5,6 +5,64 @@
 #include <stdlib.h>
 #include <string.h>
 
+static Theron_V1_VdcDevice actual, expected, before;
+typedef struct { uint64_t hash; size_t count; } Writes;
+static void observe(void *context,uint16_t address,uint16_t word)
+{
+    Writes *w=context;
+    w->hash=(w->hash ^ (((uint32_t)address<<16)|word))*UINT64_C(1099511628211);
+    ++w->count;
+}
+
+static void test_draw_us(const uint8_t *media,size_t size,const char *md5,
+    const TheronV1ScenePostGroundSource *source)
+{
+    TheronV1SceneAssets assets;
+    TheronV1CompactFont font;
+    TheronV1SceneStageTextSource text;
+    TheronV1SceneStageTextNamesUS names;
+    TheronV1SceneStageTextRamUS ram={{0}};
+    TheronV1SceneRecordPayload receipt={0};
+    assert(theron_v1_scene_assets_read(media,size,md5,&assets));
+    assert(theron_v1_compact_font_read(media,size,md5,&font));
+    assert(theron_v1_scene_stage_text_source_read(media,size,md5,&text));
+    assert(theron_v1_scene_stage_text_names_read_us(media,size,md5,&names));
+    unsigned index=0;
+    while (index<17u && !names.valid[index]) ++index;
+    assert(index<17u);
+    receipt.record.selected_handle=(uint16_t)(0x0800u+index);
+    receipt.record.packed=names.packed[index];
+    assert(theron_v1_scene_stage_text_ram_write_us(&names,&receipt,&ram));
+    TheronV1SceneStageSlot slots[4]={{0}};
+    slots[0].bound_2977=0xaf;
+    uint8_t rows[16]={0}, af[6], ef[6], previous=0xff;
+    memcpy(af,assets.neighbors.initial_flags,sizeof af);
+    memcpy(ef,af,sizeof ef);
+    TheronV1ScenePostGroundStateUS state={1,0,0xff,0xaf,{1,2,3},{1,2,3}};
+    TheronV1ScenePostGroundCountersUS counters={0xff,0x12};
+    theron_v1_vdc_device_init(&actual);
+    theron_v1_vdc_device_init(&expected);
+    Writes a={0,0},e={0,0};
+    theron_v1_vdc_device_set_vwr_observer(&actual,observe,&a);
+    theron_v1_vdc_device_set_vwr_observer(&expected,observe,&e);
+    assert(theron_v1_scene_initial_draw_with_ram_us(&expected,&assets,&font,&text,
+        &ram,slots,1,&previous,0,ef,0,rows));
+    assert(theron_v1_scene_post_ground_draw_us(source,&state,&counters,&actual,
+        &assets,&font,&text,&ram,slots,1,af,0,rows));
+    assert(a.count && a.count==e.count && a.hash==e.hash);
+    assert(state.previous_2e3a==previous && previous==0 &&
+        counters.count_2923==0 && counters.count_2925==0x13);
+    assert(!memcmp(af,ef,sizeof af) && !memcmp(actual.vram,expected.vram,sizeof actual.vram));
+    before=actual;
+    state.previous_2e3a=0xff;
+    state.stage0_bounds=0;
+    TheronV1ScenePostGroundCountersUS saved=counters;
+    assert(!theron_v1_scene_post_ground_draw_us(source,&state,&counters,&actual,
+        &assets,&font,&text,&ram,slots,1,af,0,rows));
+    assert(!memcmp(&actual,&before,sizeof actual) && a.count==e.count &&
+        !memcmp(&saved,&counters,sizeof saved) && state.previous_2e3a==0xff);
+}
+
 int main(int argc, char **argv)
 {
     if (argc!=3) return 2;
@@ -26,6 +84,7 @@ int main(int argc, char **argv)
     TheronV1ScenePostGroundSource source;
     if (us) {
         assert(theron_v1_scene_post_ground_read_us(media,(size_t)n,md5,&source));
+        test_draw_us(media,(size_t)n,md5,&source);
         TheronV1ScenePostGroundStateUS state={1,0,0xff,0xaf,{1,2,3},{4,5,6}};
         assert(theron_v1_scene_post_ground_initial_us(&source,&state));
         assert(!memcmp(state.old_292b,state.new_292e,3));
