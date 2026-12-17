@@ -36,6 +36,7 @@
 #include "theron_v1_native_scene_subentry.h"
 #include "theron_v1_native_scene_subwrap.h"
 #include "theron_v1_native_scene_tile_helper.h"
+#include "theron_v1_native_scene_reference.h"
 #include "theron_v1_native_scene_row_resume.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
@@ -88,7 +89,9 @@ typedef struct {
     TheronV1NativeSceneSubbodySource scene_subbody;
     TheronV1NativeSceneSubwrapSource scene_subwrap;
     TheronV1NativeSceneTileHelperSource scene_tile_helper;
-    bool scene_subcalls_enabled;
+    bool scene_subcalls_enabled,scene_reference_enabled;
+    TheronV1NativeSceneReferenceSource scene_reference;
+    uint16_t scene_nested_return_pc;
     TheronV1NativeSceneRowResumeSource scene_row_resume;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
@@ -191,6 +194,11 @@ bool theron_v1_native_game_timed_enable_scene_subwrap(TheronV1NativeGameTimed *,
 /* Continue the wrapper through its live camera and tile helper calls. */
 bool theron_v1_native_game_timed_enable_scene_subcalls(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneTileHelperSource *);
+/* Continue the tile helper through its live reference, trampoline, bank
+ * query and nested lookup, then the bounds gate. The family branch remains
+ * an external boundary. */
+bool theron_v1_native_game_timed_enable_scene_reference(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneReferenceSource *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

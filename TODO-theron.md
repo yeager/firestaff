@@ -3392,3 +3392,8 @@ Continue the loaded startup bank helper after the setup handoff.
 Continue the scene reference mapper and remaining trampoline boundaries.
 
 Continue loaded startup after $8321.
+
+Connect the reset splash loop to timed IRQ handling and the tile gate to
+the timed scene scheduler. Complete the native frontend and gameplay path.
+
+Continue the tile-family dispatch and the $C950 firmware UI table projection.

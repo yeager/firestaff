@@ -736,6 +736,18 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xccbc: c.y=0; c.pc++; *cycles=2; break; /* CLY preserves flags */
     /* LDA ($EC),Y reads mapped ROM at $C000 on this path. */
     case 0xccbd: return THERON_NATIVE_RESET_BOUNDARY;
+    /* System Card bank $01 $CBEC/CBef and bank $00 $E3E2.
+     * SMB7 changes the live $20F3 flag without changing processor flags. */
+    case 0xcbec:
+        if (!call(r,&c,0xcbee,0xe3e2)) goto fault;
+        *cycles=7; break;
+    case 0xe3e2:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20f3,&lo) ||
+            !theron_v1_scene_cold_bus_write(r->bus,0x20f3,(uint8_t)(lo|0x80u))) goto fault;
+        c.pc+=2; *cycles=7; break;
+    case 0xe3e4: case 0xcbef: case 0xcb2f:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
     case 0xcbc2:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;

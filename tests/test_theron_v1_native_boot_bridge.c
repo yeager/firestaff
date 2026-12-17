@@ -229,13 +229,9 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=(jp ? 0x5729 : 0x56af) || stage->runtime.host.cpu.sp!=0xf8)
-        fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
-            stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.cpu.pc==(jp ? 0x5729 : 0x56af) && stage->runtime.host.cpu.sp==0xf8);
-    assert(stage->runtime.host.bus.mpr[2]==0x80);
-    assert(stage->runtime.host.cpu.a==0 && stage->runtime.host.cpu.x==0 &&
-        (stage->runtime.host.cpu.p&4u) && ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
+    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.bus.mpr[2]==0x80);
+    assert(stage->runtime.host.cpu.sp==0xf2 && (stage->runtime.host.cpu.p&4u) &&
+        ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
     assert(helper_seen && vce.address==0x100);
     for (unsigned i=0;i<32;i++) {
         unsigned off=(jp ? 0x1e8fu : 0x1e5fu)+2u*i;
@@ -244,13 +240,41 @@ int main(int argc,char **argv)
     }
     assert(ram[0x1fb]==0x23 && ram[0x1fc]==0x80 &&
         ram[0x1fd]==0x13 && ram[0x1fe]==0x40);
-    assert(ram[0x0c]==0x30 && ram[0x0d]==0x83);
+    uint8_t lo, hi;
+    uint16_t ptr=(uint16_t)(ram[0] | ((uint16_t)ram[1]<<8));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,ptr,&lo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(ptr+1u),&hi));
+    uint8_t baselo, basehi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd9,&baselo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fda,&basehi));
+    uint16_t expected=(uint16_t)((lo | ((uint16_t)hi<<8)) + (baselo | ((uint16_t)basehi<<8)));
+    uint8_t wordlo, wordhi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,expected,&wordlo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(expected+1u),&wordhi));
+    uint16_t value=(uint16_t)((wordlo|((uint16_t)wordhi<<8))+(baselo|((uint16_t)basehi<<8)));
+    expected=(uint16_t)(expected+2u);
+    assert(ram[0x0a]==(uint8_t)expected && ram[0x0b]==(uint8_t)(expected>>8));
+    assert(ram[0x0c]==(uint8_t)value && ram[0x0d]==(uint8_t)(value>>8));
+    assert(ram[0x18]==(uint8_t)value && ram[0x19]==(uint8_t)(value>>8));
+    assert(ram[0x1f7]==(uint8_t)(expected>>8) && ram[0x1f8]==(uint8_t)expected);
+    assert(ram[0x1f3]==(uint8_t)(value>>8) && ram[0x1f4]==(uint8_t)value);
+    uint16_t jsr_ret=jp ? 0x575a : 0x56e0;
+    assert(ram[0x1f5]==(uint8_t)jsr_ret && ram[0x1f6]==(uint8_t)(jsr_ret>>8));
+    uint8_t opcode,jlo,jhi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,value,&opcode) && opcode);
+    uint8_t index=(uint8_t)(opcode<<1);
+    uint16_t table=jp ? 0x5810 : 0x5796;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
+    assert(stage->runtime.host.cpu.pc==(uint16_t)(jlo|((uint16_t)jhi<<8)) &&
+        stage->runtime.host.cpu.x==index);
+
     assert(cd[24u*8192u+0x0fdb]==0 && cd[24u*8192u+0x0fdc]==0xa0 &&
         cd[24u*8192u+0x0fd7]==0 && cd[24u*8192u+0x0fd8]==0x60);
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached the bank-$80 loop helper after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached the indexed dispatch after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

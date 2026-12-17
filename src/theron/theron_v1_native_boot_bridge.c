@@ -174,6 +174,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeSceneSubbodySource subbody={0};
     TheronV1NativeSceneSubwrapSource subwrap={0};
     TheronV1NativeSceneTileHelperSource tile_helper={0};
+    TheronV1NativeSceneReferenceSource reference={0};
     TheronV1NativeGameRasterSource raster={0};
     TheronV1NativeGamePaletteSource palette={0};
     TheronV1NativeGameDisplaySource display={0};
@@ -209,6 +210,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_scene_subbody_read(track,n,md5,&subbody) ||
         !theron_v1_native_scene_subwrap_read(track,n,md5,&subwrap) ||
         !theron_v1_native_scene_tile_helper_read(track,n,md5,&tile_helper) ||
+        !theron_v1_native_scene_reference_read(track,n,md5,&reference) ||
         !theron_v1_native_game_raster_source(track,n,md5,&raster) ||
         !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
         !theron_v1_native_game_display_source(track,n,md5,&display) ||
@@ -234,6 +236,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_scene_subentry(&game,&subentry) ||
         !theron_v1_native_game_timed_enable_scene_subwrap(&game,&subbody,&subwrap) ||
         !theron_v1_native_game_timed_enable_scene_subcalls(&game,&tile_helper) ||
+        !theron_v1_native_game_timed_enable_scene_reference(&game,&reference) ||
         !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||

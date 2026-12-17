@@ -198,10 +198,33 @@ int main(int argc,char **argv)
                     display.irq_asserted,vdc->ports.registers[5],frames);
             }
             assert(j<2000000);
+            /* Force a live IRQ at an opaque firmware-byte boundary.
+             * The source owner must stop before pushing placeholder state. */
+            if (getenv("THERON_TEST_POWER_UI_IRQ") && machine.splash_phase==4 &&
+                machine.splash_opaque.a_unknown && !machine.splash_remaining &&
+                machine.sample_due) {
+                TheronV1ColdCpu saved=owner->cpu;
+                display.irq_asserted=true;
+                TheronV1PowerMachineResult ir=theron_v1_native_power_machine_step(&machine,200);
+                assert(ir==THERON_POWER_MACHINE_BOUNDARY && machine.vector==0xfff8u);
+                assert(!memcmp(&saved,&owner->cpu,sizeof saved));
+                free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+                free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+            }
             TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
             if (mr==THERON_POWER_MACHINE_BOUNDARY) {
-                assert(owner->cpu.pc==0xccbd && machine.vector==0 && frames>0 &&
-                    palette_return && irq_restore);
+                assert(frames>0 && palette_return && irq_restore);
+                if (machine.splash_phase==1 || machine.splash_phase==4) {
+                    assert(machine.vector && (machine.splash_opaque.a_unknown ||
+                        machine.splash_opaque.nz_unknown));
+                } else {
+                    uint8_t flag=0;
+                    assert(machine.splash_phase==5 && !machine.vector && owner->cpu.pc==0xc86b);
+                    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
+                    assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
+                    assert(vdc->unavailable_words>=0x1000u);
+                    assert(owner->cpu.y==0x90 && owner->cpu.a==0xff && (owner->cpu.p&3u)==3u);
+                }
                 break;
             }
             if (mr==THERON_POWER_MACHINE_FRAME) {

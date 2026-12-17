@@ -1,5 +1,6 @@
 #include "theron_v1_native_reset.h"
 #include "theron_v1_native_reset_splash_tail.h"
+#include "theron_v1_native_reset_splash_loop.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -247,6 +248,38 @@ int main(void)
     cpu.pc=0xcceb; vdc->ports.selected=0;
     unsigned n=0;
     assert(theron_v1_native_reset_splash_tail_step(&bus,&cpu,vdc,&n)==THERON_RESET_SPLASH_INVALID);
+    /* Opaque source bytes are never read from firmware. IRQs may only
+     * leave this owner at a fully known CPU boundary. */
+    theron_v1_vdc_device_init(vdc);
+    memset(vdc->vram,0xa5,sizeof vdc->vram);
+    vdc->ports.selected=2; vdc->ports.registers[0]=0x2000;
+    bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[6]=1;
+    main_ram[0xec]=0; main_ram[0xed]=0xc0; main_ram[0xee]=0;
+    cpu=(TheronV1ColdCpu){.pc=0xccbd,.a=0xc0,.x=2,.y=0,.sp=0xf9,.p=0};
+    TheronV1ResetSplashOpaque opaque={0};
+    TheronV1CpuIrqSample idle={0,0,0}, pending={0,2,2};
+    assert(theron_v1_native_reset_splash_loop_step(&bus,&cpu,vdc,&opaque,idle,&n)==THERON_SPLASH_LOOP_STEP);
+    assert(n==7 && cpu.pc==0xccbf && opaque.a_unknown && opaque.nz_unknown && opaque.source==0xc000);
+    TheronV1ColdCpu saved=cpu;
+    assert(theron_v1_native_reset_splash_loop_step(&bus,&cpu,vdc,&opaque,pending,&n)==THERON_SPLASH_LOOP_IRQ_OPAQUE);
+    assert(!memcmp(&cpu,&saved,sizeof cpu));
+    unsigned loop_steps=0; bool saw_known_irq=false;
+    for (;;) {
+        if (cpu.pc==0xccd0 && !opaque.a_unknown) {
+            saved=cpu;
+            assert(theron_v1_native_reset_splash_loop_step(&bus,&cpu,vdc,&opaque,pending,&n)==THERON_SPLASH_LOOP_IRQ);
+            assert(!memcmp(&cpu,&saved,sizeof cpu)); saw_known_irq=true;
+        }
+        TheronV1ResetSplashLoopResult lr=theron_v1_native_reset_splash_loop_step(
+            &bus,&cpu,vdc,&opaque,idle,&n);
+        if (lr==THERON_SPLASH_LOOP_DONE) break;
+        assert(lr==THERON_SPLASH_LOOP_STEP && n && ++loop_steps<100000);
+    }
+    assert(saw_known_irq && cpu.pc==0xccde && cpu.a==0xc8 && cpu.x==0 && cpu.y==8);
+    assert(main_ram[0xec]==0 && main_ram[0xed]==0xc8 && main_ram[0xee]==0);
+    assert(vdc->ports.registers[0]==0x3000 && vdc->unavailable_words==0x1000);
+    assert(!theron_v1_vdc_device_range_available(vdc,0x2000,0x1000));
+    for (unsigned i=0;i<sizeof vdc->vram;i++) assert(vdc->vram[i]==0xa5);
     free(vdc);
     free(cd);
     return 0;

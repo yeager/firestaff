@@ -1,6 +1,8 @@
 #ifndef THERON_V1_NATIVE_POWER_MACHINE_H
 #define THERON_V1_NATIVE_POWER_MACHINE_H
 #include "theron_v1_native_reset_irq.h"
+#include "theron_v1_native_reset_splash_loop.h"
+#include "theron_v1_native_reset_ui.h"
 
 /* Stable-address controller for the source-backed power-on path. The power
  * owner and its devices remain borrowed. A boundary leaves the live CPU and
@@ -8,7 +10,9 @@
 typedef struct {
     TheronV1NativePowerOn *owner;
     TheronV1NativeResetIrqEntry irq;
-    uint64_t restore_remaining;
+    uint64_t restore_remaining, splash_remaining;
+    TheronV1ResetSplashOpaque splash_opaque;
+    unsigned splash_phase;
     unsigned phase;
     bool bound, boundary, sample_due;
     uint8_t previous_p;

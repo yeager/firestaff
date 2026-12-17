@@ -14178,3 +14178,21 @@ The loaded startup reaches the regional loop body with its live call frame.
 The reset splash tail has a bounded native owner through $CCF8. Its
 firmware payload is explicitly unavailable and scanout remains suppressed.
 The preceding firmware table loop and full cold boot remain unresolved.
+
+The loaded startup executes the live parameter copy and loop test. The
+tile helper covers the gate call and family classification in source tests.
+The reset splash loop tracks opaque firmware data without fabricating it.
+
+The timed power owner executes the splash loop and tail to $CBEC on the
+authenticated JP and US cold paths. Opaque IRQs remain an explicit boundary.
+
+The live scene scheduler now executes reference, mapper, lookup and gate
+subcalls through tile-family classification. The bridge enables these owners.
+The reset path reaches $C950 after the splash and the loaded startup executes
+the word decoder and pointer-save call.
+
+The native reset projects the eight source-verified UI records through $C86B.
+Glyph payload remains unavailable and an opaque IRQ stops before mutation.
+
+The loaded loop now follows the actual BSR exchange, subsequent JSR and
+indexed dispatch. Timed tile dispatch continues to the next live call.

@@ -39,6 +39,72 @@ static void run(const char *path,const char *md5,bool jp)
         assert(ram[0xd6]==(uint8_t)(vals[k]+7u));
         unsigned dst=0x300u+(uint8_t)(vals[k]+7u-(vals[k]>=249u ? 1u : 2u));
         for (unsigned i=0;i<6;i++) assert(ram[dst-i]==(uint8_t)(0x51u+i));
+        /* The reference owner returns to the helper's LDX/LDY/JSR.
+         * Supply its live register result and consume that real frame. */
+        uint8_t lo=ram[0x100u+(uint8_t)(cpu.sp+1u)];
+        uint8_t hi=ram[0x100u+(uint8_t)(cpu.sp+2u)];
+        cpu.sp+=2; cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+        ram[0x42]=0x23; ram[0x43]=0x34; ram[0x3f]=(uint8_t)(k&3u);
+        r=THERON_NATIVE_TILE_HELPER_STEP; steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<20)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&cycles);
+        assert(r==THERON_NATIVE_TILE_HELPER_GATE && cpu.pc==s.gate_pc &&
+            cpu.sp==0xea && cpu.x==0x23 && cpu.y==0x34);
+        lo=ram[0x100u+(uint8_t)(cpu.sp+1u)]; hi=ram[0x100u+(uint8_t)(cpu.sp+2u)];
+        cpu.sp+=2; cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+        cpu.a=vals[k]; r=THERON_NATIVE_TILE_HELPER_STEP; steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<30)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&cycles);
+        assert(r==THERON_NATIVE_TILE_HELPER_FAMILY && cpu.pc==s.entry_pc+44u);
+        assert(cpu.sp==0xec && ram[0x48]==(vals[k]&0x1fu) &&
+            ram[0x47]==(vals[k]&0xe0u) &&
+            ram[0xb9]==((((unsigned)vals[k]>>3)^ram[0x3f])&1u));
+    }
+    for (unsigned facing=0;facing<4;facing++) for (unsigned tile=0;tile<256;tile++) {
+        memset(ram,0,8192);
+        ram[0x48]=(uint8_t)(tile&0x1fu); ram[0x47]=(uint8_t)(tile&0xe0u);
+        ram[0xb9]=(uint8_t)(((tile>>3)^facing)&1u); ram[0x3f]=(uint8_t)facing;
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.entry_pc+44u),.a=ram[0x47],.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<40)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (ram[0x47]) assert(r==THERON_NATIVE_TILE_HELPER_DISPATCH && cpu.pc==s.family_pc);
+        else {
+            if (r!=THERON_NATIVE_TILE_HELPER_OPEN)
+                fprintf(stderr,"family invalid tile=%02x face=%u pc=%04x r=%d\n",tile,facing,cpu.pc,r);
+            assert(r==THERON_NATIVE_TILE_HELPER_OPEN && cpu.pc==s.entry_pc+136u);
+            assert(ram[0xb6]==(ram[0x48] & (1u<<((4u-facing)&3u))));
+            assert(ram[0xb7]==(ram[0x48] & (1u<<((5u-facing)&3u))));
+            assert(ram[0xb8]==(ram[0x48] & (1u<<((6u-facing)&3u))));
+            assert(!ram[0x7ab]);
+        }
+    }
+    for (unsigned family=0;family<8;family++) for (unsigned low=0;low<32;low++)
+        for (unsigned b9=0;b9<2;b9++) {
+        memset(ram,0,8192);
+        ram[0x47]=(uint8_t)(family<<5); ram[0x48]=(uint8_t)low;
+        ram[0xb9]=(uint8_t)b9; ram[0x3f]=2;
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.entry_pc+44u),.a=ram[0x47],.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while ((r==THERON_NATIVE_TILE_HELPER_STEP || r==THERON_NATIVE_TILE_HELPER_FAMILY ||
+                r==THERON_NATIVE_TILE_HELPER_DISPATCH) && steps++<100)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (r==THERON_NATIVE_TILE_HELPER_INVALID)
+            fprintf(stderr,"dispatch invalid family=%u low=%u b9=%u pc=%04x\n",family,low,b9,cpu.pc);
+        assert(r==THERON_NATIVE_TILE_HELPER_OPEN || r==THERON_NATIVE_TILE_HELPER_ROUTE ||
+            r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL);
+        if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL) {
+            assert(cpu.sp<=0xec);
+            continue;
+        }
+        unsigned offset=(unsigned)(cpu.pc-s.entry_pc);
+        if (!family || (family==6 && !(low&4u))) assert(r==THERON_NATIVE_TILE_HELPER_OPEN);
+        else if (family==2 || family==5) assert(offset==0x166u);
+        else if (family==3 || (family==4 && !b9)) assert(offset==0x1c6u);
+        else if (family==7) assert(offset==0x1deu);
+        else assert(offset==0x166u);
     }
     free(track); free(ram); free(cd);
 }

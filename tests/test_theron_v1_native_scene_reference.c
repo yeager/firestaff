@@ -28,41 +28,52 @@ static void run(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     const uint8_t vals[]={0,1,7,45,46,0x80,0xff};
     for (unsigned i=0;i<sizeof vals;i++) for (unsigned j=0;j<sizeof vals;j++) {
+        /* Complete one live path per region; other valid coordinates
+         * stop at lookup until their corresponding map state is supplied. */
+        bool complete=!i && !j;
         memset(ram,0,8192); bus.mpr[3]=0x69; bus.mpr[4]=0x6a; ram[0]=0x68;
-        ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        ram[0x34]=0; ram[0x35]=0x60; ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
         TheronV1ColdCpu cpu={.pc=s.entry_pc,.x=vals[i],.y=vals[j],.sp=0xee};
         TheronV1NativeSceneReferenceResult r=THERON_NATIVE_REFERENCE_STEP;
-        unsigned n=0,steps=0; bool used_lookup=false;
-        while (r==THERON_NATIVE_REFERENCE_STEP && steps++<10000) {
+        unsigned n=0,steps=0,lookups=0,mappers=0; bool in_lookup=false;
+        while (r==THERON_NATIVE_REFERENCE_STEP && steps++<20000) {
             uint16_t pc=cpu.pc;
             if (pc>=tile.trampoline_pc && pc<tile.trampoline_pc+sizeof tile.trampoline) {
                 TheronV1NativeSceneTileHelperResult tr=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n);
-                if (tr==THERON_NATIVE_TILE_HELPER_INVALID) fprintf(stderr,"bad tramp %04x\n",pc);
                 assert(tr==THERON_NATIVE_TILE_HELPER_STEP && n);
-            } else if (pc>=lookup.lookup_pc && pc<lookup.lookup_pc+sizeof lookup.lookup) {
-                TheronV1NativeSceneTileLookupResult lr=THERON_NATIVE_TILE_LOOKUP_STEP;
-                unsigned k=0;
-                do {
-                    lr=theron_v1_native_scene_tile_lookup_step(&lookup,&bus,&cpu,&n);
-                    assert(lr!=THERON_NATIVE_TILE_LOOKUP_INVALID && n && ++k<1000);
-                } while (lr==THERON_NATIVE_TILE_LOOKUP_STEP);
-                assert(lr==THERON_NATIVE_TILE_LOOKUP_RETURN);
-                used_lookup=true;
+            } else if (in_lookup) {
+                TheronV1NativeSceneTileLookupResult lr=theron_v1_native_scene_tile_lookup_step(&lookup,&bus,&cpu,&n);
+                assert(lr!=THERON_NATIVE_TILE_LOOKUP_INVALID && n);
+                if (lr==THERON_NATIVE_TILE_LOOKUP_RETURN) { ++lookups; in_lookup=false; }
             } else {
                 r=theron_v1_native_scene_reference_step(&s,&bus,&cpu,&n);
-                if (r==THERON_NATIVE_REFERENCE_INVALID) fprintf(stderr,"bad ref %04x x=%02x y=%02x\n",pc,vals[i],vals[j]);
-                assert(r!=THERON_NATIVE_REFERENCE_INVALID && n);
-                if (r==THERON_NATIVE_REFERENCE_TRAMPOLINE ||
-                    (r==THERON_NATIVE_REFERENCE_LOOKUP && !used_lookup))
+                if (r==THERON_NATIVE_REFERENCE_MAPPER) {
+                    uint16_t ret=(uint16_t)((ram[0x100u+(uint8_t)(cpu.sp+1u)] |
+                        ((unsigned)ram[0x100u+(uint8_t)(cpu.sp+2u)]<<8))+1u);
+                    unsigned k=0;
+                    while (cpu.pc!=ret && k++<20) {
+                        TheronV1NativeSceneTileLookupResult mr=theron_v1_native_scene_tile_lookup_step(&lookup,&bus,&cpu,&n);
+                        assert(mr==THERON_NATIVE_TILE_LOOKUP_STEP && n);
+                    }
+                    assert(cpu.pc==ret); ++mappers; r=THERON_NATIVE_REFERENCE_STEP;
+                } else if (r==THERON_NATIVE_REFERENCE_LOOKUP || r==THERON_NATIVE_REFERENCE_TRAMPOLINE) {
+                    if (r==THERON_NATIVE_REFERENCE_LOOKUP && !complete) break;
+                    if (r==THERON_NATIVE_REFERENCE_LOOKUP) in_lookup=true;
                     r=THERON_NATIVE_REFERENCE_STEP;
+                }
+                if (r==THERON_NATIVE_REFERENCE_INVALID) fprintf(stderr,"bad full ref %04x x%02x y%02x\n",pc,vals[i],vals[j]);
+                assert(r!=THERON_NATIVE_REFERENCE_INVALID && n);
             }
         }
-        bool valid=vals[i]<45 && vals[j]<46;
-        if (valid) assert(used_lookup && (r==THERON_NATIVE_REFERENCE_MAPPER ||
-            r==THERON_NATIVE_REFERENCE_LOOKUP ||
-            r==THERON_NATIVE_REFERENCE_RETURN));
-        else assert(!used_lookup && r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0 &&
-            cpu.x==0xfe && cpu.y==0xff);
+        if (complete) {
+            assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0);
+            assert(lookups && (!jp || mappers));
+        } else if (vals[i]>=45 || vals[j]>=46) {
+            assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 &&
+                cpu.sp==0xf0 && cpu.x==0xfe && cpu.y==0xff);
+        } else {
+            assert(r==THERON_NATIVE_REFERENCE_LOOKUP && cpu.pc==s.lookup_pc);
+        }
     }
     /* The bank query preserves P and returns MPR3 minus $2000's
      * bank base in A, using the live JSR frame. */
