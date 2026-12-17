@@ -1028,20 +1028,18 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         g->scene_main_active=true;
     if (g->scene_init_active) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        if (!theron_v1_host_line_clock_can_advance(t->audio->line,7u*ratio,budget)) goto fault;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,8u*ratio,budget)) goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
-        if (theron_v1_adpcm_schedule_advance(&probe,7u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+        if (theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
             goto fault;
         uint8_t p=cpu->p,sp=cpu->sp;
-        uint16_t pc=cpu->pc;
         unsigned cycles=0;
         TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
             &g->scene_init_source,&g->scene_init,&t->host->bus,cpu,&cycles);
-        if (r==THERON_MAIN_INIT_INVALID || !cycles || cycles>7u) goto fault;
+        if (r==THERON_MAIN_INIT_INVALID || !cycles || cycles>8u) goto fault;
         if (r==THERON_MAIN_INIT_FAR_CHILD) {
             g->scene_main_waiting=true;
-            g->scene_main_resume_pc=pc==0xd577u ? 0xd57au :
-                (uint16_t)(g->scene_init_source.wrapper_pc+0x45u);
+            g->scene_main_resume_pc=g->scene_init.external_resume_pc;
             g->scene_main_resume_sp=sp;
         } else if (r==THERON_MAIN_INIT_RETURN) {
             if (cpu->pc!=g->scene_init_outer_pc || cpu->sp!=g->scene_init_outer_sp)

@@ -1,3 +1,7 @@
+## 2026-12-17 — advance the main drawing route
+
+- Execute $D57F and the first $50FB helper through the live $5034/$5039 call boundary. Verify timed service resumption on JP and US.
+
 ## 2026-12-17 — execute the second CD_PLAY command
 
 - Verify source-timed status and D9 command completion through $EEC1 with original JP/US media. Final BIOS return and error paths remain open.

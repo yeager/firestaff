@@ -663,7 +663,7 @@ int main(int argc,char **argv)
     TheronV1NativeMainInitSource init={0},bad_init={0};
     assert(theron_v1_native_main_init_read(t2,n2,argv[2],&init));
     assert(!theron_v1_native_game_timed_enable_scene_init(&game,&bad_init));
-    assert(theron_v1_native_game_timed_enable_scene_init(&game,&init));
+    /* First exercise external-service fallback without the initializer. */
     project(&host->bus,t2,n2,jp,iso,0x68,0x411f,sizeof init.main,2);
     project(&host->bus,t2,n2,jp,iso,0x68,init.wrapper_pc,sizeof init.wrapper,2);
     project(&host->bus,t2,n2,jp,iso,0x68,init.palette_pc,sizeof init.palette,2);
@@ -685,10 +685,9 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
         if (mr==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
             ++main_calls;
-            if (main_calls==1) assert(host->cpu.pc==0xd57f && game.scene_init_active);
-            if (main_calls==2) assert(host->cpu.pc==0xc1cd && game.scene_init_active);
-            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
-            if (main_calls==4) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
+            if (main_calls==1) assert(host->cpu.pc==0x411f);
+            if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
+            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
             assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
             uint64_t paused=timed->audio->line->master.elapsed_master;
             assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
@@ -709,7 +708,42 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         if (host->cpu.pc==0xa097u) { main_reached=true; break; }
     }
-    assert(main_reached && main_calls==4 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    assert(main_reached && main_calls==3 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    /* Run the same live gate with the initializer enabled. The first draw
+     * service boundary carries the actual nested JSR frame. */
+    host->cpu=(TheronV1ColdCpu){.pc=0x4050,.p=4,.sp=0xf0,.x=3};
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2044,0));
+    assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&main_samples,host->cpu.p));
+    assert(theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude));
+    assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+    assert(theron_v1_native_game_timed_enable_scene_init(&game,&init));
+    project(&host->bus,t2,n2,jp,iso,0x6f,init.draw_pc,sizeof init.draw,6);
+    project(&host->bus,t2,n2,jp,iso,0x68,init.route_pc,sizeof init.route,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,init.route_inner_pc,sizeof init.route_inner,2);
+    compares=0; bool draw_call=false;
+    for(unsigned i=0;i<20000;i++) {
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if(host->cpu.pc==main_gate.wait_pc+5u && ++compares==3u)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
+        if(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
+            assert(host->cpu.pc==(jp?0x5034:0x5039) && game.scene_init_active);
+            assert(game.scene_main_resume_pc==0xd59e);
+            uint8_t lo,hi;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(host->cpu.sp+1u),&lo));
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(host->cpu.sp+2u),&hi));
+            assert(((unsigned)hi<<8|lo)==0xd59du);
+            draw_call=true; break;
+        }
+        if(r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(draw_call);
     /* Restore the independent scene fixture after executing the initializer. */
     memcpy(ram,saved_main_ram,sizeof saved_main_ram);
     host->bus.mpr[3]=0x70;

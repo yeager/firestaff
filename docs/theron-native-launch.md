@@ -427,3 +427,6 @@ writer through the next $D57F far-call boundary.
 
 CD_PLAY continues through the D9 command and status handshake to $EEC1.
 The final BIOS return and error branches remain open.
+
+The timed main initializer now executes $D57F and $50FB through the first
+$5034/$5039 call. Its nested service remains an explicit boundary.
