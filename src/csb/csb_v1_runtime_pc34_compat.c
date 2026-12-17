@@ -41066,6 +41066,25 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
 
     profile->party_dir = (uint8_t)target_dir;
     profile->party_state.PartyDirection = (uint8_t)target_dir;
+    /* F0284 calls F0296 after a real turn. F0033 derives the compass
+     * icon from G0308, so a held compass changes even without a slot
+     * mutation. Request a status-box redraw for each affected hand. */
+    if (profile->dungeon_handle) {
+        for (i = 0; i < profile->party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i) {
+            CSB_V1_Champion *champion = &profile->party_state.Champions[i];
+            for (int hand = CSB_V1_SLOT_READY_HAND;
+                 hand <= CSB_V1_SLOT_ACTION_HAND; ++hand) {
+                uint16_t thing = champion->Slots[hand];
+                int icon;
+                if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+                    THING_GET_TYPE(thing) != THING_TYPE_JUNK) continue;
+                icon = csb_v1_runtime_object_icon_index(profile, thing);
+                if (icon >= 0 && icon <= 3)
+                    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+            }
+        }
+    }
     return 0;
 }
 

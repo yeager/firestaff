@@ -17713,8 +17713,42 @@ static void test_csb_f0338_torch_icon_tiers(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+static void test_csb_f0284_compass_status_refresh(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_Champion *c;
+    uint16_t compass = (uint16_t)(THING_TYPE_JUNK << 10);
+    make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 0);
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 114;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    test_put_le16(raw, 114, THING_ENDOFLIST);
+    test_put_le16(raw, 116, 0u); /* C000 compass */
+    p.party_dir = 0;
+    c = &p.party_state.Champions[0];
+    c->Slots[CSB_V1_SLOT_READY_HAND] = compass;
+    c->Attributes = 0;
+    CHECK(csb_v1_runtime_object_icon_index(&p, compass) == 0 &&
+          csb_v1_runtime_rotate_party(&p, 1) == 0 &&
+          csb_v1_runtime_object_icon_index(&p, compass) == 1 &&
+          (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX),
+          "F0284 refreshes the held compass after the party turns");
+    c->Attributes = 0;
+    CHECK(csb_v1_runtime_rotate_party(&p, 1) == 0 &&
+          !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX),
+          "F0284 does not redraw on an unchanged direction");
+    c->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    CHECK(csb_v1_runtime_rotate_party(&p, 2) == 0 &&
+          !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX),
+          "F0284 does not redraw status without a held compass");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    test_csb_f0284_compass_status_refresh();
     test_csb_f0338_torch_icon_tiers();
     test_csb_f0329_cursor_throw_ownership();
     test_native_champion_panel_is_not_death();

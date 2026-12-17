@@ -82374,6 +82374,41 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         DM1_V1_F0035_OBJECT_ClearLeaderHandObjectNameIsolatedC91fPc34Compat(
             &backend);
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        char nativeName[sizeof(state->leaderHandObjectName)];
+        size_t length;
+        /* F0034 -> F0768 -> F0040/F0645/F0635 -> F0644.
+         * F31 C017 is (233,33,87,6). ASCII uses the 6px M653
+         * advance. F31J's F0818 selects the 16px Japanese renderer
+         * for high-bit/ESC strings. F0644 anchors that cell at
+         * resolved bottom 38 minus 15 (G2341_=0 for F31J), even
+         * above C017. The ROM glyph owner may be unavailable. */
+        if (!DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                state, nativeName, sizeof(nativeName))) return;
+        length = strlen(nativeName);
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+            csb_v1_f31j_f0818_is_japanese((const uint8_t *)nativeName, length + 1u)) {
+            (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
+                framebufferWidth, framebufferHeight, nameX, nameY - 10,
+                (const unsigned char *)nativeName, 0, 4, 0);
+            return;
+        }
+        if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return;
+        /* F0768 pads F31E to C014 (14) characters. F31J does not
+         * pad; F0035 already cleared the entire field. */
+        for (size_t i = 0u; i < (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+                               length < 14u ? 14u : length); ++i) {
+            unsigned char ch = i < length ? (unsigned char)nativeName[i] : ' ';
+            (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                g_activeOriginalFont, framebuffer, framebufferWidth,
+                framebufferHeight, nameX + (int)i * 6, nameY + 4, ch, 4, 0,
+                nameX, nameY, nameRect.w, nameRect.h);
+        }
+        return;
+    }
     /* OBJECT.C F0034 owns C017's cleared source field and its M653 text
      * geometry.  A generic host font changes the name's advance and makes
      * this narrow HUD lane overlap the action surface, so absent PC34 font

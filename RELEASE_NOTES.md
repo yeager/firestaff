@@ -1,4 +1,5 @@
 # Unreleased development notes
+- Restore CSB D3C/D2C teleporter fields, held compass refresh and F31 hand label geometry.
 - Restore CSB distant side teleporter composition order.
 - Restore source specific CSB movement stamina for older editions and guard G0191 offsets.
 - Restore CSB front fake wall inscriptions, F31 formation cells and torch icon refresh.

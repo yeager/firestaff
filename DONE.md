@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB teleporter fields and hand labels
+
+D3C and D2C now draw the visible native teleporter fields. Turning refreshes the
+status box for a held compass. F31 leader hand labels use source glyph geometry
+and the Japanese text route when required. Full field and object interleaving
+and matching F31 ROM captures remain open.
+
 ## 2026-12-17 — CSB distant side teleporters
 
 D3L2/R2 teleporters now retain the native viewport tail for footprints

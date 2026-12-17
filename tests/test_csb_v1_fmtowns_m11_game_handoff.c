@@ -1087,6 +1087,37 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
 }
 
 /* F0354 blits the source champion's packed portrait opaquely to C175+n. */
+/* F0034/F0768/F0644 use C017 and a six-pixel M653 advance for
+ * ASCII on both F31 editions. Exercise the real final HUD draw. */
+static int f31_check_leader_hand_name(M11_GameViewState *view)
+{
+    static const char name[] = "TORCH";
+    unsigned char frame[320 * 200], old_name[sizeof(view->leaderHandObjectName)];
+    unsigned short old_thing;
+    int old_present, wrong = 0;
+    if (!view || !view->originalFontAvailable) return 0;
+    memcpy(old_name, view->leaderHandObjectName, sizeof(old_name));
+    old_thing = view->leaderHandThing;
+    old_present = view->leaderHandObjectPresent;
+    view->leaderHandObjectPresent = 1;
+    view->leaderHandThing = 0x1400u;
+    strcpy(view->leaderHandObjectName, name);
+    memset(frame, 0x5a, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    for (int i = 0; i < (int)sizeof(name) - 1; ++i)
+        for (int y = 0; y < 6; ++y)
+            for (int x = 0; x < 6; ++x) {
+                int bit = M11_Font_GetPixel(&view->originalFont,
+                    (unsigned char)name[i] * 8 + 3 + x, y);
+                if (frame[(33 + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u))
+                    ++wrong;
+            }
+    memcpy(view->leaderHandObjectName, old_name, sizeof(old_name));
+    view->leaderHandThing = old_thing;
+    view->leaderHandObjectPresent = old_present;
+    return wrong == 0;
+}
+
 static int f31_check_inventory_status_portrait(M11_GameViewState *view)
 {
     CSB_V1_FmtownsStartupPortraitReceipt portraits;
@@ -7302,6 +7333,8 @@ int main(void)
                 champion->PoisonEventCount = (unsigned char)old_count;
             }
         }
+        CHECK(f31_check_leader_hand_name(&view),
+              "F31 F0034 draws the held object name in C017 with native M653 cells");
         check_f31_inventory_slots(&view);
         CHECK(f31_check_formation_icon(&view),
               "F31 F0288/F0622 place and hide native C028 in formation cells");

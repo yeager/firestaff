@@ -172,6 +172,9 @@ static void dm1_viewport_3d_draw_csb_f31_stairs_front(
     DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
     int map_x, int map_y, int up_zone, int flipped);
 
+static void dm1_viewport_3d_draw_field(DM1_Viewport3DState *state,
+                                        int rel_forward, int rel_side,
+                                        int field_color);
 static int dm1_viewport_3d_draw_center_wall_element(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -2301,8 +2304,13 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D3C, 3, 3, 0);
+        /* MEDIA720 F0118:6825-6831 draws the D3C teleporter field
+         * after the open-square F0108/F0115 route, in C704. */
+        if (state->csb_native_door_floor_ornaments &&
+            center_result == 2 && d3c_element == DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 3, 0, 0x1C);
         if (center_result == 0) {
-            /* F0118:6722 calls F0108 before the rear thing pass
+        /* F0118:6722 calls F0108 before the rear thing pass
              * and the D3C door frame. */
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
@@ -2451,6 +2459,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
+        /* MEDIA720 F0121:7380-7386 draws the visible D2C teleporter
+         * field in C709 after F0108/F0115. */
+        if (state->csb_native_door_floor_ornaments && center_result == 2 &&
+            dm1_viewport_3d_get_dungeon_element(state, d2c_x, d2c_y) ==
+                DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 2, 0, 0x1C);
         if (center_result == 0) {
             /* F0121:7314 calls F0108 before the rear thing pass
              * and the D2C door frame. */

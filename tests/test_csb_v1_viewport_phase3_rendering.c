@@ -6776,6 +6776,100 @@ static void test_native_d3_teleporter_footprints(void)
     check_int("csb.d3.teleporter.right_pixel", screen[120 * 320 + 52], 9);
 }
 
+/* F0118:6825-6831 draws the visible D3C field in C704 after
+ * the open-square route. A closed or invisible teleporter is a corridor. */
+static void test_native_d3c_teleporter_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    aspects[3] = 5;
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[0 * 7 + 3] = 0xac;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_teleporter_field_provider;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d3c.field_pixel", screen[45 * 320 + 100], 4);
+    check_true("teleporter.d3c.rng_once", random_state == expected);
+    raw[3] = 0xa8;
+    aspects[3] = 1;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("teleporter.d3c.hidden_pixel", screen[45 * 320 + 100], 0x55);
+    check_true("teleporter.d3c.hidden_rng", random_state == UINT32_C(12345));
+}
+
+/* F0121:7380-7386 draws the visible D2C field in C709 after
+ * the open-square route. A closed or invisible teleporter is a corridor. */
+static void test_native_d2c_teleporter_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    aspects[1 * 7 + 3] = 5;
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[1 * 7 + 3] = 0xac;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_teleporter_field_provider;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d2c.field_pixel", screen[30 * 320 + 100], 4);
+    check_true("teleporter.d2c.rng_once", random_state == expected);
+    raw[1 * 7 + 3] = 0xa8;
+    aspects[1 * 7 + 3] = 1;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("teleporter.d2c.hidden_pixel", screen[30 * 320 + 100] != 4);
+    check_true("teleporter.d2c.hidden_rng", random_state == UINT32_C(12345));
+}
+
 static void test_source_evidence(void)
 {
     const char *e = csb_v1_viewport_source_evidence();
@@ -6891,6 +6985,8 @@ int main(void)
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_side_teleporter_before_party_object();
+    test_native_d2c_teleporter_field();
+    test_native_d3c_teleporter_field();
     test_native_d0c_teleporter_after_things();
     test_native_d0_fluxcage_before_party_object();
     test_runtime_projectile_and_explosion_overlays();
