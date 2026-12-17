@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve DM2 champion flags during pending leader selection.
+
 - Apply source dexterity bounds for DM1 Amiga and IIGS creature attacks.
 
 - Calculate Atari and F20 defender dexterity from current load in DM1 creature combat.

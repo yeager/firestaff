@@ -27701,7 +27701,10 @@ int dm2_v1_runtime_select_leader_at_position(int relative_position)
         rt->source_party.hero[previous].heroflag |= 0x1400;
     rt->source_event_hero_index = (int16_t)hero;
     rt->session_snapshot.leader_index = (uint8_t)hero;
-    rt->source_party.hero[hero].heroflag |= 0x1400;
+    /* SKWINSPX/v5/skhero.cpp:2351 skips the new hero's redraw
+     * while that champion is still the next-champion selection. */
+    if (hero + 1 != rt->source_next_champion_number)
+        rt->source_party.hero[hero].heroflag |= 0x1400;
     return 1;
 }
 

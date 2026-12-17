@@ -1375,6 +1375,30 @@ done:
     return ok;
 }
 
+static int test_pending_leader_flags(const char *archive, const char *path, int pending)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int ok = 0, pos;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate) goto done;
+    candidate->source_next_champion_number = pending ? 1 : 0;
+    candidate->source_event_hero_index = 1;
+    candidate->party.hero[0].curHP = 100;
+    candidate->party.hero[0].heroflag = 0;
+    pos = candidate->party.hero[0].partypos;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_select_leader_at_position((pos - dm2_v1_runtime_get_party_dir() + 4) & 3) ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero)) goto done;
+    ok = (hero.heroflag & 0x1400u) == (pending ? 0u : 0x1400u);
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1530,6 +1554,11 @@ done:
     }
     if (!test_turn_panel(archive, path)) {
         fprintf(stderr, "FAIL: DM2 turn panel redraw\n");
+        return 1;
+    }
+    if (!test_pending_leader_flags(archive, path, 1) ||
+        !test_pending_leader_flags(archive, path, 0)) {
+        fprintf(stderr, "FAIL: DM2 pending leader flags\n");
         return 1;
     }
     if (!test_health_ability_ticks(archive, path)) {
