@@ -615,6 +615,13 @@ int dm2_v1_runtime_route_viewport_click(
     int screen_x, int screen_y,
     DM2_V1_RuntimeViewportClickReceipt *out_receipt);
 
+/* Source center-hit push/pull mode.  The preview accepts only the live
+ * front-creature target from the last authenticated M11 frame. */
+int dm2_v1_runtime_arm_push_pull_target(int target_index);
+int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y);
+int dm2_v1_runtime_push_pull_active(void);
+void dm2_v1_runtime_cancel_push_pull(void);
+
 int dm2_v1_runtime_press_door_button(int target_index);
 
 typedef struct DM2_V1_RuntimeMacFloorPickupReceipt {

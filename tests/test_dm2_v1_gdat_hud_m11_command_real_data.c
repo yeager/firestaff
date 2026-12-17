@@ -40,6 +40,7 @@ int main(void)
     DM2_V1_BootProfile boot;
     DM2_V1_GdatHudM11CommandPlan plan;
     DM2_V1_GdatHudM11CommandPlan portrait_plan;
+    DM2_V1_GdatHudM11CommandPlan push_pull_plan;
     DM2_V1_BootStartupMenuHudGdatReceipt menu_hud_gdat;
     DM2_V1_HudPartyState party;
     DM2_V1_ViewportState viewport;
@@ -70,6 +71,7 @@ int main(void)
     dm2_v1_boot_profile_init(&boot);
     memset(&plan, 0, sizeof(plan));
     memset(&portrait_plan, 0, sizeof(portrait_plan));
+    memset(&push_pull_plan, 0, sizeof(push_pull_plan));
     memset(&menu_hud_gdat, 0, sizeof(menu_hud_gdat));
     memset(&party, 0, sizeof(party));
     memset(&interface_palette, 0, sizeof(interface_palette));
@@ -128,6 +130,128 @@ int main(void)
         menu_hud_gdat.receipt_hash == 0u) {
         fputs("FAIL: startup menu/HUD GDAT receipt was incomplete\n", stderr);
         ++failures;
+    }
+    if (boot.platform == DM2_PLATFORM_PC_EN ||
+        boot.platform == DM2_PLATFORM_PC_FR) {
+        if (!dm2_v1_boot_gdat_hud_static_m11_command_plan(
+                &boot, 0, &push_pull_plan) ||
+            !dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                &loader, &push_pull_plan, 1, 2)) {
+            fputs("FAIL: source push/pull arrow materials were not admitted\n",
+                  stderr);
+            ++failures;
+        } else {
+            for (int arrow = 0; arrow < 6; ++arrow) {
+                const DM2_V1_GdatHudM11Command *command =
+                    &push_pull_plan.commands[arrow];
+                int expected_field = 14 + arrow * 2 + (arrow == 2);
+                if (command->kind !=
+                        DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
+                    command->destination_rect_id != (uint16_t)(40 + arrow) ||
+                    command->gdat_category !=
+                        DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+                    command->gdat_index != 3 ||
+                    command->gdat_field != expected_field ||
+                    command->decoded_hash == 0u ||
+                    command->palette_hash == 0u || !command->pixels) {
+                    fputs("FAIL: push/pull arrow field/highlight mismatch\n",
+                          stderr);
+                    ++failures;
+                    break;
+                }
+            }
+            memset(framebuffer, 0, sizeof(framebuffer));
+            unexpected_fetches = 0;
+            dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+            dm2_v1_viewport_set_hud_party(&viewport, &party);
+            dm2_v1_viewport_set_asset_provider(
+                &viewport, unexpected_asset_fetch, NULL);
+            dm2_v1_viewport_set_asset_palette_provider(
+                &viewport, unexpected_palette_fetch, NULL);
+            dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+            dm2_v1_viewport_set_gdat_hud_material_plan(
+                &viewport, &push_pull_plan);
+            dm2_v1_render_ui_chrome(&viewport);
+            if (viewport.asset_hud_core_drawn_count != 6 ||
+                viewport.gdat_hud_material_plan_consumed_count != 6 ||
+                viewport.fallback_hud_core_drawn_count != 0 ||
+                unexpected_fetches != 0) {
+                fputs("FAIL: push/pull arrows were not rendered from GDAT\n",
+                      stderr);
+                fprintf(stderr, "push/pull render: drawn=%d consumed=%d fallback=%d blocked=%u fetches=%d\n",
+                        viewport.asset_hud_core_drawn_count,
+                        viewport.gdat_hud_material_plan_consumed_count,
+                        viewport.fallback_hud_core_drawn_count,
+                        viewport.blocked_material_mask, unexpected_fetches);
+                ++failures;
+            }
+            if (!dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                    &loader, &push_pull_plan, 1, -1)) {
+                fputs("FAIL: unselected push/pull arrows were not admitted\n",
+                      stderr);
+                ++failures;
+            } else {
+                for (int arrow = 0; arrow < 6; ++arrow) {
+                    if (push_pull_plan.commands[arrow].gdat_field !=
+                        14 + arrow * 2) {
+                        fputs("FAIL: unselected arrow used a highlight field\n",
+                              stderr);
+                        ++failures;
+                        break;
+                    }
+                }
+                memset(framebuffer, 0, sizeof(framebuffer));
+                unexpected_fetches = 0;
+                dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+                dm2_v1_viewport_set_hud_party(&viewport, &party);
+                dm2_v1_viewport_set_asset_provider(
+                    &viewport, unexpected_asset_fetch, NULL);
+                dm2_v1_viewport_set_asset_palette_provider(
+                    &viewport, unexpected_palette_fetch, NULL);
+                dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+                dm2_v1_viewport_set_gdat_hud_material_plan(
+                    &viewport, &push_pull_plan);
+                dm2_v1_render_ui_chrome(&viewport);
+                if (viewport.asset_hud_core_drawn_count != 6 ||
+                    viewport.gdat_hud_material_plan_consumed_count != 6 ||
+                    viewport.fallback_hud_core_drawn_count != 0 ||
+                    unexpected_fetches != 0) {
+                    fputs("FAIL: unselected arrows blocked the source HUD\n",
+                          stderr);
+                    fprintf(stderr, "unselected render: drawn=%d consumed=%d fallback=%d blocked=%u fetches=%d\n",
+                            viewport.asset_hud_core_drawn_count,
+                            viewport.gdat_hud_material_plan_consumed_count,
+                            viewport.fallback_hud_core_drawn_count,
+                            viewport.blocked_material_mask,
+                            unexpected_fetches);
+                    ++failures;
+                }
+            }
+            if (!dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                    &loader, &push_pull_plan, 0, -1)) {
+                fputs("FAIL: movement arrow materials were not restored\n",
+                      stderr);
+                ++failures;
+            } else {
+                uint16_t original_rect_id =
+                    push_pull_plan.commands[1].destination_rect_id;
+                push_pull_plan.commands[1].destination_rect_id = 40u;
+                push_pull_plan.command_hash =
+                    dm2_v1_gdat_hud_m11_command_plan_hash(&push_pull_plan);
+                if (dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                        &loader, &push_pull_plan, 1, 2) ||
+                    push_pull_plan.commands[0].gdat_field != 2 ||
+                    push_pull_plan.commands[1].gdat_field != 4) {
+                    fputs("FAIL: malformed arrow plan was not rejected atomically\n",
+                          stderr);
+                    ++failures;
+                }
+                push_pull_plan.commands[1].destination_rect_id =
+                    original_rect_id;
+                push_pull_plan.command_hash =
+                    dm2_v1_gdat_hud_m11_command_plan_hash(&push_pull_plan);
+            }
+        }
     }
     if (!plan.valid || plan.command_count != expected_static_command_count ||
         plan.command_hash == 0u) {
@@ -426,6 +550,7 @@ int main(void)
             ++failures;
         }
     }
+    dm2_v1_gdat_hud_m11_command_plan_free(&push_pull_plan);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
     dm2_v1_boot_cleanup(&boot);
     dm2_v1_asset_loader_free(&loader);

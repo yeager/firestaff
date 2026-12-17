@@ -52120,6 +52120,11 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_push_pull_active()) {
+        return dm2_v1_runtime_update_push_pull_pointer(x, y)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal)
         return M11_GAME_INPUT_REDRAW;
     if (track_theron_control) {
@@ -59929,6 +59934,15 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
 
+    /* Once the source center-hit arms push/pull, the next viewport click is
+     * owned by that mode. Until its complete PERFORM_MOVE owner is bound,
+     * consume the click and clear the transient preview instead of allowing
+     * a floor-item or wall handler to claim it. */
+    if (dm2_v1_runtime_push_pull_active()) {
+        dm2_v1_runtime_cancel_push_pull();
+        return M11_GAME_INPUT_REDRAW;
+    }
+
     if (m11_dm2_is_mac_profile(
             (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
         dm2_v1_runtime_get_leader_hand_object() != 0u &&
@@ -59994,12 +60008,18 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
             return M11_GAME_INPUT_REDRAW;
         }
     }
-    if (receipt.target_kind == 5 && receipt.orientation != 0 &&
-        dm2_v1_runtime_turn_front_creature(
-            (uint16_t)receipt.object_id, receipt.map_x, receipt.map_y,
-            receipt.orientation)) {
-        m11_sync_dm2_state_from_runtime(state);
-        return M11_GAME_INPUT_REDRAW;
+    if (receipt.target_kind == 5) {
+        if (receipt.orientation != 0 &&
+            dm2_v1_runtime_turn_front_creature(
+                (uint16_t)receipt.object_id, receipt.map_x, receipt.map_y,
+                receipt.orientation)) {
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (receipt.orientation == 0 &&
+            dm2_v1_runtime_arm_push_pull_target(receipt.target_index)) {
+            return M11_GAME_INPUT_REDRAW;
+        }
     }
     return M11_GAME_INPUT_IGNORED;
 }

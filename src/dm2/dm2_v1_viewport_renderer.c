@@ -11390,6 +11390,11 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->gdat_hud_material_plan;
         if (!source_plan->valid || source_plan->command_count < 6 ||
             source_plan->command_count > DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
+            (source_plan->source_push_pull_active != 0 &&
+             source_plan->source_push_pull_active != 1) ||
+            (source_plan->source_push_pull_active &&
+             (source_plan->source_push_pull_selected_arrow < -1 ||
+              source_plan->source_push_pull_selected_arrow >= 6)) ||
             source_plan->command_hash == 0u ||
             source_plan->command_hash !=
                 dm2_v1_gdat_hud_m11_command_plan_hash(source_plan)) {
@@ -11400,11 +11405,15 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         for (int arrow = 0; arrow < 6; ++arrow) {
             const DM2_V1_GdatHudM11Command *command =
                 &source_plan->commands[arrow];
+            const int expected_field = source_plan->source_push_pull_active
+                ? 14 + arrow * 2 +
+                    (source_plan->source_push_pull_selected_arrow == arrow)
+                : 2 + arrow * 2;
             if (command->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
                 command->destination_rect_id != (uint16_t)(40 + arrow) ||
                 command->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
                 command->gdat_index != 3 ||
-                command->gdat_field != 2 + arrow * 2 ||
+                command->gdat_field != expected_field ||
                 !dm2_v1_render_hud_plan_command(
                     s, command->viewport_gdat_index,
                     &command->destination,

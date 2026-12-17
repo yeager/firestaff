@@ -1142,6 +1142,28 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-17 DM2 push/pull HUD materials: the source-native HUD plan can now
+rebuild all six arrows from INTERFACE_GENERAL/3 fields 14, 16, 18, 20, 22,
+and 24, and use the following field for the selected arrow. Renderer
+validation admits this plan only when its mode and command hash agree. The
+authentic DOS-English real-media test checks those source fields and renders
+selected and unselected arrows without fallback. The PC-English/French M11 path now arms on an
+opaque center hit of the live front creature, updates the preview on pointer
+motion only when `IS_CREATURE_MOVABLE_THERE` accepts the candidate, and passes
+the transient state into the source-native HUD plan. The next click currently
+clears the preview without moving the creature; M11 still needs the source
+`DM2_PUSH_PULL_RIGID_BODY` → `PERFORM_MOVE` record transaction. Push/pull is not
+playable yet. References: SKProject `skguidrw.cpp` (`DRAW_ARROW_PANEL`,
+`HIGHLIGHT_ARROW_PANEL`), `skguivwp.cpp` (`DM2_CHANCE_TABLE_OPERATION`), and
+`skevents.cpp` (`DM2_CLICK_VWPT`, `DM2_PUSH_PULL_RIGID_BODY`). Source arming
+starts from an opaque center hit on the front creature when AI flag bit 0 is
+set and weight is not `0xff`; pointer preview checks the proposed creature
+destination before highlighting an arrow. The source also runs
+`DM2_move_12b4_099e` to determine whether the party can lift the creature;
+that check is not yet bound to the preview. The remaining gameplay gap is
+dispatching the selected arrow through the authenticated record transaction
+and source `PERFORM_MOVE` consequences.
+
 2026-12-17 DM2 push/pull pointer zones: added a source-shaped geometry helper
 for `CHANCE_TABLE_OPERATION`, including the 20-pixel horizontal and 15-pixel
 vertical boundaries, mode 0 upper-region fallthrough, mode 6 center/outside

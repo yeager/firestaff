@@ -86,6 +86,10 @@ typedef struct DM2_V1_GdatHudM11CommandPlan {
     /* Amiga keeps the shared champion presentation, but draws movement
      * arrows from the native RECT_040..RECT_045 panel. */
     int amiga_native_move_arrows;
+    /* DM2 source arrow panel state: base field range 14..24 while a
+     * push/pull target is armed, with the selected arrow using field +1. */
+    int source_push_pull_active;
+    int source_push_pull_selected_arrow;
     int command_count;
     uint32_t command_hash;
     DM2_V1_GdatHudM11Command commands[DM2_V1_GDAT_HUD_M11_COMMAND_MAX];
@@ -210,6 +214,11 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_move_arrows(
     const DM2_V1_AssetLoader *loader,
     const DM2_V1_ViewportRect destinations[6],
     DM2_V1_GdatHudM11CommandPlan *out_plan);
+int dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+    const DM2_V1_AssetLoader *loader,
+    DM2_V1_GdatHudM11CommandPlan *plan,
+    int active,
+    int selected_arrow);
 int dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
     const DM2_V1_AssetLoader *loader,
     DM2_V1_GdatHudM11CommandPlan *plan,

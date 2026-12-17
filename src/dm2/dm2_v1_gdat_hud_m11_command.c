@@ -139,6 +139,12 @@ static uint32_t dm2_v1_gdat_hud_command_hash(
     hash = dm2_v1_gdat_hud_hash_bytes(hash,
         (const uint8_t *)&plan->amiga_native_move_arrows,
         sizeof(plan->amiga_native_move_arrows));
+    hash = dm2_v1_gdat_hud_hash_bytes(hash,
+        (const uint8_t *)&plan->source_push_pull_active,
+        sizeof(plan->source_push_pull_active));
+    hash = dm2_v1_gdat_hud_hash_bytes(hash,
+        (const uint8_t *)&plan->source_push_pull_selected_arrow,
+        sizeof(plan->source_push_pull_selected_arrow));
     for (i = 0; i < plan->command_count; ++i) {
         const DM2_V1_GdatHudM11Command *command = &plan->commands[i];
         hash = dm2_v1_gdat_hud_hash_bytes(hash, (const uint8_t *)&command->kind,
@@ -1166,6 +1172,110 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_move_arrows(
         return 0;
     }
     return 1;
+}
+
+int dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+    const DM2_V1_AssetLoader *loader,
+    DM2_V1_GdatHudM11CommandPlan *plan,
+    int active,
+    int selected_arrow)
+{
+    DM2_V1_GdatHudM11Command replacement[6];
+    int replacement_count = 0;
+    unsigned int source_arrow_mask = 0u;
+
+    memset(replacement, 0, sizeof(replacement));
+    if (!loader || !plan || !plan->valid || !plan->source_native_layout ||
+        plan->command_count < 6 ||
+        plan->command_count > DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
+        (active != 0 && active != 1) ||
+        selected_arrow < -1 || selected_arrow > 5 ||
+        (!active && selected_arrow != -1) ||
+        plan->command_hash == 0u ||
+        plan->command_hash != dm2_v1_gdat_hud_command_hash(plan)) {
+        return 0;
+    }
+    for (int i = 0; i < plan->command_count; ++i) {
+        const DM2_V1_GdatHudM11Command *candidate = &plan->commands[i];
+        unsigned int bit;
+        if (candidate->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW)
+            continue;
+        if (candidate->destination_rect_id < 40u ||
+            candidate->destination_rect_id > 45u)
+            goto fail;
+        bit = 1u << (candidate->destination_rect_id - 40u);
+        if ((source_arrow_mask & bit) != 0u ||
+            candidate->viewport_gdat_index !=
+                -1000 - (int)(candidate->destination_rect_id - 40u) ||
+            candidate->gdat_category !=
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+            candidate->gdat_index != 3 ||
+            candidate->destination.w <= 0 ||
+            candidate->destination.h <= 0) {
+            goto fail;
+        }
+        source_arrow_mask |= bit;
+    }
+    if (source_arrow_mask != 0x3fu) goto fail;
+    for (int arrow = 0; arrow < 6; ++arrow) {
+        DM2_V1_GdatHudM11Command *source = NULL;
+        DM2_V1_GdatHudM11CommandPlan one;
+        int field = active ? 14 + arrow * 2 : 2 + arrow * 2;
+        if (active && arrow == selected_arrow) ++field;
+        for (int i = 0; i < plan->command_count; ++i) {
+            DM2_V1_GdatHudM11Command *candidate = &plan->commands[i];
+            if (candidate->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW &&
+                candidate->destination_rect_id == (uint16_t)(40 + arrow)) {
+                source = candidate;
+                break;
+            }
+        }
+        if (!source || source->viewport_gdat_index != -1000 - arrow ||
+            source->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+            source->gdat_index != 3 ||
+            source->destination.w <= 0 || source->destination.h <= 0) {
+            goto fail;
+        }
+        memset(&one, 0, sizeof(one));
+        if (!dm2_v1_gdat_hud_add_command(
+                loader, &one, DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW,
+                -1000 - arrow, &source->destination,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 3, field) ||
+            one.command_count != 1) {
+            dm2_v1_gdat_hud_m11_command_plan_free(&one);
+            goto fail;
+        }
+        replacement[arrow] = one.commands[0];
+        one.commands[0].pixels = NULL;
+        replacement[arrow].destination_rect_id = (uint16_t)(40 + arrow);
+        replacement[arrow].destination_table_hash =
+            source->destination_table_hash;
+        ++replacement_count;
+    }
+    for (int arrow = 0; arrow < 6; ++arrow) {
+        DM2_V1_GdatHudM11Command *destination = NULL;
+        for (int i = 0; i < plan->command_count; ++i) {
+            DM2_V1_GdatHudM11Command *candidate = &plan->commands[i];
+            if (candidate->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW &&
+                candidate->destination_rect_id == (uint16_t)(40 + arrow)) {
+                destination = candidate;
+                break;
+            }
+        }
+        dm2_v1_asset_free_pixels(destination->pixels);
+        *destination = replacement[arrow];
+        replacement[arrow].pixels = NULL;
+    }
+    plan->source_push_pull_active = active;
+    plan->source_push_pull_selected_arrow = selected_arrow;
+    plan->command_hash = dm2_v1_gdat_hud_command_hash(plan);
+    plan->valid = plan->command_hash != 0u;
+    return plan->valid;
+
+fail:
+    for (int i = 0; i < replacement_count; ++i)
+        dm2_v1_asset_free_pixels(replacement[i].pixels);
+    return 0;
 }
 
 int dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(

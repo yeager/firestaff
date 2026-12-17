@@ -411,6 +411,12 @@ struct DM2_V1_RuntimeState {
     uint8_t source_click_item_pixels[DM2_VP_WIDTH * DM2_VP_HEIGHT];
     int source_click_scene_x;
     int source_click_scene_y;
+    /* DM2_CLICK_VWPT / DM2_CHANCE_TABLE_OPERATION temporary preview state. */
+    int source_push_pull_active;
+    int source_push_pull_selected_arrow;
+    uint16_t source_push_pull_creature;
+    int16_t source_push_pull_map_x;
+    int16_t source_push_pull_map_y;
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -19876,6 +19882,13 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         (void)dm2_v1_boot_gdat_hud_static_m11_command_plan(
             rt->boot, rt->outdoor, &hud_material_plan);
     }
+    if (rt->source_push_pull_active &&
+        (!hud_material_plan.valid ||
+         !dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+             dm2_v1_boot_asset_loader(rt->boot), &hud_material_plan, 1,
+             rt->source_push_pull_selected_arrow))) {
+        dm2_v1_gdat_hud_m11_command_plan_free(&hud_material_plan);
+    }
     if (rt->boot && rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
         viewport.hud_party_valid && !rt->outdoor) {
         DM2_V1_BootExpandedRectReceipt squad_panel_rect;
@@ -21207,6 +21220,193 @@ int dm2_v1_runtime_route_viewport_click(
         return 1;
     }
     return 0;
+}
+
+static int32_t dm2_runtime_push_pull_creature_at(
+    int16_t map, int16_t x, int16_t y, void *user)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
+    const DM2_V1_DungeonData *dungeon;
+    if (!rt || !rt->boot || !rt->boot->dungeon_data)
+        return DM2_V1_RECORD_HANDLE_NULL;
+    dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return DM2_V1_RECORD_HANDLE_NULL;
+    return dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
+}
+
+static int dm2_runtime_push_pull_arrow_movable(
+    DM2_V1_RuntimeState *rt, int arrow)
+{
+    static const int8_t push_direction_offset[6] = {0, 1, 2, 2, 2, -1};
+    static const int8_t dx[4] = {0, 1, 0, -1};
+    static const int8_t dy[4] = {-1, 0, 1, 0};
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_GameState *game;
+    const DM2_AIDefinition *ai;
+    const uint8_t *tiles;
+    DM2_V1_SkprojectIsCreatureMovableThereReceipt move;
+    uint16_t moved_creature = 0xffffu;
+    int16_t current_creature = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t tile_width = 0;
+    int16_t tile_height = 0;
+    int map, party_dir, front_x, front_y, push_dir;
+
+    if (!rt || arrow < 0 || arrow >= 6 || !rt->source_push_pull_active ||
+        !rt->boot || !rt->boot->dm2_state || !rt->boot->dungeon_data ||
+        !rt->record_pools_valid ||
+        (rt->leader_hand_object != 0u &&
+         rt->leader_hand_object != 0xffffu))
+        return 0;
+    dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    game = (const DM2_V1_GameState *)rt->boot->dm2_state;
+    map = rt->dungeon_level;
+    party_dir = game->party_dir & 3;
+    front_x = game->party_x + dx[party_dir];
+    front_y = game->party_y + dy[party_dir];
+    if (map < 0 || map >= dungeon->level_count ||
+        front_x != rt->source_push_pull_map_x ||
+        front_y != rt->source_push_pull_map_y ||
+        !dm2_v1_runtime_query_creature_at(
+            map, front_x, front_y, &current_creature) ||
+        (uint16_t)current_creature != rt->source_push_pull_creature)
+        return 0;
+    {
+        const uint8_t *record = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)rt->source_push_pull_creature);
+        if (!record || !(ai = dm2_v1_creature_ai_spec(record[4])) ||
+            !(ai->w0AIFlags & 1u) || ai->Weight == 0xffu)
+            return 0;
+    }
+    tiles = dm2_v1_dungeon_level_tile_data(
+        dungeon, map, &tile_width, &tile_height);
+    if (!tiles || tile_width <= 0 || tile_height <= 0)
+        return 0;
+    push_dir = (party_dir + push_direction_offset[arrow] + 4) & 3;
+    memset(&move, 0, sizeof(move));
+    return dm2_v1_skproject_is_creature_movable_there_variant(
+        (int16_t)front_x, (int16_t)front_y, (uint8_t)push_dir,
+        rt->source_push_pull_creature, ai->Weight, tiles,
+        tile_width, tile_height, &rt->record_pools, (uint8_t)map,
+        tiles, tile_width, tile_height, DM2_V1_MOVABLE_THERE_DOS,
+        dm2_runtime_push_pull_creature_at, NULL, rt, &moved_creature,
+        &move);
+}
+
+/* SKWINSPX/src/v5/skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION (6989–7128).
+ * Kept in the source-owned runtime: the broader c_gui_vp transcription is
+ * intentionally test-only and must not become a production link dependency. */
+static int dm2_runtime_push_pull_pointer_mode(
+    int screen_x, int screen_y, int viewport_x, int viewport_y,
+    int backbuffer_w, int backbuffer_h, int *out_mode)
+{
+    int local_x, local_y, dx, dy;
+    int mode = 6;
+    if (out_mode) *out_mode = mode;
+    if (!out_mode || backbuffer_w <= 0 || backbuffer_h <= 0 ||
+        viewport_x < 0 || viewport_y < 0)
+        return 0;
+    local_x = screen_x - viewport_x;
+    local_y = screen_y - viewport_y;
+    if (local_x >= 0 && local_y >= 0 && local_x < backbuffer_w &&
+        screen_y < backbuffer_h) {
+        mode = 0;
+        dx = local_x - backbuffer_w / 2;
+        dy = local_y - backbuffer_h / 2;
+        if (dx >= 20) {
+            if (dy >= 15) mode = 2;
+            else if (dy > -15) mode = 1;
+        } else if (dx <= -20) {
+            if (dy >= 15) mode = 4;
+            else if (dy > -15) mode = 5;
+        } else if (dy >= 15) {
+            mode = 3;
+        } else if (dy > -15) {
+            mode = 6;
+        }
+    }
+    *out_mode = mode;
+    return 1;
+}
+
+int dm2_v1_runtime_arm_push_pull_target(int target_index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_BootProfile *profile = rt->boot;
+    const DM2_V1_GameState *game;
+    const DM2_V1_ViewportClickTarget *target;
+    const uint8_t *record;
+    const DM2_AIDefinition *ai;
+    int16_t current = DM2_V1_RECORD_HANDLE_NULL;
+    static const int8_t dx[4] = {0, 1, 0, -1};
+    static const int8_t dy[4] = {-1, 0, 1, 0};
+
+    if (!profile || !profile->dm2_state || !profile->dungeon_data ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->source_party_valid || !rt->record_pools_valid ||
+        !g_dm2_last_m11_frame.valid || !profile->source_game_load_session_ready ||
+        (rt->leader_hand_object != 0u && rt->leader_hand_object != 0xffffu) ||
+        rt->outdoor || target_index < 0 ||
+        target_index >= (int)rt->source_click_target_count ||
+        rt->source_push_pull_active)
+        return 0;
+    target = &rt->source_click_targets[target_index];
+    game = (const DM2_V1_GameState *)profile->dm2_state;
+    if (target->target_kind != 5u || target->view_slot != 3u ||
+        target->object_id == -1 || target->map_x < 0 || target->map_y < 0 ||
+        target->map_x != game->party_x + dx[game->party_dir & 3] ||
+        target->map_y != game->party_y + dy[game->party_dir & 3] ||
+        !dm2_v1_runtime_query_creature_at(
+            rt->dungeon_level, target->map_x, target->map_y, &current) ||
+        (uint16_t)current != (uint16_t)target->object_id ||
+        dm2_v1_record_handle_pool(current) != 4 ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, current)) ||
+        !(ai = dm2_v1_creature_ai_spec(record[4])) ||
+        !(ai->w0AIFlags & 1u) || ai->Weight == 0xffu)
+        return 0;
+    rt->source_push_pull_active = 1;
+    rt->source_push_pull_selected_arrow = -1;
+    rt->source_push_pull_creature = (uint16_t)current;
+    rt->source_push_pull_map_x = target->map_x;
+    rt->source_push_pull_map_y = target->map_y;
+    return 1;
+}
+
+int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int pointer_mode = 6;
+    int selected = -1;
+    if (!rt->source_push_pull_active) return 0;
+    if (!dm2_runtime_push_pull_pointer_mode(
+            (int16_t)screen_x, (int16_t)screen_y,
+            rt->source_click_scene_x, rt->source_click_scene_y,
+            DM2_VP_WIDTH, DM2_VP_HEIGHT, &pointer_mode)) {
+        dm2_v1_runtime_cancel_push_pull();
+        return 1;
+    }
+    if (pointer_mode >= 0 && pointer_mode < 6 &&
+        dm2_runtime_push_pull_arrow_movable(rt, pointer_mode))
+        selected = pointer_mode;
+    if (selected == rt->source_push_pull_selected_arrow) return 0;
+    rt->source_push_pull_selected_arrow = selected;
+    return 1;
+}
+
+int dm2_v1_runtime_push_pull_active(void)
+{
+    return g_dm2_runtime.source_push_pull_active != 0;
+}
+
+void dm2_v1_runtime_cancel_push_pull(void)
+{
+    g_dm2_runtime.source_push_pull_active = 0;
+    g_dm2_runtime.source_push_pull_selected_arrow = -1;
+    g_dm2_runtime.source_push_pull_creature = 0xffffu;
+    g_dm2_runtime.source_push_pull_map_x = -1;
+    g_dm2_runtime.source_push_pull_map_y = -1;
 }
 
 int dm2_v1_runtime_press_door_button(int target_index)
@@ -27346,6 +27546,9 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
      * DM2_READ_DUNGEON_STRUCTURE(1). A stale decoded SKSave must therefore
      * not keep portraits, inventory, or a leader hand alive on the new-game
      * title boundary. */
+    /* A center-hit push/pull preview belongs to the old live creature and
+     * must not survive the source's new-dungeon state transition. */
+    dm2_v1_runtime_cancel_push_pull();
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));
