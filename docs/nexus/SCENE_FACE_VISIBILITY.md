@@ -475,3 +475,20 @@ python3 scripts/verify_nexus_ymir_vdp1_links.py \\
   --vdp1 /path/to/command/dumps --library ./packet.so \\
   --frame 1605 --require-matches 146
 ```
+
+## Static face texture sources
+
+`nexus_v1_scene_face_texture` resolves a texture-flagged Structure3
+face's static selector through the owning DGN Structure2 decoder. The
+caller must supply canonical hash attestation and bind the face to that
+DGN. Animated selectors remain unsupported. The returned palette is the
+source palette and does not establish the live command's palette state.
+
+Add `--face-texture-library /path/to/face-texture.so` and `--vdp1` to
+the projected visibility or instance verifier. Build the library from
+`nexus_v1_scene_face_texture.c` and `nexus_v1_dgn_texture_decode.c`.
+The verifier checks dimensions, encoding, image bytes and the indexed
+source palette against captured VDP1 VRAM. All 108 source-bound frame-1605
+candidates matched the image and palette in this level. The 27 independent
+instance matches also passed. This does not resolve other levels or animated
+selectors.

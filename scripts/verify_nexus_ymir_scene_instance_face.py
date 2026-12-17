@@ -7,6 +7,7 @@ import csv
 import subprocess
 from pathlib import Path
 
+from nexus_ymir_face_texture import FaceTextureVerifier
 from nexus_ymir_vdp1_face_join import (load_vdp1_faces, match_vdp1_face, verify_vdp1_packet, PacketState)
 
 from verify_nexus_ymir_scene_clip_face import INITIAL, capture, signed32
@@ -53,7 +54,11 @@ def main():
     parser.add_argument("--require-matches", type=int, default=1)
     parser.add_argument("--vdp1", type=Path, help="Optional VDP1 command trace directory")
     parser.add_argument("--packet-library", type=Path, help="Optional native VDP1 packet encoder")
+    parser.add_argument("--face-texture-library", type=Path)
     args = parser.parse_args()
+    if args.face_texture_library and not args.vdp1:
+        parser.error("--face-texture-library requires --vdp1")
+    texture_verifier = None
     if args.packet_library and not args.vdp1:
         parser.error("--packet-library requires --vdp1")
     packet_fn = None
@@ -64,6 +69,12 @@ def main():
         packet_fn.argtypes = [ctypes.POINTER(Texture), ctypes.POINTER(PacketState), P8, ctypes.c_size_t]
     vdp1 = load_vdp1_faces(args.vdp1, args.frame) if args.vdp1 else None
     headers = load_headers(args.retail, args.repo, args.command)
+    if args.face_texture_library:
+        dgn = (args.retail / f"LEV{args.level:02d}.DGN").read_bytes()
+        vram = (args.vdp1 / "vdp1-vram.bin").read_bytes()
+        if len(vram) != 0x80000:
+            raise ValueError("Unexpected VDP1 VRAM size")
+        texture_verifier = FaceTextureVerifier(args.face_texture_library, dgn, vram, Face)
     nodes = load_scene_nodes(args.scene, args.dm_bin, args.scene_library, args.frame, args.root)
     # The direction is a vector at the address stored in the renderer context.
     directions = set()
@@ -267,6 +278,11 @@ def main():
             if exact and vdp1 is not None:
                 kind = match_vdp1_face(vdp1, words, out.texture.corners)
                 stats["vdp1_" + kind] += 1
+                if texture_verifier and kind == "unique":
+                    image, palette = texture_verifier.compare(face, words)
+                    stats["face_image_" + image] += 1
+                    if palette is not None:
+                        stats["face_palette_match" if palette else "face_palette_different"] += 1
                 if packet_fn and kind == "unique":
                     verify_vdp1_packet(vdp1, words, out.texture, packet_fn)
                     stats["packet_exact"] += 1

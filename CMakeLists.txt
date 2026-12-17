@@ -7994,9 +7994,8 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_warning_dgt2_resource_corpus\\
 # presentation path from firestaff_nexus.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_mns\\.c$")
 # The standalone Structure2 texture decoder accepts caller-supplied bytes and
-# deliberately never asserts retail provenance.  Its real LEV corpus tests
-# compile it explicitly; keep arbitrary-buffer decode out of production.
-list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_dgn_texture_decode\\.c$")
+# The bounded decoder never attests source identity. The scene face adapter
+# requires a caller-bound canonical DGN before using its output.
 # Combat, magic, experience, rest/status, light, and action-world mechanics
 # are source-study implementations.  The current Saturn corpus does not bind
 # their dispatchers, state writes, timing, or presentation consumers.  Keep
@@ -72418,7 +72417,7 @@ if(BUILD_TESTING AND TARGET firestaff_nexus)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_nexus)
-    foreach(stage texture_command texture_face texture_context face_material face_candidate material_binding source_face visible_source_face projected_candidates vdp1_packet)
+    foreach(stage texture_command texture_face texture_context face_material face_candidate material_binding source_face visible_source_face projected_candidates vdp1_packet face_texture)
         add_executable(test_nexus_v1_scene_${stage} tests/test_nexus_v1_scene_${stage}.c)
         target_link_libraries(test_nexus_v1_scene_${stage} PRIVATE firestaff_nexus)
         add_test(NAME nexus_v1_scene_${stage} COMMAND test_nexus_v1_scene_${stage})
