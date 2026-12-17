@@ -24,6 +24,20 @@ bool theron_v1_native_bm_begin(TheronV1NativeBmCoordinator *c,
     return true;
 }
 
+bool theron_v1_native_startup_bm_begin(TheronV1NativeBmCoordinator *c,
+    TheronV1ColdStage2Timed *t,TheronV1CpuClockSpeed speed)
+{
+    if (!c || c->active || !usable(t) || !t->service_wait || t->busy ||
+        t->audio->busy || t->audio->line->between_frames || t->pending_master ||
+        t->bm_active || !t->startup_call_active || t->startup_service_active ||
+        t->cd_exec_active || t->cd_prefix_phase) return false;
+    TheronV1BmPrefix prefix={0};
+    if (!theron_v1_syscard_bm_startup_prefix_begin(&prefix,t->host,speed)) return false;
+    *c=(TheronV1NativeBmCoordinator){.stage=t,.prefix=prefix,.active=true};
+    t->bm_entry=t->host->cpu; t->bm_active=true;
+    return true;
+}
+
 static void interrupt_snapshot(TheronV1NativeBmCoordinator *c)
 {
     c->interrupted=c->stage->host->cpu;
@@ -92,10 +106,18 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
         return t->audio->line->between_frames ? THERON_NATIVE_BM_FRAME : THERON_NATIVE_BM_STEP;
     }
     if (r==THERON_BM_PREFIX_READY) {
-        TheronV1BmReadResult result=theron_v1_syscard_bm_after_prefix(&t->bm_read,
-            &c->prefix,&t->host->bus,&t->host->cpu,speed,context);
-        t->busy=false;
-        if (result!=THERON_BM_READ_HIGH) goto fault;
+        if (c->prefix.startup_target) {
+            TheronColdServiceResult result=theron_v1_cold_service_after_prefix(
+                &t->startup_service,t->host,&c->prefix,speed,context);
+            t->busy=false;
+            if (result!=THERON_COLD_SERVICE_HIGH) goto fault;
+            t->bm_active=false; t->startup_service_active=true;
+        } else {
+            TheronV1BmReadResult result=theron_v1_syscard_bm_after_prefix(&t->bm_read,
+                &c->prefix,&t->host->bus,&t->host->cpu,speed,context);
+            t->busy=false;
+            if (result!=THERON_BM_READ_HIGH) goto fault;
+        }
         c->active=false;
         return THERON_NATIVE_BM_WAIT;
     }

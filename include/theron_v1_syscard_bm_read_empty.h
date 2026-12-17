@@ -31,7 +31,7 @@ typedef struct {
     uint8_t mpr[8];
     uint64_t remaining_master;
     TheronV1SceneColdMappedBus *bus;
-    uint16_t pc;
+    uint16_t pc, startup_target;
     TheronV1CpuClockSpeed speed;
     bool bound,deleting,draining,faulted,ready;
 } TheronV1BmPrefix;
@@ -48,6 +48,14 @@ bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *,
 TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,
     TheronColdServiceSpeed,void *,TheronV1CpuIrqSample,uint64_t budget);
+/* Start the same source prefix for a pending startup BM_FILES/BM_FREE.
+ * The cold host must own the live external call frame. */
+bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *,
+    TheronV1SceneColdHost *,TheronV1CpuClockSpeed);
+/* Continue the empty-directory startup service from the live $FC78 state. */
+TheronColdServiceResult theron_v1_cold_service_after_prefix(
+    TheronV1ColdService *,TheronV1SceneColdHost *,const TheronV1BmPrefix *,
+    TheronColdServiceSpeed,void *);
 /* At READY, continue the formatted-empty service without replaying the
  * prefix. The caller retains the live CPU, clock and mapped bus. */
 TheronV1BmReadResult theron_v1_syscard_bm_after_prefix(

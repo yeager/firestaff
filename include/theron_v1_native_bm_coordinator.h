@@ -27,6 +27,10 @@ typedef enum {
 /* Begin at the pending $E04E/$E054 stage-two service. */
 bool theron_v1_native_bm_begin(TheronV1NativeBmCoordinator *,
     TheronV1ColdStage2Timed *,bool deleting,TheronV1CpuClockSpeed);
+/* Begin the startup $E057/$E04B prefix. At WAIT, startup_wait_step owns
+ * the masked wait and return. The caller retains delayed IRQ arbitration. */
+bool theron_v1_native_startup_bm_begin(TheronV1NativeBmCoordinator *,
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed);
 /* Supply the live delayed CPU sample at every instruction boundary.
  * IRQ1 executes on the shared clock until RTI or an external service/game
  * boundary. FRAME requires the usual stage next_frame before stepping.

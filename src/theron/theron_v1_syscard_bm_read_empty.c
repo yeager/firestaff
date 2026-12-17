@@ -185,6 +185,31 @@ bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *s,
     return true;
 }
 
+bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
+    TheronV1SceneColdHost *h,TheronV1CpuClockSpeed speed)
+{
+    uint8_t lo,hi;
+    if (!s || s->bound || !h || !h->bound || !h->waiting || !h->bus.bound ||
+        h->bus.backup_enabled || !h->bus.storage.read_other || !h->bus.storage.write_other ||
+        h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 || h->bus.mpr[2]!=0x80 ||
+        h->bus.mpr[7]!=0 || (h->cpu.p&0x28u) ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
+        (h->cpu.pc!=0xe057 && h->cpu.pc!=0xe04b) || h->cpu.pc!=h->external_target ||
+        h->cpu.sp!=(uint8_t)(h->external_sp-2u) ||
+        !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
+        !rd(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
+        (uint16_t)(((uint16_t)hi<<8|lo)+1u)!=h->external_resume) return false;
+    const uint8_t *ram=h->bus.storage.backup_ram;
+    if (!ram || h->bus.storage.backup_size<2048 || memcmp(ram,"HUBM",4) ||
+        ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17]) return false;
+    unsigned end=ram[4]|((unsigned)ram[5]<<8);
+    if (end<0x8022u || end>0x8800u) return false;
+    *s=(TheronV1BmPrefix){.initial=h->cpu,.bus=&h->bus,.pc=h->cpu.pc,
+        .startup_target=h->cpu.pc,.speed=speed,.bound=true};
+    memcpy(s->mpr,h->bus.mpr,8);
+    return true;
+}
+
 TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,TheronV1HostAudioClockBridge *audio,
     TheronColdServiceSpeed speed,void *context,TheronV1CpuIrqSample sample,uint64_t budget)
@@ -212,9 +237,12 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
         return THERON_BM_PREFIX_READY;
     }
     uint16_t pc=cpu->pc;
+    uint16_t entry=s->startup_target ? s->startup_target : s->deleting ? 0xe054u : 0xe04eu;
+    uint16_t routine=s->startup_target ? (entry==0xe057u ? 0xfa72u : 0xf8b8u) :
+        s->deleting ? 0xfa1au : 0xf8e3u;
     unsigned cycles=0;
-    if (pc==(s->deleting ? 0xe054u : 0xe04eu)) cycles=4; /* JMP */
-    else if (pc==(s->deleting ? 0xfa1au : 0xf8e3u)) cycles=7; /* JSR */
+    if (pc==entry) cycles=4; /* JMP */
+    else if (pc==routine) cycles=7; /* JSR */
     else if (pc==0xfc32) cycles=8; /* BSR */
     else if (pc==0xfc49) cycles=3; /* PHA */
     else if (pc>=0xfc4a && pc<0xfc72 && (pc-0xfc4a)%5==0) cycles=4; /* TMA */
@@ -231,8 +259,8 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
     if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
         return THERON_BM_PREFIX_ERROR;
     TheronV1ColdCpu c=*cpu;
-    if (pc==(s->deleting ? 0xe054u : 0xe04eu)) c.pc=s->deleting ? 0xfa1a : 0xf8e3;
-    else if (pc==(s->deleting ? 0xfa1au : 0xf8e3u)) {
+    if (pc==entry) c.pc=routine;
+    else if (pc==routine) {
         if (!subcall(b,&c,(uint16_t)(pc+2u))) goto fault;
         c.pc=0xfc32;
     } else if (pc==0xfc32) {

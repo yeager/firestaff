@@ -164,7 +164,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_GAME_TIMED_SERVICE) {
             uint16_t pc=h->cpu.pc;
             b->previous=b->game.previous_p;
-            if (pc==0xe057 || pc==0xe04b || pc==0xe051) {
+            if (pc==0xe057 || pc==0xe04b) {
+                if (!theron_v1_native_startup_bm_begin(&b->bm,t,b->speed)) return fail(b);
+                b->phase=BOOT_BM;
+            } else if (pc==0xe051) {
                 if (theron_v1_cold_stage2_timed_startup_service_begin(t,speed_change,b)!=THERON_STAGE2_TIMED_WAIT)
                     return fail(b);
                 b->phase=BOOT_STARTUP;
@@ -216,7 +219,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->previous=p;
             if (r==THERON_NATIVE_BM_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (r==THERON_NATIVE_BM_STEP) return THERON_BOOT_BRIDGE_STEP;
-            if (r==THERON_NATIVE_BM_WAIT) { b->phase=BOOT_BM_WAIT; return THERON_BOOT_BRIDGE_STEP; }
+            if (r==THERON_NATIVE_BM_WAIT) {
+                b->phase=b->bm.prefix.startup_target ? BOOT_STARTUP : BOOT_BM_WAIT;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (r==THERON_NATIVE_BM_IRQ_EXTERNAL) return boundary(b,theron_v1_cpu_irq_vector(s));
             return fail(b);
         }

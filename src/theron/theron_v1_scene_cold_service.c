@@ -1,4 +1,5 @@
 #include "theron_v1_scene_cold_service.h"
+#include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_syscard_bm_write.h"
 
 #include <string.h>
@@ -23,18 +24,20 @@ static void nz(TheronV1ColdCpu *c, uint8_t v)
 static TheronColdServiceResult fail(TheronV1ColdService *s)
 { s->phase=THERON_COLD_SERVICE_ERROR; return s->phase; }
 
-TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
-    TheronV1SceneColdHost *h, TheronColdServiceSpeed speed, void *context)
+static TheronColdServiceResult service_begin(TheronV1ColdService *s,
+    TheronV1SceneColdHost *h, TheronColdServiceSpeed speed, void *context,
+    const TheronV1BmPrefix *prefix)
 {
     uint8_t lo,hi,cr,sel;
+    const TheronV1ColdCpu *initial=prefix ? &prefix->initial : h ? &h->cpu : NULL;
     if (!s || s->host || !h || !speed || !h->bound || !h->waiting ||
         !h->bus.bound || !h->bus.storage.read_other || !h->bus.storage.write_other ||
         h->bus.backup_enabled || h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
-        h->cpu.pc!=h->external_target || (h->cpu.p&0x28u) ||
+        !initial || initial->pc!=h->external_target || (initial->p&0x28u) ||
         (h->external_target!=0xe057u && h->external_target!=0xe04bu && h->external_target!=0xe051u) ||
-        h->cpu.sp!=(uint8_t)(h->external_sp-2u)) return THERON_COLD_SERVICE_UNSUPPORTED;
-    if (!rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
-        !rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
+        initial->sp!=(uint8_t)(h->external_sp-2u)) return THERON_COLD_SERVICE_UNSUPPORTED;
+    if (!rd(h,(uint16_t)(0x2100u|(uint8_t)(initial->sp+1u)),&lo) ||
+        !rd(h,(uint16_t)(0x2100u|(uint8_t)(initial->sp+2u)),&hi) ||
         (uint16_t)((lo|((uint16_t)hi<<8))+1u)!=h->external_resume ||
         !rd(h,0x20f3u,&cr) || !rd(h,0x20f7u,&sel))
         return THERON_COLD_SERVICE_UNSUPPORTED;
@@ -43,6 +46,23 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
      * the same header and subtracts the source's 18-byte overhead. */
     const uint8_t *b=h->bus.storage.backup_ram;
     bool writing=h->external_target==0xe051u;
+    if (prefix) {
+        uint8_t v;
+        if (writing || !prefix->bound || !prefix->ready || prefix->draining ||
+            prefix->faulted || prefix->bus!=&h->bus || prefix->startup_target!=h->external_target ||
+            h->cpu.pc!=0xfc78 || h->cpu.sp!=(uint8_t)(initial->sp-5u) ||
+            !(h->cpu.p&4u) || h->bus.mpr[4]!=0xf7) return THERON_COLD_SERVICE_UNSUPPORTED;
+        for (unsigned i=0;i<8;i++)
+            if (!rd(h,(uint16_t)(0x22b5u+i),&v) || v!=prefix->mpr[i] ||
+                h->bus.mpr[i]!=(i==4 ? 0xf7 : prefix->mpr[i]))
+                return THERON_COLD_SERVICE_UNSUPPORTED;
+        const uint8_t expected[]={initial->a,0x33,0xfc,
+            h->external_target==0xe057u ? 0x74 : 0xba,
+            h->external_target==0xe057u ? 0xfa : 0xf8};
+        for (unsigned i=0;i<sizeof expected;i++)
+            if (!rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v) || v!=expected[i])
+                return THERON_COLD_SERVICE_UNSUPPORTED;
+    } else if (h->cpu.pc!=h->external_target) return THERON_COLD_SERVICE_UNSUPPORTED;
     if (writing && !theron_v1_syscard_bm_write_supported(0xe051u,&h->bus))
         return THERON_COLD_SERVICE_UNSUPPORTED;
     if (!writing && (!b || h->bus.storage.backup_size<2048u || memcmp(b,"HUBM",4) ||
@@ -54,7 +74,7 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
     *s=(TheronV1ColdService){.host=h,.speed=speed,.context=context,
         .phase=THERON_COLD_SERVICE_ERROR};
     TheronV1ColdCpu c=h->cpu;
-    uint8_t a=c.a, v;
+    uint8_t a=initial->a, v;
     if (writing) {
         /* $F955 JSR $FC32, $FC32 BSR $FC49, then PHA.
          * The helper owns the mapped memory effects and MPR restoration.
@@ -88,15 +108,18 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
     }
     uint16_t jsrret=h->external_target==0xe057u ? 0xfa74u : 0xf8bau;
     /* JSR FC32, BSR FC49, PHA and their returns. Stack is live RAM. */
-    if (!push(h,&c,(uint8_t)(jsrret>>8)) || !push(h,&c,(uint8_t)jsrret) ||
-        !push(h,&c,0xfcu) || !push(h,&c,0x33u) || !push(h,&c,a)) return fail(s);
-    uint8_t saved[8];
-    memcpy(saved,h->bus.mpr,sizeof saved);
-    for (unsigned i=0;i<8;i++)
-        if (!wr(h,(uint16_t)(0x22b5u+i),saved[i])) return fail(s);
-    if (!theron_v1_scene_cold_bus_set_mpr(&h->bus,4,0xf7u) ||
-        !speed(context,false)) return fail(s);
-    c.p|=4u;
+    if (!prefix) {
+        if (!push(h,&c,(uint8_t)(jsrret>>8)) || !push(h,&c,(uint8_t)jsrret) ||
+            !push(h,&c,0xfcu) || !push(h,&c,0x33u) || !push(h,&c,a)) return fail(s);
+        uint8_t saved[8];
+        memcpy(saved,h->bus.mpr,sizeof saved);
+        for (unsigned i=0;i<8;i++)
+            if (!wr(h,(uint16_t)(0x22b5u+i),saved[i])) return fail(s);
+        if (!theron_v1_scene_cold_bus_set_mpr(&h->bus,4,0xf7u) ||
+            !speed(context,false)) return fail(s);
+        c.p|=4u;
+    }
+    c.a=0x80; nz(&c,c.a);
     if (!wr(h,0x1807u,0x80u) || !theron_v1_scene_cold_bus_set_backup(&h->bus,true) ||
         !pop(h,&c,&v) || v!=a) return fail(s);
     for (int i=3;i>=0;--i) {
@@ -133,6 +156,18 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
     h->cpu=c;
     s->phase=THERON_COLD_SERVICE_HIGH;
     return s->phase;
+}
+
+TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
+    TheronV1SceneColdHost *h,TheronColdServiceSpeed speed,void *context)
+{ return service_begin(s,h,speed,context,NULL); }
+
+TheronColdServiceResult theron_v1_cold_service_after_prefix(TheronV1ColdService *s,
+    TheronV1SceneColdHost *h,const TheronV1BmPrefix *prefix,
+    TheronColdServiceSpeed speed,void *context)
+{
+    if (!prefix || !prefix->startup_target) return THERON_COLD_SERVICE_UNSUPPORTED;
+    return service_begin(s,h,speed,context,prefix);
 }
 
 TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *s)

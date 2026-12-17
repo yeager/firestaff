@@ -1,4 +1,5 @@
 #include "theron_v1_system_irq1_dispatch.h"
+#include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_timed.h"
@@ -243,9 +244,23 @@ int main(int argc,char **argv)
     }
     assert(next==THERON_NATIVE_GAME_TIMED_SERVICE && host->cpu.pc==0xe057);
     unsigned speeds=0;
-    assert(theron_v1_cold_stage2_timed_startup_service_begin(timed,speed_probe,&speeds)==
-        THERON_STAGE2_TIMED_WAIT);
-    assert(speeds==2 && host->cpu.pc==0xfcb8 && (host->cpu.p&4));
+    TheronV1NativeBmCoordinator bm={0};
+    assert(theron_v1_native_startup_bm_begin(&bm,timed,THERON_CPU_CLOCK_HIGH));
+    uint8_t prefix_p=host->cpu.p;
+    TheronV1NativeBmResult br=THERON_NATIVE_BM_STEP;
+    for (unsigned i=0;i<1000 && br!=THERON_NATIVE_BM_WAIT;i++) {
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(&host->bus,prefix_p,&sample));
+        uint16_t pc=host->cpu.pc;
+        uint8_t p=host->cpu.p;
+        br=theron_v1_native_bm_step(&bm,sample,speed_probe,&speeds,8);
+        if (host->cpu.pc!=pc) prefix_p=p;
+        if (br==THERON_NATIVE_BM_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(br==THERON_NATIVE_BM_STEP || br==THERON_NATIVE_BM_WAIT);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(br==THERON_NATIVE_BM_WAIT && speeds==2 && host->cpu.pc==0xfcb8 && (host->cpu.p&4));
     uint64_t before_wait=timed->audio->line->master.elapsed_master;
     uint8_t previous=host->cpu.p;
     TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
@@ -261,7 +276,43 @@ int main(int argc,char **argv)
     assert(wait==THERON_STAGE2_TIMED_READY && saw_cli && host->cpu.pc==0x42e3);
     assert(!(host->cpu.p&4) && !(previous&4) && !timed->service_wait &&
         timed->audio->line->master.elapsed_master>before_wait);
-    assert(theron_v1_native_game_timed_service_resume(&game,host->cpu.p));
+    assert(theron_v1_native_game_timed_service_resume(&game,previous));
+    /* Continue the actual caller to BM_FREE. */
+    next=THERON_NATIVE_GAME_TIMED_STEP;
+    for (unsigned i=0;i<100 && next==THERON_NATIVE_GAME_TIMED_STEP;i++) {
+        next=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (next==THERON_NATIVE_GAME_TIMED_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            next=THERON_NATIVE_GAME_TIMED_STEP;
+        }
+    }
+    assert(next==THERON_NATIVE_GAME_TIMED_SERVICE && host->cpu.pc==0xe04b);
+    speeds=0; bm=(TheronV1NativeBmCoordinator){0};
+    assert(theron_v1_native_startup_bm_begin(&bm,timed,THERON_CPU_CLOCK_HIGH));
+    prefix_p=host->cpu.p; br=THERON_NATIVE_BM_STEP;
+    for (unsigned i=0;i<1000 && br!=THERON_NATIVE_BM_WAIT;i++) {
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(&host->bus,prefix_p,&sample));
+        uint16_t pc=host->cpu.pc;
+        uint8_t p=host->cpu.p;
+        br=theron_v1_native_bm_step(&bm,sample,speed_probe,&speeds,8);
+        if (host->cpu.pc!=pc) prefix_p=p;
+        if (br==THERON_NATIVE_BM_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(br==THERON_NATIVE_BM_STEP || br==THERON_NATIVE_BM_WAIT);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(br==THERON_NATIVE_BM_WAIT && speeds==2 && host->cpu.pc==0xfcb8);
+    wait=THERON_STAGE2_TIMED_STEP; previous=host->cpu.p;
+    for (unsigned i=0;i<100000 && wait!=THERON_STAGE2_TIMED_READY;i++) {
+        wait=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);
+        if (wait==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(wait==THERON_STAGE2_TIMED_STEP || wait==THERON_STAGE2_TIMED_READY);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(wait==THERON_STAGE2_TIMED_READY && host->cpu.pc==0x4515 && host->cpu.a==0);
+    assert(theron_v1_native_game_timed_service_resume(&game,previous));
     /* Restore the isolated controlled-test coordinator configuration. */
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     /* Exercise the live regional IRQ prologue with bytes projected from
