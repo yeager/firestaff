@@ -42053,6 +42053,10 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
     if (!srmCampaignReplay && !srmLaunchDiscovery && !launchTraceIdentity &&
         !traceBundle && !sectorRecordCorpus &&
         (!captureManifestPath || !captureManifestPath[0])) {
+        if (savePath && savePath[0]) {
+            fprintf(stderr,"Theron: native resume from --save is not yet supported\n");
+            return 0;
+        }
         const char *cue=NULL;
         FirestaffTheronMediaStatus media;
         char root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0};
@@ -51201,6 +51205,27 @@ enum {
     M11_THERON_MOUSE_COLUMNS = 3
 };
 
+/* Native IRQ reads a standard pad. These host controls publish the exact
+ * physical bits, including the manual's II+direction turn chord. */
+static const uint8_t g_m11_theron_native_panel_bits[4][3] = {
+    { THERON_PAD_II|THERON_PAD_LEFT, THERON_PAD_UP,
+      THERON_PAD_II|THERON_PAD_RIGHT },
+    { THERON_PAD_LEFT, THERON_PAD_DOWN, THERON_PAD_RIGHT },
+    { THERON_PAD_I, THERON_PAD_II, THERON_PAD_SELECT },
+    { THERON_PAD_RUN, 0, 0 }
+};
+
+uint8_t M11_GameView_TheronNativePanelBitsAt(int x,int y)
+{
+    if (x<M11_THERON_MOUSE_PANEL_X || y<M11_THERON_MOUSE_PANEL_Y ||
+        x>=M11_THERON_MOUSE_PANEL_X+M11_THERON_MOUSE_COLUMNS*M11_THERON_MOUSE_CELL_W ||
+        y>=M11_THERON_MOUSE_PANEL_Y+M11_THERON_MOUSE_ROWS*M11_THERON_MOUSE_CELL_H)
+        return 0;
+    return g_m11_theron_native_panel_bits[
+        (y-M11_THERON_MOUSE_PANEL_Y)/M11_THERON_MOUSE_CELL_H][
+        (x-M11_THERON_MOUSE_PANEL_X)/M11_THERON_MOUSE_CELL_W];
+}
+
 static const M12_MenuInput g_m11_theron_mouse_inputs
     [M11_THERON_MOUSE_ROWS][M11_THERON_MOUSE_COLUMNS] = {
         { M12_MENU_INPUT_TURN_LEFT, M12_MENU_INPUT_UP,
@@ -52504,6 +52529,13 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         previous_theron_control = m11_theron_mouse_control_input_at(
             state, state->pointerX, state->pointerY);
     }
+    if (state->theronNativeFrontend) {
+        uint8_t previous=state->pointerPositionKnown ?
+            M11_GameView_TheronNativePanelBitsAt(state->pointerX,state->pointerY) : 0;
+        state->pointerPositionKnown=1; state->pointerX=x; state->pointerY=y;
+        return previous!=M11_GameView_TheronNativePanelBitsAt(x,y) ?
+            M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
@@ -53562,6 +53594,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 CSB_HINT_ORACLE_ATARI_RUNTIME_OK) return M11_GAME_INPUT_IGNORED;
         if (runtime->session.state == CSB_HINT_ORACLE_SESSION_CLOSED)
             return M11_GAME_INPUT_RETURN_TO_MENU;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (state->theronNativeFrontend) {
+        state->pointerPositionKnown=1; state->pointerX=x; state->pointerY=y;
         return M11_GAME_INPUT_REDRAW;
     }
     state->pointerPositionKnown = 1;
@@ -93949,11 +93985,15 @@ static void m11_theron_draw_mouse_controls(
     M11_TextStyle label_style = g_text_small;
     M12_MenuInput hovered_control;
 
+    const bool native=state && state->theronNativeFrontend;
+    const uint8_t native_hover=native && state->pointerPositionKnown ?
+        M11_GameView_TheronNativePanelBitsAt(state->pointerX,state->pointerY) : 0;
     if (!state || !framebuffer || framebufferWidth <= 0 ||
         framebufferHeight <= 0 || state->sourceKind !=
             M11_GAME_SOURCE_THERON_TRACK02 ||
-        state->theronState.startup_phase != THERON_STARTUP_PHASE_IN_DUNGEON ||
-        !state->theronState.level_loaded) {
+        (native ? !native_hover :
+         (state->theronState.startup_phase != THERON_STARTUP_PHASE_IN_DUNGEON ||
+          !state->theronState.level_loaded))) {
         return;
     }
 
@@ -93986,10 +94026,16 @@ static void m11_theron_draw_mouse_controls(
                            framebufferHeight / M11_THERON_MOUSE_CANVAS_H;
             const int cell_width = x1 - x0;
             const int cell_height = y1 - y0;
-            const char *label = m11_theron_mouse_control_label(row, column);
+            static const char *const native_labels[4][3]={
+                {"TURN L","FORWARD","TURN R"},{"STEP L","BACK","STEP R"},
+                {"I","II","SELECT"},{"RUN","",""}};
+            const char *label = native ? native_labels[row][column] :
+                m11_theron_mouse_control_label(row, column);
             const M12_MenuInput cell_input =
                 g_m11_theron_mouse_inputs[row][column];
-            const int highlighted = hovered_control == cell_input;
+            const int highlighted = native ?
+                native_hover==g_m11_theron_native_panel_bits[row][column] :
+                hovered_control == cell_input;
             M11_TextStyle cell_style = label_style;
             size_t label_byte;
             int label_glyphs = 0;
@@ -95801,6 +95847,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                 framebufferWidth,framebufferHeight);
             (void)m11_theron_install_vce_palette(viewport);
         }
+        m11_theron_draw_mouse_controls(state,framebuffer,
+            framebufferWidth,framebufferHeight);
         m11_draw_ra_overlay(state,framebuffer,framebufferWidth,framebufferHeight);
         g_drawState=NULL;
         g_activeOriginalFont=NULL;

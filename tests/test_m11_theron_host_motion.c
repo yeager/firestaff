@@ -62,6 +62,21 @@ static void check_gamepad(void)
 int main(void)
 {
     check_gamepad();
+    /* Host panel cells correspond to real physical bits, including chords.
+     * Bounds use the same 320x200 canvas as the visible overlay. */
+    assert(!M11_GameView_TheronNativePanelBitsAt(181,123));
+    assert(!M11_GameView_TheronNativePanelBitsAt(182,122));
+    assert(!M11_GameView_TheronNativePanelBitsAt(314,130));
+    assert(!M11_GameView_TheronNativePanelBitsAt(190,199));
+    assert(M11_GameView_TheronNativePanelBitsAt(182,123)==(THERON_PAD_LEFT|THERON_PAD_II));
+    assert(M11_GameView_TheronNativePanelBitsAt(248,130)==THERON_PAD_UP);
+    assert(M11_GameView_TheronNativePanelBitsAt(313,141)==(THERON_PAD_RIGHT|THERON_PAD_II));
+    assert(M11_GameView_TheronNativePanelBitsAt(185,150)==THERON_PAD_LEFT);
+    assert(M11_GameView_TheronNativePanelBitsAt(185,162)==THERON_PAD_I);
+    assert(M11_GameView_TheronNativePanelBitsAt(230,162)==THERON_PAD_II);
+    assert(M11_GameView_TheronNativePanelBitsAt(280,162)==THERON_PAD_SELECT);
+    assert(M11_GameView_TheronNativePanelBitsAt(185,181)==THERON_PAD_RUN);
+    assert(!M11_GameView_TheronNativePanelBitsAt(230,181));
     M11_GameViewState *view=calloc(1,sizeof *view);
     assert(view);
     view->active=1;

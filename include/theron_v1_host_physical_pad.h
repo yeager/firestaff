@@ -19,6 +19,11 @@ bool theron_v1_host_physical_pad_add(TheronV1HostPadMode,M12_MenuInput,
 bool theron_v1_host_mouse_button_add(TheronV1HostPadMode,M12_MenuInput,
     uint8_t held,uint8_t *out);
 uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right);
+/* Merge desktop mouse controls into a standard pad without losing held
+ * keyboard/gamepad directions. A nonzero panel value is an explicit host
+ * control chord. The title's primary button supplies Run. */
+uint8_t theron_v1_host_native_mouse_pad(TheronV1HostPadMode,uint8_t held,
+    uint8_t panel,bool left,bool right,bool focused);
 /* Publish only the held bits. Preserve the physical port's select latch and
  * fallback owners. An unfocused sample releases all buttons. */
 bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *,

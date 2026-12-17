@@ -3407,10 +3407,112 @@ static TheronV1LoadedEntryResult loaded_item_callback_dispatch(TheronV1SceneCold
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* $5672/$55F8 calls the VDC address writer. ST0 uses the
+ * dedicated VDC port, while the two absolute stores use the mapped bus. */
+static TheronV1LoadedEntryResult loaded_item_vdc_callback(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    static const uint8_t code[]={0x03,0x00,0xa5,0x0e,0x8d,0x02,0x00,
+        0xa5,0x0f,0x8d,0x03,0x00,0x03,0x02,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0 ||
+        !b->storage.write_other || !dir_frame(b,cpu->sp,0,jp ? 0x5674 : 0x55fa))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint16_t base=jp ? 0x551a : 0x54a0;
+    uint8_t v,lo,hi;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=code[i])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch ((uint16_t)(c.pc-base)) {
+    case 0: case 12:
+        if (!b->storage.write_other(b->storage.other_context,0x1fe000u,
+                (uint16_t)(c.pc-base)==0 ? 0 : 2))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 2: case 7:
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)((uint16_t)0x2000u|
+                ((uint16_t)(c.pc-base)==2 ? 0x0eu : 0x0fu)),&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 4: case 9:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)((uint16_t)(c.pc-base)==4 ? 2 : 3),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 14:
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* Return from the VDC callback to the BSR at $5675/$55FB.
+ * The following helper writes the saved VRAM address to the data ports. */
+static TheronV1LoadedEntryResult loaded_item_vdc_tail(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    static const uint8_t code[]={0x44,0x03,0x64,0x5a,0x60,0xa5,0x06,
+        0x8d,0x02,0x00,0xa5,0x07,0x8d,0x03,0x00,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    uint16_t base=jp ? 0x5675 : 0x55fb;
+    uint8_t v,lo,hi;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=code[i])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=(uint16_t)(c.pc-base),n=0;
+    bool inner=off>=5u;
+    if ((inner && !dir_frame(b,c.sp,0,(uint16_t)(base+1u))) ||
+        !dir_frame(b,c.sp,inner ? 2u : 0u,jp ? 0x563d : 0x55c3))
+        return THERON_LOADED_ENTRY_INVALID;
+    switch (off) {
+    case 0:
+        if (!push(b,&c,(uint8_t)((base+1u)>>8)) || !push(b,&c,(uint8_t)(base+1u)))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=base+5u; n=8; break;
+    case 2:
+        if (!theron_v1_scene_cold_bus_write(b,0x205a,0)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 5: case 10:
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(off==5 ? 0x2006 : 0x2007),&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 7: case 12:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(off==7 ? 2 : 3),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 4: case 15:
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (b && (((cpu->pc>=0x5675u && cpu->pc<=0x5684u) &&
+               (dir_frame(b,cpu->sp,0,0x563d) || dir_frame(b,cpu->sp,0,0x5676))) ||
+              ((cpu->pc>=0x55fbu && cpu->pc<=0x560au) &&
+               (dir_frame(b,cpu->sp,0,0x55c3) || dir_frame(b,cpu->sp,0,0x55fc)))))
+        return loaded_item_vdc_tail(b,cpu,cycles,cpu->pc>=0x5675u);
+    if (b && ((cpu->pc>=0x551au && cpu->pc<=0x5528u &&
+               dir_frame(b,cpu->sp,0,0x5674)) ||
+              (cpu->pc>=0x54a0u && cpu->pc<=0x54aeu &&
+               dir_frame(b,cpu->sp,0,0x55fa))))
+        return loaded_item_vdc_callback(b,cpu,cycles,cpu->pc>=0x551au);
     uint8_t callback_dispatch_region;
     if (b && theron_v1_scene_cold_bus_read(b,0x831f,&callback_dispatch_region) &&
         ((callback_dispatch_region==0x57 && ((cpu->pc>=0x5630 && cpu->pc<=0x563c) ||

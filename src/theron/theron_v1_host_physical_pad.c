@@ -44,3 +44,13 @@ bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *pad,
     pad->held=focused ? held : 0;
     return true;
 }
+
+uint8_t theron_v1_host_native_mouse_pad(TheronV1HostPadMode mode,uint8_t held,
+    uint8_t panel,bool left,bool right,bool focused)
+{
+    if (!focused) return held;
+    if (right) held|=THERON_PAD_II;
+    if (left) held|=panel ? panel :
+        mode==THERON_HOST_PAD_TITLE_RUN ? THERON_PAD_RUN : THERON_PAD_I;
+    return held;
+}

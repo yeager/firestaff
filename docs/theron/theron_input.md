@@ -1,5 +1,12 @@
 # Theron's Quest — Keyboard and Mouse Controls
 
+The current native M11 launch uses a standard PC Engine pad. Keyboard and
+gamepad directions are combined with mouse buttons. Hold the left mouse button
+over the on-screen control panel to publish its pad chord. The optional
+physical mouse adapter is available separately. Complete world-space input
+and gameplay parity remain unverified. Older receipts below describe earlier
+runtime routes.
+
 The native physical-port adapter supports the standard pad and an opt-in PCE
 mouse. The SDL sampler forwards relative motion and left/right buttons when
 the mouse is selected. Standard pad mode retains keyboard and control-panel

@@ -53,7 +53,7 @@ int main(int argc,char **argv)
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
     assert(theron_v1_native_frontend_pad(s,0,true));
     assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
-    unsigned frames=0,game_frames=0,steps=0;
+    unsigned frames=0,game_frames=0,ready_frames=0,steps=0;
     TheronV1NativeFrontendResult r=THERON_FRONTEND_STEP;
     while (steps++<600000000 && r==THERON_FRONTEND_STEP) {
         r=theron_v1_native_frontend_step(s,200);
@@ -66,19 +66,29 @@ int main(int argc,char **argv)
             frames++;
             if (theron_v1_native_frontend_game_started(s)) {
                 game_frames++;
+                if (vp.native_vdc_frame_ready) {
+                    assert(vp.fb.data && vp.fb.w>0 && vp.fb.h>0 &&
+                        vp.fb.stride>=vp.fb.w);
+                    assert(vp.host_palette_source_count>0 &&
+                        vp.host_palette_source_count<=THERON_V1_HOST_PALETTE_COLORS);
+                    for (int y=0;y<vp.fb.h;y++) for (int x=0;x<vp.fb.w;x++)
+                        assert(vp.fb.data[(size_t)y*vp.fb.stride+x]<
+                            vp.host_palette_source_count);
+                    ready_frames++;
+                }
                 assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
             }
             int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
             while (theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX)) {}
-            if (game_frames>=2) break; /* One complete live scanout frame. */
+            if (ready_frames>=2) break;
             assert(theron_v1_native_frontend_next_frame(s));
             r=THERON_FRONTEND_STEP;
         }
     }
     assert(theron_v1_native_frontend_psg_writes(s)>0);
-    fprintf(stderr,"native frontend result=%d frames=%u steps=%u vector=%04x\n",
-        r,frames,steps,theron_v1_native_frontend_vector(s));
-    assert(r==THERON_FRONTEND_FRAME && game_frames>=2 &&
+    fprintf(stderr,"native frontend result=%d frames=%u ready=%u steps=%u vector=%04x\n",
+        r,frames,ready_frames,steps,theron_v1_native_frontend_vector(s));
+    assert(game_frames>=2 && ready_frames>=2 &&
         theron_v1_native_frontend_game_started(s));
     theron_v1_native_frontend_close(s);
     free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);

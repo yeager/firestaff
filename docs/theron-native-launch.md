@@ -179,3 +179,19 @@ The cold path also executes the source-backed backup format and its timed
 delay, including a repeated format of the canonical empty HUBM image.
 Loaded-entry callback dispatch has focused original-media tests. The
 remaining loaded hardware handoff is still an explicit boundary.
+
+## Desktop input and backup RAM
+
+The M11 native launch uses the standard PC Engine pad. Keyboard and gamepad
+directions are combined with mouse buttons. Holding the left mouse button
+over the host control panel publishes the corresponding pad chord. The
+optional physical mouse API remains available for separate experiments.
+World-space mouse control and full gameplay remain unverified.
+
+Physical backup RAM is persisted as a 2048-byte raw image under the user
+data directory in `saves/theron`, with separate JP and US files. Native
+resume from `--save` is currently rejected without modifying the supplied
+file. Malformed files and externally changed images are left untouched.
+An exclusive lock prevents concurrent native sessions for the same region.
+Stable changes are saved after one second and remaining changes are saved
+on exit.

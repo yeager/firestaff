@@ -1,0 +1,18 @@
+#ifndef THERON_V1_NATIVE_BRAM_FILE_H
+#define THERON_V1_NATIVE_BRAM_FILE_H
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+enum { THERON_NATIVE_BRAM_BYTES = 2048 };
+/* Hold the returned stream open for the entire session. Closing releases the
+ * nonblocking interprocess lock. The small lock file remains on disk. */
+FILE *theron_v1_native_bram_lock(const char *path);
+/* Raw physical backup RAM, one byte per address. Missing files leave the
+ * supplied unformatted hardware backing unchanged. Other errors fail closed. */
+bool theron_v1_native_bram_load(const char *path,
+    uint8_t bytes[THERON_NATIVE_BRAM_BYTES], bool *exists);
+/* Replace the destination atomically after writing the complete image. */
+bool theron_v1_native_bram_store(const char *path,
+    const uint8_t bytes[THERON_NATIVE_BRAM_BYTES]);
+#endif

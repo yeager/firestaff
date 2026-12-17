@@ -95,6 +95,7 @@
 #include "m11_theron_native.h"
 #include "theron_v1_host_held_direction.h"
 #include "m11_theron_physical_pad.h"
+#include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
@@ -13170,6 +13171,10 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             theron_v1_host_physical_pad_add;
     for (int sc=0;sc<count;++sc) if (keys[sc]) {
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
+        /* In the native pad route Return/Space are Button I once the game
+         * owns the port. Title Run retains its separate source bit. */
+        if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON &&
+            input==M12_MENU_INPUT_ACCEPT) input=M12_MENU_INPUT_ACTION;
         if (add(mode,input,held,&next)) held=next;
     }
     if (gamepad && gamepad->handle && map && map->enabled) {
@@ -13209,6 +13214,14 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
     unsigned mouse=SDL_GetMouseState(NULL,NULL);
+    if (view->theronNativeFrontend) {
+        uint8_t panel=view->pointerPositionKnown ?
+            M11_GameView_TheronNativePanelBitsAt(view->pointerX,view->pointerY) : 0;
+        held=theron_v1_host_native_mouse_pad(mode,held,panel,
+            (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
+            SDL_GetMouseFocus()!=NULL);
+        return theron_v1_host_physical_pad_publish(port,held,true);
+    }
     if (mouse&SDL_BUTTON_RMASK) held|=THERON_PAD_II;
     if (mouse&SDL_BUTTON_LMASK) {
         if (mode==THERON_HOST_PAD_DUNGEON) {
