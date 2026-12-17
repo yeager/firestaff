@@ -65,6 +65,34 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_power_on_bind(owner,&storage,NULL,&display,&vce,&control,&audio,scan,NULL));
     assert(theron_v1_native_power_on_bind(owner,&storage,&drive,&display,&vce,&control,&audio,scan,NULL));
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
+
+    /* A sampled vector alone cannot authorize an IRQ on a different bus
+     * mapping or without a live VDC assertion. The guard must leave the
+     * borrowed CPU and entry untouched. */
+    {
+        TheronV1SceneColdMappedBus bus=owner->bus;
+        TheronV1ColdCpu cpu=owner->cpu, original=cpu;
+        TheronV1VdcDisplayClock video=display;
+        TheronV1HostLineClock line=owner->line;
+        TheronV1HostAudioClockBridge bridge=owner->audio;
+        TheronV1NativeResetIrqEntry entry={0};
+        TheronV1CpuIrqSample sample={.previous_p=0,.mask_delay=2,.pending=2};
+        bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[7]=0;
+        line.display=&video; bridge.line=&line;
+        video.irq_asserted=false;
+        assert(!theron_v1_native_irq1_enter_live(&bus,&cpu,&bridge,
+            THERON_CPU_CLOCK_HIGH,sample,&entry,200));
+        video.irq_asserted=true;
+        const unsigned pages[]={0,1,7};
+        for (unsigned j=0;j<3;j++) {
+            uint8_t saved=bus.mpr[pages[j]]; bus.mpr[pages[j]]^=1u;
+            assert(!theron_v1_native_irq1_enter_live(&bus,&cpu,&bridge,
+                THERON_CPU_CLOCK_HIGH,sample,&entry,200));
+            bus.mpr[pages[j]]=saved;
+        }
+        assert(!entry.entered && !memcmp(&cpu,&original,sizeof cpu));
+    }
+
     unsigned irq=0;
     for (unsigned i=0;i<6000;i++) {
         TheronV1NativeResetTimedResult r=theron_v1_native_reset_timed_step(&owner->reset,200);

@@ -47,7 +47,10 @@ bool theron_v1_native_irq1_enter_live(TheronV1SceneColdMappedBus *bus,
     TheronV1CpuClockSpeed speed,TheronV1CpuIrqSample sample,
     TheronV1NativeResetIrqEntry *entry,uint64_t budget)
 {
-    if (!bus || !bus->bound || !cpu || !audio || !audio->line || !audio->audio ||
+    if (!bus || !bus->bound || bus->mpr[0]!=0xff || bus->mpr[1]!=0xf8 ||
+        bus->mpr[7]!=0 || !cpu || !audio || !audio->line || !audio->audio ||
+        !audio->line->display || !audio->line->display->device ||
+        !audio->line->display->irq_asserted ||
         !entry || entry->entered || theron_v1_cpu_irq_vector(sample)!=0xfff8u ||
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
     uint64_t ticks=8u*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);

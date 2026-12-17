@@ -92,6 +92,11 @@ int main(int argc,char **argv)
     TheronV1ColdStage2Timed *timed=&stage->stage2;
     TheronV1SceneColdHost *host=&stage->runtime.host;
     TheronV1NativeGameTimed game;
+    TheronV1NativeResetIrqEntry no_irq={0};
+    TheronV1CpuIrqSample fabricated_sample={0,2,2};
+    assert(!theron_v1_native_irq1_enter_live(&host->bus,&host->cpu,timed->audio,
+        THERON_CPU_CLOCK_HIGH,fabricated_sample,&no_irq,8));
+    assert(!no_irq.entered && host->cpu.pc==0x4002);
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     assert(!theron_v1_native_game_timed_service_resume(&game,0));
     unsigned steps=0, services=0;
