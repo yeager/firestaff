@@ -6,6 +6,51 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int read_pinned(const char *path, uint8_t *bytes, size_t size, const char *sha)
+{
+    char actual[65];
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fread(bytes, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    return ok && !firestaff_x68k_media_receipt_sha256_hex(bytes, size, actual,
+        sizeof(actual)) && !strcmp(actual, sha);
+}
+
+static int check_command_prefixes(const uint8_t *dm, size_t size)
+{
+    const char *work_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM");
+    const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_VRAM");
+    static uint8_t work[0x100000], vram[0x80000];
+    Nexus_V1_TitleMenuLayoutSprite sprites[5];
+    uint8_t prefix[16], saved[16];
+    size_t i;
+    if (!work_path && !vram_path) return 1;
+    if (!work_path || !vram_path ||
+        !read_pinned(work_path, work, sizeof(work),
+            "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48") ||
+        !read_pinned(vram_path, vram, sizeof(vram),
+            "807d5f5eb7314e58c4c1207695e0bb5752aedeac6f58999aeb21848600cda84a") ||
+        !nexus_v1_title_menu_layout(dm, size, 0, 8, sprites, 5))
+        return 0;
+    for (i = 0; i < 5; ++i) {
+        const uint8_t *packet = vram + 0x1560U + i * 32U;
+        const uint8_t *descriptor = work + 0x4be44U + sprites[i].sprite_id * 10U;
+        uint16_t link = (uint16_t)(((0x1560U + (i + 1U) * 32U) >> 3U));
+        if (!nexus_v1_title_menu_command_prefix(&sprites[i], descriptor, 10, 1,
+                link, prefix, sizeof(prefix)) || memcmp(prefix, packet, 16))
+            return 0;
+        memcpy(saved, prefix, sizeof(saved));
+        if (nexus_v1_title_menu_command_prefix(&sprites[i], descriptor, 10, 0,
+                link, prefix, sizeof(prefix)) || memcmp(saved, prefix, sizeof(saved)) ||
+            nexus_v1_title_menu_command_prefix(&sprites[i], descriptor, 9, 1,
+                link, prefix, sizeof(prefix)) || memcmp(saved, prefix, sizeof(saved)))
+            return 0;
+    }
+    return 1;
+}
+
 static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
@@ -110,7 +155,8 @@ int main(void)
             clock.frame != 0 || clock.timer != 4 ||
             nexus_v1_title_menu_marker_span(15, &image, &palette)) return 1;
     }
-    if (!check_marker_renderer(dm, sizeof(dm))) return 1;
+    if (!check_marker_renderer(dm, sizeof(dm)) ||
+        !check_command_prefixes(dm, sizeof(dm))) return 1;
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))

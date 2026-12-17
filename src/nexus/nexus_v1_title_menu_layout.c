@@ -104,3 +104,42 @@ int nexus_v1_title_menu_sprite_source(uint16_t sprite_id,
     *output = source;
     return 1;
 }
+
+static void write_be16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_menu_command_prefix(
+    const Nexus_V1_TitleMenuLayoutSprite *sprite,
+    const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, uint16_t link,
+    uint8_t *output, size_t output_size)
+{
+    Nexus_V1_TitleMenuSource source;
+    uint8_t prefix[16];
+    uint16_t size;
+    if (!sprite || !descriptor || descriptor_size != 10U ||
+        !descriptor_join_verified || !output || output_size < sizeof(prefix) ||
+        (sprite->control_flags != 0U && sprite->control_flags != 0x10U) ||
+        !nexus_v1_title_menu_sprite_source(sprite->sprite_id, &source) ||
+        sprite->width != source.width || sprite->height != source.height)
+        return 0;
+    size = read_be16(descriptor + 2);
+    if ((((size >> 8) & 63U) * 8U) != sprite->width ||
+        (size & 255U) != sprite->height || read_be16(descriptor + 4) != 0x80U ||
+        read_be16(descriptor + 8) * 8U !=
+            (unsigned)sprite->width * sprite->height / 2U)
+        return 0;
+    write_be16(prefix, (uint16_t)(0x1000U | sprite->control_flags));
+    write_be16(prefix + 2, link);
+    write_be16(prefix + 4, read_be16(descriptor + 4));
+    write_be16(prefix + 6, read_be16(descriptor + 6));
+    write_be16(prefix + 8, read_be16(descriptor));
+    write_be16(prefix + 10, size);
+    write_be16(prefix + 12, (uint16_t)sprite->x);
+    write_be16(prefix + 14, (uint16_t)sprite->y);
+    memcpy(output, prefix, sizeof(prefix));
+    return 1;
+}

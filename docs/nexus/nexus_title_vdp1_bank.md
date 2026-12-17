@@ -58,3 +58,11 @@ the shared palette at `0x2f6`. The verifier checks their image bytes against
 VDP1 VRAM and their palette bytes against CRAM. It also checks the five
 selected-menu command descriptors in frame 8037. The host menu uses these
 resolved IDs when the authenticated DM.BIN layout is available.
+
+The bounded command-prefix encoder follows the writes at
+`0x06083a56..0x06083ac6` for normal mode-0 menu sprites. It consumes a
+caller-bound runtime descriptor and allocator link. It writes the first
+16 bytes of the command, leaving the remaining command words to the caller.
+The real-data test can compare all five prefixes with frame 8037 by setting
+`FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM` and `FIRESTAFF_NEXUS_YMIR_TITLE_VRAM`
+to the hash-pinned work RAM and VDP1 VRAM files.

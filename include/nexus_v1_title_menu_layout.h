@@ -50,4 +50,14 @@ typedef struct {
 int nexus_v1_title_menu_sprite_source(uint16_t sprite_id,
                                       Nexus_V1_TitleMenuSource *output);
 
+/* Encode the eight words written for a normal menu sprite by the SH-2
+ * command builder. The caller binds the 10-byte runtime descriptor to
+ * sprite->sprite_id and supplies the allocator's link word. The remaining
+ * command words belong to the caller. Failure leaves output unchanged. */
+int nexus_v1_title_menu_command_prefix(
+    const Nexus_V1_TitleMenuLayoutSprite *sprite,
+    const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, uint16_t link,
+    uint8_t *output, size_t output_size);
+
 #endif
