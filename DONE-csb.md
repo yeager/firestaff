@@ -1,3 +1,10 @@
+## CSB chained party movement limits (2026-12-17)
+
+ReDMCSB MOVESENS.C F0267:468–472 predecrements 1000 in ST 2.0/2.1
+and 100 in later supported editions. A two-teleporter cycle now follows
+the edition-specific 999 or 99 iterations. A synthetic native dungeon
+test checks the count and final coordinates.
+
 ## CSB door retries on an empty party square (2026-12-17)
 
 ReDMCSB TIMELINE.C F0241:751–773 retries a closing door when the party

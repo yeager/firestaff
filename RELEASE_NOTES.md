@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve edition-specific CSB chained movement limits.
+
 - Preserve CSB door retries on the empty party square.
 
 - Preserve the CSB random stream through smoke and poison-cloud ticks.

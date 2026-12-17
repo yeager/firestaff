@@ -4930,17 +4930,16 @@ static void csb_v1_runtime_apply_destination_chain(
     CSB_V1_InputCommandRuntimeResult *result,
     int use_rope)
 {
-    int i;
+    int i, limit;
 
     if (!profile || !result || !result->movement_step_applied) return;
 
-    /* ReDMCSB: MOVESENS.C F0267 lines 468-574 repeats teleporter/pit
-     * consequences in one move result.  PC34/I34E MEDIA529 caps chained
-     * moves at 100, covering teleporter-to-teleporter and pit-series
-     * routes while avoiding infinite self-feeding dungeon setups.  This
-     * party-only runtime bridge keeps object/group/projectile movement,
-     * audio, fall damage, rope, and redraw timing as separate work. */
-    for (i = 0; i < 100; ++i) {
+    /* MOVESENS.C F0267: MEDIA009 predecrements 1000 and MEDIA529
+     * predecrements 100 before each iteration. ST 2.0/2.1 use MEDIA009,
+     * while ST F20E/F20J and the other supported editions use MEDIA529. */
+    limit = (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN) ? 999 : 99;
+    for (i = 0; i < limit; ++i) {
         CSB_V1_InputCommandRuntimeResult step;
         int before_x;
         int before_y;
@@ -5000,7 +4999,7 @@ static void csb_v1_runtime_apply_destination_chain(
 
         break;
     }
-    if (i >= 100) {
+    if (i >= limit) {
         result->chained_move_limit_hit = 1;
     }
 }

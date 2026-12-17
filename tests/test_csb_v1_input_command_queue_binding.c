@@ -1281,8 +1281,66 @@ static void test_climb_down_uses_rope_stamina(void)
           "F0267 rope does not queue F0324 fall damage");
 }
 
+/* MOVESENS.C F0267: MEDIA009 predecrements 1000, MEDIA529
+ * predecrements 100. A two-square cycle never hits the self-target exit. */
+static void test_party_teleporter_chain_variant_limit(void)
+{
+    const int variants[] = { CSB_V1_VARIANT_REFERENCE_I34_EN,
+                             CSB_V1_VARIANT_ST20_EN,
+                             CSB_V1_VARIANT_ST_F20E };
+    const int limits[] = { 99, 999, 99 };
+    for (int i = 0; i < 3; ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        CSB_V1_InputCommandRuntimeResult result;
+        uint8_t *first, *second;
+        uint16_t word;
+        memset(&dungeon, 0, sizeof(dungeon));
+        if (load_real_format_chained_teleporter_dungeon(&dungeon) != 0) {
+            CHECK(0, "F0267 cycle fixture loads");
+            continue;
+        }
+        first = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 1u << 10, NULL, NULL, NULL);
+        second = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, (1u << 10) | 1u, NULL, NULL, NULL);
+        if (!first || !second) {
+            CHECK(0, "F0267 cycle fixture has both teleporters");
+            csb_v1_dungeon_free(&dungeon);
+            continue;
+        }
+        word = (uint16_t)(first[2] | ((uint16_t)first[3] << 8));
+        word &= 0x7fffu;
+        first[2] = (uint8_t)word;
+        first[3] = (uint8_t)(word >> 8);
+        /* Second teleporter returns to the first, on map 0. */
+        word = (uint16_t)(1u | (2u << 13));
+        second[2] = (uint8_t)word;
+        second[3] = (uint8_t)(word >> 8);
+        second[4] = second[5] = 0;
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = variants[i];
+        profile.dungeon_handle = &dungeon;
+        seed_center_party(&profile);
+        queue_forward_or_fail(&queue, "F0267 cycle queues movement");
+        CHECK(csb_v1_runtime_process_input_queue(
+                  &profile, &queue, 0, 0, 0, &result) == 1,
+              "F0267 cycle consumes movement");
+        CHECK(result.chained_move_limit_hit &&
+              result.teleporter_chain_count == limits[i] &&
+              result.chained_move_count == limits[i],
+              "F0267 cycle respects edition-specific predecrement limit");
+        CHECK(profile.current_level == 1 &&
+              profile.party_x == 1 && profile.party_y == 1,
+              "F0267 odd number of transfers ends on second map");
+        csb_v1_dungeon_free(&dungeon);
+    }
+}
+
 int main(void)
 {
+    test_party_teleporter_chain_variant_limit();
     test_climb_down_uses_rope_stamina();
     test_pit_fall_uses_shared_random_stream();
     test_pit_fall_hand_shield();
