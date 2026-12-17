@@ -284,3 +284,28 @@ python3 scripts/verify_nexus_ymir_scene_face_candidate.py \
   --command /path/to/command/dumps --library ./candidate.so \
   --frame 1605 --require-matches 138
 ```
+
+## Material relocation
+
+The loader at SH-2 `0x060184ce..0x060184e6` adds a supplied
+material base to the face word when the flag mode is `0x4000` and
+the material word has bit `0x0800` clear. The store retains the low
+16 bits. `nexus_v1_scene_material_relocate` reproduces this operation.
+
+The mesh binding helper checks corresponding source and runtime rows,
+including unchanged indices and flags, and requires a consistent base
+for all eligible rows. A base inferred from matching rows remains
+evidence of relocation. The caller must establish its loader origin.
+
+For frame 1605, the hash-verified retail geometry bound three meshes
+with 118 face rows. All had base `0x14c`. These meshes accounted for
+108 command records. Thirty records lacked a unique mesh header in
+the snapshot and remain unresolved.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_material_binding.c -o binding.so
+python3 scripts/verify_nexus_ymir_scene_material_binding.py \
+  --dumps /path/to/command/dumps --retail /path/to/retail \
+  --repo . --library ./binding.so --frame 1605 \
+  --require-meshes 3 --require-commands 108
+```
