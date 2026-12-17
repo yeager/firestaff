@@ -323,6 +323,7 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                      int animation_frame)
 {
     const Nexus_V1_RetailTitleMenuSprite *sprites;
+    Nexus_V1_RetailTitleMenuSprite resolved[NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
     size_t sprite_count;
     size_t index;
     const uint8_t *source;
@@ -387,6 +388,20 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                        sizeof(k_english_configuration_sprites[0]);
     } else {
         return 0;
+    }
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+        title->retail_menu_layout_valid && sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT) {
+        const Nexus_V1_TitleMenuLayoutSprite *layout =
+            title->retail_menu_layout[state->selection];
+        for (index = 0; index < sprite_count; ++index) {
+            if (sprites[index].width != layout[index].width ||
+                sprites[index].height != layout[index].height) return 0;
+            resolved[index] = sprites[index];
+            resolved[index].x = layout[index].x;
+            resolved[index].y = layout[index].y;
+            resolved[index].flip_x = (layout[index].control_flags & 0x10U) != 0;
+        }
+        sprites = resolved;
     }
     for (index = 0; index < sprite_count; ++index) {
         if (source_size < (size_t)sprites[index].palette_offset + 32U) {

@@ -22,3 +22,23 @@ The SH-2 loop at 0x0603ffd0 reads 18-byte records at 0x0604bc50 and emits
 the selected row's two markers and every row's label. The command builder
 at 0x06083a30 reads a runtime sprite descriptor table. Its allocation and
 animation state remain necessary to produce live commands.
+
+## Main-menu geometry
+
+The title loader reads and authenticates the Japanese DM.BIN and decodes the
+three menu rows into the title screen. The foreground renderer uses the
+decoded positions and horizontal flip flags when available. The existing
+source-bound layouts remain available if the executable is absent or has an
+unrecognized revision. Sprite pixels and palettes are still bound separately.
+
+The loop emits the selected row's two markers before that row's label, and
+emits each label in row order. The builder reads sprite descriptors from a
+runtime table. Its VDP1 allocation is not encoded by the layout decoder.
+The real-data test checks all three selections and the 15 bounded marker IDs.
+Set FIRESTAFF_NEXUS_JAPANESE_DM_BIN to the retail DM.BIN.
+
+The SH-2 timer subtracts the caller's elapsed value, adds five once when
+the result is nonpositive, and advances the marker index modulo 15.
+The continuous Ymir command trace shows two or three frames per marker
+step and a 37- or 38-frame cycle. The host menu clock still needs a bound
+elapsed-time source before the main-menu marker animation can follow it.

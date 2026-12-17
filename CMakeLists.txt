@@ -771,6 +771,16 @@ add_test(NAME nexus_v1_title_vdp1_bank_real COMMAND test_nexus_v1_title_vdp1_ban
 set_tests_properties(nexus_v1_title_vdp1_bank_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp1;real-data")
 
+add_executable(test_nexus_v1_title_menu_layout_real
+    tests/test_nexus_v1_title_menu_layout_real.c
+    src/shared/firestaff_x68k_media_receipt.c
+    src/shared/firestaff_x68k_media_classify.c)
+target_include_directories(test_nexus_v1_title_menu_layout_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_menu_layout_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_menu_layout_real COMMAND test_nexus_v1_title_menu_layout_real)
+set_tests_properties(nexus_v1_title_menu_layout_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)

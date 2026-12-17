@@ -4,6 +4,7 @@
 #include "nexus_v1_engine.h"
 #include "nexus_v1_rasterizer.h"
 #include "nexus_v1_title_sequence.h"
+#include "nexus_v1_title_menu_layout.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -77,6 +78,10 @@ typedef struct {
     uint8_t *retail_menu_source_bytes;
     size_t retail_menu_source_size;
     int retail_menu_source_region;
+    /* Japanese menu geometry decoded from the authenticated DM.BIN table. */
+    Nexus_V1_TitleMenuLayoutSprite
+        retail_menu_layout[3][NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
+    int retail_menu_layout_valid;
 } Nexus_TitleScreen;
 
 enum {
