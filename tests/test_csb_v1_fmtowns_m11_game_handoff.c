@@ -1462,6 +1462,151 @@ static void check_f31_english_potion_description(M11_GameViewState *view)
     *champ = saved;
 }
 
+/* F0342/F0336/F0335: inspect a real weapon with each source flag.
+ * The record is restored after each test and no game data is written. */
+static void check_f31_english_weapon_description(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_DungeonData *d;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int icon = -1, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 weapon fixture resolves native dungeon and eye");
+        return;
+    }
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        int n = 0, candidate_icon = csb_v1_runtime_object_icon_index(&bp->runtime, candidate);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &n);
+        if (!r || n < 4 || candidate_icon < 8 ||
+            candidate_icon >= CSB_V1_OBJECT_NAME_COUNT ||
+            !bp->runtime.object_names[candidate_icon][0] ||
+            strlen(bp->runtime.object_names[candidate_icon]) > 18u) continue;
+        thing = candidate; icon = candidate_icon; record = (uint8_t *)r; break;
+    }
+    CHECK(thing != THING_NONE && record, "F31 weapon fixture finds a native weapon");
+    if (!record) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    {
+        const uint8_t lo = record[2], hi = record[3];
+        const char *name = bp->runtime.object_names[icon];
+        static const char *const labels[4] = {
+            "", "(POISONED)", "(BROKEN)", "(CURSED)"
+        };
+        static const unsigned flags[4] = {0, 0x0200, 0x4000, 0x0100};
+        unsigned char frame[320 * 200];
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 weapon fixture sets the native leader hand");
+        for (int t = 0; t < 5; ++t) {
+            unsigned f = ((unsigned)lo | ((unsigned)hi << 8)) & ~0x4300u;
+            char weight[32];
+            int pixels = 0, wrong = 0;
+            f |= t == 4 ? 0x4300u : flags[t];
+            record[2] = (uint8_t)f; record[3] = (uint8_t)(f >> 8);
+            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                      vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                      view->v1ObjectDescriptionThing == thing,
+                  "F31 C071 inspects the native weapon");
+            memset(frame, 0, sizeof(frame));
+            f31_draw_source_frame(view, frame, 320, 200);
+            snprintf(weight, sizeof(weight), "WEIGHS %d.%d KG.",
+                csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing) / 10,
+                csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing) % 10);
+            for (int line = 0; line < 3; ++line) {
+                const char *str = t == 4 ?
+                    (line == 0 ? "(POISONED, BROKEN" : line == 1 ? "AND CURSED)" : weight) :
+                    (line == 0 ? name : line == 1 ? labels[t] : weight);
+                int x = t == 4 || line != 0 ? 108 : 134;
+                int y = t == 4 ? 55 + 7 * line :
+                    (line == 0 ? 66 : line == 1 ? 55 : 55 + (t ? 7 : 0));
+                for (int c = 0; str[c]; ++c)
+                    for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            int expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)str[c] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                            ++pixels;
+                            if (frame[(vy + y + row) * 320 + vx + x + 6*c + col] != expected)
+                                ++wrong;
+                        }
+            }
+            CHECK(pixels > 0 && !wrong,
+                  "F31 F0342 weapon name, attributes and weight use native pixels");
+            (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+                vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        }
+        record[2] = lo; record[3] = hi;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
+/* F0342:1250-1269 prints BURNT OUT before attributes for an
+ * exhausted torch. Use a real native record and restore it afterward. */
+static void check_f31_english_burnt_torch(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_DungeonData *d;
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 torch fixture resolves native dungeon and eye");
+        return;
+    }
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        int size = 0, icon = csb_v1_runtime_object_icon_index(&bp->runtime, candidate);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
+        if (r && size >= 4 && icon >= 4 && icon <= 7) {
+            thing = candidate; record = (uint8_t *)r; break;
+        }
+    }
+    CHECK(record && thing != THING_NONE, "F31 original dungeon contains a torch");
+    if (!record) return;
+    {
+        uint8_t lo = record[2], hi = record[3];
+        unsigned char frame[320 * 200];
+        const char *label = "(BURNT OUT)";
+        int wrong = 0, pixels = 0;
+        record[3] = (uint8_t)(hi & ~0x7fu); /* clear charge and attributes */
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 torch fixture sets native hand");
+        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                  vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                  view->v1ObjectDescriptionThing == thing,
+              "F31 C071 inspects the native torch");
+        memset(frame, 0, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int c = 0; label[c]; ++c)
+            for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                    int expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)label[c] * M11_FONT_CHAR_CELL_WIDTH +
+                        M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                    ++pixels;
+                    if (frame[(vy + 55 + row) * 320 + vx + 108 + 6*c + col] != expected)
+                        ++wrong;
+                }
+        CHECK(pixels > 0 && !wrong, "F31 F0342 prints the native burnt-out torch line");
+        (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+            vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record[2] = lo; record[3] = hi;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
 /* F0342's waterskin description uses the two-bit native charge count
  * even though F0033 exposes only two icon states. Exercise all four states
  * on a real, allocated JUNK record, restoring the original bytes afterward. */
@@ -6914,6 +7059,8 @@ int main(void)
             }
             check_f31_english_water_description(&view);
             check_f31_english_potion_description(&view);
+            check_f31_english_weapon_description(&view);
+            check_f31_english_burnt_torch(&view);
             /* Inventory/eye presentation can refresh the native load. Measure
              * it at the pickup boundary, after those source operations. */
             load_before = leader->Load;

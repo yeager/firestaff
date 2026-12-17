@@ -1,3 +1,11 @@
+## Native CSB side ceiling pits and F31 object descriptions (2026-12-17)
+
+Empty Amiga and FM Towns party corridors draw the left and right C068
+ceiling pits at their native anchors. F31E weapon descriptions now use
+source attributes and weight; F0335 wraps long descriptions and F0342
+shows burnt-out torches. Source fixtures and the production build pass
+on trv2. F31 original framebuffer tests still require local media.
+
 ## Native D0C ceiling pit (2026-12-17)
 
 Empty Amiga and FM Towns party corridors now draw the source C069 ceiling

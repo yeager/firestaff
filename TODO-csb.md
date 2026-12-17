@@ -1,3 +1,9 @@
+## Native CSB side ceiling and object presentation
+
+Extend D0 side ceiling composition to cases with intervening objects and
+fields. Compare F31E weapon and torch descriptions against original pixels;
+F31J object descriptions remain a separate path.
+
 ## Native D0C ceiling pit follow-up
 
 Extend source ordering to party squares with objects and fields, then compare

@@ -1312,7 +1312,7 @@ static int media720_f0635_floorpit_or_stairs_origin(
          zone_index != 855 && zone_index != 856 && zone_index != 857 &&
          zone_index != 858 && zone_index != 859 && zone_index != 860 &&
          zone_index != 861 && zone_index != 862 && zone_index != 863 &&
-         zone_index != 871) ||
+         zone_index != 870 && zone_index != 871 && zone_index != 872) ||
         !layout_record(layout, size, big_endian, 3u, &viewport) ||
         viewport.type != 9u || viewport.parent != 0u ||
         viewport.data1 != 224 || viewport.data2 != 136 ||
@@ -1326,12 +1326,12 @@ static int media720_f0635_floorpit_or_stairs_origin(
           zone_index == 818 || zone_index == 821 ||
           zone_index == 800 || zone_index == 813 ||
           zone_index == 850 || zone_index == 852 || zone_index == 855 ||
-          zone_index == 858 || zone_index == 861) && pit_zone.type != 11u) ||
+          zone_index == 858 || zone_index == 861 || zone_index == 870) && pit_zone.type != 11u) ||
         ((zone_index == 807 || zone_index == 810 ||
           zone_index == 820 || zone_index == 823 ||
           zone_index == 801 || zone_index == 814 ||
           zone_index == 851 || zone_index == 854 || zone_index == 857 ||
-          zone_index == 860 || zone_index == 863) && pit_zone.type != 12u) ||
+          zone_index == 860 || zone_index == 863 || zone_index == 872) && pit_zone.type != 12u) ||
         ((zone_index == 806 || zone_index == 809 ||
           zone_index == 819 || zone_index == 822 ||
           zone_index == 853 || zone_index == 856 || zone_index == 859 ||
@@ -1362,7 +1362,8 @@ int csb_v1_media720_f0635_floorpit_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    if ((zone_index < 850 || zone_index > 863) && zone_index != 871) return 0;
+    if ((zone_index < 850 || zone_index > 863) &&
+        (zone_index < 870 || zone_index > 872)) return 0;
     return media720_f0635_floorpit_or_stairs_origin(
         layout, size, big_endian, zone_index, bitmap_width, bitmap_height,
         out_x, out_y);
@@ -1397,6 +1398,7 @@ int csb_v1_fmtowns_media720_floorpit_layout_origin(
     int zone_index, int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
     int tuple_valid =
+        (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
         (graphic_index == 69 && zone_index == 871) ||
         (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
         ((graphic_index == 52 || graphic_index == 58) &&

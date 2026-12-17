@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Draw native CSB side ceiling pits and correct F31E weapon, torch and
+  wrapped object descriptions.
+
 - Draw CSB native D0C ceiling pits in empty party corridors.
 
 - Correct CSB D0 field ordering, F31 scroll and spell presentation, and native

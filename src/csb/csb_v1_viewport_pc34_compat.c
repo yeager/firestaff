@@ -3909,11 +3909,11 @@ static void csb_v1_viewport_draw_native_party_teleporter(
         cfg, 0, dm1_v1_field_graphic_index_pc34());
 }
 
-/* ReDMCSB DUNVIEW.C F0127:8284-8294 calls F0112 for D0C after
- * the floor/door frame and before F0115. F0112:4360-4470 checks the
- * corresponding upper-map square for an open pit and blits C069 in C871
- * with C10 transparency. The native C696 callback owns the placement. */
-static void csb_v1_viewport_draw_native_d0c_ceiling_pit(
+/* ReDMCSB DUNVIEW.C F0125/F0126/F0127 call F0112 for D0L,
+ * D0R and D0C before F0115. F0112:4360-4470 tests the corresponding
+ * upper-map open pit. MEDIA720 uses C068/C870, flipped C068/C872,
+ * and C069/C871 respectively, with C10 transparency. C696 owns placement. */
+static void csb_v1_viewport_draw_native_d0_ceiling_pits(
     CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
 {
     const CSB_V1_RuntimeProfile *runtime;
@@ -3954,25 +3954,38 @@ static void csb_v1_viewport_draw_native_d0c_ceiling_pit(
             if (cfg->runtime_projectiles->entries[i].reserved3 &&
                 cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
     }
-    above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
-        dungeon, runtime->current_level, -1, &ax, &ay);
-    if (above < 0) return;
-    raw = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
-    if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return;
-    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-            69, &pixels, &width, &height) || !pixels ||
-        width <= 0 || height <= 0 || width > 224 || height > 136 ||
-        !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
-            69, 871, width, height, &ox, &oy) ||
-        ox < -224 || oy < -136 || ox >= 224 || oy >= 136) return;
-    for (int sy = 0; sy < height; ++sy) {
-        int dy = oy + sy;
-        if (dy < 0 || dy >= 136) continue;
-        for (int sx = 0; sx < width; ++sx) {
-            int dx = ox + sx;
-            uint8_t pixel = pixels[sy * width + sx];
-            if (dx >= 0 && dx < 224 && pixel != 10)
-                cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
+    for (int side = -1; side <= 1; ++side) {
+        int graphic = side == 0 ? 69 : 68;
+        int zone = side < 0 ? 870 : side > 0 ? 872 : 871;
+        if (side) {
+            csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &ax, &ay);
+            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, ax, ay);
+            if (raw < 0 || ((raw >> 5) & 7) == 0) continue; /* wall returns before F0112 */
+        } else {
+            ax = x;
+            ay = y;
+        }
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            dungeon, runtime->current_level, -1, &ax, &ay);
+        if (above < 0) continue;
+        raw = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
+        if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) continue;
+        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+                graphic, &pixels, &width, &height) || !pixels ||
+            width <= 0 || height <= 0 || width > 224 || height > 136 ||
+            !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
+                graphic, zone, width, height, &ox, &oy) ||
+            ox < -224 || oy < -136 || ox >= 224 || oy >= 136) continue;
+        for (int sy = 0; sy < height; ++sy) {
+            int dy = oy + sy;
+            if (dy < 0 || dy >= 136) continue;
+            for (int sx = 0; sx < width; ++sx) {
+                int dx = ox + sx;
+                int source_x = side > 0 ? width - 1 - sx : sx;
+                uint8_t pixel = pixels[sy * width + source_x];
+                if (dx >= 0 && dx < 224 && pixel != 10)
+                    cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
+            }
         }
     }
 }
@@ -6197,7 +6210,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
-    csb_v1_viewport_draw_native_d0c_ceiling_pit(cfg, party_dir, party_x, party_y);
+    csb_v1_viewport_draw_native_d0_ceiling_pits(cfg, party_dir, party_x, party_y);
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);
     if (!interleave && csb_v1_viewport_native_side_teleporters(

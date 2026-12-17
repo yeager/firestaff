@@ -11885,6 +11885,121 @@ static void m11_draw_csb_fmtowns_english_statistics(
     }
 }
 
+/* PANEL.C F0335:207-226 wraps at the last space at or before
+ * byte 17. Its cursor advances by one seven-pixel M653 line for each
+ * printed line, including the final one. Input here is source English. */
+static int m11_csb_fmtowns_english_description_lines(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height,
+    int x, int baseline_y, const char *text)
+{
+    char line[64];
+    size_t len;
+    int rows = 0;
+    if (!text || (len = strlen(text)) >= sizeof(line)) return 0;
+    memcpy(line, text, len + 1u);
+    for (char *p = line; *p; ) {
+        char *end = p + strlen(p), *next = end;
+        if (end - p > 18) {
+            next = p + 17;
+            while (next > p && *next != ' ') --next;
+            if (next == p) return 0;
+            *next++ = '\0';
+        }
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb,
+            width, height, x, baseline_y + rows * 7, p, 13u, 12u);
+        ++rows;
+        p = next;
+    }
+    return rows;
+}
+
+/* PANEL.C F0342 draws the name at C506, then F0336 reports weapon
+ * attributes in poisoned/broken/cursed order. F0335 appends weight at
+ * C556. PANEL.C:1250-1269 adds the burnt-out torch line first. */
+static void m11_draw_csb_fmtowns_english_weapon_description(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel, *circle;
+    const uint8_t *record;
+    const char *name, *attributes[3];
+    uint16_t thing;
+    unsigned flags;
+    int icon, weight, size = 0, cx, cy, ix, iy, nx, ny, tx, ty, vx, vy;
+    int count = 0, rows = 0, burnt_out;
+    char text[64];
+    size_t len;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ObjectDescriptionPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34)
+        return;
+    thing = state->v1ObjectDescriptionThing;
+    if (THING_GET_TYPE(thing) != THING_TYPE_WEAPON ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing ||
+        !bp->runtime.object_name_table_valid) return;
+    icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return;
+    record = csb_v1_dungeon_get_thing_record(bp->runtime.dungeon_handle, thing,
+                                             NULL, NULL, &size);
+    if (!record || size < 4) return;
+    flags = (unsigned)record[2] | ((unsigned)record[3] << 8);
+    burnt_out = icon >= 4 && icon <= 7 && (flags & 0x3c00u) == 0;
+    if (flags & 0x0200u) attributes[count++] = "POISONED";
+    if (flags & 0x4000u) attributes[count++] = "BROKEN";
+    if (flags & 0x0100u) attributes[count++] = "CURSED";
+    name = bp->runtime.object_names[icon];
+    len = strlen(name);
+    if (!len || len > 18u) return;
+    for (size_t i = 0; i < len; ++i)
+        if ((unsigned char)name[i] < 32u || (unsigned char)name[i] > 126u) return;
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+    if (weight < 0 || weight > 65535 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          504u, 26, 26, &cx, &cy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          505u, 16, 16, &ix, &iy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          506u, (int)len * 6 - 1, 6, &nx, &ny) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          556u, 1, 1, &tx, &ty) ||
+        !m11_csb_install_runtime_source_graphic(state, 20u) ||
+        !m11_csb_install_runtime_source_graphic(state, 29u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    circle = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 29u);
+    if (!panel || !panel->pixels || panel->width != 144u || panel->height != 73u ||
+        !circle || !circle->pixels || circle->width != 26u || circle->height != 26u)
+        return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    M11_AssetLoader_Blit(circle, fb, width, height, vx + cx, vy + cy, 12);
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + nx, vy + ny + 5, name, 13u, 12u);
+    (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, vx + ix, vy + iy, 0);
+    if (burnt_out)
+        rows += m11_csb_fmtowns_english_description_lines(state, fb, width, height,
+            vx + tx, vy + ty, "(BURNT OUT)");
+    if (count) {
+        size_t used = 0;
+        text[used++] = '(';
+        for (int i = 0; i < count; ++i) {
+            const char *sep = i == 0 ? "" : i == count - 1 ? " AND " : ", ";
+            int n = snprintf(text + used, sizeof(text) - used, "%s%s", sep, attributes[i]);
+            if (n < 0 || (size_t)n >= sizeof(text) - used) return;
+            used += (size_t)n;
+        }
+        text[used++] = ')'; text[used] = '\0';
+        rows += m11_csb_fmtowns_english_description_lines(state, fb, width, height,
+            vx + tx, vy + ty + rows * 7, text);
+    }
+    (void)snprintf(text, sizeof(text), "WEIGHS %u.%u KG.",
+                   (unsigned)weight / 10u, (unsigned)weight % 10u);
+    (void)m11_csb_fmtowns_english_description_lines(state, fb, width, height,
+        vx + tx, vy + ty + rows * 7, text);
+}
+
 /* PANEL.C F0342/F0335/F0336: examined consumables replace
  * C017 with C020/C029, then print their source attributes and weight.
  * F31E uses the M653 Latin font. F31J has a separate font path. */
@@ -11985,12 +12100,13 @@ static void m11_draw_csb_fmtowns_english_consumable_description(
         vx + nx, vy + ny + 5, name, 13u, 12u);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height,
                                        icon, vx + ix, vy + iy, 0);
-    if (attribute)
-        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
-            vx + tx, vy + ty, attribute, 13u, 12u);
-    (void)snprintf(text, sizeof(text), "WEIGHS %d.%d KG.", weight / 10, weight % 10);
-    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
-        vx + tx, vy + ty + (attribute ? 7 : 0), text, 13u, 12u);
+    {
+        int rows = attribute ? m11_csb_fmtowns_english_description_lines(
+            state, fb, width, height, vx + tx, vy + ty, attribute) : 0;
+        (void)snprintf(text, sizeof(text), "WEIGHS %d.%d KG.", weight / 10, weight % 10);
+        (void)m11_csb_fmtowns_english_description_lines(
+            state, fb, width, height, vx + tx, vy + ty + rows * 7, text);
+    }
 }
 
 /* PANEL.C F0342 always finishes with F0339, including scrolls and
@@ -12279,6 +12395,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_english_weapon_description(state, framebuffer,
+                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
@@ -13022,6 +13140,7 @@ static int m11_csb_amiga_floor_pit_geometry(
      * C850..C863. The zone depends on depth, side and visibility; rejecting
      * every index except C049 drops the ordinary D3..D0 floor pits. */
     const int valid_pair =
+        (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
         (graphic_index == 69 && zone_index == 871) ||
         (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
         (graphic_index == 50 && (zone_index == 852 || zone_index == 854)) ||
@@ -13061,7 +13180,8 @@ static int m11_csb_amiga_floor_pit_geometry(
         loader->csbAmigaData + layout_item.dataOffset,
         layout_item.decompressedByteCount, zone_index,
         bitmap_width, bitmap_height, out_x, out_y)) return 0;
-    if (graphic_index == 69 && zone_index == 871) return 1;
+    if ((graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
+        (graphic_index == 69 && zone_index == 871)) return 1;
     {
         const unsigned int bit = (unsigned int)(graphic_index - 49) * 14u +
                                  (unsigned int)(zone_index - 850);
