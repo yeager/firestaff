@@ -12,6 +12,8 @@ def main():
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--require-matches", type=int, default=0)
     parser.add_argument("--require-shading", type=int, default=0)
+    parser.add_argument("--details", action="store_true",
+                        help="report unmatched commands with source ownership")
     args = parser.parse_args()
     with open(args.queue, newline="") as f:
         rows = list(csv.DictReader(f))
@@ -23,6 +25,7 @@ def main():
         (*key, int(row["gouraud"])) for key, row in zip(source_order, rows)
         if "gouraud" in row)
     captured_order = []
+    captured_indices = []
     captured_shading = collections.Counter()
     with open(args.trace, newline="") as f:
         for row in csv.DictReader(f):
@@ -31,6 +34,7 @@ def main():
             key = (int(row["word4"], 0), int(row["word5"], 0),
                    *(int(row[f"word{i}"], 0) for i in range(6, 14)))
             captured_order.append(key)
+            captured_indices.append(int(row["index"], 0))
             captured_shading[(*key, int(row["word14"], 0))] += 1
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
@@ -44,6 +48,31 @@ def main():
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
           f"Gouraud matches: {shading}")
+    if args.details:
+        remaining = captured.copy()
+        for key, row in zip(source_order, rows):
+            if remaining[key]:
+                remaining[key] -= 1
+            else:
+                print(f"Source only: order={row['order']} node={row['node']} "
+                      f"face={row['face']} texture={key[:2]} corners={key[2:]}")
+        remaining = source.copy()
+        for key, index in zip(captured_order, captured_indices):
+            if remaining[key]:
+                remaining[key] -= 1
+            else:
+                print(f"Capture only: command={index} texture={key[:2]} corners={key[2:]}")
+                related = [(candidate, row) for candidate, row in zip(source_order, rows)
+                           if candidate[:2] == key[:2]]
+                def distance(item):
+                    candidate, _ = item
+                    deltas = [abs(((a - b + 32768) & 65535) - 32768)
+                              for a, b in zip(candidate[2:], key[2:])]
+                    return sum(d != 0 for d in deltas), sum(deltas)
+                if related:
+                    candidate, row = min(related, key=distance)
+                    print(f"  Nearest source: node={row['node']} face={row['face']} "
+                          f"corners={candidate[2:]} distance={distance((candidate, row))}")
     return 0 if matches >= args.require_matches and shading >= args.require_shading else 1
 
 
