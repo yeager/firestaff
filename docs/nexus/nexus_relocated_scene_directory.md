@@ -420,6 +420,13 @@ workspace initialization, remaining command differences and display parity
 still require verification. This pipeline is not yet connected to Firestaff
 presentation.
 
+`nexus_v1_live_title_scene_render` selects the supported source graph and
+camera from the supplied entity pose before rendering. The real-data test
+checks that the pose-derived frame matches the independently bound scene.
+The caller still supplies the resource bank, display state and render
+workspace. The Firestaff presentation loop does not yet invoke this entry
+point.
+
 ## Source Gouraud selection
 
 The queue retains the four camera depths and visibility word used by the

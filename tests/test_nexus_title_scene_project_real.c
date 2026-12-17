@@ -738,6 +738,40 @@ int main(int argc, char **argv)
                             if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
                                 memcmp(&rendered, &before, sizeof(before)) ||
                                 memcmp(&pipeline_frame, &saved, sizeof(saved))) return 60;
+                            {
+                                static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                Nexus_V1_SceneCamera live_camera;
+                                Nexus_V1_SceneWindow live_window;
+                                memset(a.camera, 0, sizeof(a.camera));
+                                memset(a.screen, 0, sizeof(a.screen));
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_live_title_scene_render(&pipeline_frame, &scene,
+                                        &work, &camera, camera.origin_translation, camera.angles,
+                                        0, 0, dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                        &live_camera, &live_window, &rendered) ||
+                                    rendered.queued != 132 ||
+                                    memcmp(&pipeline_frame, &saved, sizeof(saved)) ||
+                                    memcmp(live_nodes, transformed, count * sizeof(*live_nodes)) ||
+                                    live_window.x != window.x || live_window.z != window.z)
+                                    return 64;
+                                {
+                                    int32_t invalid[3] = {-1, 0, 0};
+                                    Nexus_V1_SceneCamera old_camera = live_camera;
+                                    Nexus_V1_SceneWindow old_window = live_window;
+                                    Nexus_V1_TitleSceneRenderReceipt old_receipt = rendered;
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        nexus_v1_live_title_scene_render(&pipeline_frame, &scene,
+                                            &work, &camera, invalid, camera.angles, 0, 0, dm,
+                                            (size_t)dm_size, parent, parent, live_nodes, 128,
+                                            &live_camera, &live_window, &rendered) ||
+                                        memcmp(&live_camera, &old_camera, sizeof(old_camera)) ||
+                                        memcmp(&live_window, &old_window, sizeof(old_window)) ||
+                                        memcmp(&rendered, &old_receipt, sizeof(old_receipt)) ||
+                                        memcmp(&pipeline_frame, &saved, sizeof(saved))) return 65;
+                                }
+                            }
                         }
                     }
                     if (!dump_frame(getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM"), &frame) ||

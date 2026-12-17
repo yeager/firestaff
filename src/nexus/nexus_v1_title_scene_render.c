@@ -72,3 +72,39 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     *receipt = result;
     return 1;
 }
+
+int nexus_v1_live_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_SceneCamera *previous_camera,
+    const int32_t entity_position[3], const uint16_t entity_angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_TitleSceneRenderReceipt *receipt)
+{
+    Nexus_V1_SceneCamera next_camera;
+    Nexus_V1_SceneWindow next_window;
+    Nexus_V1_TitleSceneRenderInput scene;
+    size_t count = 0;
+    if (!frame || !scene_template || !scene_template->dgn || scene_template->dgn_size <= 0 ||
+        !workspace || !previous_camera ||
+        !entity_position || !entity_angles || !transforms || !camera ||
+        !window || !receipt || !workspace->queue || workspace->queue->count)
+        return 0;
+    scene = *scene_template;
+    if (!nexus_v1_title_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
+            previous_camera, entity_position, entity_angles, height_offset,
+            vertical_step, dm, dm_size, camera_parent, scene_parent,
+            &next_camera, &next_window, transforms, transform_capacity, &count))
+        return 0;
+    scene.nodes = transforms;
+    scene.node_count = count;
+    scene.window = &next_window;
+    if (!nexus_v1_title_scene_render(frame, &scene, workspace, receipt)) return 0;
+    *camera = next_camera;
+    *window = next_window;
+    return 1;
+}
