@@ -3386,3 +3386,5 @@ Continue the startup after $8021, including the Arcade Card probe.
 Connect the tile helper's next call and remaining wrapper continuations.
 
 Continue the scene reference after its live lookup call.
+
+Continue the loaded startup bank helper after the setup handoff.

@@ -14160,3 +14160,6 @@ signature as an explicit boundary.
 The timed tile helper now restores both trampoline stages and executes the
 reference bounds check through the live lookup call. JP and US tests cover
 49 coordinate pairs and the invalid-bounds return.
+
+The loaded startup executes the regional setup and preserves the live
+call frames through the bank helper handoff. The JP boot bridge test passes.
