@@ -73,27 +73,63 @@ int main(int argc,char **argv)
     assert(stage->runtime.host.bus.validity==valid);
     TheronV1ColdStage2Timed *timed=&stage->stage2;
     TheronV1SceneColdHost *host=&stage->runtime.host;
-    for (unsigned i=0;i<1000 && host->cpu.pc!=0x401b;i++) {
-        TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
-        if (step!=THERON_STAGE2_TIMED_STEP) {
-            fprintf(stderr,"timed result=%d pc=%04x sp=%02x p=%02x\n",step,host->cpu.pc,host->cpu.sp,host->cpu.p);
-            abort();
+    unsigned steps=0;
+    bool saw_irq=false;
+    while (steps++<2000000 && host->cpu.pc!=0x40f1) {
+        TheronV1CpuIrqSample irq={host->cpu.p,(uint8_t)(~power->irq_disable_mask&7u),
+            display.irq_asserted ? 2u : 0u};
+        if (theron_v1_cpu_irq_vector(irq)) { saw_irq=true; break; }
+        TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(
+            timed,THERON_CPU_CLOCK_HIGH,8);
+        if (step==THERON_STAGE2_TIMED_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+        } else if (step==THERON_STAGE2_TIMED_SERVICE) {
+            TheronV1ColdStage2TimedResult (*poll)(TheronV1ColdStage2Timed *);
+            bool deleting=host->cpu.pc==0xe054;
+            if (host->cpu.pc==0xe04e) {
+                assert(theron_v1_cold_stage2_timed_bm_read_begin(timed,speed,NULL)==THERON_STAGE2_TIMED_WAIT);
+                poll=theron_v1_cold_stage2_timed_bm_read_poll;
+            } else if (host->cpu.pc==0xe054) {
+                assert(theron_v1_cold_stage2_timed_bm_delete_begin(timed,speed,NULL)==THERON_STAGE2_TIMED_WAIT);
+                poll=theron_v1_cold_stage2_timed_bm_delete_poll;
+            } else {
+                fprintf(stderr,"unhandled service pc=%04x\n",host->cpu.pc); abort();
+            }
+            for (unsigned j=0;j<10000;j++) {
+                TheronV1CpuIrqSample service_irq={host->cpu.p,(uint8_t)(~power->irq_disable_mask&7u),
+                    display.irq_asserted ? 2u : 0u};
+                if (theron_v1_cpu_irq_vector(service_irq)) { saw_irq=true; break; }
+                uint64_t used=0;
+                TheronV1ColdStage2TimedResult a=!deleting ?
+                    theron_v1_cold_stage2_timed_bm_read_advance(timed,1000,8,&used) :
+                    theron_v1_cold_stage2_timed_bm_delete_advance(timed,1000,8,&used);
+                if (a==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                else if (a!=THERON_STAGE2_TIMED_READY) {
+                    fprintf(stderr,"service advance=%d pc=%04x used=%llu\n",a,host->cpu.pc,(unsigned long long)used); abort();
+                }
+                a=poll(timed);
+                if (a==THERON_STAGE2_TIMED_READY) break;
+                assert(a==THERON_STAGE2_TIMED_WAIT);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            if (saw_irq) break;
+        } else if (step!=THERON_STAGE2_TIMED_STEP) {
+            fprintf(stderr,"unexpected startup result=%d pc=%04x p=%02x\n",
+                step,host->cpu.pc,host->cpu.p); abort();
         }
-    }
-    assert(host->cpu.pc==0x401b);
-    /* Observe a live VBlank IRQ. The game IRQ handler is caller-owned. */
-    uint64_t used=0;
-    for (unsigned i=0;i<263 && !display.irq_asserted;i++) {
-        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(&stage->runtime.audio,1365,8,&used);
-        assert(r==THERON_V1_CLOCK_BRIDGE_ADVANCED || r==THERON_V1_CLOCK_BRIDGE_FRAME);
-        if (r==THERON_V1_CLOCK_BRIDGE_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
-    assert(display.irq_asserted);
-    TheronV1CpuIrqSample irq={host->cpu.p,(uint8_t)(~power->irq_disable_mask&7u),
-        display.irq_asserted ? 2u : 0u};
-    assert(theron_v1_cpu_irq_vector(irq)==0xfff8);
+    /* The source clear completes before the first unmasked IRQ in these
+     * paired runs. Leave the live IRQ pending for its separate owner. */
+    assert(saw_irq && host->cpu.pc==0x4511);
+    assert(vdc->unavailable_words==0);
+    for (unsigned i=0;i<THERON_V1_VDC_VRAM_WORDS;i++) {
+        assert(vdc->vram[2*i]==0 && vdc->vram[2*i+1]==(i<2048u ? 1u : 0u));
+    }
+    for (unsigned i=0;i<512;i++) assert(vce.colors[i]==0);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
