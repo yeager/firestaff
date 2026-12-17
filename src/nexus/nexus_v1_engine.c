@@ -3182,6 +3182,13 @@ static void nexus_v1_load_hud_geometry(Nexus_V1_Engine *engine)
     }
     data = nexus_v1_read_file(engine, "DM.BIN", &size);
     if (!data) return;
+    /* Bind the geometry to the bytes actually parsed. A successful discovery
+     * receipt can refer to a renamed member or a file changed since discovery. */
+    if (size <= 0 || !asset_memory_matches_md5(data, (size_t)size,
+            engine->hud_geometry_source.canonical_md5)) {
+        free(data);
+        return;
+    }
     if (nexus_v1_hud_layout_parse_dm_bin(
             data, (size_t)size, engine->hud_layout,
             NEXUS_HUD_LAYOUT_ENTRY_COUNT, &layout_count) == 0 &&
