@@ -184,6 +184,10 @@ int main(int argc,char **argv)
     if (getenv("THERON_TEST_POWER_COLD")) {
         TheronV1NativePowerMachine machine={0};
         assert(theron_v1_native_power_machine_bind(&machine,owner));
+        if (getenv("THERON_TEST_POWER_AUTO_RUN")) {
+            assert(theron_v1_native_power_machine_enable_direct_start(&machine));
+            assert(!theron_v1_native_power_machine_enable_direct_start(&machine));
+        }
         unsigned frames=0;
         bool palette_return=false, irq_restore=false, sent_run=false;
         for (unsigned j=0;;j++) {
@@ -198,7 +202,9 @@ int main(int argc,char **argv)
                     display.irq_asserted,vdc->ports.registers[5],frames);
             }
             assert(j<2000000);
-            if (!sent_run && !machine.splash_phase && owner->cpu.pc==0xc8c4) {
+            if (getenv("THERON_TEST_POWER_AUTO_RUN")) {
+                sent_run=machine.direct_start_phase==2;
+            } else if (!sent_run && !machine.splash_phase && owner->cpu.pc==0xc8c4) {
                 /* Publish Run through the physical pad. IRQ scanning owns
                  * the resulting $222D edge. */
                 assert(theron_v1_host_physical_pad_publish(pad,
@@ -229,6 +235,8 @@ int main(int argc,char **argv)
                 {
                     assert(!getenv("THERON_TEST_POWER_UI_IRQ"));
                     uint8_t flag=0;
+                    if (getenv("THERON_TEST_POWER_AUTO_RUN"))
+                        assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
                         owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe11b));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));

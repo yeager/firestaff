@@ -14224,3 +14224,7 @@ Cold startup now follows the live directory response through $E11B.
 The CD drive models simple directory responses without a premature IRQ.
 Loaded startup executes the nested item loop and VDC address call.
 Debug and JP/US boot, power and CD drive tests pass on trv2.
+
+An opt-in direct-start policy holds the physical Run input at the firmware
+title poll and releases it after acceptance. JP/US cold tests pass with
+automatic Run, manual Select and forced UI interrupts.

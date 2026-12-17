@@ -13,6 +13,8 @@ typedef struct {
     uint64_t restore_remaining, splash_remaining;
     TheronV1ResetSplashOpaque splash_opaque;
     unsigned splash_phase;
+    unsigned direct_start_phase;
+    bool direct_start;
     unsigned phase;
     /* During a proven non-dispatching IRQ1, saved A and/or N/Z may be
      * opaque. Their stack slots are private to the IRQ/RTI owner. */
@@ -32,6 +34,9 @@ typedef enum {
 
 bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *,
     TheronV1NativePowerOn *);
+/* Opt in before the first instruction. Publish a physical Run press when
+ * the firmware title loop is ready and release it after acceptance. */
+bool theron_v1_native_power_machine_enable_direct_start(TheronV1NativePowerMachine *);
 /* Advance one source instruction or drain pending clock time. At FRAME call
  * next_frame before continuing. BOUNDARY preserves the live target and, for
  * an unsupported interrupt, records its vector in machine->vector. */

@@ -1,4 +1,6 @@
 #include "theron_v1_native_power_machine.h"
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
 
 enum { POWER_RESET, POWER_IRQ1, POWER_TIMER, POWER_CD, POWER_RESTORE };
 
@@ -8,6 +10,14 @@ bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *m,
     if (!m || !owner || !owner->bound || owner->handed_off ||
         owner->reset.faulted) return false;
     *m=(TheronV1NativePowerMachine){.owner=owner,.bound=true};
+    return true;
+}
+
+bool theron_v1_native_power_machine_enable_direct_start(TheronV1NativePowerMachine *m)
+{
+    if (!m || !m->bound || !m->owner || m->owner->cpu.pc!=0xe0f3u ||
+        m->sample_due || m->direct_start) return false;
+    m->direct_start=true;
     return true;
 }
 
@@ -25,6 +35,23 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
     if (m->boundary) return THERON_POWER_MACHINE_BOUNDARY;
     TheronV1NativePowerOn *o=m->owner;
     if (o->line.between_frames) return THERON_POWER_MACHINE_FRAME;
+    /* $C8C4 is the firmware title poll after the splash. $E118 is
+     * reached after the physical Run edge has been accepted. */
+    if (m->direct_start && !o->reset.pending_master && !m->splash_remaining &&
+        !m->splash_phase && m->phase==POWER_RESET) {
+        if (!m->direct_start_phase && o->cpu.pc==0xc8c4u) {
+            uint8_t held=(uint8_t)(o->pad.held|THERON_PAD_RUN);
+            if (!theron_v1_host_physical_pad_publish(&o->pad,held,true))
+                return THERON_POWER_MACHINE_FAILED;
+            m->direct_start_phase=1;
+        } else if (m->direct_start_phase==1 && o->cpu.pc==0xe118u) {
+            uint8_t held=(uint8_t)(o->pad.held&~THERON_PAD_RUN);
+            if (!theron_v1_host_physical_pad_publish(&o->pad,held,true))
+                return THERON_POWER_MACHINE_FAILED;
+            m->direct_start_phase=2;
+        }
+    }
+
     if (m->phase==POWER_IRQ1) {
         int r=theron_v1_native_reset_irq1_step(o,&m->irq,budget);
         if (r<0) return THERON_POWER_MACHINE_FAILED;
