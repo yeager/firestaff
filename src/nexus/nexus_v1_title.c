@@ -292,14 +292,16 @@ static void nexus_title_load_japanese_menu_layout(
         }
     }
     memcpy(title->retail_menu_layout, layout, sizeof(layout));
-    title->retail_menu_layout_valid = 1;
     title->retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
-    if (title->retail_menu_nbg0_bitmap &&
-        !nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
+    if (title->retail_menu_nbg0_bitmap) {
+        if (nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
             title->retail_menu_source_size, title->retail_menu_nbg0_bitmap,
             NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) {
-        free(title->retail_menu_nbg0_bitmap);
-        title->retail_menu_nbg0_bitmap = NULL;
+            title->retail_menu_layout_valid = 1;
+        } else {
+            free(title->retail_menu_nbg0_bitmap);
+            title->retail_menu_nbg0_bitmap = NULL;
+        }
     }
     free(dm);
 }

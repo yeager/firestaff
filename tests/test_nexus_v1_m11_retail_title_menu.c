@@ -342,7 +342,11 @@ int main(void)
                     &live_state.nexusState.retail_title_menu);
                 if (!live_title || title_load_result != 0 ||
                     live_title->retail_menu_source_region ==
-                        NEXUS_V1_TITLE_MENU_SOURCE_NONE) {
+                        NEXUS_V1_TITLE_MENU_SOURCE_NONE ||
+                    (live_title->retail_menu_source_region ==
+                         NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+                     (!live_title->retail_menu_layout_valid ||
+                      !live_title->retail_menu_nbg0_bitmap))) {
                     fprintf(stderr, "Title load result=%d region=%d\n", title_load_result,
                             live_title ? live_title->retail_menu_source_region : -1);
                     if (live_title) nexus_title_free(live_title);
