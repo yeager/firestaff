@@ -24127,6 +24127,20 @@ static void m11_audio_emit_source_sound_with_volume(
         memset(&atariPayload, 0, sizeof(atariPayload));
         memset(&fmtownsPayload, 0, sizeof(fmtownsPayload));
         if (csbProfile && csbProfile->graphics_path[0] != '\0' &&
+            (csbProfile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+             csbProfile->variant_id == CSB_V1_VARIANT_ST_F20J) &&
+            csb_v1_audio_runtime_load_fmtowns_f20_sound_payload(
+                csbProfile->graphics_path, (int16_t)soundIndex,
+                &fmtownsPayload)) {
+            (void)M11_Audio_PlayCsbFmtownsRuntimePcm(
+                &state->audioState, (const int8_t*)fmtownsPayload.bytes,
+                (int)fmtownsPayload.byteCount, sourceVolume,
+                m11_audio_source_fnv1a(fmtownsPayload.bytes,
+                                        fmtownsPayload.byteCount));
+            csb_v1_audio_runtime_fmtowns_sound_payload_free(&fmtownsPayload);
+            return;
+        }
+        if (csbProfile && csbProfile->graphics_path[0] != '\0' &&
             (csbProfile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csbProfile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             csb_v1_audio_runtime_load_atari_st_sound_payload(
@@ -24210,7 +24224,9 @@ static void m11_audio_emit_source_sound(M11_GameViewState* state,
     /* SOUND.C MEDIA551 uses 127 for a local full-volume Towns event. */
     int volume = state->dm1FmtownsStartupReceiptValid ||
                  (profile && (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA))
+                              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
+                              profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                              profile->variant_id == CSB_V1_VARIANT_ST_F20J))
         ? 127 : 3;
     m11_audio_emit_source_sound_with_volume(state, soundIndex, volume,
                                             fallbackMarker);

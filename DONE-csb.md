@@ -2792,3 +2792,18 @@ F0099 reflects the derived bitmap. The renderer now uses the fixed-point
 source sampler and reflects the destination coordinate. A data-free
 test covers asymmetric samples and clipped bounds. Native inscription
 bitmaps retain their separate unscaled route.
+
+## CSB F20 sound queue and transport (2026-12-17)
+
+SOUND.C F0064/F0065 MEDIA551 uses a 0–127 volume and one pending
+entry per sound index for F20E/F20J. The runtime now uses the FM-Towns
+queue for these variants. Controlled tests cover multiple requests and
+flush order. The F20 transport reads the old graphics table and converts
+RF5C68 samples for the Towns audio sink. Synthetic tests cover decoding;
+original-media playback remains to be verified.
+
+## CSB Atari floor ornament coordinates (2026-12-17)
+
+DUNVIEW.C G0195 selects coordinate set 2 for the round pressure plate
+and tiny pressure pad. The Atari renderer now follows that mapping.
+A data-free test checks every ornament index and relative cell.

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB F20 sound volume, per-index queue and PCM transport.
+- Correct CSB Atari pressure plate and pressure pad coordinate selection.
+
 - Correct CSB Atari wall ornament scaling and reflection order.
 
 - Correct CSB native square timer merging and Atari wall ornament and inscription routing.

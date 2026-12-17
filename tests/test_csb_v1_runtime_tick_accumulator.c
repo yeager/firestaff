@@ -18860,8 +18860,44 @@ static void test_f0261_dispatch_limit(void)
           "F0261 drains the retained event on the following tick");
 }
 
+/* SOUND.C F0064/F0065 MEDIA551: F20E/F20J keep one volume
+ * per sound index and flush all nonzero entries in index order. */
+static void test_f20_sound_pending_by_index(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CsbV1AudioRequest request;
+    int16_t sound = -1, volume = 0;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_ST_F20E;
+    p.party_x = p.party_y = 0;
+    memset(&request, 0, sizeof(request));
+    request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+    request.soundIndex = 0;
+    request.mapX = 4;
+    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
+          p.audio_runtime.fmtownsPendingVolume[0] == 75,
+          "F20 F0064 computes the source scalar volume");
+    request.mapX = 0;
+    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
+          p.audio_runtime.fmtownsPendingVolume[0] == 127,
+          "F20 F0064 retains the loudest request for each index");
+    request.soundIndex = 4;
+    CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
+          p.audio_runtime.fmtownsPendingVolume[4] == 127,
+          "F20 F0064 keeps another sound index pending");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          p.audio_runtime.totalCompletedPlays == 2 &&
+          csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 1, &sound, &volume) &&
+          sound == 0 && volume == 127 &&
+          csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 2, &sound, &volume) &&
+          sound == 4 && volume == 127,
+          "F20 F0065 flushes both sounds in index order");
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    test_f20_sound_pending_by_index();
     test_f0261_zero_delay_remote_sensor();
     test_f0261_dispatch_limit();
     test_f0165_arrow_generator_reclaims_weapon();

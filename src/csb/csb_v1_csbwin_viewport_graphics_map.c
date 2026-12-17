@@ -548,6 +548,8 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     const CSB_V1_DungeonData *dungeon, int level, uint16_t graphic_ordinal,
     uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw)
 {
+    /* DUNVIEW.C G0195, MEDIA009. C15 footprints use a separate path. */
+    static const uint8_t coordinate_sets[9] = {0,0,0,0,2,0,0,2,0};
     uint8_t toc_index;
     const CSB_V1_CSBWinFloorDecorationDescriptor *descriptor;
 
@@ -563,10 +565,11 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     if (toc_index >= CSB_V1_CSBWIN_LAYOUT_022E_FLOOR_DECORATION_TYPE_COUNT)
         return 0;
 
-    /* ReDMCSB DUNVIEW.C G0195 sets all nine Atari floor-ornament coordinate
-     * set indices to zero. Do not select layout->floor_decoration_type here;
-     * that is the distinct CSBWin/non-Atari TOC path. */
-    descriptor = &layout->floor_decoration_descriptors[0][relative_cell];
+    if (toc_index >= sizeof(coordinate_sets)) return 0;
+    /* G0195 selects set 2 for the round pressure plate and tiny pressure pad.
+     * The CSBWin TOC family table is independent of this Atari mapping. */
+    descriptor = &layout->floor_decoration_descriptors[
+        coordinate_sets[toc_index]][relative_cell];
     if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
         descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
         descriptor->source_height == 0u ||

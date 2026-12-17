@@ -1600,6 +1600,38 @@ next:
     }
 }
 
+/* MEDIA009 DUNVIEW.C G0195: all nine source indices, independent of
+ * the CSBWin TOC family table and of optional original media. */
+static void check_atari_floor_coordinate_sets(void)
+{
+    static const uint8_t sets[9] = {0,0,0,0,2,0,0,2,0};
+    CSB_V1_CSBWinViewportLayout022e layout;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_CSBWinFloorDecorationDraw draw;
+    memset(&layout, 0, sizeof(layout));
+    memset(&dungeon, 0, sizeof(dungeon));
+    layout.valid = 1;
+    dungeon.square_bytes = 1;
+    dungeon.level_count = 1;
+    dungeon.map_floor_ornament_count[0] = 1;
+    for (unsigned set = 0; set < 3; ++set) {
+        for (unsigned cell = 0; cell < 9; ++cell) {
+            CSB_V1_CSBWinFloorDecorationDescriptor *d =
+                &layout.floor_decoration_descriptors[set][cell];
+            d->x1 = 0; d->x2 = 15; d->y1 = set; d->y2 = set;
+            d->source_stride = 8; d->source_height = 1;
+        }
+    }
+    for (unsigned toc = 0; toc < 9; ++toc) {
+        dungeon.map_floor_ornament_indices[0][0] = (uint8_t)toc;
+        for (unsigned cell = 0; cell < 9; ++cell) {
+            CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+                &layout, &dungeon, 0, 1, (uint8_t)cell, &draw));
+            CHECK(draw.valid && draw.projection.y1 == sets[toc]);
+        }
+    }
+}
+
 int main(void)
 {
     uint8_t graphic[CSB_V1_CSBWIN_LAYOUT_0232_DECODED_SIZE];
@@ -1934,6 +1966,7 @@ int main(void)
     /* The fixture proves format mechanics.  CI/users may additionally point
      * this at a legally supplied Atari/CSBWin GRAPHICS.DAT to prove that the
      * fixed offsets survive real source bytes. */
+    check_atari_floor_coordinate_sets();
     real_graphics_dat = getenv("FIRESTAFF_CSBWIN_GRAPHICS_DAT");
     real_dungeon_dat = getenv("FIRESTAFF_CSBWIN_DUNGEON_DAT");
     if (real_graphics_dat && real_graphics_dat[0] &&

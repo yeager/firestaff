@@ -1,6 +1,7 @@
 #include "csb_v1_audio_runtime_pc34_compat.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 
@@ -242,8 +243,46 @@ static void test_atari_st_source_table_stops_before_absent_sounds(void)
     CHECK(csb_v1_audio_runtime_atari_st_sound_spec(22) == NULL);
 }
 
+/* Synthetic old-format Towns container. ReDMCSB MEMORY.C F0467,
+ * DATA.C MEDIA507 and TOWNSIO.C F0060 define the layout and conversion. */
+static void test_fmtowns_f20_native_sound(void)
+{
+    enum { count = 563, header = 2 + count * 4 };
+    uint8_t graphics[header + 3 + 10] = {0};
+    const uint8_t record[] = {0, 6, 0, 0x7f, 0x80, 0xff, 0x81, 1, 0xaa, 0xbb};
+    const int8_t expected[] = {0, -127, 127, 0, 126, -1};
+    CsbV1FmtownsSoundPayload payload;
+    size_t i;
+    graphics[0] = (uint8_t)count;
+    graphics[1] = (uint8_t)(count >> 8);
+    graphics[2] = 3;
+    graphics[2 + count * 2] = 3;
+    graphics[2 + 533 * 2] = sizeof(record);
+    graphics[2 + count * 2 + 533 * 2] = sizeof(record);
+    memcpy(graphics + header + 3, record, sizeof(record));
+    CHECK(!csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
+        graphics, sizeof(graphics), 0, &payload));
+    CHECK(csb_v1_audio_runtime_load_fmtowns_f20_sound_payload_bytes(
+        graphics, sizeof(graphics), 0, &payload));
+    if (payload.bytes) {
+        CHECK(payload.byteCount == sizeof(expected));
+        CHECK(payload.spec.graphicIndex == 533 && payload.spec.priority == 11);
+        for (i = 0; i < sizeof(expected) && i < payload.byteCount; ++i)
+            CHECK((int8_t)payload.bytes[i] == expected[i]);
+    }
+    csb_v1_audio_runtime_fmtowns_sound_payload_free(&payload);
+    CHECK(!csb_v1_audio_runtime_load_fmtowns_f20_sound_payload_bytes(
+        graphics, sizeof(graphics) - 2, 0, &payload));
+    CHECK(!csb_v1_audio_runtime_load_fmtowns_f20_sound_payload_bytes(
+        graphics, sizeof(graphics), 22, &payload));
+    graphics[2 + count * 2 + 533 * 2] = 9;
+    CHECK(!csb_v1_audio_runtime_load_fmtowns_f20_sound_payload_bytes(
+        graphics, sizeof(graphics), 0, &payload));
+}
+
 int main(void)
 {
+    test_fmtowns_f20_native_sound();
     test_high_nibble_first_and_repeat_runs();
     test_leading_repeat_uses_existing_psg_level();
     test_malformed_and_short_output_are_rejected();

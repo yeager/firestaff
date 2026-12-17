@@ -304,6 +304,13 @@ void csb_v1_audio_runtime_amiga_sound_payload_free(
 /* ReDMCSB TOWNSIO.C F0709/F0060: F31 records contain a BE16 sample count
  * followed by signed 8-bit PCM played at 5500 Hz. The GRAPHICS.DAT container
  * itself remains F31 little-endian. */
+/* F20E/F20J use the earlier Towns container and unsigned source bytes. */
+int csb_v1_audio_runtime_load_fmtowns_f20_sound_payload(
+    const char* graphicsDatPath, int16_t soundIndex,
+    CsbV1FmtownsSoundPayload* outPayload);
+int csb_v1_audio_runtime_load_fmtowns_f20_sound_payload_bytes(
+    const uint8_t* graphics, size_t graphicsSize, int16_t soundIndex,
+    CsbV1FmtownsSoundPayload* outPayload);
 int csb_v1_audio_runtime_load_fmtowns_sound_payload(
     const char* graphicsDatPath, int16_t soundIndex,
     CsbV1FmtownsSoundPayload* outPayload);
