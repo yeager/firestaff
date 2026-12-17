@@ -1,5 +1,6 @@
 #ifndef CSB_V1_ATARI_MEDIA009_WALL_ORNAMENT_ROUTE_H
 #define CSB_V1_ATARI_MEDIA009_WALL_ORNAMENT_ROUTE_H
+#include "csb_v1_atari_f0115_creature_plan.h"
 typedef struct {
     unsigned char source_view;
     unsigned char bitmap_increment;
@@ -26,5 +27,14 @@ csb_v1_atari_media009_wall_ornament_route(unsigned view, int inscription)
         return native;
     }
     return view < 13 ? routes[view] : empty;
+}
+/* F0129 samples the derived bitmap before F0099 flips its output.
+ * F0132 can subsequently clip the signed source X. */
+static inline int csb_v1_atari_media009_wall_sample(
+    unsigned source_size, unsigned destination_size, unsigned pixel, int flip)
+{
+    if (!destination_size || pixel >= destination_size) return -1;
+    return csb_v1_atari_f0115_scaled_pixel(source_size, destination_size,
+        flip ? destination_size - 1u - pixel : pixel);
 }
 #endif

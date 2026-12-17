@@ -1,4 +1,5 @@
 #include "csb_v1_atari_f0115_creature_plan.h"
+#include "csb_v1_atari_media009_wall_ornament_route.h"
 #include <stdio.h>
 
 int main(void)
@@ -22,5 +23,14 @@ int main(void)
     if (csb_v1_atari_f0115_scaled_pixel(0, 5, 0) != -1 ||
         csb_v1_atari_f0115_scaled_pixel(8, 0, 0) != -1 ||
         csb_v1_atari_f0115_scaled_pixel(8, 5, 5) != -1) return 3;
+    /* F0107 side-wall ornament: F0129 shrinks 16 to 4, then F0099
+     * reverses the derived pixels. Source-first flips and edge sampling
+     * produce different colors for an asymmetric bitmap. */
+    for (i = 0; i < 4; ++i) {
+        if (csb_v1_atari_media009_wall_sample(16, 4, i, 0) != (int)(2 + 4*i) ||
+            csb_v1_atari_media009_wall_sample(16, 4, i, 1) != (int)(14 - 4*i))
+            return 5;
+    }
+    if (csb_v1_atari_media009_wall_sample(16, 4, 4, 1) != -1) return 6;
     return 0;
 }

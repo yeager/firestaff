@@ -2784,3 +2784,11 @@ ornaments and inscriptions. The Atari viewport now routes these cases
 separately, including the front wall patch and native glyphs. Route
 tests and renderer compilation cover the implementation. Matched
 original-frame pixel comparisons remain open.
+
+## CSB Atari wall ornament sampling (2026-12-17)
+
+DUNVIEW.C F0107 shrinks ordinary wall ornaments with F0129 before
+F0099 reflects the derived bitmap. The renderer now uses the fixed-point
+source sampler and reflects the destination coordinate. A data-free
+test covers asymmetric samples and clipped bounds. Native inscription
+bitmaps retain their separate unscaled route.

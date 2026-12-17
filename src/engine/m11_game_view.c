@@ -9429,15 +9429,19 @@ static int m11_csb_atari_st_draw_wall_ornament(
         return 0;
     }
     for (y = 0u; y < target_height; ++y) {
-        const unsigned sy = y * sample_height / target_height;
+        const int sy = route.presentation == 1u ? (int)y :
+            csb_v1_atari_f0115_scaled_pixel(sample_height, target_height, y);
+        if (sy < 0) continue;
         for (x = 0u; x < visible_span.pixel_count; ++x) {
             const unsigned bitmap_x = visible_span.source_offset + x;
-            const unsigned sx = route.presentation == 1u ? bitmap_x :
-                bitmap_x * sample_width / blit_bitmap_width;
-            const unsigned flipped = route.flip_horizontal
-                ? (route.presentation == 1u ? source_width : asset->width) - 1u - sx : sx;
-            const uint8_t source_color = asset->pixels[
-                (size_t)sy * (route.presentation == 1u ? source_width : asset->width) + flipped];
+            const int sx = route.presentation == 1u
+                ? (int)(route.flip_horizontal ? source_width - 1u - bitmap_x : bitmap_x)
+                : csb_v1_atari_media009_wall_sample(sample_width,
+                    blit_bitmap_width, bitmap_x, route.flip_horizontal);
+            uint8_t source_color;
+            if (sx < 0) continue;
+            source_color = asset->pixels[
+                (size_t)sy * (route.presentation == 1u ? source_width : asset->width) + (unsigned)sx];
             uint8_t color;
             if (source_color == 10u) continue;
             color = route.presentation == 1u ? source_color : source_color < 16u
