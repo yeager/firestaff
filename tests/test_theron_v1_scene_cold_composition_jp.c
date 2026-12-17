@@ -89,6 +89,7 @@ typedef struct {
     const TheronV1SceneColdShadowsSource *shadow_source;
     TheronV1SceneColdShadows shadows;
     uint8_t flags[6],mode;
+    uint8_t cold_fill[2]; /* $3985/$3986 from the loaded stage-three sector. */
 } Context;
 typedef struct Bank { uint8_t bytes[2][8192]; } Bank;
 static bool bank_view(void *opaque, uint8_t bank, TheronV1SceneGroundBank *out)
@@ -192,8 +193,15 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     TheronV1ScenePostGroundState post={.count_da=owner->active_count,
         .selected_2df3=ram[0xdf3],.previous_2e39=c->shadows.previous_stage,
         .stage0_bounds=bounds};
-    memcpy(post.old_292b,ram+0x92b,3);
-    memcpy(post.new_292e,ram+0x92e,3);
+    /* $3810 TAI $3985,$2702,$10FE writes $292B from
+     * $3986, then $292C from $3985 and $292D from $3986.
+     * The loaded stage-three bytes supply the source pair. The old
+     * destination is independently checked against the capture. */
+    post.old_292b[0]=c->cold_fill[1];
+    post.old_292b[1]=c->cold_fill[0];
+    post.old_292b[2]=c->cold_fill[1];
+    assert(!memcmp(post.old_292b,ram+0x92b,3));
+    /* $CDF9 overwrites all three $292E bytes before any consumer. */
     uint8_t live_column[THERON_MAX_MAP_SIZE];
     for (int y=0;y<map->height;y++) live_column[y]=map->source_tiles[y][scan.x];
     assert(theron_v1_scene_cold_scan_ground_jp(c->scan_source,&scan,c->world,
@@ -278,6 +286,16 @@ int main(int argc,char **argv)
     theron_v1_world_init(world);
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world,raw,
         (size_t)len,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
+    /* Stage two reads one Track 02 sector to $3800 before JMP
+     * $3800. The private cold trace joins this sector's $3810 TAI
+     * and $3985/$3986 to the later RAM transfer. */
+    uint8_t stage3_tai[7],stage3_fill[2];
+    static const uint8_t expected_tai[]={0xf3,0x85,0x39,0x02,0x27,0xfe,0x10};
+    assert(scene_media_copy_user(raw,(size_t)len,md5,0x71010u,
+        stage3_tai,sizeof stage3_tai));
+    assert(!memcmp(stage3_tai,expected_tai,sizeof stage3_tai));
+    assert(scene_media_copy_user(raw,(size_t)len,md5,0x71185u,
+        stage3_fill,sizeof stage3_fill));
     free(raw);
     theron_v1_vdc_device_init(&vdc);
     initialize_display(profile);
@@ -293,6 +311,7 @@ int main(int argc,char **argv)
         .clock=&clock,.receipt=&receipt,.shadow_source=&shadow_source,
         .initial_slots=&initial_slots,
         .ram=captured_ram,.bank=&bank};
+    memcpy(c.cold_fill,stage3_fill,sizeof c.cold_fill);
     assert(theron_v1_scene_cold_shadows_start_jp(&shadow_source,&c.shadows));
     memcpy(c.flags,profile->scene_assets.neighbors.initial_flags,sizeof c.flags);
     bool irq=false;
