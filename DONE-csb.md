@@ -2873,3 +2873,10 @@ F31 center doors now apply F0111's animated DoorSet 3 random flip
 after selecting the panel. A data-free test checks the shared random
 stream and composed pixels. Matched original framebuffer comparisons
 remain open.
+
+## CSB fake wall retry deadlines (2026-12-17)
+
+F0242 checks the party coordinates even before a champion joins.
+A blocked closing event retains its effect and advances its original
+deadline by one tick. A controlled test covers an overdue toggle and
+closes the wall after the party moves away.

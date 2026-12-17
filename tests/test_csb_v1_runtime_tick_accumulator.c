@@ -3325,6 +3325,46 @@ static void test_csb_f0311_dexterity(void)
     }
 }
 
+static void test_csb_fakewall_empty_party_overdue(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    uint8_t raw[128];
+    int event_index;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((6u << 5) | 0x04u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.game_time = 10u;
+    p.current_level = 0;
+    p.party_x = 1;
+    p.party_y = 0;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 0;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_FAKEWALL;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 5u);
+    event.b_mapX = 1;
+    event.c_effect = DM1_EFFECT_TOGGLE;
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "F0242 accepts overdue toggle");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 0x04u) != 0,
+          "F0242 holds an open fake wall on the empty party square");
+    event_index = find_queued_event_type(&p, DM1_EVENT_FAKEWALL);
+    CHECK(event_index >= 0 &&
+          DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 11u &&
+          p.timeline_queue.events[event_index].c_effect == DM1_EFFECT_TOGGLE,
+          "F0242 retries from the original deadline and retains the toggle");
+    p.party_x = 2;
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 0x04u) == 0,
+          "F0242 closes after the party leaves");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_door_empty_party_retries(void)
 {
     for (int saved = 0; saved <= 1; ++saved) {
@@ -19189,6 +19229,7 @@ int main(void)
     test_csb_invisibility_expiry_marks_champion_icons();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
+    test_csb_fakewall_empty_party_overdue();
     test_csb_door_empty_party_retries();
     test_csb_door_saved_overdue_deadline();
     test_csb_door_saved_rattle();

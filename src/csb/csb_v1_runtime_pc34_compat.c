@@ -27834,14 +27834,16 @@ static int csb_v1_runtime_wall_sensor_matches_dispatch(
 
 static void csb_v1_runtime_requeue_square_state_event(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record,
+    uint32_t source_map_time)
 {
     struct DM1_Event_V1 event;
 
-    if (!profile || !record || profile->game_time >= 0x00ffffffu) return;
+    if (!profile || !record || DM1_MAP_TIME_TIME(source_map_time) >= 0x00ffffffu) return;
     memset(&event, 0, sizeof(event));
+    /* F0242 increments the original event deadline, including late dispatch. */
     event.map_time = DM1_MAP_TIME_MAKE(record->mapIndex,
-                                       profile->game_time + 1u);
+                                       DM1_MAP_TIME_TIME(source_map_time) + 1u);
     event.type = (uint8_t)record->eventType;
     event.priority = (uint8_t)record->aux0;
     event.b_mapX = (uint8_t)record->mapX;
@@ -28149,7 +28151,8 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
     int expected_square_type,
-    uint8_t open_mask)
+    uint8_t open_mask,
+    uint32_t source_map_time)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *square;
@@ -28171,9 +28174,8 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
     if (record->eventType == DM1_EVENT_FAKEWALL &&
         effect == DM1_EFFECT_CLEAR) {
         int group_state;
-        int party_on_square = profile->party_state_valid &&
-            profile->party_state.ChampionCount > 0 &&
-            profile->current_level == record->mapIndex &&
+        /* F0242 tests party coordinates even before a champion joins. */
+        int party_on_square = profile->current_level == record->mapIndex &&
             profile->party_x == record->mapX && profile->party_y == record->mapY;
 
         group_state = csb_v1_runtime_square_has_material_group(
@@ -28181,7 +28183,7 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
         if (party_on_square || group_state > 0) {
             /* F0242 defers a closing C07 by exactly one game tick while a
              * party or material C04 occupies the source square. */
-            csb_v1_runtime_requeue_square_state_event(profile, record);
+            csb_v1_runtime_requeue_square_state_event(profile, record, source_map_time);
             return;
         }
         if (group_state < 0) return;
@@ -29156,7 +29158,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     profile->dungeon_handle, record->mapIndex,
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
-                    profile, record, 6, 0x04u);
+                    profile, record, 6, 0x04u,
+                    source_queue->events[event_indices[i]].map_time);
             }
             break;
         case DM1_EVENT_TELEPORTER:
@@ -29164,7 +29167,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     profile->dungeon_handle, record->mapIndex,
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
-                    profile, record, 5, 0x08u);
+                    profile, record, 5, 0x08u,
+                    source_queue->events[event_indices[i]].map_time);
             }
             break;
         case DM1_EVENT_PIT:
@@ -29172,7 +29176,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     profile->dungeon_handle, record->mapIndex,
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
-                    profile, record, 2, 0x08u);
+                    profile, record, 2, 0x08u,
+                    source_queue->events[event_indices[i]].map_time);
             }
             break;
         case DM1_EVENT_ENABLE_GROUP_GENERATOR:

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB fake wall retry deadlines and party occupancy.
+
 - Correct CSB door retry deadlines and F31 animated door panel orientation.
 
 - Preserve CSB Atari bones records and separate the F31 inventory and HUD palette banks.
