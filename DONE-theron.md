@@ -13906,3 +13906,9 @@ native scene or timing parity.
 - Extended the US timed startup tile copy through its return boundary.
 - The power machine executes the non-nesting timer IRQ return path and
   restores the interrupted CPU. JP and US tests verify live timer acknowledgement.
+- The power machine executes the IRQ2 CD-state merge and clear-service
+  return path. Regional tests cover both live service boundaries and an
+  externally cleared interrupt. Other CD service branches remain open.
+- Reset reaches the indexed VDC initialization at $CCBD. The US startup
+  tile helper returns through the row-coordinate calculation, and the JP
+  startup reaches the $F1E3 service call.

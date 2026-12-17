@@ -712,7 +712,30 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe3b8: /* CLI creates a live IRQ sampling boundary. */
         c.p&=(uint8_t)~4u; c.pc++; *cycles=2;
         r->irq_window=true; r->irq_pc=c.pc; break;
-    case 0xcbe9: return THERON_NATIVE_RESET_BOUNDARY; /* next CC9E service */
+    case 0xcbe9:
+        if (!call(r,&c,0xcbeb,0xcc9e)) goto fault;
+        *cycles=7; break;
+    case 0xcc9e: case 0xcca9: case 0xccb0: case 0xccb4:
+        c.a=c.pc==0xcca9 ? 2 : c.pc==0xccb4 ? 0xc0 : 0;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcca0: case 0xccab: case 0xccb2: case 0xccb6:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            c.pc==0xcca0 || c.pc==0xccab ? 0x20f7 : c.pc==0xccb2 ? 0x20ec : 0x20ed,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xcca2: case 0xccad:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xcca5: case 0xcca7:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xcca5 ? 2 : 3,
+            c.pc==0xcca5 ? 0 : 0x20)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xccb8:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20ee,0)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xccba: c.x=2; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xccbc: c.y=0; c.pc++; *cycles=2; break; /* CLY preserves flags */
+    /* LDA ($EC),Y reads mapped ROM at $C000 on this path. */
+    case 0xccbd: return THERON_NATIVE_RESET_BOUNDARY;
     case 0xcbc2:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;

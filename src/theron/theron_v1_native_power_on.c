@@ -121,8 +121,9 @@ TheronV1PowerRestoreResult theron_v1_native_power_on_irq_restore(
         TheronV1ColdCpu c=o->cpu;
         if (c.pc==o->reset.reset.irq_pc) return THERON_POWER_RESTORE_READY;
         bool timer=c.pc>=0xe6cbu && c.pc<=0xe6ceu;
-        if (!timer && (c.pc<0xe8dfu || c.pc>0xe8e2u)) return THERON_POWER_RESTORE_INVALID;
-        unsigned index=timer ? c.pc-0xe6cbu : c.pc-0xe8dfu;
+        bool cd=c.pc>=0xe73eu && c.pc<=0xe741u;
+        if (!timer && !cd && (c.pc<0xe8dfu || c.pc>0xe8e2u)) return THERON_POWER_RESTORE_INVALID;
+        unsigned index=timer ? c.pc-0xe6cbu : cd ? c.pc-0xe73eu : c.pc-0xe8dfu;
         unsigned cycles=index==3u ? 7u : 4u;
         uint64_t ticks=cycles*(o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
         if (!theron_v1_host_line_clock_can_advance(&o->line,ticks,budget))

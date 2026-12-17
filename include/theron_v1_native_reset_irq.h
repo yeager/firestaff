@@ -18,4 +18,8 @@ bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *,
  * the first transfer/call boundary, 0 after a step, -1 on failure. */
 int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *,
     TheronV1NativeResetIrqEntry *,uint64_t budget);
+/* Execute the non-dispatching IRQ2 path one instruction at a time.
+ * Other CD service branches remain live boundaries. */
+TheronV1PowerTimerResult theron_v1_native_reset_irq2_step(
+    TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget);
 #endif

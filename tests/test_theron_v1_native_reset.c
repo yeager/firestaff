@@ -135,10 +135,9 @@ int main(void)
     assert(main_ram[0x220]==0 && main_ram[0x221]==0xc8);
     assert(main_ram[0x222]==4 && main_ram[0x223]==0 && main_ram[0x224]==0xc8);
     assert(main_ram[0x225]==4 && main_ram[0x21f]==2);
-    unsigned boundary_cycles; bool boundary_speed;
     /* Exercise both the busy and already-initialized VBlank paths. */
     main_ram[0xf5]=0; main_ram[0xf3]=0x80; main_ram[0x241]=0x31;
-    for (unsigned n=0;;n++) {
+    for (unsigned n=0;cpu.pc!=0xcbe9;n++) {
         unsigned cycles; bool speed;
         if (cpu.pc==0xe3c1) main_ram[0x241]=0x32;
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
@@ -161,7 +160,6 @@ int main(void)
         assert(cycles && !speed && n<5);
     }
     assert(cpu.p&4u);
-    assert(theron_v1_native_reset_step(&reset,&boundary_cycles,&boundary_speed)==THERON_NATIVE_RESET_BOUNDARY);
     /* The source dispatch requires the enabled pad, transition and held bits. */
     main_ram[0x227]=0x1f; main_ram[0x22d]=4; main_ram[0x228]=12;
     main_ram[0x284]=0x34; main_ram[0x285]=0x12; cpu.pc=0xe4e0;
@@ -173,6 +171,18 @@ int main(void)
     }
     assert(cpu.pc==0x1234 && main_ram[0xe7]==0x80);
     reset.poll_dispatched=false;
+    /* Execute the live CC9E setup through its first ROM data read. */
+    cpu.pc=0xcbe9;
+    uint8_t call_sp=cpu.sp;
+    for (unsigned n=0;cpu.pc!=0xccbd;n++) {
+        unsigned cycles; bool speed;
+        assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_STEP);
+        assert(cycles && !speed && n<20);
+    }
+    assert(cpu.sp==(uint8_t)(call_sp-2) && cpu.x==2 && cpu.y==0);
+    assert(main_ram[0xf7]==2 && main_ram[0xec]==0 && main_ram[0xed]==0xc0 && main_ram[0xee]==0);
+    assert(main_ram[0x100u|((cpu.sp+1u)&255u)]==0xeb);
+    assert(main_ram[0x100u|((cpu.sp+2u)&255u)]==0xcb);
     /* Exercise the alternate width range with the same mapped source state. */
     saw_vdc_low_three=false;
     cpu.pc=0xe2fe;

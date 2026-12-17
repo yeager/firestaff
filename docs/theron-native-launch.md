@@ -70,3 +70,8 @@ The power machine also executes the timer IRQ's non-nesting return path.
 The timer's indirect dispatch, nested interrupt and callback paths remain
 boundaries. Regional tests verify acknowledgement and return to the
 interrupted instruction.
+
+IRQ2 now executes the live CD-state merge and the clear-service return path.
+Active CD service branches remain boundaries. Reset reaches $CCBD after the
+VDC setup, where the source reads the mapped System Card table. That table
+still needs a BIOS-free implementation before reset can continue.
