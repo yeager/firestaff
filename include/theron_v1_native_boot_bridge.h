@@ -27,6 +27,14 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
  * instructions without partially issuing them. */
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(
     TheronV1NativeBootBridge *,uint64_t scanline_budget);
+/* Publish live VDC/VCE pixels through the stage-two clock. Begin at a
+ * frame origin, finish after FRAME and before next_frame. The caller owns
+ * the viewport, staging storage and background counter until finish/abort.
+ * Aborting discards staging and leaves hardware time unchanged. */
+bool theron_v1_native_boot_bridge_scanout_begin(
+    TheronV1NativeBootBridge *,const TheronV1HostScanout *);
+bool theron_v1_native_boot_bridge_scanout_finish(TheronV1NativeBootBridge *);
+bool theron_v1_native_boot_bridge_scanout_abort(TheronV1NativeBootBridge *);
 /* Call after FRAME and before stepping again. Finish any active scanout
  * first. The runtime exposes scanout and the live physical input port. */
 bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *);

@@ -122,6 +122,25 @@ int main(int argc,char **argv)
                 mouse_checked=true;
             }
             assert(theron_v1_native_boot_bridge_next_frame(bridge));
+            if (frames==1) {
+                /* The bridge must attach scanout to the same live clock and
+                 * devices used by the timed game after the first wrap. */
+                Theron_V1_Viewport viewport={0};
+                viewport.initialized=1;
+                viewport.fb.data=malloc(1); assert(viewport.fb.data);
+                viewport.fb.w=viewport.fb.h=viewport.fb.stride=1;
+                uint16_t background_y=0;
+                uint32_t *pixels=calloc(1024u*512u,sizeof *pixels); assert(pixels);
+                TheronV1HostScanout scanout={.viewport=&viewport,.vce=&vce,
+                    .vce_control=&control,.background_y=&background_y,.staging_rgba=pixels,
+                    .stride=1024,.capacity=1024u*512u,
+                    .width=((vdc->ports.registers[0x0b]&0x7fu)+1u)*8u,
+                    .height=(vdc->ports.registers[0x0d]&0x1ffu)+1u};
+                assert(theron_v1_native_boot_bridge_scanout_begin(bridge,&scanout));
+                assert(!theron_v1_native_boot_bridge_scanout_finish(bridge));
+                assert(theron_v1_native_boot_bridge_scanout_abort(bridge));
+                free(pixels); free(viewport.fb.data);
+            }
         } else if (r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
             fprintf(stderr,"bridge error=%d pc=%04x steps=%u\n",r,stage->runtime.host.cpu.pc,steps);
             abort();

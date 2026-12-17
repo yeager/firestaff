@@ -288,6 +288,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     }
     return fail(b);
 }
+bool theron_v1_native_boot_bridge_scanout_begin(TheronV1NativeBootBridge *b,
+    const TheronV1HostScanout *input)
+{
+    return b && !b->failed && !b->boundary &&
+        theron_v1_native_cold_runtime_scanout_begin(&b->stage.runtime,input);
+}
+bool theron_v1_native_boot_bridge_scanout_finish(TheronV1NativeBootBridge *b)
+{
+    return b && theron_v1_native_cold_runtime_scanout_finish(&b->stage.runtime);
+}
+bool theron_v1_native_boot_bridge_scanout_abort(TheronV1NativeBootBridge *b)
+{
+    return b && theron_v1_native_cold_runtime_scanout_abort(&b->stage.runtime);
+}
 bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *b)
 {
     return b && !b->failed && !b->boundary && !b->stage.runtime.scanout.active &&
@@ -302,6 +316,8 @@ uint16_t theron_v1_native_boot_bridge_vector(const TheronV1NativeBootBridge *b)
 void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *b)
 {
     if (!b) return;
+    if (b->stage.runtime.scanout.active &&
+        !theron_v1_native_cold_runtime_scanout_abort(&b->stage.runtime)) return;
     if (b->power && b->power->handed_off) b->power->io_line=NULL;
     free(b);
 }

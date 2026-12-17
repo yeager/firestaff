@@ -14038,3 +14038,6 @@ its return. JP and US tests cover 64 coordinate cases each.
 
 The scene call owner accepts all thirteen original inline return addresses.
 The paired prelude test checks every address and rejects an invalid frame.
+
+The native boot bridge exposes live incremental scanout begin, finish and
+abort. Paired boot tests attach and abort scanout on the stage-two clock.
