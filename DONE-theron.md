@@ -14257,3 +14257,6 @@ Loaded startup returns from the nested scale helper and dispatches the next
 source branch. The power-machine regression now checks the splash entry.
 The Debug native suite passes on trv2 with 85 executed tests and two skips.
 The three private firmware and palette checks also pass separately.
+
+Loaded startup follows the live item branch comparisons to the next service.
+JP/US keyboard and mouse bridge tests pass in Debug.
