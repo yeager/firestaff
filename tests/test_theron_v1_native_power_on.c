@@ -107,7 +107,7 @@ int main(int argc,char **argv)
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(owner->cpu.pc==0xcbbf && irq==1);
+            assert(owner->cpu.pc==0xcbc2 && irq==1);
             for (unsigned i=0x2000;i<0x2200;i++) assert(vdc->vram[i]==0);
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
             /* $1808 reads CD data but writes belong to the ADPCM device. */

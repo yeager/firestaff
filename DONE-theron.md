@@ -1,3 +1,8 @@
+## 2026-12-17 — restore the reset SATB register
+
+The reset projection executes the $E40B VDC register setup and returns
+to $CBC2. The pinned source check and JP/US power-on tests pass.
+
 ## 2026-12-17 — extend IRQ1 mapping and restore
 
 IRQ1 executes the alternate mapped-memory prefix and reuses the reset
