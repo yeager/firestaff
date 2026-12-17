@@ -1,0 +1,74 @@
+#include "nexus_v1_title_scene_render.h"
+#include <string.h>
+
+int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *in, Nexus_V1_TitleSceneRenderWorkspace *ws,
+    Nexus_V1_TitleSceneRenderReceipt *receipt)
+{
+    Nexus_V1_TitleSceneRenderReceipt result = {0};
+    Nexus_V1_Vdp2SceneInput display;
+    size_t i;
+    if (!frame || !in || !ws || !receipt || !in->nodes || in->node_count < 2 ||
+        in->node_count > 256 || !in->window || !in->level || !in->dgn ||
+        in->dgn_size <= 0 || !in->source_hash_verified || !in->grid_flags ||
+        !in->direction || !in->candidates || !in->bank || !in->packet || !in->raster ||
+        !in->display || !in->display->display || !in->display->display_state_verified ||
+        !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
+        !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
+        in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
+    if (ws->clear_projection_per_node && (!ws->projection->camera || !ws->projection->screen ||
+        ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->camera) ||
+        ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->screen)))
+        return 0;
+    for (i = 0; i < in->node_count; ++i) {
+        size_t vertices, faces, count;
+        if (ws->clear_projection_per_node) {
+            size_t n = ws->projection->projected_vertex_capacity;
+            memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
+            memset(ws->projection->screen, 0, n * sizeof(*ws->projection->screen));
+        }
+        if (i == 0) {
+            Nexus_V1_FlatGridProjection ground;
+            if (!nexus_v1_title_scene_project_ground(&in->nodes[i], in->dgn,
+                    (size_t)in->dgn_size, in->window, in->ground_selector_base,
+                    in->grid_flags, in->direction, in->depth_min, in->depth_max,
+                    in->scale_x, in->scale_y, in->dividend_x, in->dividend_y,
+                    ws->projection, &ground) ||
+                !nexus_v1_scene_ground_bank_candidates(&ground, ws->projection,
+                    in->candidates, ws->candidates, ws->candidate_capacity, &count))
+                return 0;
+            vertices = ground.vertex_count;
+            faces = ground.face_count;
+        } else if (i + 1 == in->node_count) {
+            if (!nexus_v1_title_scene_empty_ceiling(&in->nodes[i], in->dgn,
+                    (size_t)in->dgn_size, in->window)) return 0;
+            ++result.nodes;
+            continue;
+        } else {
+            Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
+            if (!nexus_v1_title_scene_project_transformed(&in->nodes[i], in->level,
+                    in->dgn, in->dgn_size, in->direction, in->depth_min, in->depth_max,
+                    in->scale_x, in->scale_y, in->dividend_x, in->dividend_y,
+                    ws->projection, &mesh) ||
+                !nexus_v1_scene_bank_candidates(&mesh, ws->projection, in->candidates,
+                    ws->candidates, ws->candidate_capacity, &count)) return 0;
+            vertices = (size_t)mesh.vertex_count;
+            faces = (size_t)mesh.face_count;
+        }
+        if (count != faces || !nexus_v1_scene_draw_queue_append(ws->queue, (uint32_t)i,
+                vertices, faces, ws->projection, ws->candidates, in->backfaces_enabled,
+                in->depth_mode, in->near_depth, in->depth_shift)) return 0;
+        ++result.nodes;
+    }
+    result.queued = ws->queue->count;
+    *ws->surface = *in->display->display;
+    if (!nexus_v1_scene_vdp1_rasterize_queue(ws->surface, ws->scratch, in->dgn,
+            in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
+            in->ground_selector_base, in->descending_buckets, in->packet, in->raster,
+            ws->raster, &result.draws)) return 0;
+    display = *in->display;
+    display.display = ws->surface;
+    if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &result.composition)) return 0;
+    *receipt = result;
+    return 1;
+}

@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_project.h"
+#include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
@@ -617,6 +618,51 @@ int main(int argc, char **argv)
                         matches += frame.rgba[pixel] == reference_frame.rgba[pixel];
                     printf("Captured display comparison: %zu / %u equal pixels\n",
                            matches, (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
+                    {
+                        static Nexus_V1_Vdp2SceneFrame pipeline_frame;
+                        static Nexus_V1_SceneVdp1WordSurface blank;
+                        Nexus_V1_TitleSceneRenderInput scene = {0};
+                        Nexus_V1_TitleSceneRenderWorkspace work = {0};
+                        Nexus_V1_TitleSceneRenderReceipt rendered = {0}, before;
+                        Nexus_V1_SceneWindow window;
+                        Nexus_V1_Vdp2SceneInput base = input;
+                        memset(&blank, 0, sizeof(blank));
+                        memset(blank.command_owner, 0xff, sizeof(blank.command_owner));
+                        base.display = &blank;
+                        if (!nexus_v1_scene_window(32, 31, 5, 64, 64, &window) ||
+                            !nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                512, queue_links, queued_faces, 8192)) return 58;
+                        scene.nodes = transformed; scene.node_count = count; scene.window = &window;
+                        scene.level = &level; scene.dgn = dgn; scene.dgn_size = dgn_size;
+                        scene.source_hash_verified = 1;
+                        scene.ground_selector_base = (uint16_t)((ram[0x49b0a] << 8) | ram[0x49b0b]);
+                        scene.grid_flags = grid_flags.flags; scene.direction = direction;
+                        scene.depth_min = -0x140000; scene.depth_max = -0x1999;
+                        scene.scale_x = scene.scale_y = -0x3e800;
+                        scene.dividend_x = scene.dividend_y = 256;
+                        scene.candidates = &bank_state; scene.near_depth = -0x140000;
+                        scene.depth_shift = 10; scene.bank = &bank; scene.packet = &ps;
+                        scene.raster = &rs; scene.display = &base; scene.descending_buckets = 1;
+                        work.projection = &ba; work.candidates = bank_candidates;
+                        work.candidate_capacity = CAP; work.clear_projection_per_node = 1; work.queue = &queue;
+                        work.surface = &raster_b; work.scratch = &batch_scratch; work.raster = &ws;
+                        if (!nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered)) {
+                            fprintf(stderr, "pipeline failed at queue count %zu of %zu\n", queue.count, receipt.commands);
+                            return 59;
+                        }
+                        if (rendered.nodes != count || rendered.queued != receipt.commands ||
+                            memcmp(&pipeline_frame, &frame, sizeof(frame))) {
+                            fprintf(stderr, "pipeline nodes=%zu/%zu queue=%zu/%zu frame_equal=%d\n",
+                                    rendered.nodes, count, rendered.queued, receipt.commands,
+                                    !memcmp(&pipeline_frame, &frame, sizeof(frame)));
+                            return 59;
+                        }
+                        before = rendered;
+                        /* Reusing a populated queue is rejected before touching the frame. */
+                        if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                            memcmp(&rendered, &before, sizeof(before)) ||
+                            memcmp(&pipeline_frame, &frame, sizeof(frame))) return 60;
+                    }
                     if (!dump_frame(getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM"), &frame) ||
                         !dump_frame(getenv("FIRESTAFF_NEXUS_REFERENCE_DEBUG_PPM"),
                                     &reference_frame)) return 53;

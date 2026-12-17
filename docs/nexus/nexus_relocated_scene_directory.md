@@ -392,3 +392,17 @@ the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE TRACE
 --frame 8037 --require-matches 131` with the authenticated Ymir command trace.
 The test also compares the composed output with the captured display. The
 current result is 13,012 equal pixels out of 71,680.
+
+## Source title rendering pipeline
+
+`nexus_v1_title_scene_render` connects the source graph transforms, ground
+and retail projection, texture-bank candidates, depth queue, VDP1 raster and
+title VDP2 composition. The caller supplies scene ownership and render state.
+The test compares the resulting frame with the independently assembled host
+path and rejects reuse of a populated queue.
+
+The test explicitly clears the partial projection workspace for each node,
+matching its reference setup. The workspace also supports retaining values
+across nodes. The correct live ownership and initialization of those values,
+depth state and bucket direction remain to be verified against the source
+runtime. This pipeline is not yet connected to Firestaff presentation.
