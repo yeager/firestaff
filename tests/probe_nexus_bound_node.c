@@ -54,6 +54,36 @@ int main(int argc, char **argv)
         if (nexus_v1_scene_project_bound_node(&node, ram, (size_t)ram_size, 0x06000000,
                 0x060d0564, &level, dgn, dgn_size, direction, -0x140000, -0x1999,
                 -0x3e800, -0x3e800, 256, 256, &b, &receipt)) {
+            /* The source-entry path must reproduce the bound-node projection
+             * without consulting captured mesh memory. */
+            size_t nv = (size_t)receipt.vertex_count, nf = (size_t)receipt.face_count;
+            size_t camera_bytes = nv * sizeof(*b.camera);
+            size_t screen_bytes = nv * sizeof(*b.screen);
+            size_t mask_bytes = nv * sizeof(*b.masks);
+            size_t flag_bytes = nf * sizeof(*b.flags);
+            unsigned char *camera_copy = malloc(camera_bytes);
+            unsigned char *screen_copy = malloc(screen_bytes);
+            unsigned char *mask_copy = malloc(mask_bytes);
+            unsigned char *flag_copy = malloc(flag_bytes);
+            Nexus_V1_DgnStructure3MeshEntryReceipt direct;
+            if (!camera_copy || !screen_copy || !mask_copy || !flag_copy) return 8;
+            memcpy(camera_copy, b.camera, camera_bytes);
+            memcpy(screen_copy, b.screen, screen_bytes);
+            memcpy(mask_copy, b.masks, mask_bytes);
+            memcpy(flag_copy, b.flags, flag_bytes);
+            memset(b.camera, 0, camera_bytes);
+            memset(b.screen, 0, screen_bytes);
+            if (!nexus_v1_scene_project_entry(receipt.entry_index, node.matrix,
+                    &level, dgn, dgn_size, direction, -0x140000, -0x1999,
+                    -0x3e800, -0x3e800, 256, 256, &b, &direct) ||
+                direct.entry_index != receipt.entry_index ||
+                direct.vertex_count != receipt.vertex_count ||
+                direct.face_count != receipt.face_count ||
+                memcmp(camera_copy, b.camera, camera_bytes) ||
+                memcmp(screen_copy, b.screen, screen_bytes) ||
+                memcmp(mask_copy, b.masks, mask_bytes) ||
+                memcmp(flag_copy, b.flags, flag_bytes)) return 9;
+            free(camera_copy); free(screen_copy); free(mask_copy); free(flag_copy);
             ++accepted; faces += receipt.face_count;
 
         }

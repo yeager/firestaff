@@ -98,3 +98,31 @@ The real-data test checks 59 source-bound nodes and 498 static textured faces
 against the authenticated title WRAM and LEV00 data. It also checks rejection
 of a changed runtime selector. This evidence does not establish VDP1 VRAM
 allocation or draw submission.
+
+## Source-entry projection
+
+The native projector can accept a retail Structure3 directory index and a
+camera-space matrix directly. It validates the loaded level's payload hash
+through the existing mesh extractor and projects the extracted vertices and
+normals without a captured Saturn node or mesh pointer.
+
+The bound-projection real-data test compares camera coordinates, screen
+words, masks and face flags against the captured-node route for every bound
+title node. Both routes require caller-supplied projection state. Source
+placement, scene ordering and live draw admission remain separate.
+
+## Structure1E paired placements
+
+Grid cell (32, 27) selects two linked 16-byte Structure1E records.
+The SH-2 path at `0x06013150` calls the lookup and construction routines
+at `0x06019e6c`, `0x0601a25a` and `0x0601a384`. For the two retail
+records the positional offset component is zero. The second record adds a
+half turn. The bounded decoder accepts this zero-offset, flat-ground form.
+
+The real-data test compares both source placements to the retained title
+nodes and checks nine SH-2 anchors and malformed records. Together with
+the flat and floor-decoration decoders, these placements account for all
+59 directory-bound title nodes. Scene link construction and live root
+ownership remain open.
+
+Run `nexus_structure1e_real` with the title camera evidence variables.

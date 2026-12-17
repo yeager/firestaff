@@ -18,6 +18,31 @@ static const uint8_t *span(const uint8_t *p, size_t size, uint32_t base,
     return p + offset;
 }
 
+int nexus_v1_scene_project_entry(
+    int entry_index, const int32_t matrix[12], const Nexus_V1_Level *level,
+    const uint8_t *dgn, int dgn_size, const int32_t direction[3],
+    int32_t zmin, int32_t zmax, int32_t sx, int32_t sy, int32_t dx, int32_t dy,
+    Nexus_V1_SceneNodeProjectionBuffers *b,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt)
+{
+    Nexus_V1_DgnStructure3MeshEntryReceipt extracted;
+    if (!matrix || !level || !dgn || dgn_size <= 0 || !direction || !b || !receipt ||
+        !b->vertices || !b->faces || !b->normals ||
+        b->vertex_capacity < 0 || b->face_capacity < 0 || b->normal_capacity < 0)
+        return 0;
+    if (nexus_v1_level_extract_structure3_mesh_entry(level, dgn, dgn_size,
+            entry_index, b->vertices, b->vertex_capacity, b->faces, b->face_capacity,
+            b->normals, b->normal_capacity, &extracted) != 0 || !extracted.valid)
+        return 0;
+    if (!nexus_v1_scene_project_mesh(&extracted, b->vertices, (size_t)b->vertex_capacity,
+            b->faces, (size_t)b->face_capacity, b->normals, (size_t)b->normal_capacity,
+            matrix, direction, zmin, zmax, sx, sy, dx, dy, b->camera, b->screen,
+            b->masks, b->projected_vertex_capacity, b->flags, b->projected_face_capacity))
+        return 0;
+    *receipt = extracted;
+    return 1;
+}
+
 int nexus_v1_scene_project_node(
     const Nexus_V1_SceneTransform *node, const uint8_t *memory, size_t size,
     uint32_t base, const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
