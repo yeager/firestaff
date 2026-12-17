@@ -43247,6 +43247,15 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             result = m11_nexus_apply_startup_receipt(
                 state,
                 &receipt.host_receipt);
+            if (state->nexusState.title_active &&
+                state->nexusState.retail_title_menu.menu_active &&
+                !state->nexusState.retail_title_menu.configuration_active) {
+                /* The retained Ymir cadence matches two timer units per
+                 * host idle frame. The opening phase is initialized on
+                 * menu entry. */
+                (void)nexus_v1_title_menu_marker_advance(
+                    &state->nexusState.retail_title_menu.marker_clock, 2U);
+            }
             return result == M11_GAME_INPUT_IGNORED
                        ? (mouthRedraw ? M11_GAME_INPUT_REDRAW
                                       : M11_GAME_INPUT_IGNORED)

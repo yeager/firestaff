@@ -1,9 +1,66 @@
 #include "nexus_v1_title_menu_layout.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+    static uint8_t source[112216];
+    static Nexus_TitleScreen title;
+    static Nexus_Framebuffer framebuffer;
+    Nexus_V1_RetailTitleMenuState state;
+    char sha[65];
+    FILE *f;
+    unsigned frame, x, y;
+    if (!path) return 1;
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    if (fread(source, 1, sizeof(source), f) != sizeof(source) || fgetc(f) != EOF) {
+        fclose(f); return 0;
+    }
+    fclose(f);
+    if (firestaff_x68k_media_receipt_sha256_hex(source, sizeof(source), sha, sizeof(sha)) ||
+        strcmp(sha, "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"))
+        return 0;
+    memset(&title, 0, sizeof(title));
+    title.retail_menu_source_bytes = source;
+    title.retail_menu_source_size = sizeof(source);
+    title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+    if (!nexus_v1_title_menu_layout(dm, dm_size, 0, 0, title.retail_menu_layout[0], 5))
+        return 0;
+    title.retail_menu_layout_valid = 1;
+    nexus_v1_retail_title_menu_init(&state);
+    state.menu_active = 1;
+    for (frame = 0; frame < 15; ++frame) {
+        size_t image = 0xb76U + frame * 0x150U;
+        state.marker_clock.frame = (uint16_t)frame;
+        memset(&framebuffer, 0, sizeof(framebuffer));
+        if (!nexus_v1_retail_title_menu_render(&title, &state, &framebuffer, 0))
+            return 0;
+        for (y = 0; y < 24; ++y) {
+            for (x = 0; x < 24; ++x) {
+                unsigned pixel = y * 24 + x;
+                unsigned packed = source[image + pixel / 2];
+                unsigned texel = pixel & 1 ? packed & 15U : packed >> 4;
+                unsigned expected = texel ? 224U + texel : 0U;
+                if (framebuffer.color_buffer[(144 + y) * NEXUS_FB_W + 104 + x] != expected)
+                    return 0;
+                if (x >= 2 && framebuffer.color_buffer[
+                        (144 + y) * NEXUS_FB_W + 191 + x] !=
+                    ((source[image + (y * 24 + 23 - x) / 2] >>
+                      (((y * 24 + 23 - x) & 1U) ? 0U : 4U)) & 15U
+                     ? 224U + ((source[image + (y * 24 + 23 - x) / 2] >>
+                      (((y * 24 + 23 - x) & 1U) ? 0U : 4U)) & 15U) : 0U))
+                    return 0;
+            }
+        }
+    }
+    return 1;
+}
 
 int main(void)
 {
@@ -53,6 +110,7 @@ int main(void)
             clock.frame != 0 || clock.timer != 4 ||
             nexus_v1_title_menu_marker_span(15, &image, &palette)) return 1;
     }
+    if (!check_marker_renderer(dm, sizeof(dm))) return 1;
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))

@@ -40,8 +40,10 @@ Set FIRESTAFF_NEXUS_JAPANESE_DM_BIN to the retail DM.BIN.
 The SH-2 timer subtracts the caller's elapsed value, adds five once when
 the result is nonpositive, and advances the marker index modulo 15.
 The continuous Ymir command trace shows two or three frames per marker
-step and a 37- or 38-frame cycle. The host menu clock still needs a bound
-elapsed-time source before the main-menu marker animation can follow it.
+step and a 37- or 38-frame cycle. The host main menu advances this clock by two timer units per idle frame,
+matching the retained cadence. Its opening phase is initialized from the
+first visible New Game marker in the trace. The elapsed-unit conversion and
+opening phase are inferred from that recording.
 
 The bounded marker timer and source-span helpers implement that rule and
 map the runtime IDs to their authenticated TITLE.BIN image and palette spans.

@@ -403,6 +403,20 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         }
         sprites = resolved;
     }
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+        sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT) {
+        size_t image, palette;
+        if (!nexus_v1_title_menu_marker_span(state->marker_clock.frame,
+                                               &image, &palette)) return 0;
+        if (sprites != resolved) memcpy(resolved, sprites, sizeof(resolved));
+        for (index = 0; index < sprite_count; ++index) {
+            if (resolved[index].width == 24U && resolved[index].height == 24U) {
+                resolved[index].source_offset = (uint32_t)image;
+                resolved[index].palette_offset = (uint32_t)palette;
+            }
+        }
+        sprites = resolved;
+    }
     for (index = 0; index < sprite_count; ++index) {
         if (source_size < (size_t)sprites[index].palette_offset + 32U) {
             return 0;

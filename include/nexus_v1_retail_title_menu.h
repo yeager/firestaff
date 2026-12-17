@@ -1,6 +1,8 @@
 #ifndef NEXUS_V1_RETAIL_TITLE_MENU_H
 #define NEXUS_V1_RETAIL_TITLE_MENU_H
 
+#include "nexus_v1_title_menu_layout.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -58,6 +60,7 @@ typedef struct {
     int stereo_enabled;
     int easy_level_enabled;
     int monster_gauge_enabled;
+    Nexus_V1_TitleMenuMarkerClock marker_clock;
 } Nexus_V1_RetailTitleMenuState;
 
 /* The cold-boot capture shows NEW GAME selected initially. */

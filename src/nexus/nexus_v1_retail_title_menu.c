@@ -11,6 +11,8 @@ void nexus_v1_retail_title_menu_init(Nexus_V1_RetailTitleMenuState *state)
         state->stereo_enabled = 1;
         state->easy_level_enabled = 0;
         state->monster_gauge_enabled = 1;
+        state->marker_clock.frame = 1;
+        state->marker_clock.timer = 4;
     }
 }
 
@@ -106,6 +108,9 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
         if (!state->menu_active) {
             state->menu_active = 1;
             state->selection = NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME;
+            /* First visible New Game marker in the retained Ymir trace. */
+            state->marker_clock.frame = 1;
+            state->marker_clock.timer = 4;
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_MENU_OPENED;
         }
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED;
