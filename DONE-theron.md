@@ -14035,3 +14035,6 @@ JP and US tests cover signed coordinates and boundary values.
 
 The live tile lookup executes bank mapping and address normalization through
 its return. JP and US tests cover 64 coordinate cases each.
+
+The scene call owner accepts all thirteen original inline return addresses.
+The paired prelude test checks every address and rejects an invalid frame.

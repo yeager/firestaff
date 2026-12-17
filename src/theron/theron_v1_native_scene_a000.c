@@ -79,12 +79,17 @@ TheronV1NativeSceneA000Result theron_v1_native_scene_a000_step(
     case 0xa000:
         REQ(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
-        /* The eight source calls in $A097 carry inline arguments. */
-        if (hi!=0xa0u || (lo!=0xc8u && lo!=0xd0u && lo!=0xd8u &&
-            lo!=0xe0u && lo!=0xe8u && lo!=0xfdu && lo!=0x18u && lo!=0x39u)) {
-            /* The last two calls cross the page boundary. */
-            if (hi!=0xa1u || (lo!=0x18u && lo!=0x39u))
-                return THERON_NATIVE_SCENE_A000_INVALID;
+        /* Return addresses of the thirteen JSR $A000 instructions in the
+         * authenticated $A097..$A1A7 scene setup. The helper uses this
+         * frame to read the two inline arguments. */
+        {
+            static const uint16_t returns[]={0xa0c8,0xa0d0,0xa0d8,0xa0e0,
+                0xa0e8,0xa0fd,0xa118,0xa139,0xa14f,0xa162,0xa172,0xa188,0xa19b};
+            uint16_t address=(uint16_t)(lo|((unsigned)hi<<8));
+            bool valid=false;
+            for (size_t i=0;i<sizeof returns/sizeof returns[0];i++)
+                if (returns[i]==address) valid=true;
+            REQ(valid);
         }
         REQ(push(b,&c,0xa0) && push(b,&c,0x02));
         c.pc=s->helper_pc; n=7; break;

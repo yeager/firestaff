@@ -68,6 +68,19 @@ static int run(const char *path,const char *md5)
     assert(cpu.a==1 && cpu.x==2 && cpu.y==3 && cpu.sp==0xec);
     assert(ram[0x2f]==camera.calls[0][3] && ram[0x30]==camera.calls[0][4]);
     assert(ram[0x1ed]==0x0f && ram[0x1ee]==0xa0 && call_cycles>100);
+    /* Every source call, including calls across the page boundary, must
+     * remain valid for the inline-argument helper. */
+    const uint16_t returns[]={0xa0c8,0xa0d0,0xa0d8,0xa0e0,0xa0e8,0xa0fd,
+        0xa118,0xa139,0xa14f,0xa162,0xa172,0xa188,0xa19b};
+    for (unsigned i=0;i<sizeof returns/sizeof returns[0];i++) {
+        cpu=(TheronV1ColdCpu){.pc=0xa000,.sp=0xee};
+        ram[0x1ef]=(uint8_t)returns[i]; ram[0x1f0]=(uint8_t)(returns[i]>>8);
+        assert(theron_v1_native_scene_a000_step(&call,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_A000_STEP);
+        assert(cpu.pc==call.helper_pc && cpu.sp==0xec);
+    }
+    cpu=(TheronV1ColdCpu){.pc=0xa000,.sp=0xee};
+    ram[0x1ef]=0x18; ram[0x1f0]=0xa0;
+    assert(theron_v1_native_scene_a000_step(&call,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_A000_INVALID);
     cpu.pc=0xa097; cpu.p=0x08;
     assert(theron_v1_native_scene_prelude_step(&src,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_PRELUDE_INVALID);
     cpu.p=0; cd[8u*8192u+0x97u]^=1;
