@@ -1,6 +1,6 @@
-## DM1 F0311 PC disassembly (2026-12-17)
+## DM1 F0311 PC and Atari disassembly (2026-12-17)
 
-The decompressed DOS FIRES executable confirms the F0311 random draw order: base, upper bound, then lower bound. File offsets including the MZ header are 0x10974, 0x109D1 and 0x109E4. The minimum dexterity clamp occurs at 0x109BF. Atari binary verification remains open.
+The decompressed DOS FIRES executable confirms the F0311 random draw order: base, upper bound, then lower bound. File offsets including the MZ header are 0x10974, 0x109D1 and 0x109E4. The minimum dexterity clamp occurs at 0x109BF. Atari ST 1.2 disassembly confirms the same order without the minimum clamp. After decoding START.PAK, the F0311 body begins at 0x163E4, with draws at 0x163F0, 0x1644E and 0x16466 and the bounded call at 0x16478. These are decoded-body offsets.
 
 ## DM1 wounded-hand throwing (2026-12-17)
 
