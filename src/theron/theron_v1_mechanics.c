@@ -570,11 +570,20 @@ static int queue_party_pose_change_events(
 {
     const unsigned int queued_before = world->source_actuator_event_count;
 
-    /* CLIKMENU.C F0365 publishes removal before addition.  Its normal
-     * removal call still reports partySquare=1; the destination addition
-     * reports that the party was not already present there. */
+    /* The source teleporter-square departure is evaluated after the party
+     * has left that square. JP $6D:C4A7..C4B1 reaches $C000 with the
+     * linked actuator and its reverted SET is queued through $C05E.
+     * Keep the existing occupancy argument for turns and other families. */
+    int departure_occupied = old_party_square;
+    uint8_t departure_tile;
+    if ((old_level != new_level || old_x != new_x || old_y != new_y) &&
+        theron_v1_world_track02_runtime_tile(
+            world, world->current_dungeon, old_level, old_x, old_y,
+            &departure_tile) &&
+        (departure_tile >> 5) == THERON_TILE_TELEPORTER)
+        departure_occupied = 0;
     if (theron_v1_world_queue_track02_party_events(
-            world, old_level, old_x, old_y, 0, old_party_square,
+            world, old_level, old_x, old_y, 0, departure_occupied,
             old_direction) < 0 ||
         theron_v1_world_queue_track02_party_events(
             world, new_level, new_x, new_y, 1, new_party_square,

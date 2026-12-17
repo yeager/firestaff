@@ -6,6 +6,7 @@
 #include "theron_v1_track02_creature_names.h"
 #include "theron_v1_track02_creature_spawn.h"
 #include "theron_v1_mechanics.h"
+#include "theron_v1_runtime_admission.h"
 #include "theron_v1_boot.h"
 #include "theron_v1_startup_flow.h"
 #include "theron_v1_world.h"
@@ -4525,6 +4526,67 @@ static void test_object_binding_rejects_unverified_locations(void) {
     assert(world.source_object_count == 1);
 }
 
+static void assert_authentic_delayed_teleporter_state(
+    const Theron_V1_World *world) {
+    /* The reverted floor-party actuator at (2,3) schedules SET on
+     * departure. Return before it fires. The reference observes B4 -> BC
+     * while the party is back on the pad. Verify that both movement and
+     * scene inputs read the live state, and that the source byte stays
+     * immutable. This does not assert automatic teleport while standing. */
+    {
+        Theron_V1_World *copy = malloc(sizeof(*copy));
+        Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
+        Theron_V1_Object *pad;
+        uint64_t due = 0u;
+        uint8_t tile = 0u;
+        assert(copy);
+        *copy = *world;
+        copy->party.leader_x = 2;
+        copy->party.leader_y = 3;
+        copy->party.leader_dir = THERON_DIR_EAST;
+        pad = theron_v1_object_at_in_dungeon(copy, 1, 0, 2, 3);
+        assert(pad && pad->state == 0u);
+        assert(theron_v1_runtime_describe_world_draw_cells(copy, cells));
+        assert(cells[0].source_tile_valid && cells[0].source_tile == 0xb4u);
+        assert(theron_v1_turn_party(copy, 1) == 0);
+        assert(copy->source_actuator_event_count == 0u && pad->state == 0u);
+        assert(theron_v1_move_party(copy, THERON_DIR_EAST) == THERON_MOVE_OK);
+        for (unsigned int i = 0; i < copy->source_actuator_event_count; ++i) {
+            const Theron_V1_SourceActuatorEvent *event =
+                &copy->source_actuator_events[i];
+            if (event->source_ref == 0x0c05u && event->source_index == 5u) {
+                assert(event->effect == TQ_ACT_EFFECT_SET &&
+                       event->target_x == 2u && event->target_y == 3u &&
+                       event->delay == 15u);
+                due = event->due_tick;
+            }
+        }
+        assert(due > copy->world_tick + 1u);
+        assert(theron_v1_move_party(copy, THERON_DIR_WEST) == THERON_MOVE_OK);
+        assert(copy->party.leader_x == 2 && copy->party.leader_y == 3);
+        while (copy->world_tick + 1u < due) theron_v1_world_tick(copy);
+        assert(theron_v1_world_track02_runtime_tile(copy, 1, 0, 2, 3, &tile));
+        assert(tile == 0xb4u && pad->state == 0u);
+        theron_v1_world_tick(copy);
+        assert(theron_v1_world_track02_runtime_tile(copy, 1, 0, 2, 3, &tile));
+        assert(tile == 0xbcu && pad->state == 1u);
+        assert(copy->levels[0][0].source_tiles[3][2] == 0xb4u);
+        assert(copy->party.leader_x == 2 && copy->party.leader_y == 3);
+        assert(theron_v1_runtime_describe_world_draw_cells(copy, cells));
+        assert(cells[0].source_tile_valid && cells[0].source_tile == 0xbcu);
+        assert(theron_v1_move_party(copy, THERON_DIR_EAST) == THERON_MOVE_OK);
+        assert(theron_v1_get_move_result(copy, THERON_DIR_WEST) ==
+               THERON_MOVE_TELEPORT);
+        assert(theron_v1_move_party(copy, THERON_DIR_WEST) ==
+               THERON_MOVE_TELEPORT);
+        assert(copy->current_level == 1 && copy->party.leader_x == 6 &&
+               copy->party.leader_y == 0);
+        free(copy);
+        printf("  authentic delayed teleporter state reaches draw and movement OK\n");
+    }
+
+}
+
 static void test_authentic_coordinate_teleporter_without_endpoint(
     const uint8_t *ud, size_t ud_size,
     const uint8_t *track02, size_t track02_size) {
@@ -4568,6 +4630,8 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         }
         assert(found_actuator);
     }
+
+    assert_authentic_delayed_teleporter_state(&world);
 
     /* Authentic US AKUTUBA M0 teleporter record 0 is at (0,0) and points to
      * (2,3) on M0. Start from the source-verified pose (1,0,north), turn
@@ -4616,12 +4680,14 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         assert(exit_direction >= 0);
         assert(theron_v1_move_party(&world, exit_direction) == THERON_MOVE_OK);
     }
-    assert(world.source_actuator_event_count == 0u);
+    assert(world.source_actuator_event_count == 1u);
+    assert(world.source_actuator_events[0].source_ref == 0x0c05u &&
+           world.source_actuator_events[0].effect == TQ_ACT_EFFECT_SET);
     assert(world.party.leader_x != 2 || world.party.leader_y != 3);
     assert(theron_v1_world_queue_track02_party_events(
                &world, 0, 2, 1, 0, 1, 0) == 0);
     printf("  authentic Track 02 closed B4 teleporter remains passable floor OK\n");
-    printf("  authentic reverted B4 party actuator remains silent on exit OK\n");
+    printf("  authentic reverted B4 party actuator queues on departure OK\n");
 
     {
         const Theron_V1_SourceObjectRecord *directional_source = NULL;
@@ -6966,6 +7032,7 @@ static void test_authentic_jp_akutuba_coordinate_teleporter(
         teleporter->flags = original_flags;
     }
 
+    assert_authentic_delayed_teleporter_state(world);
     printf("  authentic JP Akutuba coordinate teleporter host route commits OK\n");
     free(world);
 }
