@@ -10635,14 +10635,15 @@ static int m11_csb_present_atari_st_entrance(
     step = state->csbState.startup_entrance_opening_active
         ? state->csbState.startup_entrance_opening_step : 0;
     if (step < 0) step = 0;
-    if (step > 64) step = 64;
+    if (step > 32) step = 32;
     {
-        /* ReDMCSB DATA.C maps the closed source doors into C430/C431 at
-         * x=0..104 and x=105..231. F0438 shrinks each aperture by two
-         * pixels per rendered step, revealing the source image edges. */
-        const int offset = step * 2;
+        /* ENTRANCE.C F0438 decrements the left box's right edge
+         * and increments the right box's left edge by four pixels
+         * before composing each Atari frame. */
+        const int offset = step * 4;
         const int left_visible = 105 - offset;
         const int right_visible = 127 - offset;
+        const int right_x = 105 + offset;
         if (left_visible > 0) {
             for (int row = 0; row < 161; ++row) {
                 memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width,
@@ -10653,7 +10654,7 @@ static int m11_csb_present_atari_st_entrance(
         if (right_visible > 0) {
             for (int row = 0; row < 161; ++row) {
                 memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width +
-                           (size_t)(105 + offset),
+                           (size_t)right_x,
                        right + (size_t)row * right_width,
                        (size_t)right_visible);
             }
@@ -44036,18 +44037,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                         state->csbState.startup_entrance_opening_step = 1;
                     }
                 } else {
-                    int elapsed =
-                        state->csbState.startup_entrance_opening_delay_ticks +
-                        20;
-                    while (elapsed >= 40 &&
-                           state->csbState.startup_entrance_opening_step < 64) {
-                        elapsed -= 40;
-                        ++state->csbState.startup_entrance_opening_step;
-                    }
-                    state->csbState.startup_entrance_opening_delay_ticks =
-                        elapsed;
+                    /* ENTRANCE.C F0438 (MEDIA009/140) waits one
+                     * M526_WaitVerticalBlank per composite, then advances
+                     * the animation counter until it reaches 32. */
+                    ++state->csbState.startup_entrance_opening_step;
                 }
-                if (state->csbState.startup_entrance_opening_step >= 64) {
+                if (state->csbState.startup_entrance_opening_step >= 32) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;

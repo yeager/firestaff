@@ -88,6 +88,11 @@ int CSB_V1_InputCommandBridge_MenuInputToEventPc34Compat(
     int y,
     struct Dm1V1InputEventPc34Compat* outEvent);
 
+/* F0361 native Atari ST keyboard codes, with the primary
+ * interface table searched before the secondary movement table. */
+int CSB_V1_InputCommandBridge_EnqueueAtariStKeyPc34Compat(
+    CSB_V1_RuntimeProfile *profile, int key_code, int x, int y);
+
 /* Enqueue a single menu input into the CSB V1 runtime's input command
  * queue.  Returns 1 on a successful enqueue, 0 if the input is not
  * a CSB movement/turn command or the queue is full (the shared V1

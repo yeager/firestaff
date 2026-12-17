@@ -2969,3 +2969,21 @@ F0267 requests audible teleporter buzzes on the destination map. F0252
 and F0267 honor F0064's party-map restriction, and movement sound is
 requested after resolving the destination for a surviving group.
 Controlled tests cover chained teleporters and off-party-map retries.
+
+Initial stair transit now resolves subsequent stairs, pits and teleporters
+before notifying floor sensors. The source's bounded chain applies from
+the first stair, with a regression for the intermediate teleporter sensor.
+
+The public F0267 original-object move now resolves transit before either
+sensor notification and restores the source link if final linking fails.
+A focused fixture covers an intermediate one-shot sensor.
+
+## CSB Atari entrance opening timing (2026-12-17)
+
+ENTRANCE.C F0438 (MEDIA009/140) advances its door edges by four
+pixels per vertical blank. The Atari entrance now follows the 32-step
+handoff on the existing 20 ms VBlank clock. A targeted idle-tick test
+covers ST 2.0 and 2.1. Exact moving-door pixels and the separate F31
+VBlank schedule remain unverified.
+
+- Atari ST 2.0/2.1 input uses native normalized key codes. The input bridge regression test covers movement, inventory, save and freeze. Verified on trv2.

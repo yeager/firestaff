@@ -3389,6 +3389,56 @@ static void test_f0267_initial_stairs_cell(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+static void test_f0267_initial_stairs_skips_intermediate_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 4;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(0, 0)] = 0x30u;
+    raw[real_format_square_offset(0, 1)] = 0x30u;
+    raw[real_format_square_offset(0, 2)] = 6u << 5;
+    raw[real_format_square_offset(1, 1)] = (3u << 5) | 0x14u;
+    raw[real_format_square_offset(2, 1)] = (5u << 5) | 0x18u;
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 2);
+    test_put_le16(raw, 64, 3);
+    test_put_le16(raw, 120, 0xfffeu);
+    test_put_le16(raw, 122, (uint16_t)(5u << 10));
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 126, (uint16_t)(1u << 10));
+    test_put_le16(raw, 136, (uint16_t)(3u << 10));
+    test_put_le16(raw, 138, (uint16_t)(2u << 13));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 160, 0xfffeu);
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (uint16_t)((DM1_EFFECT_SET << 3) | 0x40u));
+    test_put_le16(raw, 166, make_sensor_target(0, 2, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    CHECK(csb_v1_runtime_f0267_move_original_object(
+              &p, (uint16_t)(5u << 10), 0, 0, 1, 0, 1, 1) == 1 &&
+          test_get_le16(raw, 120) == (uint16_t)(5u << 10),
+          "F0267 initial stairs resolve the following teleporter");
+    CHECK(p.audio_runtime.totalRequests == 0 &&
+          !(raw[real_format_square_offset(0, 2)] & 0x04u),
+          "F0267 does not notify a sensor on the intermediate stair exit");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_f0267_teleporter_stairs_skips_intermediate_sensor(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -3485,6 +3535,60 @@ static void test_f0267_object_chain_edition_limit(void)
               (v < 2
                ? test_get_le16(raw, 512 + 101 * 2) == (uint16_t)(5u << 10 | 1u << 14)
                : test_get_le16(raw, 1024 + 99 * 6) == (uint16_t)(5u << 10 | 3u << 14)),
+              "F0267 applies the edition chain limit and rotates each hop");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
+static void test_f0267_public_chain_edition_limit(void)
+{
+    const int variants[3] = { CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN };
+    for (int v = 0; v < 3; ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[4096];
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 16;
+        dungeon.level_heights[0] = 8;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.level_offsets[0] = 256;
+        dungeon.square_first_thing_base = 512;
+        dungeon.square_first_thing_count = 102;
+        dungeon.thing_data_bases[1] = 1024;
+        dungeon.thing_type_counts[1] = 101;
+        dungeon.thing_data_bases[5] = 2048;
+        dungeon.thing_type_counts[5] = 1;
+        for (int x = 0; x < 16; ++x) test_put_le16(raw, 60 + x * 2, x * 8);
+        for (int i = 0; i <= 101; ++i) {
+            raw[256 + i] = (uint8_t)((i < 101 ? 5u : 1u) << 5 | 0x10u | (i > 0 && i < 101 ? 8u : 0u));
+            test_put_le16(raw, 512 + i * 2,
+                i < 101 ? (uint16_t)((1u << 10) | i) : 0xfffeu);
+            if (i < 101) {
+                int next = i + 1;
+                test_put_le16(raw, 1024 + i * 6, i == 0 ? (uint16_t)(5u << 10) : 0xfffeu);
+                test_put_le16(raw, 1026 + i * 6,
+                    (uint16_t)((next / 8) | ((next % 8) << 5) | (1u << 10) | (2u << 13)));
+                test_put_le16(raw, 1028 + i * 6, 0);
+            }
+        }
+        test_put_le16(raw, 2048, 0xfffeu);
+        test_put_le16(raw, 2050, 0);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = 15;
+        p.party_y = 7;
+        CHECK(csb_v1_runtime_f0267_move_original_object(&p, 5u << 10,
+                  0, 0, 0, 0, 0, 1) == 1 &&
+              (v < 2
+               ? test_get_le16(raw, 512 + 101 * 2) == (uint16_t)(5u << 10)
+               : test_get_le16(raw, 1024 + 100 * 6) == (uint16_t)(5u << 10 | 3u << 14)),
               "F0267 applies the edition chain limit and rotates each hop");
         p.dungeon_handle = NULL;
         csb_v1_runtime_cleanup(&p);
@@ -19674,8 +19778,56 @@ static void test_f0286_target_random_stream(void)
                 "F0286 rejects diagonal distance before drawing");
 }
 
+static void test_f0267_public_skips_transit_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 176;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(0, 1)] = (1u << 5) | 0x10u;
+    raw[real_format_square_offset(1, 1)] = (5u << 5) | 0x18u;
+    raw[real_format_square_offset(2, 1)] = (1u << 5) | 0x10u;
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 1);
+    test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 120, 5u << 10);
+    test_put_le16(raw, 122, 1u << 10);
+    test_put_le16(raw, 124, 0xfffeu);
+    test_put_le16(raw, 136, 3u << 10);
+    test_put_le16(raw, 138, 2u | (1u << 5) | (2u << 13));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 160, 0xfffeu);
+    test_put_le16(raw, 162, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 164, (DM1_EFFECT_SET << 3) | 0x04u);
+    test_put_le16(raw, 166, make_sensor_target(0, 0, 0));
+    test_put_le16(raw, 176, 0xfffeu);
+    test_put_le16(raw, 178, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 2;
+    CHECK(csb_v1_runtime_f0267_move_original_object(&p, 5u << 10,
+              0, 0, 1, 0, 1, 1) == 1, "F0267 moves original object");
+    CHECK(test_get_le16(raw, 120) == 0xfffeu &&
+          test_get_le16(raw, 124) == (5u << 10),
+          "F0267 links directly to the final square");
+    CHECK(test_get_le16(raw, 162) == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT,
+          "F0267 does not consume a one-shot sensor on the transit square");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    test_f0267_public_skips_transit_sensor();
     test_f0286_target_random_stream();
     test_st_f20_alias_psg_queue();
     test_f0261_zero_delay_remote_sensor();
@@ -19789,8 +19941,10 @@ int main(void)
     test_f0249_audible_teleporter_moves_object_silently();
     test_f0249_pit_then_teleporter_skips_intermediate_sensor();
     test_f0267_initial_stairs_cell();
+    test_f0267_initial_stairs_skips_intermediate_sensor();
     test_f0267_teleporter_stairs_skips_intermediate_sensor();
     test_f0267_object_chain_edition_limit();
+    test_f0267_public_chain_edition_limit();
     test_f0267_self_teleporter_rotated_cell();
     test_f0249_chained_teleporter_skips_intermediate_sensor();
     test_csb_open_pit_moves_empty_party();

@@ -11246,7 +11246,7 @@ static int csb_v1_runtime_resolve_object_transit_chain(
     const CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon, int source_map_x,
     int *out_level, int *out_x, int *out_y, uint16_t *out_thing,
-    int self_target)
+    int self_target, int completed_steps)
 {
     int target_level = *out_level, target_x = *out_x, target_y = *out_y;
     uint16_t target_thing = *out_thing;
@@ -11255,7 +11255,7 @@ static int csb_v1_runtime_resolve_object_transit_chain(
                             profile->variant_id == CSB_V1_VARIANT_ST21_EN)
         ? 999 : 99;
     if (dungeon->square_bytes != 1) return self_target;
-    for (hop = 1; hop < limit && !self_target; ++hop) {
+    for (hop = completed_steps; hop < limit && !self_target; ++hop) {
         int square = csb_v1_dungeon_get_raw_square(
             dungeon, target_level, target_x, target_y);
         if (square < 0) break;
@@ -11386,7 +11386,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                     uint16_t target_thing = *inout_thing;
                     int stop = csb_v1_runtime_resolve_object_transit_chain(
                         profile, dungeon, source_map_x, &target_level, &target_x, &target_y,
-                        &target_thing, 0);
+                        &target_thing, 0, 1);
                     if (target_level == old_level && target_x == old_x &&
                         target_y == old_y && target_thing == old_thing)
                         break;
@@ -11422,94 +11422,62 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
             } else if (square_type == 3) {
                 static const int step_east[4] = { 0, 1, 0, -1 };
                 static const int step_north[4] = { -1, 0, 1, 0 };
-                uint16_t moved_thing;
-                int direction;
-                int cell;
+                int target_x = old_x, target_y = old_y;
+                int direction, opposite, cell, stop, same_square;
+                uint16_t target_thing = old_thing;
 
-                if ((raw_square & 0x04) == 0) {
-                    int target_x = *inout_map_x;
-                    int target_y = *inout_map_y;
-                    if (!csb_v1_runtime_location_after_level_change(
-                            dungeon,
-                            *inout_map_index,
-                            1,
-                            &target_x,
-                            &target_y,
-                            &target_level)) {
-                        break;
-                    }
-                    *inout_map_index = target_level;
-                    *inout_map_x = target_x;
-                    *inout_map_y = target_y;
-                }
+                target_level = old_level;
+                if (!(raw_square & 0x04) &&
+                    !csb_v1_runtime_location_after_level_change(
+                        dungeon, old_level, 1, &target_x, &target_y,
+                        &target_level)) break;
                 direction = csb_v1_runtime_stairs_exit_direction(
-                    dungeon,
-                    *inout_map_index,
-                    *inout_map_x,
-                    *inout_map_y);
-                if (direction < 0) {
-                    *inout_map_index = old_level;
-                    *inout_map_x = old_x;
-                    *inout_map_y = old_y;
-                    break;
-                }
-                cell = (*inout_thing >> 14) & 0x03;
-                /* F0267 rotates the cell using the opposite exit direction. */
-                {
-                    int opposite = (direction + 2) & 3;
-                    cell = (((cell - opposite + 1) & 0x02) >> 1) + opposite;
-                }
-                cell &= 0x03;
-                moved_thing = (uint16_t)((*inout_thing & 0x3FFFu) |
-                                         (uint16_t)(cell << 14));
-                *inout_map_x += step_east[direction];
-                *inout_map_y += step_north[direction];
-                csb_v1_runtime_process_object_floor_sensors_at(
-                    profile, dungeon, *inout_thing, old_level, old_x, old_y,
-                    0);
+                    dungeon, target_level, target_x, target_y);
+                if (direction < 0 || direction > 3) break;
+                opposite = (direction + 2) & 3;
+                cell = (target_thing >> 14) & 3;
+                cell = ((((cell - opposite + 1) & 2) >> 1) + opposite) & 3;
+                target_thing = (uint16_t)((target_thing & 0x3fffu) | (cell << 14));
+                target_x += step_east[direction];
+                target_y += step_north[direction];
+                /* F0267 continues its single bounded transit loop after
+                 * stairs, then calls F0276 only for the original source
+                 * and final destination. */
+                stop = csb_v1_runtime_resolve_object_transit_chain(
+                    profile, dungeon, source_map_x, &target_level,
+                    &target_x, &target_y, &target_thing, 0, 1);
+                if (target_level == old_level && target_x == old_x &&
+                    target_y == old_y && target_thing == old_thing) break;
+                same_square = target_level == old_level &&
+                    target_x == old_x && target_y == old_y;
+                csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                    profile, dungeon, old_thing, old_level, old_x, old_y,
+                    0, same_square ? 1 : -1);
                 if (!csb_v1_runtime_unlink_thing_from_square(
-                        dungeon,
-                        *inout_thing,
-                        old_level,
-                        old_x,
-                        old_y)) {
+                        dungeon, old_thing, old_level, old_x, old_y)) break;
+                *inout_thing = target_thing;
+                *inout_map_index = target_level;
+                *inout_map_x = target_x;
+                *inout_map_y = target_y;
+                if (!csb_v1_runtime_append_thing_to_square_tail(
+                        dungeon, target_thing, target_level, target_x, target_y)) {
+                    *inout_thing = old_thing;
                     *inout_map_index = old_level;
                     *inout_map_x = old_x;
                     *inout_map_y = old_y;
+                    (void)csb_v1_runtime_append_thing_to_square_tail(
+                        dungeon, old_thing, old_level, old_x, old_y);
                     break;
                 }
-                *inout_thing = moved_thing;
+                ++moved_count;
+                csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                    profile, dungeon, target_thing, target_level, target_x, target_y,
+                    1, same_square ? 1 : -1);
+                if (stop) break;
+                continue;
             } else {
                 break;
             }
-            if (!csb_v1_runtime_append_thing_to_square_tail(
-                    dungeon,
-                    *inout_thing,
-                    *inout_map_index,
-                    *inout_map_x,
-                    *inout_map_y)) {
-                *inout_map_index = old_level;
-                *inout_map_x = old_x;
-                *inout_map_y = old_y;
-                *inout_thing = old_thing;
-                (void)csb_v1_runtime_append_thing_to_square_tail(
-                    dungeon,
-                    old_thing,
-                    old_level,
-                    old_x,
-                    old_y);
-                break;
-            }
-            moved_count++;
-            csb_v1_runtime_process_object_floor_sensors_at(
-                profile,
-                dungeon,
-                *inout_thing,
-                *inout_map_index,
-                *inout_map_x,
-                *inout_map_y,
-                1);
-            continue;
         }
         if ((raw_square & 0x08) == 0) break;
         if (csb_v1_runtime_decode_group_teleporter_at_square(
@@ -11538,7 +11506,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                           target_x == *inout_map_x && target_y == *inout_map_y;
             self_target = csb_v1_runtime_resolve_object_transit_chain(
                 profile, dungeon, source_map_x, &target_level, &target_x, &target_y,
-                &result.thing, self_target);
+                &result.thing, self_target, 1);
             if (target_level == *inout_map_index &&
                 target_x == *inout_map_x && target_y == *inout_map_y &&
                 result.thing == *inout_thing)
@@ -11625,25 +11593,39 @@ int csb_v1_runtime_f0267_move_original_object(
         return 0;
     }
 
-    /* ReDMCSB MOVESENS.C F0267 calls F0276 around the actual original
-     * Generic.Next mutation.  This admission deliberately has no decoded
-     * map or detached-object fallback: the source chain and destination
-     * first-thing slot must both belong to loaded PC34 DUNGEON.DAT bytes. */
-    csb_v1_runtime_process_object_floor_sensors_at(
-        profile, dungeon, thing, source_level, source_map_x, source_map_y, 0);
-    if (!csb_v1_runtime_f0163_f0164_object_move_receipt_pc34(
-            dungeon, thing, source_level, source_map_x, source_map_y,
-            destination_level, destination_map_x, destination_map_y, NULL)) {
+    /* F0267 resolves the complete transit chain before either F0276 call.
+     * Only the source and final destination participate in sensor processing. */
+    moved_thing = thing;
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon, source_map_x, &destination_level,
+        &destination_map_x, &destination_map_y, &moved_thing, 0, 0);
+    if (!csb_v1_runtime_square_first_thing_ptr(
+            dungeon, destination_level, destination_map_x, destination_map_y)) {
         return 0;
     }
-
-    moved_thing = thing;
-    csb_v1_runtime_process_object_floor_sensors_at(
-        profile, dungeon, moved_thing, destination_level,
-        destination_map_x, destination_map_y, 1);
-    (void)csb_v1_runtime_apply_object_consequences_at_square(
-        profile, dungeon, &moved_thing, source_map_x, &destination_level,
-        &destination_map_x, &destination_map_y);
+    if (source_level == destination_level && source_map_x == destination_map_x &&
+        source_map_y == destination_map_y && moved_thing == thing) {
+        return 0;
+    }
+    {
+        int same_square = source_level == destination_level &&
+            source_map_x == destination_map_x && source_map_y == destination_map_y;
+        csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+            profile, dungeon, thing, source_level, source_map_x, source_map_y,
+            0, same_square ? 1 : -1);
+        if (!csb_v1_runtime_unlink_thing_from_square(
+                dungeon, thing, source_level, source_map_x, source_map_y)) return 0;
+        if (!csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, moved_thing, destination_level,
+                destination_map_x, destination_map_y)) {
+            (void)csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, thing, source_level, source_map_x, source_map_y);
+            return 0;
+        }
+        csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+            profile, dungeon, moved_thing, destination_level,
+            destination_map_x, destination_map_y, 1, same_square ? 1 : -1);
+    }
     return 1;
 }
 

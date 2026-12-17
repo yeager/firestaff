@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Correct CSB Atari entrance opening cadence and door edge increments.
+
+- Preserve CSB public object-move sensor ordering through transit chains.
+
+- Resolve CSB transit after an initial stair before notifying floor sensors.
+
 - Correct CSB group teleporter and movement sound ownership across maps.
 
 - Corrected CSB F31 door button anchors and scaling using the native C696 coordinates.
