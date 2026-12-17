@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB D0 field ordering, F31 scroll and spell presentation, and native
+  skill, statistic and dead-target behavior.
+
 - Draw visible native CSB teleporters in empty D0 side corridors.
 - Correct CSB FM Towns action icon colors using the native palette.
 

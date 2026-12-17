@@ -952,6 +952,78 @@ static void test_native_d0_fluxcage_before_party_object(void)
     }
 }
 
+typedef struct {
+    int indices[8];
+    int count;
+} TestSideFluxFieldOrder;
+
+static int test_side_flux_field_provider(void *user, int index,
+                                         const uint8_t **pixels,
+                                         int *width, int *height)
+{
+    TestSideFluxFieldOrder *order = user;
+    static uint8_t teleporter[32 * 32], flux[32 * 32], mask[128 * 128];
+    if (!pixels || !width || !height || !order ||
+        (index != 76 && index != 77 && index != 75)) return 0;
+    if (order->count < 8) order->indices[order->count++] = index;
+    memset(teleporter, 4, sizeof(teleporter));
+    memset(flux, 3, sizeof(flux));
+    memset(mask, 15, sizeof(mask));
+    *pixels = index == 76 ? teleporter : index == 77 ? flux : mask;
+    *width = *height = index == 75 ? 128 : 32;
+    return 1;
+}
+
+static void test_native_d0r_flux_before_party_teleporter(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    TestSideFluxFieldOrder order = {{0}, 0};
+    uint8_t raw[49], grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    raw[3 * 7 + 3] = 0xac;
+    raw[4 * 7 + 3] = 0x30;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 4;
+    explosions.entries[0].mapY = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_side_flux_field_provider;
+    cfg.graphic_provider_user_data = &order;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("fluxcage.d0r_then_teleporter_assets", order.count, 3);
+    check_int("fluxcage.d0r_asset", order.indices[0], 77);
+    check_int("fluxcage.d0r_mask", order.indices[1], 75);
+    check_int("fluxcage.party_teleporter_asset", order.indices[2], 76);
+    check_int("fluxcage.party_teleporter_over_field", screen[60 * 320 + 205], 4);
+    check_true("fluxcage.d0r_then_teleporter_rng", random_state == expected);
+}
+
 static int test_side_teleporter_provider(void *user, int index,
                                          const uint8_t **pixels,
                                          int *width, int *height)
@@ -965,6 +1037,66 @@ static int test_side_teleporter_provider(void *user, int index,
     *pixels = index == 76 ? field : mask;
     *width = *height = index == 76 ? 32 : 128;
     return 1;
+}
+
+static int test_side_teleporter_then_object(
+    void *user, const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    int *saw_field = user;
+    (void)blit;
+    *saw_field = screen[60 * stride + 5] == 4;
+    screen[60 * stride + 5] = 9;
+    return 1;
+}
+
+static void test_native_d0_side_teleporter_before_party_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256] = {0}, grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    int saw_field = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 180;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    memset(raw + 100, 0x20, 49);
+    raw[100 + 2 * 7 + 3] = 0xac;
+    raw[100 + 3 * 7 + 3] |= 0x10;
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
+    write_fixture_u16(raw, 0, THING_ENDOFLIST);
+    write_fixture_u16(raw, 2, 8);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_side_teleporter_provider;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_side_teleporter_then_object;
+    cfg.object_sprite_user = &saw_field;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_true("teleporter.d0c_object_saw_side", saw_field);
+    check_int("teleporter.d0c_object_preserved", screen[60 * 320 + 5], 9);
+    check_true("teleporter.d0c_side_rng_once", random_state == expected);
 }
 
 static void test_native_empty_d0_side_teleporters(void)
@@ -1012,6 +1144,80 @@ static void test_native_empty_d0_side_teleporters(void)
     memset(screen, 0x55, sizeof(screen));
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_true("teleporter.d0_hidden_no_rng", random_state == UINT32_C(12345));
+}
+
+typedef struct {
+    int indices[8];
+    int count;
+} TestMixedFieldOrder;
+
+static int test_mixed_field_provider(void *user, int index,
+                                     const uint8_t **pixels,
+                                     int *width, int *height)
+{
+    TestMixedFieldOrder *order = user;
+    static uint8_t teleporter[32 * 32], flux[32 * 32], mask[128 * 128];
+    if (!pixels || !width || !height || !order ||
+        (index != 76 && index != 77 && index != 75)) return 0;
+    if (order->count < 8) order->indices[order->count++] = index;
+    memset(teleporter, 4, sizeof(teleporter));
+    memset(flux, 3, sizeof(flux));
+    memset(mask, 15, sizeof(mask));
+    *pixels = index == 76 ? teleporter : index == 77 ? flux : mask;
+    *width = *height = index == 75 ? 128 : 32;
+    return 1;
+}
+
+static void test_native_mixed_d0_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    TestMixedFieldOrder order = {{0}, 0};
+    uint8_t raw[49], grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    raw[2 * 7 + 3] = 0x30;
+    raw[4 * 7 + 3] = 0xac;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 2;
+    explosions.entries[0].mapY = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_mixed_field_provider;
+    cfg.graphic_provider_user_data = &order;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("mixed_fields.asset_count", order.count, 4);
+    check_int("mixed_fields.left_flux", order.indices[0], 77);
+    check_int("mixed_fields.left_mask", order.indices[1], 75);
+    check_int("mixed_fields.right_teleporter", order.indices[2], 76);
+    check_int("mixed_fields.right_mask", order.indices[3], 75);
+    check_int("mixed_fields.left_pixel", screen[60 * 320 + 5], 3);
+    check_int("mixed_fields.right_pixel", screen[60 * 320 + 205], 4);
+    check_true("mixed_fields.rng_order", random_state == expected);
 }
 
 static void test_runtime_projectile_and_explosion_overlays(void)
@@ -4984,6 +5190,8 @@ static void test_source_evidence(void)
 int main(void)
 {
     test_config_defaults_and_setters();
+    test_native_mixed_d0_fields();
+    test_native_d0r_flux_before_party_teleporter();
     test_runtime_drawer_binding_and_count_helpers();
     test_pc34_f0098_aperture_provider_binding();
     test_real_session_blocks_synthetic_teleporter_field();
@@ -4992,6 +5200,7 @@ int main(void)
     test_native_party_fluxcage_field();
     test_native_d0_side_fluxcage_fields();
     test_native_empty_d0_side_teleporters();
+    test_native_d0_side_teleporter_before_party_object();
     test_native_d0c_teleporter_after_things();
     test_native_d0_fluxcage_before_party_object();
     test_runtime_projectile_and_explosion_overlays();

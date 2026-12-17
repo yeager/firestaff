@@ -1,3 +1,9 @@
+## Native CSB presentation and state follow-up
+
+Compare the D0 mixed fields and F31J scroll raster against matching original
+frames with the required font ROM. Source fixtures cover ordering and glyph
+selection; they do not establish full visual parity.
+
 ## CSB wake input and F31 original HUD verification
 
 Connect a CSB-owned awake mouse resolver if raw pending clicks become reachable

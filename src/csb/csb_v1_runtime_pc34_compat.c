@@ -3775,6 +3775,26 @@ static void csb_v1_runtime_f0331_decay_scents(CSB_V1_RuntimeProfile *profile)
     }
 }
 
+/* DEFS.H SKILL uses an unsigned WORD on Amiga/F31 and a signed
+ * WORD on ST. The shared storage preserves the original 16 bits. */
+static int csb_v1_runtime_skill_temp_value_pc34(
+    const CSB_V1_RuntimeProfile *profile, int16_t raw)
+{
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_REFERENCE_I34_EN:
+    case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+        return (uint16_t)raw;
+    default:
+        return raw;
+    }
+}
+
 /* CHAMPION.C F0331:2332-2361 decrements each positive temporary
  * experience once per time-effects pass for living, non-candidate champions.
  * Zero and negative values are left unchanged. */
@@ -3792,8 +3812,10 @@ static void csb_v1_runtime_f0331_decay_temporary_experience(
         if (!champion->CurrentHealth ||
             champion_index + 1 == profile->candidate_champion_ordinal) continue;
         for (skill = 0; skill < CSB_V1_FULL_SKILL_COUNT; ++skill) {
-            if (champion->SkillTemporaryExperience[skill] > 0)
-                --champion->SkillTemporaryExperience[skill];
+            int16_t raw = champion->SkillTemporaryExperience[skill];
+            if (csb_v1_runtime_skill_temp_value_pc34(profile, raw) > 0)
+                champion->SkillTemporaryExperience[skill] =
+                    (int16_t)((uint16_t)raw - 1u);
         }
     }
 }
@@ -10143,12 +10165,14 @@ int csb_v1_runtime_get_champion_skill_level(
     }
     experience = champion->SkillExperience[skill];
     if (!(skill_index & 0x8000))
-        experience += (uint32_t)(int32_t)champion->SkillTemporaryExperience[skill];
+        experience += (uint32_t)csb_v1_runtime_skill_temp_value_pc34(
+            profile, champion->SkillTemporaryExperience[skill]);
     if (skill > 3) {
         const int base = (skill - 4) >> 2;
         experience += champion->SkillExperience[base];
         if (!(skill_index & 0x8000))
-            experience += (uint32_t)(int32_t)champion->SkillTemporaryExperience[base];
+            experience += (uint32_t)csb_v1_runtime_skill_temp_value_pc34(
+                profile, champion->SkillTemporaryExperience[base]);
     }
     /* F0303:732-737 uses signed long for Atari S20/S21 and unsigned
      * long for MEDIA720 Amiga/F31. Preserve the original 32-bit wrap. */
@@ -10245,14 +10269,11 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         champion,
         CSB_V1_STAT_VIT,
         CSB_V1_STAT_CUR);
-    out->statisticAntifire = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_ANTIFIRE,
-        CSB_V1_STAT_CUR);
-    out->statisticAntimagic = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_ANTIMAGIC,
-        CSB_V1_STAT_CUR);
+    /* F0307 uses the current statistic even when it is zero. */
+    out->statisticAntifire = (uint8_t)champion->Statistics[
+        CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR];
+    out->statisticAntimagic = (uint8_t)champion->Statistics[
+        CSB_V1_STAT_ANTIMAGIC][CSB_V1_STAT_CUR];
     out->statisticWisdom = attack_type == COMBAT_ATTACK_PSYCHIC
         ? (int)(uint8_t)champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR]
         : csb_v1_runtime_stat_or_default(champion, CSB_V1_STAT_WIS, CSB_V1_STAT_CUR);
@@ -10525,25 +10546,25 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
         return 0;
     }
     champion = &profile->party_state.Champions[champion_index];
-    if (champion->CurrentHealth <= 0) {
-        return 0;
+    /* F0322 continues after F0321 rejects a dead champion. Only F0321's
+     * damage is suppressed; the statistics flag and C75 remain owned by
+     * F0322 (also CSBWin PoisonCharacter). */
+    if (champion->CurrentHealth > 0) {
+        poison_damage = poison_attack >> 6;
+        if (poison_damage < 1) poison_damage = 1;
+        if (poison_damage > UINT16_MAX -
+                profile->champion_pending_damage[champion_index]) return 0;
+        profile->champion_pending_damage[champion_index] = (uint16_t)(
+            profile->champion_pending_damage[champion_index] + poison_damage);
     }
-
-    /* F0322 calls F0321 to accumulate damage in G0409. F0320 applies it
-     * after the timeline pass. CSBWin DamageCharacter likewise queues
-     * d.PendingDamage. C75 is scheduled before that damage is applied. */
-    poison_damage = poison_attack >> 6;
-    if (poison_damage < 1) poison_damage = 1;
-    if (poison_damage > UINT16_MAX -
-            profile->champion_pending_damage[champion_index]) return 0;
-    profile->champion_pending_damage[champion_index] = (uint16_t)(
-        profile->champion_pending_damage[champion_index] + poison_damage);
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 
-    dose = (unsigned int)champion->PoisonDose +
-           (unsigned int)poison_attack;
-    if (dose > 0xffffu) dose = 0xffffu;
-    champion->PoisonDose = (uint16_t)dose;
+    if (champion->CurrentHealth > 0) {
+        dose = (unsigned int)champion->PoisonDose +
+               (unsigned int)poison_attack;
+        if (dose > 0xffffu) dose = 0xffffu;
+        champion->PoisonDose = (uint16_t)dose;
+    }
 
     /* F0322 decrements an unsigned WORD, including an adjusted zero. */
     next_attack = (uint16_t)(poison_attack - 1);
@@ -10579,7 +10600,7 @@ static int csb_v1_runtime_dsa_prepare_cause_poison(
         return 0;
     }
     champion = &profile->party_state.Champions[character_selector];
-    if (champion->CurrentHealth <= 0) {
+    if (character_selector + 1 == profile->candidate_champion_ordinal) {
         return 0;
     }
     if (poison_value > 1 && champion->PoisonEventCount == 255u) {
@@ -21476,7 +21497,16 @@ int csb_v1_runtime_add_skill_experience_pc34(
     base = skill_index < 4 ? skill_index : (skill_index - 4) >> 2;
     /* F0303 returns one while resting, suppressing the F0304 level-up. */
     if (gained && !profile->csbwin_party_sleeping) {
+        uint8_t original_maximum[CSB_V1_STAT_COUNT];
         if (!profile->csbwin_random_seed_valid) return -1;
+        /* F0304 adds to unsigned byte maxima without saturation. Obtain
+         * the source increments from F0850 with zero maxima, then apply
+         * them to the native bytes with their original wrap semantics. */
+        for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+            original_maximum[i] = life.statistics[stat_to_lifecycle[i]]
+                [LIFECYCLE_STAT_MAXIMUM];
+            life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM] = 0;
+        }
         rng.seed = profile->csbwin_random_seed;
         if (!F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
                 &life, base, after, modulus, &rng, NULL)) return -1;
@@ -21485,8 +21515,9 @@ int csb_v1_runtime_add_skill_experience_pc34(
         champion->MaximumStamina = life.maxStamina;
         champion->MaximumMana = life.maxMana;
         for (i = 0; i < CSB_V1_STAT_COUNT; ++i)
-            champion->Statistics[i][CSB_V1_STAT_MAX] =
-                life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM];
+            champion->Statistics[i][CSB_V1_STAT_MAX] = (uint8_t)(
+                original_maximum[i] +
+                life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM]);
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
         /* CHAMPION.C F0304:981 marks the base skill, including when
          * the award was for a hidden skill. */
@@ -39220,10 +39251,15 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         }
         before = &profile->party_state.Champions[cause_poison_selector];
         after = &profile_candidate.party_state.Champions[cause_poison_selector];
-        if (before->CurrentHealth <= 0 ||
-            after->CurrentHealth != before->CurrentHealth ||
-            profile_candidate.champion_pending_damage[cause_poison_selector] <=
-                profile->champion_pending_damage[cause_poison_selector]) {
+        /* F0321 rejects dead champions, but F0322 still schedules C75.
+         * Validate the two source outcomes independently. */
+        if (after->CurrentHealth != before->CurrentHealth ||
+            (before->CurrentHealth > 0 &&
+             profile_candidate.champion_pending_damage[cause_poison_selector] <=
+                 profile->champion_pending_damage[cause_poison_selector]) ||
+            (before->CurrentHealth <= 0 &&
+             profile_candidate.champion_pending_damage[cause_poison_selector] !=
+                 profile->champion_pending_damage[cause_poison_selector])) {
             free(dungeon_raw_candidate);
             return 0;
         }

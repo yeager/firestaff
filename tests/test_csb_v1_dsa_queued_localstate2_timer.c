@@ -1271,6 +1271,72 @@ static void test_cause_poison_runtime_save_transaction(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+static void test_cause_poison_dead_champion(void)
+{
+    uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_RuntimeDSAFilterBinding binding;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    const CSB_V1_DSAImportedAction *action;
+    CSB_V1_CSBWinDSARuntimeExecutionReceipt_PC34 receipt;
+
+    memset(&profile, 0, sizeof(profile));
+    memset(&binding, 0, sizeof(binding));
+    memset(&runner, 0, sizeof(runner));
+    make_imported_cause_poison_tail(tail);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.csbwin_extended_features_valid = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.champion_count = 1;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].Fingerprint = 0x2871u;
+    profile.party_state.Champions[0].CurrentHealth = 0;
+    profile.csbwin_appended_tail_valid = 1;
+    profile.csbwin_appended_tail_size = sizeof(tail);
+    profile.csbwin_appended_tail_preserved_size = sizeof(tail);
+    memcpy(profile.csbwin_appended_tail, tail, sizeof(tail));
+    profile.csbwin_appended_tail_fnv1a = fnv1a32(tail, sizeof(tail));
+    binding.dsa_id = 20u;
+    check(csb_v1_chaos_import_extended_save_dsas(
+              &profile.csbwin_extended_dsa_state, tail, sizeof(tail)) == 1,
+          "CausePoison fixture imports the RCS-authenticated DSA owner");
+    action = csb_v1_chaos_find_imported_action(
+        &profile.csbwin_extended_dsa_state, 20, 1u, 0);
+    memset(&receipt, 0, sizeof(receipt));
+    check(action != NULL &&
+              csb_v1_runtime_prepare_csbwin_dsa_filter_stack_runner(
+                  &profile, &binding, 1u, 0, 0u, &runner) == 1 &&
+              csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, action, NULL, 0, NULL) == 1 &&
+              csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
+                  &profile, &receipt) == 1 &&
+              receipt.cause_poison_count == 1u &&
+              receipt.last_cause_poison_health_before == 0 &&
+              receipt.last_cause_poison_health_after == 0 &&
+              receipt.last_cause_poison_pending_before == 0u &&
+              receipt.last_cause_poison_pending_after == 0u &&
+              receipt.last_cause_poison_dose_after == 0u &&
+              receipt.last_cause_poison_event_count_after == 1u &&
+              receipt.last_cause_poison_timer_attack == 127u &&
+              (profile.party_state.Champions[0].Attributes & 0x0100u),
+          "CausePoison on a dead champion schedules C75 without F0321 damage");
+    if (receipt.last_cause_poison_timer_event_index < DM1_EVENT_MAX_COUNT) {
+        profile.timeline_queue.events[receipt.last_cause_poison_timer_event_index]
+            .map_time = DM1_MAP_TIME_MAKE(profile.current_level, profile.game_time);
+        (void)dm1v1_event_fix_existing_placement(
+            &profile.timeline_queue, receipt.last_cause_poison_timer_event_index);
+        check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[0].CurrentHealth == 0 &&
+                  profile.champion_pending_damage[0] == 0u &&
+                  profile.party_state.Champions[0].PoisonEventCount == 1u,
+              "Dead C75 consumes and reschedules without applying damage");
+    }
+    csb_v1_chaos_cleanup(&profile.csbwin_extended_dsa_state);
+    csb_v1_runtime_cleanup(&profile);
+}
+
 int main(void)
 {
     uint8_t raw[16] = { 0 };
@@ -1428,6 +1494,7 @@ int main(void)
     test_talents_store_runtime_receipt();
     test_false_pit_runtime_receipt();
     test_cause_poison_runtime_save_transaction();
+    test_cause_poison_dead_champion();
     test_monster_store_runtime_receipt();
     test_cell_store_runtime_receipt();
     test_object_property_runtime_receipt();

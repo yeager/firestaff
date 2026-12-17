@@ -1,3 +1,15 @@
+## Native CSB rendering and state corrections (2026-12-17)
+
+D0 side fields now follow the native teleporter, flux and object ordering.
+F31 spell overlays use the source state; scroll glyph selection follows
+F31E/F31J text and font paths. F0307 preserves zero elemental statistics,
+F0304 wraps native statistic bytes, and temporary skill experience follows
+the edition's word signedness. F0322 leaves dead targets' health unchanged
+while retaining the source's statistic and timer effects.
+
+Focused source fixtures and the production build pass on trv2. Original
+media dependent M11 pixel comparisons remain unverified where skipped.
+
 ## Native F0115 floor mirroring (2026-12-17)
 
 MEDIA720 floor objects now use the G0209 flip flag and G2026/G2028

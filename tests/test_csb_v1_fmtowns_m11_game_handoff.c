@@ -2087,7 +2087,7 @@ static void check_f31_english_scroll(M11_GameViewState *view)
         for (char *p = text; *p; ++p)
             if (*p != '\n' && ((unsigned char)*p < 32 || (unsigned char)*p > 126))
                 valid = 0;
-        if (valid && text[0] && text[0] != '\n') break;
+        if (valid && text[0] >= 'A' && text[0] <= 'Z') break;
     }
     CHECK(n < d->thing_type_counts[THING_TYPE_SCROLL], "F31E original ordinary scroll exists");
     if (n >= d->thing_type_counts[THING_TYPE_SCROLL]) return;
@@ -2122,8 +2122,12 @@ static void check_f31_english_scroll(M11_GameViewState *view)
         if (frame[py * 320 + px] != art[y * 144 + x]) ++wrong;
     }
     for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+        /* F0340 uses the scroll variant of uppercase letters. */
+        unsigned char glyph = (unsigned char)text[0];
+        if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
+        else if (glyph >= 0x7bu) glyph -= 96u;
         int bit = M11_Font_GetPixel(&view->originalFont,
-            (unsigned char)text[0] * 8 + 3 + x, y);
+            glyph * 8 + 3 + x, y);
         ++tested;
         if (frame[(first_y + y) * 320 + first_x + x] != (bit ? 0 : 15)) ++wrong;
     }
@@ -5978,6 +5982,12 @@ int main(void)
                               live_profile->runtime.party_state.Champions[caster].Incantation[before] != 0,
                           "F31 public rune click reaches the original champion incantation");
                 }
+                /* Deliberately stale host mirror. F0397/F0398 read the
+                 * native champion, including after a save restore. */
+                DM1_ChampionSpellInput savedInput = view.dm1SpellCasting.input[caster];
+                view.dm1SpellCasting.input[caster].symbolStep =
+                    (uint8_t)((live_profile->runtime.party_state.Champions[caster].SymbolStep + 1u) % 4u);
+                view.dm1SpellCasting.input[caster].symbols[0] = 'Z';
                 f31_draw_source_frame(&view, framebuffer, 320, 200);
                 /* CASTER.C:90 blits C009 at C013's bottom-right. C696
                  * 220..264 are identical in CDATA/CJDATA; root C013's
@@ -6031,6 +6041,7 @@ int main(void)
                     }
                 }
                 CHECK(mismatch == 0, "F31 source available/selected rune glyphs match M653 in every mode");
+                view.dm1SpellCasting.input[caster] = savedInput;
                 if (!offsetY) {
                     /* SPELDRAW.C F0393 uses C224+5*caster, visiting all
                      * living slots. C696 CDATA gives these tab origins;

@@ -243,6 +243,15 @@ int csb_v1_f31j_unpack_f0168_text(
     const uint8_t *first_pass, size_t first_pass_size,
     uint8_t *output, size_t output_capacity, size_t *out_size);
 
+/* PANEL.C F0341/F0340 and TEXT.C F0818: F31J scroll lines use
+ * 17-pixel baseline spacing even when a line selects the ASCII font. */
+typedef struct {
+    size_t offset, length;
+    int baseline_y, japanese;
+} CSB_V1_F31JScrollLine;
+int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
+    CSB_V1_F31JScrollLine *lines, size_t capacity, size_t *out_count);
+
 /* TEXT.C F0646 for MEDIA686_F31J.  It copies the largest complete substring
  * whose next glyph would not reach max_width.  Shift-JIS pairs are 16 pixels,
  * ANK bytes are 8, 0x1b/0x7c are zero-width controls, and '|' is an explicit

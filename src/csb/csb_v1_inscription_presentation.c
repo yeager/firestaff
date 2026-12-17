@@ -137,6 +137,42 @@ int csb_v1_f31j_unpack_f0168_text(
     return 1;
 }
 
+int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
+    CSB_V1_F31JScrollLine *lines, size_t capacity, size_t *out_count)
+{
+    size_t length = 0u, start = 0u, count = 0u, visual = 1u, i;
+    int baseline;
+    if (out_count) *out_count = 0u;
+    if (!text || !size || !lines || !capacity || !out_count ||
+        anchor_y < -1024 || anchor_y > 1024) return 0;
+    while (length < size && text[length]) ++length;
+    if (!length || length == size || length > 199u) return 0;
+    /* F0341 counts from the first separator, excluding a final blank line. */
+    for (i = 0u; i < length && text[i] != '\n'; ++i) {}
+    if (i < length) {
+        size_t j;
+        for (j = i + 1u; j < length; ++j) if (text[j] == '\n') ++visual;
+        if (text[length - 1u] != '\n') ++visual;
+        else if (length >= 2u && text[length - 2u] == '\n' && visual > 1u)
+            --visual;
+    }
+    baseline = anchor_y - (int)((17u * visual - 2u) >> 1) + 16;
+    while (start < length) {
+        size_t end = start;
+        if (count >= capacity) return 0;
+        while (end < length && text[end] != '\n') ++end;
+        lines[count].offset = start;
+        lines[count].length = end - start;
+        lines[count].baseline_y = baseline + (int)count * 17;
+        lines[count].japanese = end > start &&
+            csb_v1_f31j_f0818_is_japanese(text + start, end - start);
+        ++count;
+        start = end + 1u;
+    }
+    *out_count = count;
+    return count != 0u;
+}
+
 int csb_v1_f31j_f0646_printable_substring(
     const uint8_t *source, size_t source_size, size_t *in_out_index,
     int max_width, uint8_t *output, size_t output_capacity,

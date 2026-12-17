@@ -1137,6 +1137,30 @@ static void test_csb_f0322_native_poison_words(void)
     }
 }
 
+static void test_csb_f0304_statistic_byte_wrap(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 0x12345678u;
+    p.game_time = 200;
+    c = &p.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    c->SkillExperience[0] = 499;
+    c->MaximumHealth = c->MaximumStamina = 100;
+    c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 255;
+    c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] = 50;
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 0, 1) == 1 &&
+              c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] == 1 &&
+              c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] == 51,
+          "F0304 wraps native statistic bytes when level-up increments exceed 255");
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0331_temporary_experience_cadence(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -1176,6 +1200,38 @@ static void test_csb_f0331_temporary_experience_cadence(void)
           profile.party_state.Champions[2].SkillTemporaryExperience[0] == 1,
           "resting F0331 uses 16-tick cadence and never underflows zero");
     csb_v1_runtime_cleanup(&profile);
+}
+
+static void test_csb_skill_temp_native_word_signedness(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_ST_F20E
+    };
+    unsigned int i;
+    for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        int is_unsigned = i < 2;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->CurrentStamina = c->MaximumStamina = 100;
+        c->SkillExperienceValid = 1;
+        c->SkillTemporaryExperience[0] = (int16_t)0x8000u;
+        CHECK(csb_v1_runtime_get_champion_skill_level(&p, 0, 0) ==
+                  (is_unsigned ? 8 : 1),
+              "F0303 interprets the temporary XP word in native signedness");
+        p.game_time = 63u;
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+                  (uint16_t)c->SkillTemporaryExperience[0] ==
+                      (is_unsigned ? 0x7fffu : 0x8000u),
+              "F0331 decays unsigned high-bit XP while preserving signed ST values");
+        csb_v1_runtime_cleanup(&p);
+    }
 }
 
 static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
@@ -11333,6 +11389,61 @@ static void test_csb_f0321_normal_poison_cloud_rest(void)
           "F0321 normal damage does not wake the resting party");
 }
 
+/* F0324 -> F0321 -> F0307 uses the actual current antifire,
+ * including zero, rather than a synthetic default statistic. */
+static int test_csb_fire_damage_with_antifire(int antifire)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 1000;
+    profile.party_state.Champions[0].MaximumHealth = 1000;
+    for (int i = 0; i < CSB_V1_STAT_COUNT; ++i)
+        for (int j = 0; j < 3; ++j)
+            profile.party_state.Champions[0].Statistics[i][j] = 30;
+    profile.party_state.Champions[0].Statistics[
+        CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR] = (uint16_t)antifire;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 123u;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C000_EXPLOSION_FIREBALL;
+    input.attack = 100;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0, "F0307 fireball created");
+    if (slot < 0) return -1;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0307 fireball dispatched");
+    return 1000 - profile.party_state.Champions[0].CurrentHealth;
+}
+
+static void test_csb_f0307_zero_antifire(void)
+{
+    int zero = test_csb_fire_damage_with_antifire(0);
+    int thirty = test_csb_fire_damage_with_antifire(30);
+    CHECK(zero > thirty && thirty > 0,
+          "F0307 fire damage uses zero current antifire");
+}
+
 static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17251,6 +17362,8 @@ int main(void)
     test_csb_f0319_party_dead_without_leader();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
+    test_csb_skill_temp_native_word_signedness();
+    test_csb_f0304_statistic_byte_wrap();
     test_csb_frozen_group_dispatch();
     test_csb_freeze_life_clock();
     test_csb_f0331_needs_and_statistics();
@@ -17390,6 +17503,7 @@ int main(void)
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_csb_f0324_c25_rejected_slots_advance_rng();
     test_csb_f0321_normal_poison_cloud_rest();
+    test_csb_f0307_zero_antifire();
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
     test_explosion_c25_door_destruction_writeback();

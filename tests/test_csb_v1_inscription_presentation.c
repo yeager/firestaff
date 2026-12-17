@@ -818,6 +818,23 @@ int main(void)
               csb_v1_f31j_f0818_is_japanese(escape, sizeof(escape)),
               "F31J F0818 selects Japanese for high bits or leading ESC before NUL");
     }
+    {
+        const uint8_t rows[] = {'A','B','\n',0x82,0xa0,'\n',0};
+        const uint8_t trailing[] = {'A','\n','B','\n','\n',0};
+        CSB_V1_F31JScrollLine lines[4];
+        size_t count = 0u;
+        check(csb_v1_f31j_scroll_lines(rows, sizeof(rows), 87, lines, 4u, &count) &&
+              count == 2u && lines[0].baseline_y == 87 + 16 - 16 &&
+              lines[1].baseline_y == lines[0].baseline_y + 17 &&
+              !lines[0].japanese && lines[1].japanese &&
+              lines[1].offset == 3u && lines[1].length == 2u,
+              "F31J F0341 uses 17px spacing and F0818 per line");
+        check(csb_v1_f31j_scroll_lines(trailing, sizeof(trailing), 87, lines, 4u, &count) &&
+              count == 3u && lines[0].baseline_y == 87,
+              "F31J F0341 excludes the final blank line from centering");
+        check(!csb_v1_f31j_scroll_lines(rows, sizeof(rows) - 1u, 87, lines, 4u, &count),
+              "F31J scroll layout rejects unterminated input");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

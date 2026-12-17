@@ -403,6 +403,10 @@ static int m11_csb_original_save_runtime_receipt_current(
 static int m11_csb_activate_fmtowns_ending(M11_GameViewState *state);
 static int m11_csb_activate_amiga_ending(M11_GameViewState *state);
 static int m11_csb_is_fmtowns_profile(const CSB_V1_BootProfile *profile);
+static int m11_draw_csb_fmtowns_japanese_label(
+    const M11_GameViewState *state, unsigned char *pixels,
+    int width, int height, int x, int y, const unsigned char *text,
+    int centered, unsigned char foreground, unsigned char background);
 static int m11_csb_bind_verified_dungeon_world_snapshot(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     int direct_save_requested);
@@ -11644,9 +11648,81 @@ static void m11_draw_csb_fmtowns_english_scroll(
         size_t len = strlen(lines[i]);
         int x = vx + anchor_x - (int)((6 * len - (len != 0)) >> 1);
         int y = vy + anchor_y - (((7 * count - 2) >> 1)) + 6 - 5 + i * 7;
-        for (size_t c = 0; c < len; ++c)
+        for (size_t c = 0; c < len; ++c) {
+            unsigned char glyph = (unsigned char)lines[i][c];
+            /* PANEL.C F0340:760-782 selects the scroll glyphs in M653.
+             * F31E uses the same uppercase and punctuation remapping. */
+            if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
+            else if (glyph >= 0x7bu) glyph -= 96u;
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
-                x + (int)c * 6, y, (unsigned char)lines[i][c], 0u, 15, 1);
+                x + (int)c * 6, y, glyph, 0u, 15, 1);
+        }
+    }
+}
+
+/* PANEL.C F0341/F0340 and TEXT.C F0818/F0645/F0644. The F31J
+ * second F0168 pass restores the source byte stream before each line
+ * chooses its own font. Japanese glyphs require the existing ROM owner. */
+static void m11_draw_csb_fmtowns_japanese_scroll(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel;
+    char first[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    uint8_t text[200];
+    CSB_V1_F31JScrollLine lines[32];
+    size_t bytes = 0u, count = 0u;
+    unsigned short thing;
+    int owner, vx, vy, anchor_x, anchor_y;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) ||
+        bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !bp->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= bp->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        bp->runtime.party_state.Champions[owner].Slots[CHAMPION_SLOT_ACTION_HAND];
+    if (THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
+        !csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, thing, first, sizeof(first)) ||
+        !csb_v1_f31j_unpack_f0168_text((const uint8_t *)first, strlen(first) + 1u,
+                                      text, sizeof(text), &bytes) ||
+        !strcmp((const char *)text, "MAGICMAP") ||
+        !strncmp((const char *)text, "MAGICMAP\n", 9) ||
+        strstr((const char *)text, "CREANAME") ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          560u, 1, 1, &anchor_x, &anchor_y) ||
+        !csb_v1_f31j_scroll_lines(text, bytes + 1u, anchor_y, lines, 32u, &count) ||
+        !m11_csb_install_runtime_source_graphic(state, 23u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 23u);
+    if (!panel || !panel->loaded || !panel->pixels ||
+        panel->width != 144u || panel->height != 73u) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    for (size_t i = 0u; i < count; ++i) {
+        const CSB_V1_F31JScrollLine *line = &lines[i];
+        const uint8_t *row = text + line->offset;
+        int y = vy + line->baseline_y;
+        if (!line->length) continue;
+        if (line->japanese) {
+            /* F0952's ROM glyphs are 16px high, with top at baseline-14.
+             * The label helper accepts at most 63 bytes. A literal '|'
+             * is not a supported glyph in that helper. */
+            unsigned char bounded[64];
+            if (line->length >= sizeof(bounded) || memchr(row, '|', line->length)) continue;
+            memcpy(bounded, row, line->length);
+            bounded[line->length] = 0u;
+            (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+                vx + anchor_x, y - 14, bounded, 1, 0u, 15u);
+        } else if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
+                   M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695u) {
+            int x = vx + anchor_x - ((6 * (int)line->length - 1) >> 1);
+            for (size_t c = 0u; c < line->length; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                    x + (int)c * 6, y - 4, row[c], 0u, 15, 1);
+        }
     }
 }
 
@@ -12193,6 +12269,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                             framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
                                              framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_japanese_scroll(state, framebuffer,
+                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_chest(state, framebuffer,
                                     framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
@@ -12243,6 +12321,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
                                          framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_japanese_scroll(state, framebuffer,
+                                          framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_chest(state, framebuffer,
                                 framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
@@ -83916,7 +83996,10 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
         facts.m653_source_bound && g_activeOriginalFont
             ? M11_Font_ResolvedGraphicIndex(g_activeOriginalFont)
             : 0;
-    if (!m11_build_dm1_spell_area_overlay_plan(state, &plan) ||
+    /* F0397/F0398 use the native champion's SymbolStep and Symbols.
+     * CSB's source mirror above supplies those fields; the host UI
+     * buffer can lag a native tick or a restored save. */
+    if (!m11_build_dm1_spell_area_overlay_plan(sourceState, &plan) ||
         !dm1_v1_champion_panel_spell_area_overlay_material_receipt_pc34(
             &plan, &facts, &receipt) ||
         !receipt.drawable) {
