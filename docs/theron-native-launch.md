@@ -103,3 +103,9 @@ The power-on stage-two handoff retains the live peripheral I/O owner, timer
 and ADPCM DMA across the clock transfer. The power owner must remain at a
 stable address until the stage-two runtime is destroyed. Its CPU and clock
 are no longer executable after handoff.
+
+The native entry adapter executes the live $EC02 indirect jump and the
+authenticated $4000 instruction before transferring the power owner to stage
+two. JP/US tests verify the transport, CPU entry, peripheral ownership and
+clock continuity. The preceding System Card service and launch orchestration
+remain caller-owned.

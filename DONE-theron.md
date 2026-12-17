@@ -1,3 +1,7 @@
+## 2026-12-17 — connect native boot entry
+
+- Execute the source-backed $EC02 jump and $4000 instruction, then transfer the live power owner to stage two. JP/US tests verify the handoff and peripheral state on trv2.
+
 ## 2026-12-17 — preserve peripherals through native handoff
 
 - Transfer the live timer, ADPCM DMA and peripheral register ownership to stage two. JP/US tests verify pending RAM writes and register access after handoff on trv2.
