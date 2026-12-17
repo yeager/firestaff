@@ -3,10 +3,11 @@
  * Returns 77 for an unsupported identity. Track identity is checked by
  * the source readers. The private RAM capture is not shipped with the test.
  *
- * The capture supplies the live scan window and $32 at each handler return.
- * Physical banks are initialized from authenticated Track 02 and mutated
- * by the native detach/ground path. IRQ delivery and BIOS display shadows
- * are explicit test inputs. This is not a full CPU or hardware-frame replay.
+ * The captured RAM independently checks the source-derived scan window,
+ * first-stage selection and fill bytes. Physical banks are initialized from
+ * authenticated Track 02 and mutated by the native detach/ground path.
+ * IRQ delivery and BIOS display shadows are explicit test inputs.
+ * This is not a full CPU or hardware-frame replay.
  */
 #include "theron_v1_boot_scene_initializing_jp.h"
 #include "theron_v1_boot_scene_c807_jp.h"
@@ -151,7 +152,11 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     assert(theron_v1_scene_camera_adjacent(&c->scan_source->scan.scan.camera,
         gate.x_0040,gate.y_0041,gate.direction_003f,&target));
     uint8_t slots[THERON_SCENE_INITIAL_SLOTS_WINDOW_SIZE];
-    memcpy(slots,ram+0xc0b,sizeof slots); /* Other owners retain their bytes. */
+    /* $3810 TAI fills $2702..$37FF from $3985/$3986.
+     * The cold writer trace shows only direction zero is subsequently
+     * overwritten by $D54D/$D552 and $D811/$D816 in this window. */
+    for (unsigned i=0;i<sizeof slots;++i)
+        slots[i]=c->cold_fill[(0x2c0bu+i-0x2702u)&1u];
     unsigned slot_count=0;
     assert(theron_v1_scene_initial_slots_jp(c->initial_slots,c->world,
         c->world->current_dungeon,c->world->current_level,target.x,target.y,
