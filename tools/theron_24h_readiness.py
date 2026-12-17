@@ -143,6 +143,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_scene_scan_jp",
     "theron_v1_host_scene_scan_us",
     "theron_v1_scene_ground_bridge",
+    "theron_v1_scene_ground_handler",
     "theron_v1_scene_project_arithmetic",
     "theron_v1_scene_selector_world",
     "theron_v1_scene_open_scan",
