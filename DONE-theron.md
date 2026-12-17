@@ -14260,3 +14260,6 @@ The three private firmware and palette checks also pass separately.
 
 Loaded startup follows the live item branch comparisons to the next service.
 JP/US keyboard and mouse bridge tests pass in Debug.
+
+Loaded startup now copies live item bounds and calls the next preparation
+service. JP/US keyboard and mouse bridge tests pass in Debug.

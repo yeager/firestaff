@@ -230,7 +230,7 @@ int main(int argc,char **argv)
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
     assert(checkpoint_seen && ram_call_seen && stage->runtime.host.bus.mpr[2]==0x80);
-    assert(stage->runtime.host.cpu.sp==0xec && (stage->runtime.host.cpu.p&4u) &&
+    assert(stage->runtime.host.cpu.sp==0xea && (stage->runtime.host.cpu.p&4u) &&
         ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
     assert(helper_seen && vce.address==0x100);
     for (unsigned i=0;i<32;i++) {
@@ -267,7 +267,7 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
     uint16_t handler=(uint16_t)(jlo|((uint16_t)jhi<<8));
-    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x557e : 0x5504));
+    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x5529 : 0x54af));
     uint8_t count, saved_x;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fb8,&count));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8e,&saved_x));
@@ -278,7 +278,8 @@ int main(int argc,char **argv)
     uint16_t vdc_jsr_ret=jp ? 0x5518 : 0x549e;
     assert(ram[0x1e5]==(uint8_t)vdc_jsr_ret && ram[0x1e6]==(uint8_t)(vdc_jsr_ret>>8));
     assert(stage->runtime.host.cpu.x==loop_x && stage->runtime.host.cpu.y==0 &&
-        ram[0x1eb]==loop_x && ram[0x1ec]==1 &&
+        ram[0x1eb]==(uint8_t)(jp ? 0x558b : 0x5511) &&
+        ram[0x1ec]==(uint8_t)((jp ? 0x558b : 0x5511)>>8) &&
         ram[0x1e7]==(uint8_t)vrr_ret && ram[0x1e8]==(uint8_t)(vrr_ret>>8) &&
         ram[0x1e9]==(uint8_t)loop_ret && ram[0x1ea]==(uint8_t)(loop_ret>>8));
     uint8_t add, scaled;
@@ -299,8 +300,14 @@ int main(int argc,char **argv)
     uint8_t published_lo,published_hi;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd5,&published_lo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd6,&published_hi));
-    assert(published_lo==ram[4] && published_hi==ram[5] &&
-        stage->runtime.host.cpu.a==0 && (stage->runtime.host.cpu.p&2u) && !(stage->runtime.host.cpu.p&1u));
+    assert(published_lo==ram[4] && published_hi==ram[5] && !(stage->runtime.host.cpu.p&1u));
+    uint8_t bound_lo,bound_hi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f9d,&bound_lo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f9e,&bound_hi));
+    uint8_t live_lo,live_hi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd7,&live_lo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd8,&live_hi));
+    assert(bound_lo==live_lo && bound_hi==live_hi && stage->runtime.host.cpu.a==live_hi);
     uint16_t dest=(uint16_t)(stream-6u-2u*words*(iterations-1u));
     for (unsigned j=0;j<6;j++) {
         uint8_t actual,expected_byte;
