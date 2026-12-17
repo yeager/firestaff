@@ -146,7 +146,7 @@ int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
     if (!text || !size || !lines || !capacity || !out_count ||
         anchor_y < -1024 || anchor_y > 1024) return 0;
     while (length < size && text[length]) ++length;
-    if (!length || length == size || length > 199u) return 0;
+    if (!length || length == size || length > 511u) return 0;
     /* F0341 counts from the first separator, excluding a final blank line. */
     for (i = 0u; i < length && text[i] != '\n'; ++i) {}
     if (i < length) {
@@ -1982,5 +1982,51 @@ int csb_v1_f31j_object_attributes(int kind, unsigned flags,
         memcpy(out + n, labels[present[i]], len); n += len;
     }
     out[n++] = ')'; out[n] = 0;
+    return 1;
+}
+
+/* PANEL.C F0805 and DUNGEON.C G2214 (F31J). ESC selects the
+ * Japanese ANK font for the English creature names. F0817 replaces every
+ * placeholder, including names with embedded line breaks. */
+int csb_v1_f31j_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type)
+{
+    static const char *const names[27] = {
+        "\033GIANT\n\033SCORPION", "\033SLIME\n\033DEVIL", "\033GIGGLER",
+        "\033GAZER", "\033HELL\n\033HOUND", "\033RUSTER", "\033SCREAMER",
+        "\033ROCKPILE", "\033RIVE", "\033STONE\n\033GOLEM", "\033MUMMY",
+        "\033BLACK\n\033FLAME", "\033SKELETON", "\033COUATL", "\033MON VEXIRK",
+        "\033ARMOURED\n\033WORM", "\033ANT MAN", "\033MUNCHER",
+        "\033DETH\n\033KNIGHT", "\033ZYTAZ", "\033WATER\n\033ELEMENTAL",
+        "\033GREATER\n\033OITU", "\033VIPER\n\033DEMON", "\033LORD CHAOS",
+        "\033RED DRAGON", "\033LORD ORDER", "\033GREY LORD"
+    };
+    static const uint8_t no_creature[] = {
+        0xd3,0xdd,0xbd,0xc0,0xb0,0x82,0xcd,'\n',0x82,0xb1,0x82,0xb1,0x82,0xc9,
+        '\n',0x82,0xa2,0x82,0xc8,0x82,0xa2,0
+    };
+    const char marker[] = "CREANAME";
+    const uint8_t *name;
+    size_t length = 0u, replacement, occurrences = 0u;
+    if (!text || !capacity || creature_type >= 27) return 0;
+    while (length < capacity && text[length]) ++length;
+    if (length == capacity) return 0;
+    name = creature_type < 0 ? no_creature : (const uint8_t *)names[creature_type];
+    replacement = strlen((const char *)name);
+    for (size_t i = 0u; i + sizeof(marker) - 1u <= length; ) {
+        if (!memcmp(text + i, marker, sizeof(marker) - 1u)) {
+            ++occurrences; i += sizeof(marker) - 1u;
+        } else ++i;
+    }
+    if (replacement > sizeof(marker) - 1u &&
+        occurrences > (capacity - 1u - length) / (replacement - (sizeof(marker) - 1u)))
+        return 0;
+    for (size_t i = 0u; i + sizeof(marker) - 1u <= length; ) {
+        if (memcmp(text + i, marker, sizeof(marker) - 1u)) { ++i; continue; }
+        memmove(text + i + replacement, text + i + sizeof(marker) - 1u,
+                length - i - (sizeof(marker) - 1u) + 1u);
+        memcpy(text + i, name, replacement);
+        length = length - (sizeof(marker) - 1u) + replacement;
+        i += replacement;
+    }
     return 1;
 }

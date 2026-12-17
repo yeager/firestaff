@@ -1,3 +1,11 @@
+## CSB inventory dispatch and thrown torches (2026-12-17)
+
+Normal F31J inventory entry now dispatches native item, compass and bone descriptions. Throwing a lit torch refreshes the light palette and clears the acting champion after the successful transaction.
+
+## CSB closed pits and F31J creature scrolls (2026-12-17)
+
+Closed pits use corridor ceiling composition at D0C. F31J CREANAME scrolls expand the group name ahead or the native empty-square text with bounded output.
+
 ## CSB stolen light and D0C object ordering (2026-12-17)
 
 Giggler theft updates the light palette after changing a hand or Illumulet slot. D0C ceiling pixels are drawn before the verified object overlay, preserving the native order.

@@ -4226,8 +4226,9 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
             return;
     } else {
         int type = (raw >> 5) & 7;
-        if (type != 1 && type != 3 && type != 5 &&
-            !(type == 2 && (raw & 0x08))) return;
+        /* F0172 DUNGEON.C:2628-2650 converts a closed pit to
+         * corridor. Both open and closed pits reach F0112 in F0127. */
+        if (type != 1 && type != 2 && type != 3 && type != 5) return;
         if (raw & 0x10) {
             /* F0112 precedes F0115 for D0C. The overlay pass follows
              * this ceiling pass. Admit only a completely bounded D0C

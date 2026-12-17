@@ -953,6 +953,27 @@ int main(void)
         check(!csb_v1_f31j_object_attributes(1, 0x4300u, out, 4u) &&
               out[0] == 0, "F31J F0336 rejects short buffer");
     }
+    {
+        uint8_t text[64] = "CREANAME / CREANAME";
+        uint8_t short_text[9] = "CREANAME";
+        uint8_t empty[64] = "CREANAME";
+        static const uint8_t expected[] = "\033GIANT\n\033SCORPION / \033GIANT\n\033SCORPION";
+        static const uint8_t no_creature[] = {
+            0xd3,0xdd,0xbd,0xc0,0xb0,0x82,0xcd,'\n',0x82,0xb1,0x82,0xb1,0x82,0xc9,
+            '\n',0x82,0xa2,0x82,0xc8,0x82,0xa2,0
+        };
+        check(csb_v1_f31j_creature_name_scroll(text, sizeof(text), 0) &&
+              !memcmp(text, expected, sizeof(expected)),
+              "F31J F0805 replaces every marker with the source multiline name");
+        check(csb_v1_f31j_creature_name_scroll(empty, sizeof(empty), -1) &&
+              !memcmp(empty, no_creature, sizeof(no_creature)),
+              "F31J F0805 uses Japanese no-creature text");
+        check(!csb_v1_f31j_creature_name_scroll(short_text, sizeof(short_text), 0) &&
+              !strcmp((const char *)short_text, "CREANAME"),
+              "F31J F0805 preserves text when capacity is insufficient");
+        check(!csb_v1_f31j_creature_name_scroll(short_text, sizeof(short_text), 27),
+              "F31J F0805 rejects invalid creature type");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

@@ -2521,6 +2521,7 @@ msgstr "GRA ZAMROŻONA"
 #: src/engine/m11_game_view.c:96714 src/engine/m11_game_view.c:96812
 #: src/engine/m11_game_view.c:96909 src/engine/m11_game_view.c:96917
 #: src/engine/m11_game_view.c:96916 src/engine/m11_game_view.c:96932
+#: src/engine/m11_game_view.c:96974 src/engine/m11_game_view.c:96982
 msgid "RESTART THIS GAME"
 msgstr "URUCHOM PONOWNIE TĘ GRĘ"
 
@@ -2588,5 +2589,6 @@ msgstr "URUCHOM PONOWNIE TĘ GRĘ"
 #: src/engine/m11_game_view.c:96715 src/engine/m11_game_view.c:96813
 #: src/engine/m11_game_view.c:96910 src/engine/m11_game_view.c:96918
 #: src/engine/m11_game_view.c:96917 src/engine/m11_game_view.c:96933
+#: src/engine/m11_game_view.c:96975 src/engine/m11_game_view.c:96983
 msgid "QUIT GAME"
 msgstr "ZAKOŃCZ GRĘ"

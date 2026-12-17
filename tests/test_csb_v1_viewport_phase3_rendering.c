@@ -1666,6 +1666,15 @@ static void test_native_d0c_ceiling_pit(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d0c.teleporter_with_things_excluded", calls, 0);
+    /* F0172 normalizes a closed pit to corridor, regardless of its
+     * invisible bit. The upper-map open pit remains visible. */
+    for (int invisible = 0; invisible <= 1; ++invisible) {
+        raw[3 * 7 + 3] = (uint8_t)(0x40 | (invisible ? 0x04 : 0));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d0c.closed_pit.geometry", calls, 1);
+        check_int("ceiling.d0c.closed_pit.pixel", screen[27], 7);
+    }
     {
         uint32_t random_state = UINT32_C(12345);
         raw[3 * 7 + 3] = 0xac;

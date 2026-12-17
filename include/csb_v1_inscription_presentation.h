@@ -359,4 +359,8 @@ int csb_v1_unreadable_inscription_shift(
 int csb_v1_f31j_object_attributes(int kind, unsigned flags,
                                      uint8_t *out, size_t capacity);
 
+/* PANEL.C F0805: expand CREANAME using the F31J source name.
+ * A negative type denotes an empty square. Failure leaves text intact. */
+int csb_v1_f31j_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type);
+
 #endif

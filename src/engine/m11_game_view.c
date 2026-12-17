@@ -11663,13 +11663,54 @@ static void m11_draw_csb_fmtowns_english_scroll(
 /* PANEL.C F0341/F0340 and TEXT.C F0818/F0645/F0644. The F31J
  * second F0168 pass restores the source byte stream before each line
  * chooses its own font. Japanese glyphs require the existing ROM owner. */
+/* F0805 queries F0175 one square ahead, regardless of which creature
+ * is visible in the viewport. The first C04 group in the square owns
+ * the name; an empty square selects the source's no-creature string. */
+static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *text, size_t capacity)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    int thing, direction, x, y;
+    if (!runtime || !runtime->dungeon_handle || !runtime->party_state_valid) return 0;
+    direction = runtime->party_dir & 3;
+    x = runtime->party_x + dx[direction];
+    y = runtime->party_y + dy[direction];
+    {
+        int square = csb_v1_dungeon_get_raw_square(runtime->dungeon_handle,
+                                                    runtime->current_level, x, y);
+        if (square < 0) return 0;
+        thing = csb_v1_dungeon_get_first_thing(runtime->dungeon_handle,
+                                               runtime->current_level, x, y);
+        /* F0161 returns end-of-list for a square without a Thing list;
+         * the loader uses -1 for that case. */
+        if (thing < 0 && !(square & 0x10))
+            return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+    }
+    for (int guard = 0; guard < 1024 && thing >= 0 &&
+         thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+        const uint8_t *record;
+        int type, size;
+        record = csb_v1_dungeon_get_thing_record(runtime->dungeon_handle,
+                                                 (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2) return 0;
+        if (type == THING_TYPE_GROUP) {
+            int creature = csb_v1_runtime_group_record_creature_type(record, size);
+            return creature >= 0 &&
+                csb_v1_f31j_creature_name_scroll(text, capacity, creature);
+        }
+        thing = csb_v1_runtime_next_thing(runtime->dungeon_handle, (uint16_t)thing);
+    }
+    if (thing < 0 || (thing != THING_NONE && thing != THING_ENDOFLIST)) return 0;
+    return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+}
+
 static void m11_draw_csb_fmtowns_japanese_scroll(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
     const CSB_V1_BootProfile *bp;
     const M11_AssetSlot *panel;
     char first[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
-    uint8_t text[200];
+    uint8_t text[512];
     CSB_V1_F31JScrollLine lines[32];
     size_t bytes = 0u, count = 0u;
     unsigned short thing;
@@ -11691,10 +11732,11 @@ static void m11_draw_csb_fmtowns_japanese_scroll(
                                       text, sizeof(text), &bytes) ||
         !strcmp((const char *)text, "MAGICMAP") ||
         !strncmp((const char *)text, "MAGICMAP\n", 9) ||
-        strstr((const char *)text, "CREANAME") ||
+        (strstr((const char *)text, "CREANAME") &&
+         !m11_csb_fmtowns_japanese_resolve_creature_scroll(&bp->runtime, text, sizeof(text))) ||
         !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                           560u, 1, 1, &anchor_x, &anchor_y) ||
-        !csb_v1_f31j_scroll_lines(text, bytes + 1u, anchor_y, lines, 32u, &count) ||
+        !csb_v1_f31j_scroll_lines(text, sizeof(text), anchor_y, lines, 32u, &count) ||
         !m11_csb_install_runtime_source_graphic(state, 23u)) return;
     panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 23u);
     if (!panel || !panel->loaded || !panel->pixels ||
@@ -12735,6 +12777,14 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                            framebufferWidth, framebufferHeight);
+    /* The ordinary F0347 receipt and a direct F0435 resume present the
+     * same F31J object descriptions. The text is over the C017 base. */
+    m11_draw_csb_fmtowns_japanese_item_description(state, framebuffer,
+                                                    framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_japanese_compass(state, framebuffer,
+                                          framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_japanese_champion_bones(state, framebuffer,
+                                                 framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,

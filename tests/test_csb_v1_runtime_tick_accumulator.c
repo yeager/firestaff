@@ -6891,8 +6891,17 @@ static void test_csb_f0300_hand_object_state(void)
         c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, thing);
         CHECK(csb_v1_runtime_object_icon_index(&p, thing) == cases[i].icon,
               "F0300 fixture has source open scroll or lit torch");
+        dungeon.map_difficulty[0] = 1;
+        p.dungeon_view_palette_index = 4;
+        p.acting_champion_ordinal = 1;
         CHECK(csb_v1_runtime_throw_action_hand(&p, 0, &projectile) && projectile >= 0,
               "F0328 removes the object through the action-hand path");
+        CHECK(p.acting_champion_ordinal == 0 &&
+              csb_v1_runtime_take_f0388_clear_acting(&p),
+              "F0328 uses F0300 to clear the acting champion");
+        if (cases[i].type == THING_TYPE_WEAPON)
+            CHECK(p.dungeon_view_palette_index == 5,
+                  "F0328 F0300 refreshes F0337 after extinguishing the held torch");
         CHECK(test_get_le16(raw, 100) == cases[i].after,
               "F0300 closes scroll or extinguishes torch preserving payload");
     }

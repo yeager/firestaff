@@ -21660,6 +21660,20 @@ static void csb_v1_runtime_hand_object_state_pc34(
     csb_v1_runtime_write_u16(record + 2, word);
 }
 
+/* CHAMPION.C F0328 removes the action-hand object through F0300.
+ * Finish its redraw/acting ownership only after the throw is admitted. */
+static void csb_v1_runtime_finish_throw_f0300_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, uint16_t thing)
+{
+    int icon = csb_v1_runtime_object_icon_index(profile, thing);
+    if (profile->acting_champion_ordinal == champion_index + 1) {
+        profile->acting_champion_ordinal = 0;
+        profile->f0388_clear_acting_pending = 1;
+    }
+    if (icon >= 4 && icon <= 7)
+        csb_v1_runtime_f0337_refresh_torch_palette(profile);
+}
+
 static int csb_v1_runtime_throw_action_hand_impl(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
@@ -21884,6 +21898,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
                 profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
             if (csb_v1_runtime_materialize_launcher_create_failure(
                     profile, profile->dungeon_handle, profile->current_level, &dropped)) {
+                csb_v1_runtime_finish_throw_f0300_pc34(
+                    profile, champion_index, thrown_thing);
                 if (profile->csbwin_random_seed_valid)
                     profile->csbwin_random_seed = rng.seed;
                 return 1;
@@ -21909,6 +21925,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     /* Commit F0300 object state only after projectile allocation succeeds. */
     csb_v1_runtime_hand_object_state_pc34(
         profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
+    csb_v1_runtime_finish_throw_f0300_pc34(profile, champion_index, thrown_thing);
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
     if (out_projectile_slot) *out_projectile_slot = slot;
     return 1;

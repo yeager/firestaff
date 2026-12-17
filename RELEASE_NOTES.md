@@ -1,4 +1,6 @@
 # Unreleased development notes
+- Restore CSB F31J inventory descriptions on normal entry and refresh light after throwing torches.
+- Restore CSB closed pit ceilings and F31J creature scroll substitutions.
 - Correct CSB stolen-light palette updates and D0C ceiling composition under objects.
 - Update CSB light palettes on inventory changes and restore D0C teleporter ceilings.
 - Correct CSB F31J scroll centering and control characters.
