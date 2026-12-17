@@ -14143,3 +14143,7 @@ far calls, the subentry, and the independent subroutine body.
 Loaded startup now executes the live RAM initializer through $801B.
 The timed scene supports the $A01B body and regional wrapper through the
 next camera, tile or dynamic call. JP/US tests cover the zero-return route.
+
+The boot bridge now binds the authenticated tile, row and subentry owners
+through the wrapper's next live call. The bridge still stops at unsupported
+calls and does not establish a playable frontend session.
