@@ -2432,6 +2432,11 @@ uses its separate source-bound page. The real-media title layout test checks
 the missing-layout rejection and all three selections across the 15 marker
 frames.
 
+The Japanese renderer resolves each label and animated marker directly from
+the admitted layout's sprite IDs. It checks the selected label, dimensions
+and control flags before drawing. The real-media test also verifies that an
+invalid control flag leaves the framebuffer unchanged.
+
 ### Committed retail start and runtime handoff
 
 A loaded New Game with a ready dungeon-start receipt proceeds to the DGN

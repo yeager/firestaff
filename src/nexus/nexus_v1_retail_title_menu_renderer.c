@@ -6,8 +6,6 @@
 enum {
     NEXUS_TITLE_BIN_BYTES = 112216,
     NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE = 0x1486,
-    NEXUS_TITLE_MENU_JAPANESE_NEW_GAME_ICON_PALETTE = 0x15d6,
-    NEXUS_TITLE_MENU_JAPANESE_ICON_PALETTE = 0x1b16,
     NEXUS_TITLE_MENU_TEXT_PALETTE = 0x02f6,
     NEXUS_TITLE_MENU_ICON_COLOR_BASE = 224,
     NEXUS_TITLE_MENU_INACTIVE_TEXT_COLOR_BASE = 208,
@@ -204,30 +202,6 @@ static int render_retail_configuration_page(
     }
     return 1;
 }
-
-static const Nexus_V1_RetailTitleMenuSprite k_japanese_continue_sprites[] = {
-    {0x0316, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x1b36, 24, 24, 104, 156, NEXUS_TITLE_MENU_JAPANESE_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x1b36, 24, 24, 191, 156, NEXUS_TITLE_MENU_JAPANESE_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x06a6, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x07d6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
-};
-
-static const Nexus_V1_RetailTitleMenuSprite k_japanese_new_game_sprites[] = {
-    {0x15f6, 24, 24, 104, 144, NEXUS_TITLE_MENU_JAPANESE_NEW_GAME_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x15f6, 24, 24, 191, 144, NEXUS_TITLE_MENU_JAPANESE_NEW_GAME_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x0446, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x0576, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x07d6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
-};
-
-static const Nexus_V1_RetailTitleMenuSprite k_japanese_configuration_sprites[] = {
-    {0x0316, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x0576, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x1746, 24, 24,  85, 168, 0x1726, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x1746, 24, 24, 211, 168, 0x1726, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 1},
-    {0x09a6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
-};
 
 static uint16_t read_be16(const uint8_t *bytes)
 {
@@ -442,25 +416,45 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                                  framebuffer, animation_frame);
     }
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+        unsigned int labels = 0, markers = 0;
+        const Nexus_V1_TitleMenuLayoutSprite *layout;
         if (!title->retail_menu_layout_valid ||
-            source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64) {
+            source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64 ||
+            (unsigned int)state->selection >= 3U ||
+            state->marker_clock.frame >= NEXUS_V1_TITLE_MENU_MARKER_FRAMES)
             return 0;
+        layout = title->retail_menu_layout[state->selection];
+        for (index = 0; index < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++index) {
+            Nexus_V1_TitleMenuSource asset;
+            uint16_t id = layout[index].sprite_id;
+            int marker = id >= 0x336U && id <= 0x344U;
+            if (marker) {
+                ++markers;
+                id = (uint16_t)(0x336U + state->marker_clock.frame);
+            } else {
+                unsigned int row;
+                if (id < 0x330U || id > 0x335U) return 0;
+                row = (id - 0x330U) / 2U;
+                if ((id & 1U) != (row == (unsigned int)state->selection) ||
+                    (labels & (1U << row))) return 0;
+                labels |= 1U << row;
+            }
+            if ((layout[index].control_flags != 0 &&
+                 layout[index].control_flags != 0x10U) ||
+                !nexus_v1_title_menu_sprite_source(id, &asset) ||
+                asset.width != layout[index].width ||
+                asset.height != layout[index].height) return 0;
+            resolved[index] = (Nexus_V1_RetailTitleMenuSprite){
+                (uint32_t)asset.image_offset, layout[index].width,
+                layout[index].height, layout[index].x, layout[index].y,
+                (uint32_t)asset.palette_offset,
+                marker ? NEXUS_TITLE_MENU_ICON_COLOR_BASE : NEXUS_TITLE_MENU_TEXT_COLOR_BASE,
+                (layout[index].control_flags & 0x10U) != 0
+            };
         }
-        if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
-            sprites = k_japanese_new_game_sprites;
-            sprite_count = sizeof(k_japanese_new_game_sprites) /
-                           sizeof(k_japanese_new_game_sprites[0]);
-        } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE) {
-            sprites = k_japanese_continue_sprites;
-            sprite_count = sizeof(k_japanese_continue_sprites) /
-                           sizeof(k_japanese_continue_sprites[0]);
-        } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
-            sprites = k_japanese_configuration_sprites;
-            sprite_count = sizeof(k_japanese_configuration_sprites) /
-                           sizeof(k_japanese_configuration_sprites[0]);
-        } else {
-            return 0;
-        }
+        if (labels != 7U || markers != 2U) return 0;
+        sprites = resolved;
+        sprite_count = NEXUS_V1_TITLE_MENU_SPRITE_COUNT;
     } else if (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
                source_hash != NEXUS_TITLE_BIN_ENGLISH_FNV1A64) {
         return 0;
@@ -477,40 +471,6 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                        sizeof(k_english_configuration_sprites[0]);
     } else {
         return 0;
-    }
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-        title->retail_menu_layout_valid && sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT) {
-        const Nexus_V1_TitleMenuLayoutSprite *layout =
-            title->retail_menu_layout[state->selection];
-        for (index = 0; index < sprite_count; ++index) {
-            Nexus_V1_TitleMenuSource asset;
-            if (sprites[index].width != layout[index].width ||
-                sprites[index].height != layout[index].height ||
-                !nexus_v1_title_menu_sprite_source(layout[index].sprite_id, &asset) ||
-                asset.width != layout[index].width ||
-                asset.height != layout[index].height) return 0;
-            resolved[index] = sprites[index];
-            resolved[index].source_offset = (uint32_t)asset.image_offset;
-            resolved[index].palette_offset = (uint32_t)asset.palette_offset;
-            resolved[index].x = layout[index].x;
-            resolved[index].y = layout[index].y;
-            resolved[index].flip_x = (layout[index].control_flags & 0x10U) != 0;
-        }
-        sprites = resolved;
-    }
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-        sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT) {
-        size_t image, palette;
-        if (!nexus_v1_title_menu_marker_span(state->marker_clock.frame,
-                                               &image, &palette)) return 0;
-        if (sprites != resolved) memcpy(resolved, sprites, sizeof(resolved));
-        for (index = 0; index < sprite_count; ++index) {
-            if (resolved[index].width == 24U && resolved[index].height == 24U) {
-                resolved[index].source_offset = (uint32_t)image;
-                resolved[index].palette_offset = (uint32_t)palette;
-            }
-        }
-        sprites = resolved;
     }
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
         title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap &&
