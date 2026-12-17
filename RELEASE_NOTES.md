@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB rope descent stamina, DM1 PC fuse text routing, and DM2 spell selection and hand highlighting.
+
 - Preserve the CSB leader and held-object load on the final knockout, following ReDMCSB F0319.
 - Correct DM2 magic-map creature facing for big-endian source records.
 - Correct CSB center-cell and closed-door object order, projectile cast gates and F31 acting-owner state.

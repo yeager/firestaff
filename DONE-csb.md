@@ -1,3 +1,7 @@
+## CSB rope descent stamina (2026-12-17)
+
+F0267 consumes stamina instead of fall damage on the first open pit during F0407 climb down, following ReDMCSB MOVESENS.C:579–603. The native input regression also retains the ordinary fall path.
+
 ## CSB final knockout leadership (2026-12-17)
 
 F0319 preserves the last leader and held-object load when the party dies, matching the source return before F0368. The runtime still enters game over. The tick accumulator regression test covers both state and load.

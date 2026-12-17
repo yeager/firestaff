@@ -1,3 +1,7 @@
+## DM2 spell selection and hand highlighting (2026-12-17)
+
+Spell selection now publishes the source spell sentinel before refreshing the right panel. Hand highlighting uses that selection rather than the physical casting hand, following SKProject SKWINDOS/dm2byb.cpp and SKWINSPX/skguidrw.cpp. A focused original DOS save check covers the transition. Full HUD raster verification remains open.
+
 - 2026-12-15: Zero-scale DOS HUD bars now retain the original status-pane
   pixels when SCALE_RECT returns no rectangle. Retail tests compare those
   pixels against the GDAT pane.

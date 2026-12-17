@@ -75441,7 +75441,10 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
      * G0077_B_DoNotDrawFluxcagesDuringEndgame before continuing the
      * endgame cleanup.  Keep the live C50 entries for timing/accounting,
      * but suppress them from runtime viewport sampling from this point on. */
-    (void)m11_print_endgame_text_messages_f0446(state, mapIndex);
+    /* ENDGAME.C: the text walk is inside MEDIA130. I34E/I34M
+     * instead enter the MEDIA707 F0666 continuation. */
+    if (!dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5))
+        (void)m11_print_endgame_text_messages_f0446(state, mapIndex);
     m11_apply_fuse_final_endgame_params_f0446(state, &mutationPlan);
     m11_mark_game_won_from_fuse_f0446(state);
     m11_log_event(state, M11_COLOR_LIGHT_GREEN,

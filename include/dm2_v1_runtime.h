@@ -1762,6 +1762,8 @@ int dm2_v1_runtime_cycle_action_champion(void);
  * caller supplies the already-resolved source hero index and hand; no
  * champion or item is created when the source session is incomplete. */
 int dm2_v1_runtime_activate_action_hand(int hero_index, int hand);
+/* Source-selected HUD hand; spell selection leaves both hands unselected. */
+int dm2_v1_runtime_is_squad_hand_selected(int player, int hand);
 /* Read-only IS_ITEM_HAND_ACTIVABLE query. It does not activate the hand or
  * mutate an item's charge state. */
 int dm2_v1_runtime_is_item_hand_activable(uint8_t champion, uint8_t hand);

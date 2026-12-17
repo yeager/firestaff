@@ -16437,6 +16437,14 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
 
 /* ReDMCSB/skproject SkWinCore.cpp::UPDATE_RIGHT_PANEL redraws both hand
  * positions for every party member when the squad panel changes. */
+int dm2_v1_runtime_is_squad_hand_selected(int player, int hand)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    return player >= 0 && player < DM2_MAX_HEROES && hand >= 0 && hand < 2 &&
+        player + 1 == rt->source_curacthero &&
+        hand == rt->source_selected_hand_action;
+}
+
 static void dm2_runtime_bind_source_squad_hands(
     const DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
     int party_dir)
@@ -16476,8 +16484,9 @@ static void dm2_runtime_bind_source_squad_hands(
             DM2_V1_GdatRaw4BlitPlacement placement;
             const uint8_t *pixels = NULL;
             int width = 0, height = 0, stride = 0;
-            int selected = player + 1 == rt->source_curacthero &&
-                hand == rt->source_curactmode;
+            /* UPDATE_RIGHT_PANEL compares v1e0b52 with the hand index.
+             * Spell selection uses 2, so neither physical hand is selected. */
+            int selected = dm2_v1_runtime_is_squad_hand_selected(player, hand);
             int side = selected ? 1 : 0;
             int rectno = (hand == 1 ? 0x46 : 0x4a) +
                 (((int)party_position + 4 - (party_dir & 3)) & 3);
@@ -26594,46 +26603,17 @@ int dm2_v1_runtime_activate_action_hand_at_position(int position, int hand) {
     return dm2_v1_runtime_activate_action_hand(hero_index, hand);
 }
 
-int dm2_v1_runtime_select_spell_champion(int hero_index) {
+int dm2_v1_runtime_select_spell_champion(int hero_index)
+{
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    DM2_V1_Hero *hero;
     if (hero_index < 0 || hero_index >= DM2_MAX_HEROES ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid ||
-        hero_index >= rt->source_party.heros_in_party) return 0;
-    hero = &rt->source_party.hero[hero_index];
-    if (hero->curHP == 0) return 0;
-    /* The M11 rune buffer already owns SET_SPELLING_CHAMPION's spell
-     * selection mode. Keep party.curactmode as the active hand used by the
-     * DM2 cast owner; only transfer the source champion selection here. */
-    rt->source_curacthero = (int16_t)(hero_index + 1);
-    rt->source_v1e0b62 = 0;
-    rt->source_party.curacthero = rt->source_curacthero;
-    /* DOS and SPX SET_SPELLING_CHAMPION also recompute a pending formation
-     * drag after publishing the new champion selection. */
-    if (rt->source_drag_in_progress) {
-        dm2_runtime_apply_change_player_pos(
-            rt, (int16_t)(rt->source_drag_position | (int16_t)0x8000));
-    }
-    return 1;
-}
-
-int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand)
-{
-    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    DM2_V1_Hero *hero;
-    if (spell_hand < 0 || spell_hand > 1 || hero_index < 0 ||
-        hero_index >= DM2_MAX_HEROES || !rt->source_party_valid ||
-        !rt->session_snapshot_valid || !rt->record_pools_valid ||
-        hero_index >= rt->source_party.heros_in_party)
-        return 0;
-    hero = &rt->source_party.hero[hero_index];
-    if (hero->curHP == 0) return 0;
-    /* DOS/SPX SET_SPELLING_CHAMPION sets both selected-hand globals to the
-     * spell sentinel (2), publishes champion+1, clears magical-map flags,
-     * and recomputes a pending formation drag. Firestaff stores those UI
-     * selection globals separately because its cast owner still consumes
-     * party.curactmode as the physical hand. */
+        hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.hero[hero_index].curHP == 0) return 0;
+    /* SKW_SET_SPELLING_CHAMPION, SKWINDOS/dm2byb.cpp:1019-1032,
+     * publishes the spell sentinel before updating the right panel.
+     * Preserve curactmode as the physical hand for the M11 cast owner. */
     rt->source_curacthero = (int16_t)(hero_index + 1);
     rt->source_selected_hand_action = 2;
     rt->source_selected_hand_2 = 2;
@@ -26644,8 +26624,13 @@ int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand)
     if (rt->source_drag_in_progress)
         dm2_runtime_apply_change_player_pos(
             rt, (int16_t)(rt->source_drag_position | (int16_t)0x8000));
-    (void)spell_hand;
     return 1;
+}
+
+int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand)
+{
+    if (spell_hand < 0 || spell_hand > 1) return 0;
+    return dm2_v1_runtime_select_spell_champion(hero_index);
 }
 
 int dm2_v1_runtime_get_active_champion_index(void) {

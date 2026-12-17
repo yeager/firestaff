@@ -4806,7 +4806,8 @@ static int csb_v1_runtime_apply_party_fall_damage(
 
 static void csb_v1_runtime_apply_destination_pit(
     CSB_V1_RuntimeProfile *profile,
-    CSB_V1_InputCommandRuntimeResult *result)
+    CSB_V1_InputCommandRuntimeResult *result,
+    int use_rope)
 {
     const CSB_V1_DungeonData *dungeon;
     int level;
@@ -4864,7 +4865,20 @@ static void csb_v1_runtime_apply_destination_pit(
     result->pit_fall_applied = 1;
     /* MOVESENS.C F0267 requests C00 SCREAM only if F0324 damaged
      * at least one champion, at the new party coordinates. */
-    if (csb_v1_runtime_apply_party_fall_damage(
+    if (use_rope) {
+        /* ReDMCSB MOVESENS.C F0267:579-603: G0402 replaces the
+         * F0324 fall with F0325 for each living champion. */
+        for (int i = 0; i < profile->party_state.ChampionCount &&
+                        i < CSB_V1_MAX_CHAMPIONS; ++i) {
+            const CSB_V1_Champion *c = &profile->party_state.Champions[i];
+            unsigned int maximum;
+            if (c->CurrentHealth <= 0) continue;
+            maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(profile, i);
+            if (maximum != 0u)
+                (void)csb_v1_runtime_decrement_stamina_pc34(
+                    profile, i, (int)(((unsigned int)c->Load * 25u) / maximum + 1u));
+        }
+    } else if (csb_v1_runtime_apply_party_fall_damage(
             profile, result, target_level, target_x, target_y) > 0) {
         CsbV1AudioRequest sound;
         memset(&sound, 0, sizeof(sound));
@@ -4913,7 +4927,8 @@ static void csb_v1_runtime_copy_first_pit_result(
 
 static void csb_v1_runtime_apply_destination_chain(
     CSB_V1_RuntimeProfile *profile,
-    CSB_V1_InputCommandRuntimeResult *result)
+    CSB_V1_InputCommandRuntimeResult *result,
+    int use_rope)
 {
     int i;
 
@@ -4968,13 +4983,15 @@ static void csb_v1_runtime_apply_destination_chain(
         }
 
         if (step.movement_destination_square_type == 2) {
-            csb_v1_runtime_apply_destination_pit(profile, &step);
+            csb_v1_runtime_apply_destination_pit(profile, &step, use_rope);
             if (!step.pit_fall_applied) {
                 if (!result->pit_open) {
                     result->pit_open = step.pit_open;
                 }
                 break;
             }
+            /* F0267 clears G0402 after the first actual pit transfer. */
+            use_rope = 0;
             csb_v1_runtime_copy_first_pit_result(result, &step);
             result->chained_move_count++;
             result->new_party_level = profile->current_level;
@@ -27685,7 +27702,7 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
     /* F0250/F0251 write OPEN before F0249 moves the party and resident
      * Things. The existing F0267 party chain consumes only this real square;
      * unsupported resident Thing categories remain untouched. */
-    csb_v1_runtime_apply_destination_chain(profile, &result);
+    csb_v1_runtime_apply_destination_chain(profile, &result, 0);
 }
 
 /* F0264 treats C15 as levitating over pits in the F31 source. F0249
@@ -41563,7 +41580,7 @@ int csb_v1_runtime_process_input_queue(
                 if (local_result.movement_step_applied) {
                     csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
                 }
-                csb_v1_runtime_apply_destination_chain(profile, &local_result);
+                csb_v1_runtime_apply_destination_chain(profile, &local_result, 0);
                 if (local_result.movement_step_applied &&
                     local_result.movement_destination_square_type ==
                         DM1_SQUARE_STAIRS) {
@@ -41696,7 +41713,7 @@ int csb_v1_runtime_perform_climb_down_action(
     local_result.movement_destination_y = destination_y;
     local_result.movement_destination_raw_square = raw_square;
     local_result.movement_destination_square_type = square_type;
-    csb_v1_runtime_apply_destination_chain(profile, &local_result);
+    csb_v1_runtime_apply_destination_chain(profile, &local_result, 1);
     csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
     csb_v1_runtime_apply_party_floor_sensor_consequences(profile,
                                                           &local_result);

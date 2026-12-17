@@ -1084,9 +1084,21 @@ int main(void)
     stage = 2;
     if (!dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)
         goto done;
+    /* The HUD must use the source action selector, including its spell
+     * sentinel, while preserving the physical hand for command ownership. */
+    if (!dm2_v1_runtime_is_squad_hand_selected(3, 1) ||
+        dm2_v1_runtime_is_squad_hand_selected(3, 0) ||
+        dm2_v1_runtime_is_squad_hand_selected(2, 1) ||
+        !dm2_v1_runtime_select_spell_champion(3) ||
+        dm2_v1_runtime_is_squad_hand_selected(3, 0) ||
+        dm2_v1_runtime_is_squad_hand_selected(3, 1))
+        goto done;
     /* The spell sentinel takes precedence over a previously selected
      * moneybox hand, even when the physical hand still points at it. */
-    if (!dm2_v1_runtime_enter_spell_mode(3, 0) ||
+    if (!dm2_v1_runtime_select_spell_champion(3) ||
+        dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_enter_spell_mode(3, 0) ||
         dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)

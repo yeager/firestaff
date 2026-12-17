@@ -18,6 +18,9 @@ static struct Fixture {
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
     struct DungeonGroup_Compat groups[2];
+    struct DungeonTextString_Compat text;
+    unsigned char rawText[4];
+    unsigned short textData[2];
     struct DungeonWeapon_Compat heldWeapon;
     unsigned char rawWeapon[4];
     struct DungeonExplosion_Compat c15[72];
@@ -336,6 +339,25 @@ static int actual_fuse(const char* mode,const char* graphicsMd5)
 {
     if(!strcmp(mode,"cleanup"))return actual_native_cleanup(graphicsMd5);
     CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");
+    if(!strcmp(mode,"ending_text")){
+        /* An A-prefixed message at (0,0) would be printed by MEDIA130.
+         * PC34 I34E/I34M instead use MEDIA707 and must not walk it. */
+        f.text.next=THING_ENDOFLIST; f.text.textDataWordOffset=0;
+        word(f.rawText,THING_ENDOFLIST);
+        f.textData[0]=(unsigned short)((0<<10)|(5<<5)|8);
+        f.textData[1]=(unsigned short)((31<<10)|(31<<5)|31);
+        f.things.textStrings=&f.text; f.things.textStringCount=1;
+        f.things.textData=f.textData; f.things.textDataWordCount=2;
+        f.things.rawThingData[THING_TYPE_TEXTSTRING]=f.rawText;
+        f.things.thingCounts[THING_TYPE_TEXTSTRING]=1;
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,
+              thing(THING_TYPE_TEXTSTRING,0),THING_ENDOFLIST,0,0,0),"native text owner");
+        CHECK(cage(3,3,1),"close sole escape");
+        CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"trapped FUSE");
+        CHECK(f.view.gameWon&&f.view.world.gameWon,"victory reached");
+        CHECK(f.view.endgameTextMessageDelayTicks==0,"MEDIA707 skips MEDIA130 text wait");
+        return 1;
+    }
     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual public M11 F0407 FUSE");
     CHECK(!f.view.gameWon&&!f.view.world.gameWon,"incomplete cage must escape, not fuse");
     CHECK(f.groups[0].health[0]>0&&f.groups[0].count==0,"actual living Chaos");

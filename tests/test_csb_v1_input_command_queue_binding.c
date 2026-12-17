@@ -1247,8 +1247,43 @@ static void test_pit_fall_hand_shield(void)
           "F0324 shielded fall consumes source F0312/F0313 RNG in order");
 }
 
+/* MOVESENS.C F0267:579-603: G0402 substitutes a per-champion
+ * F0325 cost for F0324 damage on the first open pit. */
+static void test_climb_down_uses_rope_stamina(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[27];
+    CSB_V1_InputCommandRuntimeResult result;
+    unsigned int maximum;
+    csb_v1_runtime_init(&profile, NULL);
+    make_real_format_consequence_dungeon(&dungeon, raw, sizeof(raw));
+    profile.dungeon_handle = &dungeon;
+    raw[3] = (uint8_t)((2u << 5) | 0x08u);
+    seed_center_party(&profile);
+    for (int i = 0; i < 2; ++i) {
+        CSB_V1_Champion *c = &profile.party_state.Champions[i];
+        c->CurrentStamina = c->MaximumStamina = 100;
+        c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 20;
+        c->Load = i == 0 ? 130 : 0;
+    }
+    maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(&profile, 0);
+    CHECK(maximum == 260u, "F0309 fixture maximum load");
+    CHECK(csb_v1_runtime_perform_climb_down_action(&profile, &result) == 1 &&
+          result.pit_fall_applied && profile.current_level == 1,
+          "F0407 rope reaches the lower map");
+    CHECK(profile.party_state.Champions[0].CurrentStamina == 87 &&
+          profile.party_state.Champions[1].CurrentStamina == 99,
+          "F0267 rope charges load-scaled F0325 stamina");
+    CHECK(result.pit_fall_damaged_champion_count == 0 &&
+          profile.champion_pending_damage[0] == 0 &&
+          profile.champion_pending_damage[1] == 0,
+          "F0267 rope does not queue F0324 fall damage");
+}
+
 int main(void)
 {
+    test_climb_down_uses_rope_stamina();
     test_pit_fall_uses_shared_random_stream();
     test_pit_fall_hand_shield();
     test_wall_collision_queues_source_damage();

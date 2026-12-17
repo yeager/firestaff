@@ -1,3 +1,7 @@
+## DM1 PC fuse endgame text (2026-12-17)
+
+I34E and I34M no longer execute the MEDIA130 endgame text walk. ReDMCSB ENDGAME.C places this walk in MEDIA130. The remaining F0666 and final cleanup timing still need verification.
+
 ## Native Gold57 handoff and assisted descent (2026-12-15)
 
 The authenticated PC34 English normal-resource replay reaches the open
