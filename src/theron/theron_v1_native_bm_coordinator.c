@@ -1,0 +1,109 @@
+#include "theron_v1_native_bm_coordinator.h"
+#include <string.h>
+
+static bool usable(const TheronV1ColdStage2Timed *t)
+{
+    return t && t->bound && t->host && t->host->bound && t->host->bus.bound &&
+        t->audio && t->audio->line && t->audio->audio && !t->faulted &&
+        !t->audio->faulted && !t->audio->line->faulted;
+}
+
+bool theron_v1_native_bm_begin(TheronV1NativeBmCoordinator *c,
+    TheronV1ColdStage2Timed *t,bool deleting,TheronV1CpuClockSpeed speed)
+{
+    if (!c || c->active || !usable(t) || !t->service_wait || t->busy ||
+        t->audio->busy || t->audio->line->between_frames || t->pending_master ||
+        t->bm_active || t->startup_call_active || t->cd_exec_active ||
+        t->cd_prefix_phase) return false;
+    TheronV1BmPrefix prefix={0};
+    if (!theron_v1_syscard_bm_prefix_begin(&prefix,&t->host->bus,
+            &t->host->cpu,deleting,speed)) return false;
+    *c=(TheronV1NativeBmCoordinator){.stage=t,.prefix=prefix,.active=true};
+    t->bm_entry=t->host->cpu;
+    t->bm_active=true;
+    return true;
+}
+
+static void interrupt_snapshot(TheronV1NativeBmCoordinator *c)
+{
+    c->interrupted=c->stage->host->cpu;
+    memcpy(c->mpr,c->stage->host->bus.mpr,8);
+}
+
+static bool restored(const TheronV1NativeBmCoordinator *c)
+{
+    const TheronV1ColdCpu *a=&c->interrupted,*b=&c->stage->host->cpu;
+    return a->pc==b->pc && a->a==b->a && a->x==b->x && a->y==b->y &&
+        a->p==b->p && a->sp==b->sp && !memcmp(c->mpr,c->stage->host->bus.mpr,8);
+}
+
+bool theron_v1_native_bm_irq_resume(TheronV1NativeBmCoordinator *c,
+    TheronV1CpuClockSpeed speed)
+{
+    if (!c || !c->active || !c->external || !usable(c->stage) ||
+        c->stage->audio->line->between_frames || !restored(c) ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
+    c->prefix.speed=speed;
+    c->irq=(TheronV1NativeResetIrqEntry){0};
+    c->external=false; c->irq_active=false;
+    return true;
+}
+
+TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
+    TheronV1CpuIrqSample sample,TheronColdServiceSpeed speed,void *context,uint64_t budget)
+{
+    if (!c || !c->active || c->faulted || !usable(c->stage) || !speed)
+        return THERON_NATIVE_BM_ERROR;
+    TheronV1ColdStage2Timed *t=c->stage;
+    if (t->busy || t->audio->busy || !t->service_wait || !t->bm_active)
+        return THERON_NATIVE_BM_ERROR;
+    if (t->audio->line->between_frames) return THERON_NATIVE_BM_FRAME;
+    if (c->external) return THERON_NATIVE_BM_IRQ_EXTERNAL;
+    t->busy=true;
+    if (c->irq_active) {
+        int r=theron_v1_native_irq1_step_live(&t->host->bus,&t->host->cpu,
+            t->audio,c->prefix.speed,&c->irq,budget);
+        t->busy=false;
+        if (r<0) goto fault;
+        if (t->audio->line->between_frames) return THERON_NATIVE_BM_FRAME;
+        if (r==0) return THERON_NATIVE_BM_STEP;
+        if (!c->irq.completed) {
+            c->external=true;
+            return THERON_NATIVE_BM_IRQ_EXTERNAL;
+        }
+        if (!restored(c)) goto fault;
+        c->irq_active=false;
+        c->irq=(TheronV1NativeResetIrqEntry){0};
+        return THERON_NATIVE_BM_STEP;
+    }
+    TheronV1BmPrefixResult r=theron_v1_syscard_bm_prefix_step(&c->prefix,
+        &t->host->bus,&t->host->cpu,t->audio,speed,context,sample,budget);
+    if (r==THERON_BM_PREFIX_IRQ) {
+        interrupt_snapshot(c);
+        if (theron_v1_cpu_irq_vector(sample)!=0xfff8u) {
+            c->external=true; t->busy=false;
+            return THERON_NATIVE_BM_IRQ_EXTERNAL;
+        }
+        if (!theron_v1_native_irq1_enter_live(&t->host->bus,&t->host->cpu,
+                t->audio,c->prefix.speed,sample,&c->irq,budget)) {
+            t->busy=false; goto fault;
+        }
+        c->irq_active=true; t->busy=false;
+        return t->audio->line->between_frames ? THERON_NATIVE_BM_FRAME : THERON_NATIVE_BM_STEP;
+    }
+    if (r==THERON_BM_PREFIX_READY) {
+        TheronV1BmReadResult result=theron_v1_syscard_bm_after_prefix(&t->bm_read,
+            &c->prefix,&t->host->bus,&t->host->cpu,speed,context);
+        t->busy=false;
+        if (result!=THERON_BM_READ_HIGH) goto fault;
+        c->active=false;
+        return THERON_NATIVE_BM_WAIT;
+    }
+    t->busy=false;
+    if (r==THERON_BM_PREFIX_FRAME) return THERON_NATIVE_BM_FRAME;
+    if (r==THERON_BM_PREFIX_STEP) return THERON_NATIVE_BM_STEP;
+fault:
+    c->faulted=true;
+    t->faulted=true;
+    return THERON_NATIVE_BM_ERROR;
+}

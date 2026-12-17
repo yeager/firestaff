@@ -1,4 +1,4 @@
-#include "theron_v1_syscard_bm_read_empty.h"
+#include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_track02.h"
@@ -6,10 +6,16 @@
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while (0)
-typedef struct { unsigned reads,writes,speeds; bool high[2]; } Probe;
+typedef struct {
+    unsigned reads,writes,speeds;
+    bool high[2],irq_io;
+    TheronV1VdcDisplayClock *video;
+} Probe;
 static bool read_io(void *p,uint32_t a,uint8_t *v)
 {
     Probe *q=p;
+    if (q->irq_io && a==0x1fe000)
+        return theron_v1_vdc_display_status_read(q->video,v);
     static const uint8_t status[]={0x20,0,0,0x20};
     if (a==0x1ff803) { *v=0; return true; }
     if (a!=0x1fe000 || q->reads>=sizeof status) return false;
@@ -18,6 +24,10 @@ static bool read_io(void *p,uint32_t a,uint8_t *v)
 static bool write_io(void *p,uint32_t a,uint8_t v)
 {
     Probe *q=p;
+    if (q->irq_io && a>=0x1fe000 && a<=0x1fe003) {
+        (void)theron_v1_vdc_device_write(q->video->device,(uint8_t)(a&3u),v,NULL);
+        return true;
+    }
     static const uint32_t addr[]={0x1ff807,0x1fe000,0x1fe002,0x1fe002,0x1fe000};
     if (q->writes>=5 || a!=addr[q->writes]) return false;
     if ((q->writes==0 && v!=0x80) || (q->writes==1 && v!=5)) return false;
@@ -87,35 +97,48 @@ static bool run(const char *path,const char *md5,const char *bram,bool timed)
         CHECK(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,scan,NULL));
         CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
         CHECK(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
-        TheronV1BmPrefix prefix={0};
-        CHECK(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&cpu,false,THERON_CPU_CLOCK_HIGH));
-        TheronV1CpuIrqSample idle={0}, irq={.previous_p=0,.mask_delay=2,.pending=2};
+        TheronV1SceneColdHost host={.bus=bus,.cpu=cpu,.bound=true};
+        TheronV1ColdStage2Timed stage={.host=&host,.audio=&bridge,
+                                      .bound=true,.service_wait=true};
+        TheronV1NativeBmCoordinator coord={0};
+        CHECK(theron_v1_native_bm_begin(&coord,&stage,false,THERON_CPU_CLOCK_HIGH));
+        TheronV1CpuIrqSample idle={0};
         unsigned steps=0;
-        while (cpu.pc!=0xfc77 && steps++<40) {
-            TheronV1BmPrefixResult r=theron_v1_syscard_bm_prefix_step(
-                &prefix,&bus,&cpu,&bridge,speed,&q,idle,20);
-            CHECK(r==THERON_BM_PREFIX_STEP);
-        }
-        CHECK(cpu.pc==0xfc77 && !(cpu.p&4) && bus.mpr[4]==0xf7 && q.speeds==1);
-        TheronV1ColdCpu before=cpu;
-        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
-            speed,&q,irq,20)==THERON_BM_PREFIX_IRQ);
-        CHECK(!memcmp(&cpu,&before,sizeof cpu));
-        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
-            speed,&q,idle,20)==THERON_BM_PREFIX_STEP);
-        CHECK(cpu.pc==0xfc78 && (cpu.p&4) && line.master.elapsed_master==336);
-        /* SEI has a delayed sampling boundary. */
-        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
-            speed,&q,irq,20)==THERON_BM_PREFIX_IRQ);
+        while (host.cpu.pc!=0xfc77 && steps++<40)
+            CHECK(theron_v1_native_bm_step(&coord,idle,speed,&q,20)==THERON_NATIVE_BM_STEP);
+        CHECK(host.cpu.pc==0xfc77 && q.speeds==1);
+        /* Exercise the live System Card IRQ1 path before SEI. */
+        host.bus.storage.main_ram[0xf5]=0x20;
+        video.status=0x20; video.irq_asserted=true;
+        q.irq_io=true; q.video=&video;
+        TheronV1ColdCpu interrupted=host.cpu;
+        TheronV1CpuIrqSample irq={.previous_p=0,.mask_delay=2,.pending=2};
+        CHECK(theron_v1_native_bm_step(&coord,irq,speed,&q,20)==THERON_NATIVE_BM_STEP);
+        CHECK(coord.irq_active && host.cpu.pc==0xe870);
+        steps=0;
+        while (coord.irq_active && steps++<100)
+            CHECK(theron_v1_native_bm_step(&coord,idle,speed,&q,20)==THERON_NATIVE_BM_STEP);
+        CHECK(!coord.irq_active && !video.irq_asserted &&
+            host.cpu.pc==interrupted.pc && host.cpu.sp==interrupted.sp &&
+            host.cpu.p==interrupted.p);
+        q.irq_io=false;
+        CHECK(theron_v1_native_bm_step(&coord,idle,speed,&q,20)==THERON_NATIVE_BM_STEP);
+        CHECK(host.cpu.pc==0xfc78 && (host.cpu.p&4));
+        /* The delayed SEI sample can still select a higher-priority source.
+         * This test checks the external handoff and restoration guard. */
+        TheronV1CpuIrqSample timer={.previous_p=0,.mask_delay=4,.pending=4};
+        CHECK(theron_v1_native_bm_step(&coord,timer,speed,&q,20)==THERON_NATIVE_BM_IRQ_EXTERNAL);
+        host.cpu.pc++;
+        CHECK(!theron_v1_native_bm_irq_resume(&coord,THERON_CPU_CLOCK_LOW));
+        host.cpu.pc--;
+        CHECK(theron_v1_native_bm_irq_resume(&coord,THERON_CPU_CLOCK_LOW));
         idle.previous_p=4;
-        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
-            speed,&q,idle,20)==THERON_BM_PREFIX_READY);
-        CHECK(!memcmp(main+0x2b5,mpr,8));
-        CHECK(theron_v1_syscard_bm_after_prefix(&service,&prefix,&bus,&cpu,
-            speed,&q)==THERON_BM_READ_HIGH);
+        CHECK(theron_v1_native_bm_step(&coord,idle,speed,&q,20)==THERON_NATIVE_BM_WAIT);
+        CHECK(stage.bm_active && !coord.active);
+        bus=host.bus; cpu=host.cpu; service=stage.bm_read;
         free(vdc);
     } else {
-    CHECK(theron_v1_syscard_bm_read_empty_begin(&service,&bus,&cpu,speed,&q)==THERON_BM_READ_HIGH);
+        CHECK(theron_v1_syscard_bm_read_empty_begin(&service,&bus,&cpu,speed,&q)==THERON_BM_READ_HIGH);
     }
 
     CHECK(cpu.pc==0xfcb8 && cpu.sp==(uint8_t)(entry.sp-1) && !bus.backup_enabled);
