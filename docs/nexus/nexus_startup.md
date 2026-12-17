@@ -2706,3 +2706,20 @@ match the native cardinal vector, with 97 inferred scales of 65,536 and one
 of 131,072. This verifies the arithmetic for the observed steps. The source
 of the scale, the input schedule and collision decisions still require
 separate binding.
+
+The source normalizer at `0x060197d6..0x06019872` moves the grid by one
+cell when an offset leaves the interval [-0x280000, 0x280000). It adjusts
+the offset by 0x500000 in the opposite direction. The native
+`nexus_v1_saturn_normalize_placement` checks the map bounds and publishes
+its 16-byte result only on success. A paired stack trace identifies the
+pre-normalization writes at `0x060197aa` and `0x060197b0`.
+
+Add `--stack-dump <stack-dump> --stack-read-dump <read-dump>` to the
+placement rebase analyzer to compare the native normalizer with the
+captured placement output. The read-register snapshots identify the
+temporary used to join the stack writes. Ten
+consecutive frames match, including the Z cell transition at frame 1347.
+The associated read trace identifies the temporary at 0x060ffeb4.
+The external evidence directory includes the stack and read receipts.
+The captured transition exercises the lower Z boundary. Other boundaries
+are derived from the SH-2 instructions and need additional captures.

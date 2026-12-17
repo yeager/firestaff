@@ -31,6 +31,13 @@ int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_
                                        const uint8_t *next, size_t next_size,
                                        int16_t offsets[2]);
 
+/* Normalize one source placement across at most one cell per axis as
+ * SH-2 0x060197d6..0x06019872 does. Return 1 when a cell changes, 0
+ * when already normalized, or -1 for invalid input or a map boundary.
+ * The 16-byte output is unchanged on failure and may alias the input. */
+int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, uint8_t *output, size_t capacity);
+
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
  * source angles and cannot be represented by a grid direction.

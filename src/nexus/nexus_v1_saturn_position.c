@@ -3,6 +3,7 @@
 
 #include <limits.h>
 #include <stddef.h>
+#include <string.h>
 
 static int32_t position_axis(int16_t grid, int32_t offset)
 {
@@ -77,6 +78,51 @@ int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_
     offsets[0] = result[0];
     offsets[1] = result[1];
     return 1;
+}
+
+static void placement_put_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void placement_put_long(uint8_t *p, uint32_t value)
+{
+    placement_put_word(p, (uint16_t)(value >> 16));
+    placement_put_word(p + 2, (uint16_t)value);
+}
+
+int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, uint8_t *output, size_t capacity)
+{
+    uint8_t result[16];
+    const unsigned dimensions[2] = {map_width, map_height};
+    unsigned axis;
+    int changed = 0;
+    if (!record || size < sizeof(result) || !output || capacity < sizeof(result) ||
+        !map_width || !map_height) return -1;
+    memcpy(result, record, sizeof(result));
+    for (axis = 0; axis < 2; ++axis) {
+        int32_t grid = placement_word(result + axis * 2u);
+        int32_t offset = placement_long(result + 8u + axis * 4u);
+        if (grid < 0 || (unsigned)grid >= dimensions[axis]) return -1;
+        /* The lower endpoint is inclusive and the upper is exclusive. */
+        if (offset < -0x280000) {
+            if (!grid) return -1;
+            --grid;
+            offset += 0x500000;
+            changed = 1;
+        } else if (offset >= 0x280000) {
+            if ((unsigned)grid + 1u >= dimensions[axis]) return -1;
+            ++grid;
+            offset -= 0x500000;
+            changed = 1;
+        }
+        placement_put_word(result + axis * 2u, (uint16_t)grid);
+        placement_put_long(result + 8u + axis * 4u, (uint32_t)offset);
+    }
+    memcpy(output, result, sizeof(result));
+    return changed;
 }
 
 /* 0601ac24 adds sin(angle) to X and cos(angle) to Z. The retail
