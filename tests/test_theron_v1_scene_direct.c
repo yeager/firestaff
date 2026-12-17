@@ -1,5 +1,6 @@
 #include "theron_v1_scene_post_commands.h"
 #include "theron_v1_scene_direct.h"
+#include "theron_v1_scene_plane.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_media_internal.h"
 #ifdef NDEBUG
@@ -60,18 +61,14 @@ static int run(const char *path,const char *md5,bool jp)
             TheronV1SceneDirectSource direct;
             assert(theron_v1_scene_direct_read(data,(size_t)n,md5,&direct));
             TheronV1SceneDirect ds={0}; TheronV1SceneDirectCall dc;
+            TheronV1ScenePlaneSource plane;
+            assert(theron_v1_scene_plane_read(data,(size_t)n,md5,&plane));
             m->ram[0x7a2]=0;
-            TheronV1SceneDirectAction da=theron_v1_scene_direct_begin(&direct,&bus,
-                map,0x70,0x69,false,st.display_saved_pointer,&ds,&dc);
-            assert(da==THERON_DIRECT_PLANE && dc.pc==0xcbf9 && dc.a==4);
-            assert(m->ram[0xc0]==6 && m->mpr[3]==0x7a && m->mpr[4]==0x7b);
-            unsigned planes=0;
-            do {
-                ++planes;
-                da=theron_v1_scene_direct_plane_return(&direct,&bus,0xcb81,&ds,&dc);
-            } while(da==THERON_DIRECT_PLANE && planes<4);
-            assert(planes==2 && da==THERON_DIRECT_ROWS && dc.pc==0xcc9b);
-            /* The source plane and row routines are caller-owned in this test. */
+            TheronV1SceneDirectAction da=theron_v1_scene_direct_run_planes(
+                &direct,&plane,&bus,map,0x70,0x69,false,st.display_saved_pointer,
+                &ds,&dc);
+            assert(da==THERON_DIRECT_ROWS && dc.pc==0xcc9b && ds.remaining==0);
+            /* The source row routine is caller-owned in this test. */
             map(m,5,0x72);
             assert(theron_v1_scene_direct_finish(&direct,&bus,m->ram,sizeof m->ram,
                 0xc1d3,false,&ds,&dc)==THERON_DIRECT_RETURN);

@@ -2,6 +2,7 @@
 #define THERON_V1_SCENE_DIRECT_H
 #include "theron_v1_scene_bitmap.h"
 #include "theron_v1_scene_descriptor.h"
+#include "theron_v1_scene_plane.h"
 
 typedef struct {
     TheronV1SceneBitmapSource bitmap;
@@ -39,6 +40,15 @@ TheronV1SceneDirectAction theron_v1_scene_direct_begin(
 TheronV1SceneDirectAction theron_v1_scene_direct_plane_return(
     const TheronV1SceneDirectSource *,const TheronV1BitmapBlockBus *,
     uint16_t returned_pc,TheronV1SceneDirect *,TheronV1SceneDirectCall *);
+/* Execute direct_begin and every $CBF9 plane call on the same live bus.
+ * Returns ROWS at $CC9B. Both sources must describe the same region.
+ * Failure after begin can leave mappings and RAM advanced. The caller
+ * owns CPU timing, the row renderer and recovery after failure. */
+TheronV1SceneDirectAction theron_v1_scene_direct_run_planes(
+    const TheronV1SceneDirectSource *,const TheronV1ScenePlaneSource *,
+    const TheronV1BitmapBlockBus *,TheronV1SceneMapMpr,uint8_t mpr5,
+    uint8_t mpr6,bool decimal,uint16_t saved_pointer,
+    TheronV1SceneDirect *,TheronV1SceneDirectCall *);
 /* After the complete $CB5A returns to $C1D3, restore MPR5 and execute
  * $C1D6 cleanup and $59A3. The result is the source continuation PC. */
 TheronV1SceneDirectAction theron_v1_scene_direct_finish(

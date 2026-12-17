@@ -20,3 +20,7 @@ The existing $C515 tile renderer has a different calling convention.
 This adapter does not implement $CBF9/$CC9B VDC writes. Tests authenticate
 JP/US source instructions and check the composed clip, dispatch count,
 mapping, and return effects with caller-owned plane and row execution.
+
+The direct plane runner composes the entry and $CBF9 execution on one
+live bus and yields the $CC9B row call. Both source receipts must match
+the region. A failure during execution can leave source state advanced.

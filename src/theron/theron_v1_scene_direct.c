@@ -138,6 +138,25 @@ TheronV1SceneDirectAction theron_v1_scene_direct_plane_return(
     *out=(TheronV1SceneDirectCall){.pc=0xcbf9,.return_pc=0xcb81,.a=4};
     return THERON_DIRECT_PLANE;
 }
+TheronV1SceneDirectAction theron_v1_scene_direct_run_planes(
+    const TheronV1SceneDirectSource *source,const TheronV1ScenePlaneSource *plane,
+    const TheronV1BitmapBlockBus *bus,TheronV1SceneMapMpr map,uint8_t mpr5,
+    uint8_t mpr6,bool decimal,uint16_t saved,TheronV1SceneDirect *state,
+    TheronV1SceneDirectCall *call)
+{
+    if (!source || !plane || source->jp!=plane->jp) return THERON_DIRECT_INVALID;
+    TheronV1SceneDirectAction action=theron_v1_scene_direct_begin(source,bus,map,
+        mpr5,mpr6,decimal,saved,state,call);
+    while (action==THERON_DIRECT_PLANE) {
+        TheronV1ScenePlaneResult result;
+        if (call->pc!=0xcbf9u || call->a!=4u ||
+            !theron_v1_scene_plane_execute(plane,bus,map,mpr6,decimal,&result) ||
+            result.pc!=call->return_pc) return THERON_DIRECT_INVALID;
+        action=theron_v1_scene_direct_plane_return(source,bus,result.pc,state,call);
+    }
+    return action;
+}
+
 TheronV1SceneDirectAction theron_v1_scene_direct_finish(
     const TheronV1SceneDirectSource *s,const TheronV1BitmapBlockBus *b,uint8_t *ram,
     size_t size,uint16_t returned,bool decimal,TheronV1SceneDirect *st,
