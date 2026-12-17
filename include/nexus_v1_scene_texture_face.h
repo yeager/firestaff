@@ -9,7 +9,7 @@ typedef struct {
     const uint16_t (*screen)[2];
     size_t vertex_count;
     Nexus_V1_SceneClipBounds bounds;
-    uint32_t material_control, state_pmod, face_pmod, palette_mode, texture_base;
+    uint32_t material_control, state_pmod, context_pmod, palette_mode, colour_base;
     const uint16_t (*descriptors)[4];
     size_t descriptor_count;
 } Nexus_V1_SceneTextureFaceInput;

@@ -213,3 +213,30 @@ python3 scripts/verify_nexus_ymir_scene_texture_face.py \
   --command /path/to/command/dumps --library ./face.so \
   --frame 1605 --require-matches 138
 ```
+
+## Renderer context and descriptor binding
+
+The SH-2 routine loads the renderer context at `0x06096880`.
+Its word at offset 32 points to the 10-byte descriptor table.
+The low eleven rotation-control bits select the descriptor.
+The context also supplies PMOD at offset 12 and the colour base at
+offset 60. The stack supplies the remaining PMOD and palette values.
+
+`nexus_v1_scene_texture_context` resolves the selected descriptor from
+bounded big-endian views and checks the table address against the
+context pointer. `nexus_v1_scene_texture_face_context` combines this
+resolution with corner gathering and command assembly. It requires the
+caller to supply the material control and the matching renderer context.
+
+The context verifier checks the descriptor address and all resolved
+fields against the frame-1605 SH-2 capture. All 138 records matched.
+Only the selected descriptor is populated in its bounded test view.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_texture_context.c \
+  src/nexus/nexus_v1_scene_texture_command.c src/nexus/nexus_v1_scene_face_gather.c \
+  src/nexus/nexus_v1_scene_clip_face.c -o context.so
+python3 scripts/verify_nexus_ymir_scene_texture_context.py \
+  --dumps /path/to/command/dumps --library ./context.so \
+  --frame 1605 --require-matches 138
+```

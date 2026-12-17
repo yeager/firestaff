@@ -27,7 +27,7 @@ class Input(ctypes.Structure):
     _fields_ = [("face", ctypes.POINTER(Face)), ("screen", ctypes.POINTER(U16x2)),
                 ("vertex_count", ctypes.c_size_t), ("bounds", Bounds)] + [
                     (k, ctypes.c_uint32) for k in ("material_control", "state_pmod",
-                        "face_pmod", "palette_mode", "texture_base")] + [
+                        "context_pmod", "palette_mode", "colour_base")] + [
                 ("descriptors", ctypes.POINTER(U16x4)), ("descriptor_count", ctypes.c_size_t)]
 
 
@@ -92,7 +92,7 @@ def main():
             descriptors = (U16x4 * (index + 1))()
             descriptors[index] = U16x4(*fields.descriptor)
             inp = Input(ctypes.pointer(face), screen, 4, b, material, fields.state_pmod,
-                        fields.face_pmod, fields.palette_mode, fields.texture_base,
+                        fields.context_pmod, fields.palette_mode, fields.colour_base,
                         descriptors, index + 1)
             out = Output()
             if not fn(ctypes.byref(inp), ctypes.byref(out)):

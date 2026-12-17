@@ -17,7 +17,7 @@ def rows(path):
 
 class Fields(ctypes.Structure):
     _fields_ = [(k, ctypes.c_uint32) for k in (
-        "rotation_control", "state_pmod", "face_pmod", "palette_mode", "texture_base")] + [
+        "rotation_control", "state_pmod", "context_pmod", "palette_mode", "colour_base")] + [
         ("descriptor", ctypes.c_uint16 * 4)]
 
 
@@ -25,7 +25,7 @@ class Words(ctypes.Structure):
     _fields_ = [(k, ctypes.c_uint16) for k in ("control", "pmod", "colour", "source", "size")]
 
 
-def load_commands(dumps, frame):
+def load_commands(dumps, frame, context_hook=None):
     for prefix in ("read", "write"):
         receipt = dict(line.split("=", 1) for line in
                        (dumps / f"sh2-memory-{prefix}-trace-bundle.txt").read_text().splitlines()
@@ -63,6 +63,9 @@ def load_commands(dumps, frame):
             fields = Fields(int(r["r13"], 0), read(stack+48, 4), read(face+12, 4),
                             read(stack+52, 4), read(face+60, 4))
             fields.descriptor[:] = [read(desc+2*j, 2) for j in range(4)]
+            if context_hook is not None:
+                context_hook(fields, r, read)
+
             group = (fields, r, {}, addr)
             groups[cpu].append(group)
             current[cpu] = group
