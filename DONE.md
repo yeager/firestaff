@@ -1,5 +1,11 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron US cold draw and adjacent visibility
+
+Added the bounded US cold shadow and draw path and composed the adjacent
+visibility call, target and masks. US BIN/ISO cold draws and JP/US BIN/ISO
+visibility checks passed on trv2. Live frame ownership remains unresolved.
+
 ## 2026-12-17 — Theron scene square scan and visibility target
 
 Added source-checked JP/US square scanning and adjacent visibility target
