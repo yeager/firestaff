@@ -413,3 +413,6 @@ record and I/O state.
 
 The timed game owner now runs the supported $411F initialization and
 palette instructions. Unimplemented far callees remain explicit boundaries.
+
+The native loaded bridge executes the track-mode CD_PLAY prefix through
+the first select handshake. Command completion remains an explicit boundary.

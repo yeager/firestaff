@@ -1,3 +1,7 @@
+## 2026-12-17 — execute CD_PLAY source prefix
+
+- Route track-mode $E012 through the first CD select handshake with live instruction timing. Verify source windows and reject unsupported modes. The command continuation remains open.
+
 ## 2026-12-17 — time main initialization
 
 - Enable the $411F initializer in the native timed game owner and preserve external far-call boundaries.
