@@ -154,6 +154,23 @@ def main():
         corners = (Vertex * 4)()
         if cell_vertices(elevated, len(elevated), 64, 0, corners):
             raise ValueError("Out-of-range terrain cell accepted")
+    level11 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL11")
+    if level11:
+        elevated = Path(level11).read_bytes()
+        if hashlib.sha256(elevated).hexdigest() != (
+                "59e8145166cfa3350f09c23141aad7ff5641c4d49b96eff1d898193646aa589e"):
+            raise ValueError("Unexpected LEV11 hash")
+        pair_fn = lib.nexus_v1_structure1e_placement
+        pair_fn.argtypes = [C.c_void_p, C.c_size_t, C.c_uint, C.c_uint, C.POINTER(FloorPlacement)]
+        pair = (FloorPlacement * 2)()
+        if not pair_fn(elevated, len(elevated), 36, 38, pair):
+            raise ValueError("Elevated retail Structure1E pair rejected")
+        for i, placement in enumerate(pair):
+            if tuple(placement.position) != (36 * 0x14000 + 0xa000, 100 * 4096,
+                                               38 * 0x14000 + 0xa000):
+                raise ValueError("Incorrect elevated Structure1E position")
+            if tuple(placement.angles) != (0, i * 0x8000, 0):
+                raise ValueError("Incorrect Structure1E pair rotation")
     print("484 vertices and 121 face indices, normals and materials match captured grid")
     return 0
 

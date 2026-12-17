@@ -121,7 +121,9 @@ Grid cell (32, 27) selects two linked 16-byte Structure1E records.
 The SH-2 path at `0x06013150` calls the lookup and construction routines
 at `0x06019e6c`, `0x0601a25a` and `0x0601a384`. For the two retail
 records the positional offset component is zero. The second record adds a
-half turn. The bounded decoder accepts this zero-offset, flat-ground form.
+half turn. The bounded decoder accepts this zero-offset form and uses the first generated
+terrain vertex height, as copied by `0x0601a2e2`. The real-data test also
+checks the elevated pair in LEV11 at (36, 38).
 
 The real-data test compares both source placements to the retained title
 nodes and checks nine SH-2 anchors and malformed records. Together with

@@ -24,6 +24,7 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
     const uint8_t *header, *structure, *table, *grid, *mesh;
     uint32_t block, blocks, useful, begin, end, grid_offset, mesh_count;
     uint32_t count, i, first = UINT32_MAX, second;
+    int32_t elevation;
     Nexus_V1_Structure1EPlacement result[2];
     if (!dgn || !output || x >= 63 || z >= 63) return 0;
     header = span(dgn, size, 0, 0x20);
@@ -45,15 +46,11 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
         return 0;
     grid = structure + grid_offset;
     if (!(grid[8 * (z * 64 + x) + 1] & 1)) return 0;
-    {
-        unsigned dx, dz;
-        for (dz = 0; dz < 2; ++dz) {
-            for (dx = 0; dx < 2; ++dx) {
-                const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
-                if ((cell[2] & 3) || cell[3] || (cell[1] & 0x30)) return 0;
-            }
-        }
-    }
+    /* 0601a2e2 copies the first generated vertex height. The
+     * zero-offset records below retain that height. */
+    elevation = (int32_t)(u16(grid + 8 * (z * 64 + x) + 2) & 0x3ffu);
+    if (elevation & 0x200) elevation -= 0x400;
+    elevation *= 4096;
     table = structure + begin;
     count = (end - begin) / 16;
     for (i = 0; i < count; ++i) {
@@ -84,7 +81,7 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
         result[i].record_index = index;
         result[i].structure3_index = r[4];
         result[i].position[0] = (int32_t)(x * 0x14000u + 0xa000u);
-        result[i].position[1] = 0;
+        result[i].position[1] = elevation;
         result[i].position[2] = (int32_t)(z * 0x14000u + 0xa000u);
         result[i].angles[0] = 0;
         result[i].angles[1] = i ? 0x8000 : 0;

@@ -3,6 +3,7 @@
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_structure1e_placement.h"
+#include <stdlib.h>
 #include <string.h>
 
 static uint32_t word(const uint8_t *p)
@@ -62,10 +63,28 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
 {
     const uint8_t *floor;
     uint32_t floor_count, i;
+    uint32_t floor_heads[64 * 64], *floor_next = NULL;
     size_t n = 0;
     unsigned pass, x, z;
+    int ok = 0;
     if (!count || x0 > x1 || z0 > z1 || x1 >= 63 || z1 >= 63 ||
         (!out && capacity) || !floor_rows(d, size, &floor, &floor_count)) return 0;
+    if (floor_count) {
+        floor_next = malloc((size_t)floor_count * sizeof(*floor_next));
+        if (!floor_next) return 0;
+    }
+    for (i = 0; i < 64u * 64u; ++i) floor_heads[i] = UINT32_MAX;
+    /* Preserve source record order within each cell while avoiding a full
+     * table scan for every cell in the visible window. */
+    for (i = floor_count; i > 0; --i) {
+        uint32_t index = i - 1u;
+        unsigned fx = floor[12u * index + 1], fz = floor[12u * index + 2];
+        if (fx >= x0 && fx <= x1 && fz >= z0 && fz <= z1) {
+            unsigned cell = fz * 64u + fx;
+            floor_next[index] = floor_heads[cell];
+            floor_heads[cell] = index;
+        }
+    }
     for (pass = 0; pass < (out ? 2u : 1u); ++pass) {
         Nexus_V1_ScenePlacement *dst = pass ? out : NULL;
         n = 0;
@@ -80,10 +99,9 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
                     for (i = 0; i < 2; ++i)
                         append(dst, &n, NEXUS_V1_PLACEMENT_STRUCTURE1E, pair[i].record_index,
                             pair[i].structure3_index, x, z, 0, pair[i].position, pair[i].angles);
-                for (i = 0; i < floor_count; ++i) {
+                for (i = floor_heads[z * 64u + x]; i != UINT32_MAX; i = floor_next[i]) {
                     Nexus_V1_FloorDecorationPlacement p;
-                    if (floor[12u * i + 1] == x && floor[12u * i + 2] == z &&
-                        nexus_v1_floor_decoration_placement(d, size, i, &p))
+                    if (nexus_v1_floor_decoration_placement(d, size, i, &p))
                         append(dst, &n, NEXUS_V1_PLACEMENT_FLOOR_DECORATION, p.record_index,
                             p.structure3_index, x, z, 0, p.position, p.angles);
                 }
@@ -91,10 +109,13 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
         }
         if (!pass) {
             *count = n;
-            if (out && capacity < n) return 0;
+            if (out && capacity < n) goto done;
         }
     }
-    return 1;
+    ok = 1;
+done:
+    free(floor_next);
+    return ok;
 }
 
 int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
