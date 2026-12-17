@@ -155,10 +155,9 @@ static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
 #undef REQUIRE
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
-/* $8039/$803C call System Card $E078/$E081. The latter clears bit 2
- * of $F3 before joining the VDC selector/low-byte write at $E3D5.
- * These are the same source instructions translated in native_reset.c.
- * Each IO write and the source return frame stay live across clock drains. */
+/* $8039/$803C/$803F call System Card $E078/$E081/$E099. The first
+ * two program VDC control, then $E3F3 clears bits 6/7 of $F3 without
+ * writing the VDC. Keep each IO write and return frame live across drains. */
 static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -173,16 +172,27 @@ static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *
         return THERON_LOADED_ENTRY_INVALID;
     bool second=c.pc==0x803c || c.pc==0xe081 ||
         (c.pc>=0xe3cb && c.pc<=0xe3e1);
-    if (c.pc!=0x8039 && c.pc!=0x803c) {
+    bool third=c.pc==0x803f || c.pc==0xe099 ||
+        (c.pc>=0xe3f3 && c.pc<=0xe3f7);
+    if (c.pc!=0x8039 && c.pc!=0x803c && c.pc!=0x803f) {
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
-            lo!=(second ? 0x3e : 0x3b) || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
+            lo!=(third ? 0x41 : second ? 0x3e : 0x3b) || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
     }
     switch (c.pc) {
-    case 0x8039: case 0x803c:
-        if (!push(b,&c,0x80) || !push(b,&c,second ? 0x3e : 0x3b))
+    case 0x8039: case 0x803c: case 0x803f:
+        if (!push(b,&c,0x80) || !push(b,&c,third ? 0x41 : second ? 0x3e : 0x3b))
             return THERON_LOADED_ENTRY_INVALID;
-        c.pc=second ? 0xe081 : 0xe078; n=7; break;
+        c.pc=third ? 0xe099 : second ? 0xe081 : 0xe078; n=7; break;
+    case 0xe099: c.pc=0xe3f3; n=4; break;
+    case 0xe3f3: case 0xe3f5:
+        if (!theron_v1_scene_cold_bus_read(b,0x20f3,&v) ||
+            !theron_v1_scene_cold_bus_write(b,0x20f3,(uint8_t)(v &
+                (c.pc==0xe3f3 ? ~0x40u : ~0x80u)))) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=7; break;
+    case 0xe3f7:
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x8042; n=7;
+        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_RETURN;
     case 0xe078: c.pc=0xe3a4; n=4; break;
     case 0xe081: c.pc=0xe3cb; n=4; break;
     case 0xe3a4: case 0xe3a6: case 0xe3cb:
@@ -211,7 +221,7 @@ static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *
     case 0xe3b4: case 0xe3e1:
         c.sp=(uint8_t)(c.sp+2u); c.pc=second ? 0x803f : 0x803c; n=7;
         *cpu=c; *cycles=n;
-        return second ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+        return THERON_LOADED_ENTRY_STEP;
     default: return THERON_LOADED_ENTRY_INVALID;
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
@@ -228,9 +238,11 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     for (unsigned i=0;i<sizeof code;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+i),&v) ||
             v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
-    if (cpu->pc==0x8039 || cpu->pc==0x803c || cpu->pc==0xe078 || cpu->pc==0xe081 ||
+    if (cpu->pc==0x8039 || cpu->pc==0x803c || cpu->pc==0x803f ||
+        cpu->pc==0xe078 || cpu->pc==0xe081 || cpu->pc==0xe099 ||
         (cpu->pc>=0xe3a4 && cpu->pc<=0xe3b4) ||
-        (cpu->pc>=0xe3cb && cpu->pc<=0xe3e1))
+        (cpu->pc>=0xe3cb && cpu->pc<=0xe3e1) ||
+        (cpu->pc>=0xe3f3 && cpu->pc<=0xe3f7))
         return video_control_call(b,cpu,cycles);
     if (cpu->pc==0x8030 || cpu->pc==0x8032 || cpu->pc==0x8034 || cpu->pc==0x8036 ||
         cpu->pc==0xe06f || (cpu->pc>=0xe29d && cpu->pc<=0xe2fd) ||
