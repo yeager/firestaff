@@ -30,6 +30,11 @@ class Node(C.Structure):
     ]
 
 
+class SceneTransform(C.Structure):
+    _fields_ = [("address", C.c_uint32), ("mesh", C.c_uint32),
+                ("parent", C.c_uint32), ("matrix", C.c_int32 * 12)]
+
+
 def main():
     bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
     lev00 = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_LEV00")
@@ -71,6 +76,11 @@ def main():
                                  C.c_void_p, C.c_size_t, C.c_uint32,
                                  C.POINTER(C.c_size_t), C.c_uint32, C.c_int,
                                  C.POINTER(C.c_uint32)]
+    graph_transforms = lib.nexus_v1_scene_node_transforms
+    graph_transforms.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                                 C.c_void_p, C.c_size_t, C.POINTER(C.c_int32),
+                                 C.POINTER(SceneTransform), C.c_size_t,
+                                 C.POINTER(C.c_size_t)]
     Matrix = C.c_int32 * 12
     parent = Matrix(65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0)
     n = C.c_size_t()
@@ -98,7 +108,7 @@ def main():
     node, = read(0x06067634 + 32, "I")
     pool = C.create_string_buffer(60 * 0x34)
     used, address = C.c_size_t(), C.c_uint32()
-    root = ram[0x67634:0x67634 + 28]
+    root = ram[0x67634:0x67634 + 36]
     if not append_node(pool, len(pool), 0x06067634, C.byref(used), 0, 0,
                        root, len(root), C.byref(address)):
         raise ValueError("Root pool initialization failed")
@@ -137,6 +147,30 @@ def main():
         node, = read(node + 28, "I")
     if not node or read(node + 28, "I")[0] or families != [25, 2, 32]:
         raise ValueError("Unexpected trailing node or family counts")
+    # The constructed graph excludes the external tail. Compare its matrices
+    # with independent transforms of the captured root and each source node.
+    transforms = (SceneTransform * 60)()
+    graph_count = C.c_size_t()
+    if not graph_transforms(pool, len(pool), 0x06067634, 0x06067634, dm, len(dm),
+                            parent, transforms, len(transforms), C.byref(graph_count)):
+        raise ValueError("Constructed graph transform failed")
+    if graph_count.value != 60:
+        raise ValueError("Unexpected constructed graph size")
+    root_node = Node()
+    if not decode(root, len(root), C.byref(root_node)):
+        raise ValueError("Captured root decode failed")
+    root_matrix = Matrix()
+    if not node_transform(C.byref(root_node), dm, len(dm), parent, root_matrix):
+        raise ValueError("Captured root transform failed")
+    for i, transform_row in enumerate(transforms):
+        raw = ram[transform_row.address - 0x06000000:
+                  transform_row.address - 0x06000000 + 36]
+        captured, expected_matrix = Node(), Matrix()
+        if (not decode(raw, len(raw), C.byref(captured)) or
+                not node_transform(C.byref(captured), dm, len(dm),
+                                   parent if i == 0 else root_matrix, expected_matrix) or
+                tuple(transform_row.matrix) != tuple(expected_matrix)):
+            raise ValueError(f"Constructed graph transform mismatch at {i}")
     print("59 source placements, transforms and sibling order match; external tail remains")
     return 0
 
