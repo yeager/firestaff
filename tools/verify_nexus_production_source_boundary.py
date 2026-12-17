@@ -56,7 +56,6 @@ for exclusion in (
     r"nexus_v1_warning_dgt2_m11_presentation\\.c$",
     r"nexus_v1_warning_dgt2_resource_corpus\\.c$",
     r"nexus_v1_mns\\.c$",
-    r"nexus_v1_dgn_texture_decode\\.c$",
     r"nexus_v1_combat_runtime_noop\\.c$",
     r"nexus_v1_magic_runtime_noop\\.c$",
     r"nexus_v1_experience_runtime_noop\\.c$",
@@ -67,6 +66,17 @@ for exclusion in (
 ):
     if f'EXCLUDE REGEX "{exclusion}"' not in body:
         fail(f"missing production exclusion: {exclusion}")
+
+# Source-hash-gated scene face materialization calls the bounded DGN decoder
+# from the production scene adapter. Keep that implementation in the retail
+# library so the renderer's authenticated material path links on every target.
+dgn_face_texture = (ROOT / "src/nexus/nexus_v1_scene_face_texture.c").read_text(
+    encoding="utf-8"
+)
+if "nexus_v1_dgn_texture_decode(" not in dgn_face_texture:
+    fail("production scene-face texture adapter lost its DGN decoder call")
+if 'EXCLUDE REGEX "nexus_v1_dgn_texture_decode\\.c$"' in body:
+    fail("production scene-face DGN decoder was excluded from NEXUS_SOURCES")
 
 # The SCR section-table parser is source-format admission code and must remain
 # available to the production archive.  The same translation unit also holds
