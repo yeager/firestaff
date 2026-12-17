@@ -158,6 +158,18 @@ int main(void)
         fprintf(stderr, "FAIL: authentic Continue row responds to mouse\n");
         ++failures;
     }
+    /* Continue must activate on every click, including when already selected.
+     * With no Saturn save admitted, keyboard Accept and pointer activation
+     * both leave the retail menu open. */
+    if (M11_GameView_HandlePointerButton(
+            &state, 150, 168, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW ||
+        !state.nexusState.retail_title_menu.menu_active ||
+        state.nexusState.startup_save_select_active ||
+        state.nexusState.champion_select_active) {
+        fprintf(stderr, "FAIL: Continue mouse activation follows keyboard Accept\n");
+        ++failures;
+    }
     {
         Nexus_TitleScreen *title_screen = calloc(1, sizeof(*title_screen));
         if (!title_screen) {

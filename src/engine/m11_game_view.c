@@ -50278,29 +50278,13 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
                 nexus_v1_retail_title_menu_select_pointer(
                     &state->nexusState.retail_title_menu, x, y,
                     configuration_renderable);
-            if (state->nexusState.retail_title_menu.selection ==
-                    NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
-                (menu_result ==
-                     NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
-                 menu_result ==
-                     NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED)) {
-                return m11_nexus_start_retail_new_game(state);
+            if (menu_result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
+                menu_result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED) {
+                /* A click on a retail row activates the same action as
+                 * keyboard Accept, including Continue and Configuration. */
+                return m11_handle_input_unchecked(state, M12_MENU_INPUT_ACCEPT);
             }
-            if (configuration_renderable &&
-                state->nexusState.retail_title_menu.selection ==
-                    NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION &&
-                (menu_result ==
-                     NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
-                 menu_result ==
-                     NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED) &&
-                nexus_v1_retail_title_menu_enter_configuration(
-                    &state->nexusState.retail_title_menu) ==
-                    NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SHOW_CONFIGURATION) {
-                return M11_GAME_INPUT_REDRAW;
-            }
-            return menu_result ==
-                    NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED
-                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            return M11_GAME_INPUT_IGNORED;
         }
     }
     if (state->nexusState.startup_save_select_active) {
