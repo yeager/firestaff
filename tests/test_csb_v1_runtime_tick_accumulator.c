@@ -14479,7 +14479,7 @@ static void test_csb_f0318_death_drops_slots_in_source_order(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
-static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense)
+static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense, int variant)
 {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData dungeon;
@@ -14490,7 +14490,7 @@ static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int act
     raw[real_format_square_offset(1, 0)] = 0;
     csb_v1_runtime_init(&p, NULL);
     p.dungeon_handle = &dungeon;
-    p.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    p.variant_id = variant;
     p.current_level = 0;
     p.party_x = p.party_y = 1;
     p.party_dir = 0;
@@ -14515,6 +14515,9 @@ static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int act
           "F0366 vitality fixture hits a wall");
     CHECK(p.csbwin_random_seed != seed && p.champion_pending_damage[0] > 0,
           "F0366 vitality fixture executes damage");
+    CHECK(p.audio_runtime.totalRequests == 1 &&
+              p.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_PARTY_DAMAGED,
+          "F0366 requests one party-damaged sound for a damaging wall collision");
     return p.champion_pending_damage[0];
 }
 
@@ -14564,8 +14567,8 @@ static void test_csb_f0313_zero_vitality(void)
     /* F0313 uses the same modulus for 0 and 7. F0366 targets two
      * wound slots and turns their defenses into pending damage. */
     unsigned seed = 8u * 0x9e3779b9u;
-    int zero = test_csb_wall_damage_at_vitality(0, seed, 5);
-    int seven = test_csb_wall_damage_at_vitality(7, seed, 5);
+    int zero = test_csb_wall_damage_at_vitality(0, seed, 5, CSB_V1_VARIANT_AMIGA35_EN);
+    int seven = test_csb_wall_damage_at_vitality(7, seed, 5, CSB_V1_VARIANT_ST20_EN);
     CHECK(zero == 2 && seven == 2,
           "F0313 zero vitality uses the source defense modulus");
 }

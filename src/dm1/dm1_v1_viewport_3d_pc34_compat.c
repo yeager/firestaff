@@ -165,6 +165,9 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
     int view_wall_index,
     int map_x, int map_y);
 
+static void dm1_viewport_3d_draw_csb_f31_stairs_side(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int map_x, int map_y, int up_zone, int flipped);
 static void dm1_viewport_3d_draw_csb_f31_stairs_front(
     DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
     int map_x, int map_y, int up_zone, int flipped);
@@ -2351,6 +2354,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_stairs_front(
                 state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 805, 0);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_side(
+                state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 826, 0);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 52, 58, 0, 855);
         if (side_result == 2)
@@ -2394,6 +2400,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_stairs_front(
                 state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 807, 1);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_side(
+                state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 827, 1);
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 52, 58, 1, 857);
@@ -2503,6 +2512,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_stairs_front(
                 state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 808, 0);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_side(
+                state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 828, 0);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 54, 60, 0, 858);
         if (side_result == 2)
@@ -2546,6 +2558,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_stairs_front(
                 state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 810, 1);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_side(
+                state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 829, 1);
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 54, 60, 1, 860);
@@ -4380,6 +4395,11 @@ static int dm1_viewport_3d_media720_stairs_graphic(
     if (state && state->media720_stairs_base > 0) {
         if (zone == 811 || zone == 812) return state->media720_stairs_base + 4;
         if (zone == 824 || zone == 825) return state->media720_stairs_base + 11;
+        /* C826/C827 share the C14 side-stair bitmap. */
+        if (zone == 826 || zone == 827) return state->media720_stairs_base + 14;
+        /* C828-C831 use the separate C15/C16 side stair bitmaps. */
+        if (zone == 828 || zone == 829) return state->media720_stairs_base + 15;
+        if (zone == 830 || zone == 831) return state->media720_stairs_base + 16;
     }
     if (!state || state->media720_stairs_base <= 0 ||
         ordinal < 0 || ordinal >= 11) return 0;
@@ -4538,6 +4558,31 @@ static void dm1_viewport_3d_draw_csb_f31_stairs_front(
             state, square, graphic, flipped, zone);
 }
 
+static void dm1_viewport_3d_draw_csb_f31_stairs_side(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int map_x, int map_y, int up_zone, int flipped)
+{
+    size_t cell;
+    int zone, graphic;
+    if (!state || state->media720_stairs_base <= 0 || map_x < 0 ||
+        map_x >= state->dungeon_width || map_y < 0 ||
+        map_y >= state->dungeon_height ||
+        dm1_viewport_3d_get_dungeon_element(state, map_x, map_y) !=
+            DM1_VP_ELEMENT_STAIRS_SIDE) return;
+    cell = (size_t)map_y * (size_t)state->dungeon_width + (size_t)map_x;
+    if (up_zone == 826 || up_zone == 827) {
+        /* F0119/F0120 use one side bitmap regardless of stair direction. */
+        zone = up_zone;
+    } else {
+        if (!state->dungeon_stairs_up_grid) return;
+        zone = up_zone + (state->dungeon_stairs_up_grid[cell] ? 0 : 2);
+    }
+    graphic = dm1_viewport_3d_media720_stairs_graphic(state, zone);
+    if (graphic > 0)
+        (void)dm1_viewport_3d_draw_native_zone_graphic(
+            state, square, graphic, flipped, zone);
+}
+
 static int dm1_viewport_3d_draw_floor_pit_zone(
     DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
     int map_x, int map_y, int visible_graphic, int invisible_graphic,
@@ -4598,6 +4643,13 @@ static void dm1_viewport_3d_draw_d3_side_square(
             right ? DM1_V1_VIEW_WALL_D3R_LEFT_PC34
                   : DM1_V1_VIEW_WALL_D3L_RIGHT_PC34,
             map_x, map_y);
+        /* F0116:6431-6435 / F0117:6561-6565 draw the front
+         * face after the side face. */
+        if (state->csb_native_wall_front_ornaments)
+            dm1_viewport_3d_draw_wall_ornament_f0107(state,
+                right ? DM1_V1_VIEW_WALL_D3R_FRONT_PC34
+                      : DM1_V1_VIEW_WALL_D3L_FRONT_PC34,
+                map_x, map_y);
         return;
     }
 
@@ -4802,6 +4854,14 @@ static int dm1_viewport_3d_draw_side_wall_element(
         dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
     }
 
+    /* F0119/F0120 draw the inward side face before the front face.
+     * The front face is already selected by vwi for D2L/D2R. */
+    if (state->csb_native_wall_front_ornaments &&
+        (square == DM1_VIEW_SQUARE_D2L || square == DM1_VIEW_SQUARE_D2R))
+        dm1_viewport_3d_draw_wall_ornament_f0107(state,
+            square == DM1_VIEW_SQUARE_D2L ? DM1_V1_VIEW_WALL_D2L_RIGHT_PC34
+                                         : DM1_V1_VIEW_WALL_D2R_LEFT_PC34,
+            map_x, map_y);
     dm1_viewport_3d_draw_wall_ornament_f0107(state, vwi, map_x, map_y);
     return 1;
 }

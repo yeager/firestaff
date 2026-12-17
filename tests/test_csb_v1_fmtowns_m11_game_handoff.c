@@ -1162,6 +1162,54 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
     return 1;
 }
 
+/* Original C696 C554 is type 4 at (104,132), C555 is
+ * type 3 at (218,132), in both F31 editions. F0648 uses
+ * M653's six-pixel cells and F0644's six rows ending at 132. */
+static int f31_check_inventory_load(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    uint8_t expected[320 * 200], actual[320 * 200];
+    char value[40], current[16], maximum_text[16];
+    unsigned int maximum;
+    int owner, vx, vy, x, color, english;
+    if (!view || !view->inventoryPanelActive || !view->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(&profile->runtime, owner);
+    if (!CSB_ChampionPanel_FormatIntegerF0288(champ->Load / 10, 1, 3,
+            current, sizeof(current)) ||
+        !CSB_ChampionPanel_FormatIntegerF0288((int)((maximum + 5u) / 10u),
+            1, 3, maximum_text, sizeof(maximum_text))) return 0;
+    snprintf(value, sizeof(value), "%s.%d/%s KG", current, champ->Load % 10, maximum_text);
+    color = (unsigned)champ->Load > maximum ? 8 :
+        (unsigned)champ->Load * 8u > maximum * 5u ? 11 : 13;
+    english = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    x = vx + 220 - (int)strlen(value) * 6;
+    if (x < vx || x + (int)strlen(value) * 6 > vx + 224 ||
+        vy + 132 >= 200) return 0;
+    memset(expected, 12, sizeof(expected));
+    memset(actual, 0, sizeof(actual));
+    for (size_t i = 0; value[i]; ++i)
+        (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
+            x + (int)i * 6, vy + 127, (unsigned char)value[i], color, 12, 1);
+    if (english) for (int i = 0; i < 5; ++i)
+        (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
+            vx + 104 + i * 6, vy + 127, (unsigned char)"LOAD "[i], color, 12, 1);
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int row = vy + 127; row <= vy + 132; ++row) {
+        if (memcmp(expected + row * 320 + x, actual + row * 320 + x,
+                   strlen(value) * 6u)) return 0;
+        if (english && memcmp(expected + row * 320 + vx + 104,
+                              actual + row * 320 + vx + 104, 30u)) return 0;
+    }
+    return 1;
+}
+
 static size_t f31_nonblack_champion_row_pixels(const uint8_t *framebuffer)
 {
     static const int status_left[] = {0, 69, 138, 207};
@@ -7112,6 +7160,8 @@ int main(void)
               "F31 F0354 presents the selected original C175 portrait");
         CHECK(f31_check_inventory_identity(&view),
               "F31 F0292 C553 presents the selected name and title in source colors");
+        CHECK(f31_check_inventory_load(&view),
+              "F31 F0292 C554/C555 present native load and maximum in source colors");
         {
             CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
             int owner = view.dm1InventoryChampionOrdinal - 1;

@@ -120,6 +120,12 @@ int csb_v1_media720_f0292_identity_origin(
     const uint8_t *layout, size_t size, int big_endian, size_t text_length,
     int *out_x, int *out_y);
 
+/* F31J F0645/F0648 measure the entire native name/title using
+ * F0952 ANK/SJIS widths before resolving C553. */
+int csb_v1_media720_f0292_japanese_identity_origin(
+    const uint8_t *layout, size_t size, int big_endian,
+    const uint8_t *text, size_t text_size, int *out_x, int *out_y);
+
 /* PANEL.C F0345/F0344 and COORD.C F0635/F0637, viewport-local. */
 typedef struct CSB_V1_F31FoodWaterLayout {
     int panel_x, panel_y;

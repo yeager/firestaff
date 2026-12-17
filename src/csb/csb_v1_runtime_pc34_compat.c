@@ -41152,7 +41152,7 @@ static void csb_v1_runtime_apply_wall_collision_f0366(
     CSB_V1_RuntimeProfile *profile, int target_x, int target_y, int cell)
 {
     struct RngState_Compat rng;
-    int previous = -1;
+    int previous = -1, damaged = 0;
     if (!profile || !profile->party_state_valid ||
         profile->party_state.ChampionCount <= 0 ||
         !profile->csbwin_random_seed_valid || profile->csbwin_party_sleeping ||
@@ -41235,10 +41235,26 @@ static void csb_v1_runtime_apply_wall_collision_f0366(
                 damage <= UINT16_MAX - profile->champion_pending_damage[target]) {
                 profile->champion_pending_damage[target] += (uint16_t)damage;
                 profile->champion_pending_wounds[target] |= (uint16_t)wounds;
+                damaged = 1;
             }
         }
     }
     profile->csbwin_random_seed = rng.seed;
+    if (damaged) {
+        CsbV1AudioRequest sound;
+        /* CLIKMENU.C F0366:299-302 requests M562 once if either
+         * leading champion took damage. Amiga uses the wall square. */
+        int amiga = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                    profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+                    profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+                    profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = CSB_V1_SOUND_PARTY_DAMAGED;
+        sound.mapX = (int16_t)(amiga ? target_x : profile->party_x);
+        sound.mapY = (int16_t)(amiga ? target_y : profile->party_y);
+        sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
 }
 
 int csb_v1_runtime_process_input_queue(

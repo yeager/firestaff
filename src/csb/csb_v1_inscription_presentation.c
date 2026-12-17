@@ -1034,6 +1034,33 @@ int csb_v1_media720_f0292_identity_origin(
     return 1;
 }
 
+int csb_v1_media720_f0292_japanese_identity_origin(
+    const uint8_t *layout, size_t size, int be,
+    const uint8_t *text, size_t text_size, int *out_x, int *out_y)
+{
+    size_t i = 0u;
+    int width = 0, x, y;
+    if (!text || !text_size || text_size > 30u || !out_x || !out_y ||
+        !csb_v1_f31j_f0818_is_japanese(text, text_size)) return 0;
+    while (i < text_size && text[i]) {
+        uint8_t lead = text[i++];
+        if (lead == 0x1bu || lead == 0x7cu) continue;
+        if (f31j_sjis_lead(lead)) {
+            if (i >= text_size || !f31j_sjis_trail(text[i])) return 0;
+            ++i;
+            width += 16;
+        } else width += 8;
+    }
+    /* F0645 adds no interglyph spacing on F31J. F0644 writes
+     * sixteen rows ending at the resolved bottom of the zone. */
+    if (i >= text_size || !width ||
+        !media720_f0635_bitmap_anchor(layout, size, be, 553, width, 16, &x, &y))
+        return 0;
+    *out_x = x;
+    *out_y = y;
+    return 1;
+}
+
 int csb_v1_media720_f0290_value_origin(
     const uint8_t *layout, size_t size, int be, int value_index,
     int *out_x, int *out_y)

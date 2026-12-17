@@ -6398,6 +6398,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI))
         vp.native_floor_ceiling_parity = true;
     vp.csb_native_door_floor_ornaments = true;
+    vp.csb_native_wall_front_ornaments = true;
     vp.graphic_provider_callback = cfg->graphic_provider_callback;
     vp.graphic_provider_user_data = cfg->graphic_provider_user_data;
     vp.floor_pit_geometry_callback = cfg->floor_pit_geometry_callback;

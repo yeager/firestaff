@@ -1026,6 +1026,48 @@ int main(void)
         check(!csb_v1_f31j_creature_name_scroll(short_text, sizeof(short_text), 27),
               "F31J F0805 rejects invalid creature type");
     }
+    {
+        /* Synthetic C553 center anchor, big-endian layout. F0952
+         * measures ANK 8 + SJIS 16, with zero F31J spacing. */
+        static const uint8_t layout[] = {
+            0xfc,0x0d, 0,1, 0x02,0x29, 0x02,0x29,
+            0,0, 0,4, 0,112, 0,68
+        };
+        /* C696 in both F31 editions has C553 type 4 at (3,7):
+         * the Japanese raster starts at y=-8 and clips at the viewport. */
+        static const uint8_t native_anchor[] = {
+            0xfc,0x0d, 0,1, 0x02,0x29, 0x02,0x29,
+            0,4, 0,4, 0,3, 0,7
+        };
+        static const uint8_t mixed[] = {'A',0xea,0xa1,0};
+        static const uint8_t broken[] = {'A',0xea,0};
+        static const uint8_t ascii[] = {'A',0};
+        int x = -1, y = -1;
+        check(csb_v1_media720_f0292_japanese_identity_origin(
+                  layout, sizeof(layout), 1, mixed, sizeof(mixed), &x, &y) &&
+              x == 100 && y == 60,
+              "F31J F0292 resolves C553 using mixed ANK/SJIS dimensions");
+        check(csb_v1_media720_f0292_japanese_identity_origin(
+                  native_anchor, sizeof(native_anchor), 1, mixed, sizeof(mixed), &x, &y) &&
+              x == 3 && y == -8,
+              "F31J F0292 retains C553's partially clipped 16px glyph origin");
+        {
+            uint8_t viewport[64 * 8];
+            static const uint8_t glyphs[] = {'A',0x82,0xa0,0};
+            memset(viewport, 7, sizeof(viewport));
+            check(csb_v1_f31j_japanese_label_raster(glyphs, sizeof(glyphs),
+                      test_f31j_glyph, NULL, viewport, 64u, 32, 8,
+                      x, y, 0, 4, 0) &&
+                  viewport[3] == 0 && viewport[7 * 64 + 26] == 4 &&
+                  viewport[32] == 7,
+                  "F31J F0292 clips the native glyph at the viewport edge");
+        }
+        check(!csb_v1_media720_f0292_japanese_identity_origin(
+                  layout, sizeof(layout), 1, broken, sizeof(broken), &x, &y) &&
+              !csb_v1_media720_f0292_japanese_identity_origin(
+                  layout, sizeof(layout), 1, ascii, sizeof(ascii), &x, &y),
+              "F31J F0292 rejects truncated SJIS and leaves ASCII to M653");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

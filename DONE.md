@@ -1,5 +1,13 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB front wall faces and native identity
+
+Restored the side and front wall ornament passes for D2L/R and D3L/R,
+with an explicit CSB gate in the shared viewport. D1L/R side stairs use
+their native zones. Wall collisions now
+request the source damage sound. F31J identity text uses native name and
+title bytes and clips the C553 glyphs to the viewport.
+
 ## 2026-12-17 — CSB pit, stair and inscription composition
 
 Matched the D1C ceiling path for open pits and front stairs to ReDMCSB.

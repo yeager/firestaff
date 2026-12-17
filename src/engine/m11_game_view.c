@@ -11484,6 +11484,38 @@ static void m11_draw_csb_fmtowns_inventory_values(
         int identity_x, identity_y;
         unsigned char color = (unsigned char)CSB_ChampionPanel_NameColor(
             owner, m11_csb_hud_leader_index(state));
+        /* F31J F0292 passes the native CHARDESC strings to F0648.
+         * The shared party mirror sanitizes high bytes, and F0818 must
+         * classify the entire original string before choosing M653 or
+         * the ANK/SJIS system font. */
+        const CSB_V1_Champion *native =
+            &profile->runtime.party_state.Champions[owner];
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+            profile->runtime.party_state_valid) {
+            unsigned char raw[30];
+            snprintf((char *)raw, sizeof(raw), "%.*s%s%.*s",
+                8, native->Name,
+                native->Title[0] == ',' || native->Title[0] == ';' ||
+                    native->Title[0] == '-' ? "" : " ",
+                20, native->Title);
+            if (csb_v1_f31j_f0818_is_japanese(raw, sizeof(raw))) {
+                if (csb_v1_media720_f0292_japanese_identity_origin(
+                        profile->fmtowns_layout696_bytes,
+                        profile->fmtowns_layout696_size, 0, raw, sizeof(raw),
+                        &identity_x, &identity_y))
+                    if (viewport_x >= 0 && viewport_y >= 0 &&
+                        viewport_x + 224 <= framebufferWidth &&
+                        viewport_y + 136 <= framebufferHeight)
+                        /* F0644 blits to G0296, the viewport bitmap.
+                         * C553's 16px Japanese glyph can start above it. */
+                        (void)csb_v1_f31j_japanese_label_raster(
+                            raw, sizeof(raw), m11_csb_f31j_inscription_glyph,
+                            NULL, framebuffer + (size_t)viewport_y * framebufferWidth +
+                                viewport_x, (size_t)framebufferWidth, 224, 136,
+                            identity_x, identity_y, 0, color, 12u);
+                goto identity_done;
+            }
+        }
         m11_format_champion_name(champ->name, name, sizeof(name));
         m11_format_champion_title(champ->title, title, sizeof(title));
         /* CHAMDRAW.C F0292 concatenates a separating space except
@@ -11501,6 +11533,7 @@ static void m11_draw_csb_fmtowns_inventory_values(
                     viewport_x + identity_x + c * 6, viewport_y + identity_y,
                     (unsigned char)identity[c], color, 12, 1);
         }
+identity_done:;
     }
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
         static const char *const labels[3] = { "HEALTH", "STAMINA", "MANA" };
@@ -11526,6 +11559,34 @@ static void m11_draw_csb_fmtowns_inventory_values(
                 framebufferWidth, framebufferHeight,
                 viewport_x + x[i] + c * 6, viewport_y + y[i],
                 (unsigned char)values[i][c], 13u, 12, 1);
+    /* CHAMDRAW.C F0292 draws C554 in F31E only. F31J's
+     * label is part of C017. Both draw the C555 padded load,
+     * decimal tenth, maximum and KG using the native C12 background. */
+    if (profile->runtime.party_state_valid) {
+        const CSB_V1_Champion *native =
+            &profile->runtime.party_state.Champions[owner];
+        unsigned int maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(
+            &profile->runtime, owner);
+        unsigned char color = (unsigned char)CSB_ChampionPanel_LoadColor(
+            native->Load, (int)maximum);
+        char load_value[40];
+        int lx, ly;
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+            csb_v1_media720_f0648_text_origin(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, 554, 5u, &lx, &ly))
+            for (int c = 0; "LOAD "[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebufferWidth, framebufferHeight, viewport_x + lx + 6 * c,
+                    viewport_y + ly, (unsigned char)"LOAD "[c], color, 12, 1);
+        if (CSB_ChampionPanel_FormatLoadValue(native->Load, (int)maximum,
+                load_value, sizeof(load_value)) &&
+            csb_v1_media720_f0648_text_origin(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, 555, strlen(load_value), &lx, &ly))
+            for (int c = 0; load_value[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebufferWidth, framebufferHeight, viewport_x + lx + 6 * c,
+                    viewport_y + ly, (unsigned char)load_value[c], color, 12, 1);
+    }
 }
 
 #include "m11_csb_magic_map.inc"

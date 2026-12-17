@@ -1,4 +1,6 @@
 # Unreleased development notes
+- Restore CSB side wall ornament passes, wall collision sound and F31J native identity text.
+- Restore F31 side stair zones and wake/input handling for CSB source variants.
 - Restore D1C ceiling pits under open pits and front stairs, and correct F31J inscription background and position.
 - Restore D1C door floor ornaments, F31J inscription shadows and line limits, and waking after lightning damage rounds to zero.
 - Gate native door floors to CSB and restore D1 side and D2 center ornaments and projectile wake behavior.

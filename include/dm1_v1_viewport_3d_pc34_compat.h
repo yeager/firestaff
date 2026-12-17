@@ -1071,6 +1071,7 @@ typedef struct {
     bool source_graphics_required;
     /* Set only by the CSB F0128 adapter for source-owned door floors. */
     bool csb_native_door_floor_ornaments;
+    bool csb_native_wall_front_ornaments;
     bool native_floor_ceiling_parity;
 
     /* ReDMCSB G0407_s_Party.Event73Count_ThievesEye.  The owning game
