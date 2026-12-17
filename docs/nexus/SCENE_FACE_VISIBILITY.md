@@ -309,3 +309,27 @@ python3 scripts/verify_nexus_ymir_scene_material_binding.py \
   --repo . --library ./binding.so --frame 1605 \
   --require-meshes 3 --require-commands 108
 ```
+
+## Source face candidates
+
+The loader capture at frame 270 supplies the material base in R6.
+For the three bound frame-1605 meshes, all 118 face rows match
+the relocated source values and the captured loader base.
+Use `--loader /path/to/relocation/dumps` with the material binding
+verifier to check this additional evidence.
+
+`nexus_v1_scene_source_face` connects a decoded retail face to the
+material relocation and candidate assembly stages. The caller supplies
+the bound material base and the matching scene context. The source-face
+verifier matched all four corners and five command fields for 108
+source-bound commands. Thirty commands remained unresolved. The verifier
+uses captured screen words and a selected descriptor view. Runtime
+projection, material ownership and submission still require integration.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_{source_face,material_binding,face_candidate,face_material,texture_context,texture_command,texture_face,face_gather,clip_face}.c -o source-face.so
+python3 scripts/verify_nexus_ymir_scene_source_face.py \
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
+  --command /path/to/command/dumps --retail /path/to/retail \
+  --repo . --library ./source-face.so --frame 1605 --require-matches 108
+```

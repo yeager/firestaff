@@ -3,6 +3,7 @@
 import argparse
 import collections
 import ctypes
+import csv
 import hashlib
 import struct
 from pathlib import Path
@@ -21,19 +22,12 @@ def u32(b, p):
     return struct.unpack_from(">I", b, p)[0]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("dumps", "retail", "repo", "library"):
-        parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--frame", type=int, required=True)
-    parser.add_argument("--require-meshes", type=int, default=1)
-    parser.add_argument("--require-commands", type=int, default=1)
-    args = parser.parse_args()
-    hashes = load_hashes(args.repo)
+def load_headers(retail, repo, dumps):
+    hashes = load_hashes(repo)
     models = collections.defaultdict(list)
     for level in range(16):
         name = f"LEV{level:02d}.DGN"
-        raw = (args.retail / name).read_bytes()
+        raw = (retail / name).read_bytes()
         if hashlib.sha256(raw).hexdigest() != hashes.get(name):
             raise ValueError(f"{name} hash mismatch")
         start, blocks = struct.unpack_from(">HH", raw, 0x1c)
@@ -54,7 +48,7 @@ def main():
             key = (nv, nf, hashlib.sha256(data[vo:vo+nv*12]).digest())
             models[key].append((level, entry, data[fo:fo+nf*12]))
 
-    ram = (args.dumps / "wram-hi.bin").read_bytes()
+    ram = (dumps / "wram-hi.bin").read_bytes()
 
     def span(address, size):
         off = address - BASE
@@ -75,9 +69,41 @@ def main():
             if all(runtime[i:i+8] == source[i:i+8] for i in range(0, nf*12, 12)):
                 headers.append((BASE+off, face_address, nf, level, entry, source, runtime))
 
+    return headers
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("dumps", "retail", "repo", "library"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--loader", type=Path)
+    parser.add_argument("--frame", type=int, required=True)
+    parser.add_argument("--require-meshes", type=int, default=1)
+    parser.add_argument("--require-commands", type=int, default=1)
+    args = parser.parse_args()
+    headers = load_headers(args.retail, args.repo, args.dumps)
+
     fn = ctypes.CDLL(str(args.library.resolve())).nexus_v1_scene_material_binding
     fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                    ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint16)]
+    relocate = ctypes.CDLL(str(args.library.resolve())).nexus_v1_scene_material_relocate
+    relocate.argtypes = [ctypes.c_uint16] * 3
+    relocate.restype = ctypes.c_uint16
+    loader = {}
+    if args.loader:
+        receipt = dict(line.split("=", 1) for line in
+                       (args.loader / "sh2-memory-read-trace-bundle.txt").read_text().splitlines()
+                       if "=" in line)
+        if receipt.get("bundle_complete") != "1" or any(
+                receipt.get(k) != "0" for k in ("master_dropped", "slave_dropped")):
+            raise ValueError("Incomplete loader trace")
+        with (args.loader / "sh2-memory-read-register-snapshots.csv").open(newline="") as stream:
+            for row in csv.DictReader(stream):
+                if row["instruction_pc"] == "0x60184da":
+                    address = int(row["address"], 0)
+                    if address in loader:
+                        raise ValueError("Duplicate loader address")
+                    loader[address] = int(row["r6"], 0) & 0xffff
     stats, seen, offsets = collections.Counter(), set(), set()
 
     def compare(fields, registers, read):
@@ -101,6 +127,17 @@ def main():
         stats["meshes"] += 1
         stats["faces"] += nf
         offsets.add(offset.value)
+        for i in range(nf):
+            flags, material = u16(source, i*12+8), u16(source, i*12+10)
+            actual = u16(runtime, i*12+10)
+            if relocate(flags, material, offset.value) != actual:
+                stats["mismatch"] += 1
+            base = loader.get(address+i*12+10)
+            if base is not None:
+                if base != offset.value or relocate(flags, material, base) != actual:
+                    stats["mismatch"] += 1
+                else:
+                    stats["loader_rows"] += 1
 
     load_commands(args.dumps, args.frame, compare)
     print("Scene material bindings", dict(stats), "offsets", [hex(x) for x in sorted(offsets)])
