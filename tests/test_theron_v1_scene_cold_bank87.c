@@ -124,8 +124,79 @@ static int check(const char *path, const char *md5, bool iso, bool jp)
         if (!equal) { free(track); return 1; }
     }
     overlap_saved=overlap;
+    TheronV1SceneColdBanks74To77 overlap_early={0}, early_saved;
+    if (!theron_v1_scene_cold_banks74_77_read(track,(size_t)n,md5,&overlap_early) ||
+        !overlap_early.ready || strcmp(overlap_early.track02_md5,md5)) { free(track); return 1; }
+    for (unsigned b=0;b<4u;++b) {
+        uint64_t fingerprint=UINT64_C(14695981039346656037);
+        for (size_t i=0;i<8192u;++i) {
+            size_t sector=0x53u+4u*b+i/2048u, offset=i%2048u;
+            size_t raw=iso ? sector*2048u+offset :
+                ((jp ? 224u : 225u)+sector)*2352u+16u+offset;
+            if (raw>=(size_t)n || overlap_early.bytes[b][i]!=track[raw]) { free(track); return 1; }
+            fingerprint=(fingerprint^overlap_early.bytes[b][i])*UINT64_C(1099511628211);
+        }
+        static const uint64_t expected[2][4]={
+            {UINT64_C(0xf41de2465991c61b),UINT64_C(0xef90919bccfbd473),
+             UINT64_C(0x635494aed75d9f29),UINT64_C(0xe744299f0548d7b7)}, /* JP */
+            {UINT64_C(0x19bac014bcbba110),UINT64_C(0x9bae4fd2df0ba2d9),
+             UINT64_C(0x6f4590ccd9d43a8f),UINT64_C(0xc13d8e248c31f81e)} /* US */
+        };
+        if (fingerprint!=expected[jp ? 0 : 1][b]) { free(track); return 1; }
+    }
+    if (jp) {
+        TheronV1BitmapInitialBanks *bitmap=malloc(sizeof *bitmap);
+        if (!bitmap || !theron_v1_bitmap_initial_banks_read(track,(size_t)n,md5,bitmap)) {
+            free(bitmap); free(track); return 1;
+        }
+        bool equal=true;
+        for (unsigned b=0;b<4u;++b) {
+            const uint8_t *bank_bytes=theron_v1_bitmap_initial_bank(bitmap,(uint8_t)(0x74u+b));
+            if (!bank_bytes || memcmp(bank_bytes,overlap_early.bytes[b],8192u)) equal=false;
+        }
+        free(bitmap);
+        if (!equal) { free(track); return 1; }
+    }
+    early_saved=overlap_early;
+    TheronV1SceneColdBanks70To73 overlap_first={0}, first_saved;
+    if (!theron_v1_scene_cold_banks70_73_read(track,(size_t)n,md5,&overlap_first) ||
+        !overlap_first.ready || strcmp(overlap_first.track02_md5,md5)) { free(track); return 1; }
+    for (unsigned b=0;b<4u;++b) {
+        uint64_t fingerprint=UINT64_C(14695981039346656037);
+        for (size_t i=0;i<8192u;++i) {
+            size_t sector=0x43u+4u*b+i/2048u, offset=i%2048u;
+            size_t raw=iso ? sector*2048u+offset :
+                ((jp ? 224u : 225u)+sector)*2352u+16u+offset;
+            if (raw>=(size_t)n || overlap_first.bytes[b][i]!=track[raw]) { free(track); return 1; }
+            fingerprint=(fingerprint^overlap_first.bytes[b][i])*UINT64_C(1099511628211);
+        }
+        static const uint64_t expected[2][4]={
+            {UINT64_C(0x04efe478208604eb),UINT64_C(0xa721e04136ab43a6),
+             UINT64_C(0xf077fe4e95e9d00f),UINT64_C(0xf2a4e98a617bbbbb)}, /* JP */
+            {UINT64_C(0x843f6729630d7dd4),UINT64_C(0x5b3ec0fd077b739a),
+             UINT64_C(0x2d34228eda30e8b0),UINT64_C(0x22477e7b56bd7cd9)} /* US */
+        };
+        if (fingerprint!=expected[jp ? 0 : 1][b]) { free(track); return 1; }
+    }
+    if (jp) {
+        TheronV1BitmapInitialBanks *bitmap=malloc(sizeof *bitmap);
+        if (!bitmap || !theron_v1_bitmap_initial_banks_read(track,(size_t)n,md5,bitmap)) {
+            free(bitmap); free(track); return 1;
+        }
+        bool equal=true;
+        for (unsigned b=0;b<4u;++b) {
+            const uint8_t *bank_bytes=theron_v1_bitmap_initial_bank(bitmap,(uint8_t)(0x70u+b));
+            if (b>=2u && (!bank_bytes || memcmp(bank_bytes,overlap_first.bytes[b],8192u))) equal=false;
+        }
+        free(bitmap);
+        if (!equal) { free(track); return 1; }
+    }
+    first_saved=overlap_first;
     before=bank;
     track[0]^=1;
+    if (theron_v1_scene_cold_banks70_73_read(track,(size_t)n,md5,&overlap_first) ||
+        memcmp(&overlap_first,&first_saved,sizeof overlap_first)) { free(track); return 1; }
+
     if (theron_v1_scene_cold_bank87_read(track,(size_t)n,md5,&bank) ||
         memcmp(&bank,&before,sizeof bank) ||
         theron_v1_scene_cold_banks84_86_read(track,(size_t)n,md5,&preceding) ||
@@ -135,7 +206,9 @@ static int check(const char *path, const char *md5, bool iso, bool jp)
         theron_v1_scene_cold_banks7c_7f_read(track,(size_t)n,md5,&code_banks) ||
         memcmp(&code_banks,&code_saved,sizeof code_banks) ||
         theron_v1_scene_cold_banks78_7b_read(track,(size_t)n,md5,&overlap) ||
-        memcmp(&overlap,&overlap_saved,sizeof overlap)) { free(track); return 1; }
+        memcmp(&overlap,&overlap_saved,sizeof overlap) ||
+        theron_v1_scene_cold_banks74_77_read(track,(size_t)n,md5,&overlap_early) ||
+        memcmp(&overlap_early,&early_saved,sizeof overlap_early)) { free(track); return 1; }
     free(track);
     return 0;
 }

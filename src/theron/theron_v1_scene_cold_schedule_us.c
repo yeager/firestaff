@@ -36,6 +36,32 @@ bool theron_v1_scene_cold_schedule_allocator_us(
     return s->allocator_succeeded;
 }
 
+TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_resume_us(
+    const TheronV1SceneStartupSource *source,const TheronV1SceneVblankWaitSource *timer,
+    TheronV1SceneColdScheduleUS *s,TheronV1SceneClock *clock,
+    TheronV1SceneStartupWaitRam *ram,uint8_t *mode,bool *irq_enabled,
+    TheronV1SceneColdCallUS call_4190,void *context)
+{
+    if (!source || source->tag!=UINT32_C(0x53544754) || source->region!=2u ||
+        !timer || !timer->ready || timer->jp!=false ||
+        !s || s->phase!=IDLE || s->mode_2efc ||
+        s->allocator_called || s->allocator_succeeded ||
+        !theron_v1_scene_startup_in_4190(&s->startup) ||
+        s->startup.region!=2u || !clock || clock->irq.stage ||
+        clock->phase!=THERON_SCENE_CLOCK_SEEDED || !ram || !mode || *mode ||
+        !irq_enabled || !call_4190) return THERON_STARTUP_WAIT_INVALID;
+    s->mode_2efc=mode;
+    s->phase=IN_4190;
+    if (!call_4190(context,s) || !s->allocator_called || !s->allocator_succeeded) {
+        s->phase=FAILED;
+        s->mode_2efc=NULL;
+        return THERON_STARTUP_WAIT_INVALID;
+    }
+    s->phase=RETURNED_4190;
+    s->mode_2efc=NULL;
+    return theron_v1_scene_startup_wait_after_4190(timer,&s->startup,ram,irq_enabled);
+}
+
 TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_start_us(
     const TheronV1SceneStartupSource *source,const TheronV1SceneVblankWaitSource *timer,
     TheronV1SceneColdScheduleUS *s,TheronV1SceneClock *clock,
@@ -47,14 +73,6 @@ TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_start_us(
         !irq_enabled || !call_4190) return THERON_STARTUP_WAIT_INVALID;
     if (theron_v1_scene_startup_wait_begin(source,timer,&s->startup,clock,ram)
         !=THERON_STARTUP_CALL_4190) return THERON_STARTUP_WAIT_INVALID;
-    s->mode_2efc=mode;
-    s->phase=IN_4190;
-    if (!call_4190(context,s) || !s->allocator_called || !s->allocator_succeeded) {
-        s->phase=FAILED;
-        s->mode_2efc=NULL;
-        return THERON_STARTUP_WAIT_INVALID;
-    }
-    s->phase=RETURNED_4190;
-    s->mode_2efc=NULL;
-    return theron_v1_scene_startup_wait_after_4190(timer,&s->startup,ram,irq_enabled);
+    return theron_v1_scene_cold_schedule_resume_us(source,timer,s,clock,ram,
+        mode,irq_enabled,call_4190,context);
 }

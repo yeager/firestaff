@@ -220,6 +220,8 @@ typedef struct {
     TheronV1SceneColdBanks80To83 scene_cold_banks80_83;
     TheronV1SceneColdBanks7CTo7F scene_cold_banks7c_7f;
     TheronV1SceneColdBanks78To7B scene_cold_banks78_7b;
+    TheronV1SceneColdBanks74To77 scene_cold_banks74_77;
+    TheronV1SceneColdBanks70To73 scene_cold_banks70_73;
     TheronV1SceneVblankWaitSource scene_vblank_wait_source;
     TheronV1ScenePostGroundSource scene_post_ground_source;
     TheronV1ScenePaletteOwnerSource scene_palette_owner_source;

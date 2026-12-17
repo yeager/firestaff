@@ -415,7 +415,7 @@ static int read_file_bytes(const char *path, uint8_t **out, size_t *out_size) {
 int theron_v1_startup_receipt_from_file(const char *track02_path,
                                          const char *expected_md5,
                                          Theron_V1_StartupReceipt *receipt) {
-    Theron_V1_BootProfile profile;
+    Theron_V1_BootProfile *profile = NULL;
     Theron_Track02BankSignal signal;
     Theron_Track02SignalStatus signal_status;
     uint8_t *data = NULL;
@@ -570,8 +570,17 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
      * no stat/fallback walk happens in this receipt path.  We do NOT
      * call theron_v1_boot_enter_game() (that allocates Theron state and
      * would require SDL); the receipt is purely a startup summary. */
-    theron_v1_boot_profile_init(&profile);
-    if (theron_v1_boot_load_verified_path(&profile, payload_path, expected_md5) != 0) {
+    profile = malloc(sizeof *profile);
+    if (!profile) {
+        set_verdict(receipt, THERON_V1_STARTUP_RECEIPT_SKIPPED, "skipped");
+        safe_str_copy(receipt->skip_reason_note, sizeof(receipt->skip_reason_note),
+                      "could not allocate Theron boot profile");
+        receipt->m11_dispatch_source_kind = -1;
+        receipt->session_tick_token = theron_v1_startup_receipt_session_tick(receipt);
+        return 0;
+    }
+    theron_v1_boot_profile_init(profile);
+    if (theron_v1_boot_load_verified_path(profile, payload_path, expected_md5) != 0) {
         set_verdict(receipt,
                     THERON_V1_STARTUP_RECEIPT_REJECTED,
                     "rejected");
@@ -582,19 +591,20 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
         receipt->m11_dispatch_source_kind = -1;
         receipt->session_tick_token =
             theron_v1_startup_receipt_session_tick(receipt);
+        free(profile);
         return 0;
     }
 
-    receipt->boot_profile_platform        = profile.platform;
+    receipt->boot_profile_platform        = profile->platform;
     safe_str_copy(receipt->boot_profile_version_id,
                   sizeof(receipt->boot_profile_version_id),
-                  profile.version_id);
-    receipt->boot_profile_assets_verified  = profile.assets_verified;
-    receipt->boot_profile_tick_rate_hz     = profile.deterministic.tick_rate_hz;
-    receipt->boot_profile_max_champions    = profile.deterministic.max_champions;
-    receipt->boot_profile_dungeon_count    = profile.deterministic.dungeon_count;
-    receipt->boot_profile_dungeon_seed     = profile.deterministic.dungeon_seed;
-    populate_startup_chapter_summary(receipt, &profile);
+                  profile->version_id);
+    receipt->boot_profile_assets_verified  = profile->assets_verified;
+    receipt->boot_profile_tick_rate_hz     = profile->deterministic.tick_rate_hz;
+    receipt->boot_profile_max_champions    = profile->deterministic.max_champions;
+    receipt->boot_profile_dungeon_count    = profile->deterministic.dungeon_count;
+    receipt->boot_profile_dungeon_seed     = profile->deterministic.dungeon_seed;
+    populate_startup_chapter_summary(receipt, profile);
 
     /* M11 dispatch is recorded as a *kind marker* only.  The full M11
      * start would require SDL + Theron world allocation which is out of
@@ -625,6 +635,7 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
         receipt->m11_dispatch_source_kind = -1;
         receipt->session_tick_token =
             theron_v1_startup_receipt_session_tick(receipt);
+        free(profile);
         return 0;
     }
 
@@ -646,6 +657,7 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
                       "bank-signal decoder did not confirm anchors for this MD5");
         receipt->session_tick_token =
             theron_v1_startup_receipt_session_tick(receipt);
+        free(profile);
         return 0;
     }
 
@@ -930,7 +942,7 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
              * seed available on the real Track 02 startup path.  Keep the
              * boot receipt bound to that source-owned value instead of
              * leaving the profile's no-header zero in the startup summary. */
-            profile.deterministic.dungeon_seed = initial_handoff.header_seed;
+            profile->deterministic.dungeon_seed = initial_handoff.header_seed;
             receipt->boot_profile_dungeon_seed = initial_handoff.header_seed;
             receipt->initial_candidate_level_index =
                 (uint32_t)initial_handoff.header_level_index;
@@ -967,6 +979,7 @@ int theron_v1_startup_receipt_from_file(const char *track02_path,
 
     receipt->session_tick_token =
         theron_v1_startup_receipt_session_tick(receipt);
+    free(profile);
     return 1;
 }
 

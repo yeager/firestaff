@@ -70,4 +70,30 @@ typedef struct {
 bool theron_v1_scene_cold_banks78_7b_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneColdBanks78To7B *out);
 
+#define THERON_SCENE_COLD_BANKS74_77_COUNT 4u
+
+typedef struct {
+    /* Index 0 is bank $74, index 3 is bank $77. */
+    uint8_t bytes[THERON_SCENE_COLD_BANKS74_77_COUNT][THERON_SCENE_COLD_BANK87_BYTES];
+    char track02_md5[33];
+    bool ready;
+} TheronV1SceneColdBanks74To77;
+
+/* Project the preceding 16-sector cold CD transfer. */
+bool theron_v1_scene_cold_banks74_77_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBanks74To77 *out);
+
+#define THERON_SCENE_COLD_BANKS70_73_COUNT 4u
+
+typedef struct {
+    /* Index 0 is bank $70, index 3 is bank $73. */
+    uint8_t bytes[THERON_SCENE_COLD_BANKS70_73_COUNT][THERON_SCENE_COLD_BANK87_BYTES];
+    char track02_md5[33];
+    bool ready;
+} TheronV1SceneColdBanks70To73;
+
+/* Project the preceding 16-sector cold CD transfer. */
+bool theron_v1_scene_cold_banks70_73_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBanks70To73 *out);
+
 #endif

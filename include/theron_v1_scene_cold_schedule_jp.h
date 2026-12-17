@@ -25,6 +25,16 @@ TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_start_jp(
     TheronV1SceneStartupWaitRam *ram,uint8_t *mode_2efb,bool *irq_enabled,
     TheronV1SceneColdCallJP call_4190,void *context);
 
+/* Resume an already entered $4190 boundary, for example after
+ * theron_v1_scene_seed_entry_to_4190 wrote schedule->startup. The
+ * caller owns the source work within $4190 and its live IRQ delivery.
+ * This avoids repeating the $4034/$4036 stores. */
+TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_resume_jp(
+    const TheronV1SceneStartupSource *source,const TheronV1SceneVblankWaitSource *timer,
+    TheronV1SceneColdScheduleJP *schedule,TheronV1SceneClock *clock,
+    TheronV1SceneStartupWaitRam *ram,uint8_t *mode,bool *irq_enabled,
+    TheronV1SceneColdCallJP call_4190,void *context);
+
 /* Call only from call_4190 at $4200. The allocator runs with $2EFB
  * incremented and the startup owner still inside $4190. Its caller can
  * perform the initial gate, source scan and draw before returning.

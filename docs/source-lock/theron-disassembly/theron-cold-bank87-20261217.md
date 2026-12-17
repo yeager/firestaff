@@ -85,3 +85,33 @@ source coordinate is $A1800 ($95800 + 6*$2000), which is the same
 media slice as the cold transfer. The regression checks equality
 against that owner. The two receipts describe the same initial bytes;
 a live mutable bus should have a single owner for bank $78.
+
+Banks $74–$77 were also populated by one 16-sector transfer. The
+32768 $EA9C writes per region matched the immediately preceding
+CD-port bytes. JP LBAs were 3821–3836 and US LBAs 3317–3332.
+The observed MPRs were `FF F8 74 75 76 77 6B 00`. The complete
+ISO slice begins at $29800. Its SHA-256 is
+`7af1d1b9750be1e53dba26e6a332bb151eb190e0e91474101c5271a279abd95a`
+for JP and
+`109ae1fd6c97569aa60724aa54b09080533a8b821eb9f080c7a9f34367760bf5`
+for US.
+
+All four banks overlap the existing JP bitmap initial-bank receipt.
+The regression compares each bank with that receipt. The cold projection
+and bitmap receipt describe the same bytes. Live storage should retain
+one mutable owner per bank.
+
+Banks $70–$73 were populated by one 16-sector transfer. The
+32768 $EA9C writes per region matched the immediately preceding
+CD-port bytes. JP LBAs were 3805–3820 and US LBAs 3301–3316.
+The observed MPRs were `FF F8 70 71 72 73 6B 00`. The complete
+ISO slice begins at $21800. Its SHA-256 is
+`ee922a9be3c35d20ffcff598c4a118f47922b1b59a093a622c57850f1e6f50f6`
+for JP and
+`fcf150e7480f35ff88973b67834150b9c2ffc092a87906ae2a7516f430690e11`
+for US.
+
+Banks $72–$73 overlap the existing JP bitmap initial-bank receipt.
+The regression compares those banks with that receipt. The cold projection
+and bitmap receipt describe the same bytes. Live storage should retain
+one mutable owner per bank.
