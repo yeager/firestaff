@@ -1137,9 +1137,8 @@ For food, DOS `SKW_2759_222e` (`SKWINDOS/dm2byh.cpp:2512`), SPX v4
 `DM2_USE_ITEM_FROM_HAND` (`skhero.cpp:3064`) query DBSPEC field 3 through
 `QUERY_GDAT_FOOD_VALUE_FROM_RECORD`. A nonzero value raises the selected
 hero's food to at most `0x800`, processes item bonus mode 2, deallocates the
-consumed record, and clears its hand/inventory owner. Firestaff has the source
-field query helpers but no production DM2 consumption transaction or effect
-owner; AI food-value callers are separate. The source UI reaches the
+consumed record, and clears its hand/inventory owner. AI food-value callers
+remain separate from player item use. The source UI reaches the
 cursor-held item through DOS `dm2byh.cpp:4232+`, SPX v4 mouth event `0x46` in
 `skuievnt.cpp:855`, and SPX v5 event `70` in `uiinput.cpp:407`.
 Firestaff's source-save loader does retain this cursor-hand object: the direct
@@ -1147,22 +1146,25 @@ root parser takes the final root after the hero inventory roots, publishes it as
 `leader_hand_record`, and `GAME_LOAD` transfers it to `leader_hand_object`; the
 M11 inventory swap uses that same owner. This matches the SKProject v5
 `savegamewpc.w_00` root (`SKULLWIN/c_savegame.cpp:1185-1200`) and the SPX v4
-`glbLeaderHandPossession.object` root (`skcore.cpp:9223-9242`). This proves the
-field mapping in the bounded private SKSAVE candidate, not a complete Resume
-runtime; source-complete Resume remains open. Firestaff's M11 DM2 event switch
-does not dispatch the mouth event (v5 event 70, v4 event `0x46`), and the source
+`glbLeaderHandPossession.object` root (`skcore.cpp:9223-9242`). DOS PC M11 now
+dispatches inventory event 70 through the source hitbox and a transactional
+food-consumption owner: it validates a living active leader and a DB5–DB10
+held item, applies the signed GDAT food delta with the 0x800 cap, runs source
+item-bonus mode 2, deallocates the record, and clears both hand ownership
+views. The authentic DOS English M11 regression verifies an active edible
+hand item in three Resume saves and rejects food held by a dead leader; it
+also confirms that the New Game party has no edible inventory item. The v5
+`DM2_HANDLE_UI_EVENT` (`uiinput.cpp:290`) gates events on movement, blocked
+state, viewport generation, and game-end state before dispatching event 70 and
+event 129 position recompute; M11 does not use this common dispatcher. French
+DOS and other platform routes still need runtime evidence. The source
 mouse-capture transition (`vcapture2` in v5) has no corresponding runtime
-state/route. The existing generic consume callback is not the source router:
-it forwards a supplied item category without implementing item effects,
-food/water mutation, item-bonus mode 2, record disposal, or source owner clear.
-The v5 `DM2_HANDLE_UI_EVENT` (`uiinput.cpp:290`) also gates events on movement,
-blocked state, viewport generation, and game-end state before dispatching event
-70 and event 129 position recompute; M11 does not use this common dispatcher.
-`DM2_EXEC_EVENT` (`uiinput.cpp:574`) and `DM2_EVENT_LOOP` (`uiinput.cpp:919`)
-remain callback-only helpers without the source event-memory, mouse, queue,
-render, and refresh owners. Implement edition-specific item-use, mouth/capture,
-and input-dispatch transactions, then retain `PARTIAL` until all supported
-platform routes are covered. References: SKWINDOS
+state/route. `DM2_EXEC_EVENT` (`uiinput.cpp:574`) and `DM2_EVENT_LOOP`
+(`uiinput.cpp:919`) remain callback-only helpers without the source
+event-memory, mouse, queue, render, and refresh owners. Continue edition-
+specific item-use, mouth/capture, and input-dispatch parity, retaining
+`PARTIAL` until all supported platform routes are covered. References:
+SKWINDOS
 `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+,4232+`; SPX v4 `skitem.cpp:420-423`,
 `skchamp.cpp:1359+`, `skuievnt.cpp:855`; SPX v5 `skgdtqdb.cpp:1040-1044`,
 `skhero.cpp:3064+`, `uiinput.cpp:407`.
