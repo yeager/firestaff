@@ -395,3 +395,5 @@ The live CPU service handoff remains to be connected.
 
 The native boot bridge now enables the guarded game-owned $4050 handoff.
 The observed startup still stops in bank $82 before reaching that handoff.
+
+The $406D banked record setup now reaches the $45CA call on both regions.

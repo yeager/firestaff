@@ -1,3 +1,7 @@
+## 2026-12-17 — advance banked record setup
+
+- Verify the live $406D record setup and far return through $45CA on JP and US.
+
 ## 2026-12-17 — enable the guarded scene main handoff
 
 - Bind authenticated scene-main source in the native boot bridge. The actual startup currently stops before the game-owned $4050 mapping.
