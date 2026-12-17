@@ -2243,3 +2243,69 @@ bool theron_v1_native_stage_bank82_init_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+
+/* $4696 multiplies the live two-byte multiplicand by the byte at $0E.
+ * Execute its bit scan and shift/add loop at instruction boundaries. */
+bool theron_v1_native_stage_4696_owns(uint16_t pc)
+{
+    switch(pc) {
+    case 0x4696: case 0x4698: case 0x469a: case 0x469c: case 0x469e: case 0x46a0: case 0x46a2: case 0x46a5: case 0x46a8: case 0x46ab: case 0x46ae: case 0x46b1: case 0x46b4: case 0x46b7: case 0x46ba: case 0x46bb: case 0x46bc: case 0x46bd: case 0x46be: case 0x46bf: case 0x46c0: case 0x46c1: case 0x46c2: case 0x46c4: case 0x46c6: case 0x46c7: case 0x46c9: case 0x46cb: case 0x46cd: case 0x46cf: case 0x46d1: case 0x46d3: case 0x46d5: case 0x46d7: case 0x46d8: case 0x46da: return true;
+    default: return false;
+    }
+}
+bool theron_v1_native_stage_4696_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x64,0x0f,0x64,0x11,0xa5,0x0e,0x85,0x12,0x64,0x0e,0xa2,0x01,0xff,0x12,0x16,0xef,0x12,0x14,0xdf,0x12,0x12,0xcf,0x12,0x10,0xbf,0x12,0x0e,0xaf,0x12,0x0c,0x9f,0x12,0x0a,0x8f,0x12,0x08,0x60,0xe8,0xe8,0xe8,0xe8,0xe8,0xe8,0xe8,0x46,0x12,0x90,0x0d,0x18,0xa5,0x10,0x65,0x0e,0x85,0x0e,0xa5,0x11,0x65,0x0f,0x85,0x0f,0x06,0x10,0x26,0x11,0xca,0xd0,0xe8,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 || b->mpr[7]!=0 ||
+        !theron_v1_native_stage_4696_owns(cpu->pc) ||
+        !stage_zero_frame(b,cpu->sp,0,0x6c,0x40) ||
+        !stage_zero_frame(b,cpu->sp,2,0xd4,0x3a) ||
+        !stage_zero_frame(b,cpu->sp,9,0x42,0x44) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,11)) return false;
+    uint8_t v;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x4696u+i),&v) || v!=code[i]) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned i=c.pc-0x4696u,n=0;
+    uint8_t op=code[i],arg=i+1u<sizeof code ? code[i+1u] : 0;
+    if ((op&15u)==15u) {
+        if (!rd(b,(uint16_t)(0x2000u|arg),&v)) return false;
+        bool take=(v & (1u<<((op>>4)&7u)))!=0;
+        c.pc=(uint16_t)(c.pc+3u+(take ? (int8_t)code[i+2u] : 0));
+        n=take ? 8 : 6;
+    } else switch(op) {
+    case 0x64: case 0x85:
+        if (!wr(b,(uint16_t)(0x2000u|arg),op==0x64 ? 0 : c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xa5:
+        if (!rd(b,(uint16_t)(0x2000u|arg),&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xa2: c.x=arg; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0x18: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x65:
+        if (!rd(b,(uint16_t)(0x2000u|arg),&v)) return false;
+        adc(&c,v); c.pc+=2; n=4; break;
+    case 0x46: case 0x06: case 0x26: {
+        uint16_t a=(uint16_t)(0x2000u|arg);
+        if (!rd(b,a,&v)) return false;
+        unsigned carry=c.p&1u;
+        uint8_t out=op==0x46 ? (uint8_t)(v>>1) :
+            (uint8_t)((v<<1)|(op==0x26 ? carry : 0u));
+        c.p=(uint8_t)((c.p&~1u)|(op==0x46 ? v&1u : v>>7));
+        if (!wr(b,a,out)) return false;
+        nz(&c,out); c.pc+=2; n=6; break;
+    }
+    case 0x90: case 0xd0: {
+        bool take=op==0x90 ? !(c.p&1u) : !(c.p&2u);
+        c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)arg : 0));
+        n=take ? 4 : 2; break;
+    }
+    case 0xe8: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xca: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x60: if (!boot_return(b,&c,0x406c)) return false; n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}

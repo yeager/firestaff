@@ -385,3 +385,6 @@ The $401F setup now executes through the $4696 call boundary on both regions.
 The timed game owner can now opt into the main gate. It preserves live
 clock and IRQ state and yields external calls with their real stack frames.
 The caller must execute each service and confirm its return before resuming.
+
+The $4696 shift/add routine now returns to $406D with live flags and stack
+state on JP and US.

@@ -1,3 +1,7 @@
+## 2026-12-17 — execute banked shift and add
+
+- Verify the live $4696 bit scan and shift/add through its return to $406D on JP and US.
+
 ## 2026-12-17 — connect timed main-gate owner
 
 - Add opt-in live timing and explicit service-call handoffs to the scene gate. Verify the JP/US timed paths with controlled service returns. Production enablement and real external services remain open.
