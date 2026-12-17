@@ -24,7 +24,8 @@ resolved original TOC. Advance the drive through the runtime clock.
 
 The timed startup owner covers the two button waits and the post-draw
 return and marker check through $47E9, then the marker return and
-graphics call through the nested regional graphics routine through its next regional call, reaching $4A37 in JP and $49DB in US. Focused JP/US tests verify source paths using original
+graphics call through the nested regional graphics routine through the regional call at $4A37 in JP and $49DB in US. The JP path
+continues to $F124 and the US path to $4BAE. Focused JP/US tests verify source paths using original
 media. These boundaries do not establish complete native gameplay.
 
 ## Interval timer

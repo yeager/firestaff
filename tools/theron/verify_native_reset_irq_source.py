@@ -26,3 +26,4 @@ assert at(0xe8b4,0x2f)==bytes.fromhex(
     "73 0e 22 02 00 02 00 03 08 73 12 22 02 00 02 00 "
     "6f f5 02 44 8d a5 f7 8d 00 00 7a fa 68 40")
 assert at(0xe866,9)==bytes.fromhex("60 6c 0a 22 6c 08 22 6c 02")
+assert at(0xe867,9)==bytes.fromhex("6c 0a 22 6c 08 22 6c 02 22")

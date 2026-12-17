@@ -1,3 +1,9 @@
+## 2026-12-17 — continue graphics calls and IRQ vectors
+
+The startup projection follows the regional graphics calls to their next
+source boundaries. IRQ1 resolves its indirect vectors from live RAM.
+JP/US tests and source checks pass on trv2.
+
 ## 2026-12-17 — continue the reset return
 
 The reset projection returns through $CBC2 and executes the $CB29

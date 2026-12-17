@@ -127,6 +127,19 @@ int main(int argc,char **argv)
                             assert(theron_v1_native_reset_irq1_step(owner,&entry,200)==0);
                         assert(owner->cpu.pc==0xe8df && owner->cpu.sp==sp);
                         assert(owner->line.master.elapsed_master>before);
+                        /* Indirect vectors are read from live RAM, and
+                         * execution stops at the resolved handler address. */
+                        for (unsigned k=0;k<3;k++) {
+                            uint16_t pc=(uint16_t)(0xe867+3*k);
+                            uint16_t addr=(uint16_t)(k==0 ? 0x220a : k==1 ? 0x2208 : 0x2202);
+                            uint8_t lo,hi;
+                            assert(theron_v1_scene_cold_bus_read(&owner->bus,addr,&lo));
+                            assert(theron_v1_scene_cold_bus_read(&owner->bus,addr+1,&hi));
+                            owner->cpu.pc=pc; entry.dispatched=false;
+                            assert(theron_v1_native_reset_irq1_step(owner,&entry,200)==0);
+                            assert(owner->cpu.pc==(uint16_t)(lo|((uint16_t)hi<<8)));
+                            assert(theron_v1_native_reset_irq1_step(owner,&entry,200)==1);
+                        }
                     }
                     assert(owner->line.master.elapsed_master==drive.now);
                     free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

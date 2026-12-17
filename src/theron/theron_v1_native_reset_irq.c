@@ -305,7 +305,16 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         if (c.pc==0xe8df) c.y=v; else if (c.pc==0xe8e0) c.x=v; else c.a=v;
         c.p=(uint8_t)((c.p&~0x82u)|(v&0x80u)|(v ? 0u : 2u));
         c.pc++; n=4; break;
-    case 0xe86a: case 0xe867: case 0xe86d: case 0xe515: case 0xe579:
+    case 0xe867: case 0xe86a: case 0xe86d: {
+        /* System Card indirect IRQ vectors are live RAM words. */
+        uint16_t a=c.pc==0xe867 ? 0x220a : c.pc==0xe86a ? 0x2208 : 0x2202;
+        uint8_t lo,hi;
+        if (!theron_v1_scene_cold_bus_read(&o->bus,a,&lo) ||
+            !theron_v1_scene_cold_bus_read(&o->bus,a+1,&hi)) return -1;
+        c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7;
+        entry->dispatched=true; break;
+    }
+    case 0xe515: case 0xe579:
     case 0xcd12: case 0xc2ef: case 0xe4e0: case 0xe8e2: return 1;
     default: return -1;
     }

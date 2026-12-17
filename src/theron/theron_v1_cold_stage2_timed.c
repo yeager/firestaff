@@ -172,6 +172,54 @@ static void startup_nz(TheronV1ColdCpu *c,uint8_t v)
  * boundary. All data, including stack frames, comes from the live bus. */
 /* Post-draw BSR advances the live source pointer, then returns to the
  * $47D1 caller with carry clear. */
+/* The JP System Card entry jumps to $F124. The US helper is a
+ * separate source boundary. */
+static bool startup_fill_entry_pc(TheronV1SceneColdHost *h,bool boundary)
+{
+    uint8_t region;
+    if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
+    bool us=region==0xbc;
+    return h->cpu.pc==(boundary ? (us ? 0x4bae : 0xf124) : 0xe060) &&
+        (boundary || !us);
+}
+static TheronV1ColdHostResult startup_fill_entry_step(TheronV1SceneColdHost *h,unsigned *cycles)
+{
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    if (!startup_fill_entry_pc(h,false)) return THERON_COLD_HOST_INVALID;
+    /* syscard3.pce SHA-256 df4f75feebb95e53dfef72dea0787df743e3474ba046ff5a4cb88e34dda93ff1 */
+    if (b->storage.system_rom && (b->storage.system_rom[0x60]!=0x4c ||
+        b->storage.system_rom[0x61]!=0x24 || b->storage.system_rom[0x62]!=0xf1))
+        return THERON_COLD_HOST_INVALID;
+    h->cpu.pc=0xf124; *cycles=4; return THERON_COLD_HOST_STEP;
+}
+/* The regional graphics call enters either System Card $E060 or the
+ * US helper $4BAE. Preserve the actual JSR frame for the next owner. */
+static bool startup_fill_call_pc(TheronV1SceneColdHost *h,bool target)
+{
+    uint8_t region;
+    if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
+    bool us=region==0xbc;
+    return h->cpu.pc==(target ? (us ? 0x4bae : 0xe060) : (us ? 0x49db : 0x4a37));
+}
+static TheronV1ColdHostResult startup_fill_call_step(TheronV1SceneColdHost *h,unsigned *cycles)
+{
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t region,v;
+    if (!theron_v1_scene_cold_bus_read(b,0x45c5,&region) || !startup_fill_call_pc(h,false))
+        return THERON_COLD_HOST_INVALID;
+    bool us=region==0xbc;
+    const uint8_t code[]={0x20,us ? 0xae : 0x60,us ? 0x4b : 0xe0};
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(c.pc+i),&v) || v!=code[i])
+            return THERON_COLD_HOST_INVALID;
+    uint16_t ret=(uint16_t)(c.pc+2u);
+    if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),(uint8_t)(ret>>8)) ||
+        !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),(uint8_t)ret))
+        return THERON_COLD_HOST_INVALID;
+    c.sp=(uint8_t)(c.sp-2u); c.pc=us ? 0x4bae : 0xe060;
+    h->cpu=c; *cycles=7; return THERON_COLD_HOST_STEP;
+}
 /* The nested graphics BSR prepares a live destination pointer and fills
  * four bytes per row before the next System Card call. */
 static bool startup_fill_pc(TheronV1SceneColdHost *h,bool boundary)
@@ -180,7 +228,7 @@ static bool startup_fill_pc(TheronV1SceneColdHost *h,bool boundary)
     if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
     bool us=region==0xbc;
     uint16_t pc=h->cpu.pc, call=us ? 0x4990 : 0x49b8, base=us ? 0x49d1 : 0x4a14;
-    if (boundary) return pc==base+(us ? 10u : 35u);
+    if (boundary) return false;
     if (pc==call) return true;
     switch ((uint16_t)(pc-base)) {
     case 0: case 3: case 5: case 8: case 10: case 12: case 14: case 16:
@@ -1341,11 +1389,15 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     }
     if (t->startup_call_active) {
         uint16_t pc=t->host->cpu.pc;
-        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_nested_pc(t->host,true) || startup_fill_pc(t->host,true) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
+        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_nested_pc(t->host,true) || startup_fill_entry_pc(t->host,true) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
             t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
         TheronV1ColdHostResult hr;
-        if (startup_fill_pc(t->host,false)) {
+        if (startup_fill_entry_pc(t->host,false)) {
+            hr=startup_fill_entry_step(t->host,&cycles);
+        } else if (startup_fill_call_pc(t->host,false)) {
+            hr=startup_fill_call_step(t->host,&cycles);
+        } else if (startup_fill_pc(t->host,false)) {
             hr=startup_fill_step(t->host,&cycles);
         } else if (startup_nested_pc(t->host,false)) {
             hr=startup_nested_step(t->host,&cycles);
