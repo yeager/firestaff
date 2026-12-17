@@ -84,7 +84,7 @@ int main(int argc, char **argv)
     int ram_size, dgn_size, dm_size, vram_size;
     uint32_t head, palette;
     size_t count, i, projected = 0;
-    if (argc != 5) return 2;
+    if (argc != 8) return 2;
     ram = load(argv[1], &ram_size); dgn = load(argv[2], &dgn_size);
     dm = load(argv[3], &dm_size);
     {
@@ -532,6 +532,47 @@ int main(int argc, char **argv)
             if (receipt.commands != queue.count || !receipt.pixels_written) return 49;
             printf("Queued source raster: %zu commands, %zu pixels\n",
                    receipt.commands, receipt.pixels_written);
+            {
+                static Nexus_V1_Vdp2SceneFrame frame;
+                Nexus_V1_Vdp2SceneInput input = {0};
+                Nexus_V1_Vdp2SceneReceipt composed;
+                uint8_t *video, *colour, *registers;
+                int vs, cs, rs_size;
+                video = load(argv[5], &vs); colour = load(argv[6], &cs);
+                registers = load(argv[7], &rs_size);
+                if (!video || !colour || !registers) return 50;
+                input.display = &raster_a; input.vram = video; input.vram_size = (size_t)vs;
+                input.cram = colour; input.cram_size = (size_t)cs;
+                input.registers = registers; input.registers_size = (size_t)rs_size;
+                input.display_state_verified = 1;
+                if (!nexus_v1_vdp2_scene_compose_title(&frame, &input, &composed)) {
+                    free(registers); free(colour); free(video); return 51;
+                }
+                printf("VDP2 title composition: %u direct, %u palette, %u NBG0 pixels\n",
+                       composed.direct_pixels, composed.palette_pixels, composed.nbg0_pixels);
+                if (!composed.valid || !composed.nbg0_pixels ||
+                    composed.direct_pixels + composed.palette_pixels != NEXUS_FB_W * NEXUS_FB_H)
+                    return 52;
+                {
+                    const char *path = getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM");
+                    if (path && *path) {
+                        FILE *f = fopen(path, "wb");
+                        size_t pixel;
+                        if (!f) return 53;
+                        if (fprintf(f, "P6\n%d %d\n255\n", NEXUS_FB_W, NEXUS_FB_H) < 0) {
+                            fclose(f); return 53;
+                        }
+                        for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                            uint32_t color = frame.rgba[pixel];
+                            uint8_t rgb[3] = {(uint8_t)(color >> 16), (uint8_t)(color >> 8),
+                                              (uint8_t)color};
+                            if (fwrite(rgb, 1, 3, f) != 3) { fclose(f); return 53; }
+                        }
+                        if (fclose(f)) return 53;
+                    }
+                }
+                free(registers); free(colour); free(video);
+            }
         }
     }
     free(ram); free(dgn); free(dm);

@@ -22,6 +22,15 @@ def main():
         "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124",
         "807d5f5eb7314e58c4c1207695e0bb5752aedeac6f58999aeb21848600cda84a",
     )
+    display_paths = tuple(Path(bundle) / f"vdp2-{part}.bin"
+                          for part in ("vram", "cram", "registers"))
+    display_hashes = (
+        "de1a77427dc62457eb4b59fa0424fd25e9768ce229505445311929d3bdae405c",
+        "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de",
+        "e69d03094ef856922413e073cb9078015e52849786268d6421c7df00a655965e",
+    )
+    paths += display_paths
+    hashes += display_hashes
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")

@@ -365,3 +365,13 @@ Ground rotation bits are retained in the command while the texture lookup uses
 the low selector. Faces whose four clipped corners are the same sentinel are
 excluded from raster queuing. This test does not establish a matching displayed
 frame or the live VDP2 state.
+
+## Title scene composition test
+
+The real-data test composes the source-texture queue with the authenticated
+title VDP2 register, VRAM and CRAM snapshot using the title compositor.
+The resulting frame contains 18,513 NBG0 pixels in the current test state.
+Set `FIRESTAFF_NEXUS_SCENE_DEBUG_PPM` to an external scratch path to inspect
+the test frame as a PPM image. The test uses explicit depth, bucket direction
+and raster settings. It does not establish a pixel match with the displayed
+Ymir frame or authorize live presentation.
