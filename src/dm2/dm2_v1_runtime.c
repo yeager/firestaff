@@ -16900,7 +16900,7 @@ static int dm2_runtime_shop_glass_transition(
         memset(&mask, 0, sizeof(mask));
         have_mask = dm2_v1_query_creatures_item_mask_receipt(
             loader, (uint8_t)((wall_w2 >> 7) & 0x01ffu),
-            (int)(((wall_w4 >> 7) & 0x0fu) * 3u), 0, &mask) &&
+            (int)(((wall_w4 >> 7) & 0x0fu) * 3u) + 0x10, 0, &mask) &&
             mask.accepted;
         if (have_mask) {
             item_list = dm2_v1_query_gdat_entry_data_ptr(
@@ -17665,6 +17665,8 @@ static void dm2_runtime_bind_wall_ornament_plan(
         }
         entry = &plan->ornaments[plan->ornament_count++];
         entry->view_square = square;
+        entry->source_map_x = surface->source_map_x;
+        entry->source_map_y = surface->source_map_y;
         entry->gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
             surface->wall_ornate_gfx_index);
         entry->image_field = (uint8_t)image_field;
@@ -17857,21 +17859,35 @@ static void dm2_runtime_bind_wall_ornament_plan(
                         surface->wall_ornate_rect_number,
                         surface->wall_ornate_ref_point, pair.current_item,
                         0, stretch_x, stretch_y, 0, receipt.colorkey,
-                        &entry->shop_item) ||
-                    (pair.soldout_icon_required &&
-                     !dm2_runtime_bind_shop_image_render(
+                        &entry->shop_item)) {
+                    /* QUERY_TEMP_PICST can leave the stock picture empty
+                     * when the source actuator points at an item without a
+                     * GDAT image. SHOP_GLASS still draws its navigation
+                     * board; keep that visible while withholding the item
+                     * click target. */
+                    viewport->wall_ornament_plan_status_code = 14u;
+                    viewport->wall_ornament_plan_status_square =
+                        (int8_t)square;
+                }
+                if (pair.soldout_icon_required &&
+                    !dm2_runtime_bind_shop_image_render(
                         loader, surface->wall_ornate_gfx_index,
                         surface->wall_ornate_rect_number,
                         surface->wall_ornate_ref_point, 0u, 2,
                         stretch_x, stretch_y, 0, receipt.colorkey,
-                        &entry->shop_soldout)) ||
-                    !dm2_runtime_bind_shop_image_render(
+                        &entry->shop_soldout)) {
+                    viewport->wall_ornament_plan_status_code = 16u;
+                    viewport->wall_ornament_plan_status_square =
+                        (int8_t)square;
+                    continue;
+                }
+                if (!dm2_runtime_bind_shop_image_render(
                         loader, surface->wall_ornate_gfx_index,
                         surface->wall_ornate_rect_number,
                         surface->wall_ornate_ref_point, 0u, 1,
                         stretch_x, stretch_y, 0, receipt.colorkey,
                         &entry->shop_navigation)) {
-                    viewport->wall_ornament_plan_status_code = 14u;
+                    viewport->wall_ornament_plan_status_code = 17u;
                     viewport->wall_ornament_plan_status_square =
                         (int8_t)square;
                     continue;
@@ -21119,6 +21135,7 @@ int dm2_v1_runtime_route_viewport_click(
             continue;
         }
         if ((target->target_kind >= 1u && target->target_kind <= 3u) ||
+            (target->target_kind == 4u && target->click_mask_ordinal != 0u) ||
             target->target_kind == 5u) {
             int local_x = screen_x - g_dm2_runtime.source_click_scene_x;
             int local_y = screen_y - g_dm2_runtime.source_click_scene_y;
@@ -21630,8 +21647,7 @@ static void dm2_v1_runtime_append_mac_wall_targets(
                 if ((dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
                     (type == DM2_ACTU_2_STATE_SWITCH ||
                      type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
-                     type == DM2_ACTU_PUSH_BUTTON_SWITCH ||
-                     type == DM2_ACTUATOR_TYPE_SHOP_PANEL)) ||
+                     type == DM2_ACTU_PUSH_BUTTON_SWITCH)) ||
                     dm2_runtime_wall_is_alcove(&g_dm2_runtime, record, (uint16_t)walk)) {
                     source = walk;
                     break;
@@ -21957,6 +21973,7 @@ int dm2_v1_runtime_activate_mac_wall_button(
     int target_slot = -1;
     int target_x = -1;
     int target_y = -1;
+    int direct_target_map = 0;
     static const int dx[4] = { 0, 1, 0, -1 };
     static const int dy[4] = { -1, 0, 1, 0 };
     static const struct { int square; int forward; int lateral; } cells[] = {
@@ -22010,6 +22027,11 @@ int dm2_v1_runtime_activate_mac_wall_button(
               target_column == column))) {
             target_index = i;
             target_slot = target->view_slot;
+            if (is_shop_panel) {
+                target_x = target->map_x;
+                target_y = target->map_y;
+                direct_target_map = 1;
+            }
             break;
         }
     }
@@ -22017,15 +22039,17 @@ int dm2_v1_runtime_activate_mac_wall_button(
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
-    for (size_t i = 0; i < sizeof(cells) / sizeof(cells[0]); ++i) {
-        if (cells[i].square != target_slot) continue;
-        target_x = game->party_x +
-            dx[game->party_dir & 3] * cells[i].forward -
-            dy[game->party_dir & 3] * cells[i].lateral;
-        target_y = game->party_y +
-            dy[game->party_dir & 3] * cells[i].forward +
-            dx[game->party_dir & 3] * cells[i].lateral;
-        break;
+    if (!direct_target_map) {
+        for (size_t i = 0; i < sizeof(cells) / sizeof(cells[0]); ++i) {
+            if (cells[i].square != target_slot) continue;
+            target_x = game->party_x +
+                dx[game->party_dir & 3] * cells[i].forward -
+                dy[game->party_dir & 3] * cells[i].lateral;
+            target_y = game->party_y +
+                dy[game->party_dir & 3] * cells[i].forward +
+                dx[game->party_dir & 3] * cells[i].lateral;
+            break;
+        }
     }
     if (target_x < 0 || target_y < 0 ||
         target_x >= dungeon->level_widths[g_dm2_runtime.dungeon_level] ||
@@ -22080,6 +22104,7 @@ int dm2_v1_runtime_activate_mac_wall_button(
         receipt.source_local_action = source_local;
 
         if (source_handle == source_object &&
+            source_type != DM2_ACTUATOR_TYPE_SHOP_PANEL &&
             (source_type == DM2_ACTU_KEY_HOLE ||
              dm2_runtime_wall_is_alcove(&g_dm2_runtime,
                 dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
@@ -22265,6 +22290,7 @@ int dm2_v1_runtime_mac_shop_click_direction(int target_index, int pointer_y)
 {
     const DM2_V1_ViewportClickTarget *target;
     const uint8_t *record;
+    int item_y;
     if (target_index < 0 ||
         target_index >= (int)g_dm2_runtime.source_click_target_count)
         return 0;
@@ -22277,6 +22303,15 @@ int dm2_v1_runtime_mac_shop_click_direction(int target_index, int pointer_y)
         (dm2_runtime_missile_rd16(&g_dm2_runtime.record_pools, record + 2) &
             0x7fu) != DM2_ACTUATOR_TYPE_SHOP_PANEL)
         return 0;
+    if (target->source_frame_h > 0 && target->source_image_h > 0 &&
+        target->h > 0) {
+        int local_y = pointer_y - target->y;
+        if (local_y < 0) local_y = 0;
+        if (local_y >= target->h) local_y = target->h - 1;
+        item_y = target->source_frame_y +
+            (local_y * target->source_frame_h) / target->h;
+        return item_y < target->source_image_h / 2 ? 1 : -1;
+    }
     return pointer_y < target->y + target->h / 2 ? 1 : -1;
 }
 

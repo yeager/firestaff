@@ -13,6 +13,7 @@
 #include "dm2_v1_startup_menu.h"
 #include "asset_status_m12.h"
 #include "dm2_v1_action_hand_pointer_real_media_check.h"
+#include "dm2_shop_stock_census_real_media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -223,6 +224,8 @@ int main(void)
                    view.world.party.championCount > 0 &&
                    view.dm2State.leader_hand_object == 0xffffu,
                 "Amiga title New Game hands off to the source runtime without a synthetic party");
+        dm2_v1_test_report_shop_stock_census(
+            (const DM2_V1_BootProfile *)view.dm2BootProfile, "Amiga");
         {
             const DM2_V1_BootProfile *profile =
                 (const DM2_V1_BootProfile *)view.dm2BootProfile;

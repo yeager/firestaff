@@ -5,6 +5,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_startup_menu.h"
+#include "dm2_shop_stock_census_real_media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -143,6 +144,8 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    dm2_v1_test_report_shop_stock_census(
+        (const DM2_V1_BootProfile *)view.dm2BootProfile, "FM Towns");
     M11_GameView_Shutdown(&view);
     puts("PASS: DM2 FM Towns TWANIM -> SKULL -> New Game -> mirror -> map-0 runtime");
     return 0;

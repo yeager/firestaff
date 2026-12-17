@@ -27,6 +27,7 @@ static void fixture_loader(DM2_V1_AssetLoader *loader,
 {
     memset(loader, 0, sizeof(*loader));
     memset(data, 0, 256u);
+    memset(entries, 0, sizeof(DM2_V1_GdatEntry) * 9u);
     memcpy(data + 16u, "IMGRAW", 6u);
     memcpy(data + 32u, "TEXT", 4u);
     memcpy(data + 48u, "PAL0123456789ABC", 16u);
@@ -146,6 +147,7 @@ static void test_fixture_entry_queries(void)
     DM2_V1_GdatEntry entries[9];
     DM2_V1_GdatEntryQueryReceipt receipt;
     DM2_V1_GdatImageEntryBuffReceipt image_receipt;
+    DM2_V1_GdatImageMetricsReceipt metrics_receipt;
     DM2_V1_QueryPictBitsReceipt pict_bits;
     DM2_V1_Query4BppPictBuffAndPalReceipt pict4;
     DM2_V1_QueryPicstImageReceipt picst;
@@ -272,12 +274,12 @@ static void test_fixture_entry_queries(void)
           "QUERY_GDAT_IMAGE_METRICS returns source IMG3 dimensions");
     CHECK(dm2_v1_query_gdat_image_metrics_variant_receipt(
               &loader, DM2_GDAT_CATEGORY_TITLE, 1, 0, 1, 9u, 7u,
-              &width, &height, &image_receipt) &&
+              &width, &height, &metrics_receipt) &&
               width == 2u && height == 2u,
           "QUERY_GDAT_IMAGE_METRICS reads masked raw dimensions for a resident shelf entry");
     CHECK(dm2_v1_query_gdat_image_metrics_variant_receipt(
               &loader, DM2_GDAT_CATEGORY_TITLE, 1, 0, 0, 9u, 7u,
-              &width, &height, &image_receipt) &&
+              &width, &height, &metrics_receipt) &&
               width == 9u && height == 7u,
           "QUERY_GDAT_IMAGE_METRICS uses decoded bitmap dimensions for a nonresident shelf entry");
     CHECK(dm2_v1_query_pict_bits_receipt(
@@ -447,8 +449,10 @@ static void test_fixture_gdat_entry_iteration_and_sound(void)
               census.max_raw_length == 10u &&
               census.scratch_allocation_bytes == 2u,
           "DM2_dballoc_3e74_24b8 counts sound GDAT entries and max raw length");
-    CHECK(dm2_v1_dballoc_3e74_2162_receipt(&loader, 0u, 0x10u, &filter) &&
-              filter.accepted && filter.allowed && filter.cls5_mask == 0u,
+    int filter_result = dm2_v1_dballoc_3e74_2162_receipt(
+        &loader, 0u, 0x10u, &filter);
+    CHECK(filter_result && filter.accepted && filter.allowed &&
+              filter.cls5_mask == 0u,
           "DM2_dballoc_3e74_2162 accepts zero cls5 high-nibble mask");
     entries[0].cls5 = 0x20u;
     CHECK(dm2_v1_dballoc_3e74_2162_receipt(&loader, 0u, 0x10u, &filter) &&
@@ -815,13 +819,16 @@ static void test_querydb_word_and_ornate_receipts(void)
 
     memset(&loader, 0, sizeof(loader));
     memset(data, 0, sizeof(data));
-    memcpy(data, "2A4", 4u);
-    memcpy(data + 8u, "A1-2J0P3S0C1W4", 16u);
-    memcpy(data + 32u, "AXE:SK=7LV-2CM=11", 18u);
+    memcpy(data, "2A4", sizeof("2A4"));
+    memcpy(data + 8u, "A1-2J0P3S0C1W4",
+           sizeof("A1-2J0P3S0C1W4"));
+    memcpy(data + 32u, "AXE:SK=7LV-2CM=11",
+           sizeof("AXE:SK=7LV-2CM=11"));
     data[50u] = 0u;
-    memcpy(data + 64u, "BLADE:SK=4SK=8DM=-5HN=12", 26u);
+    memcpy(data + 64u, "BLADE:SK=4SK=8DM=-5HN=12",
+           sizeof("BLADE:SK=4SK=8DM=-5HN=12"));
     data[90u] = 0u;
-    memcpy(data + 96u, "J0-5", 5u);
+    memcpy(data + 96u, "J0-5", sizeof("J0-5"));
     memset(data + 160u, 'A', 128u);
     data[288u] = 0u;
     raw_offsets[0] = 0u;

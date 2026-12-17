@@ -4,7 +4,9 @@
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_shop_stock_census_real_media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -190,7 +192,8 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                     }
                 if (item == 0xffffu) continue;
                 if (dm2_v1_runtime_set_leader_hand_object(item) != 0) return 0;
-                dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
+                dm2_v1_runtime_set_position(
+                    map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
                 {
                 uint8_t empty_frame[320 * 200];
                 for (int pass = 0; pass < 2; ++pass) {
@@ -233,6 +236,321 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
             }
     }
     fprintf(stderr, "no retail alcove found\n");
+    return 0;
+}
+
+/* A real-media SHOP_GLASS exercise is optional because some platform media
+ * do not contain a type-2 WALL_GFX entry. When present, require the rendered
+ * navigation board to cycle live stock in both source directions.
+ */
+static int shop_current_stock_item(DM2_V1_DungeonData *dungeon,
+                                   uint16_t panel_handle,
+                                   int map)
+{
+    const DM2_V1_DungeonData *active_dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    const uint8_t *panel_record;
+    uint16_t w6;
+    int x, y, link;
+    if (!dungeon || !dm2_v1_runtime_live_missile_selector_context(
+            &active_dungeon, &pools, &loader) || !pools || !loader ||
+        active_dungeon != dungeon)
+        return -1;
+    panel_record = dm2_v1_record_pool_address(pools, (int16_t)panel_handle);
+    if (!panel_record) return -1;
+    w6 = dm2_v1_dungeon_read_record_u16(dungeon, panel_record + 6);
+    x = (w6 >> 6) & 0x1f;
+    y = (w6 >> 11) & 0x1f;
+    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    for (int n = 0; link >= 0 && n < 64; ++n) {
+        int db = -1;
+        const uint8_t *record = dm2_v1_record_pool_address(
+            pools, (int16_t)link);
+        if (!record)
+            record = dm2_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)link, &db, NULL, NULL);
+        else
+            db = dm2_v1_record_handle_pool((int16_t)link);
+        if (!record) return -1;
+        if (db == 3 &&
+            (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) & 0x7fu) ==
+                DM2_ACTUATOR_FLOOR_TYPE_SHOP)
+            return (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) >> 7) &
+                0x01ffu;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return -1;
+}
+
+static int verify_shop_glass_target(M11_GameViewState *view,
+                                    DM2_V1_BootProfile *profile,
+                                    DM2_V1_DungeonData *dungeon,
+                                    uint8_t *frame)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    unsigned shop_panels = 0u;
+    unsigned rendered_target_seen = 0u;
+    if (!view || !profile || !dungeon || !loader ||
+        !dungeon->record_graph_complete) return 0;
+    for (int map = 0; map < dungeon->level_count; ++map) {
+        uint8_t graphics[16];
+        int graphic_count = dm2_v1_dungeon_get_map_wall_gfx_list(
+            dungeon, map, graphics, 16);
+        if (graphic_count <= 0) continue;
+        for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+            for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                int walk = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                int budget = 256;
+                while (walk != DM2_V1_RECORD_HANDLE_END &&
+                       walk != DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+                    int type = -1;
+                    const uint8_t *record = dm2_v1_dungeon_get_thing_record(
+                        dungeon, (uint16_t)walk, &type, NULL, NULL);
+                    if (record && type == 3 &&
+                        (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
+                            0x7fu) == DM2_ACTUATOR_SHOP_PANEL) {
+                        int ordinal = (dm2_v1_dungeon_read_record_u16(
+                            dungeon, record + 4) >> 12) & 15;
+                        uint16_t gfx_type = 0u;
+                        if (ordinal > 0 && ordinal <= graphic_count &&
+                            dm2_v1_asset_load_word_value(
+                                loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                                graphics[ordinal - 1], 0x0a, &gfx_type) &&
+                            gfx_type == 2u) {
+                            int face = ((uint16_t)walk >> 14) & 3;
+                            int px = x + dx[face];
+                            int py = y + dy[face];
+                            ++shop_panels;
+                            if (px >= 0 && py >= 0 &&
+                                px < dungeon->level_widths[map] &&
+                                py < dungeon->level_heights[map] &&
+                                dm2_v1_dungeon_get_square_type(
+                                    dungeon, map, px, py) == 1) {
+                                dm2_v1_runtime_set_position(
+                                    map, px, py, (face + 2) & 3);
+                                dm2_v1_runtime_tick();
+                                M11_GameView_Draw(view, frame, 320, 200);
+                                {
+                                    uint16_t w6 = dm2_v1_dungeon_read_record_u16(
+                                        dungeon, record + 6);
+                                    int shop_x = (w6 >> 6) & 0x1f;
+                                    int shop_y = (w6 >> 11) & 0x1f;
+                                    int item_link =
+                                        dm2_v1_dungeon_get_first_thing(
+                                            dungeon, map, shop_x, shop_y);
+                                    uint16_t drawn_stock = 0xffffu;
+                                    for (int n = 0; item_link >= 0 && n < 64;
+                                         ++n) {
+                                        int item_db = -1;
+                                        const uint8_t *item_record =
+                                            dm2_v1_dungeon_get_thing_record(
+                                                dungeon, (uint16_t)item_link,
+                                                &item_db, NULL, NULL);
+                                        if (!item_record) break;
+                                        if (item_db == 3 &&
+                                            (dm2_v1_dungeon_read_record_u16(
+                                                dungeon, item_record + 2) &
+                                                0x7fu) == 0x30u) {
+                                            drawn_stock = (uint16_t)(
+                                                (dm2_v1_dungeon_read_record_u16(
+                                                    dungeon, item_record + 2) >>
+                                                    7) & 0x01ffu);
+                                            break;
+                                        }
+                                        item_link =
+                                            dm2_v1_dungeon_get_next_thing(
+                                                dungeon, (uint16_t)item_link);
+                                    }
+                                    printf("DOS SHOP_GLASS drawn panel=%04x w4=%04x stock=%03x\n",
+                                           (uint16_t)walk,
+                                           dm2_v1_dungeon_read_record_u16(
+                                               dungeon, record + 4),
+                                           drawn_stock);
+                                }
+                                int stock_before = shop_current_stock_item(
+                                    dungeon, (uint16_t)walk, map);
+                                for (int sy = 0; sy < 200; ++sy) {
+                                    for (int sx = 0; sx < 320; ++sx) {
+                                        DM2_V1_RuntimeViewportClickReceipt hit;
+                                        if (!dm2_v1_runtime_route_viewport_click(
+                                                sx, sy, &hit) ||
+                                            hit.target_kind != 4u ||
+                                            (uint16_t)hit.object_id !=
+                                                (uint16_t)walk)
+                                            continue;
+                                        rendered_target_seen = 1u;
+                                        int upper_x = -1, upper_y = -1;
+                                        int lower_x = -1, lower_y = -1;
+                                        for (int iy = hit.rect.y;
+                                             iy < hit.rect.y + hit.rect.h; ++iy) {
+                                            for (int ix = hit.rect.x;
+                                                 ix < hit.rect.x + hit.rect.w;
+                                                 ++ix) {
+                                                DM2_V1_RuntimeViewportClickReceipt pixel;
+                                                if (!dm2_v1_runtime_route_viewport_click(
+                                                        ix, iy, &pixel) ||
+                                                    pixel.target_index !=
+                                                        hit.target_index)
+                                                    continue;
+                                                int direction =
+                                                    dm2_v1_runtime_mac_shop_click_direction(
+                                                        hit.target_index, iy);
+                                                if (direction > 0 && upper_x < 0) {
+                                                    upper_x = ix;
+                                                    upper_y = iy;
+                                                }
+                                                if (direction < 0 && lower_x < 0) {
+                                                    lower_x = ix;
+                                                    lower_y = iy;
+                                                }
+                                            }
+                                        }
+                                        if (upper_x < 0 || lower_x < 0)
+                                            continue;
+                                        uint32_t hand_before =
+                                            dm2_v1_runtime_get_leader_hand_object();
+                                        if (dm2_v1_runtime_set_leader_hand_object(
+                                                0xffffu) != 0)
+                                            return 0;
+                                        M11_GameInputResult upper_result =
+                                            upper_x >= 0 && lower_x >= 0
+                                            ? M11_GameView_HandlePointerButton(
+                                                view, upper_x, upper_y,
+                                                DM1_V1_MOUSE_MASK_LEFT_PC34)
+                                            : M11_GAME_INPUT_IGNORED;
+                                        if (upper_result == M11_GAME_INPUT_REDRAW) {
+                                            dm2_v1_runtime_tick();
+                                            M11_GameView_Draw(view, frame,
+                                                              320, 200);
+                                            int stock_after_upper =
+                                                shop_current_stock_item(
+                                                    dungeon, (uint16_t)walk,
+                                                    map);
+                                            if (stock_before < 0 ||
+                                                stock_after_upper < 0 ||
+                                                stock_after_upper == stock_before) {
+                                                (void)dm2_v1_runtime_set_leader_hand_object(
+                                                    hand_before);
+                                                fprintf(stderr,
+                                                    "FAIL: upper SHOP_GLASS click did not advance stock (before=%d after=%d)\n",
+                                                    stock_before,
+                                                    stock_after_upper);
+                                                return 0;
+                                            }
+                                            int lower_after_x = -1;
+                                            int lower_after_y = -1;
+                                            for (int py2 = 0;
+                                                 py2 < 200 && lower_after_x < 0;
+                                                 ++py2) {
+                                                for (int px2 = 0; px2 < 320;
+                                                     ++px2) {
+                                                    DM2_V1_RuntimeViewportClickReceipt after_hit;
+                                                    if (!dm2_v1_runtime_route_viewport_click(
+                                                            px2, py2,
+                                                            &after_hit) ||
+                                                        after_hit.target_kind != 4u ||
+                                                        (uint16_t)after_hit.object_id !=
+                                                            (uint16_t)walk ||
+                                                        dm2_v1_runtime_mac_shop_click_direction(
+                                                            after_hit.target_index,
+                                                            py2) >= 0)
+                                                        continue;
+                                                    lower_after_x = px2;
+                                                    lower_after_y = py2;
+                                                    break;
+                                                }
+                                            }
+                                            M11_GameInputResult lower_result =
+                                                lower_after_x >= 0
+                                                ? M11_GameView_HandlePointerButton(
+                                                    view, lower_after_x,
+                                                    lower_after_y,
+                                                    DM1_V1_MOUSE_MASK_LEFT_PC34)
+                                                : M11_GAME_INPUT_IGNORED;
+                                            if (lower_result == M11_GAME_INPUT_REDRAW) {
+                                                dm2_v1_runtime_tick();
+                                                M11_GameView_Draw(view, frame,
+                                                                  320, 200);
+                                                int stock_after_lower =
+                                                    shop_current_stock_item(
+                                                        dungeon, (uint16_t)walk,
+                                                        map);
+                                                (void)dm2_v1_runtime_set_leader_hand_object(
+                                                    hand_before);
+                                                if (stock_after_lower !=
+                                                    stock_before) {
+                                                    fprintf(stderr,
+                                                        "FAIL: lower SHOP_GLASS click did not reverse stock (before=%d upper=%d lower=%d)\n",
+                                                        stock_before,
+                                                        stock_after_upper,
+                                                        stock_after_lower);
+                                                    return 0;
+                                                }
+                                                printf("PASS: authentic DOS SHOP_GLASS stock navigation cycles %03x -> %03x -> %03x\n",
+                                                       stock_before,
+                                                       stock_after_upper,
+                                                       stock_after_lower);
+                                                return 1;
+                                            }
+                                            printf("DOS SHOP_GLASS after upper: lower=(%d,%d) lower-result=%d\n",
+                                                   lower_after_x, lower_after_y,
+                                                   lower_result);
+                                        }
+                                        if (upper_x >= 0 && lower_x >= 0) {
+                                            printf("DOS SHOP_GLASS upper click result=%d\n",
+                                                   upper_result);
+                                        }
+                                        if (upper_x >= 0 && lower_x >= 0) {
+                                            (void)dm2_v1_runtime_set_leader_hand_object(
+                                                hand_before);
+                                            fprintf(stderr,
+                                                "FAIL: DOS SHOP_GLASS rendered both directions but did not accept navigation clicks (panel=%04x)\n",
+                                                (uint16_t)walk);
+                                            return 0;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    walk = dm2_v1_dungeon_get_next_thing(
+                        dungeon, (uint16_t)walk);
+                }
+            }
+        }
+    }
+    if (shop_panels == 0u) {
+        puts("SKIP: DOS retail media has no resolvable SHOP_GLASS type-2 surface");
+        return -1;
+    }
+    if (rendered_target_seen) {
+        fprintf(stderr,
+            "FAIL: DOS SHOP_GLASS panel target lacked both source directions (panels=%u)\n",
+            shop_panels);
+        return 0;
+    }
+    {
+        DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+        memset(&ownership, 0, sizeof(ownership));
+        (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+        if (ownership.wall_ornament_plan_status_code == 14u) {
+            if (ownership.wall_ornament_material_required_mask == 0u ||
+                ownership.wall_ornament_material_required_mask !=
+                    ownership.wall_ornament_material_consumed_mask) {
+                fputs("FAIL: empty-stock SHOP_GLASS did not consume its remaining source artwork\n",
+                      stderr);
+                return 0;
+            }
+            puts("SKIP: DOS type-2 panels have no renderable current stock item; shop input remains unverified");
+            return -1;
+        }
+    }
+    fprintf(stderr,
+        "FAIL: DOS SHOP_GLASS panels=%u published no source merchandise target\n",
+        shop_panels);
     return 0;
 }
 
@@ -305,7 +623,8 @@ static int verify_missing_key(const char *archive)
     }
     if (!dm2_v1_boot_commit_new_game_session(launch.profile)) goto done;
     stage = 2;
-    dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
+                dm2_v1_runtime_set_position(
+                    map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
     dm2_v1_runtime_tick();
     stage = 3;
     {
@@ -371,6 +690,7 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) goto done;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
     if (!dungeon) goto done;
+    dm2_v1_test_report_shop_stock_census(profile, "DOS");
     {
         /* Retail map 7 has a closed, button-operated door at (12,4).
          * The test-only pose does not alter its record or timer queue. */
@@ -418,6 +738,8 @@ int main(void)
             fputs("FAIL: DOS retail wall controls did not change state\n", stderr);
             passed = 0;
         }
+        if (passed && verify_shop_glass_target(&view, profile, dungeon, frame) == 0)
+            passed = 0;
     }
 done:
     M11_GameView_Shutdown(&view);

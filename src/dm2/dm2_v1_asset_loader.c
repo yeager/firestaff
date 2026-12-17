@@ -3848,6 +3848,8 @@ int dm2_v1_query_creatures_item_mask_receipt(
     int is_creature,
     DM2_V1_CreaturesItemMaskReceipt *out_receipt)
 {
+    uint8_t decoded[128];
+    const uint8_t *raw;
     const uint8_t *text;
     size_t text_size = 0u;
     size_t text_length = 0u;
@@ -3864,13 +3866,16 @@ int dm2_v1_query_creatures_item_mask_receipt(
         text_field_base < 0 || text_field_base > 0xef) {
         return 0;
     }
-    text = dm2_v1_asset_load_text_sized(loader, DM2_GDAT_CATEGORY_CREATURES,
-                                        creature_index, text_field_base + 0x10,
-                                        &text_size);
-    if (!text || text_size == 0u || text[0] == 0u) return 0;
+    raw = dm2_v1_asset_load_text_sized(loader, DM2_GDAT_CATEGORY_CREATURES,
+                                       creature_index, text_field_base + 0x10,
+                                       &text_size);
+    if (!raw || text_size == 0u ||
+        !dm2_v1_decode_gdat_text(loader, raw, text_size, decoded,
+                                 sizeof(decoded), &text) ||
+        text[0] == 0u) return 0;
     while (text_length < text_size && text[text_length]) ++text_length;
     if (text_length == text_size) return 0;
-    text_hash = dm2_fnv1a_bytes(text, text_length + 1u);
+    text_hash = dm2_fnv1a_bytes(raw, text_size);
 
     for (size_t i = 0u; i <= text_length; ++i) {
         uint8_t ch = text[i];
@@ -3907,8 +3912,9 @@ int dm2_v1_query_creatures_item_mask_receipt(
             item_base = -1;
         }
         if (ch == 0u) break;
-        if (!dm2_creatures_item_mask_base(ch, is_creature, &item_base))
-            return 0;
+        /* SKWIN's switch has no rejecting default: separators between
+         * equipment groups leave the previous base unchanged. */
+        (void)dm2_creatures_item_mask_base(ch, is_creature, &item_base);
     }
 
     out_receipt->accepted = 1u;

@@ -76,8 +76,11 @@ typedef struct {
     uint8_t target_kind; /* c_rwbb::b_0b */
     uint8_t click_mask_ordinal; /* one-based slot in source_click_item_pixels */
     int16_t source_frame_x;
+    int16_t source_frame_y;
     int16_t source_frame_w;
+    int16_t source_frame_h;
     int16_t source_image_w;
+    int16_t source_image_h;
     uint8_t source_flip_x;
     int16_t map_x; /* authenticated floor record tile; -1 for controls */
     int16_t map_y;
@@ -551,6 +554,8 @@ typedef struct {
 
 typedef struct {
     int view_square;
+    int16_t source_map_x;
+    int16_t source_map_y;
     int gdat_index;
     uint8_t image_field;
     uint16_t colorkey;

@@ -1815,6 +1815,88 @@ static void dm2_v1_viewport_append_source_floor_item_target(
     }
 }
 
+/* A SHOP_GLASS click belongs to its rendered navigation board, which exposes
+ * both stock directions even when the current merchandise image is absent.
+ * Never publish a generic wall rectangle without this source surface.
+ */
+static void dm2_v1_viewport_append_source_shop_target(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_WallOrnamentRender *ornament)
+{
+    const DM2_V1_SourceImageRender *image;
+    DM2_V1_ViewportClickTarget *target;
+    const uint8_t *pixels;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t ordinal;
+    int width = 0, height = 0;
+    int transparent;
+
+    if (!s || !ornament || !ornament->shop_glass_pair_valid ||
+        !ornament->shop_glass_render_pending || !s->source_materials_required ||
+        !s->asset_loader ||
+        ornament->shop_wall_actuator ==
+            (uint16_t)DM2_V1_RECORD_HANDLE_NULL ||
+        s->source_click_target_count >= DM2_V1_VIEWPORT_CLICK_TARGET_COUNT)
+        return;
+    image = &ornament->shop_navigation;
+    if (!image->valid || image->dst_rect.w <= 0 || image->dst_rect.h <= 0 ||
+        image->dst_rect.x < 0 || image->dst_rect.y < 0 ||
+        (unsigned)image->dst_rect.x + (unsigned)image->dst_rect.w >
+            (unsigned)dm2_v1_viewport_draw_width(s) ||
+        (unsigned)image->dst_rect.y + (unsigned)image->dst_rect.h >
+            (unsigned)dm2_v1_viewport_draw_height(s) ||
+        image->src_rect.x < 0 || image->src_rect.y < 0 ||
+        image->src_rect.w <= 0 || image->src_rect.h <= 0)
+        return;
+
+    pixels = dm2_v1_asset_load_image_field(
+        s->asset_loader, image->category, image->index, image->field,
+        &width, &height, &format);
+    if (!pixels || width != image->width || height != image->height ||
+        image->src_rect.x + image->src_rect.w > width ||
+        image->src_rect.y + image->src_rect.h > height ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9)) {
+        dm2_v1_asset_free_pixels((uint8_t *)pixels);
+        return;
+    }
+
+    ordinal = (uint8_t)(s->source_click_target_count + 1u);
+    target = &s->source_click_targets[s->source_click_target_count++];
+    target->x = (int16_t)image->dst_rect.x;
+    target->y = (int16_t)image->dst_rect.y;
+    target->w = (int16_t)image->dst_rect.w;
+    target->h = (int16_t)image->dst_rect.h;
+    target->object_id = (int16_t)ornament->shop_wall_actuator;
+    target->view_slot = (uint8_t)ornament->view_square;
+    target->map_x = ornament->source_map_x;
+    target->map_y = ornament->source_map_y;
+    target->target_kind = 4u;
+    target->click_mask_ordinal = ordinal;
+    target->source_frame_y = (int16_t)image->src_rect.y;
+    target->source_frame_h = (int16_t)image->src_rect.h;
+    target->source_image_h = (int16_t)image->height;
+    transparent = image->colorkey ? (int)image->colorkey :
+        (s->gdat_scene_control_ready ? (int)s->gdat_scene_colorkey
+                                     : DM2_COLOR_TRANSPARENT);
+
+    for (int y = 0; y < image->dst_rect.h; ++y) {
+        int fy = image->dst_rect.y + y;
+        int ry = (y * image->src_rect.h) / image->dst_rect.h;
+        int sy = image->src_rect.y + ((image->mirror_flip & 2u)
+            ? image->src_rect.h - 1 - ry : ry);
+        for (int x = 0; x < image->dst_rect.w; ++x) {
+            int fx = image->dst_rect.x + x;
+            int rx = (x * image->src_rect.w) / image->dst_rect.w;
+            int sx = image->src_rect.x + ((image->mirror_flip & 1u)
+                ? image->src_rect.w - 1 - rx : rx);
+            if (pixels[sy * width + sx] != (uint8_t)transparent)
+                s->source_click_item_pixels[fy * DM2_VP_WIDTH + fx] = ordinal;
+        }
+    }
+    dm2_v1_asset_free_pixels((uint8_t *)pixels);
+}
+
 /* SKProject c_events.cpp creature pick path queries the front tile's depth-3
  * picture, then accepts only an opaque source pixel. Publish the exact
  * decoded creature blit so CLICK_VWPT can apply the same alpha-mask gate. */
@@ -7392,7 +7474,8 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                 }
                 s->last_wall_ornament_material_required_mask |=
                     (uint16_t)(1u << (unsigned)i);
-                if (!dm2_v1_draw_source_image(s, &shop_item->shop_item, -1) ||
+                if ((shop_item->shop_item.valid &&
+                     !dm2_v1_draw_source_image(s, &shop_item->shop_item, -1)) ||
                     (shop_item->shop_soldout_icon_required &&
                      !dm2_v1_draw_source_image(
                          s, &shop_item->shop_soldout, -1)) ||
@@ -7413,6 +7496,7 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
                     continue;
                 }
+                dm2_v1_viewport_append_source_shop_target(s, shop_item);
                 ++s->asset_wall_ornament_drawn_count;
                 s->last_wall_ornament_material_consumed_mask |=
                     (uint16_t)(1u << (unsigned)i);

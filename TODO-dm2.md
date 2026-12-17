@@ -1,18 +1,20 @@
-2026-12-17 DM2 Mac shop panel correction: the earlier Mac click test was a
-false positive. It clicked the generic full-wall rectangle published for a
-DB3 actuator, although the scene was not rendered through `SHOP_GLASS`; its
-stock stayed at item 0. A source-shaped census of the authentic Mac retail
-dungeon found all eight DB3 `0x3f` records linked to remote DB3 `0x30` floor
-actuators, but their resolved `WALL_GFX` word-value 0x0a types are 0 for all
-eight (one panel has no resolvable index), with no type-2 shop-glass surface.
-The retail test now skips the shop-click subtest rather than counting a
-generic wall click as shop behavior. SKWIN's `_32cb_00f1_DRAW_PICTURE` /
-`_32cb_0f82_SHOP_GLASS` direction rule is carried in the M11 input path, but
-its real stock rotation remains unverified until a source-owned shop-glass
-surface can be exercised. The generic shop-panel click-target admission also
-needs to be bound to a rendered source shop surface. DOS retail wall controls
-pass; shop ownership, provenance, and shop/NPC suites pass. A full Mac census
-run still fails its existing DB1 stair-transition assertion.
+2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
+text and to ignore separator characters the same way SKWIN does. Authentic
+DOS masks now resolve for all eight type-2 `SHOP_GLASS` panels. The DOS
+real-media test uses the rendered navigation board, temporarily clears and
+restores the leader hand as required by the source wall-action guard, and
+verifies both upper/forward and lower/backward clicks advance the live shop
+stock. All eight DOS panels still start at stock item 0, whose merchandise
+image is absent from GDAT; the navigation board remains rendered and usable.
+Generic full-wall click rectangles are removed for shop panels; merchandise
+targets follow the actual rendered source image, crop, mirror, scale, and
+transparency. The Macintosh retail data has no type-2 `SHOP_GLASS` surface,
+so this specific stock-navigation path cannot be exercised there. The FM
+Towns real-media census now also resolves masks for all eight type-2 panels;
+its shop click path still needs its own runtime exercise. Purchase and sale
+transactions remain unimplemented. DOS retail door, wall-control, key-hole,
+and alcove checks pass. A full Mac census run still fails its existing DB1
+stair-transition assertion.
 
 2026-12-17 DM2 shop actuator coordinates: SKWIN `SkWinCore.cpp` resolves the
 wall panel from the rendered wall tile, then follows `Actuator::Xcoord()` /
