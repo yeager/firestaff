@@ -4751,7 +4751,9 @@ static int csb_v1_runtime_apply_party_fall_damage(
         profile->champion_pending_damage[i] = (uint16_t)(
             profile->champion_pending_damage[i] + scaled_attack);
         profile->champion_pending_wounds[i] |= (uint16_t)selected_wounds;
-        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
+        if (profile->csbwin_party_sleeping &&
+            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+            profile->csbwin_party_sleeping = 0;
         wound_mask |= selected_wounds;
         total_damage += scaled_attack;
         damaged_count++;
@@ -10748,7 +10750,9 @@ static int csb_v1_runtime_apply_explosion_party_action(
             profile->champion_pending_damage[i] + scaled_attack);
         profile->champion_pending_wounds[i] |= (uint16_t)selected_wounds;
         /* F0321 wakes a resting party after accepting positive damage. */
-        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
+        if (profile->csbwin_party_sleeping &&
+            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+            profile->csbwin_party_sleeping = 0;
         applied++;
     }
     return applied;
@@ -14100,6 +14104,7 @@ static void csb_v1_runtime_schedule_impact_group_reaction(
     uint8_t *group_record;
     struct DM1_Event_V1 reaction;
     int movement_ticks;
+    int event_priority;
     int ticks_since_last_move;
     int delay;
 
@@ -14116,6 +14121,9 @@ static void csb_v1_runtime_schedule_impact_group_reaction(
 
     movement_ticks = csb_v1_runtime_creature_movement_ticks(
         profile, group_record[4]);
+    /* GROUP.C F0209 initializes event priority from the original
+     * MovementTicks before substituting 100 for immobile reaction timing. */
+    event_priority = 255 - movement_ticks;
     if (movement_ticks == 255) movement_ticks = 100;
     ticks_since_last_move = (int)(uint8_t)profile->game_time -
         (int)(uint8_t)active_group->last_move_time;
@@ -14126,7 +14134,7 @@ static void csb_v1_runtime_schedule_impact_group_reaction(
     memset(&reaction, 0, sizeof(reaction));
     reaction.map_time = DM1_MAP_TIME_MAKE(
         level, profile->game_time + (uint32_t)delay);
-    reaction.priority = (uint8_t)(255 - movement_ticks);
+    reaction.priority = (uint8_t)event_priority;
     reaction.type = (uint8_t)event_type;
     reaction.b_mapX = (uint8_t)map_x;
     reaction.b_mapY = (uint8_t)map_y;
@@ -15220,7 +15228,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             /* PROJEXPL.C F0230:1343-1352 wakes the party after validating the
              * selected champion, before the hit test, even on a miss.
              * Giggler theft and ranged attacks do not enter F0230. */
-            if (profile->csbwin_party_sleeping)
+            if (profile->csbwin_party_sleeping &&
+                !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
                 profile->csbwin_party_sleeping = 0;
             memset(&combat, 0, sizeof(combat));
             if (!csb_v1_runtime_fill_creature_combat_snapshot(
@@ -26716,7 +26725,9 @@ static int csb_v1_runtime_door_hits_party(
             damage > UINT16_MAX - profile->champion_pending_damage[i]) continue;
         profile->champion_pending_damage[i] += (uint16_t)damage;
         profile->champion_pending_wounds[i] |= (uint16_t)wounds;
-        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
+        if (profile->csbwin_party_sleeping &&
+            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+            profile->csbwin_party_sleeping = 0;
         ++damaged;
     }
     if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
@@ -29480,6 +29491,57 @@ int csb_v1_runtime_get_last_timeline_dispatch(
     if (!profile || !out_result) return -1;
     *out_result = profile->last_timeline_dispatch;
     return out_result->count;
+}
+
+/* ReDMCSB CHAMPION.C F0314:1382-1413 resets resting before
+ * COMMAND.C F0357:1305-1375 discards input. MEDIA728 (Amiga 3.5)
+ * retains C129/C254; MEDIA622 (Amiga 3.1/F31) retains C129 only.
+ * Atari ST's MEDIA020 resets the queue and pending click entirely.
+ * F0360 resolves the pending click against the newly installed input lists. */
+int csb_v1_runtime_wake_f0314_pc34(
+    CSB_V1_RuntimeProfile *profile,
+    Dm1V1PendingMouseResolverPc34Compat awake_resolver, void *user)
+{
+    struct Dm1V1InputCommandQueuePc34Compat *q;
+    unsigned int read, write = 0;
+    int keep_wall_release;
+    if (!profile) return 0;
+    q = &profile->input_command_queue;
+    if (q->count > 7u) return 0;
+    keep_wall_release = profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+                        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+        profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
+    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+        q->pendingClickPresent && !q->pendingClickCommand && !awake_resolver)
+        return 0;
+    profile->csbwin_party_sleeping = 0;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        q->count = 0;
+        q->pendingClickPresent = 0;
+        q->pendingClickCommand = 0;
+        memset(&q->pendingClickDesktop, 0, sizeof(q->pendingClickDesktop));
+    } else {
+        /* The shared F0357 retains both release types. Restrict its input
+         * for MEDIA622 before using its unlock and pending replay. */
+        for (read = 0; read < q->count; ++read) {
+            if (q->commands[read].command == DM1_V1_COMMAND_RELEASE_CHAMPION_ICON ||
+                (keep_wall_release && q->commands[read].command ==
+                    DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL))
+                q->commands[write++] = q->commands[read];
+        }
+        q->count = write;
+    }
+    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(q, awake_resolver, user);
+    return 1;
 }
 
 int csb_v1_runtime_enqueue_input_command(CSB_V1_RuntimeProfile *profile,

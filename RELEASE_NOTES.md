@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB Atari floor object pile shifts and creature reaction priority.
+
+- Restore CSB native wake and edition-specific input queue handling.
+
 - Correct CSB creature approach when the party is diagonally adjacent.
 
 - Correct CSB Atari inventory hand placement and wake resting parties on melee misses.

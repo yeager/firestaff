@@ -364,12 +364,16 @@ int csb_v1_atari_f0115_object_shift_index(
 {
     unsigned int absolute_cell;
     if (!out_shift_index || party_direction < 0 || party_direction > 3 ||
-        view_cell < 0 || view_cell > 3 || pile_ordinal > 7u) {
+        view_cell < 0 || view_cell > 3) {
         return 0;
     }
     absolute_cell = ((unsigned int)view_cell +
                      (unsigned int)party_direction) & 3u;
-    *out_shift_index = ((absolute_cell & 1u) << 3) + pile_ordinal;
+    /* DUNVIEW.C F0115:5084-5094 wraps the floor-object index
+     * with & 0x000F after each object. The initial absolute-cell
+     * parity selects either entry 0 or 8. */
+    *out_shift_index = (((absolute_cell & 1u) << 3) +
+                        (pile_ordinal & 15u)) & 15u;
     return 1;
 }
 

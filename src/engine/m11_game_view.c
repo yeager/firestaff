@@ -31371,6 +31371,16 @@ static void m11_wake_party_from_rest(M11_GameViewState* state) {
     state->resting = 0;
     state->world.partyIsResting = 0;
     state->world.lifecycle.rest.isResting = 0;
+    if (wasResting && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile) {
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        /* Damage may already have executed F0314 inside the native tick.
+         * Explicit wake still owns the native command queue here. */
+        if (runtime->csbwin_party_sleeping)
+            (void)csb_v1_runtime_wake_f0314_pc34(runtime, NULL, NULL);
+        state->vblankTiming.stopWaitingForInput = 1;
+    }
     if (wasResting && m11_dm1_english_input_identity(state) &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))
         (void)m11_pc34_source_input_discard(state,&state->world,DM1_SOURCE_INPUT_F0314_WAKE_PC34);

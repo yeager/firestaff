@@ -1,3 +1,10 @@
+## CSB wake input and F31 original HUD verification
+
+Connect a CSB-owned awake mouse resolver if raw pending clicks become reachable
+through the host input route. The existing English F31 save corpus is invalid
+for the embedded dungeon map count; use a valid matching save for English
+original HUD comparisons. The Japanese corpus passes native decoding.
+
 ## CSB native timing and HUD follow-up
 
 Compare monster behavior and spell controls with matched original gameplay

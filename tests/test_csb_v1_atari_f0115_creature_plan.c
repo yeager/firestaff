@@ -236,12 +236,12 @@ static int check_cell_order_unit(void)
     }
     for (int direction = 0; direction < 4; ++direction) {
         for (int view_cell = 0; view_cell < 4; ++view_cell) {
-            for (unsigned int pile = 0u; pile < 8u; ++pile) {
+            for (unsigned int pile = 0u; pile < 32u; ++pile) {
                 unsigned int shift_index = 99u;
                 const unsigned int absolute_cell =
                     ((unsigned int)direction + (unsigned int)view_cell) & 3u;
                 const unsigned int expected =
-                    ((absolute_cell & 1u) << 3) + pile;
+                    (((absolute_cell & 1u) << 3) + pile) & 15u;
                 if (!csb_v1_atari_f0115_object_shift_index(
                         direction, view_cell, pile, &shift_index) ||
                     shift_index != expected) {
@@ -281,8 +281,12 @@ static int check_cell_order_unit(void)
                                                    &shift_index) ||
             csb_v1_atari_f0115_object_shift_index(0, 4, 0u,
                                                    &shift_index) ||
-            csb_v1_atari_f0115_object_shift_index(0, 0, 8u,
-                                                   &shift_index)) {
+            !csb_v1_atari_f0115_object_shift_index(0, 0, 8u,
+                                                    &shift_index) ||
+            shift_index != 8u ||
+            !csb_v1_atari_f0115_object_shift_index(1, 0, 8u,
+                                                    &shift_index) ||
+            shift_index != 0u) {
             fprintf(stderr, "invalid Atari G0217 shift index was accepted\n");
             return 5;
         }

@@ -5766,6 +5766,51 @@ static void test_c37_vertical_material_door_blocks_short_creature(void)
           "F0208 selects the earlier C37 behavior boundary when it precedes C32");
 }
 
+/* F0209 sets priority from raw MovementTicks before replacing 255 by
+ * 100 for its reaction-delay calculation. A F31 Grey Lord is immobile. */
+static void test_f0209_immobile_reaction_priority(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    int reaction_index;
+    const struct DM1_Event_V1 *reaction;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[0] = 70;
+    dungeon.thing_type_counts[0] = 1;
+    dungeon.thing_data_bases[4] = 74;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((4u << 5) | 0x10u | 2u);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 66, 0u);
+    test_put_le16(raw, 70, (uint16_t)(4u << 10));
+    test_put_le16(raw, 72, 0x0020u);
+    test_put_le16(raw, 74, THING_ENDOFLIST);
+    raw[78] = 26u;
+    raw[79] = 0xffu;
+    test_put_le16(raw, 80, 40u);
+    test_put_le16(raw, 88, 0x0207u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 2;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 1, 0, 0);
+    queue_square_event(&profile, DM1_EVENT_DOOR_ANIMATION, DM1_EFFECT_CLEAR, 0, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F31 immobile group door collision dispatches");
+    reaction_index = find_queued_event_type(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);
+    reaction = reaction_index >= 0 ? &profile.timeline_queue.events[reaction_index] : NULL;
+    CHECK(reaction && reaction->priority == 0u,
+          "F0209 immobile C29 retains priority 255 - raw MovementTicks");
+}
+
 static void test_f0241_vertical_door_group_collision(void)
 {
     for (int saved = 0; saved <= 1; ++saved)
@@ -6908,6 +6953,8 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             profile.csbwin_random_seed_valid = 1;
             profile.csbwin_random_seed = test_c38_seed_before_f0228(12u);
             profile.csbwin_party_sleeping = 1;
+            profile.input_command_queue.count = 1;
+            profile.input_command_queue.commands[0].command = DM1_V1_COMMAND_TURN_RIGHT;
             profile.csbwin_last_monster_attack_time = UINT32_MAX;
             (void)csb_v1_runtime_tick_v1(&profile);
             found_miss = profile.csbwin_last_monster_attack_time == profile.game_time - 1u &&
@@ -6916,8 +6963,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
                 profile.party_state.Champions[0].MaximumDamageReceived == 0u &&
                 profile.party_state.Champions[0].DirectionMaximumDamageReceived == 0u;
         }
-        CHECK(found_miss && !profile.csbwin_party_sleeping,
-              "F0230 wakes the resting party even when the melee attack misses");
+        CHECK(found_miss && !profile.csbwin_party_sleeping &&
+                  profile.input_command_queue.count == 0,
+              "F0230 wakes and discards stale ST input even when melee misses");
     }
 
     {
@@ -16728,8 +16776,55 @@ static void test_csb_f0207_attack_any_champion(void)
           "F0207 attack-any fails closed without source RNG");
 }
 
+static int resolve_awake_click(void *user, int x, int y, int buttons,
+                               struct Dm1V1QueuedCommandPc34Compat *out)
+{
+    CSB_V1_RuntimeProfile *p = user;
+    if (p->csbwin_party_sleeping || x != 20 || y != 30 || buttons != 1) return 0;
+    out->command = DM1_V1_COMMAND_TURN_LEFT;
+    return 1;
+}
+
+static void test_f0314_wake_queue(void)
+{
+    CSB_V1_RuntimeProfile p;
+    memset(&p, 0, sizeof(p));
+    p.variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    p.csbwin_party_sleeping = 1;
+    p.input_command_queue.count = 3;
+    p.input_command_queue.commands[0].command = DM1_V1_COMMAND_TURN_RIGHT;
+    p.input_command_queue.commands[1].command = DM1_V1_COMMAND_RELEASE_CHAMPION_ICON;
+    p.input_command_queue.commands[2].command = DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL;
+    p.input_command_queue.pendingClickPresent = 1;
+    p.input_command_queue.pendingClickX = 20;
+    p.input_command_queue.pendingClickY = 30;
+    p.input_command_queue.pendingClickButtons = 1;
+    if (csb_v1_runtime_wake_f0314_pc34(&p, NULL, NULL) ||
+        !p.csbwin_party_sleeping || p.input_command_queue.count != 3) {
+        fprintf(stderr, "F0314 unresolved click changed state\n"); exit(1);
+    }
+    if (!csb_v1_runtime_wake_f0314_pc34(&p, resolve_awake_click, &p) ||
+        p.csbwin_party_sleeping || p.input_command_queue.count != 2 ||
+        p.input_command_queue.commands[0].command != DM1_V1_COMMAND_RELEASE_CHAMPION_ICON ||
+        p.input_command_queue.commands[1].command != DM1_V1_COMMAND_TURN_LEFT ||
+        p.input_command_queue.pendingClickPresent ||
+        p.input_command_queue.pendingReplayCount != 1) {
+        fprintf(stderr, "F0314 awake queue replay mismatch\n"); exit(1);
+    }
+    p.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    p.csbwin_party_sleeping = 1;
+    p.input_command_queue.count = 1;
+    p.input_command_queue.commands[0].command = DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL;
+    if (!csb_v1_runtime_wake_f0314_pc34(&p, NULL, NULL) ||
+        p.input_command_queue.count != 1 ||
+        p.input_command_queue.commands[0].command != DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL) {
+        fprintf(stderr, "F0314 Amiga 3.5 release lost\n"); exit(1);
+    }
+}
+
 int main(void)
 {
+    test_f0314_wake_queue();
     test_csb_f0205_opposite_turn_shared_rng();
     test_csb_f0207_projectile_sound_fallback();
     test_csb_f0207_attack_any_champion();
@@ -16842,6 +16937,7 @@ int main(void)
     test_c37_f0202_exhaustion_preserves_group();
     test_c37_vertical_material_door_blocks_short_creature();
     test_f0241_vertical_door_group_collision();
+    test_f0209_immobile_reaction_priority();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();
     test_c37_attack_entry_turns_active_group_per_creature();

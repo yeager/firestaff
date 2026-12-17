@@ -2517,6 +2517,13 @@ int csb_v1_runtime_get_last_timeline_dispatch(
     const CSB_V1_RuntimeProfile *profile,
     struct DM1_TickDispatchResult_V1 *out_result);
 
+/* F0314 restores the awake input owner before F0357 replays a pending
+ * click. A raw pending click requires the caller's awake resolver.
+ * Returns zero without mutation for an invalid queue or missing resolver. */
+int csb_v1_runtime_wake_f0314_pc34(
+    CSB_V1_RuntimeProfile *profile,
+    Dm1V1PendingMouseResolverPc34Compat awake_resolver, void *user);
+
 /* Queue one source command into the CSB runtime's V1 input command queue.
  * CSB shares the DM1/CSB ReDMCSB command queue ids and queue mechanics.
  * This entrypoint intentionally does not claim broad movement/playability;

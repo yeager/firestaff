@@ -1,3 +1,17 @@
+## Atari floor object shifts and creature reaction priority (2026-12-17)
+
+F0115 wraps the floor object shift index after sixteen entries, allowing
+large piles to render. F0209 now derives reaction priority from raw movement
+ticks before applying the special delay substitution. Focused source
+fixtures cover both boundaries.
+
+## Native wake and input queue ownership (2026-12-17)
+
+F0314 now clears the resting flag and discards queued input according to the
+selected CSB edition. Native damage and explicit wake paths call the same
+boundary. Focused fixtures cover Atari, Amiga release commands and a supplied
+awake click resolver. Raw mouse replay still needs a CSB host resolver.
+
 ## Diagonal creature approach (2026-12-17)
 
 C32 now uses the source Manhattan distance when deciding whether a visible
