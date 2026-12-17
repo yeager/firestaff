@@ -127,3 +127,17 @@ Focused JP and US tests exercise the timed IRQ return and game paths.
 The frontend boot probe verifies the original media. The complete native
 machine is still unbound in the frontend and a playable Theron session
 has not yet been verified. Unsupported source boundaries remain explicit.
+
+## Direct game entry bridge
+
+The native boot bridge advances from the direct $4002 game ABI through
+the authenticated CD and startup services. It currently reaches $8009
+after the source-backed RAM clear. It can bind the authenticated game
+IRQ continuations before execution and retains the live device clocks.
+
+The bridge requires the caller's verified $4002 horizontal phase, IRQ
+mask, prior pad samples and VBlank counters. The JP and US tests use
+values from a specific held-RUN capture. Those values do not establish
+a general boot timeline. The live reset-to-$4002 transition and frontend
+binding remain open. The bridge is therefore not yet the playable
+frontend launch path.
