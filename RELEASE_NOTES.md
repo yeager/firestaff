@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns side creature bitmap orientation.
+
+- Correct CSB Atari door button scaling and palette selection.
+
 - Correct CSB F20 sound volume, per-index queue and PCM transport.
 - Correct CSB Atari pressure plate and pressure pad coordinate selection.
 

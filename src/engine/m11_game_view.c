@@ -1,3 +1,4 @@
+#include "csb_v1_fmtowns_f0115_side_mirror.h"
 #include "csb_v1_atari_media009_wall_ornament_route.h"
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
@@ -10155,13 +10156,18 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     dm1_v1_g0208_get_pc34(switch_lane, 5);
                 switch_projection.source_x = 0u;
                 switch_projection.source_y = 0u;
-                if (!m11_csb_blit_atari_st_viewport_graphic(
-                        /* ReDMCSB DEFS.H MEDIA020 M634 assigns the CSB
-                         * Atari ST (G20E) door-button family to native
-                         * GRAPHICS.DAT index 315. Index 453 belongs to the
-                         * later MEDIA720 layout. */
-                        state, 315u, 0, &switch_projection, viewport,
-                        VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+                {
+                    const M11_AssetSlot *button;
+                    /* MEDIA009 M634: native button graphic 315. */
+                    if (!m11_csb_install_runtime_source_graphic(state, 315u))
+                        return 0;
+                    button = M11_AssetLoader_Load(&state->assetLoader, 315u);
+                    if (!button || !button->loaded ||
+                        !csb_v1_csbwin_atari_door_button_blit(
+                            switch_lane, button->pixels, button->width,
+                            button->height, &switch_projection, viewport,
+                            VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+                }
                 m11_csb_atari_c05_set_zone(
                     switch_projection.x1, switch_projection.x2,
                     switch_projection.y1, switch_projection.y2);
@@ -68998,6 +69004,16 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                              useAttackPose,
                                              &useMirror);
     if (spriteIdx == 0) return 0;
+
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile && creatureDir >= 0 &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        dm1_creature_has_side_bitmap(creatureType) &&
+        ((partyDirection - creatureDir) & 1)) {
+        useMirror = csb_v1_fmtowns_f0115_side_mirror(creatureDir,
+                                                       partyDirection);
+    }
 
     if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) return 0;
 

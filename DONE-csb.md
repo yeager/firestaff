@@ -2807,3 +2807,17 @@ original-media playback remains to be verified.
 DUNVIEW.C G0195 selects coordinate set 2 for the round pressure plate
 and tiny pressure pad. The Atari renderer now follows that mapping.
 A data-free test checks every ornament index and relative cell.
+
+## CSB Atari door button scaling (2026-12-17)
+
+DUNVIEW.C F0110 shrinks the 16×9 D1C button for the other three
+lanes with F0129 and the G0198/G0199 palettes. The Atari renderer now
+follows that sampling and transparency order. A data-free test covers
+all four lanes. Matched original frames remain open.
+
+## CSB FM Towns side bitmap orientation (2026-12-17)
+
+DUNVIEW.C F0115:5466 flips the side bitmap when party direction minus
+creature direction is one. The F31 renderer now follows that convention.
+A data-free test covers both sides and all party directions. Per-slot
+attack and front/attack flip state still require a separate handoff.

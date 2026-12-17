@@ -457,4 +457,11 @@ int csb_v1_csbwin_atari_stair_material(
     const CSB_V1_CSBWinViewportLayout022e *layout,
     const CSB_V1_CSBWinViewportProjectionRectangle **out_projection);
 
+/* MEDIA009 F0110 draws D1C directly and shrinks the other three lanes. */
+int csb_v1_csbwin_atari_door_button_blit(
+    unsigned lane, const uint8_t *source, uint16_t source_width,
+    uint16_t source_height,
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection,
+    uint8_t *frame, int frame_width, int frame_height);
+
 #endif

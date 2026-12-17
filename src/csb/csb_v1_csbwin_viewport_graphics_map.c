@@ -1106,3 +1106,51 @@ int csb_v1_csbwin_atari_door_ornament_composite(
     }
     return 1;
 }
+
+/* DUNVIEW.C F0110, MEDIA009. F0129 shrinks the 16x9 D1C native
+ * button with G0198/G0199 before F0132 blits the destination box. */
+int csb_v1_csbwin_atari_door_button_blit(
+    unsigned lane, const uint8_t *source, uint16_t source_width,
+    uint16_t source_height,
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection,
+    uint8_t *frame, int frame_width, int frame_height)
+{
+    static const uint8_t palette_d3[16] =
+        {0,0,12,3,4,3,0,6,3,9,10,11,0,1,0,0};
+    static const uint8_t palette_d2[16] =
+        {0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
+    int width, height;
+    if (lane > 3u || !source || source_width < 16u || source_height < 9u ||
+        !projection || !frame || frame_width <= 0 || frame_height <= 0)
+        return 0;
+    width = (int)projection->x2 - projection->x1 + 1;
+    height = (int)projection->y2 - projection->y1 + 1;
+    if (width <= 0 || height <= 0 || width > 16 || height > 9) return 0;
+    if (lane == 3u && (width != 16 || height != 9)) return 0;
+    for (int y = 0; y < height; ++y) {
+        unsigned sy = (unsigned)y;
+        if (lane != 3u) {
+            uint32_t step = ((1024u * 9u) / (unsigned)height) << 6u;
+            sy = (step / 2u + 32767u + (unsigned)y * step) >> 16u;
+        }
+        for (int x = 0; x < width; ++x) {
+            unsigned sx = (unsigned)x;
+            int dx = (int)projection->x1 + x;
+            int dy = (int)projection->y1 + y;
+            uint8_t color;
+            if (lane != 3u) {
+                uint32_t step = ((1024u * 16u) / (unsigned)width) << 6u;
+                sx = (step / 2u + 32767u + (unsigned)x * step) >> 16u;
+            }
+            if (sx >= 16u || sy >= 9u || dx < 0 || dx >= frame_width ||
+                dy < 0 || dy >= frame_height) continue;
+            /* F0132 uses G0208 D1C's byte stride, not the decoded asset pitch. */
+            color = source[sy * 16u + sx];
+            if (color > 15u) continue;
+            if (lane < 2u) color = palette_d3[color];
+            else if (lane == 2u) color = palette_d2[color];
+            if (color != 10u) frame[(size_t)dy * frame_width + dx] = color;
+        }
+    }
+    return 1;
+}

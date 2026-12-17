@@ -1632,6 +1632,32 @@ static void check_atari_floor_coordinate_sets(void)
     }
 }
 
+/* F0110 MEDIA009 shrinks D1C's 16x9 button before palette conversion. */
+static void check_atari_door_button_scaling(void)
+{
+    static const uint8_t boxes[4][4] = {
+        {199,204,41,44}, {136,141,41,44},
+        {144,155,42,47}, {160,175,44,52}
+    };
+    uint8_t source[16*9], frame[224*136];
+    CSB_V1_CSBWinViewportProjectionRectangle projection;
+    memset(source, 10, sizeof(source));
+    source[1*16+1] = 2;
+    source[0] = 5;
+    for (unsigned lane = 0; lane < 4; ++lane) {
+        memset(frame, 7, sizeof(frame));
+        memset(&projection, 0, sizeof(projection));
+        projection.x1 = boxes[lane][0]; projection.x2 = boxes[lane][1];
+        projection.y1 = boxes[lane][2]; projection.y2 = boxes[lane][3];
+        projection.source_stride = 8; projection.source_height = 9;
+        CHECK(csb_v1_csbwin_atari_door_button_blit(lane, source, 16, 9,
+            &projection, frame, 224, 136));
+        CHECK(frame[projection.y1*224 + projection.x1] ==
+            (lane < 2 ? 12 : lane == 2 ? 1 : 5));
+        CHECK(frame[projection.y1*224 + projection.x1 + 1] == 7);
+    }
+}
+
 int main(void)
 {
     uint8_t graphic[CSB_V1_CSBWIN_LAYOUT_0232_DECODED_SIZE];
@@ -1967,6 +1993,7 @@ int main(void)
      * this at a legally supplied Atari/CSBWin GRAPHICS.DAT to prove that the
      * fixed offsets survive real source bytes. */
     check_atari_floor_coordinate_sets();
+    check_atari_door_button_scaling();
     real_graphics_dat = getenv("FIRESTAFF_CSBWIN_GRAPHICS_DAT");
     real_dungeon_dat = getenv("FIRESTAFF_CSBWIN_DUNGEON_DAT");
     if (real_graphics_dat && real_graphics_dat[0] &&
