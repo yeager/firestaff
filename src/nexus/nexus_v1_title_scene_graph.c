@@ -34,7 +34,6 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     size_t n, i;
     if (!count || (!out && capacity) ||
         !nexus_v1_scene_window(cx, cz, radius, 64, 64, &w) ||
-        w.x + w.width > 63 || w.z + w.height > 63 ||
         !nexus_v1_scene_placement_list(dgn, size, w.x, w.z,
             w.x + w.width - 1, w.z + w.height - 1, NULL, 0, &n) ||
         n > UINT32_MAX - 2u || n > SIZE_MAX / sizeof(*placements)) return 0;

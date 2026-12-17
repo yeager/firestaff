@@ -40,7 +40,7 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     int32_t elevation = 0;
     uint64_t start;
     Nexus_V1_FlatScenePlacement placement;
-    if (!dgn || !output || x >= 63 || z >= 63) return 0;
+    if (!dgn || !output || x >= 64 || z >= 64) return 0;
     header = span(dgn, size, 0, 0x14);
     if (!header) return 0;
     block = word16(header + 0x0c);
@@ -65,8 +65,11 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
          * A directional step supplies two vertices from the adjacent cell. */
         elevation = grid_height(cell);
         if (cell[1] & 0x20u) {
-            const uint8_t *adjacent = cell + ((cell[1] & 0x10u) ? 512u : 8u);
-            elevation = (elevation + grid_height(adjacent)) / 2;
+            int has_adjacent = (cell[1] & 0x10u) ? z + 1u < 64u : x + 1u < 64u;
+            if (has_adjacent) {
+                const uint8_t *adjacent = cell + ((cell[1] & 0x10u) ? 512u : 8u);
+                elevation = (elevation + grid_height(adjacent)) / 2;
+            }
         }
         if (!(cell[4] & 0x80)) return 0;
         placement.grid_rotation = cell[0] >> 6;

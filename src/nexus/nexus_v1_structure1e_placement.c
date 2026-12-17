@@ -26,7 +26,7 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
     uint32_t count, i, first = UINT32_MAX, second;
     int32_t elevation;
     Nexus_V1_Structure1EPlacement result[2];
-    if (!dgn || !output || x >= 63 || z >= 63) return 0;
+    if (!dgn || !output || x >= 64 || z >= 64) return 0;
     header = span(dgn, size, 0, 0x20);
     if (!header) return 0;
     block = u16(header + 12);

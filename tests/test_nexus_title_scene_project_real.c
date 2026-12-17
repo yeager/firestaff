@@ -1,6 +1,7 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
@@ -173,6 +174,28 @@ int main(int argc, char **argv)
         !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size, 32, 31, 5,
             &camera, dm, (size_t)dm_size, parent, parent, transformed, 128, &count))
         return 10;
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_GRID_LEVEL11");
+        if (path && *path) {
+            Nexus_V1_FlatScenePlacement flat;
+            Nexus_V1_TitleSceneNode edge_nodes[8];
+            size_t edge_count = 0, node;
+            int level_size, found = 0;
+            uint8_t *level_data = load(path, &level_size);
+            if (!level_data ||
+                !nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 3, 63, &flat) ||
+                flat.structure1a_index != 219 ||
+                !nexus_v1_title_scene_graph(level_data, (size_t)level_size, 3, 63, 0,
+                    edge_nodes, 8, &edge_count)) return 82;
+            for (node = 1; node + 1 < edge_count; ++node)
+                if (edge_nodes[node].placement.family == NEXUS_V1_PLACEMENT_FLAT &&
+                    edge_nodes[node].placement.source_index == 219 &&
+                    edge_nodes[node].placement.grid_x == 3 &&
+                    edge_nodes[node].placement.grid_z == 63) ++found;
+            if (found != 1) return 83;
+            free(level_data);
+        }
+    }
     /* Select gameplay geometry around the retail New Game starting cell.
      * The Y value is supplied by the captured actor; it is not inferred
      * from the grid. */

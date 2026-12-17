@@ -67,7 +67,7 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
     size_t n = 0;
     unsigned pass, x, z;
     int ok = 0;
-    if (!count || x0 > x1 || z0 > z1 || x1 >= 63 || z1 >= 63 ||
+    if (!count || x0 > x1 || z0 > z1 || x1 >= 64 || z1 >= 64 ||
         (!out && capacity) || !floor_rows(d, size, &floor, &floor_count)) return 0;
     if (floor_count) {
         floor_next = malloc((size_t)floor_count * sizeof(*floor_next));

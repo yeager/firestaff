@@ -40,6 +40,11 @@ def main():
     # Optional independent gameplay display fixture for the composition
     # dispatch test. The title geometry and gameplay display are deliberately
     # combined only to exercise the two stages, without a parity claim.
+    level11 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL11")
+    if level11 and hashlib.sha256(Path(level11).read_bytes()).hexdigest() != (
+        "59e8145166cfa3350f09c23141aad7ff5641c4d49b96eff1d898193646aa589e"
+    ):
+        raise ValueError(f"Unexpected LEV11 SHA-256: {level11}")
     level01 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL01")
     if level01 and hashlib.sha256(Path(level01).read_bytes()).hexdigest() != (
         "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"

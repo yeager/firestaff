@@ -85,7 +85,7 @@ int nexus_v1_floor_decoration_placement(
     if (record[0] != 0x11 || record[7] != 3 || record[5] >= meshes) return 0;
     x = record[1];
     z = record[2];
-    if (x >= 63 || z >= 63) return 0;
+    if (x >= 64 || z >= 64) return 0;
     {
         const uint8_t *cell = grid + 8 * (z * 64 + x);
         /* 06013a32..06013a3e uses the first vertex height for

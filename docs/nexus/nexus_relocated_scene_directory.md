@@ -529,6 +529,7 @@ same-frame display parity remain unverified.
 The general terrain generator and projector accept cells on the last row
 and column. Their adjacent-height lookup clamps at the source grid edge.
 The real-data geometry test checks both complete edge strips in LEV01 and
-LEV11, including face rotation and ceiling-bit classification. Source scene
-placement selection still rejects windows touching these edges until its
-placement-family boundary behavior is established.
+LEV11, including face rotation and ceiling-bit classification. Placement
+selection also accepts edge windows. The LEV11 test verifies the source
+Structure1A placement at (3,63), including its presence in the selected graph.
+Directional placement elevation clamps the adjacent sample at the grid edge.
