@@ -129,6 +129,22 @@ int main(void)
         fprintf(stderr, "FAIL: real DM.BIN HUD layout mismatch\n");
         return 1;
     }
+    {
+        unsigned char expected[sizeof(entries)];
+        size_t offset = NEXUS_HUD_LAYOUT_DM_BIN_OFFSET +
+            (NEXUS_HUD_LAYOUT_ENTRY_COUNT - 1U) * NEXUS_HUD_LAYOUT_ENTRY_BYTES + 2U;
+        memset(entries, 0x5a, sizeof(entries));
+        memset(expected, 0x5a, sizeof(expected));
+        data[offset] = 1U;
+        if (nexus_v1_hud_layout_parse_dm_bin(data, (size_t)size, entries,
+                NEXUS_HUD_LAYOUT_ENTRY_COUNT, &count) == 0 || count != 0U ||
+            memcmp(entries, expected, sizeof(entries)) != 0) {
+            free(data);
+            fprintf(stderr, "FAIL: invalid HUD layout changed output\n");
+            return 1;
+        }
+        data[offset] = 0U;
+    }
     data[NEXUS_HUD_LAYOUT_DM_BIN_OFFSET + 2U] = 0U;
     data[NEXUS_HUD_LAYOUT_DM_BIN_OFFSET + 3U] = 1U;
     if (nexus_v1_hud_layout_parse_dm_bin(

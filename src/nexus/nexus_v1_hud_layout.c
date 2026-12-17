@@ -1,4 +1,5 @@
 #include "nexus_v1_hud_layout.h"
+#include <string.h>
 
 /* DM.BIN yam\\menuctrl.c stores these group terminators in the authenticated
  * 80-entry region.  Keeping the positions here makes a shifted or synthetic
@@ -21,6 +22,7 @@ int nexus_v1_hud_layout_parse_dm_bin(
 {
     size_t i;
     size_t sentinel;
+    Nexus_HudElement parsed[NEXUS_HUD_LAYOUT_ENTRY_COUNT];
     size_t required = (size_t)NEXUS_HUD_LAYOUT_ENTRY_COUNT *
                       NEXUS_HUD_LAYOUT_ENTRY_BYTES;
 
@@ -34,24 +36,24 @@ int nexus_v1_hud_layout_parse_dm_bin(
                                i * NEXUS_HUD_LAYOUT_ENTRY_BYTES;
         /* DM.BIN yam\\menuctrl.c stores (element, 0, x, y) as BE16. */
         if (read_be16(entry + 2U) != 0U) return -2;
-        out[i].element_id = read_be16(entry + 0U);
-        out[i].x = read_be16(entry + 4U);
-        out[i].y = read_be16(entry + 6U);
+        parsed[i].element_id = read_be16(entry + 0U);
+        parsed[i].x = read_be16(entry + 4U);
+        parsed[i].y = read_be16(entry + 6U);
         /* These are Saturn screen coordinates, not an unconstrained host
          * layout. Keep the inclusive 320x224 display envelope explicit so a
          * shifted or synthetic entry cannot become an off-screen HUD
          * placement while still passing the reserved-word check. */
-        if (out[i].x > 320U || out[i].y > 224U) return -5;
+        if (parsed[i].x > 320U || parsed[i].y > 224U) return -5;
     }
     for (sentinel = 0U; sentinel < NEXUS_HUD_LAYOUT_SENTINEL_COUNT;
          ++sentinel) {
         const size_t index = g_hud_layout_sentinel_indices[sentinel];
-        if (out[index].element_id != 0xffffU || out[index].x != 0U ||
-            out[index].y != 0U) return -3;
+        if (parsed[index].element_id != 0xffffU || parsed[index].x != 0U ||
+            parsed[index].y != 0U) return -3;
     }
     for (i = 0U; i < NEXUS_HUD_LAYOUT_ENTRY_COUNT; ++i) {
         size_t sentinel_index;
-        if (out[i].element_id != 0xffffU) continue;
+        if (parsed[i].element_id != 0xffffU) continue;
         for (sentinel_index = 0U;
              sentinel_index < NEXUS_HUD_LAYOUT_SENTINEL_COUNT;
              ++sentinel_index) {
@@ -59,6 +61,7 @@ int nexus_v1_hud_layout_parse_dm_bin(
         }
         if (sentinel_index == NEXUS_HUD_LAYOUT_SENTINEL_COUNT) return -4;
     }
+    memcpy(out, parsed, sizeof(parsed));
     if (out_count) *out_count = NEXUS_HUD_LAYOUT_ENTRY_COUNT;
     return 0;
 }

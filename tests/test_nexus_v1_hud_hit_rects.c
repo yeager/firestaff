@@ -102,6 +102,24 @@ int main(void)
         fprintf(stderr, "FAIL: out-of-screen HUD rectangle was accepted\n");
         return 1;
     }
+    {
+        unsigned char expected[sizeof(rects)];
+        size_t offset = NEXUS_HIT_RECT_DM_BIN_OFFSET +
+            (NEXUS_HIT_RECT_COUNT - 1U) * NEXUS_HIT_RECT_ENTRY_BYTES;
+        uint8_t saved[2] = {data[offset], data[offset + 1U]};
+        memset(rects, 0x5a, sizeof(rects));
+        memset(expected, 0x5a, sizeof(expected));
+        data[offset] = data[offset + 1U] = 0xffU;
+        if (nexus_v1_hud_hit_rects_parse_dm_bin(data, (size_t)size, rects,
+                NEXUS_HIT_RECT_COUNT, &count) == 0 || count != 0U ||
+            memcmp(rects, expected, sizeof(rects)) != 0) {
+            free(data);
+            fprintf(stderr, "FAIL: invalid HUD rectangles changed output\n");
+            return 1;
+        }
+        data[offset] = saved[0];
+        data[offset + 1U] = saved[1];
+    }
     /* A signed negative origin is also outside the Saturn display envelope;
      * it must not pass merely because the far corner is in range. */
     data[NEXUS_HIT_RECT_DM_BIN_OFFSET + 4U] = 0x00U;
