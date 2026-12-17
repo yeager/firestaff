@@ -20,6 +20,9 @@ class DisplayGeometrySource(unittest.TestCase):
         at(0xe069, "4c 67 e2")
         at(0xe267, "29 07 0a 0a 0a 0a a8 a9 8f 80 05")
         at(0xe06f, "4c 9d e2")
+        # Mode-zero 32x30 path and its vertical helper, used by $8030.
+        self.assertEqual(hashlib.sha256(rom[0x29d:0x382]).hexdigest(),
+                         "f3e886b00816c752501f8bdd826f7697a41b159f841fef82e1e90273d2968be8")
         at(0xe29d, "8d 44 22 29 05 8d 44 22 8e 45 22 8c 46 22")
         at(0xe2b6, "93 01 44 22 d0 42")
         at(0xe2fe, "ad 45 22 c9 10 90 8d c9 2d b0 89 44 36")

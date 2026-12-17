@@ -7,6 +7,154 @@ static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
     if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c->sp),v)) return false;
     --c->sp; return true;
 }
+
+static void compare(TheronV1ColdCpu *c,uint8_t v)
+{
+    c->p=(uint8_t)((c->p&~1u)|(c->a>=v ? 1u : 0u));
+    nz(c,(uint8_t)(c->a-v));
+}
+static void adc(TheronV1ColdCpu *c,uint8_t v)
+{
+    unsigned sum=c->a+v+(c->p&1u);
+    uint8_t result=(uint8_t)sum;
+    c->p=(uint8_t)((c->p&~0x41u)|(sum>255u ? 1u : 0u)|
+        ((~(c->a^v)&(c->a^result)&0x80u) ? 0x40u : 0u));
+    c->a=result; nz(c,result);
+}
+static bool pull_frame(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
+    uint8_t lo,uint8_t hi)
+{
+    uint8_t x,y;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),&x) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+2u)),&y) ||
+        x!=lo || y!=hi) return false;
+    c->sp=(uint8_t)(c->sp+2u); return true;
+}
+/* System Card 3 $E06F -> $E29D, restricted to the source caller's
+ * 32-column, 30-row, mode-zero setup. Other geometry branches stop. */
+static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v;
+    unsigned n=0;
+#define READ(a) theron_v1_scene_cold_bus_read(b,(a),&v)
+#define WRITE(a,x) theron_v1_scene_cold_bus_write(b,(a),(x))
+#define REQUIRE(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+    static const uint8_t caller[]={0xa9,0x00,0xa2,0x20,0xa0,0x1e,0x20,0x6f,0xe0};
+    REQUIRE(b->mpr[3]==0x81 && b->mpr[4]==0x84);
+    for (unsigned i=0;i<sizeof caller;i++) {
+        REQUIRE(READ((uint16_t)(0x8030u+i)));
+        REQUIRE(v==caller[i]);
+    }
+    if (c.pc>=0xe06f) {
+        uint8_t lo,hi;
+        REQUIRE(theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo));
+        REQUIRE(theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
+        REQUIRE((c.pc>=0xe341 && c.pc<=0xe381) ? lo==0xc8 && hi==0xe2 :
+            lo==0x38 && hi==0x80);
+    }
+    switch (c.pc) {
+    case 0x8030: c.a=0; nz(&c,c.a); c.pc=0x8032; n=2; break;
+    case 0x8032: c.x=0x20; nz(&c,c.x); c.pc=0x8034; n=2; break;
+    case 0x8034: c.y=0x1e; nz(&c,c.y); c.pc=0x8036; n=2; break;
+    case 0x8036:
+        REQUIRE(c.a==0 && c.x==0x20 && c.y==0x1e);
+        REQUIRE(push(b,&c,0x80) && push(b,&c,0x38));
+        c.pc=0xe06f; n=7; break;
+    case 0xe06f: c.pc=0xe29d; n=4; break;
+    case 0xe29d: REQUIRE(WRITE(0x2244,c.a)); c.pc=0xe2a0; n=5; break;
+    case 0xe2a0: c.a&=5; nz(&c,c.a); c.pc=0xe2a2; n=2; break;
+    case 0xe2a2: REQUIRE(WRITE(0x2244,c.a)); c.pc=0xe2a5; n=5; break;
+    case 0xe2a5: REQUIRE(WRITE(0x2245,c.x)); c.pc=0xe2a8; n=5; break;
+    case 0xe2a8: REQUIRE(WRITE(0x2246,c.y)); c.pc=0xe2ab; n=5; break;
+    case 0xe2ab: REQUIRE(READ(0x2246)); c.a=v; nz(&c,c.a); c.pc=0xe2ae; n=5; break;
+    case 0xe2ae: compare(&c,0x0a); c.pc=0xe2b0; n=2; break;
+    case 0xe2b0: REQUIRE(c.p&1); c.pc=0xe2b2; n=2; break;
+    case 0xe2b2: compare(&c,0x1f); c.pc=0xe2b4; n=2; break;
+    case 0xe2b4: REQUIRE(!(c.p&1)); c.pc=0xe2b6; n=2; break;
+    case 0xe2b6:
+        REQUIRE(READ(0x2244));
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v&1u) ? 0 : 2u));
+        c.pc=0xe2ba; n=8; break;
+    case 0xe2ba: REQUIRE(c.p&2u); c.pc=0xe2bc; n=2; break;
+    case 0xe2bc: REQUIRE(READ(0x2245)); c.a=v; nz(&c,c.a); c.pc=0xe2bf; n=5; break;
+    case 0xe2bf: compare(&c,0x0a); c.pc=0xe2c1; n=2; break;
+    case 0xe2c1: REQUIRE(c.p&1); c.pc=0xe2c3; n=2; break;
+    case 0xe2c3: compare(&c,0x23); c.pc=0xe2c5; n=2; break;
+    case 0xe2c5: REQUIRE(!(c.p&1)); c.pc=0xe2c7; n=2; break;
+    case 0xe2c7:
+        REQUIRE(push(b,&c,0xe2) && push(b,&c,0xc8));
+        c.pc=0xe341; n=8; break;
+    case 0xe341: c.a=0x0c; nz(&c,c.a); c.pc=0xe343; n=2; break;
+    case 0xe343: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe345; n=4; break;
+    case 0xe345: REQUIRE(WRITE(0,c.a)); c.pc=0xe348; n=5; break;
+    case 0xe348: REQUIRE(WRITE(2,2)); c.pc=0xe34a; n=4; break;
+    case 0xe34a: REQUIRE(READ(0x2246)); c.a=v; nz(&c,c.a); c.pc=0xe34d; n=5; break;
+    case 0xe34d: case 0xe34e: case 0xe34f:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe350: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xe351: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xe352: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe353: c.a^=0xff; nz(&c,c.a); c.pc=0xe355; n=2; break;
+    case 0xe355: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xe356: adc(&c,0x88); c.pc=0xe358; n=2; break;
+    case 0xe358: REQUIRE(WRITE(3,c.a)); c.pc=0xe35b; n=5; break;
+    case 0xe35b: c.a=0x0d; nz(&c,c.a); c.pc=0xe35d; n=2; break;
+    case 0xe35d: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe35f; n=4; break;
+    case 0xe35f: REQUIRE(WRITE(0,c.a)); c.pc=0xe362; n=5; break;
+    case 0xe362: REQUIRE(WRITE(2,c.x)); c.pc=0xe365; n=5; break;
+    case 0xe365: REQUIRE(WRITE(3,0)); c.pc=0xe367; n=4; break;
+    case 0xe367: c.a=0x0e; nz(&c,c.a); c.pc=0xe369; n=2; break;
+    case 0xe369: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe36b; n=4; break;
+    case 0xe36b: REQUIRE(WRITE(0,c.a)); c.pc=0xe36e; n=5; break;
+    case 0xe36e: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe36f: case 0xe370: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe371: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe372: adc(&c,0x7d); c.pc=0xe374; n=2; break;
+    case 0xe374: REQUIRE(WRITE(2,c.a)); c.pc=0xe377; n=5; break;
+    case 0xe377: REQUIRE(WRITE(3,0)); c.pc=0xe379; n=4; break;
+    case 0xe379: REQUIRE(READ(0x2244)); c.a=v; nz(&c,c.a); c.pc=0xe37c; n=5; break;
+    case 0xe37c: c.a^=4; nz(&c,c.a); c.pc=0xe37e; n=2; break;
+    case 0xe37e: REQUIRE(WRITE(0x0400,c.a)); c.pc=0xe381; n=5; break;
+    case 0xe381: REQUIRE(pull_frame(b,&c,0xc8,0xe2)); c.pc=0xe2c9; n=7; break;
+    case 0xe2c9: c.a=0x0a; nz(&c,c.a); c.pc=0xe2cb; n=2; break;
+    case 0xe2cb: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe2cd; n=4; break;
+    case 0xe2cd: REQUIRE(WRITE(0,c.a)); c.pc=0xe2d0; n=5; break;
+    case 0xe2d0: REQUIRE(WRITE(2,2)); c.pc=0xe2d2; n=4; break;
+    case 0xe2d2: REQUIRE(READ(0x2245)); c.a=v; nz(&c,c.a); c.pc=0xe2d5; n=5; break;
+    case 0xe2d5: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xe2d6: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xe2d7: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe2d8: c.a^=0xff; nz(&c,c.a); c.pc=0xe2da; n=2; break;
+    case 0xe2da: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xe2db: adc(&c,0x13); c.pc=0xe2dd; n=2; break;
+    case 0xe2dd: REQUIRE(WRITE(3,c.a)); c.pc=0xe2e0; n=5; break;
+    case 0xe2e0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xe2e1: REQUIRE(READ(0x2245)); adc(&c,v); c.pc=0xe2e4; n=5; break;
+    case 0xe2e4: c.a^=0xff; nz(&c,c.a); c.pc=0xe2e6; n=2; break;
+    case 0xe2e6: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xe2e7: c.a=0x0b; nz(&c,c.a); c.pc=0xe2e9; n=2; break;
+    case 0xe2e9: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe2eb; n=4; break;
+    case 0xe2eb: REQUIRE(WRITE(0,c.a)); c.pc=0xe2ee; n=5; break;
+    case 0xe2ee: REQUIRE(WRITE(2,c.x)); c.pc=0xe2f1; n=5; break;
+    case 0xe2f1: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe2f2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xe2f3: adc(&c,0x27); c.pc=0xe2f5; n=2; break;
+    case 0xe2f5: REQUIRE(WRITE(3,c.a)); c.pc=0xe2f8; n=5; break;
+    case 0xe2f8: c.a=0; ++c.pc; n=2; break; /* CLA */
+    case 0xe2f9:
+        REQUIRE(push(b,&c,0xe2) && push(b,&c,0xfb)); c.pc=0xe272; n=7; break;
+    case 0xe2fc: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xe2fd: REQUIRE(pull_frame(b,&c,0x38,0x80)); c.pc=0x8039; n=7;
+        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_RETURN;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef READ
+#undef WRITE
+#undef REQUIRE
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -19,6 +167,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     for (unsigned i=0;i<sizeof code;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+i),&v) ||
             v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x8030 || cpu->pc==0x8032 || cpu->pc==0x8034 || cpu->pc==0x8036 ||
+        cpu->pc==0xe06f || (cpu->pc>=0xe29d && cpu->pc<=0xe2fd) ||
+        (cpu->pc>=0xe341 && cpu->pc<=0xe381))
+        return geometry(b,cpu,cycles);
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch (c.pc) {
@@ -191,7 +343,6 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         }
         break;
     }
-    case 0x8030: *cycles=0; return THERON_LOADED_ENTRY_RETURN;
     case 0x8009: {
         static const uint8_t call[]={0x20,0x2b,0x80};
         for (unsigned i=0;i<sizeof call;i++)
@@ -224,12 +375,14 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
                 if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xe272u+i),&v) ||
                     v!=body[i]) return THERON_LOADED_ENTRY_INVALID;
         }
+        bool nested_geometry=false;
         if (c.pc>=0xe06c) {
             uint8_t lo,hi;
             if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
                 !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
-                lo!=(c.pc==0xe06c || c.pc>=0xe272 ? 0x2fu : 0x0bu) || hi!=0x80)
-                return THERON_LOADED_ENTRY_INVALID;
+                !((lo==0x2f && hi==0x80) || (lo==0xfb && hi==0xe2) ||
+                  (lo==0x0b && hi==0x80))) return THERON_LOADED_ENTRY_INVALID;
+            nested_geometry=hi==0xe2;
         }
         switch (c.pc) {
         case 0x802b: c.a=0; nz(&c,c.a); c.pc=0x802d; n=2; break;
@@ -264,7 +417,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             if (!theron_v1_scene_cold_bus_write(b,2,c.a)) return THERON_LOADED_ENTRY_INVALID;
             c.pc=0xe291; n=5; break;
         default:
-            c.sp=(uint8_t)(c.sp+2u); c.pc=0x8030;
+            c.sp=(uint8_t)(c.sp+2u); c.pc=nested_geometry ? 0xe2fc : 0x8030;
             n=7; break;
         }
         break;
