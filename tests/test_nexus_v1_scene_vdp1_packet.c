@@ -16,6 +16,11 @@ int main(void)
         0x24,0x68,0x98,0x76
     };
     uint8_t output[32], saved[32];
+    uint16_t link = 0x1234;
+    assert(!nexus_v1_scene_vdp1_link(0x80000, &link) && link == 0x1234);
+    assert(!nexus_v1_scene_vdp1_link(0x21, &link) && link == 0x1234);
+    assert(nexus_v1_scene_vdp1_link(0x7ffe0, &link) && link == 0xfffc);
+    assert(nexus_v1_scene_vdp1_link(0, &link) && link == 0);
     memset(output,0x5a,sizeof(output)); memcpy(saved,output,sizeof(output));
     assert(!nexus_v1_scene_vdp1_packet(&face,&state,output,31));
     assert(!memcmp(output,saved,sizeof(output)));

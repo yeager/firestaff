@@ -20,4 +20,9 @@ int nexus_v1_scene_vdp1_packet(const Nexus_V1_SceneTextureFace *face,
                                 const Nexus_V1_SceneVdp1PacketState *state,
                                 uint8_t *output, size_t output_size);
 
+/* Encode a 32-byte-aligned VDP1 VRAM target for a jump or call link.
+ * The caller determines command order and jump mode. Output is unchanged
+ * when the address is outside VDP1 VRAM or unaligned. */
+int nexus_v1_scene_vdp1_link(uint32_t target_byte_offset, uint16_t *link);
+
 #endif

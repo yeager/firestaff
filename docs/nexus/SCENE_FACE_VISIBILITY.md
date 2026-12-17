@@ -458,3 +458,20 @@ the encoded bytes. The comparison supplies those three words from the
 matched VDP1 record. All 108 projected candidates and all 27 independently
 matched instances encoded to the captured words. Link generation and
 Gouraud state ownership remain open.
+
+## VDP1 links
+
+`nexus_v1_scene_vdp1_link` converts an aligned VRAM byte offset to
+the link word for a jump or call. It rejects offsets outside VDP1 VRAM.
+The caller determines the command order and jump mode.
+
+`verify_nexus_ymir_vdp1_links.py` compares the encoded target with
+the next executed command address in a complete VDP1 trace. Japanese
+frame 1605 matched 146 jump links. Sequential and return commands are
+outside this comparison.
+
+```sh
+python3 scripts/verify_nexus_ymir_vdp1_links.py \\
+  --vdp1 /path/to/command/dumps --library ./packet.so \\
+  --frame 1605 --require-matches 146
+```

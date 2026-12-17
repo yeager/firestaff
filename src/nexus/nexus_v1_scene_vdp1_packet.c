@@ -30,3 +30,11 @@ int nexus_v1_scene_vdp1_packet(const Nexus_V1_SceneTextureFace *face,
     memcpy(output, bytes, sizeof(bytes));
     return 1;
 }
+
+int nexus_v1_scene_vdp1_link(uint32_t target_byte_offset, uint16_t *link)
+{
+    if (!link || target_byte_offset > UINT32_C(0x7ffe0) ||
+        (target_byte_offset & UINT32_C(31))) return 0;
+    *link = (uint16_t)(target_byte_offset >> 3);
+    return 1;
+}
