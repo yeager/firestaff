@@ -1965,6 +1965,10 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                 nexus_viewport_compose_native_rgba(&native_viewport,
                     &gameView->nexusEngine->ui, (size_t)pool->party_count,
                     pool->leader_index, native_rgba, sizeof(native_rgba))) {
+                (void)nexus_v1_hud_leader_marker_composite(
+                    nexus_v1_engine_hud_leader_marker(gameView->nexusEngine),
+                    pool->leader_index, native_rgba, sizeof(native_rgba),
+                    NEXUS_FB_W, NEXUS_FB_H);
                 M11_GameView_DrawNexusPointerOverlay(gameView, native_rgba,
                     NEXUS_FB_W, NEXUS_FB_H);
                 M11_Render_ApplyPendingRgbaOverlay(native_rgba, NEXUS_FB_W, NEXUS_FB_H);

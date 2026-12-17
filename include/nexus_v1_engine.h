@@ -17,6 +17,7 @@ typedef struct Nexus_V1_Structure1FPlacementBindingReceipt
 #endif
 
 /* ── Data source headers (order matters: low-level first) ──────────── */
+#include "nexus_v1_hud_leader_marker.h"
 #include "nexus_v1_iso_reader.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_game.h"
@@ -2611,6 +2612,8 @@ struct Nexus_V1_Engine {
     size_t hud_hit_rect_count;
     int hud_geometry_bound;
     Nexus_V1_LevelAuxSourceReceipt menu_bpk_source;
+    Nexus_V1_HudLeaderMarker hud_leader_marker;
+    int hud_leader_marker_attempted;
     uint64_t menu_bpk_package_fnv1a64;
     int menu_bpk_prs3_execution_evidence_valid;
     Nexus_V1_MenuBpkPrs3ExecutionEvidenceReceipt
@@ -3308,6 +3311,9 @@ int nexus_v1_menu_bpk_prs3_execution_evidence_receipt(
 int nexus_v1_menu_bpk_decode_receipt(
     const Nexus_V1_Engine *engine,
     Nexus_V1_BpkRuntimeDecodeReceipt *out_receipt);
+/* Lazily load the source-bound Japanese retail HUD marker. */
+const Nexus_V1_HudLeaderMarker *nexus_v1_engine_hud_leader_marker(
+    Nexus_V1_Engine *engine);
 /* Decode one hash-authenticated MENU.BPK surface into its exact source
  * pixels. PRS3 output is indexed bytes per DMWeb; PALT remains raw/opaque,
  * and this API never authorizes Saturn VDP1 upload or menu presentation. */

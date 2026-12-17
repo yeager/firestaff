@@ -173,3 +173,29 @@ The compositor regression checks every output pixel with authentic STABG
 panels and a diagnostic viewport colour pattern. The runtime route still
 requires its existing scene and material receipts. An end-to-end playable
 Nexus frame has not yet been verified.
+
+
+### Retail leader marker and live selection
+
+The Japanese retail MENU.BPK entry 144 decodes to a 16×41 indexed sprite.
+Four native Ymir screenshots show all 431 nontransparent pixels at
+`(64 + 64 × slot, 4)` for slots 0 through 3. The slot-2 capture binds the
+sprite to VDP1 command `0xcd80`, source `0x643c0`, 8bpp mode and color word
+`0x6000`. All 656 source bytes match VRAM, and all 431 visible framebuffer
+words match the source indices. The three used palette words match captured
+CRAM. The host composites this marker after the STABG panels when the
+authenticated Japanese archive and native scene route are available.
+
+The SH-2 leader-selection routine uses the live index at `0x0608009c`,
+checks the first longword of each 0x13c-byte champion record for nonzero
+health, and updates the old and new record flags and redraw bits. The host
+leader cycle shares the selection rule. Its flag writes remain separate from
+the host champion model.
+
+Run `scripts/verify_nexus_hud_leader_marker.py` with the retained capture
+directory, the three-slot screenshot directory, and the fourth screenshot.
+The verifier requires Pillow and checks the original archive, capture hashes,
+VDP1 command and framebuffer, palette, and all four screenshots. Original
+media and captures remain outside the repository. The host marker supports
+the verified Japanese archive only. Other retail regions require their own
+source and capture binding.

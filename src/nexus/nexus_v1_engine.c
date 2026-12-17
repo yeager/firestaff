@@ -3216,6 +3216,8 @@ static void nexus_v1_load_menu_bpk_decode_receipt(Nexus_V1_Engine *engine) {
     engine->menu_bpk_upload_receipt_valid = 0;
     engine->menu_bpk_upload_row_count = 0;
     engine->menu_bpk_package_fnv1a64 = 0U;
+    engine->hud_leader_marker_attempted = 0;
+    memset(&engine->hud_leader_marker, 0, sizeof(engine->hud_leader_marker));
     engine->menu_bpk_no_draw_host_valid = 0;
     engine->menu_bpk_no_draw_host_route_epoch = 0U;
     engine->menu_bpk_no_draw_host_package_fnv1a64 = 0U;
@@ -11524,6 +11526,25 @@ int nexus_v1_menu_bpk_decode_receipt(
     }
     *out_receipt = engine->menu_bpk_decode_receipt;
     return 0;
+}
+
+const Nexus_V1_HudLeaderMarker *nexus_v1_engine_hud_leader_marker(
+    Nexus_V1_Engine *engine)
+{
+    uint8_t *data;
+    int size = 0;
+    if (!engine) return NULL;
+    if (engine->hud_leader_marker_attempted)
+        return engine->hud_leader_marker.valid ? &engine->hud_leader_marker : NULL;
+    if (!engine->menu_bpk_source.canonical_hash_verified) return NULL;
+    engine->hud_leader_marker_attempted = 1;
+    data = nexus_v1_read_file(engine, "MENU.BPK", &size);
+    if (data && size > 0 &&
+        nexus_v1_dgn_bytes_fnv1a64(data, size) == engine->menu_bpk_package_fnv1a64)
+        (void)nexus_v1_hud_leader_marker_load(data, (size_t)size, 1,
+                                             &engine->hud_leader_marker);
+    free(data);
+    return engine->hud_leader_marker.valid ? &engine->hud_leader_marker : NULL;
 }
 
 int nexus_v1_menu_bpk_decode_source_surface(

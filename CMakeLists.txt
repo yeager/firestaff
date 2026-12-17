@@ -749,6 +749,13 @@ add_test(NAME nexus_v1_saturn_leader COMMAND test_nexus_v1_saturn_leader)
 set_tests_properties(nexus_v1_saturn_leader PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;input;real-media")
 
+add_executable(test_nexus_v1_hud_leader_marker
+    tests/test_nexus_v1_hud_leader_marker.c)
+target_link_libraries(test_nexus_v1_hud_leader_marker PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_hud_leader_marker COMMAND test_nexus_v1_hud_leader_marker)
+set_tests_properties(nexus_v1_hud_leader_marker PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;hud;real-media")
+
 add_executable(test_nexus_v1_saturn_position
     tests/test_nexus_v1_saturn_position.c
     src/nexus/nexus_v1_saturn_position.c
