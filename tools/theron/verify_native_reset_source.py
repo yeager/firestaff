@@ -115,6 +115,10 @@ assert rom[512 + 8192 + 0xbf0:512 + 8192 + 0xc17] == bytes.fromhex(
 assert window(0xe733, 0x1e) == bytes.fromhex(
     "6c 00 22 8f f5 fa 48 da 5a 44 04 7a fa 68 40 "
     "ad 02 18 2d 03 18 05 f2 85 f2 2f f2 64 a9 04")
+assert window(0xe7b6, 9) == bytes.fromhex("a9 40 1c 02 18 a9 40 14 f2")
+assert window(0xe7c8, 9) == bytes.fromhex("a9 20 1c 02 18 a9 20 14 f2")
+assert window(0xe830, 9) == bytes.fromhex("a9 10 1c 02 18 a9 10 14 f2")
+assert window(0xe845, 9) == bytes.fromhex("a9 0c 1c 02 18 a9 08 14 f2")
 assert window(0xe7b3, 3) == bytes.fromhex("6f f2 0f")
 assert window(0xe7c5, 3) == bytes.fromhex("5f f2 65")
 assert window(0xe82d, 3) == bytes.fromhex("4f f2 12")

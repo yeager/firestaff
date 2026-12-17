@@ -13912,3 +13912,8 @@ native scene or timing parity.
 - Reset reaches the indexed VDC initialization at $CCBD. The US startup
   tile helper returns through the row-coordinate calculation, and the JP
   startup reaches the $F1E3 service call.
+- Cold JP and US power-machine tests now advance the live VDC and audio
+  from reset to the first game callback. This exposed and fixed a missing
+  VDC scroll-register selection in IRQ1 that disabled subsequent VBlank IRQs.
+- IRQ2 executes the CD interrupt-mask acknowledgement prefixes through their
+  next service boundaries. The remaining service work is still open.

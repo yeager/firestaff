@@ -71053,6 +71053,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_power_cd_clear_${region} PROPERTIES
             ENVIRONMENT "THERON_TEST_POWER_CD_CLEAR=1"
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_power_cold_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_power_on>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_power_cold_${region} PROPERTIES
+            ENVIRONMENT "THERON_TEST_POWER_COLD=1"
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
     add_executable(test_theron_v1_native_stage2_handoff tests/test_theron_v1_native_stage2_handoff.c)
     target_link_libraries(test_theron_v1_native_stage2_handoff PRIVATE firestaff_theron)

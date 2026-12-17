@@ -75,3 +75,8 @@ IRQ2 now executes the live CD-state merge and the clear-service return path.
 Active CD service branches remain boundaries. Reset reaches $CCBD after the
 VDC setup, where the source reads the mapped System Card table. That table
 still needs a BIOS-free implementation before reset can continue.
+
+Cold power tests run the clock and drain audio at frame boundaries without
+injecting IRQs. They reach the first game callback at $E515. IRQ1 selects
+the VDC scroll register before transferring its values. IRQ2 acknowledges
+the selected CD service bits before its next service boundary.

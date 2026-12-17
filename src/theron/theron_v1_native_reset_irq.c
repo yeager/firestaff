@@ -105,7 +105,11 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.pc+=3; n=7; break;
     case 0xe88d:
         if (!theron_v1_scene_cold_bus_read(&o->bus,0x20f5,&v)) return -1;
-        c.pc=(v&0x20u) ? 0xe8b4 : 0xe892; n=(v&0x20u) ? 8 : 6; break;
+        c.pc=(v&0x20u) ? 0xe8b4 : 0xe890; n=(v&0x20u) ? 8 : 6; break;
+    case 0xe890:
+        /* ST0 #$07 selects the horizontal scroll register before TIA. */
+        if (!theron_v1_scene_cold_bus_write(&o->bus,0,7)) return -1;
+        c.pc+=2; n=4; break;
     case 0xe892: case 0xe89b: {
         uint16_t src=c.pc==0xe892 ? 0x220c : 0x2210;
         if (!push(o,c.y) || !push(o,c.a) || !push(o,c.x)) return -1;

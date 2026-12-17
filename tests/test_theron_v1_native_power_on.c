@@ -45,7 +45,9 @@ int main(int argc,char **argv)
     uint8_t *main=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(main && cd && vdc);
-    memcpy(backup,"HUBM",4); backup[4]=0; backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    if (!getenv("THERON_TEST_POWER_COLD")) {
+        memcpy(backup,"HUBM",4); backup[4]=0; backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    }
     TheronV1SceneColdBusStorage storage={main,8192,cd,262144,backup,sizeof backup,
         NULL,0,read_io,write_io,NULL};
     uint8_t control=0;
@@ -54,10 +56,12 @@ int main(int argc,char **argv)
     TheronV1AdpcmSchedule audio={0};
     theron_v1_vdc_device_init(vdc); theron_v1_vce_palette_init(&vce);
     main[0xf3]=0;
+    if (!getenv("THERON_TEST_POWER_COLD")) {
     vdc->ports.registers[5]=0x80; vdc->ports.registers[0x0b]=1;
     vdc->ports.registers[0x0d]=1; vdc->ports.registers[0x0c]=0x2302;
     vdc->ports.registers[0x0e]=0xe2; vdc->vram[0]=4;
     for (unsigned i=0x2000;i<0x2200;i++) vdc->vram[i]=0x55;
+    }
     assert(theron_v1_vdc_display_frame_begin(&display,vdc));
     assert(theron_v1_adpcm_schedule_init(&audio,44100));
 
@@ -74,6 +78,44 @@ int main(int argc,char **argv)
     assert(theron_v1_native_power_on_attach_timer(owner,&timer));
     assert(!theron_v1_native_power_on_attach_timer(owner,&timer));
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
+    if (getenv("THERON_TEST_POWER_COLD")) {
+        TheronV1NativePowerMachine machine={0};
+        assert(theron_v1_native_power_machine_bind(&machine,owner));
+        unsigned frames=0;
+        for (unsigned j=0;;j++) {
+            if (j==1999999) {
+                uint8_t f3=0,f5=0;
+                theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&f3);
+                theron_v1_scene_cold_bus_read(&owner->bus,0x20f5,&f5);
+                fprintf(stderr,"cold limit pc=%04x p=%02x f3=%02x f5=%02x mask=%02x status=%02x irq=%d reg5=%04x frames=%u\n",
+                    owner->cpu.pc,owner->cpu.p,f3,f5,owner->irq_disable_mask,display.status,
+                    display.irq_asserted,vdc->ports.registers[5],frames);
+            }
+            assert(j<2000000);
+            TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
+            if (mr==THERON_POWER_MACHINE_BOUNDARY) {
+                assert(owner->cpu.pc==0xe515 && machine.vector==0xfff8 && frames>0);
+                break;
+            }
+            if (mr==THERON_POWER_MACHINE_FRAME) {
+                frames++;
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
+                while (audio.pending) {
+                    size_t consumed=theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX);
+                    assert(consumed);
+                }
+                assert(theron_v1_native_power_machine_next_frame(&machine));
+            } else {
+                if (mr!=THERON_POWER_MACHINE_STEP)
+                    fprintf(stderr,"cold failure result=%d pc=%04x phase=%u vector=%04x frames=%u step=%u\n",
+                        mr,owner->cpu.pc,machine.phase,machine.vector,frames,j);
+                assert(mr==THERON_POWER_MACHINE_STEP);
+            }
+        }
+        assert(owner->line.master.elapsed_master==drive.now);
+        free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+        free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+    }
     unsigned irq=0;
     for (unsigned i=0;i<60000;i++) {
         if (getenv("THERON_TEST_POWER_CD_CLEAR") && owner->cpu.pc==0xcb26) {
@@ -117,8 +159,28 @@ int main(int argc,char **argv)
                 else assert(mr==THERON_POWER_MACHINE_STEP);
             }
             uint8_t value;
-            assert(entered && owner->cpu.pc==0xe7b6);
-            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f2,&value) && (value&0x40));
+            assert(entered && owner->cpu.pc==0xe7bf);
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f2,&value) && !(value&0x40));
+            const uint16_t starts[]={0xe7b6,0xe7c8,0xe830,0xe845};
+            const uint16_t ends[]={0xe7bf,0xe7d1,0xe839,0xe84e};
+            const uint8_t masks[]={0x40,0x20,0x10,0x0c};
+            const uint8_t flags[]={0x40,0x20,0x10,0x08};
+            for (unsigned k=0;k<4;k++) {
+                owner->cpu.pc=starts[k]; drive.port2=0x7f;
+                assert(theron_v1_scene_cold_bus_write(&owner->bus,0x20f2,0x7f));
+                uint64_t remaining=0;
+                for (unsigned j=0;owner->cpu.pc!=ends[k];j++) {
+                    assert(j<20);
+                    TheronV1PowerTimerResult sr=theron_v1_native_reset_irq2_step(owner,&remaining,200);
+                    if (sr==THERON_POWER_TIMER_FRAME)
+                        assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+                    else assert(sr==THERON_POWER_TIMER_STEP);
+                }
+                assert(!remaining && drive.port2==(uint8_t)(0x7f&~masks[k]));
+                assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f2,&value) &&
+                    value==(uint8_t)(0x7f&~flags[k]));
+                assert(theron_v1_native_reset_irq2_step(owner,&remaining,200)==THERON_POWER_TIMER_BOUNDARY);
+            }
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
