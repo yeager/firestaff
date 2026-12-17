@@ -1111,6 +1111,39 @@ static int f31_check_inventory_status_portrait(M11_GameViewState *view)
     return 1;
 }
 
+/* F0354 overlays C175 with C12 hatching when invisibility is active. */
+static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
+{
+    CSB_V1_FmtownsStartupPortraitReceipt portraits;
+    CSB_V1_BootProfile *profile;
+    uint8_t pixels[320 * 200], portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+    unsigned int previous;
+    int owner, left, top, ok = 1;
+    if (!view || !view->inventoryPanelActive || !view->csbBootProfile ||
+        !csb_v1_fmtowns_game_load_startup_portraits(
+            &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= view->world.party.championCount || owner >= 4 ||
+        !csb_v1_media720_f0354_portrait_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, owner, &left, &top) ||
+        !csb_v1_fmtowns_portrait_decode_planar(portraits.source_bytes[owner],
+            CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
+        return 0;
+    previous = profile->runtime.csbwin_character_tail_invisible;
+    profile->runtime.csbwin_character_tail_invisible = 1u;
+    memset(pixels, 0, sizeof(pixels));
+    f31_draw_source_frame(view, pixels, 320, 200);
+    for (int y = 0; y < 29; ++y)
+        for (int x = 0; x < 32; ++x) {
+            uint8_t expected = (((left + x) ^ (top + y)) & 1) == 0
+                ? 12u : portrait[y * 32 + x];
+            if (pixels[(top + y) * 320 + left + x] != expected) ok = 0;
+        }
+    profile->runtime.csbwin_character_tail_invisible = previous;
+    return ok;
+}
+
 /* F0292/F0648 renders the selected champion's name and title in C553. */
 static int f31_check_inventory_identity(M11_GameViewState *view)
 {
@@ -7217,6 +7250,8 @@ int main(void)
         check_f31_inventory_slots(&view);
         CHECK(f31_check_inventory_status_portrait(&view),
               "F31 F0354 presents the selected original C175 portrait");
+        CHECK(f31_check_invisible_inventory_portrait(&view),
+              "F31 F0354 hatches the selected C175 portrait while invisible");
         CHECK(f31_check_inventory_identity(&view),
               "F31 F0292 C553 presents the selected name and title in source colors");
         CHECK(f31_check_inventory_load(&view),

@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB fake wall faces and invisible portraits
+
+Closed fake walls retain explicit text and sensor faces without random wall
+ornaments. F31 inventory portraits now apply the source requested invisibility
+hatch. The alternating pattern follows the platform source; its exact EGB
+starting phase still needs a matching original capture.
+
 ## 2026-12-17 — CSB near stairs, wall impacts and inventory frames
 
 Restored F0125/F0126 near side stairs and wall collision damage at map

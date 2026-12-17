@@ -749,6 +749,15 @@ int main(void)
     check(!csb_v1_wall_aspect_inscription_receipt(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D2R_LEFT_PC34, &receipt),
           "opposite side view fails closed instead of borrowing the C02 face");
+    raw[1] = 0xd0u; /* closed fake wall with the same visible text */
+    check(csb_v1_wall_aspect_inscription_receipt(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt),
+          "F0172 processes explicit text on closed fake walls");
+    raw[1] = 0xd4u; /* open fake wall becomes corridor */
+    check(!csb_v1_wall_aspect_inscription_receipt(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt),
+          "F0172 open fake walls have no wall inscription");
+    raw[1] = 0x10u;
     /* F0172 BUG0_76 keeps one G0290 text pointer per wall square.
      * A later visible C02 supplies the text for every marked face. */
     put16(raw + 68, (unsigned short)((2u << 14) | (2u << 10) | 1u));
@@ -807,6 +816,21 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0171 does not copy an east-wall ornament onto the opposite face");
+    /* F0172 skips random decoration on closed fake walls for all seeds. */
+    raw[1] = 0xc8u;
+    runtime.party_dir = 3; /* right face is north (bit 3). */
+    {
+        int generated = 0;
+        for (unsigned seed = 0; seed < 256; ++seed) {
+            dungeon.ornament_random_seed = seed;
+            if (csb_v1_wall_aspect_inscription_ordinal_callback(
+                    &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+                    &shift_x) != 0) ++generated;
+        }
+        check(generated == 0,
+              "F0172 closed fake walls do not generate random ornaments");
+    }
+    runtime.party_dir = 0;
     raw[1] = 0u;
     check(csb_v1_wall_aspect_inscription_ordinal_callback(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,

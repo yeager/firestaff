@@ -1651,10 +1651,15 @@ int csb_v1_wall_aspect_inscription_receipt(
     if (!runtime || !(dungeon = runtime->dungeon_handle) ||
         runtime->current_level < 0 ||
         runtime->current_level >= dungeon->level_count ||
-        view_wall_index < 0 || view_wall_index > 14 ||
-        ((csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level,
-                                        map_x, map_y) >> 5) & 7) != 0)
+        view_wall_index < 0 || view_wall_index > 14)
         return 0;
+    {
+        int raw = csb_v1_dungeon_get_raw_square(
+            dungeon, runtime->current_level, map_x, map_y);
+        /* F0172 processes text and sensors on closed fake walls too. */
+        if (raw < 0 || (((raw >> 5) & 7) != 0 &&
+            !((((raw >> 5) & 7) == 6) && !(raw & 0x04)))) return 0;
+    }
     wall_cell = csb_v1_view_wall_cell(view_wall_index, runtime->party_dir & 3);
     if (wall_cell < 0) return 0;
     thing = (uint16_t)csb_v1_dungeon_get_first_thing(
@@ -1796,6 +1801,11 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
      * corridor. F0171 then suppresses only out-of-map random alcoves. */
     raw_square = csb_v1_dungeon_f0151_get_square_pc34(
         dungeon, runtime->current_level, map_x, map_y);
+    /* F0172 jumps directly to T0172010_ClosedFakeWall after setting
+     * the wall aspect. MEDIA720 deliberately skips F0171 random
+     * decoration on fake walls. Explicit text and sensors above still apply. */
+    if (raw_square >= 0 && ((raw_square >> 5) & 7) == 6)
+        return 0;
     /* A resolved empty face must suppress the legacy square-wide fallback.
      * F0171/F0172 leave that face at ordinal zero. */
     if (raw_square >= 0 && dungeon->square_bytes == 1 &&

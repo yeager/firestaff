@@ -90072,10 +90072,18 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 if (csb_v1_media720_f0354_portrait_origin(
                         profile->fmtowns_layout696_bytes,
                         profile->fmtowns_layout696_size, 0, slot,
-                        &portrait_x, &portrait_y))
-                    (void)m11_draw_saved_champion_portrait_pc34(
+                        &portrait_x, &portrait_y) &&
+                    m11_draw_saved_champion_portrait_pc34(
                         champ, framebuffer, framebufferWidth, framebufferHeight,
-                        portrait_x, portrait_y);
+                        portrait_x, portrait_y) &&
+                    profile->runtime.csbwin_character_tail_invisible) {
+                    /* F0354 hatches C175 after the opaque portrait when
+                     * Event71Count_Invisibility is nonzero. */
+                    for (int y = portrait_y; y < portrait_y + 29; ++y)
+                        for (int x = portrait_x; x < portrait_x + 32; ++x)
+                            if (((x ^ y) & 1) == 0)
+                                framebuffer[y * framebufferWidth + x] = 12u;
+                }
             } else {
             /* V1 champion name/title status text. Source F0292 does not
              * draw the 19x14 champion icon inside the compact status box.
