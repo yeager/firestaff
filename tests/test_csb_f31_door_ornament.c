@@ -100,6 +100,37 @@ int main(void)
             ++failures;
         }
     }
+    /* F0111 flips the panel and ordinary ornament before applying
+     * the unflipped eye and destroyed masks. Use asymmetric pixels. */
+    raw[61] = 0;
+    dungeon->map_door_set0[0] = 3;
+    rng = 7u;
+    {
+        uint32_t expected_rng = rng;
+        int random4 = 0;
+        const DM1_CenterDoorBlitPc34 *b = &receipt.blits[receipt.frameCount];
+        int x = b->dstX - b->srcX, y = b->dstY - b->srcY;
+        (void)csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+            &expected_rng, 3, &random4);
+        if (!random4) return 2;
+        runtime->party_state.Event73CountThievesEye = 1;
+        memset(eye, 6, sizeof(eye)); eye[0] = 7;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        (void)csb_v1_viewport_draw_f31_door_panel_pc34(cfg, door, 4, DM1_VIEW_DOOR_BUTTON_D1C);
+        if (rng != expected_rng || page[(y+7)*DM1_VIEWPORT_WIDTH+x+8] != 7) {
+            fprintf(stderr, "F31 eye mask must follow animated flip\n");
+            ++failures;
+        }
+        rng = 7u;
+        memset(mask, 4, sizeof(mask)); mask[0] = 7;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        (void)csb_v1_viewport_draw_f31_door_panel_pc34(cfg, door, 5, DM1_VIEW_DOOR_BUTTON_D1C);
+        if (rng != expected_rng || page[y*DM1_VIEWPORT_WIDTH+x] != 7) {
+            fprintf(stderr, "F31 destroyed mask must follow animated flip\n");
+            ++failures;
+        }
+        dungeon->map_door_set0[0] = 0;
+    }
     raw[61] = 0;
     /* F31 D3 scales 4x4 to 1x1 (M078), samples at half the
      * 6-bit increment and applies G0200 before the C09 transparent test. */
@@ -117,6 +148,49 @@ int main(void)
         if (page[(y+13)*DM1_VIEWPORT_WIDTH+x+21] != 3 ||
             page[(y+13)*DM1_VIEWPORT_WIDTH+x+22] != 1) {
             fprintf(stderr, "F31 D3 shrink or palette mismatch\n");
+            ++failures;
+        }
+    }
+    /* C696 C3740..49 and F0635/F0654 clipping and shifts. */
+    {
+        DM1_SideDoorBlitPc34 b[2];
+        if (csb_v1_viewport_f31_d3r_door_blits_pc34(4, 0, 44, 38, b) != 1 ||
+            b[0].dstX != 151 || b[0].dstY != 29 || b[0].width != 43 ||
+            b[0].height != 38) ++failures;
+        for (int state = 1; state <= 3; ++state) {
+            if (csb_v1_viewport_f31_d3r_door_blits_pc34(state, 1, 44, 38, b) != 1 ||
+                b[0].srcY != 37 - state*10 || b[0].height != state*10 + 1 ||
+                b[0].dstX != 150 || b[0].dstY != 29) ++failures;
+            if (csb_v1_viewport_f31_d3r_door_blits_pc34(state, 0, 44, 38, b) != 2 ||
+                b[0].srcX != 43 - 6*state || b[0].dstX != 172 ||
+                b[0].width != 6*state + 1 || b[1].srcX != 22 ||
+                b[1].dstX != 198 - 6*state || b[1].width != 6*state - 4)
+                ++failures;
+        }
+    }
+    /* Active D3R side-door transaction, F0111 destroyed mask after flip. */
+    {
+        uint8_t side_raw[256] = {0};
+        side_raw[70] = 0x9d; /* oriented side door, thing list, destroyed */
+        dungeon->raw_data = side_raw;
+        dungeon->raw_size = sizeof(side_raw);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        dungeon->map_door_set0[0] = 3;
+        runtime->party_dir = 0;
+        rng = 7u;
+        memset(mask, 4, sizeof(mask));
+        /* D3 scale maps bitmap (20,15) to mask source (44,35). */
+        mask[35*96+44] = 7;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_BUTTON_D3R);
+        /* G0198 maps source color 7 to 6 at D3. */
+        if (page[44*DM1_VIEWPORT_WIDTH+171] != 6) {
+            fprintf(stderr, "F31 D3R destroyed mask must follow animated flip\n");
             ++failures;
         }
     }

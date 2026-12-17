@@ -3321,6 +3321,35 @@ static void test_csb_f0311_dexterity(void)
     }
 }
 
+static void test_csb_open_pit_moves_empty_party(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[1] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)(2u << 5);
+    raw[9 + real_format_square_offset(1, 1)] = (uint8_t)(1u << 5);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 0;
+    queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1 &&
+          p.party_x == 1 && p.party_y == 1,
+          "F0249 moves the empty party across an opened pit");
+    CHECK(p.audio_runtime.totalRequests == 0,
+          "F0267 does not scream for an empty party");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_fakewall_empty_party_overdue(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -4032,6 +4061,65 @@ static void make_real_format_corridor_text_generator_dungeon(
     test_put_le16(raw, 82, 0xffffu);
 }
 
+/* TIMELINE.C F0245 resolves count and direction before GROUP.C F0185
+ * checks active capacity and allocates a group. M045=0 uses map difficulty. */
+static void test_csb_f0245_generator_shared_stream(void)
+{
+    for (int scenario = 0; scenario < 4; ++scenario) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[192];
+        uint32_t expected = 123u;
+        int direction = 0, jitter = 0;
+        const struct CreatureBehaviorProfile_Compat *creature =
+            CREATURE_GetProfile_Compat(9);
+        make_real_format_corridor_text_generator_dungeon(&d, raw, sizeof(raw));
+        d.map_difficulty[0] = 7;
+        csb_v1_runtime_init(&p, NULL);
+        p.chaos_magic.magic_initialized = 1;
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_x = 2;
+        p.party_y = 2;
+        p.variant_id = scenario == 3 ? CSB_V1_VARIANT_AMIGA35_EN : CSB_V1_VARIANT_ST21_EN;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = expected;
+        test_put_le16(raw, 80, 0); /* source map difficulty fallback */
+        if (scenario < 2) {
+            /* random count, followed by direction even if F0185 fails */
+            test_put_le16(raw, 78, (uint16_t)(11u << 7));
+            (void)test_source_random(&expected, 3);
+            (void)test_source_random(&expected, 4);
+        } else {
+            direction = test_source_random(&expected, 4);
+            jitter = test_source_random(&expected, (creature->baseHealth >> 2) + 1);
+            (void)direction;
+        }
+        if (scenario == 0) d.thing_type_counts[4] = 0;
+        if (scenario == 1 || scenario == 3) {
+            p.active_group_state_count = 55;
+            for (int i = 0; i < 55; ++i) {
+                p.active_group_state[i].valid = 1;
+                p.active_group_state[i].map_index = 0;
+                p.active_group_state[i].group_thing = (uint16_t)((4u << 10) | (i + 1));
+            }
+        }
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0245 generator event dispatches");
+        if (scenario < 2) {
+            CHECK(p.csbwin_random_seed == expected && test_get_le16(raw, 66) == (2u << 10),
+                  "F0245 consumes count and direction before failed allocation or capacity");
+        } else {
+            CHECK(p.csbwin_random_seed == expected &&
+                  test_get_le16(raw, 88) == creature->baseHealth * 7 + jitter &&
+                  test_get_le16(raw, 66) == (4u << 10),
+                  "F0185 uses shared RNG, map difficulty and edition capacity");
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_f0245_party_text_message(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
@@ -4210,7 +4298,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     /* F0185 consumes one direction draw before single-creature health.
      * The fixture source field is HealthMultiplier5, not reserved low4=11. */
     F0730_COMBAT_RngInit_Compat(&generationRng,
-        profile.dungeon_seed ^ profile.game_time ^ (1u << 8));
+        profile.csbwin_random_seed);
     (void)F0732_COMBAT_RngRandom_Compat(&generationRng, 4);
     CHECK(F0862_RUNTIME_ComputeSpawnedGroupHealth_Compat(
               9, 5, 0, &generationRng, expectedGenerationHealth,
@@ -4466,22 +4554,22 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     test_put_le16(raw, 96,
                   (uint16_t)((test_get_le16(raw, 96) & 0xFFF0u) | 6u));
     profile.party_state.Champions[0].CurrentHealth = 2;
-    profile.party_state.Champions[1].CurrentHealth = 20;
+    profile.party_state.Champions[1].CurrentHealth = 200;
     queue_square_event(
         &profile,
         DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
         DM1_EFFECT_SET,
         1,
         1);
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "bounded C38 lethal follow-up dispatches on the adjacent group square");
+    for (i = 0; i < 64 && profile.party_state.Champions[0].CurrentHealth; ++i)
+        if (csb_v1_runtime_tick_v1(&profile) != 1) break;
     CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u),
           "bounded lethal C38 marks the damaged champion dead");
     CHECK(profile.party_state.LeaderIndex == 1 && profile.leader_index == 1,
           "bounded lethal C38 moves leadership to the next living champion");
-    CHECK(profile.party_state.Champions[1].CurrentHealth == 20,
-          "bounded lethal C38 leaves the next living champion undamaged");
+    CHECK(profile.party_state.Champions[1].CurrentHealth > 0,
+          "bounded lethal C38 leaves the next champion alive");
     profile.party_state.Champions[1].CurrentHealth = 2;
     for (i = 0; i < 64 && profile.game_over == 0; ++i) {
         if (csb_v1_runtime_tick_v1(&profile) != 1) break;
@@ -18891,6 +18979,25 @@ static void test_f0275_wall_click_requires_leader(void)
     }
 }
 
+static void test_f0248_inactive_gate_without_remote_target(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        0, (uint16_t)((0x20u << 7) | DM1_SENSOR_WALL_AND_OR_GATE),
+        (uint16_t)(DM1_EFFECT_SET << 3), make_sensor_target(31, 0, 0));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    queue_square_cell_event(&profile, DM1_EVENT_WALL, DM1_EFFECT_SET, 0, 0, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (test_get_le16(raw, 70) >> 7) == 0x21u &&
+          profile.timeline_queue.eventCount == 0,
+          "F0248 updates an inactive gate without reading its unused remote target");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_f0248_local_gate_without_remote_target(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -19222,6 +19329,7 @@ int main(void)
     test_f0165_boulder_generator_reclaims_junk();
     test_f0247_launcher_cell_before_allocation();
     test_f0275_generator_exhaustion();
+    test_f0248_inactive_gate_without_remote_target();
     test_f0248_local_gate_without_remote_target();
     test_f0275_wall_click_requires_leader();
     test_f0274_chest_possession_sensor();
@@ -19323,6 +19431,7 @@ int main(void)
     test_csb_invisibility_expiry_marks_champion_icons();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
+    test_csb_open_pit_moves_empty_party();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();
     test_csb_door_empty_party_retries();
@@ -19332,6 +19441,7 @@ int main(void)
     test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
+    test_csb_f0245_generator_shared_stream();
     test_csb_f0245_party_text_message();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_without_champions();

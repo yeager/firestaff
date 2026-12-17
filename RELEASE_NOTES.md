@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Preserve CSB corridor generator randomness, difficulty and group limits.
+
+- Correct CSB F31 door mask ordering and D3R geometry.
+
+- Preserve CSB wall gate updates and empty-party open-square movement.
+
 - Preserve the CSB melee random stream through follow-up scheduling.
 
 - Show newly visible CSB corridor messages at the party square.

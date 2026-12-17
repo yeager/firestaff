@@ -2887,9 +2887,9 @@ animates the door. The tick test covers both dispatches.
 
 ## CSB F31 door ornament composition (2026-12-17)
 
-F0109 now composes the map-local door ornament, Thieves' Eye and
-destroyed-door mask into the native F31 panel before F0111 flips and
-clips it. DUNVIEW.C G0196 and C696 determine the coordinate sets and
+F0109 composes the map-local door ornament into the native F31 panel.
+F0111 flips that panel before applying the Thieves' Eye and destroyed-door
+masks, then clips it. DUNVIEW.C G0196 and C696 determine the coordinate sets and
 anchors. F0675 scaling and F0129 sampling use the F31 dimensions.
 
 A targeted test covers map ordinals, the final G0196 entry, corner
@@ -2909,3 +2909,25 @@ F0230 and its combat helpers now consume the persisted G0349 stream
 before F0209 schedules its follow-up timer. The bounded fallback remains
 for profiles without a valid stream. Tick fixtures now derive expected
 combat results from the source-ordered draws, including poison.
+
+F31 D3R uses C696's native 44×38 panel and C3740..C3749 zones.
+An active D3R test covers mask ordering and all opening states. Local
+original-media probes decoded items 439–452 from both language editions
+and checked 126 layer/scale combinations per edition without bounds errors.
+These checks do not establish matched-frame visual parity.
+
+## CSB wall gates and open-square movement (2026-12-17)
+
+F0248 updates the gate mask even when an unused remote target lies outside
+the map. F0249 moves the party from an opened pit or teleporter using its
+coordinates before a champion joins. The tick test covers the empty-party
+pit transition and the inactive gate.
+
+## CSB corridor group generation (2026-12-17)
+
+F0245 resolves the creature count and direction before F0185 checks
+capacity or allocates a group. The bridge now preserves G0349 across
+these draws and the health and cell calculations. It uses map difficulty
+and the edition's active-group limit. F0185 writes health in descending
+creature-index order. Tests cover exhausted slots, the active limit,
+and the difficulty fallback.

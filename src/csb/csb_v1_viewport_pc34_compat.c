@@ -118,7 +118,8 @@ static int csb_v1_viewport_f31_ornament_layer_pc34(
 
 static int csb_v1_viewport_f31_door_ornaments_pc34(
     CSB_V1_ViewportConfig *cfg, uint16_t door_word, int door_state, int depth,
-    const uint8_t *source_panel, int pw, int ph, uint8_t *out_panel)
+    const uint8_t *source_panel, int pw, int ph, uint8_t *out_panel,
+    int layers)
 {
     static const uint8_t coord_sets[12] = {0,1,1,1,0,1,2,1,1,1,1,1};
     const CSB_V1_RuntimeProfile *runtime;
@@ -134,9 +135,11 @@ static int csb_v1_viewport_f31_door_ornaments_pc34(
         pw > 96 || ph > 88 || depth < 0 || depth > 2 ||
         runtime->current_level < 0 || runtime->current_level >= dungeon->level_count)
         return 0;
-    memcpy(out_panel, source_panel, (size_t)pw * (size_t)ph);
+    if (out_panel != source_panel)
+        memcpy(out_panel, source_panel, (size_t)pw * (size_t)ph);
     ordinal = (door_word >> 1) & 15;
     for (layer = 0; layer < 3; ++layer) {
+        if (!(layers & (1 << layer))) continue;
         if (layer == 0) {
             unsigned global;
             int level = runtime->current_level;
@@ -177,6 +180,30 @@ static int csb_v1_viewport_f31_door_ornaments_pc34(
                 graphic, &pixels, &w, &h) ||
             !csb_v1_viewport_f31_ornament_layer_pc34(
                 out_panel, pw, ph, pixels, w, h, coord, depth)) return 0;
+    }
+    return 1;
+}
+
+static int csb_v1_viewport_f31_flip_door_panel_pc34(
+    uint8_t *panel, int panel_width, int panel_height, int flip_mask)
+{
+    if (!panel || panel_width <= 0 || panel_height <= 0 ||
+        flip_mask < 0 || flip_mask > 3) return 0;
+    if (!flip_mask) return 1;
+    for (int y = 0; y < panel_height; ++y) {
+        for (int x = 0; x < panel_width; ++x) {
+            int sx, sy;
+            size_t a = (size_t)y * panel_width + x, b;
+            uint8_t tmp;
+            if (!dm1_v1_f0111_composed_source_xy_pc34(
+                    panel_width, panel_height, x, y, flip_mask, &sx, &sy))
+                return 0;
+            b = (size_t)sy * panel_width + sx;
+            if (a >= b) continue;
+            tmp = panel[a];
+            panel[a] = panel[b];
+            panel[b] = tmp;
+        }
     }
     return 1;
 }
@@ -223,7 +250,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     if (material.panelVisible) {
         if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, plan_depth, panel_pixels, panel_width, panel_height,
-                composed_panel)) return 0;
+                composed_panel, 1)) return 0;
         panel_pixels = composed_panel;
     }
     /* F0111 consumes M004_RANDOM(4) for animated DoorSet 3 after
@@ -236,6 +263,15 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         door_set, door_state, random4, &consumed);
     if (flip_mask < 0 || consumed != (door_set == 3 && door_state != 0))
         return 0;
+    if (material.panelVisible) {
+        /* F0111 flips the ordinary ornament with the panel, then
+         * applies the eye and destroyed masks in their original positions. */
+        if (!csb_v1_viewport_f31_flip_door_panel_pc34(
+                composed_panel, panel_width, panel_height, flip_mask)) return 0;
+        if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
+                door_state, plan_depth, composed_panel, panel_width, panel_height,
+                composed_panel, 6)) return 0;
+    }
     for (i = material.frameCount; i < material.blitCount; ++i) {
         const DM1_CenterDoorBlitPc34 *blit = &material.blits[i];
         int y;
@@ -249,13 +285,9 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         for (y = 0; y < blit->height; ++y) {
             int x;
             for (x = 0; x < blit->width; ++x) {
-                int sx, sy;
-                uint8_t pixel;
-                if (!dm1_v1_f0111_composed_source_xy_pc34(
-                        panel_width, panel_height, blit->srcX + x,
-                        blit->srcY + y, flip_mask, &sx, &sy)) return 0;
-                pixel = panel_pixels[(size_t)sy * (size_t)panel_width +
-                                     (size_t)sx];
+                uint8_t pixel = panel_pixels[
+                    (size_t)(blit->srcY + y) * (size_t)panel_width +
+                    (size_t)(blit->srcX + x)];
                 if (pixel == CSB_V1_F0110_DOOR_BUTTON_PC34_TRANSPARENT_COLOR) continue;
                 cfg->viewport_pixels[(size_t)(blit->dstY + y) *
                     (size_t)cfg->viewport_stride + (size_t)blit->dstX +
@@ -271,6 +303,41 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
  * Keep both operations under the shared per-door frame callback so a button
  * cannot be replayed after its panel. F31 supplies original IMG2 item 453
  * through the active viewport provider. */
+/* F31 C696: C3740..C3749 are children of C133 (150,29),
+ * clipped by C126 (44x40). F0111 uses the base zone for closed and
+ * destroyed doors, +state for vertical openings, and +state/+state+3
+ * for horizontal halves. The latter uses F0635's half-width input and
+ * F0654's additional source/destination shift. CDATA and CJDATA agree. */
+static int csb_v1_viewport_f31_d3r_door_blits_pc34(
+    int state, int vertical, int width, int height, DM1_SideDoorBlitPc34 out[2])
+{
+    int half;
+    if (!out || width != 44 || height != 38 || state < 0 || state > 5)
+        return 0;
+    if (state == 0) return 0;
+    if (state >= 4) {
+        /* C3740, type 1, (1,0) relative to C133. */
+        out[0] = (DM1_SideDoorBlitPc34){0, 0, 0, 151, 29, 43, 38};
+        return 1;
+    }
+    if (vertical) {
+        /* C3741..43, type 4, bottom anchors 10,20,30. */
+        int visible = state * 10 + 1;
+        out[0] = (DM1_SideDoorBlitPc34){
+            0, 0, height - visible, 150, 29, width, visible};
+        return 1;
+    }
+    half = width >> 1;
+    /* C3744..46, type 2, right anchors 6,12,18. */
+    out[0] = (DM1_SideDoorBlitPc34){
+        0, half - 1 - 6 * state + half, 0,
+        150 + half, 29, 6 * state + 1, height};
+    /* C3747..49, type 1, left anchors 42,36,30. */
+    out[1] = (DM1_SideDoorBlitPc34){
+        0, half, 0, 198 - 6 * state, 29, 6 * state - 4, height};
+    return 2;
+}
+
 static void csb_v1_viewport_f31_door_front_transaction_pc34(
     void *user_data, int map_x, int map_y, int view_index)
 {
@@ -314,50 +381,45 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
         }
     }
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R) {
-        DM1_SideDoorRenderPlanPc34 plan;
-        DM1_SideDoorF0111CompositionPc34 composition;
         DM1_SideDoorBlitPc34 blits[2];
         const uint8_t *panel_pixels = NULL;
-        int panel_width = 0, panel_height = 0;
+        int panel_width = 0, panel_height = 0, consumed = 0;
         int door_set = (door_word & 1u)
             ? dungeon->map_door_set1[runtime->current_level]
             : dungeon->map_door_set0[runtime->current_level];
-        int panel_graphic, random4 = 0;
-        int i;
+        int panel_graphic, random4 = 0, flip_mask, count, i;
         uint8_t composed_panel[96 * 88];
 
-        /* D3R is the side-square route. Its G0208 button zone is D3R, but
-         * F0111 owns the side-door plan (G0181), never the center D3C panel.
-         * DoorSet 3 is animated: F0111 consumes M004_RANDOM(4) from G0349
-         * after F0109's ornament pass. The same source stream is already
-         * bound to field_random_state by F0128's runtime transaction. */
-        if (door_set < 0 || door_set > 3 ||
-            !dm1_v1_side_door_render_plan_for_rel_pc34(3, 1, &plan)) return;
+        if (door_state == 0) return;
         panel_graphic = csb_v1_viewport_door_graphic_index_from_map_pc34(
             dungeon->map_door_set0[runtime->current_level],
-            dungeon->map_door_set1[runtime->current_level],
-            door_word, 0);
+            dungeon->map_door_set1[runtime->current_level], door_word, 0);
         if (!csb_v1_viewport_door_graphic_index_valid_pc34(panel_graphic, 0) ||
+            !cfg->graphic_provider_callback ||
             !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 panel_graphic, &panel_pixels, &panel_width, &panel_height) ||
-            !panel_pixels || panel_width <= 0 || panel_height <= 0) return;
-        if (door_state != 0) {
-            if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
-                    door_state, 2, panel_pixels, panel_width, panel_height,
-                    composed_panel)) return;
-            panel_pixels = composed_panel;
-        }
-        if (door_set == 3 && door_state != 0 &&
+            !panel_pixels) return;
+        count = csb_v1_viewport_f31_d3r_door_blits_pc34(
+            door_state, (door_word & 0x0020u) != 0u,
+            panel_width, panel_height, blits);
+        if (count <= 0 ||
+            !csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
+                door_state, 2, panel_pixels, panel_width, panel_height,
+                composed_panel, 1)) return;
+        if (door_set == 3 &&
             (!cfg->field_random_state ||
              !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
-                 cfg->field_random_state, UINT16_C(3), &random4))) return;
-        if (!dm1_v1_side_door_f0111_composition_pc34(
-                &plan, door_state, (door_word & 0x0020u) != 0u,
-                (door_word >> 1) & 0x0fu, door_set, random4,
-                &composition, blits) || !composition.valid ||
-            composition.random4Consumed != (door_set == 3 && door_state != 0) ||
-            composition.panelCount <= 0 || composition.panelCount > 2) return;
-        for (i = 0; i < composition.panelCount; ++i) {
+                cfg->field_random_state, UINT16_C(3), &random4))) return;
+        flip_mask = dm1_v1_f0111_animated_door_flip_mask_pc34(
+            door_set, door_state, random4, &consumed);
+        if (flip_mask < 0 || consumed != (door_set == 3) ||
+            !csb_v1_viewport_f31_flip_door_panel_pc34(
+                composed_panel, panel_width, panel_height, flip_mask) ||
+            !csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
+                door_state, 2, composed_panel, panel_width, panel_height,
+                composed_panel, 6)) return;
+        panel_pixels = composed_panel;
+        for (i = 0; i < count; ++i) {
             const DM1_SideDoorBlitPc34 *blit = &blits[i];
             int y;
             if (blit->srcX < 0 || blit->srcY < 0 || blit->width <= 0 ||
@@ -368,14 +430,9 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
             for (y = 0; y < blit->height; ++y) {
                 int x;
                 for (x = 0; x < blit->width; ++x) {
-                    int sx = blit->srcX + x;
-                    int sy = blit->srcY + y;
-                    uint8_t pixel;
-                    if (!dm1_v1_f0111_composed_source_xy_pc34(
-                            panel_width, panel_height, sx, sy,
-                            composition.flipMask, &sx, &sy)) continue;
-                    pixel = panel_pixels[(size_t)sy * (size_t)panel_width +
-                                         (size_t)sx];
+                    uint8_t pixel = panel_pixels[
+                        (size_t)(blit->srcY + y) * (size_t)panel_width +
+                        (size_t)(blit->srcX + x)];
                     if (pixel != CSB_V1_F0110_DOOR_BUTTON_PC34_TRANSPARENT_COLOR)
                         cfg->viewport_pixels[(size_t)(blit->dstY + y) *
                             (size_t)cfg->viewport_stride +

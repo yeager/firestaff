@@ -27888,9 +27888,9 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
 {
     CSB_V1_InputCommandRuntimeResult result;
 
-    if (!profile || !record || !profile->party_state_valid ||
-        profile->party_state.ChampionCount <= 0 ||
-        profile->current_level != record->mapIndex ||
+    /* F0249 moves the party by map coordinates even before a champion joins.
+     * F0267 separately guards the champion-specific fall consequences. */
+    if (!profile || !record || profile->current_level != record->mapIndex ||
         profile->party_x != record->mapX || profile->party_y != record->mapY) {
         return;
     }
@@ -28287,64 +28287,87 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     int group_index;
     int i;
 
-    if (!profile || !record || !profile->dungeon_handle ||
-        !csb_v1_runtime_f0185_generated_group_receipt_pc34(
-            profile->dungeon_handle, source_sensor_thing, record->mapIndex,
+    if (!profile || !record || !profile->dungeon_handle) return;
+    dungeon = profile->dungeon_handle;
+    /* TIMELINE.C F0245 resolves the count and evaluates M004 for
+     * F0185's direction before F0185 checks capacity or free slots. */
+    F0730_COMBAT_RngInit_Compat(&rng, profile->csbwin_random_seed);
+    {
+        int raw_count = (flags_word >> 7) & 0x0f;
+        int count;
+        if (raw_count & 8) {
+            unsigned int draw = (unsigned int)F0732_COMBAT_RngRandom_Compat(&rng, 65536);
+            count = (raw_count & 7) ? (int)(draw % (unsigned int)(raw_count & 7)) : 0;
+        } else {
+            count = raw_count > 0 ? raw_count - 1 : 0;
+        }
+        if (count > 3) count = 3;
+        (void)F0732_COMBAT_RngRandom_Compat(&rng, 4);
+        profile->csbwin_random_seed = rng.seed;
+        profile->csbwin_random_seed_valid = 1;
+        memset(&ctx, 0, sizeof(ctx));
+        ctx.creatureCountRaw = count + 1;
+    }
+    if (!csb_v1_runtime_f0185_generated_group_receipt_pc34(
+            dungeon, source_sensor_thing, record->mapIndex,
             record->mapX, record->mapY, &admission) ||
         admission.creature_type != sensor_data ||
         admission.flags_word != flags_word || admission.local_word != local_word) {
         return;
     }
-    dungeon = profile->dungeon_handle;
     if (!csb_v1_runtime_find_unused_group_record(
-            dungeon,
-            &group_record,
-            &group_index)) {
-        return;
-    }
+            dungeon, &group_record, &group_index)) return;
     first_thing_ptr = csb_v1_runtime_square_first_thing_ptr(
-        dungeon,
-        record->mapIndex,
-        record->mapX,
-        record->mapY);
+        dungeon, record->mapIndex, record->mapX, record->mapY);
     if (!first_thing_ptr) return;
 
-    memset(&ctx, 0, sizeof(ctx));
     memset(&result, 0, sizeof(result));
     ctx.mapIndex = record->mapIndex;
     ctx.mapX = record->mapX;
     ctx.mapY = record->mapY;
     ctx.creatureType = sensor_data;
-    ctx.creatureCountRaw = (int)((flags_word >> 7) & 0x0Fu);
-    ctx.randomizeCount = (ctx.creatureCountRaw & 0x08) ? 1 : 0;
-    /* admission.local_word deliberately preserves the complete raw owner
-     * word for provenance. DEFS.H:1237-1250/1301-1302 M045/M046 consume
-     * decoded Local.Multiple, not its four reserved low bits. */
-    ctx.healthMultiplier = (int)((local_word >> 4) & 0x000Fu);
+    ctx.healthMultiplier = (int)((local_word >> 4) & 0x000fu);
     ctx.ticksRaw = (int)(local_word >> 8);
     ctx.onceOnly = (int)((flags_word >> 2) & 0x01u);
     ctx.audible = (int)((flags_word >> 6) & 0x01u);
-    ctx.mapDifficulty = 1;
-    ctx.isOnPartyMap = (record->mapIndex == profile->current_level) ? 1 : 0;
+    ctx.mapDifficulty = record->mapIndex >= 0 &&
+        record->mapIndex < dungeon->level_count
+        ? dungeon->map_difficulty[record->mapIndex] : 0;
+    ctx.isOnPartyMap = record->mapIndex == profile->current_level;
     ctx.currentActiveGroupCount = 0;
-    ctx.maxActiveGroupCount = 60;
+    for (i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
+        if (profile->active_group_state[i].valid &&
+            profile->active_group_state[i].map_index == profile->current_level)
+            ++ctx.currentActiveGroupCount;
+    /* GROUP.C F0183 allocates 110 entries for I34/A31/A35
+     * and 60 for the remaining supported editions. */
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_REFERENCE_I34_EN:
+    case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        ctx.maxActiveGroupCount = 110;
+        break;
+    default:
+        ctx.maxActiveGroupCount = 60;
+        break;
+    }
 
-    /* ReDMCSB TIMELINE.C F0245 lines 970-978 calls GROUP.C F0185 with
-     * sensor data, health multiplier, count, random direction, and square
-     * coordinates.  Firestaff's M10 F0860 owns the source-locked
-     * count/random/health/cell calculation; this bridge binds its result to
-     * CSB real-format C04 group slots and square-first-thing linkage. */
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^ profile->game_time ^
-            ((uint32_t)record->mapX << 8) ^ ((uint32_t)record->mapY << 16));
+    /* F0860 also draws the direction. Rewind exactly that draw so its
+     * cell and health calculation continues the same G0349 stream. */
+    rng.seed = (rng.seed - UINT32_C(11)) * UINT32_C(0x697e59a5);
     if (!F0860_RUNTIME_HandleGroupGenerator_Compat(
-            &ctx,
-            &rng,
-            profile->game_time,
-            &result) ||
-        !result.spawned) {
-        return;
+            &ctx, &rng, profile->game_time, &result)) return;
+    if (!result.spawned) return;
+    profile->csbwin_random_seed = rng.seed;
+    if (!ctx.healthMultiplier && !ctx.mapDifficulty) {
+        const struct CreatureBehaviorProfile_Compat *creature =
+            CREATURE_GetProfile_Compat(sensor_data);
+        if (creature)
+            for (i = 0; i <= result.spawnedCreatureCount; ++i)
+                result.spawnedGroupHealth[i] -= creature->baseHealth;
     }
 
     if (admission.allocated_group_thing !=
@@ -28363,7 +28386,10 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     group_record[4] = (uint8_t)(result.spawnedCreatureType & 0xFF);
     group_record[5] = (uint8_t)(result.spawnedGroupCells & 0xFF);
     for (i = 0; i < 4; ++i) {
-        int hp = result.spawnedGroupHealth[i];
+        /* F0185 writes Health from Count down to zero. */
+        int hp;
+        if (i > result.spawnedCreatureCount) continue;
+        hp = result.spawnedGroupHealth[result.spawnedCreatureCount - i];
         if (hp < 0) hp = 0;
         if (hp > 0xFFFF) hp = 0xFFFF;
         csb_v1_runtime_write_u16(
@@ -28689,15 +28715,13 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                 struct SensorTriggerResult_Compat gate_result;
                 int target_square_type = -1;
 
-                /* TIMELINE.C F0248 mutates C005 before F0272.
-                 * Local effects never address a remote square. */
-                if (!local_effect && !csb_v1_runtime_square_byte_ptr(
+                /* F0248 always updates the gate mask before testing the
+                 * condition. F0272 reads a remote target only on a trigger.
+                 * An unused out-of-map target must not suppress the update. */
+                if (!local_effect)
+                    (void)csb_v1_runtime_square_byte_ptr(
                         profile, record->mapIndex, target_x, target_y,
-                        &target_square_type)) {
-                    thing = csb_v1_runtime_sensor_next_thing(
-                        dungeon, (uint16_t)thing);
-                    continue;
-                }
+                        &target_square_type);
                 csb_v1_runtime_decode_sensor_words(
                     next_word, type_data, flags_word, target_word,
                     &decoded_sensor);
