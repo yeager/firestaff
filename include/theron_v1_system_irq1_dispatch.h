@@ -10,6 +10,7 @@ typedef enum {
     THERON_SYSTEM_IRQ1_WORK,
     THERON_SYSTEM_IRQ1_OTHER_VECTOR,
     THERON_SYSTEM_IRQ1_CONTINUE,
+    THERON_SYSTEM_IRQ1_DEVICE_WORK,
     THERON_SYSTEM_IRQ1_GAME_STATUS
 } TheronV1SystemIrq1Route;
 
@@ -22,6 +23,14 @@ bool theron_v1_system_irq1_source_read(const uint8_t *track,size_t size,
  * system work before calling the dispatch continuation. Stack and mapping
  * must remain stable during each bounded fragment. */
 TheronV1SystemIrq1Route theron_v1_system_irq1_enter(
+    const TheronV1SystemIrq1Source *,const TheronV1SceneHostIrq *,
+    TheronV1SystemIrq1Cpu *,const TheronV1HostCpuIrqBus *);
+
+/* At $E876, execute LDA $0000 / STA $F6 / BBR5 $F6. The bus
+ * read is live and may have device side effects. A clear bit reaches
+ * $E8B9; a set bit reaches $E87E for further system work. The caller
+ * owns the actual mapping and all subsequent device operations. */
+TheronV1SystemIrq1Route theron_v1_system_irq1_work_prefix(
     const TheronV1SystemIrq1Source *,const TheronV1SceneHostIrq *,
     TheronV1SystemIrq1Cpu *,const TheronV1HostCpuIrqBus *);
 

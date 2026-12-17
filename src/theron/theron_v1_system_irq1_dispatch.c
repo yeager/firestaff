@@ -68,6 +68,28 @@ TheronV1SystemIrq1Route theron_v1_system_irq1_enter(
     return THERON_SYSTEM_IRQ1_WORK;
 }
 
+TheronV1SystemIrq1Route theron_v1_system_irq1_work_prefix(
+    const TheronV1SystemIrq1Source *s,const TheronV1SceneHostIrq *host,
+    TheronV1SystemIrq1Cpu *c,const TheronV1HostCpuIrqBus *b)
+{
+    static const uint8_t code[]={0xad,0x00,0x00,0x85,0xf6,0x5f,0xf6,0x3b};
+    if (!valid(s,host,c,b) || c->core.pc!=0xe876u ||
+        !bytes_at(b,0xe876u,code,sizeof code)) return THERON_SYSTEM_IRQ1_INVALID;
+    finish(b,c->core.p,5);
+    c->a=b->read(b->context,0x0000u);
+    c->core.p=(uint8_t)((c->core.p&~0x82u)|(c->a&0x80u)|(c->a?0u:2u));
+    c->core.pc=0xe879u;
+    finish(b,c->core.p,4);
+    b->write(b->context,0x20f6u,c->a);
+    c->core.pc=0xe87bu;
+    b->advance(b->context,3);
+    uint8_t f6=b->read(b->context,0x20f6u);
+    b->advance(b->context,(f6&0x20u)?2u:4u);
+    (void)b->last_cycle(b->context,c->core.p);
+    c->core.pc=(f6&0x20u)?0xe87eu:0xe8b9u;
+    return (f6&0x20u)?THERON_SYSTEM_IRQ1_DEVICE_WORK:THERON_SYSTEM_IRQ1_CONTINUE;
+}
+
 TheronV1SystemIrq1Route theron_v1_system_irq1_dispatch(
     const TheronV1SystemIrq1Source *s,const TheronV1SceneHostIrq *host,
     TheronV1SystemIrq1Cpu *c,const TheronV1HostCpuIrqBus *b)

@@ -17,3 +17,11 @@ individual bus subcycles, run System Card CD work, or assert that
 the $2208 pointer has been installed. The existing host status
 dispatch performs the later VDC acknowledgement. The original
 System Card ROM is needed only for the optional source test.
+
+At $E876 the source loads the live mapped $0000 byte, stores it at
+zero-page $F6, then BBR5 tests it. Clear branches to $E8B9; set
+falls through to $E87E for additional system work. The helper uses
+the caller's bus read and write, including any mapped I/O effects.
+It does not assume $0000 is ordinary RAM or a particular device.
+The three instructions consume 17 cycles on the clear branch and
+15 on the set branch. Hardware callbacks retain ownership of timing.

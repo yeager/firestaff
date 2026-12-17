@@ -54,6 +54,19 @@ int main(int argc,char **argv)
     assert(theron_v1_system_irq1_enter(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_WORK);
     assert(cpu.core.pc==0xe876 && cpu.core.sp==0xfc && m.cycles==15);
     assert(m.mem[0x21ff]==0x12 && m.mem[0x21fe]==0x34 && m.mem[0x21fd]==0x56);
+    for (unsigned value=0;value<256;value++) {
+        cpu.core.pc=0xe876; cpu.core.p=4; m.cycles=0;
+        m.mem[0]=(uint8_t)value;
+        TheronV1SystemIrq1Route route=theron_v1_system_irq1_work_prefix(
+            &source,&host,&cpu,&bus);
+        assert(route==((value&0x20u)?THERON_SYSTEM_IRQ1_DEVICE_WORK:THERON_SYSTEM_IRQ1_CONTINUE));
+        assert(cpu.core.pc==((value&0x20u)?0xe87e:0xe8b9));
+        assert(cpu.a==value && m.mem[0x20f6]==value);
+        assert((cpu.core.p&0x82u)==((value&0x80u)|(value?0u:2u)));
+        assert(m.cycles==((value&0x20u)?15u:17u));
+        assert(cpu.core.sp==0xfc);
+    }
+    cpu.core.p=4; cpu.a=0x12; cpu.x=0x34; cpu.y=0x56;
     /* The test supplies the boundary after system work. It does not
      * execute or claim to reproduce the intervening System Card code. */
     cpu.core.pc=0xe8b4; m.cycles=0;
