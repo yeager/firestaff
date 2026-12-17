@@ -199,6 +199,48 @@ int main(int argc, char **argv)
                     29, 47, 5, &next, dm, (size_t)dm_size, parent, parent,
                     direct, 128, &direct_count) || direct_count != game_count ||
                 memcmp(game_nodes, direct, game_count * sizeof(*direct))) return 74;
+            {
+                static Nexus_V1_Level game_level;
+                static Workspace game_workspace;
+                Nexus_V1_SceneNodeProjectionBuffers projection;
+                size_t node, projected_faces = 0, projected_vertices = 0;
+                if (nexus_v1_level_load(&game_level, level_data, level_size, 1))
+                    return 75;
+                bind_workspace(&game_workspace, &projection);
+                for (node = 1; node + 1 < game_count; ++node) {
+                    Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
+                    if (!nexus_v1_title_scene_project_transformed(&game_nodes[node],
+                            &game_level, level_data, level_size, direction,
+                            -0x140000, -0x1999, -0x3e800, -0x3e800,
+                            256, 256, &projection, &mesh)) {
+                        fprintf(stderr, "Retail gameplay mesh failed at node %zu, entry %u, directory %d/%d/%d/%d/%d, count %u\n",
+                            node, game_nodes[node].node.mesh_index,
+                            game_level.structure3_payload.valid,
+                            game_level.structure3_directory.valid,
+                            game_level.structure3_entry_headers.valid,
+                            game_level.structure3_faces.valid,
+                            game_level.structure3_vectors.valid,
+                            game_level.structure3_directory.entry_count);
+                        {
+                            Nexus_V1_DgnStructure3MeshEntryReceipt diagnostic;
+                            int extracted = nexus_v1_level_extract_structure3_mesh_entry(
+                                &game_level, level_data, level_size,
+                                (int)game_nodes[node].node.mesh_index, game_workspace.vertices,
+                                CAP, game_workspace.faces, CAP, game_workspace.normals, CAP,
+                                &diagnostic);
+                            fprintf(stderr, "extract=%d valid=%d identity=%d vertices=%d faces=%d normals=%d\n",
+                                extracted, diagnostic.valid, diagnostic.source_identity_valid,
+                                diagnostic.vertex_count, diagnostic.face_count, diagnostic.normal_count);
+                        }
+                        return 76;
+                    }
+                    projected_faces += (size_t)mesh.face_count;
+                    projected_vertices += (size_t)mesh.vertex_count;
+                }
+                if (projected_faces != 310 || projected_vertices != 496) return 77;
+                printf("Retail LEV01 start: %zu source meshes, %zu vertices, %zu faces projected\n",
+                       game_count - 2, projected_vertices, projected_faces);
+            }
             free(level_data);
         }
     }
