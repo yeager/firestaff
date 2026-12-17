@@ -70921,6 +70921,19 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_selector_world.c")
+    add_executable(test_theron_v1_scene_selector_world tests/test_theron_v1_scene_selector_world.c)
+    target_link_libraries(test_theron_v1_scene_selector_world PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_selector_world PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_selector_world PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_selector_world COMMAND test_theron_v1_scene_selector_world)
+    set_tests_properties(theron_v1_scene_selector_world PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 foreach(scene_test IN ITEMS scene_palette_publication scene_vblank_wait scene_palette_selector scene_palette_direction)
     if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
         add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)

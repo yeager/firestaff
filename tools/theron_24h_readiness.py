@@ -134,6 +134,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_visibility_adjacent_bridge",
     "theron_v1_boot_scene_cold_shadows_us",
     "theron_v1_boot_scene_present_us",
+    "theron_v1_scene_selector_world",
     "theron_v1_scene_open_scan",
     "theron_v1_scene_open_scan_step",
     "theron_v1_scene_open_project",

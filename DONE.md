@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron world selector prefix
+
+Bound the source selector prefix to authenticated world extents and
+explicit caller X. Regional media tests cover the unchanged route,
+invalid banks and mismatched world identity. Later caller state remains
+externally owned.
+
 ## 2026-12-17 — Theron source projection and display checks
 
 Corrected the ground projection to use live source index $29 and
