@@ -255,6 +255,23 @@ static uint64_t nexus_title_source_fnv1a64(const uint8_t *bytes, size_t size)
     return value;
 }
 
+int nexus_v1_title_bin_is_retail(const uint8_t *data, int size)
+{
+    /* Regional TITLE.BIN hashes from the Nexus asset catalog. */
+    static const char *const hashes[] = {
+        "0b293be24d06eb550b27442ac9e8924c",
+        "5c917a7db5bb0409d5d84086886c9aa6",
+        "693e0f451da462072ff39dfec553c544"
+    };
+    size_t i;
+    if (!data || size <= 0x0e278) return 0;
+    for (i = 0; i < sizeof(hashes) / sizeof(hashes[0]); ++i) {
+        if (nexus_v1_dgn_bytes_match_canonical_md5(data, size, hashes[i]))
+            return 1;
+    }
+    return 0;
+}
+
 static int nexus_title_retain_verified_menu_source(Nexus_TitleScreen *title,
                                                   uint8_t *data,
                                                   size_t size)
@@ -338,7 +355,7 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
         /* A cached title surface does not make a truncated TITLE.BIN safe.
          * The MAPD/TIBG block begins at 0x0e278 (DMWeb layout); reject the
          * incomplete source before forming the offset or subtracting it. */
-        if (data && size > (int)0x0e278U) {
+        if (nexus_v1_title_bin_is_retail(data, size)) {
             int cg_size = 0;
             uint8_t *cg = nexus_v1_read_file(engine, "TITLE.CG", &cg_size);
             /* Asset decoding proves the MAPD source format only.  Keep the
@@ -402,12 +419,11 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
         /* This bounded renderer consumes decoded source assets; it is not a
          * Saturn VDP1/VDP2 capture receipt.  Leave
          * startup_title_vdp_capture_verified at its fail-closed value. */
-        (void)nexus_v1_title_decode_mapd(
-            mapd && mapd_size > (int)0x0e278U
-                ? mapd + 0x0e278U : NULL,
-            mapd_size > (int)0x0e278U
-                ? (size_t)mapd_size - 0x0e278U : 0U,
-            data, (size_t)size, title);
+        if (nexus_v1_title_bin_is_retail(mapd, mapd_size)) {
+            (void)nexus_v1_title_decode_mapd(
+                mapd + 0x0e278U, (size_t)mapd_size - 0x0e278U,
+                data, (size_t)size, title);
+        }
         if (!nexus_title_retain_verified_menu_source(
                 title, mapd, mapd_size > 0 ? (size_t)mapd_size : 0U)) {
             free(mapd);

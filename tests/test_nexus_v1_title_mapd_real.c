@@ -158,6 +158,15 @@ int main(void)
                                 "FIRESTAFF_NEXUS_TITLE_BIN_MD5", "TITLE.BIN");
     check_canonical_member_hash(title_cg, cg_size,
                                 "FIRESTAFF_NEXUS_TITLE_CG_MD5", "TITLE.CG");
+    check(bin_size <= (size_t)INT_MAX &&
+              nexus_v1_title_bin_is_retail(title_bin, (int)bin_size),
+          "retail TITLE.BIN is admitted for source binding");
+    if (bin_size <= (size_t)INT_MAX) {
+        title_bin[bin_size - 1U] ^= 1U;
+        check(!nexus_v1_title_bin_is_retail(title_bin, (int)bin_size),
+              "altered TITLE.BIN is rejected for source binding");
+        title_bin[bin_size - 1U] ^= 1U;
+    }
     memset(&title, 0, sizeof(title));
     check(nexus_v1_title_decode_mapd(
               title_bin + 0x0e278U, 0x8c70U,

@@ -95,6 +95,7 @@ enum {
 /* DMWeb TITLE.BIN MAPD/TIBG composition: five 64x28 maps selecting the
  * 8x8 4bpp tiles stored in TITLE.CG.  This is a source-format decoder only;
  * it does not claim a Saturn VDP1/VDP2 presentation rectangle. */
+int nexus_v1_title_bin_is_retail(const uint8_t *data, int size);
 int nexus_v1_title_decode_mapd(const uint8_t *mapd, size_t mapd_size,
                                const uint8_t *title_cg,
                                size_t title_cg_bytes,

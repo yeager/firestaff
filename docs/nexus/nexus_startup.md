@@ -2533,3 +2533,8 @@ without establishing the missing dungeon background.
 The MAPD decoder binds the complete catalogued TITLE.CG buffer before
 marking title maps source-bound. The retail test changes one byte of the
 original buffer and checks rejection and retirement of the previous maps.
+
+Both title loading paths also require a catalogued regional TITLE.BIN before
+binding its MAPD maps. The retail test checks admission of the original file
+and rejection after a one-byte alteration. The low-level MAPD decoder remains
+available for bounded format diagnostics.
