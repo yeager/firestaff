@@ -70994,6 +70994,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_reset_irq1_${region} PROPERTIES
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_reset_irq1_mpr_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_reset_irq1>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_reset_irq1_mpr_${region} PROPERTIES
+            ENVIRONMENT "THERON_TEST_IRQ_MPR=1"
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
     add_test(NAME theron_v1_native_reset_irq_source COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/theron/verify_native_reset_irq_source.py")

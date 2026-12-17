@@ -75,6 +75,8 @@ int main(int argc,char **argv)
         if (r==THERON_RESET_TIMED_IRQ) {
             TheronV1CpuIrqSample sample={.previous_p=owner->cpu.p,.mask_delay=2,.pending=2};
             TheronV1NativeResetIrqEntry entry={0};
+            bool alternate=getenv("THERON_TEST_IRQ_MPR")!=NULL;
+            if (alternate) main[0xe7]=1;
             uint8_t initial_sp=owner->cpu.sp;
             assert(theron_v1_native_reset_irq_enter(owner,sample,&entry,200));
             assert(owner->cpu.pc==0xe870 && entry.entered);
@@ -83,9 +85,18 @@ int main(int argc,char **argv)
                 int step=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(step>=0);
                 if (step==1) {
-                    assert(owner->cpu.pc==0xe4ae || owner->cpu.pc==0xe6cf || owner->cpu.pc==0xe8b4 || owner->cpu.pc==0xe8b9);
+                    if (alternate) {
+                        assert(owner->cpu.pc==0xe6e6);
+                        assert(owner->cpu.sp==(uint8_t)(initial_sp-11));
+                        assert(owner->bus.mpr[4]==0 && owner->bus.mpr[5]==0 && owner->bus.mpr[6]==2);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+1)]==1);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+2)]==0x83);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+3)]==0x82);
+                    } else {
+                        assert(owner->cpu.pc==0xe4ae);
+                        assert(owner->cpu.sp==(uint8_t)(initial_sp-8));
+                    }
                     assert(owner->line.master.elapsed_master==drive.now);
-                    assert(owner->cpu.sp==(uint8_t)(initial_sp-8));
                     free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
                     free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
                 }
