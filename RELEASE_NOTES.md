@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Refresh the DM2 action panel when the active champion turns.
+
 - Request a DM2 panel redraw when adding a rune.
 - Request a DM2 panel redraw when removing a rune.
 

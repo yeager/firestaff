@@ -26882,6 +26882,8 @@ int dm2_v1_runtime_turn_active_champion(int delta)
      * The party's facing and formation positions remain unchanged. */
     direction = (rt->source_party.hero[hero].absdir + delta + 4) & 3;
     dm2_runtime_formation_set_direction(rt, hero, (int8_t)direction);
+    /* SKWINSPX/v5/uiinput.cpp:350-359 updates the right panel. */
+    rt->source_v1e0b6c = 1;
     return 1;
 }
 
