@@ -22,6 +22,56 @@ static int32_t signed_long(const uint8_t *p)
     return -1 - (int32_t)(UINT32_MAX - value);
 }
 
+static void write_long(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_scene_node_append(uint8_t *memory, size_t memory_size,
+    uint32_t base, size_t *used, uint32_t parent, int sibling,
+    const uint8_t *source_node, size_t source_size, uint32_t *out_address)
+{
+    enum { STRIDE = 0x34 };
+    uint8_t record[STRIDE] = {0};
+    size_t count, offset, link = 0, traversed = 0;
+    uint32_t address;
+    if (!memory || !used || !source_node || source_size < 28U || !out_address ||
+        !base || (base & 3U) || (sibling != 0 && sibling != 1)) return 0;
+    count = *used;
+    if (count >= memory_size / STRIDE || count > (UINT32_MAX - base) / STRIDE)
+        return 0;
+    offset = count * STRIDE;
+    address = base + (uint32_t)offset;
+    if (!count) {
+        if (parent || sibling) return 0;
+    } else {
+        uint32_t cursor = parent;
+        if (!cursor) return 0;
+        for (;;) {
+            uint32_t next;
+            if (cursor < base || (cursor - base) % STRIDE != 0U ||
+                (cursor - base) / STRIDE >= count || ++traversed > count)
+                return 0;
+            link = (size_t)(cursor - base) + (traversed == 1U && !sibling ? 32U : 28U);
+            next = longword(memory + link);
+            if (!next) break;
+            /* The retail sibling insertion replaces an empty link. Reject
+             * an occupied one to preserve the existing chain. */
+            if (sibling) return 0;
+            cursor = next;
+        }
+    }
+    memcpy(record, source_node, 28U);
+    memcpy(memory + offset, record, STRIDE);
+    if (count) write_long(memory + link, address);
+    *used = count + 1U;
+    *out_address = address;
+    return 1;
+}
+
 int nexus_v1_scene_node_walk(const uint8_t *memory, size_t size, uint32_t base,
                              uint32_t root, uint32_t *output, size_t capacity,
                              size_t *count)

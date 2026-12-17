@@ -23,6 +23,15 @@ typedef struct {
 int nexus_v1_scene_node_decode(const uint8_t *bytes, size_t size,
                                Nexus_V1_SceneNode *node);
 
+/* Build the traversal links used by FUN_0601690e in 0x34-byte records.
+ * Source supplies the first 28 bytes of a node. A zero parent creates the
+ * root in an empty pool. Otherwise append as the parent's child, or as the
+ * immediate sibling when sibling is 1. The caller owns allocation order.
+ * The allocator's separate bookkeeping is not represented here. */
+int nexus_v1_scene_node_append(uint8_t *memory, size_t memory_size,
+    uint32_t base, size_t *used, uint32_t parent, int sibling,
+    const uint8_t *source_node, size_t source_size, uint32_t *out_address);
+
 /* Walk child before sibling, using a bounded, immutable Saturn memory view.
  * A repeated address, invalid pointer or more than 4096 nodes is rejected.
  * Passing NULL output with zero capacity queries the count. Output is unchanged

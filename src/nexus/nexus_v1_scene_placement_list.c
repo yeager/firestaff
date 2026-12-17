@@ -116,3 +116,37 @@ int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
     }
     return nexus_v1_scene_node_transform(&node, dm_bin, dm_size, parent, output);
 }
+
+static void put_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void put_long(uint8_t *p, uint32_t value)
+{
+    put_word(p, (uint16_t)(value >> 16));
+    put_word(p + 2, (uint16_t)value);
+}
+
+int nexus_v1_scene_placement_append(const Nexus_V1_ScenePlacement *placement,
+    uint16_t header_word, uint32_t mesh_address, uint8_t *pool, size_t pool_size,
+    uint32_t base, size_t *used, uint32_t parent, int sibling,
+    uint32_t *out_address)
+{
+    uint8_t node[28] = {0};
+    unsigned i;
+    if (!placement || placement->family > NEXUS_V1_PLACEMENT_FLOOR_DECORATION ||
+        !mesh_address) return 0;
+    /* The three supported source families build type-zero nodes. Their
+     * translations and rotation words occupy the traversal offsets at
+     * 0x0c and 0x04 respectively, as decoded by nexus_v1_scene_node_decode. */
+    put_word(node, header_word);
+    for (i = 0; i < 3U; ++i) {
+        put_word(node + 4U + i * 2U, placement->angles[i]);
+        put_long(node + 12U + i * 4U, (uint32_t)placement->position[i]);
+    }
+    put_long(node + 24U, mesh_address);
+    return nexus_v1_scene_node_append(pool, pool_size, base, used, parent,
+                                      sibling, node, sizeof(node), out_address);
+}

@@ -62,6 +62,15 @@ def main():
     node_transform = lib.nexus_v1_scene_node_transform
     node_transform.argtypes = [C.POINTER(Node), C.c_void_p, C.c_size_t,
                                C.POINTER(C.c_int32), C.POINTER(C.c_int32)]
+    append_node = lib.nexus_v1_scene_node_append
+    append_node.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.POINTER(C.c_size_t),
+                            C.c_uint32, C.c_int, C.c_void_p, C.c_size_t,
+                            C.POINTER(C.c_uint32)]
+    append_placement = lib.nexus_v1_scene_placement_append
+    append_placement.argtypes = [C.POINTER(Placement), C.c_uint16, C.c_uint32,
+                                 C.c_void_p, C.c_size_t, C.c_uint32,
+                                 C.POINTER(C.c_size_t), C.c_uint32, C.c_int,
+                                 C.POINTER(C.c_uint32)]
     Matrix = C.c_int32 * 12
     parent = Matrix(65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0)
     n = C.c_size_t()
@@ -87,6 +96,13 @@ def main():
     count, = read(directory, "I")
     meshes = {read(directory + 4 + 4*i, "I")[0]: i for i in range(count)}
     node, = read(0x06067634 + 32, "I")
+    pool = C.create_string_buffer(60 * 0x34)
+    used, address = C.c_size_t(), C.c_uint32()
+    root = ram[0x67634:0x67634 + 28]
+    if not append_node(pool, len(pool), 0x06067634, C.byref(used), 0, 0,
+                       root, len(root), C.byref(address)):
+        raise ValueError("Root pool initialization failed")
+    previous = address.value
     families = [0, 0, 0]
     for i, placement in enumerate(result):
         if not node:
@@ -103,6 +119,15 @@ def main():
         captured = Node()
         a, b = Matrix(), Matrix()
         raw = ram[node - 0x06000000:node - 0x06000000 + 36]
+        header, = read(node, "H")
+        if not append_placement(C.byref(placement), header, mesh, pool, len(pool),
+                                0x06067634, C.byref(used), previous, int(i != 0),
+                                C.byref(address)):
+            raise ValueError(f"Placement append failed at {i}")
+        offset = address.value - 0x06067634
+        if address.value != node or pool.raw[offset:offset + 28] != raw[:28]:
+            raise ValueError(f"Constructed node prefix differs at {i}")
+        previous = address.value
         if (not decode(raw, len(raw), C.byref(captured)) or captured.kind != 0
                 or not transform(C.byref(placement), dm, len(dm), parent, a)
                 or not node_transform(C.byref(captured), dm, len(dm), parent, b)

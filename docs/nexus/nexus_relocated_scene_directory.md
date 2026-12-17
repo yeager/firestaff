@@ -258,3 +258,20 @@ remains caller-owned. Callers must retire references before releasing the bank.
 A conflicting descriptor leaves both VRAM and the free-list head unchanged.
 The real-data texture upload test checks this behavior against the captured
 82-entry title bank and verifies the subsequent reload.
+
+## Traversal pool construction
+
+`nexus_v1_scene_node_append` implements the bounded child and sibling link
+operations observed in `FUN_0601690e`. It uses the retail 0x34-byte record
+stride and leaves the separate allocator bookkeeping to the caller. Appending
+a child follows the existing sibling chain. An occupied immediate sibling
+link is rejected without changing the pool.
+
+`nexus_v1_scene_placement_append` writes the source placement's angles and
+translation into a type-zero traversal node, with the caller's resolved mesh
+address and header word. The caller also supplies allocation order and links.
+The real placement test constructs all 59 supported nodes and compares their
+28-byte prefixes and addresses with the authenticated title hierarchy.
+The header and mesh addresses are taken from the capture in this test.
+Live header allocation, mesh relocation, root selection and the external tail
+remain unbound.

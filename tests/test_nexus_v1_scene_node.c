@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_node.h"
 #include <limits.h>
+#include <string.h>
 
 int main(void)
 {
@@ -11,6 +12,33 @@ int main(void)
     Nexus_V1_SceneNode node;
     uint32_t words[16] = {0};
     unsigned kind, i;
+    {
+        uint8_t pool[4 * 0x34] = {0}, saved[sizeof(pool)], source[28] = {0};
+        uint32_t root, first, second, child, walked[4], rejected = 99;
+        size_t used = 0, count = 0;
+        source[3] = 6;
+        if (!nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                0, 0, source, sizeof(source), &root) || root != 0x1000 ||
+            !nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                root, 0, source, sizeof(source), &first) || first != 0x1034 ||
+            !nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                root, 0, source, sizeof(source), &second) || second != 0x1068 ||
+            !nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                first, 0, source, sizeof(source), &child) || child != 0x109c ||
+            !nexus_v1_scene_node_walk(pool, sizeof(pool), 0x1000, root,
+                walked, 4, &count) || count != 4 || walked[0] != root ||
+            walked[1] != first || walked[2] != child || walked[3] != second) return 1;
+        memcpy(saved, pool, sizeof(pool));
+        if (nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                root, 1, source, sizeof(source), &rejected) || used != 4 ||
+            rejected != 99 || memcmp(saved, pool, sizeof(pool))) return 1;
+        used = 3;
+        if (nexus_v1_scene_node_append(pool, sizeof(pool), 0x1000, &used,
+                first, 1, source, sizeof(source), &rejected) == 0) {
+            /* An occupied sibling must not be overwritten. */
+            if (used != 3 || memcmp(saved, pool, sizeof(pool))) return 1;
+        } else return 1;
+    }
     {
         uint8_t memory[80] = {0};
         const int32_t parent[12] = {65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0};

@@ -31,4 +31,10 @@ int nexus_v1_scene_placement_list(const uint8_t *dgn, size_t size,
 int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
     const uint8_t *dm_bin, size_t dm_size, const int32_t parent[12],
     int32_t output[12]);
+/* Append a supported source placement to the traversal pool. The caller
+ * supplies the resolved mesh address, node header and allocation order. */
+int nexus_v1_scene_placement_append(const Nexus_V1_ScenePlacement *placement,
+    uint16_t header_word, uint32_t mesh_address, uint8_t *pool, size_t pool_size,
+    uint32_t base, size_t *used, uint32_t parent, int sibling,
+    uint32_t *out_address);
 #endif
