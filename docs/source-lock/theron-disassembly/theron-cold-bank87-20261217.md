@@ -160,3 +160,18 @@ The projection validates all 36 live instruction bytes and returns the
 ordered stores and continuation PC. The caller owns memory mapping,
 bus effects, CPU flags and interrupt scheduling. Later initialization
 and overlapping CD reads remain outside this block.
+
+At $411E the bootstrap calls $42D1. Both regions clear a regional byte,
+write the source pointer to direct-page $FA/$FB, set $F8 to $FF and call
+BIOS $E057. The source window $42D1–$42ED is validated before either
+projection. The first cold call returned A=$01 and $F8=$00 in both
+captures. On A other than $FF, $42E7–$42ED stores the live $F8 value
+to the regional byte, clears carry and reaches RTS. On A=$FF, the
+branch reaches $42EE with carry set and Z set. The fallback, BIOS
+execution, stack and timing remain owned by the caller.
+
+The caller resumes at $4121 after the $42D1 routine. BCS and BEQ
+both target $413F, which calls $4179 and resumes at $4142. The
+non-taken path begins at $4125 and remains caller-owned. The bounded
+route validates the two live instruction windows and accepts actual
+carry and zero flags from the returning routine.

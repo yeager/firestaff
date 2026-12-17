@@ -1,3 +1,4 @@
+#include "theron_v1_scene_cold_boot_call.h"
 #include "theron_v1_scene_cold_boot_init.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_bitmap_initial_banks.h"
@@ -261,6 +262,61 @@ static int check(const char *path, const char *md5, bool iso, bool jp)
     for (size_t i=0;i<8u;++i)
         if (plan.stores[i].pc!=pcs[i] || plan.stores[i].address!=addresses[i] ||
             plan.stores[i].value!=values[i]) { free(track); return 1; }
+    const uint8_t *call_code=bootstrap.bytes+0x2d1u;
+    TheronV1SceneColdCallEntry entry={0}, entry_saved;
+    TheronV1SceneColdCallReturn ret={0}, ret_saved;
+    if (!theron_v1_scene_cold_call_entry(call_code,THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES,&entry) ||
+        entry.call_pc!=0x42e0 || entry.target!=0xe057 || entry.resume_pc!=0x42e3 ||
+        entry.accumulator!=0xff) { free(track); return 1; }
+    const uint16_t call_addresses[4]={jp ? 0x4ebd : 0x5178,0x20fa,0x20fb,0x20f8};
+    const uint8_t call_values[4]={0,jp ? 0x5e : 0x19,jp ? 0x50 : 0x53,0xff};
+    const uint16_t call_pcs[4]={0x42d1,0x42d6,0x42da,0x42de};
+    for (size_t i=0;i<4u;++i)
+        if (entry.stores[i].pc!=call_pcs[i] || entry.stores[i].address!=call_addresses[i] ||
+            entry.stores[i].value!=call_values[i]) { free(track); return 1; }
+    /* First authentic cold call returned A=$01 and $20F8=$00 in both regions. */
+    if (!theron_v1_scene_cold_call_return(call_code,THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES,1,0,&ret) ||
+        !ret.store || ret.write.pc!=0x42e9 || ret.write.address!=call_addresses[0] ||
+        ret.write.value!=0 || ret.next_pc!=0x42ed || ret.accumulator || ret.nz_value || ret.carry) {
+        free(track); return 1;
+    }
+    for (unsigned a=0;a<256u;++a) for (unsigned f=0;f<256u;f+=17u) {
+        if (!theron_v1_scene_cold_call_return(call_code,THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES,
+                                               (uint8_t)a,(uint8_t)f,&ret) ||
+            ret.store!=(a!=255u) || ret.carry!=(a==255u) ||
+            ret.next_pc!=(a==255u ? 0x42ee : 0x42ed) ||
+            ret.accumulator!=(a==255u ? 255u : f) ||
+            ret.nz_value!=(a==255u ? 0u : f)) { free(track); return 1; }
+    }
+    TheronV1SceneColdBootRoute route={0}, route_saved;
+    uint8_t *branch=bootstrap.bytes+0x121u, *common=bootstrap.bytes+0x13fu;
+    for (unsigned c=0;c<2u;++c) for (unsigned z=0;z<2u;++z) {
+        if (!theron_v1_scene_cold_boot_route(branch,4,common,4,c!=0,z!=0,&route) ||
+            route.branch!=(c ? THERON_COLD_BOOT_BRANCH_CARRY :
+                z ? THERON_COLD_BOOT_BRANCH_ZERO : THERON_COLD_BOOT_FALLTHROUGH) ||
+            route.next_pc!=((c || z) ? 0x413f : 0x4125) ||
+            route.call!=(c || z) || route.call_target!=((c || z) ? 0x4179 : 0) ||
+            route.call_resume_pc!=((c || z) ? 0x4142 : 0)) { free(track); return 1; }
+    }
+    route_saved=route;
+    for (size_t i=0;i<8u;++i) {
+        uint8_t *byte=i<4u ? branch+i : common+i-4u;
+        *byte^=1u;
+        bool accepted=theron_v1_scene_cold_boot_route(branch,4,common,4,0,1,&route);
+        *byte^=1u;
+        if (accepted || memcmp(&route,&route_saved,sizeof route)) { free(track); return 1; }
+    }
+    entry_saved=entry;
+    ret_saved=ret;
+    for (size_t i=0;i<THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES;++i) {
+        bootstrap.bytes[0x2d1u+i]^=1u;
+        bool a=theron_v1_scene_cold_call_entry(call_code,THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES,&entry);
+        bool b=theron_v1_scene_cold_call_return(call_code,THERON_SCENE_COLD_BOOT_CALL_CODE_BYTES,1,0,&ret);
+        bootstrap.bytes[0x2d1u+i]^=1u;
+        if (a || b || memcmp(&entry,&entry_saved,sizeof entry) || memcmp(&ret,&ret_saved,sizeof ret)) {
+            free(track); return 1;
+        }
+    }
     plan_saved=plan;
     for (size_t i=0;i<THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES;++i) {
         bootstrap.bytes[0xfau+i]^=1u;
