@@ -37,3 +37,7 @@ previous save. Replacement uses the platform's rename operation with overwrite
 support. A failed write or replacement removes the temporary file and preserves
 the destination. The header rejection test also checks replacement failure
 against an existing directory.
+
+Slot scanning validates the canonical FNXS payload checksum before offering a
+save in the menu. Files with a zero checksum retain the existing legacy
+behavior. Optional extension data is validated when the full save is loaded.

@@ -10,6 +10,7 @@
 #include "nexus_v1_save.h"
 
 #include <stdio.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -127,6 +128,8 @@ int main(void) {
     {
         char target[512];
         unsigned char payload[] = {1, 2, 3};
+        Nexus_V1_SaveManager manager;
+        FILE *file;
         snprintf(target, sizeof(target), "%s/existing-directory", root);
         expect(NTEST_MKDIR(target) == 0, "create replacement failure target");
         result = nexus_v1_save_to_path(target, 0, 0, 0, 0, 0, 0,
@@ -134,6 +137,36 @@ int main(void) {
         expect(result == NEXUS_SAVE_ERR_WRITE && NTEST_ACCESS(target) == 0,
                "failed replacement preserves the existing destination");
         NTEST_RMDIR(target);
+
+        nexus_v1_save_init(&manager, root);
+        expect(nexus_v1_save_to_path(path, 0, 0, 0, 0, 0, 0,
+                                    payload, sizeof(payload), NULL, 0) == NEXUS_SAVE_OK,
+               "write a checksummed slot");
+        expect(nexus_v1_save_scan(&manager) == 0 &&
+               nexus_v1_save_get_slot(&manager, 0) != NULL,
+               "scan admits an intact slot");
+        file = fopen(path, "r+b");
+        expect(file != NULL, "open slot for corruption test");
+        if (file) {
+            char description[32];
+            memset(description, 'X', sizeof(description));
+            expect(fseek(file, (long)offsetof(Nexus_V1_SaveHeader, description), SEEK_SET) == 0 &&
+                   fwrite(description, 1, sizeof(description), file) == sizeof(description),
+                   "write a nonterminated description");
+            expect(fclose(file) == 0, "close modified header");
+            expect(nexus_v1_save_scan(&manager) == 0 &&
+                   nexus_v1_save_get_slot(&manager, 0) != NULL,
+                   "scan handles a full-width description");
+            file = fopen(path, "r+b");
+        }
+        if (file) {
+            expect(fseek(file, (long)sizeof(Nexus_V1_SaveHeader), SEEK_SET) == 0 &&
+                   fputc(0xff, file) != EOF, "damage the checksummed payload");
+            fclose(file);
+            expect(nexus_v1_save_scan(&manager) == 0 &&
+                   nexus_v1_save_get_slot(&manager, 0) == NULL,
+                   "scan excludes a damaged slot");
+        }
     }
 
     NTEST_UNLINK(path);

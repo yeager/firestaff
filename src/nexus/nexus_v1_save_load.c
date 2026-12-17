@@ -518,6 +518,35 @@ void nexus_v1_save_init(Nexus_V1_SaveManager *mgr, const char *save_dir) {
     mgr->slot_count = NEXUS_SAVE_MAX_SLOTS;
 }
 
+/* Slot browsing must not advertise a structurally valid but damaged save.
+ * The FNXS checksum covers the two canonical sections, excluding extensions. */
+static int slot_payload_valid(const char *path, const Nexus_V1_SaveHeader *header)
+{
+    unsigned char buffer[4096];
+    size_t remaining = header->data_size;
+    uint32_t crc = 0;
+    FILE *file;
+    if (!header->crc32) return 1;
+    file = fopen(path, "rb");
+    if (!file) return 0;
+    if (fseek(file, (long)sizeof(*header), SEEK_SET) != 0) {
+        fclose(file);
+        return 0;
+    }
+    crc32_init();
+    while (remaining) {
+        size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        if (fread(buffer, 1, count, file) != count) {
+            fclose(file);
+            return 0;
+        }
+        crc = crc32_update(crc, buffer, count);
+        remaining -= count;
+    }
+    fclose(file);
+    return crc32_final(crc) == header->crc32;
+}
+
 int nexus_v1_save_scan(Nexus_V1_SaveManager *mgr) {
     int i;
     if (!mgr || !mgr->initialized) return -1;
@@ -527,7 +556,8 @@ int nexus_v1_save_scan(Nexus_V1_SaveManager *mgr) {
         Nexus_V1_SaveHeader hdr;
         slot_path(mgr->save_dir, (uint8_t)i, path, sizeof(path));
 
-        if (nexus_v1_save_probe(path, &hdr, NULL)[0] != '\0') {
+        if (nexus_v1_save_probe(path, &hdr, NULL)[0] != '\0' ||
+            !slot_payload_valid(path, &hdr)) {
             mgr->slots[i].occupied = 0;
             memset(&mgr->slots[i].header, 0, sizeof(mgr->slots[i].header));
             mgr->slots[i].label[0] = '\0';
@@ -546,7 +576,7 @@ int nexus_v1_save_scan(Nexus_V1_SaveManager *mgr) {
             mgr->slots[i].timestamp = 0;
 
         snprintf(mgr->slots[i].label, sizeof(mgr->slots[i].label),
-                 "Level %d (%d,%d) — %s",
+                 "Level %d (%d,%d) — %.32s",
                  (int)hdr.current_level,
                  (int)hdr.party_x,
                  (int)hdr.party_y,
