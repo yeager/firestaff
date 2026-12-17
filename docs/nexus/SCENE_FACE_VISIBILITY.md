@@ -361,3 +361,39 @@ python3 scripts/verify_nexus_ymir_scene_projected_face.py \
   --projection-probe ./nexus_v1_scene_project_node_retail_probe \
   --root 0x06049b10 --level 1 --frame 1605 --require-matches 108
 ```
+
+## Projected visibility and admission
+
+The SH-2 face loop at `0x0608f098..0x0608f0b0` tests the sign of
+the visibility word and the two-sided mode at renderer context offset
+48 before gathering corners. `nexus_v1_scene_visible_source_face`
+applies that gate before material processing. Culled faces have no
+material write-back. The caller must bind the visibility word to the
+same face and scene instance.
+
+The retail probe accepts `--vertices DX DY DZ` to emit face flags using
+the supplied direction as well as projected vertices. The verifier
+resolves the direction from the command capture and compares the
+native flags against separate SH-2 MAC and flag-store traces. For
+Japanese frame 1605, 65 flags had a unique observed value for the
+source pointer and direction. Another 43 matched one of several
+observed values for that pair. The latter remain ambiguous across
+scene instances. Thirty commands lacked a unique source binding.
+Captured corners still distinguish projected instances in this
+comparison, so runtime instance selection remains open.
+
+Capture the visibility read snapshots at `0x0608ef82` and writes at
+`0x0608ef92` for the same frame. The verifier checks the read bundle
+completeness and pairs MAC reads with stores by CPU and output address.
+It needs the source-face library from the preceding example with
+`nexus_v1_scene_source_face.c` included.
+
+```sh
+python3 scripts/verify_nexus_ymir_scene_visible_face.py \\
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \\
+  --command /path/to/command/dumps --visibility /path/to/visibility/dumps \\
+  --retail /path/to/retail --repo . --library ./source-face.so \\
+  --scene /path/to/scene/dumps --dm-bin /path/to/retail/DM.BIN \\
+  --scene-library ./scene.so --projection-probe ./nexus_v1_scene_project_node_retail_probe \\
+  --root 0x06049b10 --level 1 --frame 1605 --require-matches 108
+```

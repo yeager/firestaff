@@ -20,7 +20,7 @@ static unsigned char *read_file(const char *name, int *size)
 int main(int argc, char **argv)
 {
     static Nexus_V1_Level level;
-    const int32_t direction[3] = {0,0,0};
+    int32_t direction[3] = {0,0,0};
     unsigned char *ram, *dgn;
     int ram_size, dgn_size, total = 0, accepted = 0, faces = 0;
     Nexus_V1_SceneNodeProjectionBuffers b = {0};
@@ -28,8 +28,17 @@ int main(int argc, char **argv)
     Nexus_V1_DgnStructure3MeshEntryReceipt receipt;
     FILE *nodes;
     int level_index;
-    int vertices_only = argc == 5 && !strcmp(argv[4], "--vertices");
+    int vertices_only = (argc == 5 || argc == 8) && !strcmp(argv[4], "--vertices");
+    int with_flags = argc == 8 && vertices_only;
     if (argc != 4 && !vertices_only) return 2;
+    if (with_flags) {
+        for (int d = 0; d < 3; ++d) {
+            char *end;
+            long value = strtol(argv[5+d], &end, 0);
+            if (*end || value < INT32_MIN || value > INT32_MAX) return 2;
+            direction[d] = (int32_t)value;
+        }
+    }
     level_index = atoi(argv[3]);
     if (level_index < 0 || level_index > 15) return 2;
     ram = read_file(argv[1], &ram_size);
@@ -56,6 +65,11 @@ int main(int argc, char **argv)
                 &level, dgn, dgn_size, direction, -0x140000, -0x1999,
                 -0x3e800, -0x3e800, 256, 256, &b, &receipt)) {
             ++accepted; faces += receipt.face_count;
+            if (with_flags) {
+                for (i = 0; i < receipt.face_count; ++i)
+                    printf("F %u %u %d %d %u\n", node.address, node.mesh_address,
+                           receipt.entry_index, i, b.flags[i]);
+            }
             if (vertices_only) {
                 for (i = 0; i < receipt.vertex_count; ++i)
                     printf("V %u %u %d %d %u %u %u\n", node.address, node.mesh_address,

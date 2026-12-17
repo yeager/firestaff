@@ -19,7 +19,8 @@ typedef struct {
 typedef enum {
     NEXUS_V1_FACE_SKIPPED = 0,
     NEXUS_V1_FACE_OTHER_PATH,
-    NEXUS_V1_FACE_TEXTURED
+    NEXUS_V1_FACE_TEXTURED,
+    NEXUS_V1_FACE_CULLED
 } Nexus_V1_SceneFacePath;
 
 typedef struct {

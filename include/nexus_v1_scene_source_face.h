@@ -24,4 +24,10 @@ typedef struct {
  * renderer context and projection state from the same scene. */
 int nexus_v1_scene_source_face(const Nexus_V1_SceneSourceFaceInput *input,
                                Nexus_V1_SceneFaceCandidate *output);
+/* Apply the SH-2 face visibility gate before resolving material. The
+ * visibility word must come from this face and scene instance. The context
+ * supplies the two-sided mode at offset 48. Culled faces have no write-back. */
+int nexus_v1_scene_visible_source_face(const Nexus_V1_SceneSourceFaceInput *input,
+                                       uint32_t visibility_flags,
+                                       Nexus_V1_SceneFaceCandidate *output);
 #endif

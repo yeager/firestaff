@@ -72418,7 +72418,7 @@ if(BUILD_TESTING AND TARGET firestaff_nexus)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_nexus)
-    foreach(stage texture_command texture_face texture_context face_material face_candidate material_binding source_face)
+    foreach(stage texture_command texture_face texture_context face_material face_candidate material_binding source_face visible_source_face)
         add_executable(test_nexus_v1_scene_${stage} tests/test_nexus_v1_scene_${stage}.c)
         target_link_libraries(test_nexus_v1_scene_${stage} PRIVATE firestaff_nexus)
         add_test(NAME nexus_v1_scene_${stage} COMMAND test_nexus_v1_scene_${stage})
