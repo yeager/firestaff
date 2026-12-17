@@ -13489,3 +13489,15 @@ native scene or timing parity.
   $CBF9 plane and $CC9B row handoffs. See
   [direct display dispatch](docs/theron-scene-direct.md).
   The caller still executes the plane and row VDC routines.
+
+## 2026-12-17 — stage-two dispatch
+
+- Connected the authenticated poll gate to the $40DC opcode dispatch.
+  The live mapped jump table selects the handler. Execution stops before
+  that handler, and unsupported table indices are rejected.
+
+## 2026-12-17 — CPU interrupt boundary
+
+- Added bounded IRQ1 entry and RTI projections using live mapped bus
+  callbacks. See [CPU IRQ](docs/theron-host-cpu-irq.md). The handler and
+  stack provenance remain caller-owned.
