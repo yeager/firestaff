@@ -89,3 +89,21 @@ Include `nexus_v1_scene_screen.c`, `nexus_v1_scene_vertex.c`,
 `nexus_v1_face_visibility.c` and the scene transform sources in the shared
 library. Supply the scene inputs documented above and the vertex-screen
 dump directory through `--vertices`.
+
+## Mesh projection
+
+`nexus_v1_scene_project_mesh` combines the workspace, packed screen and
+face flag helpers for a validated Structure3 entry. The caller supplies
+the previous workspace values where the original routine may leave words
+untouched. Per-vertex masks identify the stores performed. The function
+preflights indices and divisions before writing outputs. Material
+ownership and VDP1 submission remain separate.
+
+The companion `verify_nexus_ymir_scene_project_mesh.py` compares the
+aggregate projection with the Japanese retail frame 1605 trace. It matched
+181 vertices with unique retail geometry and normal signatures and 362
+screen words. The remaining 550 trace records were unbound to unique
+retail mesh geometry. The projection parameters are supplied explicitly
+and checked against the captured registers. The verifier uses a zero
+direction for the face flag calculation, so this comparison validates
+vertex stores only. Face flags have their own trace comparison.

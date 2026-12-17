@@ -72217,3 +72217,15 @@ add_executable(test_nexus_v1_scene_screen
 target_include_directories(test_nexus_v1_scene_screen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_screen COMMAND test_nexus_v1_scene_screen)
 set_tests_properties(nexus_v1_scene_screen PROPERTIES LABELS "nexus;projection")
+
+add_executable(test_nexus_v1_scene_project_mesh
+    tests/test_nexus_v1_scene_project_mesh.c
+    src/nexus/nexus_v1_scene_project_mesh.c
+    src/nexus/nexus_v1_scene_face_flags.c
+    src/nexus/nexus_v1_scene_screen.c
+    src/nexus/nexus_v1_scene_vertex.c
+    src/nexus/nexus_v1_face_visibility.c
+)
+target_include_directories(test_nexus_v1_scene_project_mesh PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_project_mesh COMMAND test_nexus_v1_scene_project_mesh)
+set_tests_properties(nexus_v1_scene_project_mesh PROPERTIES LABELS "nexus;projection")
