@@ -1,5 +1,6 @@
 
 #include "nexus_v1_champions.h"
+#include "nexus_v1_saturn_leader.h"
 #include "nexus_v1_inventory.h"
 #include <string.h>
 #include <stdio.h>
@@ -467,6 +468,26 @@ static int nexus_v1_champion_cycle_leader_direction(
         pool->leader_index >= pool->party_count || pool->champion_count <= 0 ||
         pool->champion_count > NEXUS_MAX_CHAMPIONS) {
         return -1;
+    }
+    {
+        uint32_t health[NEXUS_MAX_PARTY];
+        int slot, source_rows = 1, selected;
+        for (slot = 0; slot < pool->party_count; ++slot) {
+            int index = pool->party[slot];
+            if (index < 0 || index >= pool->champion_count ||
+                !pool->champions[index].roster_row_available) {
+                source_rows = 0;
+                break;
+            }
+            health[slot] = (uint32_t)pool->champions[index].health;
+        }
+        if (source_rows) {
+            selected = nexus_v1_saturn_leader_select(health,
+                (size_t)pool->party_count, (unsigned)pool->leader_index, direction < 0);
+            if (selected < 0 || selected == pool->leader_index) return -1;
+            pool->leader_index = selected;
+            return selected;
+        }
     }
     for (offset = 1; offset < pool->party_count; ++offset) {
         int next = (pool->leader_index + direction * offset +

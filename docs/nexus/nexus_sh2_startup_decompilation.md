@@ -416,8 +416,10 @@ The preceding helper call remains outside this selection stage.
 `nexus_v1_saturn_leader_cycle` implements this bounded stage on
 separate Saturn-order spans. It rejects invalid contexts and an
 all-zero roster without changing the spans. The retail loop has no
-bounded exit for the latter case. This helper is not yet wired to host
-input or the live HUD state.
+bounded exit for the latter case. The host champion-cycle route uses the
+same selection rule when every party slot has a retail roster row. It
+preserves the host route for other pools. The raw redraw flags are not
+yet connected to the host HUD.
 
 Run `python3 scripts/verify_nexus_saturn_leader_trace.py <DM.BIN> <evidence-directory>`
 to check the pinned source instructions, four snapshots and the three

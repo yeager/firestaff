@@ -17700,6 +17700,7 @@ if(BUILD_TESTING)
         src/nexus/nexus_v1_startup_layout.c
         src/nexus/nexus_v1_title_sequence.c
         src/nexus/nexus_v1_champions.c
+        src/nexus/nexus_v1_saturn_leader.c
         src/nexus/nexus_v1_inventory.c
         src/nexus/nexus_v1_save_load.c
         src/nexus/nexus_v1_world.c

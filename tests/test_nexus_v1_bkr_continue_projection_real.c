@@ -144,7 +144,13 @@ static int check_card(const char *root, const Corpus *c)
     expected.leader_index = (int)c->leader;
     if (!nexus_v1_bkr_continue_apply_vitals(&payload, &pool) ||
         memcmp(&pool, &expected, sizeof(pool))) return 0;
+    /* The imported vitals drive the same leader selection as the retail
+     * runtime records, including when party slots use a different order. */
     before = pool;
+    for (i = 0; i < c->count; ++i) pool.champions[pool.party[i]].roster_row_available = 1;
+    if (nexus_v1_champion_cycle_leader(&pool) != (int)((c->leader + 1U) % c->count) ||
+        nexus_v1_champion_cycle_leader_previous(&pool) != (int)c->leader) return 0;
+    pool = before;
     pool.party[1] = pool.party[0];
     expected = pool;
     if (nexus_v1_bkr_continue_apply_vitals(&payload, &pool) ||
