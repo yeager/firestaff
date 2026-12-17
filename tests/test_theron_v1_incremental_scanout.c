@@ -112,8 +112,35 @@ static void failure(bool timing)
     assert(theron_v1_incremental_scanout_abort(&scanout));
     assert(vp.fb.data==old); free(vp.fb.data);
 }
+static void omitted_vram(void)
+{
+    viewport_init(&vp); init();
+    TheronV1HostScanout s=input(&vp,staging);
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_vdc_device_mark_unavailable(&vdc,0,THERON_V1_VDC_VRAM_WORDS));
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data==old);
+    assert(theron_v1_host_line_clock_next_frame(&line));
+    theron_v1_vdc_device_write(&vdc,0,0,NULL);
+    theron_v1_vdc_device_write(&vdc,2,0,NULL);
+    theron_v1_vdc_device_write(&vdc,3,0,NULL);
+    theron_v1_vdc_device_write(&vdc,0,2,NULL);
+    for (unsigned i=0;i<THERON_V1_VDC_VRAM_WORDS;i++) {
+        theron_v1_vdc_device_write(&vdc,2,0,NULL);
+        theron_v1_vdc_device_write(&vdc,3,0,NULL);
+    }
+    assert(!vdc.unavailable_words);
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data!=old);
+    free(vp.fb.data);
+}
 int main(void)
 {
-    success(); failure(false); failure(true);
+    success(); failure(false); failure(true); omitted_vram();
     puts("Incremental scanout passed"); return 0;
 }
