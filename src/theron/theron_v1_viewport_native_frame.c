@@ -35,6 +35,35 @@ bool theron_vp_publish_native_frame(Theron_V1_Viewport *vp,
     }
     for (size_t i = 0; i < palette.count; ++i)
         vp->host_palette_source_indices[i] = palette.source_indices[i];
+    /* Generic publication supersedes any previous cold-scene binding. */
+    vp->native_cold_pose_bound = 0;
+    vp->native_cold_world = NULL;
     vp->native_vdc_frame_ready = 1;
     return true;
+}
+
+void theron_vp_bind_native_cold_pose(Theron_V1_Viewport *vp,
+    const Theron_V1_World *world)
+{
+    if (!vp || !vp->native_vdc_frame_ready || !world) return;
+    vp->native_cold_world=world;
+    vp->native_cold_dungeon=world->current_dungeon;
+    vp->native_cold_level=world->current_level;
+    vp->native_cold_x=world->party.leader_x;
+    vp->native_cold_y=world->party.leader_y;
+    vp->native_cold_direction=world->party.leader_dir;
+    vp->native_cold_pose_bound=1;
+}
+
+bool theron_vp_native_cold_pose_current(const Theron_V1_Viewport *vp,
+    const Theron_V1_World *world)
+{
+    if (!vp) return false;
+    if (!vp->native_cold_pose_bound) return true;
+    return vp->native_vdc_frame_ready && world && vp->native_cold_world==world &&
+        vp->native_cold_dungeon==world->current_dungeon &&
+        vp->native_cold_level==world->current_level &&
+        vp->native_cold_x==world->party.leader_x &&
+        vp->native_cold_y==world->party.leader_y &&
+        vp->native_cold_direction==world->party.leader_dir;
 }

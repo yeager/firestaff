@@ -11,4 +11,10 @@ bool theron_vp_publish_native_frame(Theron_V1_Viewport *vp,
     const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
     uint16_t scroll_x, uint16_t scroll_y, unsigned width, unsigned height);
 
+/* Bind a successfully published cold scene to its live world pose. */
+void theron_vp_bind_native_cold_pose(Theron_V1_Viewport *,const Theron_V1_World *);
+/* Unbound native frames retain their independent producer's contract. */
+bool theron_vp_native_cold_pose_current(const Theron_V1_Viewport *,
+    const Theron_V1_World *);
+
 #endif

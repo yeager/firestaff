@@ -195,5 +195,8 @@ bool theron_v1_boot_scene_publish(const Theron_V1_BootProfile *profile,
             &runtime->text_ram_us, slots, count, previous_stage, stage, flags, direction, rows);
     if (!drawn)
         return false;
-    return theron_vp_publish_native_display_start(viewport, vdc, vce);
+    if (!theron_vp_publish_native_display_start(viewport, vdc, vce))
+        return false;
+    theron_vp_bind_native_cold_pose(viewport,world);
+    return true;
 }

@@ -1,5 +1,6 @@
 #include "theron_v1_boot_scene_present_jp.h"
 #include "theron_v1_host_scene_scan.h"
+#include "theron_v1_display_frame.h"
 #include "theron_v1_startup_display.h"
 #include "theron_v1_startup_bat_wait.h"
 #include "theron_v1_boot_scene_initializing_jp.h"
@@ -206,6 +207,22 @@ int main(int argc,char **argv)
     assert(audit.starts==1 && audit.samples==audit.commits && audit.samples==1);
     assert(audit.lines>=262 && audit.phase==0);
     assert(receipt.viewport->native_vdc_frame_ready);
+    assert(receipt.viewport->native_cold_pose_bound);
+    assert(theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
+        receipt.assets,0,0,frame,320,200));
+    /* The production renderer must reject a cold snapshot after movement,
+     * even if the party later returns before another publication. */
+    ++receipt.world->party.leader_x;
+    assert(!theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
+        receipt.assets,0,0,frame,320,200));
+    assert(!receipt.viewport->native_vdc_frame_ready);
+    --receipt.world->party.leader_x;
+    assert(!theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
+        receipt.assets,0,0,frame,320,200));
+    /* Restore readiness by publishing the same device as an independent
+     * native producer. Its frame is not subject to the cold-pose contract. */
+    assert(theron_vp_publish_native_display_start(receipt.viewport,&vdc,&vce));
+    assert(!receipt.viewport->native_cold_pose_bound);
     /* The M11 draw path supplies its framebuffer after the scan. */
     assert(theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
         receipt.assets,0,0,frame,320,200));

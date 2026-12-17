@@ -128,6 +128,12 @@ typedef struct {
     uint16_t             vdc_source_input_result;
     uint16_t             vdc_source_input_hold_frames;
     int                  native_vdc_frame_ready; /* published native device frame */
+    /* Cold scene snapshots are valid only for the pose that produced them.
+     * The world must outlive the binding. Other native producers clear it. */
+    int                  native_cold_pose_bound;
+    const Theron_V1_World *native_cold_world;
+    int                  native_cold_dungeon, native_cold_level;
+    int                  native_cold_x, native_cold_y, native_cold_direction;
 } Theron_V1_Viewport;
 
 /* ── Camera / party view state ──────────────────────────────────── */

@@ -41,6 +41,7 @@ static bool publish_display_jp(TheronV1BootScenePresentationJP *p,
 {
     if (!p || !p->drawn || !current_pose(p) || !vce ||
         !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
+    theron_vp_bind_native_cold_pose(p->viewport,p->world);
     p->drawn=false;
     return true;
 }

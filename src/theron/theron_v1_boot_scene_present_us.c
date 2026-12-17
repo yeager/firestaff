@@ -39,6 +39,7 @@ bool theron_v1_boot_scene_present_publish_scan_start_us(
     if (!p || !p->drawn || !current_pose(p) || !clock || p->vdc!=clock->device ||
         !theron_v1_vdc_display_at_start(clock) || !vce ||
         !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
+    theron_vp_bind_native_cold_pose(p->viewport,p->world);
     p->drawn=false;
     return true;
 }

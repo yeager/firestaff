@@ -33,6 +33,7 @@
  *       authenticated original Backup RAM body and save boundary
  */
 
+#include "theron_v1_viewport_native_frame.h"
 #include "theron_v1_boot.h"
 #include "theron_v1_boot_scene_draw_jp.h"
 #include "theron_v1_asset_loader.h"
@@ -6572,6 +6573,16 @@ int theron_v1_boot_runtime_render_frame(Theron_V1_World *world,
 
     if (!world || !viewport || !assets || !framebuffer ||
         framebuffer_width <= 0 || framebuffer_height <= 0) {
+        return 0;
+    }
+    /* A cold snapshot cannot describe a different party pose. Keep its
+     * binding until a new native publication replaces it, so legacy rendering
+     * cannot accidentally fill the invalidated frame. M11 clears the output
+     * on this failure. Independent capture and native producers retain their
+     * own contracts. */
+    if (!authenticated_viewport_capture && viewport->native_cold_pose_bound &&
+        !theron_vp_native_cold_pose_current(viewport,world)) {
+        viewport->native_vdc_frame_ready=0;
         return 0;
     }
     /* A caller can present a viewport-only indexed frame without asking for
