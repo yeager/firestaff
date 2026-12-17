@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB creature turn deadlines and allow Fuse relocation to empty closed or imaginary pits.
+
 - Restore the native Atari CSB highlight for recently upgraded skills.
 
 - Align CSB F31J message geometry, ANK rows and row expiry, Atari spell graphics, and creature behavior timing with ReDMCSB. JIS font rendering remains open.

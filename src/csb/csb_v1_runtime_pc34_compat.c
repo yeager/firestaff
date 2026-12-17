@@ -14770,10 +14770,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             primary_direction, creature_index, creature_count,
                             creature_count > 1 &&
                             (source_info.attributes & DM1_ATTR_SIZE_MASK) == 1u);
-                        csb_v1_runtime_schedule_c38_attack_event(
+                        /* GROUP.C F0209:2435-2448 sets both deadlines
+                         * to now+2, then adds the carried C.Ticks to the
+                         * aspect deadline before F0208 orders them. */
+                        csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
                             profile, record->mapIndex, record->mapX,
-                            record->mapY, (int)thing_record[4],
-                            creature_index, 2u);
+                            record->mapY, (int)thing_record[4], creature_index,
+                            2u, 2u + (uint32_t)(record->effect & 0xff));
                         return;
                     }
                     /* ReDMCSB GROUP.C F0209 only enters F0207 when the
@@ -14793,15 +14796,14 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             primary_direction,
                             creature_index,
                             creature_count,
-                            0);
-                        csb_v1_runtime_schedule_c38_attack_event(
-                            profile,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            (int)thing_record[4],
-                            creature_index,
-                            2u);
+                            creature_count > 1 &&
+                                (source_info.attributes & DM1_ATTR_SIZE_MASK) == 1u);
+                        /* The same F0209 turn branch preserves the
+                         * remaining aspect ticks through F0208. */
+                        csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, (int)thing_record[4], creature_index,
+                            2u, 2u + (uint32_t)(record->effect & 0xff));
                         return;
                     }
 
@@ -41470,10 +41472,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     CSB_V1_DungeonData *d;
     CSB_V1_RuntimeProfile *preview, *before;
     uint8_t *raw_before;
-    const uint8_t *record;
+    const uint8_t *record = NULL;
     struct ExplosionCreateInput_Compat input;
     struct TimelineEvent_Compat first;
-    int x, y, dir, thing, type, size, guard, cages[4], count = 0;
+    int x, y, dir, thing, type = -1, size = 0, guard, cages[4], count = 0;
     int nx = 0, ny = 0, chosen = -1, slot, moved, i;
     uint16_t group;
     if (!profile || !profile->party_state_valid ||
@@ -41539,12 +41541,23 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     }
     if (chosen < 0) { free(preview); return -2; }
     if (csb_v1_dungeon_get_current() != d) { free(preview); return -1; }
-    /* F0267 has distinct door, pit, teleporter, sensor and occupied-square
-     * consequences. Do not silently substitute another direction. */
-    if (((csb_v1_dungeon_get_raw_square(d, profile->current_level, nx, ny) >> 5) & 7) != 1 ||
-        (csb_v1_dungeon_get_raw_square(d, profile->current_level, nx, ny) & 0x10) ||
-        csb_v1_runtime_group_destination_has_party_or_group(
-            profile, profile->current_level, nx, ny)) { free(preview); return -1; }
+    /* F0223 admits pits as well as corridors. F0267 only falls through
+     * an open, non-imaginary pit for a non-levitating group. Handle an
+     * empty closed/imaginary pit as an ordinary same-map relocation; leave
+     * actual falls, teleporters, doors and sensor-bearing squares to their
+     * separate movement owners. */
+    {
+        int square = csb_v1_dungeon_get_raw_square(d, profile->current_level, nx, ny);
+        int square_type = square < 0 ? 0 : (square >> 5) & 7;
+        int ordinary = square_type == 1 ||
+            (square_type == 2 && (!(square & 0x08) || (square & 0x01)));
+        if (!ordinary || (square & 0x10) ||
+            csb_v1_runtime_group_destination_has_party_or_group(
+                profile, profile->current_level, nx, ny)) {
+            free(preview);
+            return -1;
+        }
+    }
     before = malloc(sizeof(*before));
     raw_before = malloc((size_t)d->raw_size);
     if (!before || !raw_before) { free(before); free(raw_before); free(preview); return -1; }

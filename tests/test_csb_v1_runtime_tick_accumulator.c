@@ -9009,6 +9009,42 @@ static void test_c33_approach_retains_behavior_timer(void)
     }
 }
 
+static void test_c38_turn_preserves_aspect_deadline(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[160];
+    int event;
+
+    make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 41u);
+    dm1v1_event_queue_init(&p.timeline_queue, 41u);
+    raw[86] = 17u;
+    test_put_le16(raw, 90, 39u);
+    test_put_le16(raw, 96, (uint16_t)((1u << 8) | (1u << 5) | 6u));
+    p.active_group_state_count = 1;
+    p.active_group_state[0].valid = 1;
+    p.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    p.active_group_state[0].map_index = 0;
+    p.active_group_state[0].map_x = 1;
+    p.active_group_state[0].map_y = 1;
+    p.active_group_state[0].cells = 0xffu;
+    /* Creature 1 sees south; creature 0 initially faces north. */
+    p.active_group_state[0].directions = 8u;
+    p.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+    p.csbwin_last_monster_attack_time = UINT32_MAX;
+    queue_square_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 7, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1, "C38 group-visible turn dispatches");
+    CHECK(p.csbwin_last_monster_attack_time == UINT32_MAX &&
+              ((p.active_group_state[0].directions & 3u) == 1u ||
+               (p.active_group_state[0].directions & 3u) == 3u),
+          "C38 turns the unseen creature without attacking");
+    event = find_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+    CHECK(event >= 0 &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[event].map_time) == 43u &&
+              p.timeline_queue.events[event].c_effect == 7u,
+          "C38 turn retains the next aspect deadline through F0208");
+}
+
 static void test_c38_preserves_remaining_aspect_ticks(void)
 {
     for (int attacking = 0; attacking <= 1; ++attacking) {
@@ -15769,7 +15805,7 @@ static void test_f0224_c29_chaos_reaction(void)
 
 /* F0225 picks east first with seed 6; F0267 moves the native C04,
  * then F0180 clears the unusable behavior and schedules C37 at +1. */
-static void test_csb_f0225_chaos_corridor(void)
+static void test_csb_f0225_chaos_square(uint8_t target_square)
 {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
@@ -15783,6 +15819,7 @@ static void test_csb_f0225_chaos_corridor(void)
     raw[real_format_square_offset(0, 1)] = 0;
     raw[real_format_square_offset(1, 0)] = 0;
     raw[real_format_square_offset(1, 2)] = 0;
+    raw[real_format_square_offset(2, 1)] = target_square;
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
     test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
@@ -15794,7 +15831,7 @@ static void test_csb_f0225_chaos_corridor(void)
     p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
     p.party_state.Champions[0].CurrentHealth = 100;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
-    CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0225 moves Chaos to the selected plain corridor");
+    CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0225 moves Chaos to the selected non-falling square");
     CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
           csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
           "F0267 moves the native group chain");
@@ -16158,7 +16195,9 @@ int main(void)
     test_csb_f0412_weaken();
     test_csb_detached_runtime_cleanup();
     test_csb_f0225_no_chaos();
-    test_csb_f0225_chaos_corridor();
+    test_csb_f0225_chaos_square(0x20); /* corridor */
+    test_csb_f0225_chaos_square(0x40); /* closed pit */
+    test_csb_f0225_chaos_square(0x49); /* open but imaginary pit */
     test_csb_f0446_preparation();
     test_csb_f0446_frames();
     test_csb_f0446_cleanup();
@@ -16244,6 +16283,7 @@ int main(void)
     test_c38_no_champion_schedules_next_behavior();
     test_c33_adjacent_approach_enters_attack();
     test_c33_approach_retains_behavior_timer();
+    test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();

@@ -1,3 +1,10 @@
+## CSB turn deadlines and Fuse destinations (2026-12-17)
+
+F0209 C38 turn paths retain the remaining aspect ticks through F0208.
+The F0225/F0267 Chaos relocation path also admits empty closed and
+imaginary pits without a fall. Open pits, teleporters, doors and
+sensor-bearing destinations still require their separate movement owners.
+
 ## Atari native skill highlight (2026-12-17)
 
 PANEL.C F0351 colors recently upgraded base skills with C07 instead of
