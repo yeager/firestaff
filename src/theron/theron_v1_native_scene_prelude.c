@@ -29,7 +29,12 @@ bool theron_v1_native_scene_prelude_read(const uint8_t *track,size_t n,
     TheronV1NativeScenePreludeSource s={0};
     if (!scene_media_copy_user(track,n,md5,base+8u*8192u+0x97u,s.prelude,sizeof s.prelude) ||
         !scene_media_copy_user(track,n,md5,base+(mapper_pc&0x1fffu),s.mapper,sizeof s.mapper) ||
-        memcmp(s.prelude,expected,sizeof expected) || memcmp(s.mapper,mapper,sizeof mapper))
+        !scene_media_copy_user(track,n,md5,base+8u*8192u+0xcbu,s.tail,sizeof s.tail) ||
+        memcmp(s.prelude,expected,sizeof expected) || memcmp(s.mapper,mapper,sizeof mapper) ||
+        s.tail[0]!=0x8eu || s.tail[0xec]!=0x73u ||
+        s.tail[0xed]!=0x7fu || s.tail[0xee]!=0x28u ||
+        s.tail[0xef]!=0x83u || s.tail[0xf0]!=0x28u ||
+        s.tail[0xf1]!=0x14u || s.tail[0xf2]!=0 || s.tail[0xf3]!=0x20u)
         return false;
     s.mapper_pc=mapper_pc; s.tag=TAG; *out=s; return true;
 }
@@ -135,4 +140,167 @@ TheronV1NativeScenePreludeResult theron_v1_native_scene_prelude_step(
     (void)hi;
     *cpu=c; *cycles=n;
     return c.pc==0xa000u ? THERON_NATIVE_SCENE_PRELUDE_CALL : THERON_NATIVE_SCENE_PRELUDE_STEP;
+}
+
+TheronV1NativeScenePreludeResult theron_v1_native_scene_prelude_tail_step(
+    const TheronV1NativeScenePreludeSource *s,TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
+        (cpu->p&0x28u) || b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
+        !matches(b,0xa0cb,s->tail,sizeof s->tail))
+        return THERON_NATIVE_SCENE_PRELUDE_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n=0;
+    uint8_t op=0,lo=0,hi=0,v=0;
+    uint16_t address=0;
+#define NEED(x) do { if (!(x)) return THERON_NATIVE_SCENE_PRELUDE_INVALID; } while (0)
+    /* Restrict entry to instruction boundaries. Inline $A000 arguments
+     * are data, and branches may never enter an operand. */
+    switch (c.pc) {
+    case 0xa0cb:
+    case 0xa0d3:
+    case 0xa0db:
+    case 0xa0e3:
+    case 0xa0eb:
+    case 0xa100:
+    case 0xa11b:
+    case 0xa13c:
+    case 0xa152:
+    case 0xa165:
+    case 0xa175:
+    case 0xa18b:
+    case 0xa19e:
+        op=0x8e; break;
+    case 0xa0ce:
+    case 0xa0d6:
+    case 0xa0de:
+    case 0xa0e6:
+    case 0xa0fb:
+    case 0xa116:
+    case 0xa137:
+    case 0xa14d:
+    case 0xa160:
+    case 0xa170:
+    case 0xa186:
+    case 0xa199:
+        op=0x20; break;
+    case 0xa0ee:
+    case 0xa103:
+    case 0xa11e:
+    case 0xa13f:
+    case 0xa155:
+    case 0xa168:
+    case 0xa178:
+    case 0xa18e:
+    case 0xa1a1:
+        op=0x8a; break;
+    case 0xa0ef:
+    case 0xa104:
+    case 0xa11f:
+    case 0xa140:
+    case 0xa156:
+    case 0xa169:
+    case 0xa179:
+    case 0xa18f:
+    case 0xa1a2:
+        op=0xd0; break;
+    case 0xa0f1:
+    case 0xa0f6:
+    case 0xa106:
+    case 0xa10e:
+    case 0xa121:
+    case 0xa12c:
+    case 0xa142:
+    case 0xa158:
+    case 0xa16b:
+    case 0xa17b:
+    case 0xa191:
+    case 0xa1a4:
+        op=0xa9; break;
+    case 0xa0f3:
+    case 0xa0f8:
+    case 0xa108:
+    case 0xa10b:
+    case 0xa110:
+    case 0xa113:
+    case 0xa123:
+    case 0xa126:
+    case 0xa129:
+    case 0xa12e:
+    case 0xa131:
+    case 0xa134:
+    case 0xa144:
+    case 0xa147:
+    case 0xa14a:
+    case 0xa15a:
+    case 0xa15d:
+    case 0xa16d:
+    case 0xa17d:
+    case 0xa180:
+    case 0xa183:
+    case 0xa193:
+    case 0xa196:
+    case 0xa1a6:
+    case 0xa1aa:
+    case 0xa1ad:
+    case 0xa1b0:
+    case 0xa1b4:
+        op=0x8d; break;
+    case 0xa1a9:
+        op=0x62; break;
+    case 0xa1b3:
+        op=0x3a; break;
+    case 0xa1b7:
+        op=0x73; break;
+    case 0xa1be: op=0x20; break;
+    default: return THERON_NATIVE_SCENE_PRELUDE_INVALID;
+    }
+    size_t i=(size_t)(c.pc-0xa0cbu);
+    NEED(s->tail[i]==op);
+    switch (op) {
+    case 0x8e: case 0x8d:
+        lo=s->tail[i+1]; hi=s->tail[i+2];
+        address=(uint16_t)(lo|((unsigned)hi<<8));
+        NEED(wr(b,address,op==0x8e ? c.x : c.a));
+        c.pc+=3; n=5; break;
+    case 0x8a: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xd0:
+        lo=s->tail[i+1]; c.pc+=2;
+        if (!(c.p&2u)) { c.pc=(uint16_t)(c.pc+(int8_t)lo); n=4; }
+        else n=2;
+        break;
+    case 0xa9: c.a=s->tail[i+1]; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x20:
+        if (c.pc==0xa1beu) {
+            /* The mapping helper has its own owner. No frame has been
+             * pushed at this boundary. */
+            *cycles=0;
+            return THERON_NATIVE_SCENE_PRELUDE_BOUNDARY;
+        }
+        NEED(s->tail[i+1]==0 && s->tail[i+2]==0xa0);
+        address=(uint16_t)(c.pc+2u);
+        NEED(push(b,&c,(uint8_t)(address>>8)) && push(b,&c,(uint8_t)address));
+        c.pc=0xa000; n=7; break;
+    case 0x62: c.a=0; ++c.pc; n=2; break;
+    case 0x3a: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x73: {
+        /* TII copies sequentially, including when destination overlaps
+         * source. IRQs are sampled only after the whole transfer. */
+        uint16_t from=(uint16_t)(s->tail[i+1]|((unsigned)s->tail[i+2]<<8));
+        uint16_t to=(uint16_t)(s->tail[i+3]|((unsigned)s->tail[i+4]<<8));
+        unsigned len=(unsigned)s->tail[i+5]|((unsigned)s->tail[i+6]<<8);
+        NEED(len==0x14u);
+        for (unsigned j=0;j<len;j++) {
+            NEED(rd(b,(uint16_t)(from+j),&v));
+            NEED(wr(b,(uint16_t)(to+j),v));
+        }
+        c.pc+=7; n=17u+6u*len; break;
+    }
+    default: return THERON_NATIVE_SCENE_PRELUDE_INVALID;
+    }
+#undef NEED
+    *cpu=c; *cycles=n;
+    return c.pc==0xa000u ? THERON_NATIVE_SCENE_PRELUDE_CALL :
+        THERON_NATIVE_SCENE_PRELUDE_STEP;
 }

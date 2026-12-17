@@ -119,6 +119,12 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     if (!b || b->started || !track || !md5 || strlen(md5)!=32 ||
         memcmp(b->track_md5,md5,33)) return false;
     TheronV1NativeScenePreludeSource prelude={0};
+    TheronV1NativeSceneA000ReturnSource scene_return={0};
+    TheronV1NativeSceneFlagMapSource scene_flag_map={0};
+    TheronV1NativeSceneA000Source a000={0};
+    TheronV1NativeSceneCameraSource camera={0};
+    TheronV1NativeSceneTileGateSource gate={0};
+    TheronV1NativeSceneTileLookupSource lookup={0};
     TheronV1NativeGameRasterSource raster={0};
     TheronV1NativeGamePaletteSource palette={0};
     TheronV1NativeGameDisplaySource display={0};
@@ -129,6 +135,12 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1HostIrqTailSource pad_tail={0};
     TheronV1NativeJoypadSource joy={0};
     if (!theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
+        !theron_v1_native_scene_a000_read(track,n,md5,&a000) ||
+        !theron_v1_native_scene_a000_return_read(track,n,md5,&scene_return) ||
+        !theron_v1_native_scene_flag_map_read(track,n,md5,&scene_flag_map) ||
+        !theron_v1_native_scene_camera_read(track,n,md5,&camera) ||
+        !theron_v1_native_scene_tile_gate_read(track,n,md5,&gate) ||
+        !theron_v1_native_scene_tile_lookup_read(track,n,md5,&lookup) ||
         !theron_v1_native_game_raster_source(track,n,md5,&raster) ||
         !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
         !theron_v1_native_game_display_source(track,n,md5,&display) ||
@@ -140,6 +152,9 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
     TheronV1NativeGameTimed game=b->game;
     if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
+        !theron_v1_native_game_timed_enable_scene_chain(&game,&a000,&camera,&gate,&lookup) ||
+        !theron_v1_native_game_timed_enable_scene_tail(&game,&scene_return) ||
+        !theron_v1_native_game_timed_enable_scene_setup(&game,&scene_flag_map) ||
         !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||

@@ -77,6 +77,42 @@ bool theron_v1_native_game_timed_enable_scene_prelude(TheronV1NativeGameTimed *g
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_chain(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneA000Source *a,const TheronV1NativeSceneCameraSource *c,
+    const TheronV1NativeSceneTileGateSource *gate,const TheronV1NativeSceneTileLookupSource *lookup)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_prelude_enabled ||
+        g->scene_prelude_active || !a || !c || !gate || !lookup ||
+        a->tag!=UINT32_C(0x4130304e) || c->tag!=UINT32_C(0x43414d4e) ||
+        gate->tag!=UINT32_C(0x54494c47) || lookup->tag!=UINT32_C(0x544c4f4b) ||
+        a->camera_pc!=c->transform_pc || gate->gate_pc!=a->camera_pc+0x87u ||
+        lookup->lookup_pc!=gate->gate_pc-0x2au) return false;
+    g->scene_a000=*a; g->scene_camera=*c; g->scene_gate=*gate; g->scene_lookup=*lookup;
+    g->scene_chain_enabled=true;
+    return true;
+}
+
+bool theron_v1_native_game_timed_enable_scene_tail(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneA000ReturnSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_chain_enabled ||
+        g->scene_prelude_active || g->scene_phase || !source ||
+        source->tag!=UINT32_C(0x41305254) || source->tile_pc!=g->scene_gate.gate_pc)
+        return false;
+    g->scene_return=*source; g->scene_tail_enabled=true;
+    return true;
+}
+
+bool theron_v1_native_game_timed_enable_scene_setup(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneFlagMapSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_tail_enabled ||
+        g->scene_prelude_active || g->scene_phase || !source ||
+        source->tag!=UINT32_C(0x464d4150)) return false;
+    g->scene_flag_map=*source; g->scene_setup_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_enable_colors_wait(TheronV1NativeGameTimed *g)
 {
     if (!g || !g->bound || g->faulted || g->irq.entered || g->service_pending)
@@ -761,6 +797,104 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->scene_prelude_call) return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
+    if (g->scene_chain_enabled && g->scene_phase) {
+        uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+        unsigned max_cycles=g->scene_phase==8 ? 137u : 8u;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,max_cycles*ratio,budget)) goto fault;
+        TheronV1AdpcmSchedule probe=*t->audio->audio;
+        if (theron_v1_adpcm_schedule_advance(&probe,max_cycles*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+            goto fault;
+        uint8_t p=cpu->p;
+        unsigned cycles=0;
+        TheronV1SceneColdMappedBus *bus=&t->host->bus;
+        switch (g->scene_phase) {
+        case 1: case 3: {
+            TheronV1NativeSceneA000Result r=theron_v1_native_scene_a000_step(
+                &g->scene_a000,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SCENE_A000_INVALID) goto fault;
+            if (r==THERON_NATIVE_SCENE_A000_CALL) g->scene_phase=2;
+            if (r==THERON_NATIVE_SCENE_A000_TILE_CALL) g->scene_phase=4;
+            break;
+        }
+        case 2: {
+            TheronV1NativeSceneCameraResult r=theron_v1_native_scene_camera_step(
+                &g->scene_camera,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SCENE_CAMERA_INVALID) goto fault;
+            if (r==THERON_NATIVE_SCENE_CAMERA_RETURN) g->scene_phase=g->scene_tail_enabled ? 7 : 3;
+            break;
+        }
+        case 4: case 6: {
+            TheronV1NativeSceneTileGateResult r=theron_v1_native_scene_tile_gate_step(
+                &g->scene_gate,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_GATE_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_GATE_LOOKUP) g->scene_phase=5;
+            if (r==THERON_NATIVE_TILE_GATE_RETURN) {
+                if (cpu->pc!=0xa013u) goto fault;
+                g->scene_phase=g->scene_tail_enabled ? 7 : 0;
+                g->scene_prelude_call=!g->scene_tail_enabled;
+            }
+            break;
+        }
+        case 8: {
+            TheronV1NativeScenePreludeResult r=theron_v1_native_scene_prelude_tail_step(
+                &g->scene_prelude_source,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SCENE_PRELUDE_INVALID) goto fault;
+            if (r==THERON_NATIVE_SCENE_PRELUDE_CALL) g->scene_phase=1;
+            if (r==THERON_NATIVE_SCENE_PRELUDE_BOUNDARY) {
+                if (g->scene_setup_enabled) {
+                    g->scene_phase=9; return THERON_NATIVE_GAME_TIMED_STEP;
+                }
+                g->scene_phase=0; g->scene_prelude_call=true;
+                return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
+            }
+            break;
+        }
+        case 9: {
+            TheronV1NativeSceneSetupResult r=theron_v1_native_scene_setup_step(
+                &g->scene_flag_map,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SCENE_SETUP_INVALID) goto fault;
+            if (r==THERON_NATIVE_SCENE_SETUP_FLAG_CALL) g->scene_phase=10;
+            if (r==THERON_NATIVE_SCENE_SETUP_BOUNDARY) {
+                g->scene_phase=0; g->scene_prelude_call=true;
+                return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
+            }
+            break;
+        }
+        case 10: {
+            TheronV1NativeSceneFlagMapResult r=theron_v1_native_scene_flag_map_step(
+                &g->scene_flag_map,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_FLAG_MAP_INVALID) goto fault;
+            if (r==THERON_NATIVE_FLAG_MAP_RETURN) g->scene_phase=9;
+            break;
+        }
+        case 7: {
+            TheronV1NativeA000ReturnResult r=theron_v1_native_scene_a000_return_step(
+                &g->scene_return,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_A000_RETURN_INVALID) goto fault;
+            if (r==THERON_NATIVE_A000_RETURN_TILE) g->scene_phase=4;
+            if (r==THERON_NATIVE_A000_RETURN_DONE) g->scene_phase=8;
+            break;
+        }
+        case 5: {
+            TheronV1NativeSceneTileLookupResult r=theron_v1_native_scene_tile_lookup_step(
+                &g->scene_lookup,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_LOOKUP_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_LOOKUP_RETURN) g->scene_phase=6;
+            break;
+        }
+        default: goto fault;
+        }
+        if (!cycles || cycles>max_cycles) goto fault;
+        g->previous_p=p;
+        g->scene_prelude_remaining=cycles*ratio;
+        uint64_t used=0;
+        TheronV1HostAudioClockResult clock=theron_v1_host_audio_clock_advance(
+            t->audio,g->scene_prelude_remaining,budget,&used);
+        g->scene_prelude_remaining-=used;
+        if (clock==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (clock!=THERON_V1_CLOCK_BRIDGE_ADVANCED) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->scene_prelude_enabled && (g->scene_prelude_active || cpu->pc==0xa097u)) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         /* TAI is the longest instruction in the authenticated fragment. */
@@ -776,6 +910,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_NATIVE_SCENE_PRELUDE_INVALID || !cycles || cycles>53u) goto fault;
         g->scene_prelude_active=true;
         g->scene_prelude_call=r==THERON_NATIVE_SCENE_PRELUDE_CALL;
+        if (g->scene_prelude_call && g->scene_chain_enabled) {
+            g->scene_prelude_call=false; g->scene_prelude_active=false; g->scene_phase=1;
+        }
         g->previous_p=p;
         g->scene_prelude_remaining=cycles*ratio;
         uint64_t used=0;

@@ -81,6 +81,45 @@ static int run(const char *path,const char *md5)
     cpu=(TheronV1ColdCpu){.pc=0xa000,.sp=0xee};
     ram[0x1ef]=0x18; ram[0x1f0]=0xa0;
     assert(theron_v1_native_scene_a000_step(&call,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_A000_INVALID);
+    /* Exercise the authentic tail around the external $A000 call seam.
+     * The callee is tested separately; here only its documented return
+     * boundary and X result are supplied to cover both branch paths. */
+    memcpy(cd+8u*8192u+0xcbu,src.tail,sizeof src.tail);
+    cpu=(TheronV1ColdCpu){.pc=0xa0cb,.x=0x20,.sp=0xf0};
+    const uint16_t call_pc[]={0xa0ce,0xa0d6,0xa0de,0xa0e6,0xa0fb,0xa116,
+        0xa137,0xa14d,0xa160,0xa170,0xa186,0xa199};
+    const uint16_t stores[]={0x2702,0x2703,0x2704,0x2706,0x2705,0x2708,
+        0x270b,0x270d,0x270a,0x2707,0x270e,0x270c,0x2709};
+    unsigned calls=0;
+    for (unsigned i=0;i<500;i++) {
+        uint16_t pc=cpu.pc;
+        r=theron_v1_native_scene_prelude_tail_step(&src,&bus,&cpu,&cycles);
+        assert(r!=THERON_NATIVE_SCENE_PRELUDE_INVALID);
+        if (r==THERON_NATIVE_SCENE_PRELUDE_BOUNDARY) {
+            assert(cpu.pc==0xa1be && cycles==0); break;
+        }
+        if (r==THERON_NATIVE_SCENE_PRELUDE_CALL) {
+            assert(calls<12 && pc==call_pc[calls] && cpu.pc==0xa000 && cpu.sp==0xee);
+            uint16_t ret=(uint16_t)(ram[0x100u+(uint8_t)(cpu.sp+1u)] |
+                ((unsigned)ram[0x100u+(uint8_t)(cpu.sp+2u)]<<8));
+            assert(ret==pc+2u);
+            cpu.sp+=2; cpu.pc=(uint16_t)(ret+3u);
+            cpu.x=(calls++ & 1u) ? 0x20u : 0u;
+        }
+    }
+    assert(cpu.pc==0xa1be && calls==12 && cpu.sp==0xf0);
+    for (unsigned i=0;i<13;i++) {
+        unsigned addr=stores[i]-0x2000u;
+        uint8_t expected_x=(i==0 || !(i&1u)) ? 0x20u : 0u;
+        assert(ram[addr]==expected_x);
+    }
+    assert(ram[0x87f]==0xff);
+    for (unsigned i=0;i<20;i++) assert(ram[0x883+i]==((i&3u) ? 0u : 0xffu));
+    cpu.pc=0xa0cf;
+    assert(theron_v1_native_scene_prelude_tail_step(&src,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_PRELUDE_INVALID);
+    cpu.pc=0xa0cb; cd[8u*8192u+0xcbu]^=1;
+    assert(theron_v1_native_scene_prelude_tail_step(&src,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_PRELUDE_INVALID);
+    cd[8u*8192u+0xcbu]^=1;
     cpu.pc=0xa097; cpu.p=0x08;
     assert(theron_v1_native_scene_prelude_step(&src,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_PRELUDE_INVALID);
     cpu.p=0; cd[8u*8192u+0x97u]^=1;

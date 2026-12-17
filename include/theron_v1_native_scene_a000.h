@@ -12,7 +12,8 @@ bool theron_v1_native_scene_a000_read(const uint8_t *,size_t,const char *,
 typedef enum {
     THERON_NATIVE_SCENE_A000_INVALID=-1,
     THERON_NATIVE_SCENE_A000_STEP,
-    THERON_NATIVE_SCENE_A000_CALL
+    THERON_NATIVE_SCENE_A000_CALL,
+    THERON_NATIVE_SCENE_A000_TILE_CALL
 } TheronV1NativeSceneA000Result;
 /* Execute one live instruction from $A000 through its JSR to the camera
  * routine. The caller owns clock advancement and IRQ sampling. The camera

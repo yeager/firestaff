@@ -3352,3 +3352,6 @@ Execute the tile lookup callees and connect the gate to timed scene execution.
 Continue the loaded startup at $800C through $8243.
 
 Continue loaded startup at $800F through $81D4.
+
+Continue the source far-call dispatch at $A1D1. The timed scene test uses
+controlled tile pointers; verify the complete scene against live loaded state.

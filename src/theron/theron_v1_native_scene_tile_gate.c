@@ -96,14 +96,14 @@ TheronV1NativeSceneTileGateResult theron_v1_native_scene_tile_gate_step(
         REQ(call(b,&c,(uint16_t)(0x50c7+offset),2)); n=8;
         result=THERON_NATIVE_TILE_GATE_LOOKUP; break;
     case 0x50fd: c.y=0; ++c.pc; n=2; break; /* CLY preserves flags */
-    case 0x50ff: {
+    case 0x50fe: {
         uint8_t lo,hi;
         REQ(rd(b,0x2014,&lo) && rd(b,0x2015,&hi) &&
             rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a));
         nz(&c,c.a); c.pc+=2; n=7; break;
     }
     case 0x5101: c.a=0; nz(&c,c.a); c.pc+=2; n=2; break;
-    case 0x5103:
+    case 0x5100: case 0x5103:
         REQ(ret(b,&c)); n=7; result=THERON_NATIVE_TILE_GATE_RETURN; break;
     case 0x4fb2: compare(&c,c.x,0); c.pc+=2; n=2; break;
     case 0x4fb4: case 0x4fbd:

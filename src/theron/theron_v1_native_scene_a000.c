@@ -125,10 +125,15 @@ TheronV1NativeSceneA000Result theron_v1_native_scene_a000_step(
     case 0xa00d:
         REQ(push(b,&c,0xa0) && push(b,&c,0x0f));
         c.pc=s->camera_pc; n=7; break;
+    case 0xa010:
+        REQ(push(b,&c,0xa0) && push(b,&c,0x12));
+        c.pc=(uint16_t)(s->camera_pc+0x87u); n=7; break;
     default: return THERON_NATIVE_SCENE_A000_INVALID;
     }
 #undef REQ
     (void)v;
     *cpu=c; *cycles=n;
-    return c.pc==s->camera_pc ? THERON_NATIVE_SCENE_A000_CALL : THERON_NATIVE_SCENE_A000_STEP;
+    if (c.pc==s->camera_pc) return THERON_NATIVE_SCENE_A000_CALL;
+    if (c.pc==s->camera_pc+0x87u) return THERON_NATIVE_SCENE_A000_TILE_CALL;
+    return THERON_NATIVE_SCENE_A000_STEP;
 }

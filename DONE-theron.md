@@ -14054,3 +14054,7 @@ $800F. Paired boot tests verify the copied table and caller stack.
 
 The source-backed regional scene flag helpers execute live BBR0 and RAM
 operations. JP/US tests cover every byte of the flag for all three entries.
+
+The timed scene owner now executes all thirteen $A000 calls, their inline
+returns, the scene setup tail, and the $43AB/$43AE and MPR6 helpers. JP/US
+timed tests reach the live $A1D1 far-call boundary with clock and IRQ sampling.

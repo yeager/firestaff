@@ -13,6 +13,12 @@
 #include "theron_v1_native_pad_irq.h"
 #include "theron_v1_native_game_map.h"
 #include "theron_v1_native_scene_prelude.h"
+#include "theron_v1_native_scene_a000.h"
+#include "theron_v1_native_scene_a000_return.h"
+#include "theron_v1_native_scene_camera.h"
+#include "theron_v1_native_scene_tile_gate.h"
+#include "theron_v1_native_scene_tile_lookup.h"
+#include "theron_v1_native_scene_flag_map.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -40,6 +46,14 @@ typedef struct {
     TheronV1NativeScenePreludeSource scene_prelude_source;
     uint64_t scene_prelude_remaining;
     bool scene_prelude_enabled,scene_prelude_active,scene_prelude_call;
+    TheronV1NativeSceneA000Source scene_a000;
+    TheronV1NativeSceneA000ReturnSource scene_return;
+    TheronV1NativeSceneFlagMapSource scene_flag_map;
+    TheronV1NativeSceneCameraSource scene_camera;
+    TheronV1NativeSceneTileGateSource scene_gate;
+    TheronV1NativeSceneTileLookupSource scene_lookup;
+    unsigned scene_phase;
+    bool scene_chain_enabled,scene_tail_enabled,scene_setup_enabled;
     uint64_t joy_remaining;
     bool joy_enabled,joy_active,joy_boundary;
     uint64_t pad_remaining;
@@ -76,6 +90,19 @@ bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
  * between instructions and stops before the first $A000 callee. */
 bool theron_v1_native_game_timed_enable_scene_prelude(TheronV1NativeGameTimed *,
     const TheronV1NativeScenePreludeSource *);
+/* Continue the prelude through the first A000 camera and tile lookup.
+ * SCENE_CALL then leaves the $A013 continuation unexecuted. */
+bool theron_v1_native_game_timed_enable_scene_chain(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneA000Source *,const TheronV1NativeSceneCameraSource *,
+    const TheronV1NativeSceneTileGateSource *,const TheronV1NativeSceneTileLookupSource *);
+/* Continue all thirteen A000 calls through their inline return helper and
+ * the scene setup tail. SCENE_CALL leaves the $A1BE mapper JSR pending. */
+bool theron_v1_native_game_timed_enable_scene_tail(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneA000ReturnSource *);
+/* Continue the scene setup through its flag and MPR6 helpers. SCENE_CALL
+ * then leaves the $A1D1 far-call instruction pending. */
+bool theron_v1_native_game_timed_enable_scene_setup(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneFlagMapSource *);
 /* Opt in to the authenticated regional raster prefix. The timed owner
  * executes it after the game status branch and stops at its JMP/BSR target.
  * The caller owns all work after that boundary and the eventual RTI. */
