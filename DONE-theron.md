@@ -14048,3 +14048,6 @@ $800C. Paired boot tests verify the live stack frame.
 The paired boot bridge tests now advance an entire live scanout frame and
 finish it while boot VRAM remains unavailable. Frame advancement is rejected
 until scanout finishes.
+
+Loaded startup executes the $8243 32-byte live table copy and returns to
+$800F. Paired boot tests verify the copied table and caller stack.

@@ -298,6 +298,61 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     for (unsigned i=0;i<sizeof code;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+i),&v) ||
             v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x800cu || cpu->pc==0x8243u || cpu->pc==0x8246u ||
+        cpu->pc==0x8249u || cpu->pc==0x824cu || cpu->pc==0x824fu ||
+        cpu->pc==0x8256u) {
+        static const uint8_t call[]={0x20,0x43,0x82};
+        static const uint8_t body[]={0xad,0x00,0x27,0x8d,0x57,0x82,
+            0xad,0x01,0x27,0x8d,0x58,0x82,0x73,0x57,0x82,0x80,0x27,
+            0x20,0x00,0x60};
+        TheronV1ColdCpu c=*cpu;
+        if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84) return THERON_LOADED_ENTRY_INVALID;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x800cu+i),&v) ||
+                v!=call[i]) return THERON_LOADED_ENTRY_INVALID;
+        for (unsigned i=0;i<sizeof body;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x8243u+i),&v) ||
+                v!=body[i]) return THERON_LOADED_ENTRY_INVALID;
+        unsigned n=0;
+        if (c.pc==0x800c) {
+            if (!push(b,&c,0x80) || !push(b,&c,0x0e)) return THERON_LOADED_ENTRY_INVALID;
+            c.pc=0x8243; n=7;
+        } else {
+            uint8_t lo,hi;
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+                !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
+                lo!=0x0e || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
+            switch (c.pc) {
+            case 0x8243: case 0x8249:
+                if (!theron_v1_scene_cold_bus_read(b,c.pc==0x8243 ? 0x2700 : 0x2701,&c.a))
+                    return THERON_LOADED_ENTRY_INVALID;
+                nz(&c,c.a); c.pc+=3; n=5; break;
+            case 0x8246: case 0x824c:
+                if (!theron_v1_scene_cold_bus_write(b,c.pc==0x8246 ? 0x8257 : 0x8258,c.a))
+                    return THERON_LOADED_ENTRY_INVALID;
+                c.pc+=3; n=5; break;
+            case 0x824f:
+                /* TII $8257,$2780,$0020. The source buffer includes the
+                 * two bytes just written by the preceding stores. */
+                if (!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x))
+                    return THERON_LOADED_ENTRY_INVALID;
+                for (unsigned i=0;i<32;i++)
+                    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x8257u+i),&v) ||
+                        !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2780u+i),v))
+                        return THERON_LOADED_ENTRY_INVALID;
+                if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|++c.sp),&c.x) ||
+                    !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|++c.sp),&c.a) ||
+                    !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|++c.sp),&c.y))
+                    return THERON_LOADED_ENTRY_INVALID;
+                c.pc=0x8256; n=17+6*32; break;
+            case 0x8256:
+                c.sp=(uint8_t)(c.sp+2u); c.pc=0x800f; *cpu=c; *cycles=7;
+                return THERON_LOADED_ENTRY_RETURN;
+            default: return THERON_LOADED_ENTRY_INVALID;
+            }
+        }
+        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+    }
     /* The VBlank service returns to $804A. Execute its RTS using the
      * live $8009 JSR frame, leaving the next caller instruction unexecuted. */
     if (cpu->pc==0x804a) {
@@ -311,7 +366,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi) ||
             lo!=0x0b || hi!=0x80) return THERON_LOADED_ENTRY_INVALID;
         cpu->sp=(uint8_t)(cpu->sp+2u); cpu->pc=0x800c; *cycles=7;
-        return THERON_LOADED_ENTRY_RETURN;
+        return THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc==0x8047 || cpu->pc==0xe07b ||
         (cpu->pc>=0xe3b5 && cpu->pc<=0xe3c6) ||
