@@ -70,4 +70,7 @@ bool theron_v1_native_stage_far_work_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_native_stage_flags_owns(uint16_t pc);
 bool theron_v1_native_stage_flags_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_stage_49d3_owns(uint16_t pc);
+bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
 #endif

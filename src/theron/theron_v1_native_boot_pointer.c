@@ -1460,3 +1460,124 @@ bool theron_v1_native_stage_flags_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+
+/* Bank $80 stage command $49D3. The nested table lookup is shared by
+ * $4F48 and $4F5E. Keep the stream, pointer and return frames on the live bus. */
+static bool stage49_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off,uint16_t ret)
+{
+    uint8_t lo,hi;
+    return rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) &&
+        rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
+        (uint16_t)(lo|((uint16_t)hi<<8))==ret;
+}
+bool theron_v1_native_stage_49d3_owns(uint16_t pc)
+{
+    switch(pc) {
+    case 0x49d3: case 0x49d5: case 0x49d8:
+    case 0x49e1: case 0x49e2: case 0x49e4: case 0x49e7:
+    case 0x4bd2: case 0x4bd5: case 0x4bd8: case 0x4bdb:
+    case 0x4bdd: case 0x4be0: case 0x4be2: case 0x4be5:
+    case 0x4f31: case 0x4f33: case 0x4f35: case 0x4f37:
+    case 0x4f39: case 0x4f3c: case 0x4f3d: case 0x4f3e:
+    case 0x4f40: case 0x4f42: case 0x4f43: case 0x4f45: case 0x4f47:
+    case 0x4f48: case 0x4f4a: case 0x4f4c: case 0x4f4e:
+    case 0x4f51: case 0x4f54: case 0x4f55: case 0x4f57:
+    case 0x4f5a: case 0x4f5d: return true;
+    default: return false;
+    }
+}
+bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t stream[]={0x44,0x0c,0x20,0xd2,0x4b,0x4c,0xf5,0x40};
+    static const uint8_t reader[]={0xc8,0xb1,0x1c,0x8d,0xc2,0x4e,0x60};
+    static const uint8_t service[]={0x20,0x48,0x4f,0xad,0x7b,0x4d,
+        0x8d,0xc1,0x4e,0xa9,0x03,0x20,0x5e,0x4f,0xb0,0x04,0x20,0xf4,0x4e,0x60};
+    static const uint8_t table[]={0xa9,0x7c,0x85,0x02,0xa9,0x4d,0x85,0x03,
+        0xad,0x7b,0x4d,0x0a,0xa8,0xb1,0x02,0x85,0x00,0xc8,0xb1,0x02,
+        0x85,0x01,0x60,0x44,0xe7,0xa0,0x01,0xb1,0x00,0x8d,0xc3,0x4e,
+        0x8d,0x79,0x4d,0xc8,0xb1,0x00,0x8d,0xc4,0x4e,0x8d,0x7a,0x4d,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[7]!=0 || !theron_v1_native_stage_49d3_owns(cpu->pc)) return false;
+    uint16_t pc=cpu->pc;
+    unsigned off=0;
+    if (pc>=0x4f31u && pc<=0x4f47u) {
+        if (!stage49_frame(b,cpu->sp,0,0x4f49) ||
+            !stage49_frame(b,cpu->sp,2,0x4bd4) ||
+            !stage49_frame(b,cpu->sp,4,0x49d7)) return false;
+        off=6;
+    } else if (pc>=0x4f48u && pc<=0x4f5du) {
+        if (!stage49_frame(b,cpu->sp,0,0x4bd4) ||
+            !stage49_frame(b,cpu->sp,2,0x49d7)) return false;
+        off=4;
+    } else if (pc>=0x4bd2u && pc<=0x4be5u) {
+        if (!stage49_frame(b,cpu->sp,0,0x49d7)) return false;
+        off=2;
+    } else if (pc>=0x49e1u && pc<=0x49e7u) {
+        if (!stage49_frame(b,cpu->sp,0,0x49d4)) return false;
+        off=2;
+    }
+    if (!theron_v1_native_stage_root_frame(b,cpu->sp,off)) return false;
+    struct {uint16_t addr; const uint8_t *bytes; size_t len;} blocks[]={
+        {0x49d3,stream,sizeof stream},{0x49e1,reader,sizeof reader},
+        {0x4bd2,service,sizeof service},{0x4f31,table,sizeof table}};
+    for (unsigned j=0;j<sizeof blocks/sizeof blocks[0];j++)
+        for (unsigned i=0;i<blocks[j].len;i++) {
+            uint8_t v;
+            if (!rd(b,(uint16_t)(blocks[j].addr+i),&v) || v!=blocks[j].bytes[i])
+                return false;
+        }
+    TheronV1ColdCpu c=*cpu;
+    unsigned n=0;
+    uint8_t lo,hi;
+    switch(pc) {
+    case 0x49d3: if (!boot_call(b,&c,0x49d4,0x49e1)) return false; n=8; break;
+    case 0x49d5: if (!boot_call(b,&c,0x49d7,0x4bd2)) return false; n=7; break;
+    case 0x49d8: c.pc=0x40f5; n=4; break;
+    case 0x49e1: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x49e2: case 0x4f4c: case 0x4f55:
+    case 0x4f3e: case 0x4f43: {
+        uint8_t zp=pc==0x49e2 ? 0x1c : pc==0x4f3e || pc==0x4f43 ? 2 : 0;
+        if (!rd(b,(uint16_t)(0x2000u|zp),&lo) ||
+            !rd(b,(uint16_t)(0x2000u|(uint8_t)(zp+1u)),&hi) ||
+            !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0x49e4: if (!wr(b,0x4ec2,c.a)) return false; c.pc+=3; n=5; break;
+    case 0x49e7: if (!boot_return(b,&c,0x49d4)) return false; n=7; break;
+    case 0x4bd2: if (!boot_call(b,&c,0x4bd4,0x4f48)) return false; n=7; break;
+    case 0x4bd5: if (!rd(b,0x4d7b,&c.a)) return false; nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x4bd8: if (!wr(b,0x4ec1,c.a)) return false; c.pc+=3; n=5; break;
+    case 0x4bdb: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4bdd: if (!boot_call(b,&c,0x4bdf,0x4f5e)) return false; n=7; break;
+    case 0x4be0: c.pc=(c.p&1u) ? 0x4be6 : 0x4be2; n=(c.p&1u) ? 4 : 2; break;
+    case 0x4be2: if (!boot_call(b,&c,0x4be4,0x4ef4)) return false; n=7; break;
+    case 0x4be5: if (!boot_return(b,&c,0x49d7)) return false; n=7; break;
+    case 0x4f31: case 0x4f35:
+        c.a=pc==0x4f31 ? 0x7c : 0x4d; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4f33: case 0x4f37:
+        if (!wr(b,pc==0x4f33 ? 0x2002 : 0x2003,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0x4f39: if (!rd(b,0x4d7b,&c.a)) return false; nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x4f3c:
+        c.p=(uint8_t)((c.p&~1u)|((c.a>>7)&1u)); c.a<<=1;
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x4f3d: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4f45: if (!wr(b,0x2001,c.a)) return false; c.pc+=2; n=4; break;
+    case 0x4f40: if (!wr(b,0x2000,c.a)) return false; c.pc+=2; n=4; break;
+    case 0x4f42: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4f47: if (!boot_return(b,&c,0x4f49)) return false; n=7; break;
+    case 0x4f48: if (!boot_call(b,&c,0x4f49,0x4f31)) return false; n=8; break;
+    case 0x4f4a: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0x4f4e: case 0x4f51: case 0x4f57: case 0x4f5a:
+        if (!wr(b,pc==0x4f4e ? 0x4ec3 : pc==0x4f51 ? 0x4d79 :
+            pc==0x4f57 ? 0x4ec4 : 0x4d7a,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0x4f54: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4f5d: if (!boot_return(b,&c,0x4bd4)) return false; n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}

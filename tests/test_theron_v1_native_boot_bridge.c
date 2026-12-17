@@ -1173,6 +1173,42 @@ int main(int argc,char **argv)
     assert(loops>100 && loops<30000000 && final_lo==target_lo && final_hi==target_hi);
     assert(stage->runtime.host.cpu.sp==0xe8);
     assert(ram[0x1e9]==(uint8_t)(jp ? 0x5605 : 0x558b));
+    /* Exercise the authentic bank-$80 command with the captured caller
+     * frame. Restore the live test fixture after this independent check. */
+    {
+        uint8_t *saved_ram=malloc(8192), *saved_cd=malloc(262144);
+        assert(saved_ram && saved_cd);
+        memcpy(saved_ram,ram,8192); memcpy(saved_cd,cd,262144);
+        TheronV1ColdCpu c=stage->runtime.host.cpu;
+        c.pc=0x49d3; c.sp=0xf9; c.y=0;
+        static const uint8_t frame[]={0xbc,0x42,0x9c,0x42,0x60,0x4d};
+        for (unsigned i=0;i<sizeof frame;i++)
+            assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x21fau+i),frame[i]));
+        uint8_t lo,hi,value;
+        assert(theron_v1_scene_cold_bus_read(bus,0x201c,&lo));
+        assert(theron_v1_scene_cold_bus_read(bus,0x201d,&hi));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)((lo|((uint16_t)hi<<8))+1u),&value));
+        for (unsigned i=0;i<100 && c.pc!=0x4f5e;i++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(c.pc==0x4f5e && c.sp==0xf5);
+        uint8_t v;
+        assert(theron_v1_scene_cold_bus_read(bus,0x4ec2,&v) && v==value);
+        assert(theron_v1_scene_cold_bus_read(bus,0x4ec1,&v));
+        uint8_t index=v, tablelo, tablehi;
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x4d7cu+(uint8_t)(2u*index)),&tablelo));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x4d7du+(uint8_t)(2u*index)),&tablehi));
+        uint16_t entry=(uint16_t)(tablelo|((uint16_t)tablehi<<8));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(entry+1u),&tablelo));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(entry+2u),&tablehi));
+        assert(theron_v1_scene_cold_bus_read(bus,0x4ec3,&v) && v==tablelo);
+        assert(theron_v1_scene_cold_bus_read(bus,0x4ec4,&v) && v==tablehi);
+        memcpy(ram,saved_ram,8192); memcpy(cd,saved_cd,262144);
+        free(saved_ram); free(saved_cd);
+        puts("PASS: authentic stage command and nested transfer setup");
+    }
 cleanup_case:
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);

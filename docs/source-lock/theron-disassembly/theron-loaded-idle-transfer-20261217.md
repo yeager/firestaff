@@ -21,3 +21,8 @@ $36F8/$36FB to $3142, and verify that $5A is cleared. The $FE path
 computes the sector count with $ED9F, calls $E900, and follows the
 observed $ECCD/$F337 and status-return path. The CD error branch remains
 unsupported. This path alone does not establish a playable dungeon.
+
+The live idle regression also records the initial $3142 return through
+$311A/$4F65 and the next $313F dispatch to $36CC. The $ECEB error
+classifier has separate source-scoped tests. The observed startup runs
+do not enter that error path.

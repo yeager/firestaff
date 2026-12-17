@@ -59,6 +59,11 @@ int main(int argc,char **argv)
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
+        static const uint16_t idle_return_path[]={
+            0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
+            0x40cf,0x40e4,0x313f,0x36cc,0x37d8,0xe009
+        };
+        size_t idle_return_index=0;
         unsigned frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<50000000u && frames<150 && result==THERON_FRONTEND_STEP) {
@@ -74,7 +79,10 @@ int main(int argc,char **argv)
                 if (cd_call && pc==0x3843u) cd_return=true;
                 if (cd_return && pc==0x36f8u) tail_clear=true;
                 if (tail_clear && pc==0x36fbu) tail_return=true;
-                if (tail_return && pc==0x3142u) { caller_return=true; break; }
+                if (tail_return && pc==0x3142u) caller_return=true;
+                if (idle_return_index<sizeof idle_return_path/sizeof idle_return_path[0] &&
+                    pc==idle_return_path[idle_return_index]) ++idle_return_index;
+                if (caller_return) break;
             }
             if (pc==0x4910u) selected=true;
             if (selected && pc==0x40e4u) cleared=true;
@@ -104,6 +112,7 @@ int main(int argc,char **argv)
         if (idle_stage) {
             assert(frames && idle_call && nested && scanned && descriptor && service && transfer && cd_call && cd_return && tail_clear && tail_return && caller_return);
             assert(ram[0x5a]==0);
+            assert(idle_return_index==sizeof idle_return_path/sizeof idle_return_path[0]);
             size_t bank=(0x80u-0x68u)*8192u;
             assert(cd[bank+(0x0ec3u)]==cd[bank+0x0431u]);
             assert(cd[bank+(0x0ec4u)]==cd[bank+0x0432u]);

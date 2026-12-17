@@ -145,8 +145,13 @@ TheronV1CdFinishResult theron_v1_syscard_cd_finish_step(
     case 0xece7: cmp(&c,0); c.pc=0xece9; n=2; break;
     case 0xece9: c.pc=(c.p&2u) ? 0xecb4 : 0xeceb; n=(c.p&2u) ? 4 : 2; break;
     case 0xecb4: if (!poppc(b,&c)) return THERON_CD_FINISH_INVALID; n=7; returned=true; break;
-    /* The error path requires the separate $E20B recovery owner. */
-    case 0xeceb: *cycles=0; return THERON_CD_FINISH_BOUNDARY;
+    /* $ECEB calls the shared error classifier. $ECEE tests its carry. */
+    case 0xeceb: case 0xecf1:
+        *cycles=0; return THERON_CD_FINISH_BOUNDARY;
+    case 0xecee: c.pc=(c.p&1u) ? 0xecf0 : 0xecf1; n=(c.p&1u) ? 2 : 4; break;
+    case 0xecf0:
+        if (!poppc(b,&c)) return THERON_CD_FINISH_INVALID;
+        n=7; returned=true; break;
     case 0xeb16: c.a=2; nz(&c,c.a); c.pc=0xeb18; n=2; break;
     case 0xeb18: case 0xeb1c:
         if (!wr(b,c.pc==0xeb18 ? 0x20fa : 0x20fb,c.a)) return THERON_CD_FINISH_INVALID;
