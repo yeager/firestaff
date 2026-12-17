@@ -40,6 +40,11 @@ static uint32_t physical_address(const TheronV1SceneColdMappedBus *bus, uint16_t
     return ((uint32_t)bus->mpr[logical>>13]<<13) | (logical&0x1fffu);
 }
 
+static bool known(const uint8_t *bits,unsigned offset)
+{ return (bits[offset>>3]&(1u<<(offset&7u)))!=0; }
+static void establish(uint8_t *bits,unsigned offset)
+{ bits[offset>>3]|=(uint8_t)(1u<<(offset&7u)); }
+
 bool theron_v1_scene_cold_bus_read(TheronV1SceneColdMappedBus *bus,
     uint16_t logical, uint8_t *value)
 {
@@ -50,12 +55,17 @@ bool theron_v1_scene_cold_bus_read(TheronV1SceneColdMappedBus *bus,
         if (!bus->storage.system_rom) return false;
         *value=bus->storage.system_rom[physical];
     }
-    else if (bank>=0x68u && bank<=0x87u)
-        *value=bus->storage.cd_ram[physical-0x68u*8192u];
+    else if (bank>=0x68u && bank<=0x87u) {
+        unsigned index=physical-0x68u*8192u;
+        if (bus->validity && !known(bus->validity->cd_known,index)) return false;
+        *value=bus->storage.cd_ram[index];
+    }
     else if (bank==0xf7u)
         *value=bus->backup_enabled && offset<2048u ? bus->storage.backup_ram[offset] : 0xffu;
-    else if (bank>=0xf8u && bank<=0xfbu)
+    else if (bank>=0xf8u && bank<=0xfbu) {
+        if (bus->validity && !known(bus->validity->main_known,offset)) return false;
         *value=bus->storage.main_ram[offset];
+    }
     else if (bus->storage.read_other)
         return bus->storage.read_other(bus->storage.other_context,physical,value);
     else return false;
@@ -69,12 +79,17 @@ bool theron_v1_scene_cold_bus_write(TheronV1SceneColdMappedBus *bus,
     uint32_t physical=physical_address(bus,logical);
     unsigned bank=physical>>13, offset=physical&0x1fffu;
     if (bank<0x40u) return bus->storage.system_rom!=NULL; /* optional ROM */
-    if (bank>=0x68u && bank<=0x87u)
-        bus->storage.cd_ram[physical-0x68u*8192u]=value;
+    if (bank>=0x68u && bank<=0x87u) {
+        unsigned index=physical-0x68u*8192u;
+        bus->storage.cd_ram[index]=value;
+        if (bus->validity) establish(bus->validity->cd_known,index);
+    }
     else if (bank==0xf7u) {
         if (bus->backup_enabled && offset<2048u) bus->storage.backup_ram[offset]=value;
-    } else if (bank>=0xf8u && bank<=0xfbu)
+    } else if (bank>=0xf8u && bank<=0xfbu) {
         bus->storage.main_ram[offset]=value;
+        if (bus->validity) establish(bus->validity->main_known,offset);
+    }
     else if (bus->storage.write_other)
         return bus->storage.write_other(bus->storage.other_context,physical,value);
     else return false;

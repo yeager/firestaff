@@ -27,10 +27,19 @@ typedef struct {
     void *other_context;
 } TheronV1SceneColdBusStorage;
 
+/* Optional byte validity for a direct game entry. Unknown RAM reads fail
+ * until a live bus write establishes the byte. The tracker must outlive
+ * the bound bus and any stage-two handoff. */
+typedef struct {
+    uint8_t main_known[THERON_COLD_BUS_MAIN_BYTES/8u];
+    uint8_t cd_known[THERON_COLD_BUS_CD_BYTES/8u];
+} TheronV1ColdMemoryValidity;
+
 typedef struct {
     TheronV1SceneColdBusStorage storage;
     uint8_t mpr[8];
     bool backup_enabled, bound;
+    TheronV1ColdMemoryValidity *validity;
 } TheronV1SceneColdMappedBus;
 
 /* Bind caller-owned live storage and an explicit MPR state. No memory is reset.

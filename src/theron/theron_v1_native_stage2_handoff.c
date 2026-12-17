@@ -25,6 +25,7 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
         return false;
     TheronV1NativeColdRuntime *runtime=&out->runtime;
     runtime->host.bus.backup_enabled=bus->backup_enabled;
+    runtime->host.bus.validity=bus->validity;
     runtime->line.master.elapsed_master=old->master.elapsed_master;
     if (!theron_v1_native_cold_runtime_attach_cd(runtime,old->cd) ||
         (old->timer && !theron_v1_host_line_clock_attach_timer(&runtime->line,old->timer)) ||

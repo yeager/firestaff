@@ -1,3 +1,7 @@
+## 2026-12-17 — establish the observed game entry ABI
+
+- Initialize the authenticated game bootstrap and the source-observed $4002 CPU state. Track RAM validity across stage handoff and reject unknown reads. JP/US tests verify the initial source instructions. The timed path through the VRAM clear and full launch remain open.
+
 ## 2026-12-17 — add bounded native CD-DA playback
 
 - Bind authenticated JP PCM tracks 13 and 17 to the native CD drive and master-clock mixer. Test track-addressed play, pause, loop, end IRQ and fade on trv2. Other tracks, US audio and subchannel remain open.
