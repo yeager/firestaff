@@ -60,4 +60,8 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_native_stage_scan_entry_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_stage_descriptor_owns(uint16_t pc);
+bool theron_v1_native_stage_descriptor_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_stage_root_frame(TheronV1SceneColdMappedBus *,uint8_t sp,unsigned off);
 #endif

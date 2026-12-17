@@ -1,4 +1,5 @@
 #include "theron_v1_native_idle_call.h"
+#include "theron_v1_native_boot_pointer.h"
 static const uint8_t code[]={
     0xc8,0xb1,0x1c,0xa8,0xa5,0x1c,0x48,0xa5,0x1d,0x48,0x44,0x09,
     0x68,0x85,0x1d,0x68,0x85,0x1c,0x4c,0xf5,0x40,
@@ -23,7 +24,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
         rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&y) && x==lo && y==hi;
 }
 static bool root(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return (uint8_t)(sp+off)==0xffu || frame(b,sp,off,0x1d,0x40); }
+{ return theron_v1_native_stage_root_frame(b,sp,off); }
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u)); }
 static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t z,uint8_t y,uint8_t *v)

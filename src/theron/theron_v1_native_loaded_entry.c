@@ -10,6 +10,7 @@
 #include "theron_v1_native_irq_dispatch.h"
 #include "theron_v1_native_graphics_4875.h"
 #include "theron_v1_native_idle_call.h"
+#include "theron_v1_native_idle_alternate.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_native_loaded_vdc.h"
 #include "theron_v1_native_loaded_video_init.h"
@@ -4808,8 +4809,16 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         dir_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x40d1))
         return theron_v1_native_joy_call_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 &&
+        ((cpu->pc>=0x42beu && cpu->pc<=0x42d0u) ||
+         (cpu->pc>=0x41b9u && cpu->pc<=0x41c4u && dir_frame(b,cpu->sp,0,0x42c6))))
+        return theron_v1_native_idle_alternate_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && cpu->pc>=0x4291u && cpu->pc<0x42beu)
         return theron_v1_native_idle_call_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 && theron_v1_native_stage_descriptor_owns(cpu->pc))
+        return theron_v1_native_stage_descriptor_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_far_owns(cpu->pc))
         return theron_v1_native_stage_far_step(b,cpu,cycles) ?

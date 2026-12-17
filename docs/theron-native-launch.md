@@ -310,3 +310,8 @@ when the live mapping establishes $80. Nested return frames remain on the
 CPU stack. JP and US idle regressions reach the nested indexed dispatch,
 while the held-Run regressions reach $4875. Neither path establishes a
 playable dungeon.
+
+The idle $445F stage writes its live three-byte transfer descriptor and
+calls the shared $4F5E service. The JP/US idle test checks the descriptor
+and reaches the service's indexed dispatch. The alternate $42BE wrapper
+preserves the source cursor around its nested scan.

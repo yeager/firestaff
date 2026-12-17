@@ -59,20 +59,22 @@ int main(int argc,char **argv)
         /* Hold Run at the live game handoff. Verify the source dispatch
          * reaches the tile routine selected by the original JP/US data. */
         bool selected=false, cleared=false, trampoline=false, graphics=false;
-        bool idle_call=false, nested=false, scanned=false;
+        bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false;
         unsigned frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<5000000u && frames<150 && result==THERON_FRONTEND_STEP) {
+        while (steps++<50000000u && frames<150 && result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (idle_stage) {
                 if (pc==0x4291u) idle_call=true;
                 if (idle_call && pc==0x40ccu) nested=true;
-                if (nested && pc==0x40e1u) { scanned=true; break; }
+                if (nested && pc==0x40e1u) scanned=true;
+                if (scanned && pc==0x445fu) descriptor=true;
+                if (descriptor && pc==0x313fu) { service=true; break; }
             }
             if (pc==0x4910u) selected=true;
             if (selected && pc==0x40e4u) cleared=true;
             if (cleared && pc==0x464fu) trampoline=true;
-            if (trampoline && pc==0x4875u) { graphics=true; break; }
+            if (!idle_stage && trampoline && pc==0x4875u) { graphics=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -90,7 +92,12 @@ int main(int argc,char **argv)
         }
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
-        if (idle_stage) assert(frames && idle_call && nested && scanned);
+        if (idle_stage) {
+            assert(frames && idle_call && nested && scanned && descriptor && service);
+            size_t bank=(0x80u-0x68u)*8192u;
+            assert(cd[bank+(0x0ec3u)]==cd[bank+0x0431u]);
+            assert(cd[bank+(0x0ec4u)]==cd[bank+0x0432u]);
+        }
         else assert(frames && selected && cleared && trampoline && graphics);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
