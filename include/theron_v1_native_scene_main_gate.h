@@ -1,0 +1,35 @@
+#ifndef THERON_V1_NATIVE_SCENE_MAIN_GATE_H
+#define THERON_V1_NATIVE_SCENE_MAIN_GATE_H
+
+#include "theron_v1_scene_cold_host.h"
+
+/* Authenticated game-owned main-loop and display entry instructions. */
+typedef struct {
+    uint8_t main[42], wait[12], display[8], mapper[10];
+    uint16_t wait_pc, display_pc, mapper_pc;
+    uint32_t tag;
+} TheronV1NativeSceneMainSource;
+
+bool theron_v1_native_scene_main_read(const uint8_t *,size_t,const char *,
+    TheronV1NativeSceneMainSource *);
+
+typedef enum {
+    THERON_NATIVE_MAIN_INVALID=-1,
+    THERON_NATIVE_MAIN_STEP,
+    THERON_NATIVE_MAIN_CALL,
+    THERON_NATIVE_MAIN_CALL_A097
+} TheronV1NativeSceneMainResult;
+
+/* Execute one instruction from $4050 through the $A097 call. The wait
+ * samples the actual $28B7 byte and retains A across comparisons. CALL
+ * leaves a real JSR frame on the live stack; the caller executes the
+ * selected external routine and resumes at its actual RTS destination.
+ * CALL_A097 likewise leaves the JSR frame and PC=$A097 for the scene owner.
+ * The caller owns clock advancement, IRQ sampling and later display work.
+ * Entry requires MPR2=$68, MPR0=$FF, MPR1=$F8, MPR7=$00 and binary mode. */
+TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
+    const TheronV1NativeSceneMainSource *,TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *,
+    const TheronV1SceneColdMappedBus *,uint16_t pc);
+#endif

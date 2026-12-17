@@ -1,3 +1,7 @@
+## 2026-12-17 — verify native scene main gate
+
+- Authenticate JP/US main-loop and mapper source, and test the bounded transition through the $A097 call on original media. External service returns in this test are controlled. Live timing and service handoffs remain open.
+
 ## 2026-12-17 — execute banked initializer
 
 - Verify the live $45A6 block transfer and return to $401F on JP and US.

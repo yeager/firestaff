@@ -375,3 +375,7 @@ on both regions. The initializer continuation remains open.
 
 The $45A6 initializer now executes its live $A7-byte transfer and returns
 to $401F on JP and US.
+
+The authenticated main-gate helper covers $4050 through the $A097 call,
+including regional service targets and mapper state. Its focused test supplies
+controlled service returns. The live timed handoff remains to be verified.

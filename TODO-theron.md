@@ -1,3 +1,7 @@
+## 2026-12-17 — connect the scene main gate
+
+The bounded $4050 to $A097 gate is verified against regional source. Connect it to the live timed owner and verify actual service returns, IRQs and scene entry from startup.
+
 ## 2026-12-17 — continue the native held-Run path
 
 The paired live tests reach $401F through the $45A6 initializer. Continue
