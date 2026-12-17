@@ -145,6 +145,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_ground_bridge",
     "theron_v1_scene_ground_handler",
     "theron_v1_stage2_return",
+    "theron_v1_stage3_brk",
     "theron_v1_scene_project_arithmetic",
     "theron_v1_scene_selector_world",
     "theron_v1_scene_open_scan",
