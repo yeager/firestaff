@@ -65,7 +65,7 @@ int nexus_v1_bpk_capture_surface(
  * span from entry 55 and 103 writer-verified fragments from entries 55, 57,
  * 58 and 72. This does not compose text,
  * animated CRAM, other layers or authorize a complete panel. The destination
- * is a 320x224 NBG0 index plane; pixels outside the rectangle are preserved.
+ * is a 320x224 NBG0 index plane; pixels outside the proven spans are preserved.
  * Failure leaves the destination unchanged. */
 #define NEXUS_V1_LOAD_NBG0_WIDTH 320U
 #define NEXUS_V1_LOAD_NBG0_HEIGHT 224U
