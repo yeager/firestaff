@@ -19,8 +19,19 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
         frame(b,sp,off+4u,0x40,0x48)) return true;
-    /* $383E calls $E009 after its local transfer returns to $3843.
-     * The enclosing game JSR $383E returns to $4841. */
+    if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
+        frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31)) return true;
+    /* $ECC6 calls $E900 on the $FE path of $EC05. */
+    if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
+        frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31))
+        return true;
+
+    /* $3840 calls $E009. The descriptor caller is $36F5 ->
+     * $383E, itself called by $313F -> $36CC. Check every frame. */
+    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0xf7,0x36) &&
+        frame(b,sp,off+4u,0x41,0x31)) return true;
+
+    /* $383E called directly by $483E. */
     if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
         return true;
 
@@ -75,7 +86,7 @@ TheronV1CdHandshakeResult theron_v1_syscard_cd_handshake_step(
         b->mpr[1]!=0xf8 || b->mpr[7]!=0 || (cpu->p&0x28u))
         return THERON_CD_HANDSHAKE_INVALID;
     uint16_t pc=cpu->pc;
-    if (pc==0xec51u) {
+    if (pc==0xec51u || pc==0xecc9u) {
         if (!outer(b,cpu->sp,0) &&
             !(frame(b,cpu->sp,0,0xcf,0x40) && frame(b,cpu->sp,2,0x6b,0x40)) &&
             !(frame(b,cpu->sp,0,0xf7,0xeb) && frame(b,cpu->sp,2,0xa6,0x40)))

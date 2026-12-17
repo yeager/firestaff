@@ -33,8 +33,12 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    /* $383E calls $E009 after its local transfer returns to $3843.
-     * The enclosing game JSR $383E returns to $4841. */
+    /* $3840 calls $E009. The descriptor caller is $36F5 ->
+     * $383E, itself called by $313F -> $36CC. Check every frame. */
+    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0xf7,0x36) &&
+        frame(b,sp,off+4u,0x41,0x31)) return true;
+
+    /* $383E called directly by $483E. */
     if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
         return true;
 

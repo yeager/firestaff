@@ -16,8 +16,17 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    /* $383E calls $E009 after its local transfer returns to $3843.
-     * The enclosing game JSR $383E returns to $4841. */
+    /* $ECC6 calls $E900 on the $FE path of $EC05. */
+    if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
+        frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31))
+        return true;
+
+    /* $3840 calls $E009. The descriptor caller is $36F5 ->
+     * $383E, itself called by $313F -> $36CC. Check every frame. */
+    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0xf7,0x36) &&
+        frame(b,sp,off+4u,0x41,0x31)) return true;
+
+    /* $383E called directly by $483E. */
     if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
         return true;
 
@@ -50,7 +59,10 @@ TheronV1CdInputResult theron_v1_syscard_cd_input_step(
     uint8_t v,lo,hi;
     unsigned n;
     switch(c.pc) {
-    case 0xec5c: case 0xec5f: *cycles=0; return THERON_CD_INPUT_BOUNDARY;
+    case 0xecc9: cmp(&c,0xc8); c.pc=0xeccb; n=2; break;
+    case 0xeccb: c.pc=(c.p&2u) ? 0xeccd : 0xece4; n=(c.p&2u) ? 2 : 4; break;
+    case 0xeccd: case 0xece4: case 0xec5c: case 0xec5f:
+        *cycles=0; return THERON_CD_INPUT_BOUNDARY;
     case 0xec51: case 0xec58: cmp(&c,0xc8); c.pc+=2; n=2; break;
     case 0xec53: c.pc=(c.p&2u) ? 0xec55 : 0xec5f; n=(c.p&2u) ? 2 : 4; break;
     case 0xec55:

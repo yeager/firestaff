@@ -2052,15 +2052,21 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
         return THERON_STAGE2_TIMED_BLOCKED;
     if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
     if (t->cd_prefix_phase==8u) {
-        /* A loaded $383E caller receives the same CD result at $3843.
-         * Require its enclosing live $4840 return frame. */
-        uint8_t lo=0,hi=0;
+        /* Both loaded $383E callers receive the CD result at $3843.
+         * Verify the enclosing JSR frames before resuming the game. */
+        uint8_t lo=0,hi=0,outer_lo=0,outer_hi=0;
         bool ram_return=!t->cd_exec_active && t->host->cpu.pc==0x3843u &&
             theron_v1_scene_cold_bus_read(&t->host->bus,
                 (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+1u)),&lo) &&
             theron_v1_scene_cold_bus_read(&t->host->bus,
                 (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+2u)),&hi) &&
-            lo==0x40 && hi==0x48;
+            ((lo==0x40 && hi==0x48) ||
+             (lo==0xf7 && hi==0x36 &&
+              theron_v1_scene_cold_bus_read(&t->host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+3u)),&outer_lo) &&
+              theron_v1_scene_cold_bus_read(&t->host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+4u)),&outer_hi) &&
+              outer_lo==0x41 && outer_hi==0x31));
         if (!ram_return && t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
             t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
         }
@@ -2106,7 +2112,9 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
         } else if (t->cd_prefix_phase==5u) {
             TheronV1CdHandshakeResult r=theron_v1_syscard_cd_handshake_step(&t->host->bus,&t->host->cpu,&cycles);
             if (r==THERON_CD_HANDSHAKE_BOUNDARY) {
-                if (t->host->cpu.pc!=0xec51u) { t->cd_prefix_phase=4; continue; }
+                if (t->host->cpu.pc!=0xec51u && t->host->cpu.pc!=0xecc9u) {
+                    t->cd_prefix_phase=4; continue;
+                }
                 t->cd_prefix_phase=6; continue;
             }
             valid=r==THERON_CD_HANDSHAKE_STEP;

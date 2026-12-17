@@ -56,10 +56,9 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_frontend_open(&invalid));
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
     if (run_stage || idle_stage) {
-        /* Hold Run at the live game handoff. Verify the source dispatch
-         * reaches the tile routine selected by the original JP/US data. */
-        bool selected=false, cleared=false, trampoline=false, graphics=false;
-        bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false;
+        /* Follow the live source dispatch with Run held or released. */
+        bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
+        bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         unsigned frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<50000000u && frames<150 && result==THERON_FRONTEND_STEP) {
@@ -69,12 +68,22 @@ int main(int argc,char **argv)
                 if (idle_call && pc==0x40ccu) nested=true;
                 if (nested && pc==0x40e1u) scanned=true;
                 if (scanned && pc==0x445fu) descriptor=true;
-                if (descriptor && pc==0x313fu) { service=true; break; }
+                if (descriptor && pc==0x313fu) service=true;
+                if (service && pc==0x37d8u) transfer=true;
+                if (transfer && pc==0xe009u) cd_call=true;
+                if (cd_call && pc==0x3843u) cd_return=true;
+                if (cd_return && pc==0x36f8u) tail_clear=true;
+                if (tail_clear && pc==0x36fbu) tail_return=true;
+                if (tail_return && pc==0x3142u) { caller_return=true; break; }
             }
             if (pc==0x4910u) selected=true;
             if (selected && pc==0x40e4u) cleared=true;
             if (cleared && pc==0x464fu) trampoline=true;
-            if (!idle_stage && trampoline && pc==0x4875u) { graphics=true; break; }
+            if (!idle_stage && trampoline && pc==0x4875u) graphics=true;
+            if (graphics && pc==0x4ce3u) work=true;
+            if (work && pc==0x4973u) next_stage=true;
+            if (next_stage && pc==0x4991u) flags_done=true;
+            if (flags_done && pc==0x40fdu) { flags_advance=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -93,12 +102,13 @@ int main(int argc,char **argv)
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
         if (idle_stage) {
-            assert(frames && idle_call && nested && scanned && descriptor && service);
+            assert(frames && idle_call && nested && scanned && descriptor && service && transfer && cd_call && cd_return && tail_clear && tail_return && caller_return);
+            assert(ram[0x5a]==0);
             size_t bank=(0x80u-0x68u)*8192u;
             assert(cd[bank+(0x0ec3u)]==cd[bank+0x0431u]);
             assert(cd[bank+(0x0ec4u)]==cd[bank+0x0432u]);
         }
-        else assert(frames && selected && cleared && trampoline && graphics);
+        else assert(frames && selected && cleared && trampoline && graphics && work && next_stage && flags_done && flags_advance);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

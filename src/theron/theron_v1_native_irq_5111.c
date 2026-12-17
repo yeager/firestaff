@@ -25,12 +25,13 @@ bool theron_v1_native_irq_5111_step(TheronV1SceneColdMappedBus *b,
     static const uint8_t rts[]={0x60};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 || b->mpr[7]!=0 ||
-        !bytes(b,0x49cc,caller,sizeof caller) || !bytes(b,0x5111,code,sizeof code) ||
+        (!bytes(b,0x49cc,caller,sizeof caller) && !bytes(b,0x4ce8,caller,sizeof caller)) ||
+        !bytes(b,0x5111,code,sizeof code) ||
         !bytes(b,0x5110,rts,sizeof rts)) return false;
     uint8_t lo,hi,v;
     if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&lo) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi) ||
-        lo!=0xce || hi!=0x49) return false;
+        !((lo==0xce && hi==0x49) || (lo==0xea && hi==0x4c))) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch (c.pc) {

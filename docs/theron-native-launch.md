@@ -315,3 +315,19 @@ The idle $445F stage writes its live three-byte transfer descriptor and
 calls the shared $4F5E service. The JP/US idle test checks the descriptor
 and reaches the service's indexed dispatch. The alternate $42BE wrapper
 preserves the source cursor around its nested scan.
+
+## Loaded idle transfer
+
+The idle stage can select $36CC through the indexed $313F service.
+The $37D8/$3806 helper builds its transfer parameters from live memory,
+and $36F5 calls the $383E System Card wrapper. JP and US tests cover the
+source bytes and the nested return frames. The $FE System Card mode follows
+a separate path from the ordinary mode-one read.
+
+See [the source notes](source-lock/theron-disassembly/theron-loaded-idle-transfer-20261217.md)
+for the call chain. Dungeon rendering and interaction still require
+end-to-end verification.
+
+The JP and US live idle tests now verify the $FE CD return through $36FB
+to $3142 and the clearing of $5A. The observed successful status path is
+source-owned. The CD error branch remains unsupported.

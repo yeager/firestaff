@@ -698,6 +698,52 @@ int main(int argc,char **argv)
         assert(far.pc==0x464c && far.sp==0xff);
         assert(!memcmp(prior,bus->mpr,sizeof prior));
         puts("PASS: authentic stage far-call trampoline");
+        TheronV1ColdCpu taskcpu=*cpu;
+        taskcpu.pc=0x4615; taskcpu.sp=0xff;
+        uint8_t before;
+        assert(theron_v1_scene_cold_bus_read(bus,0x205a,&before));
+        for (unsigned n=0;n<100 && taskcpu.pc!=0x461a;n++) {
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,&taskcpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"stage taskcpu rejected %04x sp=%02x\n",taskcpu.pc,taskcpu.sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(taskcpu.pc==0x461a && taskcpu.sp==0xff && !memcmp(prior,bus->mpr,sizeof prior));
+        assert(theron_v1_scene_cold_bus_read(bus,0x205a,&a) && a==0);
+        bus->mpr[2]=0x82;
+        assert(theron_v1_scene_cold_bus_read(bus,0x4def,&a) && a==0);
+        for (unsigned j=0;j<255;j++)
+            assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x4df0u+j),&a) && a==0);
+        bus->mpr[2]=prior[2];
+        (void)before;
+        puts("PASS: authentic stage banked work initialization");
+        {
+        TheronV1ColdCpu flags=*cpu;
+        flags.pc=0x4973; flags.sp=0xff; flags.y=0;
+        uint8_t slo,shi,first,second,third;
+        assert(theron_v1_scene_cold_bus_read(bus,0x201c,&slo));
+        assert(theron_v1_scene_cold_bus_read(bus,0x201d,&shi));
+        uint16_t stream=(uint16_t)(slo|((uint16_t)shi<<8));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(stream+1u),&first));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(stream+2u),&second));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(stream+3u),&third));
+        for (unsigned n=0;n<20 && flags.pc!=0x40fd;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,&flags,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(flags.pc==0x40fd && flags.sp==0xff);
+        assert(theron_v1_scene_cold_bus_read(bus,0x27c7,&a) && a==(first ? 0 : 0xff));
+        if (!first) {
+            assert(theron_v1_scene_cold_bus_read(bus,0x27c2,&a) && a==second);
+            assert(theron_v1_scene_cold_bus_read(bus,0x27c3,&a) && a==third);
+            assert(theron_v1_scene_cold_bus_read(bus,0x27c6,&a) && a==0);
+        }
+        puts("PASS: authentic bank-$80 stage stream flags");
+        }
+
+
         /* The nested dispatcher first maps the SysCard-selected bank. */
         TheronV1ColdCpu scan=*cpu;
         scan.pc=0x40cc; scan.sp=0xff;
