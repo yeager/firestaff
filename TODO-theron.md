@@ -3400,3 +3400,5 @@ Continue the tile-family dispatch and the $C950 firmware UI table projection.
 
 Continue the timed projection after the divide return and verify the
 remaining tile-family dispatch against the original code.
+
+Continue the nested loaded-item iteration after its source dispatch.
