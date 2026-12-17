@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB local floor sensor rotation and Atari projectile drawing order.
+
 - Restore CSB wall sensor sound, one-shot and delayed/local effects.
 
 - Correct CSB floor sensor applicability and possession checks on departure.

@@ -59492,6 +59492,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_native_asset_load
         LABELS "tier2;csb;atari;assets;real-media;skip-safe")
 endif()
 
+add_executable(test_csb_v1_atari_f0115_projectile_slot_order
+    tests/test_csb_v1_atari_f0115_projectile_slot_order.c
+    src/csb/csb_v1_atari_f0115_projectile_plan.c)
+target_include_directories(test_csb_v1_atari_f0115_projectile_slot_order PRIVATE include)
+add_test(NAME csb_v1_atari_f0115_projectile_slot_order
+    COMMAND test_csb_v1_atari_f0115_projectile_slot_order)
+
 # ReDMCSB DUNVIEW.C F0115 source plan for live CSB Atari creatures. This
 # probe reads the selected original C558; it is skipped when that user-owned
 # Atari package is not available in the local development workspace.

@@ -18394,8 +18394,163 @@ static void test_wall_f0272_remote_flags(void)
           "F0272 local wall effect does not schedule a remote event");
 }
 
+static void test_f0276_object_local_rotation(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+    int wall;
+
+    for (wall = 0; wall <= 1; ++wall) {
+        uint16_t first = (uint16_t)((2u << 14) | (3u << 10));
+        uint16_t second = (uint16_t)(((wall ? 2u : 3u) << 14) |
+                                     (3u << 10) | 4u);
+        int dropped;
+        make_real_format_c011_rotation_dungeon(&dungeon, raw, sizeof(raw));
+        raw[real_format_square_offset(0, 0)] = (uint8_t)(0x10u | (wall ? 0u : 0x20u));
+        test_put_le16(raw, 66, first);
+        test_put_le16(raw, 68, second);
+        test_put_le16(raw, 70, 1u);
+        test_put_le16(raw, 72, (uint16_t)((DM1_EFFECT_SET << 3) | 0x0800u));
+        test_put_le16(raw, 74, (uint16_t)(DM1_EFFECT_TOGGLE << 4));
+        test_put_le16(raw, 102, 0);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.leader_index = 0;
+        profile.party_state.LeaderHandThing = (uint16_t)(5u << 10);
+        profile.party_x = 0;
+        profile.party_y = 1;
+        profile.party_dir = 0;
+        dropped = wall ? csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&profile, 0)
+                       : csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&profile, 2);
+        CHECK(dropped, "F0276 fixture drops an object");
+        CHECK(test_get_le16(raw, 66) == second,
+              "F0271 rotates matching wall cell or all floor sensors");
+        CHECK(profile.timeline_queue.eventCount == 0,
+              "F0276 local rotation does not schedule a remote event");
+    }
+}
+
+static void test_f0276_group_local_rotation(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    struct DM1_Event_V1 event;
+    uint16_t first = (uint16_t)((2u << 14) | (3u << 10));
+    uint16_t second = (uint16_t)((3u << 14) | (3u << 10) | 1u);
+
+    setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[3] = 160;
+    dungeon.thing_type_counts[3] = 2;
+    dungeon.square_first_thing_count = 2;
+    /* The seeded F0209 direction is north from map 1 (1,1). */
+    raw[9 + real_format_square_offset(1, 0)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 120, first);
+    test_put_le16(raw, 122, (uint16_t)(4u << 10));
+    test_put_le16(raw, 160, second);
+    test_put_le16(raw, 162, 1u); /* C001 floor sensor */
+    test_put_le16(raw, 164, (uint16_t)((DM1_EFFECT_SET << 3) | 0x0800u));
+    test_put_le16(raw, 166, (uint16_t)(DM1_EFFECT_TOGGLE << 4));
+    test_put_le16(raw, 168, THING_ENDOFLIST);
+    test_put_le16(raw, 170, 0u); /* Disabled companion in a different cell. */
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "F0276 group fixture queues behavior");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0276 group fixture dispatches behavior");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 0) == second,
+          "F0271 rotates all floor sensors after group arrival");
+    CHECK(profile.timeline_queue.eventCount == 1,
+          "F0276 group local rotation does not enqueue a remote effect");
+}
+
+static void test_f0276_group_floor_object_occupancy(void)
+{
+    int object_present;
+    for (object_present = 0; object_present <= 1; ++object_present) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[256];
+        struct DM1_Event_V1 event;
+        uint16_t sensor = (uint16_t)(3u << 10);
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        dungeon.thing_data_bases[3] = 160;
+        dungeon.thing_type_counts[3] = 1;
+        dungeon.thing_data_bases[5] = 200;
+        dungeon.thing_type_counts[5] = 1;
+        dungeon.square_first_thing_count = 2;
+        raw[9 + real_format_square_offset(1, 0)] = (uint8_t)((1u << 5) | 0x10u);
+        test_put_le16(raw, 120, sensor);
+        test_put_le16(raw, 122, (uint16_t)(4u << 10));
+        test_put_le16(raw, 160, object_present ? (uint16_t)(5u << 10) : THING_ENDOFLIST);
+        test_put_le16(raw, 162, 1u);
+        test_put_le16(raw, 164, (uint16_t)((DM1_EFFECT_SET << 3) | 4u | 0x0800u));
+        test_put_le16(raw, 166, 0u);
+        test_put_le16(raw, 200, THING_ENDOFLIST);
+        test_put_le16(raw, 202, 8u);
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1;
+        event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "F0276 group occupancy fixture queues behavior");
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "F0276 group occupancy fixture dispatches behavior");
+        /* MOVESENS.C F0276:1666-1669 skips C001 if an object is present. */
+        CHECK((test_get_le16(raw, 162) & 0x7fu) == (object_present ? 1u : 0u),
+              "F0276 C001 group arrival respects existing floor objects");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) == THING_ENDOFLIST,
+              "F0276 group leaves the source square");
+    }
+}
+
+static void test_f0276_floor_object_party_occupancy(void)
+{
+    int on_party;
+    for (on_party = 0; on_party <= 1; ++on_party) {
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        uint8_t raw[256];
+        make_real_format_c011_rotation_dungeon(&dungeon, raw, sizeof(raw));
+        raw[real_format_square_offset(0, 0)] = 0x30u;
+        test_put_le16(raw, 68, THING_ENDOFLIST);
+        test_put_le16(raw, 70, 1u);
+        test_put_le16(raw, 72, (uint16_t)((DM1_EFFECT_SET << 3) | 4u | 0x0800u));
+        test_put_le16(raw, 74, 0u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.leader_index = 0;
+        profile.party_state.LeaderHandThing = (uint16_t)(5u << 10);
+        profile.party_x = 0;
+        profile.party_y = on_party ? 0 : 1;
+        profile.party_dir = 0;
+        CHECK(csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+                  &profile, on_party ? 0 : 2),
+              "F0276 fixture drops an object onto the floor");
+        /* MOVESENS.C F0267:806,896 and F0276:1666-1669. */
+        CHECK((test_get_le16(raw, 70) & 0x7fu) == (on_party ? 1u : 0u),
+              "F0276 C001 object arrival respects party occupancy");
+    }
+}
+
 int main(void)
 {
+    test_f0276_floor_object_party_occupancy();
+    test_f0276_group_floor_object_occupancy();
+    test_f0276_group_local_rotation();
+    test_f0276_object_local_rotation();
     test_wall_f0272_remote_flags();
     test_input_floor_object_sensor_ignores_party();
     test_csb_f0284_compass_status_refresh();

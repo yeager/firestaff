@@ -8166,6 +8166,9 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
     const unsigned absolute_cell =
         ((unsigned)view_cell + (unsigned)(runtime->party_dir & 3)) & 3u;
     int projectile_index;
+    size_t slot_order[PROJECTILE_LIST_CAPACITY], order_index, thing_count = 0;
+    uint16_t things[1024];
+    int chain_thing;
 
     if (!state || !dungeon || !runtime || !framebuffer ||
         framebuffer_width < 320 || framebuffer_height < 200 ||
@@ -8174,9 +8177,20 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         return 0;
     }
 
-    for (projectile_index = 0;
-         projectile_index < PROJECTILE_LIST_CAPACITY;
-         ++projectile_index) {
+    /* ReDMCSB DUNVIEW.C:5677 restarts at the first square Thing
+     * for each cell. Slot allocation order can differ from list order. */
+    chain_thing = csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, map_x, map_y);
+    while (chain_thing >= 0 && chain_thing != CSB_THING_ENDOFLIST &&
+           chain_thing != CSB_THING_PARTY && thing_count < 1024u) {
+        things[thing_count++] = (uint16_t)chain_thing;
+        chain_thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            dungeon, (uint16_t)chain_thing);
+    }
+    csb_v1_atari_f0115_projectile_slot_order(
+        things, thing_count, PROJECTILE_LIST_CAPACITY, slot_order);
+    for (order_index = 0; order_index < PROJECTILE_LIST_CAPACITY; ++order_index) {
+        projectile_index = (int)slot_order[order_index];
         const struct ProjectileInstance_Compat *projectile =
             &runtime->projectiles.entries[projectile_index];
         uint16_t projectile_thing;

@@ -1,4 +1,5 @@
 #include "csb_v1_atari_f0115_projectile_plan.h"
+#include <errno.h>
 #include "csb_v1_atari_f0115_explosion_plan.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
@@ -452,6 +453,61 @@ static int check_original_media_live_projectile(const char *graphics_path,
         goto done_view;
     }
 
+    /* Two C14s in the same cell are painted in square-chain order,
+     * regardless of their runtime slot numbers. Use distinct source effects
+     * so reversing the draws changes overlapping pixels. */
+    {
+        const uint16_t first = (uint16_t)((2u << 14) | (14u << 10) | 1u);
+        const uint16_t second = (uint16_t)((2u << 14) | (14u << 10));
+        struct ProjectileInstance_Compat *other = &runtime.projectiles.entries[1];
+        dungeon.thing_type_counts[14] = 2;
+        dungeon.raw_map_data_base = 94;
+        dungeon.level_offsets[0] = 110;
+        raw[110 + 3 * 8] = 0x11u;
+        put_le16(raw, 76u, first);
+        put_le16(raw, 78u, second);
+        put_le16(raw, 80u, 0xff80u);
+        put_le16(raw, 86u, second);
+        put_le16(raw, 88u, 0xff81u);
+        raw[90] = 255u;
+        raw[91] = 32u;
+        *other = runtime.projectiles.entries[0];
+        other->slotIndex = 1;
+        memset(expected, 0x5a, sizeof(expected));
+        runtime.projectiles.entries[0].reserved3 = 0;
+        if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+                view, &dungeon, &runtime, expected, 320, 200, 3, 0, 0, 2) != 0)
+            goto done_view;
+        other->reserved3 = 0;
+        runtime.projectiles.entries[0].reserved3 = 1;
+        if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+                view, &dungeon, &runtime, expected, 320, 200, 3, 0, 0, 2) != 0)
+            goto done_view;
+        other->reserved3 = 1;
+        memset(actual, 0x5a, sizeof(actual));
+        if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+                view, &dungeon, &runtime, actual, 320, 200, 3, 0, 0, 2) != 0 ||
+            memcmp(actual, expected, sizeof(actual)) != 0) {
+            fprintf(stderr, "F0115 C14 raster does not follow square-chain order\n");
+            goto done_view;
+        }
+        /* Detach slot 1 while leaving it active. It must not be painted. */
+        put_le16(raw, 76u, second);
+        memset(actual, 0x5a, sizeof(actual));
+        memset(expected, 0x5a, sizeof(expected));
+        if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+                view, &dungeon, &runtime, actual, 320, 200, 3, 0, 0, 2) != 0)
+            goto done_view;
+        other->reserved3 = 0;
+        if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+                view, &dungeon, &runtime, expected, 320, 200, 3, 0, 0, 2) != 0 ||
+            memcmp(actual, expected, sizeof(actual)) != 0) {
+            fprintf(stderr, "detached F0115 C14 was painted\n");
+            goto done_view;
+        }
+        init_live_projectile_fixture(&dungeon, raw, 1);
+    }
+
     /* A detached C14 record is not drawable merely because the runtime
      * projectile list still contains the stale slot. */
     init_live_projectile_fixture(&dungeon, raw, 0);
@@ -620,6 +676,25 @@ int main(void)
     int result;
 
     if (!path || !path[0]) return 77;
+    {
+        /* CTest supplies the optional media path even on machines without
+         * the game. Skip an absent outer file, but still fail on malformed
+         * media or access errors. Virtual members follow the first ::. */
+        const char *member = strstr(path, "::");
+        size_t length = member ? (size_t)(member - path) : strlen(path);
+        char *outer = malloc(length + 1);
+        FILE *file;
+        int error;
+        if (!outer) return 1;
+        memcpy(outer, path, length);
+        outer[length] = '\0';
+        errno = 0;
+        file = fopen(outer, "rb");
+        error = errno;
+        free(outer);
+        if (file) fclose(file);
+        else if (error == ENOENT || error == ENOTDIR) return 77;
+    }
     csb_atari_st_graphics_loader_init(&loader);
     if (!csb_atari_st_graphics_loader_open(&loader, path)) {
         fprintf(stderr, "cannot open original Atari GRAPHICS.DAT: %s\n", path);

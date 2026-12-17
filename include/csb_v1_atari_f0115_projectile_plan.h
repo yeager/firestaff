@@ -91,4 +91,9 @@ int csb_v1_atari_f0115_plan_projectile(
     const CSB_V1_AtariF0115ProjectileInput *input,
     CSB_V1_AtariF0115ProjectilePlan *out_plan);
 
+/* F0115 scans C14 Things in square-list order. Remaining runtime slots
+ * retain their existing order for live unlinked creature projectiles. */
+void csb_v1_atari_f0115_projectile_slot_order(
+    const uint16_t *things, size_t count, size_t slot_count, size_t *slots);
+
 #endif

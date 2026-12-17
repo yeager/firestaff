@@ -311,3 +311,23 @@ int csb_v1_atari_f0115_plan_projectile(
     }
     return CSB_V1_ATARI_F0115_PROJECTILE_DRAW_PROJECTILE;
 }
+
+void csb_v1_atari_f0115_projectile_slot_order(
+    const uint16_t *things, size_t count, size_t slot_count, size_t *slots)
+{
+    size_t i, n = 0;
+    if (!slots) return;
+    for (i = 0; things && i < count; ++i) {
+        size_t slot = things[i] & 0x03ffu;
+        size_t j;
+        if (((things[i] >> 10) & 15u) != 14u || slot >= slot_count)
+            continue;
+        for (j = 0; j < n && slots[j] != slot; ++j) {}
+        if (j == n) slots[n++] = slot;
+    }
+    for (i = 0; i < slot_count; ++i) {
+        size_t j;
+        for (j = 0; j < n && slots[j] != i; ++j) {}
+        if (j == n) slots[n++] = i;
+    }
+}

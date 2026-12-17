@@ -2724,3 +2724,12 @@ damage and final random state.
 F0308 combat snapshots now preserve zero and signed byte values for MEDIA722,
 and retain unsigned values for MEDIA029. A C38 runtime regression exercises
 zero and negative Luck through the native attack path.
+## CSB local sensor effects and Atari projectile ordering (2026-12-17)
+
+ReDMCSB MOVESENS.C F0276 rotates the square's wall sensors after
+local clear and toggle effects for groups and objects. Controlled
+runtime tests cover both paths and C001 occupancy checks for the party,
+groups and objects. DUNVIEW.C F0115 scans projectiles
+in square-list order for each cell. The Atari renderer now preserves
+that order, with a fallback for unlinked runtime slots. Focused tests
+cover ordering and overlapping pixels. Interactive comparison remains open.

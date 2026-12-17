@@ -15681,6 +15681,7 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
     int first_thing;
     int thing;
     int guard;
+    int pending_local_effect = DM1_EFFECT_NONE;
 
     if (!profile || !dungeon || profile->dungeon_handle != dungeon ||
         !dungeon->raw_data || dungeon->square_bytes != 1 ||
@@ -15714,6 +15715,8 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
         int scan;
         int scan_guard;
         int another_group = 0;
+        int object_present = 0;
+        int sensor_type;
         int trigger;
         int sensor_effect;
 
@@ -15727,10 +15730,10 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
         }
         type_data = csb_v1_runtime_read_u16(record + 2);
         {
-            int st = (int)(type_data & 0x007Fu);
-            if (st != DM1_SENSOR_FLOOR_CREATURE &&
-                st != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
-                st != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE) {
+            sensor_type = (int)(type_data & 0x007Fu);
+            if (sensor_type != DM1_SENSOR_FLOOR_CREATURE &&
+                sensor_type != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
+                sensor_type != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE) {
                 thing = csb_v1_runtime_sensor_next_thing(
                     dungeon, (uint16_t)thing);
                 continue;
@@ -15747,9 +15750,14 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
                 another_group = 1;
                 break;
             }
+            if (scan_type > 4 && scan_type < 14) object_present = 1;
             scan = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)scan);
         }
-        if (scan_guard >= 128 || another_group) {
+        /* MOVESENS.C F0276:1666-1669 excludes C001 when another
+         * object already occupies the square. C002/C007 allow objects. */
+        if (scan_guard >= 128 || another_group ||
+            (sensor_type == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
+             object_present)) {
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
             continue;
         }
@@ -15786,6 +15794,8 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
             int local_effect = (int)((target_word >> 4) & 0x0FFFu);
             if (local_effect == 10) {
                 csb_v1_runtime_add_party_steal_skill_experience(profile, 0);
+            } else {
+                pending_local_effect = local_effect;
             }
         } else {
             csb_v1_runtime_trigger_remote_sensor_event_after(
@@ -15796,6 +15806,11 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
                 (int)((flags_word >> 7) & 0x0Fu));
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+    }
+    if (pending_local_effect == DM1_EFFECT_CLEAR ||
+        pending_local_effect == DM1_EFFECT_TOGGLE) {
+        (void)csb_v1_runtime_rotate_wall_cell_sensors(
+            dungeon, level, map_x, map_y, -1);
     }
 }
 
@@ -15930,10 +15945,12 @@ static void csb_v1_runtime_process_object_floor_sensors_at(
             scan = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)scan);
         }
         if (sensor_type == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT) {
-            /* F0276:1666-1669 — C001 skips when another object or a group
-             * occupies the square (PartySquare is a party-path input and
-             * does not apply to this object bridge). */
-            if (object_present || group_present) {
+            /* MOVESENS.C F0267:806,896 passes PartySquare for object
+             * moves too. F0276:1666-1669 excludes C001 when the party,
+             * another object or a group already occupies the square. */
+            if ((level == profile->current_level &&
+                 map_x == profile->party_x && map_y == profile->party_y) ||
+                object_present || group_present) {
                 thing = csb_v1_runtime_sensor_next_thing(
                     dungeon, (uint16_t)thing);
                 continue;
@@ -16010,7 +16027,7 @@ static void csb_v1_runtime_process_object_floor_sensors_at(
             level,
             map_x,
             map_y,
-            csb_v1_teleporter_rotation_thing_cell_pc34_compat(placed_thing));
+            -1);
     }
 }
 
