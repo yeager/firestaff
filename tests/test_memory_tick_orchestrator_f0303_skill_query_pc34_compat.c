@@ -8421,7 +8421,27 @@ static void test_f0308_luck_bounds(void) {
 }
 
 
+static void test_f0311_atari_f20_load_and_rng(void) {
+    DM1F0230DexteritySourceInputPc34_Compat source = { 60, 300, 400, 0 };
+    struct RngState_Compat actual, expected;
+    int dexterity, high, low, raw;
+    assert(F0730_COMBAT_RngInit_Compat(&actual, 42));
+    expected = actual;
+    raw = 60 + F0732_COMBAT_RngRandom_Compat(&expected, 8);
+    raw -= ((raw >> 1) * 300) / 400;
+    high = 100 - F0732_COMBAT_RngRandom_Compat(&expected, 8);
+    low = 1 + F0732_COMBAT_RngRandom_Compat(&expected, 8);
+    raw >>= 1;
+    if (raw < low) raw = low;
+    if (raw > high) raw = high;
+    assert(F0311_COMBAT_GetDexterityForAtariF20Source_Compat(
+        &source, &actual, &dexterity));
+    assert(dexterity == raw);
+    assert(memcmp(&actual, &expected, sizeof(actual)) == 0);
+}
+
 int main(void) {
+    test_f0311_atari_f20_load_and_rng();
     test_f0308_luck_bounds();
     test_live_defender_luck_snapshot();
     if (getenv("FIRESTAFF_TEST_LIVE_LUCK_ONLY")) return 0;

@@ -21865,6 +21865,26 @@ static int orch_apply_f0207_creature_attack_compat(
                 &attacker, &defender, &world->masterRng, &combat,
                 orch_resolve_f0230_champion_damage_source_compat,
                 &sourceDamage, &postlude, &dexteritySource);
+        } else if (world->pc34F0306FirstOperandFirst) {
+            /* CHAMPION.C F0311 and PROJEXPL.C F0230: Atari and F20
+             * calculate load-adjusted dexterity before the hit roll.
+             * These editions do not have MEDIA609's minimum of two. */
+            const struct ChampionState_Compat* champion =
+                &world->party.champions[targetChampion];
+            DM1F0230DexteritySourceInputPc34_Compat dexteritySource = {0};
+            if (!defender.isResting && attacker.dexterity != 255) {
+                dexteritySource.currentDexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
+                dexteritySource.load = champion->load;
+                dexteritySource.maximumLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+                    champion, dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+                        champion->inventory[CHAMPION_SLOT_FEET], world->party.direction),
+                    world->pc34F0306FirstOperandFirst);
+                dexteritySource.resting = world->partyIsResting || world->lifecycle.rest.isResting;
+            }
+            meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
+                &attacker, &defender, &world->masterRng, &combat,
+                orch_resolve_f0230_champion_damage_source_compat,
+                &sourceDamage, &postlude, &dexteritySource);
         } else {
             meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
                 &attacker, &defender, &world->masterRng, &combat,

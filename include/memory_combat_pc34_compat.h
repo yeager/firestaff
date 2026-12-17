@@ -396,6 +396,9 @@ typedef struct DM1F0230DexteritySourceInputPc34_Compat {
 
 /* Additive F0193 source primitives. Snapshot query remains read-only;
  * these explicit consumers own F0311/F0308 RNG and live Luck writeback. */
+int F0311_COMBAT_GetDexterityForAtariF20Source_Compat(
+    const DM1F0230DexteritySourceInputPc34_Compat* source,
+    struct RngState_Compat* rng, int* outDexterity);
 int F0311_COMBAT_GetDexterityForI34ESource_Compat(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
     struct RngState_Compat* rng,int* outDexterity);
@@ -409,6 +412,14 @@ int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
 /* PROJEXPL.C F0230:1387-1407: invoke the native damage owner before the
  * poison coin/F0307. Missing callback/postlude fails closed; no legacy
  * damage or scalar poison fallback is used on this source boundary. */
+int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude,
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource);
+
 int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
     const struct CombatantCreatureSnapshot_Compat* attacker,
     struct CombatantChampionSnapshot_Compat* defender,

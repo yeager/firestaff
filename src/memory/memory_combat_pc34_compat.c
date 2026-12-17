@@ -1028,9 +1028,9 @@ int F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
 /* I34E FIRES F0311 image E170..E1F9; F0230 calls it at 278D before
  * threshold RANDOM32 at 2795. All inputs are ephemeral actual source data.
  * Do not make a read-only champion snapshot consume these three samples. */
-static int combat_f0311_dexterity_i34e(
+static int combat_f0311_dexterity_source(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
-    struct RngState_Compat* rng, int* outDexterity)
+    struct RngState_Compat* rng, int* outDexterity, int clampMinimum)
 {
     int dexterity, high, low;
     int32_t penalty;
@@ -1045,7 +1045,7 @@ static int combat_f0311_dexterity_i34e(
     /* Original signed16 -= assignment wraps through the WORD arm. */
     word = (uint16_t)((uint16_t)dexterity - (uint16_t)penalty);
     dexterity = word < UINT16_C(0x8000) ? (int)word : (int)word - 65536;
-    if (dexterity < 2) dexterity = 2; /* MEDIA609 includes I34E. */
+    if (clampMinimum && dexterity < 2) dexterity = 2; /* MEDIA609. */
     if (source->resting) dexterity >>= 1;
     high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
     low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
@@ -1057,11 +1057,18 @@ static int combat_f0311_dexterity_i34e(
 }
 
 /* Narrow source primitives for F0193; no damage/PARRY/wake work. */
+int F0311_COMBAT_GetDexterityForAtariF20Source_Compat(
+    const DM1F0230DexteritySourceInputPc34_Compat* source,
+    struct RngState_Compat* rng, int* outDexterity)
+{
+    return combat_f0311_dexterity_source(source, rng, outDexterity, 0);
+}
+
 int F0311_COMBAT_GetDexterityForI34ESource_Compat(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
     struct RngState_Compat* rng, int* outDexterity)
 {
-    return combat_f0311_dexterity_i34e(source,rng,outDexterity);
+    return combat_f0311_dexterity_source(source,rng,outDexterity,1);
 }
 /* Exact source primitive with an optional receipt of ACTUAL RNG calls.
  * Exported F0193 ABI below retains the same inputs/output and source order. */
@@ -1116,7 +1123,7 @@ static int combat_resolve_creature_melee(
     struct CombatResult_Compat* out,
     DM1ChampionDamageResolver_Compat resolveDamage, void* context,
     DM1CreatureMeleePostlude_Compat* postlude,
-    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource)
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource, int i34Source)
 {
     int rand1;
     int rand2;
@@ -1168,13 +1175,13 @@ static int combat_resolve_creature_melee(
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
         if (dexteritySource) {
-            if (!combat_f0311_dexterity_i34e(dexteritySource, rng, &dexterity)) return 0;
+            if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity, i34Source)) return 0;
             out->rngCallCount += 3;
         }
         rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         out->rawAttackRoll = rand1;
-        if (dexteritySource) {
+        if (i34Source) {
             /* I34E FIRES image27AD CMP DX,AX / 27AF JB: WORD arithmetic
              * wraps a negative threshold; do not use host signed compare. */
             uint16_t threshold = (uint16_t)rand1;
@@ -1194,7 +1201,7 @@ static int combat_resolve_creature_melee(
         }
         if (dexFails) {
             luckyRngCalls = 0;
-            if(dexteritySource){
+            if(i34Source){
                 if(!combat_f0308_i34e_counted(defender,rng,60,
                         &defenderEscapes,&luckyRngCalls))return 0;
             }else{
@@ -1347,7 +1354,7 @@ int F0736_COMBAT_ResolveCreatureMelee_Compat(
     struct RngState_Compat* rng, struct CombatResult_Compat* out)
 {
     return combat_resolve_creature_melee(attacker, defender, rng, out,
-        NULL, NULL, NULL, NULL);
+        NULL, NULL, NULL, NULL, 0);
 }
 
 int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
@@ -1363,7 +1370,7 @@ int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
         return 0;
     }
     return combat_resolve_creature_melee(attacker, defender, rng, out,
-        resolveDamage, context, postlude, NULL);
+        resolveDamage, context, postlude, NULL, 0);
 }
 
 int F0736_COMBAT_ResolveCreatureMeleeForI34ESource_Compat(
@@ -1380,7 +1387,22 @@ int F0736_COMBAT_ResolveCreatureMeleeForI34ESource_Compat(
         return 0;
     }
     return combat_resolve_creature_melee(attacker, defender, rng, out,
-        resolveDamage, context, postlude, dexteritySource);
+        resolveDamage, context, postlude, dexteritySource, 1);
+}
+
+/* F0230 on Atari/F20 calls F0311 without MEDIA609's minimum clamp. */
+int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude,
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource)
+{
+    if (postlude) memset(postlude, 0, sizeof(*postlude));
+    if (!resolveDamage || !postlude || !dexteritySource) return 0;
+    return combat_resolve_creature_melee(attacker, defender, rng, out,
+        resolveDamage, context, postlude, dexteritySource, 0);
 }
 
 /* ==========================================================
