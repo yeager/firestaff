@@ -1573,16 +1573,17 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
         uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
         int size = 0;
         const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
-        if (r && size >= 4 &&
-            csb_v1_runtime_object_icon_index(&bp->runtime, candidate) == 147) {
+        if (r && size >= 4) {
             thing = candidate; record = (uint8_t *)r; break;
         }
     }
-    CHECK(index >= 0 && record, "F31 original dungeon contains champion bones");
+    /* The original startup dungeon contains no champion bones. Use a
+     * native junk record as a controlled bones fixture and restore it. */
+    CHECK(index >= 0 && record, "F31 dungeon supplies a native junk record");
     if (index < 0 || !record) return;
     {
         unsigned char frame[320 * 200];
-        const uint8_t hi = record[3];
+        const uint8_t lo = record[2], hi = record[3];
         char name[64];
         int wrong = 0, pixels = 0;
         snprintf(name, sizeof(name), "%.*s %s", CHAMPION_NAME_LENGTH,
@@ -1590,6 +1591,7 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
                  bp->runtime.object_names[147]);
         CHECK(strlen(name) <= 18u, "F31 bones name fits the native C506 zone");
         if (strlen(name) > 18u) return;
+        record[2] = (uint8_t)((lo & 0x80u) | 5u);
         record[3] = (uint8_t)((hi & 0x3fu) | ((unsigned)index << 6));
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
@@ -1598,7 +1600,7 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
-              "F31 C071 inspects native champion bones");
+              "F31 C071 inspects controlled champion bones");
         memset(frame, 0, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
         for (int c = 0; name[c]; ++c)
@@ -1614,6 +1616,7 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
         CHECK(pixels > 0 && !wrong, "F31 F0342 prefixes bones with the source champion name");
         (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
             vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record[2] = lo;
         record[3] = hi;
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
     }

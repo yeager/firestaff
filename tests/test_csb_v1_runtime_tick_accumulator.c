@@ -14295,6 +14295,56 @@ static void test_csb_f0318_death_drops_slots_in_source_order(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    uint8_t raw[192];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = 0;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_dir = 0;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].MaximumHealth = 100;
+    p.party_state.Champions[0].Cell = 0;
+    p.party_state.Champions[0].ActionDefense = (uint16_t)action_defense;
+    memset(p.party_state.Champions[0].Slots, 0xff,
+           sizeof(p.party_state.Champions[0].Slots));
+    p.party_state.Champions[0].Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR] =
+        (uint16_t)vitality;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = seed;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0),
+          "F0366 vitality fixture queues movement");
+    CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+              result.movement_blocked_by_wall,
+          "F0366 vitality fixture hits a wall");
+    CHECK(p.csbwin_random_seed != seed && p.champion_pending_damage[0] > 0,
+          "F0366 vitality fixture executes damage");
+    return p.champion_pending_damage[0];
+}
+
+static void test_csb_f0313_zero_vitality(void)
+{
+    /* F0313 uses the same modulus for 0 and 7. F0366 targets two
+     * wound slots and turns their defenses into pending damage. */
+    unsigned seed = 8u * 0x9e3779b9u;
+    int zero = test_csb_wall_damage_at_vitality(0, seed, 5);
+    int seven = test_csb_wall_damage_at_vitality(7, seed, 5);
+    CHECK(zero == 2 && seven == 2,
+          "F0313 zero vitality uses the source defense modulus");
+}
+
 static void test_input_current_stairs_turn_and_back_take_stairs(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17510,6 +17560,7 @@ int main(void)
     test_timeline_wall_gate_and_generator_sensor_mutations();
     test_input_forward_c008_party_possession_sensor();
     test_csb_f0318_death_drops_slots_in_source_order();
+    test_csb_f0313_zero_vitality();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_input_floor_sensor_leave_before_enter();
     test_input_turn_nondirectional_hold_sensor();

@@ -10265,10 +10265,9 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         CSB_V1_STAT_DEX,
         CSB_V1_STAT_CUR);
     out->skillLevelParry = csb_v1_runtime_imported_skill_level(champion, 7);
-    out->statisticVitality = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_VIT,
-        CSB_V1_STAT_CUR);
+    /* F0313 draws from (current vitality >> 3) + 1, even at zero. */
+    out->statisticVitality = (uint8_t)champion->Statistics[
+        CSB_V1_STAT_VIT][CSB_V1_STAT_CUR];
     /* F0307 uses the current statistic even when it is zero. */
     out->statisticAntifire = (uint8_t)champion->Statistics[
         CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR];

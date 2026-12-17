@@ -1,3 +1,10 @@
+## CSB wall action vitality (2026-12-17)
+
+F0313 now uses the actual current vitality, including zero, when resolving
+a wall action. A source input fixture distinguishes zero from the previous
+fallback value. The F31 bone description pixel fixture now uses a controlled
+native junk record: the original startup dungeon contains no bones.
+
 ## Native CSB D1 ceiling pits and F31 armour (2026-12-17)
 
 Empty Amiga and FM Towns D1 corridors now draw the source C067/C066
