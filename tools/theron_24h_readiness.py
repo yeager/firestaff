@@ -101,6 +101,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_draw_jp",
     "theron_v1_scene_object_call",
     "theron_v1_scene_direction_zero",
+    "theron_v1_scene_clip_prefix",
+    "theron_v1_scene_clip_prefix_trace",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
     "theron_v1_scene_ground_plain",

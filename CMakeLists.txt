@@ -70051,6 +70051,22 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_clip_prefix.c")
+    add_executable(test_theron_v1_scene_clip_prefix tests/test_theron_v1_scene_clip_prefix.c)
+    target_link_libraries(test_theron_v1_scene_clip_prefix PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_clip_prefix PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_clip_prefix PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_clip_prefix COMMAND test_theron_v1_scene_clip_prefix)
+    add_test(NAME theron_v1_scene_clip_prefix_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_clip_prefix_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_clip_prefix>")
+    set_tests_properties(theron_v1_scene_clip_prefix theron_v1_scene_clip_prefix_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_zero.c")
     add_executable(test_theron_v1_scene_direction_zero tests/test_theron_v1_scene_direction_zero.c)
     target_link_libraries(test_theron_v1_scene_direction_zero PRIVATE firestaff_theron)
