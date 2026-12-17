@@ -48970,6 +48970,19 @@ set_tests_properties(nexus_v1_native_menu_mouse_title PROPERTIES
     SKIP_RETURN_CODE 77
 )
 
+# Verify the in-game SDL mouse route against the Japanese retail title.
+add_test(
+    NAME nexus_v1_runtime_title_mouse
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_runtime_title_mouse.sh
+            $<TARGET_FILE:firestaff>
+            ${CMAKE_BINARY_DIR}
+)
+set_tests_properties(nexus_v1_runtime_title_mouse PROPERTIES
+    ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus"
+    LABELS "tier1;nexus;menu;mouse;real-media;skip-safe"
+    SKIP_RETURN_CODE 77
+)
+
 add_test(
     NAME nexus_v1_iso_only_launch
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_iso_only_launch.sh

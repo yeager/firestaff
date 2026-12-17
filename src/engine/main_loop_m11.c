@@ -14134,6 +14134,25 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
              ev.button.button == SDL_BUTTON_MIDDLE ||
              ev.button.button == SDL_BUTTON_RIGHT)) {
             if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                if (gameView->nexusState.title_active ||
+                    gameView->nexusState.startup_save_select_active ||
+                    gameView->nexusState.champion_select_active) {
+                    if (ev.button.button == SDL_BUTTON_LEFT && gameViewResult &&
+                        m11_map_window_pointer_to_game_source(gameView,
+                            (int)ev.button.x, (int)ev.button.y, &mappedX, &mappedY)) {
+                        *gameViewResult = m11_current_mouse_HandlePointerButton(
+                            gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        if (g_m11_debug_startup_detail)
+                            printf("firestaff: nexus startup-pointer window=%d,%d source=%d,%d result=%d menu=%d selection=%d configuration=%d\n",
+                                (int)ev.button.x, (int)ev.button.y, mappedX, mappedY,
+                                (int)*gameViewResult, gameView->nexusState.retail_title_menu.menu_active,
+                                (int)gameView->nexusState.retail_title_menu.selection,
+                                gameView->nexusState.retail_title_menu.configuration_active);
+                        if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                            return M12_MENU_INPUT_NONE;
+                    }
+                    continue;
+                }
                 /* Nexus's retail callback is not yet semantically bound to
                  * individual regions. Never send a hand-pointer click into
                  * the generic DM1 click dispatcher. */
@@ -14963,6 +14982,25 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
              ev.button.button == SDL_BUTTON_MIDDLE ||
              ev.button.button == SDL_BUTTON_RIGHT)) {
             if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                if (gameView->nexusState.title_active ||
+                    gameView->nexusState.startup_save_select_active ||
+                    gameView->nexusState.champion_select_active) {
+                    if (ev.button.button == SDL_BUTTON_LEFT && gameViewResult &&
+                        m11_map_window_pointer_to_game_source(gameView,
+                            (int)ev.button.x, (int)ev.button.y, &mappedX, &mappedY)) {
+                        *gameViewResult = m11_current_mouse_HandlePointerButton(
+                            gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        if (g_m11_debug_startup_detail)
+                            printf("firestaff: nexus startup-pointer window=%d,%d source=%d,%d result=%d menu=%d selection=%d configuration=%d\n",
+                                (int)ev.button.x, (int)ev.button.y, mappedX, mappedY,
+                                (int)*gameViewResult, gameView->nexusState.retail_title_menu.menu_active,
+                                (int)gameView->nexusState.retail_title_menu.selection,
+                                gameView->nexusState.retail_title_menu.configuration_active);
+                        if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                            return M12_MENU_INPUT_NONE;
+                    }
+                    continue;
+                }
                 /* The hand-pointer action callback is not yet bound to
                  * retail consumers. Keep its clicks inert, and route only
                  * left-clicks on the authentic movement pad to locomotion. */
