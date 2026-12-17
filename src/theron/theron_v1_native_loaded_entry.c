@@ -2993,7 +2993,7 @@ static TheronV1LoadedEntryResult loaded_item_row_return(TheronV1SceneColdMappedB
     unsigned n;
     if (jp && off==0) { CHECK(dir_pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; }
     else if (jp && off==1) { --c.x; nz(&c,c.x); ++c.pc; n=2; }
-    else if (jp && off==2) { c.pc=(uint16_t)(base+((c.p&0x80u) ? 4u : 0u));
+    else if (jp && off==2) { c.pc=(c.p&0x80u) ? (uint16_t)(base+4u) : (uint16_t)(base-0x11u);
         n=(c.p&0x80u) ? 2 : 4; }
     else if ((!jp && off==0) || (jp && off==4)) {
         CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));

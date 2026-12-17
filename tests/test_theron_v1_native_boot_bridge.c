@@ -4,6 +4,7 @@
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_boot.h"
@@ -130,6 +131,7 @@ int main(int argc,char **argv)
     unsigned before_vdc_selected=0;
     uint16_t before_vdc_address=0;
     bool item_copy_seen=false;
+    bool row_branch_checked=false;
     uint8_t item_stack[6]={0};
     bool item_input_seen=false;
     bool checkpoint_seen=false, ram_call_seen=false, helper_seen=false;
@@ -137,6 +139,16 @@ int main(int argc,char **argv)
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
         r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (jp && !row_branch_checked && stage->runtime.host.cpu.pc==0x5351) {
+            /* Exercise the taken branch with a copy of the live CPU and
+             * the actual caller stack. The branch does not write memory. */
+            TheronV1ColdCpu c=stage->runtime.host.cpu;
+            unsigned cycles=0;
+            c.p&=(uint8_t)~0x80u;
+            assert(theron_v1_native_loaded_entry_step(bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==0x533e && cycles==4);
+            row_branch_checked=true;
+        }
         if (!vdc_row_seen && stage->runtime.host.cpu.pc==(jp ? 0x53b2 : 0x5338)) {
             vdc_row_seen=true; before_vdc_cpu=stage->runtime.host.cpu;
             memcpy(before_vdc_vram,vdc->vram,sizeof before_vdc_vram);
@@ -355,6 +367,7 @@ int main(int argc,char **argv)
     assert(ram[0x10]==zp_lo && ram[0x11]==zp_hi);
     uint16_t pointer=(uint16_t)((published_lo|((uint16_t)published_hi<<8))+0x11u);
     assert(ram[2]==(uint8_t)pointer && ram[3]==(uint8_t)(pointer>>8));
+    assert(row_branch_checked==jp);
     assert(item_copy_seen && item_copy_ptr==(jp ? 0x56e1 : 0x5667) &&
         before_vdc_cpu.x==0xff && before_vdc_cpu.y==32 && ram[0x1e8]==0x56 && ram[0x1e9]==(uint8_t)item_copy_ptr && ram[0x1ea]==9);
     assert(ram[0x1e6]==(uint8_t)(jp ? 0x56ac : 0x5632) &&
