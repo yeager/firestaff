@@ -91,12 +91,10 @@ static const int16_t scale[49] = {
     724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552,
 };
 
-bool theron_v1_adpcm_clock(Theron_V1_AdpcmDevice *d, int16_t *sample)
+bool theron_v1_adpcm_decode_nibble(Theron_V1_AdpcmDevice *d,uint8_t nibble,int16_t *sample)
 {
     static const int8_t adjust[8]={-1,-1,-1,-1,2,4,6,8};
-    if (!d || !sample || !d->busy) return false;
-    if (!d->low_nibble) d->byte_latch=d->ram[d->position];
-    unsigned nibble=d->low_nibble ? d->byte_latch & 15u : d->byte_latch >> 4;
+    if (!d || !sample || nibble>15u) return false;
     int s=scale[d->step];
     int delta=s/8;
     if (nibble & 4u) delta+=s;
@@ -109,6 +107,15 @@ bool theron_v1_adpcm_clock(Theron_V1_AdpcmDevice *d, int16_t *sample)
     int next=(int)d->step+adjust[nibble & 7u];
     d->step=(uint8_t)(next<0 ? 0 : next>48 ? 48 : next);
     *sample=d->predictor;
+    return true;
+}
+
+bool theron_v1_adpcm_clock(Theron_V1_AdpcmDevice *d, int16_t *sample)
+{
+    if (!d || !sample || !d->busy) return false;
+    if (!d->low_nibble) d->byte_latch=d->ram[d->position];
+    uint8_t nibble=d->low_nibble ? d->byte_latch & 15u : d->byte_latch >> 4;
+    if (!theron_v1_adpcm_decode_nibble(d,nibble,sample)) return false;
     if (d->low_nibble) {
         d->low_nibble=false;
         if (++d->position==d->end) {

@@ -109,3 +109,7 @@ authenticated $4000 instruction before transferring the power owner to stage
 two. JP/US tests verify the transport, CPU entry, peripheral ownership and
 clock continuity. The preceding System Card service and launch orchestration
 remain caller-owned.
+
+Register-triggered ADPCM playback runs on the shared master clock. The
+logical decoder supplies timestamped samples to the host mixer. Analog
+filtering and fading remain unimplemented.

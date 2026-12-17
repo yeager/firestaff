@@ -58,7 +58,11 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
         if (o->io_line->timer) { theron_v1_huc_timer_ack(o->io_line->timer); return true; }
     }
     if (a==0x1ff80bu) { o->adpcm_dma=v; return true; }
-    if (a==0x1ff808u || a==0x1ff809u || a==0x1ff80au || a==0x1ff80du) {
+    if (a==0x1ff808u || a==0x1ff809u || a==0x1ff80au ||
+        a==0x1ff80du || a==0x1ff80eu) {
+        if (a==0x1ff80du && (v&0x20u) && !o->adpcm_device.busy &&
+            o->audio.audio->host.device==&o->adpcm_device)
+            theron_v1_adpcm_host_reset(&o->audio.audio->host);
         bool ok=theron_v1_adpcm_dma_write(&o->adpcm_bus,(uint8_t)a,
             o->io_line->master.elapsed_master,v);
         if (ok && a==0x1ff80du && !o->adpcm_device.busy &&
@@ -77,7 +81,8 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
     TheronV1AdpcmSchedule *audio,TheronV1HostScanCallback scan,void *context)
 {
     if (!o || !raw || !raw->read_other || !raw->write_other ||
-        !cd || !cd->bound || cd->now || !display || !vce || !control || !audio || !scan)
+        !cd || !cd->bound || cd->now || !display || !vce || !control || !audio ||
+        audio->clocked || audio->pending || audio->phase || audio->host.active || !scan)
         return false;
     *o=(TheronV1NativePowerOn){.raw=*raw};
     o->io_line=&o->line;
@@ -92,11 +97,12 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
         !theron_v1_host_line_clock_attach_cd(&o->line,cd) ||
         !theron_v1_host_audio_clock_bind(&o->audio,&o->line,audio)) return false;
     theron_v1_adpcm_init(&o->adpcm_device);
-    if (!theron_v1_adpcm_dma_bind(&o->adpcm_bus,&o->adpcm_device,&o->adpcm_dma) ||
+    if (!theron_v1_adpcm_dma_bind(&o->adpcm_bus,&o->adpcm_device,&o->adpcm_dma,audio->rate) ||
         !theron_v1_host_line_clock_attach_adpcm_dma(&o->line,&o->adpcm_bus)) return false;
     theron_v1_scene_physical_pad_bind(&o->pad,0,NULL,NULL,NULL);
     if (!theron_v1_native_reset_timed_bind(&o->reset,&o->bus,&o->cpu,&o->audio,
         THERON_CPU_CLOCK_LOW)) return false;
+    audio->clocked=&o->adpcm_bus;
     o->bound=true; return true;
 }
 

@@ -1,3 +1,7 @@
+## 2026-12-17 — clock native ADPCM playback
+
+- Execute register-triggered playback using the shared decoder and master-clock sample events. JP/US native tests and stage handoffs pass on trv2. Analog filtering and fading remain open.
+
 ## 2026-12-17 — connect native boot entry
 
 - Execute the source-backed $EC02 jump and $4000 instruction, then transfer the live power owner to stage two. JP/US tests verify the handoff and peripheral state on trv2.

@@ -73,7 +73,7 @@ int main(int argc,char **argv)
     theron_v1_adpcm_init(device);
     uint8_t dma_enabled=0;
     TheronV1AdpcmDma dma;
-    assert(theron_v1_adpcm_dma_bind(&dma,device,&dma_enabled));
+    assert(theron_v1_adpcm_dma_bind(&dma,device,&dma_enabled,44100));
     assert(theron_v1_host_line_clock_attach_adpcm_dma(&line,&dma));
     TheronV1HostAudioClockBridge clock={0};
     assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));

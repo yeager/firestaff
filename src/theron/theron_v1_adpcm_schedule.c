@@ -1,4 +1,5 @@
 #include "theron_v1_adpcm_schedule.h"
+#include "theron_v1_adpcm_dma.h"
 #include <limits.h>
 
 static bool valid(const TheronV1AdpcmSchedule *s)
@@ -51,6 +52,7 @@ size_t theron_v1_adpcm_schedule_mix(TheronV1AdpcmSchedule *s,
     size_t n=frames;
     if (n>THERON_V1_ADPCM_MIX_MAX) n=THERON_V1_ADPCM_MIX_MAX;
     if (n>s->pending) n=s->pending;
+    if (s->clocked) theron_v1_adpcm_dma_mix(s->clocked,s->rate,stereo,n);
     (void)theron_v1_adpcm_host_mix(&s->host,stereo,n);
     s->pending-=(uint32_t)n;
     return n;

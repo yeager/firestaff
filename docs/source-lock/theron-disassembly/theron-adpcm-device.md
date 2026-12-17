@@ -53,6 +53,15 @@ reads and writes, and CD-to-RAM DMA. Ares estimates 20 PCD clocks for RAM
 and SCSI ACK latency. Its 9,216,900 Hz PCD clock is mapped to the project
 master clock using a rational phase. The clock splits at CD and RAM events,
 settles ACK before committing the write, and then accepts the next byte.
-Unwritten RAM reads fail closed. Playback start through the register remains
-unsupported until the decoder clock is owned by the native bus. The
-half-reached interrupt follows the reference's RAM operations.
+Unwritten RAM reads fail closed. Register playback uses the same predictor,
+with the $180E divider and the PCD base sample clock. The reference advances
+the read address after each high nibble and signals end when the length
+reaches zero. With no-repeat clear, playback continues from the next RAM
+address. It does not jump back to the initial address. The half-reached
+interrupt follows the reference's RAM operations.
+
+The native clock queues timestamped predictor changes for the host mixer.
+Events falling in the same host frame are coalesced. The existing logical
+BIOS playback adapter retains its host-driven clock and cannot start while
+the register player owns the decoder. Fading and analog filtering remain
+outside this model.

@@ -10,11 +10,15 @@
 
 /* Single-threaded frame debt, not a PCM buffer. Owns the resampler; the
  * caller owns the ADPCM device and must keep it alive while bound. */
+struct TheronV1AdpcmDma;
 typedef struct {
     TheronV1AdpcmHost host;
     uint64_t phase;
     uint32_t rate, pending;
     bool initialized;
+    /* Optional borrowed native register player. Bound at master epoch zero.
+     * Its owner must outlive the schedule or the schedule must be reset. */
+    struct TheronV1AdpcmDma *clocked;
 } TheronV1AdpcmSchedule;
 
 /* Initialize a fresh schedule, or one whose pending frames were drained

@@ -354,9 +354,10 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0);
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x45));
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0x45);
-            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x20));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x20));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && (value&0x20));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x80));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x02));
-            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x22));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x34));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1809,0x12));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
@@ -410,6 +411,68 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180b,2));
             advance_hardware(owner,drive.now+120000u);
             assert(drive.phase==THERON_CD_STATUS && !(owner->adpcm_dma&3u));
+            /* Register playback uses the same authenticated bytes and
+             * predictor, with a master-clock divider and no host-drain
+             * dependency. */
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x80));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,2));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1809,0));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x10));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x34));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1809,0x12));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x0c));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180e,0x0e));
+            Theron_V1_AdpcmDevice expected=owner->adpcm_device;
+            int16_t predictor;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x6c));
+            uint64_t first=owner->adpcm_bus.sample_due;
+            advance_hardware(owner,first-1u);
+            assert(owner->adpcm_device.predictor==expected.predictor);
+            advance_hardware(owner,first);
+            assert(theron_v1_adpcm_decode_nibble(&expected,sector[0]>>4,&predictor));
+            assert(owner->adpcm_device.predictor==predictor && owner->adpcm_device.busy);
+            advance_hardware(owner,owner->adpcm_bus.sample_due);
+            assert(theron_v1_adpcm_decode_nibble(&expected,sector[0]&15u,&predictor));
+            assert(owner->adpcm_device.predictor==predictor);
+            advance_hardware(owner,owner->adpcm_bus.sample_due);
+            assert(theron_v1_adpcm_decode_nibble(&expected,sector[1]>>4,&predictor));
+            assert(owner->adpcm_device.predictor==predictor && !owner->adpcm_device.busy &&
+                owner->adpcm_bus.end);
+            /* Without no-repeat, the address continues past the length. */
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x0c));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180e,0x0f));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x2c));
+            for (unsigned j=0;j<3;j++) advance_hardware(owner,owner->adpcm_bus.sample_due);
+            assert(owner->adpcm_device.busy && owner->adpcm_bus.end &&
+                owner->adpcm_bus.read_address==0x1236);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x0c));
+            assert(!owner->adpcm_device.busy);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x1c));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x3c));
+            uint64_t remaining_ticks=1800;
+            while (remaining_ticks) {
+                uint64_t used=0;
+                TheronV1HostAudioClockResult cr=theron_v1_host_audio_clock_advance(
+                    &owner->audio,remaining_ticks,200,&used);
+                assert(used && used<=remaining_ticks);
+                remaining_ticks-=used;
+                if (cr==THERON_V1_CLOCK_BRIDGE_FRAME)
+                    assert(theron_v1_host_audio_clock_next_frame(&owner->audio));
+                else assert(cr==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+            }
+            int16_t predicted=owner->adpcm_device.predictor;
+            int16_t pcm[THERON_V1_ADPCM_MIX_MAX*2]={0};
+            size_t frames=theron_v1_adpcm_schedule_mix(&audio,pcm,THERON_V1_ADPCM_MIX_MAX);
+            bool audible=false;
+            for (size_t j=0;j<frames;j++) {
+                assert(pcm[2*j]==pcm[2*j+1]);
+                if (pcm[2*j]) audible=true;
+            }
+            assert(audible && owner->adpcm_device.predictor==predicted);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x1c));
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;

@@ -46,6 +46,9 @@ Theron_V1_AdpcmResult theron_v1_adpcm_play(Theron_V1_AdpcmDevice *device,
     const Theron_V1_SyscardAdPlayRequest *request);
 void theron_v1_adpcm_stop(Theron_V1_AdpcmDevice *device);
 Theron_V1_AdpcmStatus theron_v1_adpcm_status(const Theron_V1_AdpcmDevice *device);
+/* Decode one supplied nibble using the same persistent predictor.
+ * Used by the timed register bus as well as the logical playback device. */
+bool theron_v1_adpcm_decode_nibble(Theron_V1_AdpcmDevice *,uint8_t,int16_t *);
 /* Advance exactly one 4-bit sample clock. Output is the signed 12-bit
  * predictor, before DAC quantization and host mixing. Returns false when
  * idle. The caller owns clock generation and resampling. */
