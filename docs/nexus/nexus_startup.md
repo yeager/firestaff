@@ -2316,8 +2316,9 @@ The C adapter `nexus_v1_bpk_load_panel_base` now decodes the hash-pinned
 Japanese archive's entry 60 directly into the 320x224 NBG0 index plane at
 (16,112). It preserves pixels outside the proven spans and follows the retail
 zero-index skip. It also applies the traced 86-byte span from entry 55 at
-NBG0 offset 0xE6F and 103 additional source fragments verified against both
-retail writer traces. The coordinate table can be regenerated with
+NBG0 offset 0xE6F. Entries 55, 57 and 58 are also checked in full against
+both retail writer traces. The coordinate table retains their pixels that
+survive later drawing, plus the repeated entry-72 fragments. The coordinate table can be regenerated with
 `scripts/generate_nexus_load_nbg0_rows.py` using the pinned Japanese archive
 and retained capture directory. The real-data test compares the composed plane
 against an independent PRS3 decoder's fingerprint and every nonzero output

@@ -72,7 +72,7 @@ static int verify_retail_load_base(void)
         hash ^= plane[i];
         hash *= UINT64_C(1099511628211);
     }
-    if (hash != UINT64_C(0x15c59ed35213d255)) return 0;
+    if (hash != UINT64_C(0x32701119dbd15dd9)) return 0;
     if (capture_path && *capture_path) {
         uint8_t row[512];
         file = fopen(capture_path, "rb");

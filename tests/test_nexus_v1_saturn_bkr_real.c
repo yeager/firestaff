@@ -94,7 +94,7 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
             free(menu);
             written = 0;
             for (i = 0; i < sizeof(plane); ++i) if (plane[i]) ++written;
-            if (written != 26482U) ok = 0;
+            if (written != 42163U) ok = 0;
         }
     }
     {
