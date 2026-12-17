@@ -277,6 +277,10 @@ int dm1v1_f0265_build_move_group_event(
  *  API — Timer tick processing
  * ================================================================ */
 
+int dm1v1_event_process_tick_limit(
+    struct DM1_EventQueue_V1* queue,
+    struct DM1_TickDispatchResult_V1* outResult, int limit);
+
 int dm1v1_event_process_tick(
     struct DM1_EventQueue_V1* queue,
     struct DM1_TickDispatchResult_V1* outResult);

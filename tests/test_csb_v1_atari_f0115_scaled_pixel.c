@@ -14,6 +14,9 @@ int main(void)
             return 1;
         }
     }
+    /* C10's native 64-pixel projectile at scale 25/32 draws 50 pixels.
+     * Full-precision division incorrectly samples source pixel 60 here. */
+    if (csb_v1_atari_f0115_scaled_pixel(64, 50, 46) != 59) return 4;
     for (i = 0; i < 8; ++i)
         if (csb_v1_atari_f0115_scaled_pixel(8, 8, i) != (int)i) return 2;
     if (csb_v1_atari_f0115_scaled_pixel(0, 5, 0) != -1 ||

@@ -129,10 +129,10 @@ int main(void)
               spec && spec->priority == 15u,
               "Audible C004 plays the source switch volume and priority");
     }
-    CHECK(profile.timeline_queue.eventCount == 1 &&
-              profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
-              profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,
-          "Audible C004 retains its ordinary remote square event");
+    CHECK((raw[square_offset(0, 0)] & 0x04u) != 0 &&
+              profile.last_timeline_dispatch.count >= 2 &&
+              profile.last_timeline_dispatch.records[1].eventType == DM1_EVENT_FAKEWALL,
+          "Audible C004 dispatches its ordinary remote square event in the same tick");
 
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;

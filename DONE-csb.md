@@ -2764,3 +2764,12 @@ MEDIA009 F0115 uses F0129 and BLTSHRNK.C for creature scaling.
 The renderer now samples the fixed-point half-step origin before
 reflecting the scaled image. A data-free test covers the sampling
 sequence. Matched original frames remain open.
+
+## CSB timeline dispatch and Atari effect sampling (2026-12-17)
+
+TIMELINE.C F0261 executes each extracted event before checking the
+queue again. Newly due sensor events now run in the same tick, subject
+to the existing dispatch limit. Controlled tests cover local and remote
+sensor effects. MEDIA009 F0129 truncates its sampling ratio to ten
+fractional bits before shifting to 16.16. Projectile and explosion
+rendering now use the same source sampling rule as creatures.

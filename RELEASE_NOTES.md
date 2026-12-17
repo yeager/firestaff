@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Dispatch newly due CSB events in the same tick and correct Atari effect sampling.
+
 - Correct CSB Atari creature scaling sample positions.
 
 - Correct CSB Atari lateral projectile reflection.

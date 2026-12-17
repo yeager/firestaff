@@ -8428,30 +8428,21 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
             const int sample_y = plan.flip_vertical
                 ? plan.draw_height - 1 - y : y;
             const int dy = top + y;
-            const unsigned source_y = (unsigned)(
-                (((uint64_t)asset->height << 16) /
-                 (unsigned)plan.draw_height) / 2u + 32767u +
-                (uint64_t)sample_y *
-                (((uint64_t)asset->height << 16) /
-                 (unsigned)plan.draw_height)) >> 16;
+            const int source_y = csb_v1_atari_f0115_scaled_pixel(
+                asset->height, (unsigned)plan.draw_height, (unsigned)sample_y);
             if (dy < VIEWPORT_ORIGIN_Y || dy >= VIEWPORT_ORIGIN_Y + 136 ||
-                dy < 0 || dy >= framebuffer_height || source_y >= asset->height) {
+                dy < 0 || dy >= framebuffer_height || source_y < 0) {
                 continue;
             }
             for (int x = 0; x < plan.draw_width_pixels; ++x) {
                 const int sample_x = plan.flip_horizontal
                     ? plan.draw_width_pixels - 1 - x : x;
                 const int dx = left + x;
-                const unsigned source_x = (unsigned)(
-                    (((uint64_t)asset->width << 16) /
-                     (unsigned)plan.draw_width_pixels) / 2u + 32767u +
-                    (uint64_t)sample_x *
-                    (((uint64_t)asset->width << 16) /
-                     (unsigned)plan.draw_width_pixels)) >> 16;
+                const int source_x = csb_v1_atari_f0115_scaled_pixel(
+                    asset->width, (unsigned)plan.draw_width_pixels, (unsigned)sample_x);
                 unsigned char color;
                 if (dx < VIEWPORT_ORIGIN_X || dx >= VIEWPORT_ORIGIN_X + 224 ||
-                    dx < 0 || dx >= framebuffer_width ||
-                    source_x >= asset->width) {
+                    dx < 0 || dx >= framebuffer_width || source_x < 0) {
                     continue;
                 }
                 color = asset->pixels[source_y * asset->width + source_x];
@@ -8638,28 +8629,20 @@ static int m11_csb_atari_st_draw_explosions_for_square(
                         const int dy = top + y;
                         const int sample_y = plan.flip_vertical
                             ? plan.draw_height - 1 - y : y;
-                        const uint64_t y_ratio =
-                            ((uint64_t)asset->height << 16) /
-                            (unsigned int)plan.draw_height;
-                        const unsigned int sy = (unsigned int)(
-                            y_ratio / 2u + 32767u +
-                            (uint64_t)sample_y * y_ratio) >> 16;
+                        const int sy = csb_v1_atari_f0115_scaled_pixel(
+                            asset->height, (unsigned)plan.draw_height, (unsigned)sample_y);
                         int x;
                         if (dy < 33 || dy >= 169 || dy >= framebuffer_height ||
-                            sy >= asset->height) continue;
+                            sy < 0) continue;
                         for (x = 0; x < draw_width; ++x) {
                             const int dx = left + x;
                             const int sample_x = plan.flip_horizontal
                                 ? draw_width - 1 - x : x;
-                            const uint64_t x_ratio =
-                                ((uint64_t)asset->width << 16) /
-                                (unsigned int)draw_width;
-                            const unsigned int sx = (unsigned int)(
-                                x_ratio / 2u + 32767u +
-                                (uint64_t)sample_x * x_ratio) >> 16;
+                            const int sx = csb_v1_atari_f0115_scaled_pixel(
+                                asset->width, (unsigned)draw_width, (unsigned)sample_x);
                             unsigned char color;
                             if (dx < 48 || dx >= 272 ||
-                                dx >= framebuffer_width || sx >= asset->width)
+                                dx >= framebuffer_width || sx < 0)
                                 continue;
                             color = asset->pixels[(size_t)sy * asset->width + sx];
                             if (plan.smoke_palette) color = smoke_palette[color & 15u];

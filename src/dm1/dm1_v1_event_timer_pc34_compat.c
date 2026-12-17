@@ -655,9 +655,9 @@ static int dm1v1_classify_event(int eventType)
  *  existing Firestaff codebase.
  * ================================================================ */
 
-int dm1v1_event_process_tick(
+int dm1v1_event_process_tick_limit(
     struct DM1_EventQueue_V1* queue,
-    struct DM1_TickDispatchResult_V1* outResult)
+    struct DM1_TickDispatchResult_V1* outResult, int limit)
 {
     struct DM1_Event_V1 ev;
     struct DM1_DispatchRecord_V1* rec;
@@ -669,7 +669,8 @@ int dm1v1_event_process_tick(
     safetyLimit = DM1_EVENT_MAX_COUNT * 2;  /* prevent infinite loops */
 
     while (dm1v1_event_is_first_expired(queue) && safetyLimit > 0) {
-        if (outResult->count >= DM1_DISPATCH_MAX_PER_TICK) break;
+        if (outResult->count >= DM1_DISPATCH_MAX_PER_TICK ||
+            outResult->count >= limit) break;
         safetyLimit--;
 
         if (!dm1v1_event_extract_first(queue, &ev)) break;
@@ -690,6 +691,14 @@ int dm1v1_event_process_tick(
     }
 
     return outResult->count;
+}
+
+int dm1v1_event_process_tick(
+    struct DM1_EventQueue_V1* queue,
+    struct DM1_TickDispatchResult_V1* outResult)
+{
+    return dm1v1_event_process_tick_limit(queue, outResult,
+                                         DM1_DISPATCH_MAX_PER_TICK);
 }
 
 /* ================================================================

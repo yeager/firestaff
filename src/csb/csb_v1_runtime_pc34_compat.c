@@ -4009,6 +4009,7 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
  * animation. The caller owns the subsequent game-time and time effects. */
 static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
 {
+    struct DM1_TickDispatchResult_V1 all_dispatch;
     struct DM1_EventQueue_V1 queue_snapshot;
     struct DM1_EventQueue_V1 source_queue_snapshot;
     uint16_t source_queue_slots[DM1_DISPATCH_MAX_PER_TICK];
@@ -4018,72 +4019,86 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
     int i;
     int dispatched;
 
+    memset(&all_dispatch, 0, sizeof(all_dispatch));
     profile->timeline_queue.gameTick = profile->game_time;
-    queue_snapshot = profile->timeline_queue;
-    source_queue_snapshot = queue_snapshot;
-    while (source_count < DM1_DISPATCH_MAX_PER_TICK &&
-           dm1v1_event_is_first_expired(&queue_snapshot)) {
-        uint16_t event_index = queue_snapshot.timeline[0];
-        struct DM1_Event_V1 ignored;
+    /* F0261 extracts one event, executes it, then checks the heap again.
+     * A sensor may insert an event due at this very game time. */
+    while (all_dispatch.count < DM1_DISPATCH_MAX_PER_TICK &&
+           dm1v1_event_is_first_expired(&profile->timeline_queue)) {
+        source_count = 0;
+        memset(source_generator_consumed, 0, sizeof(source_generator_consumed));
+        queue_snapshot = profile->timeline_queue;
+        source_queue_snapshot = queue_snapshot;
+        while (source_count < 1 &&
+               dm1v1_event_is_first_expired(&queue_snapshot)) {
+            uint16_t event_index = queue_snapshot.timeline[0];
+            struct DM1_Event_V1 ignored;
 
-        source_event_indices[source_count] = event_index;
-        source_queue_slots[source_count++] = event_index < DM1_EVENT_MAX_COUNT
-            ? profile->csbwin_timeline_event_queue_slot[event_index]
-            : CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
-        if (!dm1v1_event_extract_first(&queue_snapshot, &ignored)) break;
-    }
-    for (i = 0; i < source_count; ++i) {
-        if (csb_v1_runtime_pre_dispatch_saved_csbwin_generator_timer(
-                profile, source_event_indices[i], source_queue_slots[i])) {
-            /* CSBWin owns TT_60/TT_61 before the shared M10 C60/C61 group
-             * dispatch can reinterpret timerObj8 as generic event payload.
-             * Do not alter the queued EVENT before F0239 extracts it: the
-             * queue still has to retire the exact saved TIMER slot.  Mark its
-             * dispatch receipt instead, below, before any M10 side effects. */
-            source_generator_consumed[i] = 1u;
+            source_event_indices[source_count] = event_index;
+            source_queue_slots[source_count++] = event_index < DM1_EVENT_MAX_COUNT
+                ? profile->csbwin_timeline_event_queue_slot[event_index]
+                : CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
+            if (!dm1v1_event_extract_first(&queue_snapshot, &ignored)) break;
         }
-    }
-    memset(&profile->last_timeline_dispatch, 0,
-           sizeof(profile->last_timeline_dispatch));
-    dispatched = dm1v1_event_process_tick(&profile->timeline_queue,
-                                          &profile->last_timeline_dispatch);
-    if (dispatched > 0) {
-        profile->timeline_dispatch_count += (uint32_t)dispatched;
-        for (i = 0; i < dispatched && i < source_count; ++i) {
-            if (source_event_indices[i] < DM1_EVENT_MAX_COUNT) {
-                profile->csbwin_timeline_event_queue_slot[source_event_indices[i]] =
-                    CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
-            }
-            if (source_generator_consumed[i]) {
-                /* The source handler either requeued the authenticated
-                 * ProcessTimer60and61 branch or consumed its unsupported
-                 * receipt.  In both cases shared C60/C61 must see nothing. */
-                profile->last_timeline_dispatch.records[i].eventType =
-                    DM1_EVENT_NONE;
-                profile->last_timeline_dispatch.records[i].dispatchKind =
-                    DM1_DISPATCH_UNSUPPORTED;
-                continue;
-            }
-            if (csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
-                    profile, &profile->last_timeline_dispatch.records[i],
-                    source_queue_slots[i])) {
-                /* Source-owned saved CSBWin timer functions can numerically
-                 * alias shared DM1 events. Their mutations belong exclusively
-                 * to the source-identity bridge below. */
-                profile->last_timeline_dispatch.records[i].eventType =
-                    DM1_EVENT_NONE;
+        for (i = 0; i < source_count; ++i) {
+            if (csb_v1_runtime_pre_dispatch_saved_csbwin_generator_timer(
+                    profile, source_event_indices[i], source_queue_slots[i])) {
+                /* CSBWin owns TT_60/TT_61 before the shared M10 C60/C61 group
+                 * dispatch can reinterpret timerObj8 as generic event payload.
+                 * Do not alter the queued EVENT before F0239 extracts it: the
+                 * queue still has to retire the exact saved TIMER slot.  Mark its
+                 * dispatch receipt instead, below, before any M10 side effects. */
+                source_generator_consumed[i] = 1u;
             }
         }
-        csb_v1_runtime_apply_timeline_dispatch_side_effects(
-            profile, &source_queue_snapshot, source_event_indices, dispatched);
+        memset(&profile->last_timeline_dispatch, 0,
+               sizeof(profile->last_timeline_dispatch));
+        dispatched = dm1v1_event_process_tick_limit(&profile->timeline_queue,
+                                                    &profile->last_timeline_dispatch, 1);
+        if (dispatched > 0) {
+            profile->timeline_dispatch_count += (uint32_t)dispatched;
+            for (i = 0; i < dispatched && i < source_count; ++i) {
+                if (source_event_indices[i] < DM1_EVENT_MAX_COUNT) {
+                    profile->csbwin_timeline_event_queue_slot[source_event_indices[i]] =
+                        CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
+                }
+                if (source_generator_consumed[i]) {
+                    /* The source handler either requeued the authenticated
+                     * ProcessTimer60and61 branch or consumed its unsupported
+                     * receipt.  In both cases shared C60/C61 must see nothing. */
+                    profile->last_timeline_dispatch.records[i].eventType =
+                        DM1_EVENT_NONE;
+                    profile->last_timeline_dispatch.records[i].dispatchKind =
+                        DM1_DISPATCH_UNSUPPORTED;
+                    continue;
+                }
+                if (csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
+                        profile, &profile->last_timeline_dispatch.records[i],
+                        source_queue_slots[i])) {
+                    /* Source-owned saved CSBWin timer functions can numerically
+                     * alias shared DM1 events. Their mutations belong exclusively
+                     * to the source-identity bridge below. */
+                    profile->last_timeline_dispatch.records[i].eventType =
+                        DM1_EVENT_NONE;
+                }
+            }
+            csb_v1_runtime_apply_timeline_dispatch_side_effects(
+                profile, &source_queue_snapshot, source_event_indices, dispatched);
 
-        /* A supported CSBWin timer successor retains its original TIMER
-         * record but must pass through Timer.cpp's heap adjustment before a
-         * core save can be emitted. This is intentionally a no-op when a
-         * timer was consumed or any live event lost its source receipt. */
-        (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
+            /* A supported CSBWin timer successor retains its original TIMER
+             * record but must pass through Timer.cpp's heap adjustment before a
+             * core save can be emitted. This is intentionally a no-op when a
+             * timer was consumed or any live event lost its source receipt. */
+            (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
+            for (i = 0; i < dispatched; ++i) {
+                all_dispatch.records[all_dispatch.count++] =
+                    profile->last_timeline_dispatch.records[i];
+            }
+        } else {
+            break;
+        }
     }
-
+    profile->last_timeline_dispatch = all_dispatch;
 }
 static void csb_v1_runtime_flush_sound_pc34(CSB_V1_RuntimeProfile *profile)
 {

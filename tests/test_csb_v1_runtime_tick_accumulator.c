@@ -13293,10 +13293,10 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C005 wall gate SET records the current mask bit");
     CHECK(profile.timeline_queue.eventCount == 1,
           "matching C005 HOLD gate queues one remote square effect");
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "remote wall-gate square effect fires on the next tick");
     CHECK((raw[real_format_square_offset(1, 0)] & 0x07u) == 3u,
-          "remote wall-gate effect reaches the target door and starts opening");
+          "remote wall-gate effect reaches the target door in the same tick");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "door animation continues on the next tick");
 
     make_real_format_sensor_dungeon(
         &dungeon,
@@ -13336,8 +13336,9 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
      * terminal F0271 rotation. The next, non-local gate is therefore still
      * entitled to enqueue its own remote effect; local rotation is not a
      * short-circuit for later sensors. */
-    CHECK(profile.timeline_queue.eventCount == 1,
-          "C06 local gate preserves the later wall gate's remote square effect");
+    CHECK(profile.last_timeline_dispatch.count >= 2 &&
+          profile.last_timeline_dispatch.records[1].eventType == DM1_EVENT_WALL,
+          "C06 local gate preserves and dispatches the later wall gate's remote effect");
 
     make_real_format_wall_text_dungeon(
         &dungeon,
@@ -14019,10 +14020,10 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
               test_get_le16(raw, 66) == (uint16_t)(3u << 10) &&
               test_get_le16(raw, 68) == (uint16_t)(5u << 10),
           "C49 C004 object-sensor materializes the object behind the sensor");
-    CHECK(count_queued_event_type(&profile, DM1_EVENT_FAKEWALL) == 1,
-          "C49 C004 object-sensor queues the target fakewall event");
+    CHECK((raw[real_format_square_offset(2, 0)] & 0x04u) == 0x04u,
+          "C49 C004 object-sensor opens the target fakewall in the same tick");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C49 C004 queued fakewall event fires on the next tick");
+          "C49 C004 advances to the following tick");
     CHECK((raw[real_format_square_offset(2, 0)] & 0x04u) == 0x04u,
           "C49 C004 object-sensor opens the target fakewall");
 
@@ -18812,8 +18813,57 @@ static void test_f0165_arrow_generator_reclaims_weapon(void)
           "F0165 unlinks the reclaimed weapon from its square");
 }
 
+/* TIMELINE.C F0261:1846 drains newly inserted due events too.
+ * MOVESENS.C F0272/F0268 schedule a zero-delay remote square event
+ * during the C00 wall sensor pass. */
+static void test_f0261_zero_delay_remote_sensor(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        0, (uint16_t)((0x10u << 7) | 5u),
+        (uint16_t)(DM1_EFFECT_HOLD << 3), make_sensor_target(2, 0, 0));
+    raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    queue_square_cell_event(&profile, DM1_EVENT_WALL, DM1_EFFECT_SET, 0, 0, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "F0261 processes the wall event");
+    CHECK((raw[real_format_square_offset(2, 0)] & 4u) != 0,
+          "F0261 processes the zero-delay remote fakewall in the same tick");
+    CHECK(profile.timeline_queue.eventCount == 0,
+          "F0261 leaves no expired remote event behind");
+}
+
+static void test_f0261_dispatch_limit(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    struct DM1_Event_V1 event;
+    int i, added = 0;
+    csb_v1_runtime_init(&profile, NULL);
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_WALL;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    for (i = 0; i < DM1_DISPATCH_MAX_PER_TICK + 1; ++i)
+        if (csb_v1_runtime_add_timeline_event(&profile, &event) >= 0) ++added;
+    CHECK(added == DM1_DISPATCH_MAX_PER_TICK + 1,
+          "F0261 limit fixture queues one event beyond capacity");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.last_timeline_dispatch.count == DM1_DISPATCH_MAX_PER_TICK &&
+          profile.timeline_queue.eventCount == 1,
+          "F0261 bounds dispatch and retains the remaining due event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.last_timeline_dispatch.count == 1 &&
+          profile.timeline_queue.eventCount == 0,
+          "F0261 drains the retained event on the following tick");
+}
+
 int main(void)
 {
+    test_f0261_zero_delay_remote_sensor();
+    test_f0261_dispatch_limit();
     test_f0165_arrow_generator_reclaims_weapon();
     test_f0165_boulder_generator_reclaims_junk();
     test_f0247_launcher_cell_before_allocation();
