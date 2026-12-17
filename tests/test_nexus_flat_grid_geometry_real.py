@@ -26,6 +26,11 @@ class Placement(C.Structure):
                 ("grid_rotation", C.c_uint32)]
 
 
+class FloorPlacement(C.Structure):
+    _fields_ = [("record_index", C.c_uint32), ("structure3_index", C.c_uint32),
+                ("position", C.c_int32 * 3), ("angles", C.c_uint16 * 3)]
+
+
 def main():
     bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
     lev00 = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_LEV00")
@@ -128,6 +133,13 @@ def main():
         if not place(bytes(changed), len(changed), 18, 6, C.byref(placement)) or (
                 placement.position[1] != model_y + 0x8000):
             raise ValueError("Directional placement height was not averaged")
+        floor = lib.nexus_v1_floor_decoration_placement
+        floor.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.POINTER(FloorPlacement)]
+        decoration = FloorPlacement()
+        if not floor(elevated, len(elevated), 0, C.byref(decoration)) or (
+                tuple(decoration.position) != (17 * 0x14000 + 0xa000, 0x10000,
+                                               32 * 0x14000 + 0xa000)):
+            raise ValueError("Elevated retail floor decoration has incorrect position")
         cell_vertices = lib.nexus_v1_grid_cell_vertices
         cell_vertices.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
                                   C.POINTER(Vertex)]

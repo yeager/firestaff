@@ -59,7 +59,7 @@ static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
         }
         cursor += bytes;
     }
-    if (cursor != useful - table_offset) return 0;
+    /* Other levels retain additional data after these six bounded tables. */
     mesh_block = read16(header + 0x1c);
     mesh_blocks = read16(header + 0x1e);
     mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
@@ -77,7 +77,7 @@ int nexus_v1_floor_decoration_placement(
 {
     const uint8_t *data, *grid, *record;
     uint32_t count, meshes;
-    unsigned x, z, dx, dz;
+    unsigned x, z;
     Nexus_V1_FloorDecorationPlacement result;
     if (!output || !records(dgn, size, &data, &count, &meshes, &grid) || index >= count)
         return 0;
@@ -86,16 +86,18 @@ int nexus_v1_floor_decoration_placement(
     x = record[1];
     z = record[2];
     if (x >= 63 || z >= 63) return 0;
-    for (dz = 0; dz < 2; ++dz) {
-        for (dx = 0; dx < 2; ++dx) {
-            const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
-            if ((cell[2] & 3) || cell[3] || (cell[1] & 0x30)) return 0;
-        }
+    {
+        const uint8_t *cell = grid + 8 * (z * 64 + x);
+        /* 06013a32..06013a3e uses the first vertex height for
+         * cells without the directional slope flag. */
+        if (cell[1] & 0x30u) return 0;
+        result.position[1] = (int32_t)(read16(cell + 2) & 0x3ffu);
+        if (result.position[1] & 0x200) result.position[1] -= 0x400;
+        result.position[1] *= 4096;
     }
     result.record_index = index;
     result.structure3_index = record[5];
     result.position[0] = (int32_t)(x * 0x14000u + 0xa000u) + signed_byte(record[3]) * 1024;
-    result.position[1] = 0;
     result.position[2] = (int32_t)(z * 0x14000u + 0xa000u) + signed_byte(record[4]) * 1024;
     result.angles[0] = 0;
     result.angles[1] = (uint16_t)((uint16_t)record[6] << 8);

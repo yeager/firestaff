@@ -10,7 +10,7 @@ typedef struct {
     uint16_t angles[3];
 } Nexus_V1_FloorDecorationPlacement;
 
-/* Decode a source Structure1F floor decoration on flat, zero-height ground.
+/* Decode a source Structure1F floor decoration on flat ground.
  * The caller authenticates the DGN. Output is unchanged on failure. */
 int nexus_v1_floor_decoration_placement(
     const uint8_t *dgn, size_t size, uint32_t record_index,

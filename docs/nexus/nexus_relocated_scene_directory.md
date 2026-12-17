@@ -76,8 +76,10 @@ out-of-range coordinates.
 The Structure1F floor-decoration family provides a second source of
 scene placements. The descriptor builder at `0x060166be` through
 `0x060167ea` and the node builder at `0x06013888` establish the record
-fields used by the bounded decoder. It accepts flat, zero-height
-corners and converts signed byte offsets to fixed-point positions.
+fields used by the bounded decoder. Flat cells use their source height at
+`06013a32..06013a3e`. Signed byte offsets become fixed-point positions.
+The decoder accepts levels with data following the six bounded placement
+tables. Sloped decorations still require the source angle and interpolation paths.
 
 The native matcher requires a unique source record with the same mesh
 index, position and angle words. Thirty-two captured nodes match.
