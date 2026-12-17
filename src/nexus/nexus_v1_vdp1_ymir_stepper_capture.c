@@ -1,4 +1,4 @@
-#include "nexus_v1_vdp1_ymir_stepper_capture.h"
+#include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -218,7 +218,8 @@ static void quad_setup(Quad *q, Point a, Point b, Point c, Point d)
                  cross_vectors(cd,da), cross_vectors(da,ab)};
     int signs[4], sum=0; unsigned i;
     q->dmaj = dlx; if (dly>q->dmaj) q->dmaj=dly;
-    if (drx>q->dmaj) q->dmaj=drx; if (dry>q->dmaj) q->dmaj=dry;
+    if (drx>q->dmaj) q->dmaj=drx;
+    if (dry>q->dmaj) q->dmaj=dry;
     q->dmaj &= 0xfffU; q->step=0;
     edge_setup(&q->left,a,d,q->dmaj); edge_setup(&q->right,b,c,q->dmaj);
     for(i=0;i<4;i++) { if(cs[i]==0) { q->degenerate=0; return; } signs[i]=cs[i]<0?-1:0; sum+=signs[i]; }
@@ -377,20 +378,20 @@ static int rasterize_distorted(
     Nexus_V1_Vdp1YmirCaptureSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *in,
     Nexus_V1_Vdp1YmirCaptureReceipt *out,
-    unsigned int expected_color_mode)
+    unsigned int expected_color_mode, int native_source)
 {
     Nexus_V1_Vdp1YmirCaptureReceipt rec; Nexus_V1_Vdp1TextureCommand cmd;
     Nexus_V1_Vdp1YmirCaptureSurface *tmp=NULL; Point p[4]; Quad q;
     uint16_t shade[4]={0}; int gouraud,hss,calc,clipmode,userclip,mesh,flip_h,flip_v;
     uint32_t yline; int ok=0;
-    memset(&rec,0,sizeof(rec)); rec.capture_only=1; if(!out) return 0; *out=rec;
+    memset(&rec,0,sizeof(rec)); rec.capture_only=!native_source; if(!out) return 0; *out=rec;
     if(!surface||!in||!in->command||!in->texture_bytes||
        (expected_color_mode == 1U && !in->palette_bytes)||
        in->command_size!=NEXUS_V1_VDP1_COMMAND_BYTES||in->texture_size<=0||
        (expected_color_mode == 1U && in->palette_size!=32)||
        (expected_color_mode == 5U && in->texture_size % 2 != 0)||
        (expected_color_mode == 4U && !in->texture_capture_verified)||
-       !in->command_capture_verified||
+       (!native_source && !in->command_capture_verified)||
        (expected_color_mode == 1U && (!in->source_image_join_verified||!in->palette_join_verified))||
        (expected_color_mode == 5U && !in->direct_source_join_verified)||
        !in->local_origin_verified||!in->system_clip_verified||
@@ -517,12 +518,25 @@ cleanup:
     return ok;
 }
 
+/* Internal entry point for the source-bound scene adapter. The adapter
+ * constructs the packet and texture from verified retail sources. Capture
+ * receipts are never asserted for this path. */
+int nexus_v1_vdp1_ymir_rasterize_source_distorted(
+    Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt,
+    unsigned int color_mode)
+{
+    if (color_mode != 1U && color_mode != 5U) return 0;
+    return rasterize_distorted(surface, input, receipt, color_mode, 1);
+}
+
 int nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
     Nexus_V1_Vdp1YmirCaptureSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *out_receipt)
 {
-    return rasterize_distorted(surface, input, out_receipt, 1U);
+    return rasterize_distorted(surface, input, out_receipt, 1U, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
@@ -530,7 +544,7 @@ int nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *out_receipt)
 {
-    return rasterize_distorted(surface, input, out_receipt, 5U);
+    return rasterize_distorted(surface, input, out_receipt, 5U, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
@@ -679,7 +693,7 @@ static int rasterize_normal_sprite_as_quad(
     write_le16(command + 26U, (uint16_t)y1);
     adapted = *in;
     adapted.command = command;
-    return rasterize_distorted(surface, &adapted, out, expected_color_mode);
+    return rasterize_distorted(surface, &adapted, out, expected_color_mode, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_normal(

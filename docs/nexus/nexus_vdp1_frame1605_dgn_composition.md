@@ -32,3 +32,15 @@ This verifies one emulator-captured VDP1 buffer and its retail source joins.
 It is not a complete VDP1+VDP2 output comparison, independent Saturn hardware
 parity, arbitrary-frame coverage, semantic ownership for every DGN face, or
 production-renderer admission. The replay remains capture-only.
+
+## Source-bound raster primitive
+
+The shared integer stepper also accepts a source-bound scene command through
+`nexus_v1_scene_vdp1_rasterize`. The adapter constructs the packet and texture
+from the supplied face and hash-attested DGN, and requires verified clip, origin,
+density and active palette state from its caller. The real-data test compares
+108 matching source faces with the capture stepper, including last-writer indices,
+and checks that rejected inputs leave the surface unchanged.
+
+This primitive does not establish scene ownership, command order, active state
+or frame presentation. Those remain the responsibility of the scene producer.

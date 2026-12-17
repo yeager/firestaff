@@ -1,0 +1,103 @@
+#include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_scene_face_texture.h"
+#include "nexus_v1_vdp1_ymir_stepper_internal.h"
+
+#include <limits.h>
+#include <string.h>
+
+int nexus_v1_scene_vdp1_rasterize(
+    Nexus_V1_SceneVdp1Surface *surface,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_DgnStructure3Face *source_face,
+    const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1PacketState *packet_state,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    Nexus_V1_SceneVdp1RasterReceipt result = {0};
+    Nexus_V1_SceneFaceTextureReceipt source;
+    Nexus_V1_SceneFaceTexturePackReceipt packed;
+    Nexus_V1_Vdp1YmirCaptureInput input;
+    Nexus_V1_Vdp1YmirCaptureReceipt raster;
+    Nexus_V1_Vdp1TextureCommand parsed;
+    uint16_t palette[16];
+    uint8_t packet[32], command_le[32], palette_bus[32], palette_le[32];
+    unsigned int mode;
+    size_t i, decoded_bytes;
+    if (!receipt) return 0;
+    *receipt = result;
+    if (!surface || !state || !state->state_verified || !workspace ||
+        !workspace->decoded_pixels || !workspace->packed_image ||
+        workspace->decoded_capacity > INT_MAX ||
+        !nexus_v1_scene_vdp1_packet(command, packet_state, packet, sizeof(packet)))
+        return 0;
+    /* The stepper reads command words in little-endian host order. */
+    for (i = 0; i < sizeof(packet); i += 2) {
+        command_le[i] = packet[i + 1];
+        command_le[i + 1] = packet[i];
+    }
+    if (nexus_v1_vdp1_texture_command_parse(command_le, sizeof(command_le),
+                                            &parsed) != 0 ||
+        parsed.command_type != 2u ||
+        (parsed.colour_mode != 1u && parsed.colour_mode != 5u)) return 0;
+    mode = parsed.colour_mode;
+    if (mode == 1u && !state->source_palette_active) return 0;
+    if (!nexus_v1_scene_face_texture(dgn, dgn_size, source_hash_verified,
+            source_face, workspace->decoded_pixels, (int)workspace->decoded_capacity,
+            palette, 16, &source) ||
+        source.texture.width > 504U || source.texture.height > 255U ||
+        source.texture.width != parsed.texture_width ||
+        source.texture.height != parsed.texture_height ||
+        (mode == 1u && !source.texture.indexed4) ||
+        (mode == 5u && !source.texture.direct_color_555)) return 0;
+    decoded_bytes = (size_t)source.texture.width * source.texture.height *
+                    (mode == 5u ? 2u : 1u);
+    if (!nexus_v1_scene_face_texture_pack(&source, workspace->decoded_pixels,
+            decoded_bytes, palette, 16, workspace->packed_image,
+            workspace->packed_capacity, palette_bus, sizeof(palette_bus), &packed) ||
+        packed.image_bytes > INT_MAX) return 0;
+    if (mode == 1u) {
+        for (i = 0; i < sizeof(palette_le); i += 2) {
+            palette_le[i] = palette_bus[i + 1];
+            palette_le[i + 1] = palette_bus[i];
+        }
+    }
+    memset(&input, 0, sizeof(input));
+    input.command = command_le;
+    input.command_size = sizeof(command_le);
+    input.texture_bytes = workspace->packed_image;
+    input.texture_size = (int)packed.image_bytes;
+    input.palette_bytes = mode == 1u ? palette_le : NULL;
+    input.palette_size = mode == 1u ? 32 : 0;
+    input.source_image_join_verified = 1;
+    input.direct_source_join_verified = 1;
+    input.palette_join_verified = mode == 1u;
+    input.vdp1_vram = state->vram_le;
+    input.vdp1_vram_size = state->vram_size;
+    input.vdp1_vram_hash_verified = state->vram_verified;
+    input.command_index = state->command_index;
+    input.local_origin_verified = 1;
+    input.local_origin_x = state->local_x;
+    input.local_origin_y = state->local_y;
+    input.system_clip_verified = 1;
+    input.sys_clip_h = state->sys_clip_h;
+    input.sys_clip_v = state->sys_clip_v;
+    input.user_clip_verified = state->user_clip_verified;
+    input.user_clip_x0 = state->user_clip_x0;
+    input.user_clip_y0 = state->user_clip_y0;
+    input.user_clip_x1 = state->user_clip_x1;
+    input.user_clip_y1 = state->user_clip_y1;
+    input.even_odd_coord_select_verified = state->even_odd_verified;
+    input.even_odd_coord_select = state->even_odd_coord_select;
+    input.single_density_verified = state->single_density;
+    if (!nexus_v1_vdp1_ymir_rasterize_source_distorted(surface, &input,
+                                                        &raster, mode)) return 0;
+    result.valid = 1;
+    result.pixels_written = raster.pixels_written;
+    result.transparent_texels = raster.transparent_texels;
+    result.clipped_pixels = raster.system_or_host_clipped_pixels +
+                            raster.user_clipped_pixels;
+    *receipt = result;
+    return 1;
+}

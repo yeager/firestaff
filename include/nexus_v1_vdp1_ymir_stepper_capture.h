@@ -8,9 +8,9 @@
 
 #define NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER UINT16_MAX
 
-/* This is a standalone, capture-only port of Ymir's integer VDP1 quad,
- * line, texture, and Gouraud steppers. It is intentionally not linked to
- * Firestaff's production renderer and never grants renderer admission. */
+/* Capture comparison entry points for the shared Ymir integer VDP1 stepper.
+ * These entry points never grant renderer admission. The source-bound scene
+ * adapter uses the same stepper through its internal interface. */
 typedef struct {
     uint32_t rgba[NEXUS_FB_W * NEXUS_FB_H];
     uint16_t command_owner[NEXUS_FB_W * NEXUS_FB_H];

@@ -7968,9 +7968,8 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_screen_text\\.c$")
 # order, CLUT/VRAM destination, or DGN/MNS ownership.  Production links the
 # lifecycle-safe no-op adapter; material probes add the fixture explicitly.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_rasterizer\\.c$")
-# This Ymir stepper port is an authenticated-capture comparison tool only.
-# Compile it into its dedicated real-data test, never the retail Nexus library.
-list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_vdp1_ymir_stepper_capture\\.c$")
+# The shared Ymir integer stepper serves the source-bound scene raster adapter.
+# Capture entry points remain diagnostic and do not authorize presentation.
 # ITEM.IBS and TITLE.CG decoders retain source-format bytes, but their RGBA
 # writers are host presentation helpers without authenticated Saturn VDP1/VDP2
 # ownership. Keep both sources in their explicit receipt probes only.

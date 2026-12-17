@@ -1,6 +1,7 @@
 #include "firestaff_x68k_media_receipt.h"
 #include "nexus_v1_vdp1_dgn_material_resolver.h"
 #include "nexus_v1_vdp1_ymir_stepper_capture.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -53,6 +54,60 @@ static uint16_t read_le16(const uint8_t *p)
 
 static uint16_t read_be16(const uint8_t *p)
 { return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]); }
+
+static uint32_t read_be32(const uint8_t *p)
+{ return ((uint32_t)read_be16(p) << 16) | read_be16(p + 2); }
+
+/* Find a real static Structure3 face owning the uniquely resolved image.
+ * The capture supplies the packet geometry in this primitive comparison. */
+static int find_source_face(const Blob *dgn, const uint8_t *image,
+                            Nexus_V1_DgnStructure3Face *out)
+{
+    uint32_t base2, size2, base3, size3, count3, id = UINT32_MAX, i;
+    if (!dgn || !dgn->bytes || dgn->size < 0x20 || !image || !out) return 0;
+    base2 = (uint32_t)read_be16(dgn->bytes + 0x14) * 0x800U;
+    size2 = (uint32_t)read_be16(dgn->bytes + 0x16) * 0x800U;
+    base3 = (uint32_t)read_be16(dgn->bytes + 0x1c) * 0x800U;
+    size3 = (uint32_t)read_be16(dgn->bytes + 0x1e) * 0x800U;
+    if (base2 > dgn->size || size2 > dgn->size - base2 ||
+        base3 > dgn->size || size3 > dgn->size - base3 || size3 < 8) return 0;
+    for (i = 0; i + 20U <= size2; i += 20U) {
+        const uint8_t *row = dgn->bytes + base2 + i;
+        uint32_t offset;
+        if (read_be16(row) == 0xffffU) break;
+        offset = read_be32(row + 12);
+        if (offset < size2 && dgn->bytes + base2 + offset == image) {
+            id = read_be16(row);
+            break;
+        }
+    }
+    if (id == UINT32_MAX) return 0;
+    count3 = read_be32(dgn->bytes + base3);
+    if (!count3 || count3 > (size3 - 4U) / 4U) return 0;
+    for (i = 0; i < count3; ++i) {
+        uint32_t entry = read_be32(dgn->bytes + base3 + 4U + i * 4U);
+        uint32_t end = i + 1U < count3
+            ? read_be32(dgn->bytes + base3 + 8U + i * 4U) : size3;
+        uint32_t offset, j;
+        uint16_t faces;
+        if (entry > end || end > size3 || end - entry < 24U) return 0;
+        faces = read_be16(dgn->bytes + base3 + entry + 6U);
+        offset = read_be32(dgn->bytes + base3 + entry + 16U);
+        if (offset < entry || offset > end || faces > (end - offset) / 12U)
+            return 0;
+        for (j = 0; j < faces; ++j) {
+            const uint8_t *row = dgn->bytes + base3 + offset + j * 12U;
+            unsigned int k;
+            if (!(row[8] & 0x40U) || read_be16(row + 10U) != id) continue;
+            for (k = 0; k < 4; ++k) out->vertex_indexes[k] = read_be16(row + k * 2U);
+            out->flags = row[8]; out->raw_byte_9 = row[9];
+            out->fill_selector = (uint16_t)id;
+            out->triangle = out->vertex_indexes[2] == out->vertex_indexes[3];
+            return 1;
+        }
+    }
+    return 0;
+}
 
 static void set_le16(uint8_t *p, uint16_t value)
 { p[0] = (uint8_t)value; p[1] = (uint8_t)(value >> 8U); }
@@ -170,7 +225,10 @@ int main(void)
     Blob dgn = {NULL, 0U};
     char dump_root[4096], path[4096];
     uint8_t *le_vram = NULL, *trace_copy = NULL;
-    Nexus_V1_Vdp1YmirCaptureSurface *surface = NULL;
+    Nexus_V1_Vdp1YmirCaptureSurface *surface = NULL, *native_surface = NULL,
+        *reference_surface = NULL;
+    uint8_t *decoded = NULL, *packed = NULL;
+    unsigned int native_matches = 0;
     Nexus_V1_Vdp1DgnMaterialResolverInput dgn_input = {0};
     Nexus_V1_Vdp1YmirCaptureInput input;
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
@@ -236,7 +294,12 @@ int main(void)
     le_vram = (uint8_t *)malloc(blobs[1].size);
     trace_copy = (uint8_t *)malloc(blobs[4].size + 1U);
     surface = (Nexus_V1_Vdp1YmirCaptureSurface *)calloc(1U, sizeof(*surface));
-    if (!le_vram || !trace_copy || !surface) { fprintf(stderr, "out of memory\n"); goto done; }
+    native_surface = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*native_surface));
+    reference_surface = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*reference_surface));
+    decoded = (uint8_t *)malloc(504U * 255U * 2U);
+    packed = (uint8_t *)malloc(504U * 255U * 2U);
+    if (!le_vram || !trace_copy || !surface || !native_surface ||
+        !reference_surface || !decoded || !packed) { fprintf(stderr, "out of memory\n"); goto done; }
     for (i = 0U; i < blobs[1].size; i += 2U) {
         le_vram[i] = blobs[1].bytes[i + 1U];
         le_vram[i + 1U] = blobs[1].bytes[i];
@@ -380,6 +443,86 @@ int main(void)
             input.even_odd_coord_select_verified = 1;
             input.even_odd_coord_select = (read_be16(blobs[2].bytes + 2U) >> 4U) & 1U;
             input.single_density_verified = 1;
+            {
+                Nexus_V1_DgnStructure3Face face;
+                Nexus_V1_SceneTextureFace candidate;
+                Nexus_V1_SceneVdp1PacketState packet_state;
+                Nexus_V1_SceneVdp1RasterState state;
+                Nexus_V1_SceneVdp1RasterWorkspace workspace;
+                Nexus_V1_SceneVdp1RasterReceipt native_receipt;
+                Nexus_V1_Vdp1YmirCaptureReceipt reference_receipt;
+                unsigned int corner;
+                if (find_source_face(&dgn, texture, &face)) {
+                    memset(&candidate, 0, sizeof(candidate));
+                    candidate.words.control = read_le16(command);
+                    candidate.words.pmod = read_le16(command + 4);
+                    candidate.words.colour = read_le16(command + 6);
+                    candidate.words.source = read_le16(command + 8);
+                    candidate.words.size = read_le16(command + 10);
+                    for (corner = 0; corner < 4; ++corner)
+                        candidate.corners[corner] =
+                            ((uint32_t)read_le16(command + 12 + corner * 4) << 16) |
+                            read_le16(command + 14 + corner * 4);
+                    packet_state.link = read_le16(command + 2);
+                    packet_state.gouraud = read_le16(command + 28);
+                    packet_state.reserved = read_le16(command + 30);
+                    memset(&state, 0, sizeof(state));
+                    state.state_verified = 1;
+                    state.source_palette_active = parsed.colour_mode == 1U;
+                    state.local_x = input.local_origin_x; state.local_y = input.local_origin_y;
+                    state.sys_clip_h = sys_clip_h; state.sys_clip_v = sys_clip_v;
+                    state.user_clip_verified = 1;
+                    state.user_clip_x0 = user_x0; state.user_clip_y0 = user_y0;
+                    state.user_clip_x1 = user_x1; state.user_clip_y1 = user_y1;
+                    state.even_odd_verified = 1;
+                    state.even_odd_coord_select = input.even_odd_coord_select;
+                    state.single_density = 1;
+                    state.command_index = (uint16_t)index;
+                    state.vram_le = le_vram; state.vram_size = (int)blobs[1].size;
+                    state.vram_verified = 1;
+                    workspace.decoded_pixels = decoded;
+                    workspace.decoded_capacity = 504U * 255U * 2U;
+                    workspace.packed_image = packed;
+                    workspace.packed_capacity = 504U * 255U * 2U;
+                    *native_surface = *surface;
+                    *reference_surface = *surface;
+                    if (native_matches == 0U) {
+                        state.state_verified = 0;
+                        if (nexus_v1_scene_vdp1_rasterize(native_surface, dgn.bytes,
+                                (int)dgn.size, 1, &face, &candidate, &packet_state,
+                                &state, &workspace, &native_receipt) ||
+                            native_receipt.valid ||
+                            memcmp(native_surface, surface, sizeof(*surface))) {
+                            fprintf(stderr, "unverified state changed the surface\n");
+                            goto done;
+                        }
+                        state.state_verified = 1;
+                        if (nexus_v1_scene_vdp1_rasterize(native_surface, dgn.bytes,
+                                (int)dgn.size, 0, &face, &candidate, &packet_state,
+                                &state, &workspace, &native_receipt) ||
+                            native_receipt.valid ||
+                            memcmp(native_surface, surface, sizeof(*surface))) {
+                            fprintf(stderr, "unverified source changed the surface\n");
+                            goto done;
+                        }
+                    }
+                    if (!(parsed.colour_mode == 1U
+                            ? nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
+                                reference_surface, &input, &reference_receipt)
+                            : nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
+                                reference_surface, &input, &reference_receipt)) ||
+                        !nexus_v1_scene_vdp1_rasterize(native_surface, dgn.bytes,
+                            (int)dgn.size, 1, &face, &candidate, &packet_state,
+                            &state, &workspace, &native_receipt) ||
+                        !native_receipt.valid ||
+                        native_receipt.pixels_written != reference_receipt.pixels_written ||
+                        memcmp(native_surface, reference_surface, sizeof(*native_surface))) {
+                        fprintf(stderr, "source raster differs at row %lu\n", index);
+                        goto done;
+                    }
+                    ++native_matches;
+                }
+            }
             if (!(parsed.colour_mode == 1U
                     ? nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(surface, &input, &receipt)
                     : nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(surface, &input, &receipt)) ||
@@ -420,6 +563,8 @@ int main(void)
             (unsigned long long)alpha_exact);
         goto done;
     }
+    if (native_matches != 108U) { fprintf(stderr, "expected 108 source-bound raster matches, got %u\n", native_matches); goto done; }
+    printf("Source-bound VDP1 primitive matches=%u\n", native_matches);
     printf("Ymir VDP1 frame-1605 capture replay: rows=%lu retail_image_joins=%u indexed=%u retail_palette_joins=%u direct_rgb=%u flat_polygons=%u opaque=%llu rgb_exact=%llu alpha_exact=%llu renderer_permitted=false\n",
         frame_rows, dgn_image_joins, mode1_draws, dgn_palette_joins,
         mode5_draws, polygon_draws, (unsigned long long)opaque,
@@ -427,6 +572,7 @@ int main(void)
     printf("PASS: all 71,680 viewport RGB555 pixels and opacity bits match authentic Ymir VDP1 FBS; production renderer admission remains blocked\n");
     result = 0;
 done:
+    free(packed); free(decoded); free(reference_surface); free(native_surface);
     free(le_vram); free(trace_copy); free(surface); free_blob(&dgn);
     for (i = 0U; i < file_count; ++i) free_blob(&blobs[i]);
     return result;
