@@ -56,6 +56,26 @@ int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
     return 1;
 }
 
+int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
+{
+    Nexus_V1_GridVertex corners[4];
+    uint32_t y;
+    int32_t result[3];
+    if (!position || !nexus_v1_grid_cell_vertices(d, size, x, z, corners))
+        return 0;
+    /* At zero local offsets the SH-2 height interpolation resolves to the
+     * source cell's signed ten-bit height. The source adds vertical offsets
+     * with 32-bit wrapping. X/Z use the center conversion at 0601abc0. */
+    result[0] = corners[0].x + 0xa000;
+    result[2] = corners[0].z + 0xa000;
+    y = (uint32_t)corners[0].y + (uint32_t)vertical_offset;
+    result[1] = y <= INT32_MAX ? (int32_t)y :
+        (int32_t)((int64_t)y - INT64_C(4294967296));
+    memcpy(position, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
     uint32_t x0, uint32_t z0, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vc, Nexus_V1_GridFace *faces, size_t fc)

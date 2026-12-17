@@ -2,6 +2,8 @@
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_scene_placement.h"
+#include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_live_grid_center.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
@@ -81,6 +83,44 @@ static int retail_extended_meshes(const char *directory)
         if (start > (size_t)size || (size_t)size - start < 0x38u) {
             free(data);
             return 0;
+        }
+        {
+            size_t grid_offset = longword(data + start + 20);
+            unsigned x, z;
+            if (grid_offset > (size_t)size - start ||
+                64u * 64u * 8u > (size_t)size - start - grid_offset) {
+                free(data);
+                return 0;
+            }
+            {
+                int32_t unchanged[3] = {1, 2, 3};
+                if (nexus_v1_grid_center_position(data, (size_t)size, 64, 0, 0, unchanged) ||
+                    unchanged[0] != 1 || unchanged[1] != 2 || unchanged[2] != 3 ||
+                    nexus_v1_grid_center_position(data, (size_t)size, 0, 0, 0, NULL)) {
+                    free(data);
+                    return 0;
+                }
+            }
+            for (z = 0; z < 64; ++z) {
+                for (x = 0; x < 64; ++x) {
+                    const uint8_t *cell = data + start + grid_offset + 8u * (z * 64u + x);
+                    int height = (((unsigned)cell[2] << 8) | cell[3]) & 0x3ffu;
+                    int32_t position[3], xz[2];
+                    int16_t center[2];
+                    if (height & 0x200) height -= 0x400;
+                    if (!nexus_v1_grid_center_position(data, (size_t)size, x, z, -1234, position) ||
+                        position[0] != (int32_t)(x * 0x14000u + 0xa000u) ||
+                        position[1] != height * 4096 - 1234 ||
+                        position[2] != (int32_t)(z * 0x14000u + 0xa000u) ||
+                        ((xz[0] = position[0]), (xz[1] = position[2]),
+                         !nexus_v1_live_grid_center(xz, 64, 64, center)) ||
+                        center[0] != (int)x || center[1] != (int)z) {
+                        fprintf(stderr, "LEV%02u cell %u,%u position failed\n", number, x, z);
+                        free(data);
+                        return 0;
+                    }
+                }
+            }
         }
         models = longword(data + start + 16);
         count = longword(data + start + 12);

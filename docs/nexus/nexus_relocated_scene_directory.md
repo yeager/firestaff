@@ -561,3 +561,18 @@ Structure1A record across the 16 levels. The test exercises the scene
 projection entry point using a fixed camera-space matrix for all 91 records.
 This verifies source mesh selection and projection, while live scene
 composition remains separately gated.
+
+
+## Cell-centered gameplay positions
+
+The source routine at 0601ac76 reads the signed ten-bit cell height and
+scales it by 4096. Its directional interpolation at zero local offsets
+resolves to the cell height. The center-position helper combines this
+height with the caller's vertical offset and the X/Z center conversion
+at 0601abc0. It preserves 32-bit wrapping for the vertical sum.
+
+The real-data scene test checks all 65,536 cells in the 16 Japanese
+retail levels and round-trips the resulting X/Z positions through the
+live grid-center selector. The helper supplies a cell-centered pose.
+Continuous movement offsets and ownership of the actor's vertical
+offset remain to be bound before live gameplay rendering can use it.
