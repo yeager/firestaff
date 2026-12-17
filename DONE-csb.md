@@ -3097,3 +3097,81 @@ as F0442 requires. Tests cover both editions and repeated keys.
 
 F0190 group deaths now queue F0186/F0188 drop thuds one tick later as
 in the original. A timeline regression covers both drop paths.
+
+Atari ANIM reference 2 now selects the zero-initialized G3569 palette.
+A decoder test distinguishes it from the unrelated archive item 2.
+
+F0189 now releases creature HOLD sensors after unlinking a non-levitating
+group. A C25 group-death fixture verifies the scheduled CLEAR event.
+
+F31 open D3 side corridors now follow F0116/F0117 object cell order
+and visibility. Tests cover reversed object lists on both sides.
+
+Atari ANIM now completes an immediate expansion into the selected screen
+before sampling its VBlank frame. A decoder fixture covers this boundary.
+
+F0179 animated-armour attack sounds now use the edition-specific M563
+index. A tick fixture checks the Atari sound selection.
+
+Atari ANIM Setpalette now preserves the previous colors until the next
+vertical blank. Tests cover palette changes from opcodes 7 and 14.
+The [Atari Compendium Setpalette reference](https://aresluna.org/ui-style-guides/GEM%20and%20TOS/GEM%20User%20Interface%20Guidelines/340.html)
+describes the deferred hardware transfer.
+
+F31 D1L/R corridors now select and order the two source lane cells as
+F0122/F0123 require. Tests cover reversed lists and off-lane objects.
+
+Atari ANIM Setscreen now presents the physical page on the following VBL.
+The original-media check distinguishes command and display times. The
+[Atari TOS system variables reference](https://www.exxosforum.co.uk/atari/mirror/toshyp/003004.html)
+describes the deferred physical-screen transfer.
+
+F31 open D2 side corridors now follow F0119/F0120 cell order for all
+four cells. Tests cover both sides with reversed object lists.
+
+Atari PSG output now uses measured single-channel YM2149 levels before
+mixing. The additive mixer and 20 Hz DC blocker are approximations of
+the analog output. A focused SDL audio test checks the logarithmic level.
+The [Hatari sound implementation](https://raw.githubusercontent.com/hatari/hatari/main/src/sound.c)
+documents the measured levels and alternative mixer models.
+
+Atari F0193 now selects the ready hand for every slot attempt, following
+the zero-initialized S20/S21 source table. A seeded tick test covers theft
+and leaves the neck slot intact.
+
+F31 D3L2/R2 have no F0115 object or group positions in G2028/G2033.
+The viewport skips those overlays while retaining the separate explosion
+pass. Focused tests cover both outer positions.
+
+F31 F0115 no longer draws a group on D0C, where G2033 is -1.
+The independent object pass remains active. Tests cover both cases.
+
+F31 F0230 melee hit checks now always include the dungeon palette index,
+even for night-vision creatures. A seeded tick regression covers two
+palette levels. Other edition rules remain separate.
+
+D1 back-cell object piles now use native bitmap scale and shift set zero,
+as F0115 requires. Tests cover both back cells and the adjusted marker.
+
+F31's active M11 raster path now uses native D1 back-cell objects without
+a palette change. The shared scale selector is covered for all four cells.
+
+F0213 explosion and F0217 projectile impact sounds now honor F0064's
+party-map restriction. Dedicated tests cover matching coordinates on
+different maps and normal party-map playback.
+
+Atari F0200 uses the fixed, minimum-one sight limit without MEDIA720's
+distance-jitter draws. Seeded tests cover adjacent sight and invisibility
+for the legacy variants.
+
+C31 and C37 now draw F0228's direction before the source reaction, including
+retargeting. Tests cover the random stream and group behavior. MEDIA015
+Giggler theft also uses the zero-initialized slot table for F20E/J.
+
+F0241 door and group impact sounds now respect the party map. Atari
+ANIMATE.SCR opcode 3 preserves an already allocated slot. A synthetic
+script verifies the slot rule. The original script reuses the same item.
+
+F31 object blits clip to the C004 viewport while retaining the screen
+stride. Party projectiles use the local aperture origin and preserve
+surrounding HUD pixels. Subview tests cover clipping, flipping and C10.

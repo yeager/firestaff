@@ -240,6 +240,9 @@ static uint16_t csb_v1_atari_st_animation_palette_item_for_reference(
     const csb_v1_atari_st_animation_slot *slots, uint16_t reference)
 {
     uint16_t slot;
+    /* ANIM.C cases 7/8/14 use G3567[2]._puc_0x06, initialized
+     * by F1795 to G3569_aui_Palette. That static palette remains zero. */
+    if (reference == 2u) return CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE;
     if (csb_v1_atari_st_animation_slot_has_type(slots, reference, 1u))
         return slots[reference].item_index;
     for (slot = 0u; slot < 256u; ++slot) {
@@ -263,6 +266,23 @@ int csb_v1_atari_st_animation_decode_p4b1_palette(
         out_rgb[index][2] = (uint8_t)((word & 7u) * 255u / 7u);
     }
     return 1;
+}
+
+static int csb_v1_atari_st_animation_read_palette(
+    const CSB_AtariStLoader *loader, uint16_t item, uint8_t out_rgb[16][3])
+{
+    uint8_t *bytes = NULL;
+    size_t size = 0u;
+    int result;
+    if (item == CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE) {
+        memset(out_rgb, 0, 16u * 3u);
+        return 1;
+    }
+    if (!csb_v1_atari_st_animation_read_item(loader, item, &bytes, &size))
+        return 0;
+    result = csb_v1_atari_st_animation_decode_p4b1_palette(bytes, size, out_rgb);
+    free(bytes);
+    return result;
 }
 
 int csb_v1_atari_st_animation_validate_assets(
@@ -347,6 +367,8 @@ static int csb_v1_atari_st_animation_trace_loaded(
                 stopped = 1;
                 break;
             case 3u: /* Load item */
+                /* ANIM.C F1798 case 3 leaves an allocated slot intact. */
+                if (p[1] < 256u && slots[p[1]].loaded) break;
                 if (p[0] >= loader->item_count || p[1] >= 256u ||
                     !csb_v1_atari_st_animation_item_type_matches(p[0], p[2])) {
                     valid = 0;
@@ -601,6 +623,10 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
     uint16_t active_screen_slot = 0xffffu;
     uint16_t active_palette_item = 0xffffu;
     uint16_t fade_from_item = 0xffffu;
+    uint16_t palette_before_set = CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE;
+    uint32_t palette_set_vbl = UINT32_MAX;
+    uint16_t screen_before_set = 0xffffu;
+    uint32_t screen_set_vbl = UINT32_MAX;
     unsigned fade_step = 8u;
     int result = 0;
     uint16_t slot_index;
@@ -629,6 +655,8 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
             pc = instruction_count;
             break;
         case 3u:
+            /* F1798 does not reload an occupied animation item slot. */
+            if (p[1] < 256u && slots[p[1]].loaded) break;
             if (p[0] >= loader->item_count || p[1] >= 256u ||
                 !csb_v1_atari_st_animation_item_type_matches(p[0], p[2]))
                 goto done;
@@ -671,6 +699,10 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
         case 7u:
             if (!csb_v1_atari_st_animation_palette_reference_is_loaded(slots,
                     p[0])) goto done;
+            /* Setpalette queues its pointer for the next TOS VBL. */
+            palette_before_set = active_palette_item == 0xffffu
+                ? CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE : active_palette_item;
+            palette_set_vbl = vbl_count + 1u;
             active_palette_item =
                 csb_v1_atari_st_animation_palette_item_for_reference(slots,
                     p[0]);
@@ -706,11 +738,21 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
                  !csb_v1_atari_st_animation_palette_reference_is_loaded(slots,
                      p[1]))) goto done;
             vbl_count++;
+            /* Setscreen changes the base register after Vsync. The ST
+             * video counter uses it on the following frame. */
+            screen_before_set = active_screen_slot;
+            screen_set_vbl = vbl_count + 1u;
             active_screen_slot = p[0];
-            if (p[1] != 0xffffu)
+            if (p[1] != 0xffffu) {
+                /* ANIM.C calls Setpalette after its Vsync. TOS transfers
+                 * the palette at the following VBL. */
+                palette_before_set = active_palette_item == 0xffffu
+                    ? CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE : active_palette_item;
+                palette_set_vbl = vbl_count;
                 active_palette_item =
                     csb_v1_atari_st_animation_palette_item_for_reference(slots,
                         p[1]);
+            }
             break;
         case 15u:
             vbl_count++;
@@ -799,38 +841,36 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
         default:
             break;
         }
-        if (active_screen_slot < 256u && vbl_count >= target_vbl) {
-            uint8_t *palette_bytes = NULL;
-            size_t palette_size = 0u;
-            const size_t screen_size = (size_t)slots[active_screen_slot].width *
-                slots[active_screen_slot].height;
-            if (slots[active_screen_slot].width !=
+        const uint16_t visible_screen_slot =
+            target_vbl < screen_set_vbl && screen_set_vbl != UINT32_MAX
+                ? screen_before_set : active_screen_slot;
+        /* ANIM.C F1798 case 5 expands directly into the destination
+         * without waiting for VBlank. In ANIMATE.SCR the second case 14
+         * switches to screen 0, immediately followed by case 5 writing
+         * item 75 to that same screen. Finish this write before sampling
+         * the newly selected page at the current VBlank. */
+        if (visible_screen_slot < 256u && vbl_count == target_vbl &&
+            fade_step == 8u && pc < instruction_count &&
+            instructions[pc].opcode == 5u &&
+            instructions[pc].parameters[1] == visible_screen_slot)
+            continue;
+        if (visible_screen_slot < 256u && vbl_count >= target_vbl) {
+            const size_t screen_size = (size_t)slots[visible_screen_slot].width *
+                slots[visible_screen_slot].height;
+            if (slots[visible_screen_slot].width !=
                     CSB_V1_ATARI_ST_ANIMATION_WIDTH ||
-                slots[active_screen_slot].height !=
+                slots[visible_screen_slot].height !=
                     CSB_V1_ATARI_ST_ANIMATION_HEIGHT ||
                 screen_size != CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES ||
                 active_palette_item == 0xffffu ||
-                !csb_v1_atari_st_animation_read_item(loader,
-                    active_palette_item, &palette_bytes, &palette_size) ||
-                !csb_v1_atari_st_animation_decode_p4b1_palette(palette_bytes,
-                    palette_size, out_palette)) {
-                free(palette_bytes);
-                goto done;
-            }
+                !csb_v1_atari_st_animation_read_palette(loader,
+                    target_vbl == palette_set_vbl ? palette_before_set :
+                        active_palette_item, out_palette)) goto done;
             if (fade_step < 8u) {
                 uint8_t from[16][3] = {{0}};
-                uint8_t *from_bytes = NULL;
-                size_t from_size = 0u;
                 if (fade_from_item != 0xffffu &&
-                    (!csb_v1_atari_st_animation_read_item(loader, fade_from_item,
-                        &from_bytes, &from_size) ||
-                     !csb_v1_atari_st_animation_decode_p4b1_palette(
-                        from_bytes, from_size, from))) {
-                    free(from_bytes);
-                    free(palette_bytes);
-                    goto done;
-                }
-                free(from_bytes);
+                    !csb_v1_atari_st_animation_read_palette(loader,
+                        fade_from_item, from)) goto done;
                 for (unsigned i = 0u; i < 16u; ++i) {
                     for (unsigned c = 0u; c < 3u; ++c) {
                         unsigned a = ((unsigned)from[i][c] * 7u + 127u) / 255u;
@@ -841,8 +881,7 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
                     }
                 }
             }
-            memcpy(out_indexed, slots[active_screen_slot].pixels, screen_size);
-            free(palette_bytes);
+            memcpy(out_indexed, slots[visible_screen_slot].pixels, screen_size);
             result = 1;
             break;
         }
@@ -966,8 +1005,9 @@ int csb_v1_atari_st_animation_render_final_rgba(
             script_size, &trace) || !trace.valid ||
         !csb_v1_atari_st_animation_item_type_matches(
             trace.final_active_image_item, 0u) ||
-        !csb_v1_atari_st_animation_item_type_matches(
-            trace.final_palette_item, 1u) ||
+        (trace.final_palette_item != CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE &&
+         !csb_v1_atari_st_animation_item_type_matches(
+            trace.final_palette_item, 1u)) ||
         !csb_v1_atari_st_animation_render_rgba(animate_dat_path,
             trace.final_active_image_item, trace.final_palette_item, out_rgba,
             out_rgba_size)) return 0;
@@ -989,8 +1029,10 @@ int csb_v1_atari_st_animation_render_presented_rgba(
         presentation_index >= CSB_V1_ATARI_ST_ANIMATION_MAX_PRESENTED_FRAMES ||
         !csb_v1_atari_st_animation_item_type_matches(
             trace.presented_image_items[presentation_index], 0u) ||
-        !csb_v1_atari_st_animation_item_type_matches(
-            trace.presented_palette_items[presentation_index], 1u) ||
+        (trace.presented_palette_items[presentation_index] !=
+             CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE &&
+         !csb_v1_atari_st_animation_item_type_matches(
+            trace.presented_palette_items[presentation_index], 1u)) ||
         !csb_v1_atari_st_animation_render_rgba(animate_dat_path,
             trace.presented_image_items[presentation_index],
             trace.presented_palette_items[presentation_index], out_rgba,
@@ -1009,9 +1051,7 @@ int csb_v1_atari_st_animation_decode_presented_indexed(
     CSB_V1_AtariStAnimationTraceReceipt trace;
     CSB_AtariStLoader loader;
     uint8_t *image_bytes = NULL;
-    uint8_t *palette_bytes = NULL;
     size_t image_size = 0u;
-    size_t palette_size = 0u;
     int result = 0;
 
     if (!out_indexed || !out_palette ||
@@ -1021,18 +1061,17 @@ int csb_v1_atari_st_animation_decode_presented_indexed(
         presentation_index >= CSB_V1_ATARI_ST_ANIMATION_MAX_PRESENTED_FRAMES ||
         !csb_v1_atari_st_animation_item_type_matches(
             trace.presented_image_items[presentation_index], 0u) ||
-        !csb_v1_atari_st_animation_item_type_matches(
-            trace.presented_palette_items[presentation_index], 1u)) return 0;
+        (trace.presented_palette_items[presentation_index] !=
+             CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE &&
+         !csb_v1_atari_st_animation_item_type_matches(
+            trace.presented_palette_items[presentation_index], 1u))) return 0;
     csb_atari_st_graphics_loader_init(&loader);
     if (!csb_atari_st_graphics_loader_open(&loader, animate_dat_path) ||
         !csb_v1_atari_st_animation_read_item(&loader,
             trace.presented_image_items[presentation_index], &image_bytes,
             &image_size) ||
-        !csb_v1_atari_st_animation_read_item(&loader,
-            trace.presented_palette_items[presentation_index], &palette_bytes,
-            &palette_size) ||
-        !csb_v1_atari_st_animation_decode_p4b1_palette(palette_bytes,
-            palette_size, out_palette) ||
+        !csb_v1_atari_st_animation_read_palette(&loader,
+            trace.presented_palette_items[presentation_index], out_palette) ||
         !csb_v1_startup_img3_decode_to_indexed_pc34_compat(image_bytes,
             image_size, CSB_V1_ATARI_ST_ANIMATION_WIDTH,
             CSB_V1_ATARI_ST_ANIMATION_HEIGHT, out_indexed,
@@ -1040,7 +1079,6 @@ int csb_v1_atari_st_animation_decode_presented_indexed(
     result = 1;
 done:
     free(image_bytes);
-    free(palette_bytes);
     csb_atari_st_graphics_loader_close(&loader);
     if (result && out_receipt) *out_receipt = trace;
     return result;
@@ -1226,27 +1264,23 @@ int csb_v1_atari_st_animation_render_rgba(
 {
     CSB_AtariStLoader loader;
     uint8_t *image_bytes = NULL;
-    uint8_t *palette_bytes = NULL;
     uint8_t indexed[CSB_V1_ATARI_ST_ANIMATION_WIDTH *
                     CSB_V1_ATARI_ST_ANIMATION_HEIGHT];
     uint8_t palette[16][3];
     size_t image_size = 0u;
-    size_t palette_size = 0u;
     size_t index;
     int result = 0;
 
     if (!animate_dat_path || !out_rgba ||
         out_rgba_size < CSB_V1_ATARI_ST_ANIMATION_RGBA_BYTES ||
         !csb_v1_atari_st_animation_item_type_matches(image_item, 0u) ||
-        !csb_v1_atari_st_animation_item_type_matches(palette_item, 1u)) return 0;
+        (palette_item != CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE &&
+         !csb_v1_atari_st_animation_item_type_matches(palette_item, 1u))) return 0;
     csb_atari_st_graphics_loader_init(&loader);
     if (!csb_atari_st_graphics_loader_open(&loader, animate_dat_path) ||
         !csb_v1_atari_st_animation_read_item(&loader, image_item, &image_bytes,
             &image_size) ||
-        !csb_v1_atari_st_animation_read_item(&loader, palette_item, &palette_bytes,
-            &palette_size) ||
-        !csb_v1_atari_st_animation_decode_p4b1_palette(palette_bytes, palette_size,
-            palette) ||
+        !csb_v1_atari_st_animation_read_palette(&loader, palette_item, palette) ||
         !csb_v1_startup_img3_decode_to_indexed_pc34_compat(image_bytes, image_size,
             CSB_V1_ATARI_ST_ANIMATION_WIDTH, CSB_V1_ATARI_ST_ANIMATION_HEIGHT,
             indexed, sizeof(indexed))) goto done;
@@ -1261,7 +1295,6 @@ int csb_v1_atari_st_animation_render_rgba(
     result = 1;
 done:
     free(image_bytes);
-    free(palette_bytes);
     csb_atari_st_graphics_loader_close(&loader);
     return result;
 }

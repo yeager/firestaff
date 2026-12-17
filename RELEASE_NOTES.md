@@ -1,5 +1,37 @@
 # Unreleased development notes
 
+- Correct CSB group direction, native animation slots, map audio and viewport clipping.
+
+- Correct CSB F31 object raster scaling, Atari sight and off-party sound.
+
+- Correct CSB D1 back-cell object pile placement.
+
+- Correct CSB F31 melee palette influence.
+
+- Correct CSB F31 party-square group visibility.
+
+- Correct CSB Atari Giggler theft and F31 outer D3 overlays.
+
+- Correct CSB Atari PSG amplitude conversion.
+
+- Correct CSB F31 D2 side-corridor object ordering.
+
+- Correct CSB Atari physical-screen VBlank timing.
+
+- Correct CSB FM Towns D1 side object lanes and ordering.
+
+- Correct CSB Atari Setpalette vertical-blank timing.
+
+- Correct CSB Atari animated-armour attack sound selection.
+
+- Correct CSB Atari immediate animation expansion at frame boundaries.
+
+- Correct CSB FM Towns D3 side object ordering.
+
+- Correct CSB creature death and held-sensor interaction.
+
+- Correct CSB Atari animation black-palette references.
+
 - Correct CSB creature-drop sound timing.
 
 - Correct CSB Atari credits keyboard dismissal.

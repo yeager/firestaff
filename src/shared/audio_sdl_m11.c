@@ -2296,6 +2296,9 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
     const uint64_t timer_hz = 614400u; /* MFP 2.4576 MHz / 4 */
     unsigned int output_count;
     unsigned int output_index;
+    float previous_level = 0.0f;
+    float previous_output = 0.0f;
+    const float dc_decay = 1.0f - 6.2831853f * 20.0f / M11_AUDIO_SAMPLE_RATE;
 
     /* This receipt describes the current request, not a previous accepted
      * sound. Do not retain successful provenance when validation fails. */
@@ -2340,22 +2343,20 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
         size_t source_index = (size_t)((uint64_t)output_index * timer_hz /
             ((uint64_t)M11_AUDIO_SAMPLE_RATE * (unsigned)sourcePeriod));
         CsbV1PsgChannelAmplitudes amplitudes;
-        int summed;
+        float level, output;
         if (source_index >= level_count) source_index = level_count - 1u;
         amplitudes = sourceVolume
             ? csb_v1_audio_runtime_channel_amplitudes(
                   (int16_t)levels[source_index])
             : csb_v1_audio_runtime_channel_amplitudes_soft(
                   (int16_t)levels[source_index]);
-        summed = (int)amplitudes.channelA + (int)amplitudes.channelB +
-            (int)amplitudes.channelC;
-        /* ReDMCSB SOUND.C F0061_SOUND_SetChannelAmplitudes:1144-1307 writes
-         * all three original PSG amplitude registers. Preserve the
-         * all-zero mute state; bipolar centering alone would turn three zero
-         * registers into a full-scale negative sample. */
-        state->csbAtariStPsg.samples[output_index] = summed == 0
-            ? 0.0f
-            : ((float)summed / 45.0f) * 2.0f - 1.0f;
+        level = csb_v1_audio_runtime_ym2149_level(amplitudes);
+        /* Approximate the ST's AC-coupled audio output with a 20 Hz
+         * one-pole DC blocker. Preserve the register transitions. */
+        output = level - previous_level + dc_decay * previous_output;
+        previous_level = level;
+        previous_output = output;
+        state->csbAtariStPsg.samples[output_index] = output;
     }
     state->csbAtariStPsg.sampleCount = (int)output_count;
     state->csbAtariStSoundAccepted = 1;

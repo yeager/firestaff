@@ -261,6 +261,10 @@ csb_v1_audio_runtime_channel_amplitudes(int16_t amplitudeIndex);
 CsbV1PsgChannelAmplitudes
 csb_v1_audio_runtime_channel_amplitudes_soft(int16_t amplitudeIndex);
 
+/* Approximate the summed analog output of three fixed YM2149 volumes.
+ * Returns a unipolar value in [0, 1]. Host output should remove DC. */
+float csb_v1_audio_runtime_ym2149_level(CsbV1PsgChannelAmplitudes amplitudes);
+
 /* Expands F0060's Atari ST packed stream into the PSG amplitude indices that
  * its Timer-A handler would apply. Returns 0 on success, -1 for invalid
  * arguments, -2 for malformed/truncated data, and -3 for insufficient output

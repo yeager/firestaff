@@ -60,6 +60,34 @@ static void expect_contains(const char *id, const char *text,
     }
 }
 
+static void test_f0129_viewport_subview_clipping(void)
+{
+    const unsigned char source[8] = {1, 2, 3, 4, 5, 10, 7, 8};
+    unsigned char destination[18];
+    unsigned char expected[18];
+    memset(destination, 0xee, sizeof(destination));
+    memset(expected, 0xee, sizeof(expected));
+    expected[0] = 7;
+    expected[2] = 5;
+    expect_int("f0129.subview.left_top.flipped",
+        dm1_v1_f0129_blit_indexed_clipped_pc34(
+            source, 4, 2, destination, 6, 4, 2, -1, -1, 4, 2,
+            NULL, 1, 10), 1, "COORD.C F0635 and DUNVIEW.C F0791");
+    expect_int("f0129.subview.left_top.pixels",
+        memcmp(destination, expected, sizeof(expected)) == 0, 1,
+        "Clipping preserves flipped source coordinates and C10");
+    memset(destination, 0xee, sizeof(destination));
+    memset(expected, 0xee, sizeof(expected));
+    expected[6 + 3] = 4;
+    expect_int("f0129.subview.right_bottom.flipped",
+        dm1_v1_f0129_blit_indexed_clipped_pc34(
+            source, 4, 2, destination, 6, 4, 2, 3, 1, 4, 2,
+            NULL, 1, 10), 1, "COORD.C F0635 and DUNVIEW.C F0791");
+    expect_int("f0129.subview.right_bottom.pixels",
+        memcmp(destination, expected, sizeof(expected)) == 0, 1,
+        "Viewport clipping preserves screen stride and surrounding pixels");
+}
+
 static void test_f0129_pc34_pixel_sampling(void)
 {
     static const unsigned char expected_32_to_20[20] = {
@@ -716,6 +744,7 @@ static void test_source_evidence_mentions_required_anchors(void)
 
 int main(void)
 {
+    test_f0129_viewport_subview_clipping();
     test_f0129_pc34_pixel_sampling();
     test_floor_set_and_floor_ceiling_ownership();
     test_floor_ornament_variants_and_palettes();

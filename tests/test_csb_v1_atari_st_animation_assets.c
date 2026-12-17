@@ -95,7 +95,7 @@ int main(void)
                       trace.presented_image_items[0] == 36u &&
                       trace.presented_palette_items[0] == 7u &&
                       trace.presented_image_items[1] == 35u &&
-                      trace.presented_palette_items[1] == 2u &&
+                      trace.presented_palette_items[1] == CSB_V1_ATARI_ST_ANIMATION_BLACK_PALETTE &&
                       trace.presented_vbls[1] >= trace.presented_vbls[0],
                   "real Atari script executes documented fades, loops, blits and presentation");
         CHECK(trace.played_sound_items[0] == 86u &&
@@ -130,11 +130,11 @@ int main(void)
               "first Atari presentation preserves original indexed pixels and palette");
         memcpy(first_presented, indexed, sizeof(first_presented));
         CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(dat_path,
-                  script, script_size, trace.presented_vbls[0], indexed,
+                  script, script_size, trace.presented_vbls[0] + 1u, indexed,
                   indexed_palette, &trace) && trace.present_count == 2u &&
                   indexed_palette[1][0] != 0u &&
                   memcmp(first_presented, indexed, sizeof(first_presented)) == 0,
-              "Atari player reproduces the first source Set-screen page at its VBlank");
+              "Atari player displays the first selected page on the following VBlank");
         {
             uint32_t vbl;
             int composed_blit_seen = 0;
@@ -153,10 +153,28 @@ int main(void)
                   "Atari player composites a source blit between the two Set-screen pages");
         }
         CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(dat_path,
-                  script, script_size, trace.presented_vbls[1], indexed,
+                  script, script_size, trace.presented_vbls[1] + 1u, indexed,
                   indexed_palette, &trace) && trace.present_count == 2u &&
                   indexed_palette[1][0] != 0u,
-              "Atari player advances through the second source Set-screen page");
+              "Atari player displays the second selected page on the following VBlank");
+        {
+            int matches_final_page = rgba != NULL &&
+                csb_v1_atari_st_animation_render_rgba(dat_path, 75u, 21u,
+                    rgba, CSB_V1_ATARI_ST_ANIMATION_RGBA_BYTES) &&
+                csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(dat_path,
+                    script, script_size, trace.presented_vbls[1] + 8u, indexed,
+                    indexed_palette, &trace);
+            if (matches_final_page) {
+                for (size_t i = 0u; i < sizeof(indexed); ++i) {
+                    if (memcmp(rgba + i * 4u, indexed_palette[indexed[i]], 3u) != 0) {
+                        matches_final_page = 0;
+                        break;
+                    }
+                }
+            }
+            CHECK(matches_final_page,
+                  "Atari player displays the expanded final image after its fade");
+        }
         free(script);
         free(rgba);
     }

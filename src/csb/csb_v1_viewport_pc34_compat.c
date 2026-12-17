@@ -2267,22 +2267,63 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
      * a nearer floor object. Projectiles and explosions have separate passes. */
     for (cell_index = 0; cell_index < object_cell_count; ++cell_index) {
         const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
+        /* F31 F0115:4806-4811,4923,5211-5215 uses G2028/G2033.
+         * Both are -1 for C14/C15 (D3L2/R2), so objects and
+         * creatures are skipped. Explosions have their own G2034 route. */
+        if ((runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            cell->forward == 3 && (cell->side == -2 || cell->side == 2))
+            continue;
         unsigned short thing = (unsigned short)cell->first_thing;
         /* F0115 restarts G0217's pile ordinal for each view cell.
          * Things in another cell on this square cannot shift this pile. */
         int object_pile_indices[4] = {0, 0, 0, 0};
         int safety = 0;
 
+        /* F0116/F0117 use 0x3421/0x4312 for open D3L/D3R
+         * (DUNVIEW.C:6476,6618). Leave door and other side passes
+         * on their existing paths until their separate orders are bound. */
+        const int raw_square = csb_v1_dungeon_get_raw_square(
+            dungeon, runtime->current_level, cell->map_x, cell->map_y);
+        const int d3_open_side = cell->forward == 3 &&
+            (cell->side == -1 || cell->side == 1) &&
+            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            dungeon->square_bytes == 1 && raw_square >= 0 &&
+            ((raw_square >> 5) & 7) == 1;
+        /* F0119/F0120 use 0x3421/0x4312 for open D2L/D2R
+         * (DUNVIEW.C:7018,7211). Unlike D3, all four cells
+         * can contain visible objects. */
+        const int d2_open_side = cell->forward == 2 &&
+            (cell->side == -1 || cell->side == 1) &&
+            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            dungeon->square_bytes == 1 && raw_square >= 0 &&
+            ((raw_square >> 5) & 7) == 1;
+        /* F0122/F0123 use 0x0032/0x0041 for open D1L/D1R
+         * (DUNVIEW.C:7523,7691). Only the two cells in the lane
+         * are processed by F0115. */
+        const int d1_open_side = cell->forward == 1 &&
+            (cell->side == -1 || cell->side == 1) &&
+            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            dungeon->square_bytes == 1 && raw_square >= 0 &&
+            ((raw_square >> 5) & 7) == 1;
+        static const int d1_left_order[2] = {1, 2};
+        static const int d1_right_order[2] = {0, 3};
+        static const int right_order[4] = {1, 0, 2, 3};
         /* F0121/F0124/F0118 use 0x3421 for center squares.
          * F0115 consumes its nibbles least significant first, so list
          * order only determines order within each cell. D0C uses 0x0021
-         * and the placement gate excludes cells 2 and 3. Side squares
-         * have different orders and retain their existing route here. */
+         * and the placement gate excludes cells 2 and 3. */
         static const int center_order[4] = {0, 1, 3, 2};
         int order_index;
-        for (order_index = 0; order_index < (cell->side == 0 ? 4 : 1);
+        for (order_index = 0; order_index < (d1_open_side ? 2 : cell->side == 0 || d3_open_side || d2_open_side ? 4 : 1);
              ++order_index) {
-            const int ordered_cell = center_order[order_index];
+            const int ordered_cell = d1_open_side
+                ? (cell->side == 1 ? d1_right_order[order_index] : d1_left_order[order_index])
+                : (d3_open_side || d2_open_side) && cell->side == 1
+                    ? right_order[order_index] : center_order[order_index];
             thing = (unsigned short)cell->first_thing;
             safety = 0;
             while (thing != THING_ENDOFLIST && thing != THING_NONE &&
@@ -2291,7 +2332,9 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                 if (csb_v1_runtime_object_overlay_info(runtime,
                                                        thing,
                                                        &object_info) &&
-                    (cell->side != 0 || object_info.relative_cell == ordered_cell)) {
+                    (!d3_open_side || object_info.relative_cell >= 2) &&
+                    ((cell->side != 0 && !d3_open_side && !d2_open_side && !d1_open_side) ||
+                     object_info.relative_cell == ordered_cell)) {
                     CSB_V1_ViewportRuntimeThingOverlay overlay;
                     const int relative_cell = object_info.relative_cell;
                     const int object_pile_index = object_pile_indices[relative_cell];
@@ -2336,6 +2379,11 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                 thing = csb_v1_runtime_next_thing(dungeon, thing);
             }
         }
+        /* F31 F0115:5211-5215 rejects G2033[D0C] == -1.
+         * The party square still has its independent object pass. */
+        if (cell->forward == 0 && cell->side == 0 &&
+            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)) continue;
         /* A closed door hides the group pass until its clipping path is bound. */
         if (csb_v1_viewport_closed_front_door(
                 dungeon, runtime->current_level, cell->map_x, cell->map_y,
@@ -2523,11 +2571,10 @@ static int csb_v1_viewport_object_source_scale_index(
     int depth_index,
     int relative_cell)
 {
-    /* ReDMCSB DUNVIEW.C F0115 MEDIA671 (F31): L2475 is the view depth
-     * 0..4, and the 21/32 bitmap covers all D1 cells plus the front half of
-     * D2. D2 back and farther objects use the 14/32 bitmap. This is the F31
-     * rule, not DM1 MEDIA721's five-cell scale table. */
-    if (depth_index <= 0) return 0;
+    /* F0115:5018-5035, MEDIA671_F31. D1 back uses the native
+     * bitmap and shift set zero. D1 front and D2 back use 21/32
+     * with shift set one. D2 front and farther use 14/32. */
+    if (depth_index <= 0 || (depth_index == 1 && relative_cell >= 2)) return 0;
     if (depth_index == 1 || (depth_index == 2 && relative_cell >= 2)) {
         return 1;
     }

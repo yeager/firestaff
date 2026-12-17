@@ -28,6 +28,13 @@ int csb_v1_viewport_screen_surface_pc34(
     int screen_width, int screen_height,
     uint8_t **out_viewport_pixels, int *out_stride);
 
+/* Draw a C10-keyed projectile into the local F0128 aperture. The pointer
+ * already addresses its top-left pixel and stride belongs to the owner. */
+int csb_v1_viewport_surface_blit_projectile_pc34(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y,
+    int draw_width, int draw_height, int flip_flags);
+
 const char *csb_v1_viewport_screen_surface_source_evidence_pc34(void);
 
 #endif

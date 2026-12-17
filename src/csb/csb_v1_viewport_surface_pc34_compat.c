@@ -35,3 +35,37 @@ const char *csb_v1_viewport_screen_surface_source_evidence_pc34(void)
 {
     return s_source_evidence;
 }
+
+int csb_v1_viewport_surface_blit_projectile_pc34(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y,
+    int draw_width, int draw_height, int flip_flags)
+{
+    int dy;
+    if (!viewport || !source || stride < CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34 ||
+        source_width <= 0 || source_height <= 0 ||
+        draw_width <= 0 || draw_height <= 0) return 0;
+
+    /* DUNVIEW.C F0115:5896-5900 uses local C2944/C2945 coordinates.
+     * Match the existing host sprite sampling and clip to C224 x C136. */
+    for (dy = 0; dy < draw_height; ++dy) {
+        const int64_t dest_y = (int64_t)y + dy;
+        int sy = (int)((int64_t)dy * source_height / draw_height);
+        int dx;
+        if (dest_y < 0 || dest_y >= CSB_V1_VIEWPORT_SCREEN_HEIGHT_PC34)
+            continue;
+        if (flip_flags & 2) sy = source_height - 1 - sy;
+        for (dx = 0; dx < draw_width; ++dx) {
+            const int64_t dest_x = (int64_t)x + dx;
+            int sx = (int)((int64_t)dx * source_width / draw_width);
+            uint8_t color;
+            if (dest_x < 0 || dest_x >= CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34)
+                continue;
+            if (flip_flags & 1) sx = source_width - 1 - sx;
+            color = source[(size_t)sy * (size_t)source_width + (size_t)sx];
+            if (color != 10)
+                viewport[(size_t)dest_y * (size_t)stride + (size_t)dest_x] = color;
+        }
+    }
+    return 1;
+}

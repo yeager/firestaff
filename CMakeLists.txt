@@ -18893,6 +18893,54 @@ if(BUILD_TESTING)
     set_tests_properties(csb_v1_amiga_spell_boot PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "csb;startup;real-media;magic")
 
+    add_executable(test_csb_f0213_offparty_sound
+        tests/test_csb_f0213_offparty_sound.c
+        src/shared/asset_find_by_hash.c
+        src/shared/firestaff_amiga_adf.c
+        src/shared/firestaff_amiga_mfm.c
+        src/shared/firestaff_caps_raw.c
+    )
+    target_include_directories(test_csb_f0213_offparty_sound PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_f0213_offparty_sound PRIVATE firestaff_m10)
+    add_test(NAME csb_f0213_offparty_sound COMMAND test_csb_f0213_offparty_sound)
+    set_tests_properties(csb_f0213_offparty_sound PROPERTIES
+        LABELS "tier2;csb;audio;data_free"
+    )
+
+    add_executable(test_csb_f0217_offparty_sound
+        tests/test_csb_f0217_offparty_sound.c
+        src/shared/asset_find_by_hash.c
+        src/shared/firestaff_amiga_adf.c
+        src/shared/firestaff_amiga_mfm.c
+        src/shared/firestaff_caps_raw.c
+    )
+    target_include_directories(test_csb_f0217_offparty_sound PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_f0217_offparty_sound PRIVATE firestaff_m10)
+    add_test(NAME csb_f0217_offparty_sound COMMAND test_csb_f0217_offparty_sound)
+    set_tests_properties(csb_f0217_offparty_sound PROPERTIES
+        LABELS "tier2;csb;audio;data_free")
+
+    add_executable(test_csb_f0241_offparty_sound
+        tests/test_csb_f0241_offparty_sound.c
+        src/shared/asset_find_by_hash.c
+        src/shared/firestaff_amiga_adf.c
+        src/shared/firestaff_amiga_mfm.c
+        src/shared/firestaff_caps_raw.c
+    )
+    target_include_directories(test_csb_f0241_offparty_sound PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_f0241_offparty_sound PRIVATE firestaff_m10)
+    add_test(NAME csb_f0241_offparty_sound COMMAND test_csb_f0241_offparty_sound)
+    set_tests_properties(csb_f0241_offparty_sound PROPERTIES LABELS "tier2;csb;audio;data_free")
+    add_executable(test_csb_atari_load_slot tests/test_csb_atari_load_slot.c)
+    target_include_directories(test_csb_atari_load_slot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_atari_load_slot PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_load_slot COMMAND test_csb_atari_load_slot)
+    set_tests_properties(csb_atari_load_slot PROPERTIES LABELS "tier2;csb;atari;animation;data_free")
+
     add_executable(test_csb_v1_runtime_tick_accumulator
         tests/test_csb_v1_runtime_tick_accumulator.c
         src/shared/asset_find_by_hash.c
@@ -27105,6 +27153,18 @@ endif()
     add_test(
         NAME csb_v1_viewport_surface_pc34_compat
         COMMAND test_csb_v1_viewport_surface_pc34_compat
+    )
+
+    add_executable(test_csb_v1_viewport_projectile_surface
+        tests/test_csb_v1_viewport_projectile_surface.c
+        src/csb/csb_v1_viewport_surface_pc34_compat.c
+    )
+    target_include_directories(test_csb_v1_viewport_projectile_surface PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    add_test(
+        NAME csb_v1_viewport_projectile_surface
+        COMMAND test_csb_v1_viewport_projectile_surface
     )
 
     add_executable(test_csb_v1_viewport_first_frame_materialization_pc34_compat
@@ -44819,6 +44879,46 @@ add_executable(test_nexus_v1_dgn_material_raster
     add_test(NAME csb_atari_credits_key COMMAND test_csb_atari_credits_key)
     set_tests_properties(csb_atari_credits_key PROPERTIES
         LABELS "tier2;csb;atari;startup;data_free"
+    )
+
+    add_executable(test_csb_atari_black_palette tests/test_csb_atari_black_palette.c)
+    target_include_directories(test_csb_atari_black_palette PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_atari_black_palette PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_black_palette COMMAND test_csb_atari_black_palette)
+    set_tests_properties(csb_atari_black_palette PROPERTIES
+        LABELS "tier2;csb;atari;animation;data_free"
+    )
+
+    add_executable(test_csb_atari_immediate_expand tests/test_csb_atari_immediate_expand.c)
+    target_include_directories(test_csb_atari_immediate_expand PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_atari_immediate_expand PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_immediate_expand COMMAND test_csb_atari_immediate_expand)
+    set_tests_properties(csb_atari_immediate_expand PROPERTIES
+        LABELS "tier2;csb;atari;animation;data_free"
+    )
+
+    add_executable(test_csb_atari_setpalette_vblank tests/test_csb_atari_setpalette_vblank.c)
+    target_include_directories(test_csb_atari_setpalette_vblank PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_atari_setpalette_vblank PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_setpalette_vblank COMMAND test_csb_atari_setpalette_vblank)
+    set_tests_properties(csb_atari_setpalette_vblank PROPERTIES
+        LABELS "tier2;csb;atari;animation;data_free"
+    )
+
+    add_executable(test_csb_atari_setscreen_vblank tests/test_csb_atari_setscreen_vblank.c)
+    target_include_directories(test_csb_atari_setscreen_vblank PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_atari_setscreen_vblank PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_setscreen_vblank COMMAND test_csb_atari_setscreen_vblank)
+    set_tests_properties(csb_atari_setscreen_vblank PROPERTIES
+        LABELS "tier2;csb;atari;animation;data_free"
     )
 
     add_executable(test_csb_v1_atari_st_animation_assets

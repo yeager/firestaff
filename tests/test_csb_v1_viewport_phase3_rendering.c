@@ -1,3 +1,4 @@
+#include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
@@ -6258,7 +6259,7 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.runtime_thing_overlay_plan.first_object_icon",
                   overlays[0].object_placement.icon_index, 32);
         check_int("csb.runtime_thing_overlay_plan.first_marker_x",
-                  overlays[0].object_placement.marker_screen_x, 77);
+                  overlays[0].object_placement.marker_screen_x, 78);
         check_int("csb.runtime_thing_overlay_plan.second_object",
                   overlays[1].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
         check_int("csb.runtime_thing_overlay_plan.second_thing",
@@ -6319,6 +6320,123 @@ static void test_csb_runtime_overlay_placement_contracts(void)
                   overlays[0].object_info.relative_cell, 0);
         check_int("csb.f0115.center_cell_order.last_cell",
                   overlays[1].object_info.relative_cell, 2);
+        /* F0116/F0117 open D3L/R use 0x3421/0x4312. The
+         * linked-list order must not override the view-cell order. */
+        const int saved_variant = runtime.variant_id;
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        raw[69] = raw[72] = 0;
+        runtime.party_y = 1;
+        raw[75] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 64, 0u);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (3u << 14)));
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (0u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0116.open_d3l.count", (int)overlay_count, 2);
+        check_int("csb.f0116.open_d3l.first_cell",
+                  overlays[0].object_info.relative_cell, 3);
+        check_int("csb.f0116.open_d3l.last_cell",
+                  overlays[1].object_info.relative_cell, 2);
+        raw[75] = 0;
+        raw[77] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (0u << 14)));
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (3u << 14)));
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0117.open_d3r.count", (int)overlay_count, 2);
+        check_int("csb.f0117.open_d3r.first_cell",
+                  overlays[0].object_info.relative_cell, 2);
+        check_int("csb.f0117.open_d3r.last_cell",
+                  overlays[1].object_info.relative_cell, 3);
+        raw[77] = 0;
+        /* F0122/F0123 select the lane's two cells in 0x0032/0x0041 order. */
+        raw[69] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 60, 0u);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (3u << 14)));
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (2u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0122.open_d1l.count", (int)overlay_count, 2);
+        check_int("csb.f0122.open_d1l.first", overlays[0].object_info.relative_cell, 1);
+        check_int("csb.f0122.open_d1l.last", overlays[1].object_info.relative_cell, 2);
+        write_fixture_u16(raw, 80, dagger); /* off-lane relative cell 3 */
+        write_fixture_u16(raw, 0, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0122.off_lane", (int)overlay_count, 0);
+        raw[69] = 0;
+        raw[71] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 60, 0u);
+        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0123.open_d1r.count", (int)overlay_count, 2);
+        check_int("csb.f0123.open_d1r.first", overlays[0].object_info.relative_cell, 0);
+        check_int("csb.f0123.open_d1r.last", overlays[1].object_info.relative_cell, 3);
+        raw[71] = 0;
+        /* F0119/F0120 open D2L/R process 0x3421/0x4312. */
+        raw[72] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 64, 0u);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (0u << 14)));
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
+        write_fixture_u16(raw, 4, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0119.open_d2l.count", (int)overlay_count, 2);
+        check_int("csb.f0119.open_d2l.first", overlays[0].object_info.relative_cell, 0);
+        check_int("csb.f0119.open_d2l.last", overlays[1].object_info.relative_cell, 3);
+        raw[72] = 0;
+        raw[74] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 64, 0u);
+        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0120.open_d2r.count", (int)overlay_count, 2);
+        check_int("csb.f0120.open_d2r.first", overlays[0].object_info.relative_cell, 0);
+        check_int("csb.f0120.open_d2r.last", overlays[1].object_info.relative_cell, 3);
+        raw[74] = 0;
+        /* G2028/G2033 are -1 at F0676/F0677's D3L2/R2.
+         * An object list there must not produce F0115 object overlays. */
+        runtime.party_y = 2;
+        raw[75] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 64, 0u);
+        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 0, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0676.d3l2.no_objects", (int)overlay_count, 0);
+        raw[75] = 0;
+        runtime.party_y = 0;
+        raw[77] = (uint8_t)((1u << 5) | 0x10u);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0677.d3r2.no_objects", (int)overlay_count, 0);
+        raw[77] = 0;
+        /* F0115 G2033[D0C] is -1. A group on the party square
+         * does not produce a creature pass, while objects still draw. */
+        raw[66] = (uint8_t)((1u << 5) | 0x10u);
+        write_fixture_u16(raw, 60, 0u);
+        write_fixture_u16(raw, 80, group);
+        write_fixture_u16(raw, 96, THING_ENDOFLIST);
+        runtime.active_group_state[0].map_x = 0;
+        runtime.active_group_state[0].map_y = 0;
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.f31.d0c.no_group", (int)overlay_count, 0);
+        write_fixture_u16(raw, 96, (uint16_t)(dagger | (1u << 14)));
+        write_fixture_u16(raw, 0, THING_ENDOFLIST);
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.f31.d0c.object_count", (int)overlay_count, 1);
+        check_int("csb.f0115.f31.d0c.object_kind", overlays[0].kind,
+                  CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
+        raw[66] = 0;
+        runtime.variant_id = saved_variant;
         /* F0124 calls F0115 with 0x0218 before the door and
          * 0x0349 afterwards. A closed door hides the back-row object. */
         raw[72] = 0;
@@ -6457,6 +6575,23 @@ static void test_csb_runtime_overlay_placement_contracts(void)
               csb_v1_viewport_runtime_object_source_zone_row(-1, 6), 6);
     check_int("csb.runtime_object_overlay.material_row_non_c2500",
               csb_v1_viewport_runtime_object_source_zone_row(2914, 7), 7);
+    for (int cell = 0; cell < 4; ++cell) {
+        check_int("csb.f31.object_scale.d0", csb_v1_fmtowns_f0115_object_scale_index(0, cell), -1);
+        check_int("csb.f31.object_scale.d1", csb_v1_fmtowns_f0115_object_scale_index(1, cell), cell < 2 ? 1 : -1);
+        check_int("csb.f31.object_scale.d2", csb_v1_fmtowns_f0115_object_scale_index(2, cell), cell < 2 ? 3 : 1);
+        check_int("csb.f31.object_scale.d3", csb_v1_fmtowns_f0115_object_scale_index(3, cell), 3);
+    }
+    /* F31 F0115:5018-5035 uses the native bitmap and shift
+     * set zero for D1 back cells. */
+    for (int cell = 2; cell <= 3; ++cell) {
+        memset(&object_place, 0, sizeof(object_place));
+        check_true("csb.f31.d1c.back.visible",
+                   csb_v1_viewport_runtime_object_overlay_pile_placement(
+                       1, 0, cell, 1, &object_place) == 1);
+        check_int("csb.f31.d1c.back.scale", object_place.object_scale_index, 0);
+        check_int("csb.f31.d1c.back.shift_set", object_place.shift_set, 0);
+        check_int("csb.f31.d1c.back.shift_y", object_place.pile_shift_y, -2);
+    }
     memset(&object_place, 0, sizeof(object_place));
     check_true("csb.runtime_object_overlay.d2c.pile1.visible",
                csb_v1_viewport_runtime_object_overlay_pile_placement(

@@ -243,6 +243,15 @@ int dm1_v1_f0129_blit_indexed_pc34(
     int flip_horizontal,
     int transparent_color);
 
+/* Same F0129 raster with an independent destination stride and clip extent.
+ * The viewport may be a subview of a wider screen buffer. */
+int dm1_v1_f0129_blit_indexed_clipped_pc34(
+    const unsigned char *source, int source_width, int source_height,
+    unsigned char *destination, int destination_stride,
+    int clip_width, int clip_height, int destination_x, int destination_y,
+    int output_width, int output_height, const unsigned char *palette_changes,
+    int flip_horizontal, int transparent_color);
+
 #ifdef __cplusplus
 }
 #endif

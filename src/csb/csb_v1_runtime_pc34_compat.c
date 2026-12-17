@@ -1096,7 +1096,10 @@ static void csb_v1_runtime_request_f0213_creation_sound(
     CsbV1AudioRequest sound;
     int atari_st_sound_table;
 
+    /* PROJEXPL.C F0213 requests C01 sound through F0064. SOUND.C
+     * rejects prioritized sounds on maps other than the party's map. */
     if (!profile || !explosion ||
+        explosion->mapIndex != profile->current_level ||
         explosion->explosionType == C040_EXPLOSION_SMOKE) {
         return;
     }
@@ -6285,6 +6288,9 @@ static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
+static int csb_v1_runtime_combat_sound_index(
+    const CSB_V1_RuntimeProfile *profile);
+
 static uint32_t csb_v1_runtime_update_creature_aspect_source(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_RuntimeActiveGroupState *active_group,
@@ -6350,7 +6356,12 @@ static uint32_t csb_v1_runtime_update_creature_aspect_source(
     for (i = 0; i < receipt.emitted_sound_count; ++i) {
         CsbV1AudioRequest request;
         memset(&request, 0, sizeof(request));
-        request.soundIndex = (int16_t)receipt.emitted_sound_indices[i];
+        /* F0179's shared receipt uses the F31 M563 index. Atari ST
+         * places M563 at 16, where F31 instead has M542 (spell). */
+        request.soundIndex = (int16_t)(
+            receipt.emitted_sound_indices[i] == CSB_V1_SOUND_COMBAT
+                ? csb_v1_runtime_combat_sound_index(profile)
+                : receipt.emitted_sound_indices[i]);
         request.mapX = (int16_t)active_group->map_x;
         request.mapY = (int16_t)active_group->map_y;
         request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
@@ -8048,7 +8059,15 @@ static int csb_v1_runtime_f0200_visible_party_distance_for_creature(
     } else if ((source_info.attributes & CREATURE_ATTR_MASK_NIGHT_VISION) == 0) {
         sight_range -= (int)(profile->dungeon_view_palette_index >> 1u);
     }
-    if (distance > sight_range) {
+    /* GROUP.C F0200 MEDIA020 uses a fixed sight limit with a
+     * minimum of one. MEDIA720 alone adds adjacent awareness and
+     * distance jitter; drawing those on S20/S21/F20 changes the stream. */
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+        if (distance > (sight_range > 1 ? sight_range : 1)) return 0;
+    } else if (distance > sight_range) {
         if (distance == 1) {
             sight_range += csb_v1_runtime_main_random_mod(
                 profile, ((source_info.ranges >> 4) & 0x000fu) + 1);
@@ -8238,6 +8257,8 @@ static int csb_v1_runtime_f0201_scent_direction(
     int level,
     int source_x,
     int source_y,
+    int party_primary,
+    int party_secondary,
     int *out_direction)
 {
     const DM1_V1_NeedsScentListPc34Compat *scents;
@@ -8276,9 +8297,10 @@ static int csb_v1_runtime_f0201_scent_direction(
             F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
                 source_x, source_y, profile->party_x, profile->party_y,
                 csb_v1_runtime_f0198_square_blocks_smell, &context)) {
-            if (!csb_v1_runtime_c7_f0228_directions(
-                    profile, source_x, source_y, profile->party_x,
-                    profile->party_y, &primary, &secondary)) return 0;
+            /* F0201 returns the G0382/G0383 directions computed at
+             * F0209 entry for the current party. */
+            primary = party_primary;
+            secondary = party_secondary;
             goto select_directions;
         }
         if (fmtowns) return 0;
@@ -8954,6 +8976,15 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
              * C29..C41 work first; otherwise C31 only retargets the active
              * group at the party. */
             if (record->eventType == DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) {
+                int primary_direction = 0;
+                int secondary_direction = 0;
+                /* GROUP.C F0209:2000 computes F0228 before the C31
+                 * branch, even when the group only retargets. This draw
+                 * also selects the primary direction for attack entry. */
+                (void)csb_v1_runtime_c7_f0228_directions(
+                    profile, record->mapX, record->mapY,
+                    profile->party_x, profile->party_y,
+                    &primary_direction, &secondary_direction);
                 if ((!csb_v1_runtime_uses_media720_creature_table(profile) ||
                      csb_v1_runtime_creature_attack_ticks(
                          profile, (int)thing_record[4]) != 255) &&
@@ -8968,9 +8999,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     csb_v1_runtime_turn_active_group_toward_attack(
                         profile, group_thing, thing_record, record->mapIndex,
                         record->mapX, record->mapY,
-                        csb_v1_runtime_direction_from_source_to_destination(
-                            record->mapX, record->mapY, profile->party_x,
-                            profile->party_y),
+                        primary_direction,
                         creature_count, creature_size);
                     csb_v1_runtime_schedule_c38_attack_events(
                         profile, record->mapIndex, record->mapX, record->mapY,
@@ -8989,6 +9018,14 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 profile, (int)thing_record[4]);
             if (movement_ticks == 255) movement_ticks = 100;
             if (behavior == 0 || behavior == 2 || behavior == 3) {
+                int party_primary = 0;
+                int party_secondary = 1;
+                /* GROUP.C F0209:2000 computes G0382/G0383 before
+                 * F0200, including for C37 wander updates. */
+                (void)csb_v1_runtime_c7_f0228_directions(
+                    profile, record->mapX, record->mapY,
+                    profile->party_x, profile->party_y,
+                    &party_primary, &party_secondary);
                 if (!csb_v1_runtime_active_group_state_for_thing(
                         profile, group_thing)) {
                     csb_v1_runtime_sync_active_group_state_from_record(
@@ -9028,9 +9065,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         csb_v1_runtime_turn_active_group_toward_attack(
                             profile, group_thing, thing_record,
                             record->mapIndex, record->mapX, record->mapY,
-                            csb_v1_runtime_direction_from_source_to_destination(
-                                record->mapX, record->mapY,
-                                profile->party_x, profile->party_y),
+                            party_primary,
                             creature_count, creature_size);
                         csb_v1_runtime_schedule_c38_attack_events(
                             profile, record->mapIndex, record->mapX,
@@ -9073,7 +9108,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     scent_route_selected = csb_v1_runtime_f0201_scent_direction(
                         profile, dungeon, creature_profile,
                         record->mapIndex, record->mapX, record->mapY,
-                        &scent_direction);
+                        party_primary, party_secondary, &scent_direction);
                     if (scent_route_selected && scent_direction >= 0) {
                         static const int dx[4] = { 0, 1, 0, -1 };
                         static const int dy[4] = { -1, 0, 1, 0 };
@@ -12653,13 +12688,22 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
             profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
             profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+        /* GROUP.C F0193: MEDIA015 (including S20/S21 and F20E/J) uses the
+         * zero-initialized local G0394[8], hence C00 for every slot.
+         * DATA.C G0025 is unreferenced in versions 1.x/2.x. */
+        int local_zero_table =
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20J;
         int percentage = 100 - dexterity;
         int counter;
         memset(&steal, 0, sizeof(steal));
         counter = F0732_COMBAT_RngRandom_Compat(&rng, 8);
         while (percentage > 0 &&
                !csb_v1_runtime_is_lucky_f0308_pc34(profile, champion, &rng, percentage)) {
-            int slot = hand_table ? (counter == 0 ? 1 : 0) : source_slots[counter & 7];
+            int slot = local_zero_table ? CSB_V1_SLOT_READY_HAND :
+                hand_table ? (counter == 0 ? 1 : 0) : source_slots[counter & 7];
             uint16_t stolen_thing;
             if (!hand_table && slot == 13)
                 slot += F0732_COMBAT_RngRandom_Compat(&rng, 17);
@@ -13782,6 +13826,18 @@ static int csb_v1_runtime_pack_dead_group_creature(
             level,
             map_x,
             map_y);
+        {
+            struct DM1CreatureInfo_Compat source_info;
+            /* GROUP.C F0189 calls F0267 to remove C04. MOVESENS.C
+             * F0267:801-806 sends non-levitating groups through F0276
+             * after unlinking, releasing HOLD sensors on the square.
+             * F0264 skips sensor processing for levitating groups. */
+            if (F0890d_ORCH_GetCreatureInfoPc34Compat(creature_type, &source_info) &&
+                !(source_info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
+                csb_v1_runtime_process_group_creature_floor_sensors_at(
+                    profile, dungeon, group_thing, level, map_x, map_y, 0);
+            }
+        }
         memset(group_record, 0, 16);
         csb_v1_runtime_write_u16(group_record + 0, 0xFFFFu);
         csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
@@ -14565,10 +14621,44 @@ static int csb_v1_runtime_find_c14_move_event(
     return -1;
 }
 
+/* F0217 requests C01 impact sounds. F0064 rejects these when the
+ * current map differs from the party map, even at matching coordinates. */
+static void csb_v1_runtime_request_f0217_impact_sound(
+    CSB_V1_RuntimeProfile *profile,
+    const struct ProjectileInstance_Compat *projectile,
+    const struct ProjectileTickResult_Compat *impact,
+    int creature_type)
+{
+    CsbV1AudioRequest sound;
+    if (projectile->mapIndex != profile->current_level) return;
+    if (impact->emittedSoundRequest) {
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = (int16_t)impact->emittedSoundCode;
+        sound.mapX = (int16_t)projectile->mapX;
+        sound.mapY = (int16_t)projectile->mapY;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    } else if (!impact->emittedExplosion &&
+               !(projectile->projectileSubtype ==
+                     PROJECTILE_SUBTYPE_FIREBALL &&
+                 creature_type == 11)) {
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex =
+            (((unsigned short)projectile->reserved1 >> 10) & 0x0fu) == 5
+                ? CSB_V1_SOUND_METALLIC_THUD
+                : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
+        sound.mapX = (int16_t)projectile->mapX;
+        sound.mapY = (int16_t)projectile->mapY;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
+}
+
 /* ReDMCSB PROJEXPL.C F0218 scans C14s at the exact current square/cell and
  * resolves F0217 before C38 commits a quarter-creature cell change. Return
  * 1 when the group died, 2 after F0190 compacted a survivor, 0 when there was
  * no impact/only damage, and -1 for a stale or malformed owner. */
+
 static int csb_v1_runtime_f0218_group_cell_impacts(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -14613,7 +14703,6 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
         struct CellContentDigest_Compat digest;
         struct ProjectileTickResult_Compat impact;
         struct RngState_Compat rng;
-        CsbV1AudioRequest sound;
         int event_index;
         int group_after;
         int count_after;
@@ -14743,27 +14832,8 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
         impact.newMapX = projectile->mapX;
         impact.newMapY = projectile->mapY;
         impact.newCell = projectile->cell & 3;
-        if (impact.emittedSoundRequest) {
-            memset(&sound, 0, sizeof(sound));
-            sound.soundIndex = (int16_t)impact.emittedSoundCode;
-            sound.mapX = (int16_t)projectile->mapX;
-            sound.mapY = (int16_t)projectile->mapY;
-            sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-            (void)csb_v1_runtime_request_source_sound(profile, &sound);
-        } else if (!impact.emittedExplosion &&
-                   !(projectile->projectileSubtype ==
-                         PROJECTILE_SUBTYPE_FIREBALL &&
-                     creature_type == 11)) {
-            memset(&sound, 0, sizeof(sound));
-            sound.soundIndex =
-                (((unsigned short)projectile->reserved1 >> 10) & 0x0fu) == 5
-                    ? CSB_V1_SOUND_METALLIC_THUD
-                    : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
-            sound.mapX = (int16_t)projectile->mapX;
-            sound.mapY = (int16_t)projectile->mapY;
-            sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-            (void)csb_v1_runtime_request_source_sound(profile, &sound);
-        }
+        csb_v1_runtime_request_f0217_impact_sound(
+            profile, projectile, &impact, creature_type);
         profile->csbwin_random_seed = rng.seed;
         profile->csbwin_random_seed_valid = 1;
         {
@@ -15608,13 +15678,17 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             case CSB_V1_VARIANT_AMIGA31_MULTI:
             case CSB_V1_VARIANT_AMIGA35_EN:
             case CSB_V1_VARIANT_AMIGA35_MULTI:
-            case CSB_V1_VARIANT_FMTOWNS_EN:
-            case CSB_V1_VARIANT_FMTOWNS_JA:
                 if (profile->csbwin_character_tail_invisible &&
                     !(attacker.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE))
                     attacker.creatureDifficulty = 16;
                 else if (!(attacker.attributes & CREATURE_ATTR_MASK_NIGHT_VISION))
                     attacker.creatureDifficulty = profile->dungeon_view_palette_index << 1;
+                break;
+            case CSB_V1_VARIANT_FMTOWNS_EN:
+            case CSB_V1_VARIANT_FMTOWNS_JA:
+                /* PROJEXPL.C F0230 MEDIA670 (F31) always adds
+                 * DungeonViewPaletteIndex << 1, including night vision. */
+                attacker.creatureDifficulty = profile->dungeon_view_palette_index << 1;
                 break;
             default:
                 break;
@@ -27380,7 +27454,7 @@ static int csb_v1_runtime_door_hits_group(
     if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
     csb_v1_runtime_schedule_impact_group_reaction(profile, group.group_thing,
         level, x, y, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);
-    {
+    if (level == profile->current_level) {
         CsbV1AudioRequest sound;
         memset(&sound, 0, sizeof(sound));
         sound.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
@@ -27435,6 +27509,9 @@ static void csb_v1_runtime_door_sound(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record, int sound_index)
 {
+    /* F0241 uses C01. F0064 rejects requests outside the party map. */
+    if (!profile || !record || record->mapIndex != profile->current_level)
+        return;
     CsbV1AudioRequest sound;
     memset(&sound, 0, sizeof(sound));
     sound.soundIndex = (int16_t)sound_index;

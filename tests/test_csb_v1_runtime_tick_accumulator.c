@@ -2755,7 +2755,8 @@ static void make_c38_giggler_steal_fixture(CSB_V1_RuntimeProfile *profile,
     csb_v1_runtime_init(profile, NULL);
     profile->chaos_magic.magic_initialized = 1;
     profile->dungeon_seed = 0xC5B10742u;
-    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    /* Synthetic fixture for the generic G0025 slot-table path. */
+    profile->variant_id = CSB_V1_VARIANT_UNKNOWN;
     profile->csbwin_random_seed_valid = 1;
     profile->csbwin_random_seed = game_time * UINT32_C(2654435761);
     profile->dungeon_handle = dungeon;
@@ -5342,6 +5343,65 @@ static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
           "C31 attack entry schedules the first C38 creature attack event");
 }
 
+static void test_c31_flee_retarget_consumes_source_direction_roll(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct DM1_Event_V1 event;
+
+    printf("\n-- CSB C31 party-bump reaction --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, 0xfffeu);
+    raw[74] = 9u;                 /* Mummy: attack ticks are known. */
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 84, 0u);   /* C0 wandering behavior. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Cell = 0;
+
+    /* F0209 computes F0228 before the C31 branch, even for a fleeing
+     * group which only retargets. Same column consumes one 16-bit draw. */
+    test_put_le16(raw, 84, 5u);
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x12345678u;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C31 flee fixture queues reaction");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "C31 flee fixture dispatches");
+    CHECK((test_get_le16(raw, 84) & 0x000fu) == 5u,
+          "C31 leaves fleeing group in C5");
+    CHECK(profile.csbwin_random_seed ==
+          (UINT32_C(0x12345678) * UINT32_C(0xbb40e62d) + UINT32_C(11)),
+          "F0209 computes F0228 before returning from C31 flee");
+}
+
 /* ReDMCSB GROUP.C F0209:2040-2044,2154-2240: C29 starts with one absolute
  * M004 direction and escapes danger through the ordinary F0202/F0267 move
  * transaction, rather than entering the C37 perception state machine. */
@@ -5814,14 +5874,16 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
     profile.party_y = 2;
     profile.champion_count = 1;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 29u;
-    /* Seed 29: F0028 is one, F0029 is east, then F0209 draws
+    profile.csbwin_random_seed = 24u;
+    /* Seed 24: F0228 draws first, F0028 is one, F0029 is east, then F0209 draws
      * M004_RANDOM(4) for the next C37 wakeup. */
-    expected_random_state = 29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state = 24u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11); /* C37 wakeup jitter after F0228 and the wander draws. */
     expected_c37_delay = ((expected_random_state >> 8u) & 3u) + 21u - 1u;
 
     memset(&ev, 0, sizeof(ev));
@@ -5896,7 +5958,7 @@ static void test_c37_wander_respects_last_move_cadence(void)
     profile.party_y = 2;
     profile.champion_count = 1;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 29u;
+    profile.csbwin_random_seed = 24u;
     profile.active_group_state_count = 1u;
     profile.active_group_state[0].valid = 1;
     profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
@@ -5907,11 +5969,13 @@ static void test_c37_wander_respects_last_move_cadence(void)
     profile.active_group_state[0].prior_map_y = 3;
     profile.active_group_state[0].last_move_time = 0u;
     /* Dispatch is at tick 0: elapsed is zero, leaving (21 >> 1) = 10 ticks. */
-    expected_random_state = 29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state = 24u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11); /* C37 wakeup jitter after F0228 and the wander draws. */
     expected_delay = ((expected_random_state >> 8u) & 3u) + 10u - 1u;
 
     memset(&ev, 0, sizeof(ev));
@@ -6337,6 +6401,78 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
               profile.audio_runtime.totalRequests == 1u,
           "successful Fluxcage-count fallback requests the landing buzz");
     }
+}
+
+static void test_c37_visible_diagonal_consumes_f0228(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 visible diagonal party starts pursuit --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u; /* Thing list on column 0, row 2. */
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 11u; /* G0243 C255_IMMOBILE cannot take an F0202 step. */
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(0x0100u | (1u << 5))); /* C0, one creature, east. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 256u;
+    profile.party_x = 1;
+    profile.party_y = 1; /* Visible diagonal party, within this creature's sight range. */
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].directions = 0x0055u;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.c_effect = 1u; /* Preserve the aspect deadline without another draw. */
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "visible-diagonal C37 fixture queues the source event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "visible-diagonal C37 fixture dispatches once");
+    CHECK((test_get_le16(raw, 98) & 0x000fu) == 7u &&
+              profile.active_group_state[0].target_map_x == 1 &&
+              profile.active_group_state[0].target_map_y == 1,
+          "visible diagonal party changes C0 to C7 and stores its target");
+    CHECK(profile.active_group_state[0].directions == 0x0055u &&
+              (test_get_le16(raw, 98) & 0x0300u) == 0x0100u,
+          "C0 to C7 leaves facing unchanged until the pursuit event");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 2) ==
+              (int)(4u << 10) &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
+          "visible diagonal party does not wander and queues C37 pursuit");
+    CHECK(profile.csbwin_random_seed ==
+          (UINT32_C(256) * UINT32_C(0xbb40e62d) + UINT32_C(11)),
+          "C37 computes F0228 before seeing the diagonal party");
 }
 
 static void test_c37_visible_diagonal_party_starts_pursuit(void)
@@ -8229,6 +8365,127 @@ static void test_c38_giggler_stolen_neck_charge(void)
     }
 }
 
+/* GROUP.C F0200 MEDIA020 (S20/S21) clamps sight to at least 1,
+ * and has no MEDIA720 distance-jitter draws. */
+static void test_csb_f0200_atari_adjacent_sight(void)
+{
+    int attacks = 0, mismatches = 0;
+    for (unsigned tick = 0; tick < 32; ++tick) {
+        uint32_t seeds[2];
+        for (int light = 0; light < 2; ++light) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            raw[86] = 5; /* Ruster, sight range 2. */
+            p.variant_id = CSB_V1_VARIANT_ST21_EN;
+            p.dungeon_view_palette_index = light ? 5 : 0;
+            (void)csb_v1_runtime_tick_v1(&p);
+            if (p.csbwin_last_monster_attack_time == p.game_time - 1u) ++attacks;
+            seeds[light] = p.csbwin_random_seed;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+        if (seeds[0] != seeds[1]) ++mismatches;
+    }
+    CHECK(attacks > 0, "Atari F0200 fixture reaches a creature attack");
+    CHECK(mismatches == 0, "Atari adjacent sight has no darkness jitter draws");
+}
+
+/* MEDIA020 rejects an invisible party before checking adjacent
+ * awareness, even when the creature is facing the party. */
+static void test_csb_f0200_atari_invisible_adjacent(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J
+    };
+    int visible_attacks = 0, invisible_attacks = 0;
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (unsigned tick = 0; tick < 16; ++tick) {
+            for (int invisible = 0; invisible < 2; ++invisible) {
+                CSB_V1_RuntimeProfile p;
+                CSB_V1_DungeonData d;
+                uint8_t raw[160];
+                make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+                raw[86] = 5; /* Ruster, no SEE_INVISIBLE. */
+                p.variant_id = variants[v];
+                p.csbwin_character_tail_invisible = invisible ? 1u : 0u;
+                p.csbwin_last_monster_attack_time = UINT32_MAX;
+                (void)csb_v1_runtime_tick_v1(&p);
+                if (p.csbwin_last_monster_attack_time != UINT32_MAX) {
+                    if (invisible) ++invisible_attacks;
+                    else ++visible_attacks;
+                }
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+            }
+        }
+    }
+    CHECK(visible_attacks > 0, "F0200 visible control reaches attack");
+    CHECK(invisible_attacks == 0, "MEDIA020 rejects adjacent invisible party");
+}
+
+/* PROJEXPL.C F0230 MEDIA670 (F31): the hit threshold always
+ * includes DungeonViewPaletteIndex << 1, even for night-vision creatures. */
+static void test_csb_f0230_f31_night_vision_palette(void)
+{
+    int different = 0;
+    for (unsigned tick = 0; tick < 64; ++tick) {
+        uint32_t final_seed[2];
+        for (int light = 0; light < 2; ++light) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            raw[86] = 10; /* C10 has NIGHT_VISION and makes melee attacks. */
+            for (int j = 0; j < 3; ++j)
+                p.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][j] = 80;
+            p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+            p.dungeon_view_palette_index = light ? 5 : 0;
+            (void)csb_v1_runtime_tick_v1(&p);
+            final_seed[light] = p.csbwin_random_seed;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+        if (final_seed[0] != final_seed[1]) ++different;
+    }
+    CHECK(different > 0, "F31 F0230 palette affects night-vision melee");
+}
+
+/* GROUP.C F0193: MEDIA015 (S20/S21/F20E/J) uses the zero-initialized
+ * local G0394 array, so all eight entries select C00 (ready hand). */
+static void test_csb_f0193_media015_steals_ready_hand(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J
+    };
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        int stolen = 0;
+        for (unsigned tick = 0; tick < 64; ++tick) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            CSB_V1_Champion *c;
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            p.variant_id = variants[v];
+            c = &p.party_state.Champions[0];
+            for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+            c->Slots[0] = (uint16_t)(5u << 10);
+            c->Slots[10] = (uint16_t)((5u << 10) | 1u);
+            c->Load = 2;
+            (void)csb_v1_runtime_tick_v1(&p);
+            CHECK(c->Slots[10] == (uint16_t)((5u << 10) | 1u),
+                  "MEDIA015 F0193 leaves neck untouched");
+            if (c->Slots[0] == THING_NONE) ++stolen;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+        CHECK(stolen > 0, "MEDIA015 F0193 can steal from ready hand");
+    }
+}
+
 static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -8402,6 +8659,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         for (seed = 0; seed < 256u && !found_miss; ++seed) {
             make_c38_giggler_steal_fixture(
                 &profile, &dungeon, raw, sizeof(raw), 41u + seed);
+            profile.variant_id = CSB_V1_VARIANT_ST21_EN;
             raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
             profile.party_state.Champions[0].SkillExperienceValid = 1u;
             profile.party_state.Champions[0].SkillExperience[0] = 1000000u;
@@ -8430,6 +8688,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         for (seed = 0; seed < 256u && !found_miss; ++seed) {
             make_c38_giggler_steal_fixture(
                 &profile, &dungeon, raw, sizeof(raw), 41u + seed);
+            profile.variant_id = CSB_V1_VARIANT_ST21_EN;
             raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
             profile.party_state.Champions[0].SkillExperienceValid = 1u;
             profile.party_state.Champions[0].SkillExperience[0] = 1000000u;
@@ -10802,6 +11061,64 @@ static void test_c38_preserves_remaining_aspect_ticks(void)
                   behavior_time[1] == behavior_time[0],
               "F0209 carries C38 ticks into aspect time without delaying behavior");
     }
+}
+
+/* GROUP.C F0179:235-243 toggles animated armour's attack bitmap and
+ * requests M563. DEFS.H assigns M563=16 on Atari ST and 13 on F31. */
+static void test_csb_f0179_animated_armour_sound_edition(void)
+{
+    int found = 0;
+    for (unsigned seed = 0; seed < 32 && !found; ++seed) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[160];
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.square_first_thing_base = 66;
+        d.square_first_thing_count = 1;
+        d.thing_data_bases[4] = 82;
+        d.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] = 0x30;
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 66, 0x1000);
+        test_put_le16(raw, 82, 0xfffe);
+        test_put_le16(raw, 84, 0xfffe);
+        raw[86] = 18;
+        raw[87] = 0xff;
+        test_put_le16(raw, 88, 100);
+        test_put_le16(raw, 96, 6);
+        csb_v1_runtime_init(&p, NULL);
+        p.chaos_magic.magic_initialized = 1;
+        p.variant_id = CSB_V1_VARIANT_ST21_EN;
+        p.dungeon_handle = &d;
+        p.party_x = 1;
+        p.party_y = 2;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        p.champion_count = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = seed;
+        p.active_group_state_count = 1;
+        p.active_group_state[0].valid = 1;
+        p.active_group_state[0].group_thing = 0x1000;
+        p.active_group_state[0].map_index = 0;
+        p.active_group_state[0].map_x = 1;
+        p.active_group_state[0].map_y = 1;
+        p.active_group_state[0].cells = 0xff;
+        p.active_group_state[0].directions = 2;
+        p.active_group_state[0].aspect[0] = 0x80;
+        queue_square_event(&p, DM1_EVENT_UPDATE_ASPECT_CREATURE_0, 0, 1, 1);
+        (void)csb_v1_runtime_tick_v1(&p);
+        if (p.audio_runtime.totalRequests) {
+            found = 1;
+            CHECK(p.audio_runtime.pendingSoundIndex == 16 ||
+                      p.audio_runtime.lastPlayedSoundIndex == 16,
+                  "F0179 requests Atari M563=16 for animated armour");
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+    CHECK(found, "F0179 animated-armour attack flip requests its sound");
 }
 
 static void test_c38_attacking_aspect_continues_without_damage(void)
@@ -13289,6 +13606,8 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
     dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[3] = 112;
+    dungeon.thing_type_counts[3] = 1;
     dungeon.thing_data_bases[1] = 98;
     dungeon.thing_type_counts[1] = 1;
     dungeon.thing_data_bases[4] = 82;
@@ -13299,7 +13618,11 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     raw[real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
     test_put_le16(raw, 60 + 1 * 2, 0);
     test_put_le16(raw, 60 + 2 * 2, 1);
-    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 66, (uint16_t)(3u << 10));
+    test_put_le16(raw, 112, (uint16_t)(4u << 10)); /* C03 before C04 */
+    test_put_le16(raw, 114, DM1_SENSOR_FLOOR_CREATURE);
+    test_put_le16(raw, 116, (uint16_t)((DM1_EFFECT_HOLD << 3) | (3 << 7)));
+    test_put_le16(raw, 118, (uint16_t)((1 << 6) | (1 << 11)));
     test_put_le16(raw, 68, 0xfffeu);
     test_put_le16(raw, 82, (uint16_t)(1u << 10));
     test_put_le16(raw, 84, (uint16_t)(5u << 10)); /* carried weapon slot */
@@ -13373,8 +13696,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature group dispatches through the explosion handler");
     CHECK(((uint16_t)(raw[66] | ((uint16_t)raw[67] << 8)) & 0x3fffu) ==
-              (uint16_t)(1u << 10),
-          "C25 final group kill leaves the C05 teleporter on the source square");
+              (uint16_t)(3u << 10) &&
+              test_get_le16(raw, 112) == (uint16_t)(1u << 10),
+          "C25 final group kill preserves the sensor and teleporter");
     CHECK(((uint16_t)(raw[68] | ((uint16_t)raw[69] << 8)) & 0x3fffu) ==
               (uint16_t)(5u << 10),
           "C25 final group kill moves carried slot thing through the teleporter target");
@@ -13398,6 +13722,14 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
         }
         CHECK(profile.audio_runtime.totalImmediatePlays == 0u && sound_count == 2,
               "F0190/F0186 and F0188 queue both drop thuds one tick later");
+    }
+    {
+        int sensor_event = find_queued_event_type(&profile, DM1_EVENT_TELEPORTER);
+        CHECK(sensor_event >= 0 &&
+                  profile.timeline_queue.events[sensor_event].c_effect == DM1_EFFECT_CLEAR &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[sensor_event].map_time) ==
+                      profile.game_time + 2u,
+              "F0189/F0267 releases the creature HOLD sensor after removing C04");
     }
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0 &&
@@ -20080,6 +20412,7 @@ int main(void)
     test_c37_group_approach_creates_empty_destination_thing_list();
     test_csb_bump_freeze_creation();
     test_c31_party_bump_enters_attack_and_clears_stale_group_work();
+    test_c31_flee_retarget_consumes_source_direction_roll();
     test_c31_grey_lord_attack_ticks_are_media_specific();
     test_c29_danger_reaction_uses_absolute_escape_direction();
     test_c30_projectile_reaction_ignores_attacking_group();
@@ -20092,6 +20425,7 @@ int main(void)
     test_c37_group_approach_turns_moved_group_per_creature();
     test_c37_archenemy_double_move_requests_buzz();
     test_c37_f0204_fluxcage_alternate_candidate();
+    test_c37_visible_diagonal_consumes_f0228();
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
     test_c37_wander_follows_fresh_party_scent();
@@ -20111,6 +20445,10 @@ int main(void)
     test_c38_giggler_flee_duration();
     test_c38_giggler_f0308_luck();
     test_c38_giggler_action_hand_state();
+    test_csb_f0230_f31_night_vision_palette();
+    test_csb_f0200_atari_adjacent_sight();
+    test_csb_f0200_atari_invisible_adjacent();
+    test_csb_f0193_media015_steals_ready_hand();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_giggler_removes_equipped_object_modifiers();
     test_c38_poison_uses_vitality();
@@ -20144,6 +20482,7 @@ int main(void)
     test_c33_approach_retains_behavior_timer();
     test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
+    test_csb_f0179_animated_armour_sound_edition();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_last_probe_blocked_by_party();
     test_c38_walk_to_reached_target();

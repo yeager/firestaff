@@ -1,3 +1,4 @@
+#include "csb_v1_viewport_surface_pc34_compat.h"
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_fmtowns_f0115_aspect.h"
@@ -1332,9 +1333,11 @@ static int m11_csb_blit_verified_native_object_slot(
     if (!slot || !slot->loaded || !slot->pixels ||
         native_graphic < 498 || native_graphic > 583 ||
         slot->width == 0u || slot->height == 0u || !framebuffer ||
-        draw_w <= 0 || draw_h <= 0 || draw_x < 0 || draw_y < 0 ||
-        draw_x + draw_w > framebuffer_width ||
-        draw_y + draw_h > framebuffer_height) {
+        draw_w <= 0 || draw_h <= 0 ||
+        framebuffer_width < DM1_VIEWPORT_WIDTH ||
+        framebuffer_height < DM1_VIEWPORT_HEIGHT ||
+        (int64_t)draw_x + draw_w <= 0 || (int64_t)draw_y + draw_h <= 0 ||
+        draw_x >= DM1_VIEWPORT_WIDTH || draw_y >= DM1_VIEWPORT_HEIGHT) {
         return 0;
     }
     flip = mirror && (native_graphic == 498 || native_graphic == 562 ||
@@ -1342,9 +1345,12 @@ static int m11_csb_blit_verified_native_object_slot(
     /* ReDMCSB BLTSHRNK.C F0129 uses this same six-bit shrink accumulator for
      * F31's native G0209 object bitmaps and applies G0213/G0214 directly to
      * each source index before the C10 transparency test. */
-    return dm1_v1_f0129_blit_indexed_pc34(
+    /* F0791:3394-3420 and COORD.C F0635:2388-2410 clip to
+     * the viewport, not the screen stride. Keep the uncut origin for
+     * sampling and preserve pixels outside C004. */
+    return dm1_v1_f0129_blit_indexed_clipped_pc34(
         slot->pixels, (int)slot->width, (int)slot->height,
-        framebuffer, framebuffer_width, framebuffer_height,
+        framebuffer, framebuffer_width, DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT,
         draw_x, draw_y, draw_w, draw_h, palette_map, flip,
         transparent_color);
 }
@@ -5012,11 +5018,9 @@ static int m11_csb_draw_party_projectile_native(
     const M11_GameViewState *state, uint8_t *pixels, int stride, int height,
     int graphic_index, int cell, int scale, int flip)
 {
-    unsigned char viewport[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
     const M11_AssetSlot *slot;
     int w, h, x, y;
-    if (!state || !pixels || stride < DM1_VIEWPORT_X + DM1_VIEWPORT_W ||
-        height < DM1_VIEWPORT_Y + DM1_VIEWPORT_H || scale <= 0 ||
+    if (!state || !pixels || stride < DM1_VIEWPORT_W || height < DM1_VIEWPORT_H || scale <= 0 ||
         !m11_csb_install_runtime_source_graphic(state, (unsigned int)graphic_index))
         return 0;
     slot = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
@@ -5027,16 +5031,9 @@ static int m11_csb_draw_party_projectile_native(
     h = (int)slot->height * scale / 32;
     if (!csb_v1_viewport_party_projectile_native_origin(cell, w, h, &x, &y))
         return 0;
-    for (int row = 0; row < DM1_VIEWPORT_H; ++row)
-        memcpy(viewport + row * DM1_VIEWPORT_W,
-               pixels + (DM1_VIEWPORT_Y + row) * stride + DM1_VIEWPORT_X,
-               DM1_VIEWPORT_W);
-    m11_blit_scaled_flip(slot, viewport, DM1_VIEWPORT_W, DM1_VIEWPORT_H,
-                         x, y, w, h, 10, flip & 1, (flip >> 1) & 1);
-    for (int row = 0; row < DM1_VIEWPORT_H; ++row)
-        memcpy(pixels + (DM1_VIEWPORT_Y + row) * stride + DM1_VIEWPORT_X,
-               viewport + row * DM1_VIEWPORT_W, DM1_VIEWPORT_W);
-    return 1;
+    return csb_v1_viewport_surface_blit_projectile_pc34(
+        pixels, stride, slot->pixels, (int)slot->width, (int)slot->height,
+        x, y, w, h, flip);
 }
 
 static int m11_csb_viewport_projectile_sprite_drawer(
@@ -68613,20 +68610,18 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         int scale_units = 32;
         int source_scale_index = -1;
 
-        /* ReDMCSB DUNVIEW.C F0115 MEDIA671/F31 uses native art at view depth
-         * zero, C21=21/32 for D1 and the front half of D2, then C14=14/32.
-         * This predates DM1 MEDIA721's five-row, front/back scale buckets. */
-        if (depthIndex > 0) {
-            source_scale_index =
-                (depthIndex == 1 ||
-                 (depthIndex == 2 && relativeCell >= 2)) ? 1 : 3;
+        /* F0115 MEDIA671/F31 uses native art for D0 and D1 back,
+         * C21 for D1 front and D2 back, then C14. */
+        source_scale_index = csb_v1_fmtowns_f0115_object_scale_index(
+            depthIndex, relativeCell);
+        if (source_scale_index >= 0) {
             scale_units = dm1_viewport_3d_object_source_scale_units(
                 source_scale_index);
-        }
-        csb_object_palette_map =
+            csb_object_palette_map =
             csb_v1_fmtowns_game_object_palette_map(
                 &state->csbFmtownsGameHandoffReceipt, depthIndex,
                 relativeCell);
+        }
         plan.scale_index = source_scale_index;
         plan.scale_units = scale_units;
         plan.shift_set = source_scale_index < 0

@@ -52,6 +52,12 @@ int main(void)
                  "decoded PSG stream retains source identity and output");
     ok &= expect(state.csbAtariStPsg.samples[0] != 0.0f,
                  "nonzero source-format PSG amplitude remains audible");
+    /* Source nibble 5 writes PSG A=13, B=5, C=0 in SOUND.C.
+     * The measured YM2149 single-channel DAC levels are 32845 and 2072.
+     * The first sample is the step from silence through the DC blocker. */
+    ok &= expect(state.csbAtariStPsg.samples[0] > 0.1775f &&
+                     state.csbAtariStPsg.samples[0] < 0.1777f,
+                 "PSG output uses logarithmic DAC levels");
     {
         /* 1000 alternating nonzero nibbles exercise the fractional MFP rate.
          * SOUND.C uses 614400 / period Hz without rounding to whole Hz. */

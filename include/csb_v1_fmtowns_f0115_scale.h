@@ -18,4 +18,12 @@ static inline int csb_v1_fmtowns_f0115_sample(int source_size,
     return ((ratio >> 1) + destination_index * ratio) >> 6;
 }
 
+/* F0115:5018-5035, MEDIA671_F31. A negative index selects the
+ * native bitmap without an object palette change. */
+static inline int csb_v1_fmtowns_f0115_object_scale_index(int depth, int cell)
+{
+    if (depth <= 0 || (depth == 1 && cell >= 2)) return -1;
+    return (depth == 1 || (depth == 2 && cell >= 2)) ? 1 : 3;
+}
+
 #endif

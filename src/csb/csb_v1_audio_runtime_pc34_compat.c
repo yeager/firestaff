@@ -507,6 +507,21 @@ csb_v1_audio_runtime_channel_amplitudes_soft(int16_t amplitudeIndex)
     return amplitudes;
 }
 
+float csb_v1_audio_runtime_ym2149_level(CsbV1PsgChannelAmplitudes amplitudes)
+{
+    /* Single-channel DAC levels measured on an ST, as documented by
+     * Hatari sound.c (ymout1c5bit and YmVolume4to5). Summing the channels
+     * approximates the analog mixer. The actual mixer is nonlinear. */
+    static const uint16_t levels[16] = {
+        0, 369, 735, 1039, 1467, 2072, 2927, 4135,
+        5841, 8250, 11654, 16462, 23253, 32845, 46395, 65535
+    };
+    unsigned a = levels[amplitudes.channelA & 15u];
+    unsigned b = levels[amplitudes.channelB & 15u];
+    unsigned c = levels[amplitudes.channelC & 15u];
+    return (float)(a + b + c) / (3.0f * 65535.0f);
+}
+
 static void csb_v1_audio_clear_pending(CsbV1AudioRuntime* runtime)
 {
     runtime->pendingSoundIndex = CSB_V1_SOUND_NONE;

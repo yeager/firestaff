@@ -460,13 +460,14 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     return 1;
 }
 
-int dm1_v1_f0129_blit_indexed_pc34(
+int dm1_v1_f0129_blit_indexed_clipped_pc34(
     const unsigned char *source,
     int source_width,
     int source_height,
     unsigned char *destination,
-    int destination_width,
-    int destination_height,
+    int destination_stride,
+    int clip_width,
+    int clip_height,
     int destination_x,
     int destination_y,
     int output_width,
@@ -481,11 +482,12 @@ int dm1_v1_f0129_blit_indexed_pc34(
     int dy;
 
     if (!source || !destination || source_width <= 0 || source_height <= 0 ||
-        destination_width <= 0 || destination_height <= 0 ||
+        destination_stride <= 0 || clip_width <= 0 || clip_height <= 0 ||
+        clip_width > destination_stride ||
         output_width <= 0 || output_height <= 0 ||
         transparent_color < -1 || transparent_color > 255 ||
         (size_t)source_width > SIZE_MAX / (size_t)source_height ||
-        (size_t)destination_width > SIZE_MAX / (size_t)destination_height) {
+        (size_t)destination_stride > SIZE_MAX / (size_t)clip_height) {
         return 0;
     }
 
@@ -506,7 +508,7 @@ int dm1_v1_f0129_blit_indexed_pc34(
 
         y_accumulator += y_step;
         if (source_y >= (uint64_t)(unsigned int)source_height ||
-            destination_y64 < 0 || destination_y64 >= destination_height) {
+            destination_y64 < 0 || destination_y64 >= clip_height) {
             continue;
         }
 
@@ -518,7 +520,7 @@ int dm1_v1_f0129_blit_indexed_pc34(
             x_accumulator += x_step;
             if (source_x >= (uint64_t)(unsigned int)source_width ||
                 destination_x64 < 0 ||
-                destination_x64 >= destination_width) {
+                destination_x64 >= clip_width) {
                 continue;
             }
             {
@@ -535,10 +537,24 @@ int dm1_v1_f0129_blit_indexed_pc34(
                     continue;
                 }
                 destination_index = (size_t)destination_y64 *
-                    (size_t)destination_width + (size_t)destination_x64;
+                    (size_t)destination_stride + (size_t)destination_x64;
                 destination[destination_index] = pixel;
             }
         }
     }
     return 1;
+}
+
+int dm1_v1_f0129_blit_indexed_pc34(
+    const unsigned char *source, int source_width, int source_height,
+    unsigned char *destination, int destination_width, int destination_height,
+    int destination_x, int destination_y, int output_width, int output_height,
+    const unsigned char *palette_changes, int flip_horizontal,
+    int transparent_color)
+{
+    return dm1_v1_f0129_blit_indexed_clipped_pc34(
+        source, source_width, source_height, destination, destination_width,
+        destination_width, destination_height, destination_x, destination_y,
+        output_width, output_height, palette_changes, flip_horizontal,
+        transparent_color);
 }
