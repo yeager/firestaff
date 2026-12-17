@@ -6216,7 +6216,8 @@ static int m11_csb_atari_st_draw_statistics(
         (void)snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 108 + 6 * c, y - 4, (unsigned char)line[c], 13u, 12, 1);
+                48 + 108 + 6 * c, y - 4, (unsigned char)line[c],
+                profile->runtime.skill_recently_upgraded[owner][i] ? 7u : 13u, 12, 1);
         y += 7;
     }
     for (int i = 0; i < 6; ++i) {

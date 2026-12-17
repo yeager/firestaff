@@ -8452,6 +8452,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
         CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
         int old_stats = view->v1ChampionStatsPanelActive;
+        unsigned char old_upgrade = profile->runtime.skill_recently_upgraded[0][0];
         unsigned int samples = 0, bad = 0;
         int level;
         champ->SkillExperienceValid = 1;
@@ -8460,6 +8461,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             champ->SkillExperience[i] = 0;
             champ->SkillTemporaryExperience[i] = 0;
         }
+        profile->runtime.skill_recently_upgraded[0][0] = 1;
         champ->SkillExperience[0] = 64000;
         champ->SkillTemporaryExperience[1] = 10000;
         for (int i = 0; i < 6; ++i) {
@@ -8507,7 +8509,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char v = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)rank[c] * M11_FONT_CHAR_CELL_WIDTH +
-                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            M11_FONT_X_OFFSET + col, row) ? 7u : 12u;
                         ++samples;
                         bad += frame[(87 + row) * 320 + 156 + c * 6 + col] != v;
                     }
@@ -8525,6 +8527,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 }
             if (!empty_samples) ++bad;
         }
+        profile->runtime.skill_recently_upgraded[0][0] = old_upgrade;
         profile->runtime.party_state.Champions[0] = saved;
         view->v1ChampionStatsPanelActive = old_stats;
         view->leaderHandObjectPresent = hand_present;

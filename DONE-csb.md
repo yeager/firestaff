@@ -1,3 +1,10 @@
+## Atari native skill highlight (2026-12-17)
+
+PANEL.C F0351 colors recently upgraded base skills with C07 instead of
+the normal C13. The Atari statistics compositor now reads the selected
+champion's skill flags; the original-media HUD test checks the glyph
+pixels of an upgraded rank.
+
 ## Native F31J messages and CSB creature timing (2026-12-17)
 
 F31J uses its 224x33 C015 region and two 17px ANK rows. Rows retain
