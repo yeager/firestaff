@@ -3357,3 +3357,8 @@ Continue the source far-call dispatch at $A1D1. The timed scene test uses
 controlled tile pointers; verify the complete scene against live loaded state.
 
 Continue the loaded $E006 service from its live call frame.
+
+Execute the loaded $F104 CD_READ service and complete the live mapper and
+scene far-call path. Verify the complete native boot and gameplay path with
+original media. US boot and CD-DA integration require the original US disc
+layout on the test host.

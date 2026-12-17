@@ -23,6 +23,13 @@ TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
  * first step. The track is borrowed only for this call. */
 bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeBootBridge *,const uint8_t *,size_t,const char *md5);
+/* Bind authenticated original CD-DA before stepping. The bridge owns the
+ * authenticated PCM and detaches it on close. JP requires the original CUE and
+ * referenced PCM files. US requires the original CloneCD CCD and IMG.
+ * Missing or unverified audio is rejected. */
+bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *,const char *cue);
+bool theron_v1_native_boot_bridge_bind_cdda_clonecd(TheronV1NativeBootBridge *,
+    const char *ccd,const char *img);
 /* Budget must be at least 32 scanlines to accommodate grouped source
  * instructions without partially issuing them. */
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(

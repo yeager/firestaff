@@ -4,6 +4,8 @@
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_cdda.h"
+#include "theron_v1_track02.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,6 +13,7 @@ enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
        BOOT_CD, BOOT_LOADED, BOOT_LOADED_DRAIN };
 struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
+    TheronV1NativeCdda cdda;
     TheronV1NativeColdStage2 stage;
     TheronV1ColdMemoryValidity validity;
     TheronV1NativeGameTimed game;
@@ -166,6 +169,24 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     b->game=game;
     return true;
 }
+bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *b,const char *cue)
+{
+    if (!b || b->started || b->failed || b->boundary || !cue ||
+        (strcmp(b->track_md5,THERON_TRACK02_MD5_JP_BIN) &&
+         strcmp(b->track_md5,THERON_TRACK02_MD5_JP_ISO))) return false;
+    return theron_v1_native_cdda_bind(&b->cdda,b->stage.runtime.cd,
+        &b->power->adpcm_bus,cue,THERON_TRACK02_MD5_JP_ISO);
+}
+bool theron_v1_native_boot_bridge_bind_cdda_clonecd(TheronV1NativeBootBridge *b,
+    const char *ccd,const char *img)
+{
+    if (!b || b->started || b->failed || b->boundary || !ccd || !img ||
+        (strcmp(b->track_md5,THERON_TRACK02_MD5_US_BIN) &&
+         strcmp(b->track_md5,THERON_TRACK02_MD5_US_ISO))) return false;
+    return theron_v1_native_cdda_bind_us_clonecd(&b->cdda,b->stage.runtime.cd,
+        &b->power->adpcm_bus,ccd,img);
+}
+
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
 {
     if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
@@ -333,6 +354,7 @@ void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *b)
     if (!b) return;
     if (b->stage.runtime.scanout.active &&
         !theron_v1_native_cold_runtime_scanout_abort(&b->stage.runtime)) return;
+    theron_v1_native_cdda_close(&b->cdda);
     if (b->power && b->power->handed_off) b->power->io_line=NULL;
     free(b);
 }

@@ -33,7 +33,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    return (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
+    return (frame(b,sp,off,0xe2,0x81) && frame(b,sp,off+2u,0x11,0x80) &&
+            frame(b,sp,off+4u,0x13,0x40)) ||
+        (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static void nz(TheronV1ColdCpu *c,uint8_t v)
@@ -64,7 +66,7 @@ TheronV1CdInitResult theron_v1_syscard_cd_init_step(
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch(c.pc) {
-    case 0xe009: c.pc=0xec05; n=4; break;
+    case 0xe006: case 0xe009: c.pc=0xec05; n=4; break;
     case 0xec05:
         if (!wr(b,0x2273,0)) return THERON_CD_INIT_INVALID;
         c.pc=0xec08; n=5; break;

@@ -14064,3 +14064,14 @@ Timed JP/US tests verify the saved Y/A/X bytes and restored registers.
 
 Loaded startup executes the $800F/$81D4 CD base setup through the $E006
 service boundary. Paired boot tests verify the live stack and RAM writes.
+
+The boot bridge can bind authenticated regional CD-DA to the live drive and
+mixer before stepping. The bridge owns and closes the audio. The JP boot test
+binds original CUE/PCM media when available. US CloneCD binding requires the
+original CCD/IMG.
+
+Loaded startup now executes the $E006 CD_READ initialization through $F104.
+Paired boot tests check the live command reset, shadow copy and JSR frames.
+The source-backed scene far-call dispatch and clip entry execute through
+descriptor classification to the $C240 mapper call. Paired source tests
+verify the regional instruction streams and live stack effects.

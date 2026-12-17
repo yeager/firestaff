@@ -1,5 +1,6 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_vblank_wait.h"
+#include "theron_v1_syscard_cd_init.h"
 
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
@@ -334,11 +335,26 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
                 if (!push(b,&c,0x81) || !push(b,&c,0xe2))
                     return THERON_LOADED_ENTRY_INVALID;
                 c.pc=0xe006; *cpu=c; *cycles=7;
-                return THERON_LOADED_ENTRY_RETURN;
+                return THERON_LOADED_ENTRY_STEP;
             default: return THERON_LOADED_ENTRY_INVALID;
             }
         }
         *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+    }
+    /* $E006 is CD_READ, sharing the source $EC05 initialization with
+     * the CD_EXEC path. The initializer validates the live outer frames. */
+    if (cpu->pc==0xe006u || cpu->pc==0xec05u || cpu->pc==0xec08u ||
+        cpu->pc==0xf309u || cpu->pc==0xf30au || cpu->pc==0xf30bu ||
+        cpu->pc==0xf30du || cpu->pc==0xf30fu || cpu->pc==0xf312u ||
+        cpu->pc==0xf313u || cpu->pc==0xf315u || cpu->pc==0xf316u ||
+        cpu->pc==0xf317u || cpu->pc==0xec0bu || cpu->pc==0xf0eeu ||
+        cpu->pc==0xf0efu || cpu->pc==0xf0f1u || cpu->pc==0xf0f4u ||
+        cpu->pc==0xf0f5u || cpu->pc==0xf0f7u || cpu->pc==0xf0f8u ||
+        cpu->pc==0xec0eu || cpu->pc==0xec10u || cpu->pc==0xec13u ||
+        cpu->pc==0xf104u) {
+        TheronV1CdInitResult r=theron_v1_syscard_cd_init_step(b,cpu,cycles);
+        if (r==THERON_CD_INIT_INVALID) return THERON_LOADED_ENTRY_INVALID;
+        return r==THERON_CD_INIT_READY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc==0x800cu || cpu->pc==0x8243u || cpu->pc==0x8246u ||
         cpu->pc==0x8249u || cpu->pc==0x824cu || cpu->pc==0x824fu ||
