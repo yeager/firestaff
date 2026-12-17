@@ -400,3 +400,7 @@ The $406D banked record setup now reaches the $45CA call on both regions.
 
 The loaded native bridge now executes the guarded $E02D/$F379 fade service
 with instruction timing. Play, pause and subchannel CPU services remain open.
+
+The $411F main initialization helper executes the first far call and exposes
+actual palette and nested-service boundaries. The focused test supplies
+controlled returns. Timed service integration remains open.

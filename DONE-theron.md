@@ -1,3 +1,7 @@
+## 2026-12-17 — verify scene main initialization
+
+- Add source-owned $411F initialization and far-wrapper steps through the first palette and nested service boundaries. The helper is standalone until timed service integration.
+
 ## 2026-12-17 — execute native CD-DA fade instructions
 
 - Route the guarded $E02D/$F379 fade service through timed instructions and the live I/O bus. Other CD-DA CPU services remain unsupported.

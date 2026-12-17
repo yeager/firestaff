@@ -1,0 +1,33 @@
+#ifndef THERON_V1_NATIVE_SCENE_MAIN_INIT_H
+#define THERON_V1_NATIVE_SCENE_MAIN_INIT_H
+#include "theron_v1_scene_cold_host.h"
+
+typedef struct {
+    uint8_t main[32], wrapper[0x4d], first[15];
+    uint16_t wrapper_pc, palette_pc;
+    uint32_t tag;
+} TheronV1NativeMainInitSource;
+
+typedef struct {
+    uint16_t target, next_pc;
+    uint8_t saved_mpr;
+    bool active;
+} TheronV1NativeMainInit;
+
+typedef enum {
+    THERON_MAIN_INIT_INVALID=-1,
+    THERON_MAIN_INIT_STEP,
+    THERON_MAIN_INIT_PALETTE,
+    THERON_MAIN_INIT_FAR_CHILD,
+    THERON_MAIN_INIT_RETURN
+} TheronV1NativeMainInitResult;
+
+bool theron_v1_native_main_init_read(const uint8_t *,size_t,const char *,
+    TheronV1NativeMainInitSource *);
+/* One source instruction. The caller advances clock and samples interrupts.
+ * PALETTE and FAR_CHILD leave live JSR frames. Resume only after the actual
+ * callee returns to its source continuation. RETURN means the outer RTS ran. */
+TheronV1NativeMainInitResult theron_v1_native_main_init_step(
+    const TheronV1NativeMainInitSource *,TheronV1NativeMainInit *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+#endif
