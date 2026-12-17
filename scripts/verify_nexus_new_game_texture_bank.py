@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import subprocess
 
 HASHES = {
     "wram-hi.bin": "06fac81b301048a6ff958a983c463eca2222791870861653b538542ec9a0ea11",
@@ -94,6 +95,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="New Game control dumps directory")
     parser.add_argument("dgn", type=Path, help="Japanese retail LEV01.DGN")
+    parser.add_argument("--replay", type=Path, help="Built test_nexus_scene_texture_bank_real")
     args = parser.parse_args()
     images, palettes = verify(args.capture, args.dgn)
     print(f"Verified {images} retail images and {palettes} palettes")
+    if args.replay:
+        subprocess.run([str(args.replay.resolve()), "--new-game",
+                        str(args.capture / "wram-hi.bin"), str(args.dgn),
+                        str(args.capture / "vdp1-vram.bin")], check=True)

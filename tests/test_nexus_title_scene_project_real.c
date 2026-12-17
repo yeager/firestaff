@@ -414,6 +414,41 @@ int main(int argc, char **argv)
                         5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
                         parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count))
                     return 99;
+                {
+                    const char *root = getenv("FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR");
+                    if (root && *root) {
+                        char capture_path[4096];
+                        Nexus_V1_SceneCamera captured, rebound;
+                        int capture_size;
+                        uint8_t *capture_ram;
+                        int written = snprintf(capture_path, sizeof(capture_path),
+                                               "%s/wram-hi.bin", root);
+                        if (written < 0 || (size_t)written >= sizeof(capture_path) ||
+                            !(capture_ram = load(capture_path, &capture_size)) ||
+                            capture_size != 1048576 ||
+                            !nexus_v1_scene_camera_decode(capture_ram + 0x9707c,
+                                (size_t)capture_size - 0x9707c, &captured)) return 106;
+                        game.current_level = (int)(capture_ram[0x64544] << 8 |
+                                                   capture_ram[0x64545]);
+                        game.party_x = (int)(capture_ram[0x64548] << 8 | capture_ram[0x64549]);
+                        game.party_y = (int)(capture_ram[0x6454a] << 8 | capture_ram[0x6454b]);
+                        if (!nexus_v1_saturn_heading_direction(
+                                (uint16_t)(capture_ram[0x64546] << 8 | capture_ram[0x64547]),
+                                &game.party_dir) ||
+                            !nexus_v1_game_scene_transforms(&game, 1, level_data,
+                                (size_t)level_size, 5, 0xe666, captured.angles, &captured,
+                                0, 0, dm, (size_t)dm_size, parent, parent, &rebound,
+                                &grid_window, from_grid, 128, &grid_count) ||
+                            memcmp(rebound.first_translation, captured.first_translation,
+                                   sizeof(captured.first_translation)) ||
+                            memcmp(rebound.origin_translation, captured.origin_translation,
+                                   sizeof(captured.origin_translation)) ||
+                            memcmp(rebound.angles, captured.angles, sizeof(captured.angles)) ||
+                            rebound.order != captured.order) return 107;
+                        free(capture_ram);
+                        puts("Retail New Game party pose matches captured camera");
+                    }
+                }
             }
             {
                 uint16_t key = 0;

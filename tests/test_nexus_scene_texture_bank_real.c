@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_load.h"
+#include "nexus_v1_scene_texture_upload.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vram_init.h"
 #include <stdio.h>
@@ -13,6 +14,48 @@ static int load(const char *path, uint8_t *p, size_t n)
     ok=fread(p,1,n,f)==n && fgetc(f)==EOF;
     fclose(f); return ok;
 }
+static int verify_new_game(const char *ram_path, const char *dgn_path, const char *vram_path)
+{
+    static uint8_t ram[1048576], dgn[280576], captured[0x80000], v[0x80000];
+    uint8_t descriptor[10];
+    uint32_t palette;
+    size_t i, section, first;
+    unsigned palettes = 0;
+    if (!load(ram_path, ram, sizeof(ram)) || !load(dgn_path, dgn, sizeof(dgn)) ||
+        !load(vram_path, captured, sizeof(captured))) return 1;
+    if (lng(ram + 0x951b4) != 0x0604be44u || word(ram + 0x49b0c) != 122) return 1;
+    palette = lng(ram + 0x95218) - 0x25c00000u;
+    first = word(ram + 0x49b0a);
+    section = (size_t)word(dgn + 0x14) * 2048u;
+    memcpy(v, captured, sizeof(v));
+    for (i = 0; i < 122; ++i) {
+        const uint8_t *source = dgn + section + i * 20u;
+        const uint8_t *expected = ram + 0x4be44 + (first + i) * 10u;
+        size_t image = (size_t)word(expected) * 8u;
+        size_t bytes = (size_t)word(source + 6) * word(source + 8);
+        int indexed = word(source + 2) == 8;
+        size_t clut = (size_t)palette + (size_t)word(expected + 6) * 32u;
+        bytes = indexed ? bytes / 2u : bytes * 2u;
+        if (image > sizeof(v) || bytes > sizeof(v) - image ||
+            (indexed && (clut > sizeof(v) || 32u > sizeof(v) - clut))) return 1;
+        memset(v + image, 0, bytes);
+        if (indexed) { memset(v + clut, 0, 32); ++palettes; }
+        /* The capture supplies the allocated address. Allocation history
+         * preceding this endpoint is not established by the snapshot. */
+        if (!nexus_v1_scene_texture_upload(dgn, sizeof(dgn), 1, (uint16_t)i,
+                (uint32_t)image, palette, word(ram + 0x49b06),
+                v, sizeof(v), descriptor) || memcmp(descriptor, expected, 10) ||
+            memcmp(v + image, captured + image, bytes) ||
+            (indexed && memcmp(v + clut, captured + clut, 32))) {
+            fprintf(stderr, "LEV01 upload differs at descriptor %zu\n", i);
+            return 1;
+        }
+    }
+    if (palettes != 119) return 1;
+    puts("PASS: 122 LEV01 descriptors and images, 119 indexed palettes uploaded");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t ram[1048576], dgn[147456], captured[0x80000], v[0x80000], before[0x80000];
@@ -23,6 +66,8 @@ int main(int argc, char **argv)
     Nexus_V1_LoaderBases bases;
     uint32_t head, offset, palette;
     size_t i, section;
+    if (argc == 5 && !strcmp(argv[1], "--new-game"))
+        return verify_new_game(argv[2], argv[3], argv[4]);
     if (argc!=4) return 77;
     if (!load(argv[1],ram,sizeof(ram)) || !load(argv[2],dgn,sizeof(dgn)) ||
         !load(argv[3],captured,sizeof(captured))) return 1;

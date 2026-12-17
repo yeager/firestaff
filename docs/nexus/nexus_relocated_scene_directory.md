@@ -543,6 +543,17 @@ WRAM, VDP1 VRAM and retail DGN hashes and checks all 122 descriptor records,
 loaded texture bank at the captured endpoint. It does not establish
 continuous allocation timing or full frame parity.
 
+Add `--replay PATH_TO_TEST_NEXUS_SCENE_TEXTURE_BANK_REAL` to replay the
+native texture uploader at each captured allocation address. The replay
+compares the generated descriptors, image bytes and indexed palettes with
+the capture. The allocator's preceding free-list history remains unverified.
+
+With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
+`nexus_title_scene_project_real` also compares the native party-derived camera
+with the captured camera block. At the LEV01 start cell the grid height is
+zero and the observed camera offset is `0xe666`. This checks the captured
+start pose. The offset policy for other elevations remains unverified.
+
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
 The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and

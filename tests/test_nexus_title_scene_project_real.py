@@ -50,6 +50,12 @@ def main():
         "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"
     ):
         raise ValueError(f"Unexpected LEV01 SHA-256: {level01}")
+    new_game = os.environ.get("FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR")
+    if new_game:
+        if not level01:
+            raise ValueError("New Game capture requires FIRESTAFF_NEXUS_GRID_LEVEL01")
+        verifier = Path(__file__).resolve().parents[1] / "scripts" / "verify_nexus_new_game_texture_bank.py"
+        subprocess.run([sys.executable, "-B", str(verifier), new_game, level01], check=True)
     gameplay_root = os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR")
     if gameplay_root:
         from test_nexus_v1_vdp2_scene_gameplay_real import FILES
