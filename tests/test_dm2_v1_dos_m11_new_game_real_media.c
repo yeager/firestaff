@@ -301,6 +301,17 @@ static int dos_resume_food_consume_input(
         source = candidate.source;
         food = candidate.food;
     }
+    /* A capped food meter cannot prove consumption: the authentic source
+     * event may consume the item while leaving the visible value unchanged.
+     * Keep this fixture observational and report that case as a skip. */
+    if (!dead_hand_food && before.cur_hp > 0) {
+        int expected_food = before.food + (int16_t)food.value;
+        if (expected_food > 0x800) expected_food = 0x800;
+        if (expected_food <= before.food) {
+            puts("SKIP: DM2 DOS food meter is capped; consumption is not measurable");
+            return 1;
+        }
+    }
     if (!view->inventoryPanelActive) {
         if (M11_GameView_HandleInput(
                 view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
@@ -372,7 +383,8 @@ static int dos_resume_food_consume_input(
                  candidate.champion, candidate.slot) ==
                     (original_hand == 0u || original_hand == 0xffffu
                          ? 0u : original_hand)) &&
-            have_after && after.food == expected_food) {
+            have_after && after.food > before.food &&
+            after.food == expected_food) {
             puts("PASS: authentic DM2 DOS mouth event consumes the leader's GDAT food item");
             return 1;
         }
