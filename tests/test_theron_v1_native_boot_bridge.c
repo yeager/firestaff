@@ -645,6 +645,24 @@ int main(int argc,char **argv)
     assert(stage->runtime.host.cpu.pc==tail_pc && stage->runtime.host.cpu.sp==0xe4);
     static const unsigned tail_zp[]={6,7,14,15};
     for (unsigned j=0;j<4;j++) assert(ram[tail_zp[j]]==saved_tail[j]);
+    uint16_t old_row=(uint16_t)(ram[14]|((uint16_t)ram[15]<<8));
+    uint16_t old_addr=(uint16_t)(ram[6]|((uint16_t)ram[7]<<8));
+    uint8_t row_count;
+    assert(theron_v1_scene_cold_bus_read(bus,0x4f8e,&count));
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x5630 : 0x55b6); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5630 : 0x55b6) &&
+        stage->runtime.host.cpu.sp==0xe1);
+    assert(stage->runtime.host.cpu.x==(uint8_t)(count-2u));
+    assert((uint16_t)(ram[14]|((uint16_t)ram[15]<<8))==(uint16_t)(old_row+0x40u));
+    assert((uint16_t)(ram[6]|((uint16_t)ram[7]<<8))==(uint16_t)(old_addr+3u));
+    assert(ram[0x1e2]==(uint8_t)(jp ? 0x5617 : 0x559d) &&
+        ram[0x1e3]==(jp ? 0x56 : 0x55) &&
+        ram[0x1e4]==(uint8_t)(count-2u));
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

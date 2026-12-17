@@ -6,4 +6,7 @@
  * The caller resumes the common $FC7F restoration and VBlank wait. */
 TheronV1BmBodyResult theron_v1_syscard_bm_write_body_step(TheronV1BmEmptyBody *,
     TheronV1HostAudioClockBridge *,uint64_t budget);
+/* The read path shares the live directory, checksum and mapping helpers. */
+TheronV1BmBodyResult theron_v1_syscard_bm_read_body_step(TheronV1BmEmptyBody *,
+    TheronV1HostAudioClockBridge *,uint64_t budget);
 #endif

@@ -51069,7 +51069,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
     if (state && state->theronNativeFrontend && !state->graphicsPopupActive &&
-        !state->dialogOverlayActive) return M11_GAME_INPUT_IGNORED;
+        !state->dialogOverlayActive) {
+        M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
+        if (owner && owner->stopped && input==M12_MENU_INPUT_BACK)
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+        return M11_GAME_INPUT_IGNORED;
+    }
     M11_GameInputResult result;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
@@ -95835,6 +95840,31 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
         state->theronNativeFrontend) {
+        M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
+        if (owner && owner->stopped) {
+            uint8_t rgb6[256][3]={{0}};
+            char address[48];
+            rgb6[M11_COLOR_WHITE][0]=63;
+            rgb6[M11_COLOR_WHITE][1]=63;
+            rgb6[M11_COLOR_WHITE][2]=63;
+            (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+            memset(framebuffer,M11_COLOR_BLACK,(size_t)framebufferWidth*framebufferHeight);
+            snprintf(address,sizeof address,"CPU PC %04X",
+                theron_v1_native_frontend_pc(owner->session));
+            m11_draw_text_centered_in_rect(framebuffer,framebufferWidth,
+                framebufferHeight,0,framebufferHeight/2-14,framebufferWidth,
+                "Theron native session stopped",&g_text_small);
+            m11_draw_text_centered_in_rect(framebuffer,framebufferWidth,
+                framebufferHeight,0,framebufferHeight/2,framebufferWidth,
+                address,&g_text_small);
+            m11_draw_text_centered_in_rect(framebuffer,framebufferWidth,
+                framebufferHeight,0,framebufferHeight/2+14,framebufferWidth,
+                "Press Escape to exit",&g_text_small);
+            g_drawState=NULL;
+            g_activeOriginalFont=NULL;
+            g_m11_font_scale_override=0;
+            return;
+        }
         Theron_V1_Viewport *viewport=state->theronViewport;
         if (viewport) {
             m11_theron_native_present(viewport,framebuffer,

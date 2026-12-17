@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include <string.h>
 
@@ -76,12 +77,16 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
     t->busy=true;
     if (c->body.bound) {
         TheronV1BmBodyResult r=c->write_body ?
-            theron_v1_syscard_bm_write_body_step(&c->body,t->audio,budget) :
+            (c->read_body ? theron_v1_syscard_bm_read_body_step(&c->body,t->audio,budget) :
+                            theron_v1_syscard_bm_write_body_step(&c->body,t->audio,budget)) :
             theron_v1_syscard_bm_empty_body_step(&c->body,t->audio,speed,context,budget);
         t->busy=false;
         if (r==THERON_BM_BODY_FRAME) return THERON_NATIVE_BM_FRAME;
         if (r==THERON_BM_BODY_STEP) return THERON_NATIVE_BM_STEP;
         if (r==THERON_BM_BODY_WRITE) { c->write_body=true; return THERON_NATIVE_BM_STEP; }
+        if (r==THERON_BM_BODY_READ) {
+            c->write_body=true; c->read_body=true; return THERON_NATIVE_BM_STEP;
+        }
         if (r==THERON_BM_BODY_READY && c->write_body) {
             c->write_body=false; c->body.pc=0xfc7f;
             return THERON_NATIVE_BM_STEP;
@@ -91,7 +96,7 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
             t->bm_read=(TheronV1BmReadEmpty){.bus=&t->host->bus,
                 .sp=c->prefix.initial.sp,.phase=0,
                 .return_address=c->prefix.deleting ? 0x4174 : 0x4165,
-                .signature_unwind=c->body.signature_unwind};
+                .signature_unwind=c->body.signature_unwind,.read_result=c->read_body};
             t->bm_active=true; c->active=false;
             return THERON_NATIVE_BM_WAIT;
         }
@@ -141,7 +146,9 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
             return THERON_NATIVE_BM_STEP;
         } else if (t->host->bus.storage.backup_ram &&
             t->host->bus.storage.backup_size>=2048u &&
-            memcmp(t->host->bus.storage.backup_ram,"HUBM",4)) {
+            (memcmp(t->host->bus.storage.backup_ram,"HUBM",4) ||
+             (!c->prefix.deleting && (t->host->bus.storage.backup_ram[16] ||
+                                      t->host->bus.storage.backup_ram[17])))) {
             bool ok=theron_v1_syscard_bm_cold_body_begin(&c->body,&c->prefix,t->host);
             t->busy=false;
             if (!ok) goto fault;

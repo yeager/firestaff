@@ -56,9 +56,19 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     if (!ram || b->storage.backup_size<2048) return false;
     if (memcmp(ram,"HUBM",4)) return true;
     unsigned limit=ram[4]|((unsigned)ram[5]<<8);
-    if (limit<0x8012u || limit>0x8800u || ram[6]!=0x10 || ram[7]!=0x80 ||
-        ram[16] || ram[17]) return false;
-
+    if (limit<0x8012u || limit>0x8800u) return false;
+    /* Bound the firmware's directory traversal to the actual allocated area.
+     * Deleting a populated directory remains unsupported. */
+    unsigned end=16u, used=(ram[6]|((unsigned)ram[7]<<8))-0x8000u;
+    if (used<end || used>2046u || used+2u>limit-0x8000u) return false;
+    if (deleting && (ram[16] || ram[17])) return false;
+    while (end<used) {
+        if (used-end<16u) return false;
+        unsigned size=ram[end]|((unsigned)ram[end+1u]<<8);
+        if (size<16u || size>used-end) return false;
+        end+=size;
+    }
+    if (ram[used] || ram[used+1u]) return false;
     return true;
 }
 
@@ -68,7 +78,9 @@ static TheronV1BmReadResult begin(
 {
     uint8_t lo,hi,cr;
     if (!prefix && (!b || !b->storage.backup_ram || b->storage.backup_size<2048 ||
-        memcmp(b->storage.backup_ram,"HUBM",4))) return THERON_BM_READ_UNSUPPORTED;
+        memcmp(b->storage.backup_ram,"HUBM",4) ||
+        b->storage.backup_ram[16] || b->storage.backup_ram[17]))
+        return THERON_BM_READ_UNSUPPORTED;
     const TheronV1ColdCpu *initial=prefix ? &prefix->initial : cpu;
     if (!s || s->bus || !cpu || !speed || !eligible(b,initial,deleting,&cr) ||
         !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi))
@@ -175,7 +187,7 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
             hi!=(s->return_address==0x4165 ? 0xf8 : 0xfa))
             return THERON_BM_READ_ERROR;
         cpu->a=0xff; nz(cpu,cpu->a);
-    } else if (cpu->a!=1) return THERON_BM_READ_ERROR;
+    } else if (s->read_result ? cpu->a>2 : cpu->a!=1) return THERON_BM_READ_ERROR;
     if (!pop(b,cpu,&lo) || !pop(b,cpu,&hi) ||
         (uint16_t)(lo|((uint16_t)hi<<8))!=s->return_address)
         return THERON_BM_READ_ERROR;

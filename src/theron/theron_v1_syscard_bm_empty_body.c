@@ -242,6 +242,7 @@ TheronV1BmBodyResult theron_v1_syscard_bm_empty_body_step(TheronV1BmEmptyBody *s
     }
     if (s->pc==0xfcb8) return THERON_BM_BODY_READY;
     if (s->pc==0xf958) return THERON_BM_BODY_WRITE;
+    if (s->pc==0xf8e6) return THERON_BM_BODY_READ;
     uint64_t max=7u*(s->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
     if (!theron_v1_host_line_clock_can_advance(audio->line,max,budget)) goto fault;
     TheronV1AdpcmSchedule probe=*audio->audio;

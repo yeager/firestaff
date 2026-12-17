@@ -201,3 +201,10 @@ return frames. JP and US tests verify the live callback path and published
 scanout. The graphical smoke test also verifies that native backup RAM survives
 a graceful shutdown. Loading a nonempty game-generated backup still requires
 additional System Card service support.
+
+The bounded System Card read path accepts validated populated HUBM
+directories and copies the requested record through the timed service.
+An optional test accepts a private original Mednafen BRAM file through
+`FIRESTAFF_THERON_BRAM_RESTART_JP`. The original file is read only.
+The native session reports its live CPU address when it stops and can
+return to the launcher with Escape.

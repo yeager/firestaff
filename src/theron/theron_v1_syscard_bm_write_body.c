@@ -52,6 +52,70 @@ static bool execute(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned 
     uint8_t v=0,lo=0,hi=0;
     unsigned n=0;
     switch (c.pc) {
+    /* $F8E6..$F952 and $FD17..$FD2B: live BM_READ, sharing
+     * the directory scan, checksum and MPR helpers below. */
+    case 0xf8e6: /* JSR */ { if (!push(b,&c,0xf8) || !push(b,&c,0xe8)) return false; c.pc=0xfb96; n=7; break; }
+    case 0xf8e9: /* BCS */ { if (c.p&1u) { c.pc=0xf94b; n=4; } else { c.pc=0xf8eb; n=2; } break; }
+    case 0xf8eb: /* LDY */ { c.y=0x01; nz(&c,c.y); c.pc=0xf8ed; n=2; break; }
+    case 0xf8ed: /* LDA */ { if (!load(b, ZP, 0x00ffu, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf8ef; n=4; break; }
+    case 0xf8ef: /* CMP */ { if (!load(b, IY, 0x00f0u, c.x, c.y, &v)) return false; compare(&c,c.a,v); c.pc=0xf8f1; n=7; break; }
+    case 0xf8f1: /* BNE */ { if (!(c.p&2u)) { c.pc=0xf8f7; n=4; } else { c.pc=0xf8f3; n=2; } break; }
+    case 0xf8f3: /* LDA */ { if (!load(b, ZP, 0x00feu, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf8f5; n=4; break; }
+    case 0xf8f5: /* CMP */ { if (!load(b, IZ, 0x00f0u, c.x, c.y, &v)) return false; compare(&c,c.a,v); c.pc=0xf8f7; n=7; break; }
+    case 0xf8f7: /* BCS */ { if (c.p&1u) { c.pc=0xf943; n=4; } else { c.pc=0xf8f9; n=2; } break; }
+    case 0xf8f9: /* JSR */ { if (!push(b,&c,0xf8) || !push(b,&c,0xfb)) return false; c.pc=0xfbfc; n=7; break; }
+    case 0xf8fc: /* LDY */ { c.y=0x02; nz(&c,c.y); c.pc=0xf8fe; n=2; break; }
+    case 0xf8fe: /* LDA */ { if (!load(b, IY, 0x00f0u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf900; n=7; break; }
+    case 0xf900: /* INY */ { ++c.y; nz(&c,c.y); c.pc=0xf901; n=2; break; }
+    case 0xf901: /* CLC */ { c.p&=(uint8_t)~1u; c.pc=0xf902; n=2; break; }
+    case 0xf902: /* ADC */ { if (!load(b, ZP, 0x00eeu, c.x, c.y, &v)) return false; arith(&c,v,false); c.pc=0xf904; n=4; break; }
+    case 0xf904: /* STA */ { if (!store(b, ZP, 0x00eeu, c.x, c.y, c.a)) return false; c.pc=0xf906; n=4; break; }
+    case 0xf906: /* LDA */ { if (!load(b, IY, 0x00f0u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf908; n=7; break; }
+    case 0xf908: /* ADC */ { if (!load(b, ZP, 0x00efu, c.x, c.y, &v)) return false; arith(&c,v,false); c.pc=0xf90a; n=4; break; }
+    case 0xf90a: /* ORA */ { if (!load(b,ZP,0xee,c.x,c.y,&v)) return false; c.a|=v; nz(&c,c.a); c.pc=0xf90c; n=4; break; }
+    case 0xf90c: /* PHA */ { if (!push(b,&c,c.a)) return false; c.pc=0xf90d; n=3; break; }
+    case 0xf90d: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x0f)) return false; c.pc=0xfb46; n=7; break; }
+    case 0xf910: /* BMI */ { if (c.p&0x80u) { c.pc=0xf923; n=4; } else { c.pc=0xf912; n=2; } break; }
+    case 0xf912: /* LDA */ { if (!load(b, ABS, 0x22b3u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf915; n=5; break; }
+    case 0xf915: /* SEC */ { c.p|=1u; c.pc=0xf916; n=2; break; }
+    case 0xf916: /* SBC */ { if (!load(b, ZP, 0x00eeu, c.x, c.y, &v)) return false; arith(&c,v,true); c.pc=0xf918; n=4; break; }
+    case 0xf918: /* STA */ { if (!store(b, ABS, 0x22b3u, c.x, c.y, c.a)) return false; c.pc=0xf91b; n=5; break; }
+    case 0xf91b: /* LDA */ { if (!load(b, ABS, 0x22b4u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf91e; n=5; break; }
+    case 0xf91e: /* SBC */ { if (!load(b, ZP, 0x00efu, c.x, c.y, &v)) return false; arith(&c,v,true); c.pc=0xf920; n=4; break; }
+    case 0xf920: /* STA */ { if (!store(b, ABS, 0x22b4u, c.x, c.y, c.a)) return false; c.pc=0xf923; n=5; break; }
+    case 0xf923: /* LDA */ { if (!load(b, ABS, 0x22b3u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf926; n=5; break; }
+    case 0xf926: /* STA */ { if (!store(b, ZP, 0x00fcu, c.x, c.y, c.a)) return false; c.pc=0xf928; n=4; break; }
+    case 0xf928: /* LDA */ { if (!load(b, ABS, 0x22b4u, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf92b; n=5; break; }
+    case 0xf92b: /* STA */ { if (!store(b, ZP, 0x00fdu, c.x, c.y, c.a)) return false; c.pc=0xf92d; n=4; break; }
+    case 0xf92d: /* ORA */ { if (!load(b,ZP,0xfc,c.x,c.y,&v)) return false; c.a|=v; nz(&c,c.a); c.pc=0xf930; n=4; break; }
+    case 0xf930: /* BEQ */ { if (c.p&2u) { c.pc=0xf93d; n=4; } else { c.pc=0xf932; n=2; } break; }
+    case 0xf932: /* LDA */ { if (!load(b, ZP, 0x00fau, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf934; n=4; break; }
+    case 0xf934: /* STA */ { if (!store(b, ZP, 0x00eeu, c.x, c.y, c.a)) return false; c.pc=0xf936; n=4; break; }
+    case 0xf936: /* LDA */ { if (!load(b, ZP, 0x00fbu, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xf938; n=4; break; }
+    case 0xf938: /* STA */ { if (!store(b, ZP, 0x00efu, c.x, c.y, c.a)) return false; c.pc=0xf93a; n=4; break; }
+    case 0xf93a: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x3c)) return false; c.pc=0xfd17; n=7; break; }
+    case 0xf93d: /* PLA */ { if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); c.pc=0xf93e; n=4; break; }
+    case 0xf93e: /* BNE */ { if (!(c.p&2u)) { c.pc=0xf950; n=4; } else { c.pc=0xf940; n=2; } break; }
+    case 0xf940: /* JMP */ {  c.pc=0xfc7f; n=4; break; }
+    case 0xf943: /* STZ */ { if (!store(b,ZP,0xfd,c.x,c.y,0)) return false; c.pc=0xf945; n=4; break; }
+    case 0xf945: /* STZ */ { if (!store(b,ZP,0xfc,c.x,c.y,0)) return false; c.pc=0xf947; n=4; break; }
+    case 0xf947: /* CLA */ { c.a=0; c.pc=0xf948; n=2; break; }
+    case 0xf948: /* JMP */ {  c.pc=0xfc7f; n=4; break; }
+    case 0xf94b: /* LDA */ { c.a=0x01; nz(&c,c.a); c.pc=0xf94d; n=2; break; }
+    case 0xf94d: /* JMP */ {  c.pc=0xfc7f; n=4; break; }
+    case 0xf950: /* LDA */ { c.a=0x02; nz(&c,c.a); c.pc=0xf952; n=2; break; }
+    case 0xf952: /* JMP */ {  c.pc=0xfc7f; n=4; break; }
+    case 0xfd17: /* JSR */ { if (!push(b,&c,0xfd) || !push(b,&c,0x19)) return false; c.pc=0xfd7b; n=7; break; }
+    case 0xfd1a: /* CLY */ { c.y=0; c.pc=0xfd1b; n=2; break; }
+    case 0xfd1b: /* LDA */ { if (!load(b, IY, 0x00ecu, c.x, c.y, &v)) return false; c.a=v; nz(&c,v); c.pc=0xfd1d; n=7; break; }
+    case 0xfd1d: /* STA */ { if (!store(b, IY, 0x00eeu, c.x, c.y, c.a)) return false; c.pc=0xfd1f; n=7; break; }
+    case 0xfd1f: /* INY */ { ++c.y; nz(&c,c.y); c.pc=0xfd20; n=2; break; }
+    case 0xfd20: /* BNE */ { if (!(c.p&2u)) { c.pc=0xfd26; n=4; } else { c.pc=0xfd22; n=2; } break; }
+    case 0xfd22: /* INC */ { if (!load(b,ZP,0xed,c.x,c.y,&v)) return false; ++v; nz(&c,v); if (!store(b,ZP,0xed,c.x,c.y,v)) return false; c.pc=0xfd24; n=6; break; }
+    case 0xfd24: /* INC */ { if (!load(b,ZP,0xef,c.x,c.y,&v)) return false; ++v; nz(&c,v); if (!store(b,ZP,0xef,c.x,c.y,v)) return false; c.pc=0xfd26; n=6; break; }
+    case 0xfd26: /* JSR */ { if (!push(b,&c,0xfd) || !push(b,&c,0x28)) return false; c.pc=0xfd97; n=7; break; }
+    case 0xfd29: /* BNE */ { if (!(c.p&2u)) { c.pc=0xfd1b; n=4; } else { c.pc=0xfd2b; n=2; } break; }
+    case 0xfd2b: /* RTS */ { if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false; c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break; }
     case 0xf958: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x5a)) return false; c.pc=0xfb96; n=7; break; }
     case 0xf95b: /* BCC */ { if (!(c.p&1u)) { c.pc=0xf965; n=4; } else { c.pc=0xf95d; n=2; } break; }
     case 0xf95d: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x5f)) return false; c.pc=0xfae2; n=7; break; }
@@ -447,4 +511,10 @@ TheronV1BmBodyResult theron_v1_syscard_bm_write_body_step(TheronV1BmEmptyBody *s
     return THERON_BM_BODY_STEP;
 fault:
     s->faulted=true; return THERON_BM_BODY_ERROR;
+}
+
+TheronV1BmBodyResult theron_v1_syscard_bm_read_body_step(TheronV1BmEmptyBody *s,
+    TheronV1HostAudioClockBridge *audio,uint64_t budget)
+{
+    return theron_v1_syscard_bm_write_body_step(s,audio,budget);
 }

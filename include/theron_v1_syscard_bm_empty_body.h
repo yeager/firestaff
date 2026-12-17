@@ -14,7 +14,7 @@ typedef struct {
 } TheronV1BmEmptyBody;
 typedef enum {
     THERON_BM_BODY_ERROR=-1, THERON_BM_BODY_STEP,
-    THERON_BM_BODY_FRAME, THERON_BM_BODY_READY, THERON_BM_BODY_WRITE
+    THERON_BM_BODY_FRAME, THERON_BM_BODY_READY, THERON_BM_BODY_WRITE, THERON_BM_BODY_READ
 } TheronV1BmBodyResult;
 bool theron_v1_syscard_bm_cold_body_begin(TheronV1BmEmptyBody *,
     const TheronV1BmPrefix *,TheronV1SceneColdHost *);

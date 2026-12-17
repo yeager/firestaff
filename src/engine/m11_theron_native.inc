@@ -215,7 +215,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
     if (!o->started) { o->epoch_ns=now; o->started=true; }
     if (o->frame_waiting) {
         if (now-o->epoch_ns<o->deadline_ns) return false;
-        if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return false; }
+        if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return true; }
         o->frame_waiting=false;
     }
     for (unsigned i=0;i<1000000u;i++) {
@@ -235,7 +235,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
         fprintf(stderr,"Theron: native session stopped (%d, PC %04x, vector %04x)\n",
             (int)r,theron_v1_native_frontend_pc(o->session),
             theron_v1_native_frontend_vector(o->session));
-        return false;
+        return true; /* Present the stopped-session notice once. */
     }
     return false;
 }
