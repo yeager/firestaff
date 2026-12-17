@@ -710,6 +710,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_dgn_texture_decode.c"
     set_tests_properties(nexus_v1_dgn_texture_decode PROPERTIES
         SKIP_RETURN_CODE 77)
 endif()
+add_executable(test_nexus_v1_dgn_active_texture
+    tests/test_nexus_v1_dgn_active_texture.c)
+target_link_libraries(test_nexus_v1_dgn_active_texture PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_dgn_active_texture COMMAND test_nexus_v1_dgn_active_texture)
+set_tests_properties(nexus_v1_dgn_active_texture PROPERTIES SKIP_RETURN_CODE 77)
+
 add_executable(test_csb_v1_startup_package_identity_pc34
     tests/test_csb_v1_startup_package_identity_pc34.c)
 target_include_directories(test_csb_v1_startup_package_identity_pc34 PRIVATE

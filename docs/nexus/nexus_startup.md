@@ -2475,3 +2475,17 @@ They do not authorize a VDP1 draw or establish scene composition.
 The geometry readiness test exercises missing and reused palettes, odd-width
 rows and oversized direct-color dimensions. The retail texture decoder test
 covers the sixteen original levels.
+
+### Active Structure2 texture decoding
+
+The engine-facing texture decoder checks the active canonical LEV identity and
+the bounded Structure2 descriptors before decoding a requested image into
+caller-owned storage. The receipt records the level and source fingerprint.
+Indexed images return their resolved palette, while direct-color images retain
+big-endian pixel words. This route establishes source identity and decoded
+format. Scene placement, animation timing, VDP1 state and presentation still
+require independent verification.
+
+The real-media test compares all 1,596 textures in playable LEV01 through
+LEV15 against the byte-format decoder and checks rejection of modified source
+bytes and insufficient output capacity.
