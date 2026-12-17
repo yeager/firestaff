@@ -82,4 +82,7 @@ test checks the full plane fingerprint. Set `FIRESTAFF_NEXUS_RLOWFIX_FILE`
 to the Japanese source file and optionally `FIRESTAFF_NEXUS_LOAD_VRAM_FILE`
 to the retained VRAM snapshot. Setting `FIRESTAFF_NEXUS_MENU_BPK_FILE` also
 checks the combined source fragments and label against that snapshot.
-Other label positions and palette composition remain unverified. The renderer does not activate the Continue transition.
+Other label positions and palette composition remain unverified. The renderer
+does not activate the Continue transition. The independent
+`scripts/verify_nexus_bkr_label_raster.py` verifier accepts the original
+RLOWFIX, BKR, write trace, trace bundle and VRAM snapshot as arguments.
