@@ -66,11 +66,14 @@ static void trace(const TheronV1SceneSquareScanSource *s,const char *path,
         if (pc==(s->jp ? 0x552du : 0x552fu)) {
             seed(m,image,line);
             uint16_t next=0,raw=(uint16_t)(m->ram[1]|(unsigned)m->ram[2]<<8);
+            assert(m->ram[0x4d]==0); /* Source $552B already cleared it. */
+            m->ram[0x4d]=0xa5; /* Exercise the source clear before comparison. */
             uint8_t old=m->ram[0x4e];
             assert(!theron_v1_scene_square_scan_begin(s,m->ram,sizeof m->ram,
                 (uint16_t)(raw+1u),false,&next));
-            assert(m->ram[0x4e]==old && next==0);
+            assert(m->ram[0x4d]==0xa5 && m->ram[0x4e]==old && next==0);
             assert(theron_v1_scene_square_scan_begin(s,m->ram,sizeof m->ram,raw,false,&next));
+            assert(m->ram[0x4d]==0);
             assert(next==(s->jp ? 0x5034u : 0x5039u));
         } else if (pc==(s->jp ? 0x5533u : 0x5535u)) {
             compare(m,line);
@@ -123,6 +126,17 @@ static int run(const char *path,const char *md5,bool check_trace)
     save=source; data[0]^=1;
     assert(!theron_v1_scene_square_scan_read(data,(size_t)n,md5,&source));
     assert(!memcmp(&source,&save,sizeof source)); data[0]^=1;
+    uint8_t ram[8192]={0};
+    uint16_t next=0;
+    ram[1]=0x34; ram[2]=0x12;
+    ram[0x4c]=0x42; ram[0x4d]=0xa5;
+    ram[0x4e]=ram[0x4f]=ram[0x50]=0x77; ram[0x51]=0x21;
+    assert(!theron_v1_scene_square_scan_begin(&source,ram,sizeof ram,0x1235,false,&next));
+    assert(ram[0x4d]==0xa5 && ram[0x4e]==0x77 && next==0);
+    assert(theron_v1_scene_square_scan_begin(&source,ram,sizeof ram,0x1234,false,&next));
+    assert(ram[0x4d]==0 && ram[0x4e]==0 && ram[0x4f]==0 && ram[0x50]==0);
+    assert(ram[0x4c]==0x42 && ram[0x51]==0x21);
+    assert(next==(source.jp ? 0x5034u : 0x5039u));
     if (check_trace) trace(&source,getenv(source.jp ? "FIRESTAFF_THERON_SQUARE_SCAN_TRACE" :
         "FIRESTAFF_THERON_US_SQUARE_SCAN_TRACE"),data,(size_t)n,md5);
     free(data); return 0;
