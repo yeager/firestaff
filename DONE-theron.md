@@ -1,3 +1,7 @@
+## 2026-12-17 — advance the dynamic banked startup helper
+
+- Verify $4259 and the regional $78EC/$78EA helper through $3A2E on live JP/US state.
+
 ## 2026-12-17 — advance the main drawing route
 
 - Execute $D57F and the first $50FB helper through the live $5034/$5039 call boundary. Verify timed service resumption on JP and US.

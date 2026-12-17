@@ -430,3 +430,6 @@ The final BIOS return and error branches remain open.
 
 The timed main initializer now executes $D57F and $50FB through the first
 $5034/$5039 call. Its nested service remains an explicit boundary.
+
+The $4259 command now executes the regional bank-$81 helper and lookup
+through $3A2E on JP and US.
