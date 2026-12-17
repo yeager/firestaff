@@ -187,6 +187,16 @@ bool theron_v1_native_game_timed_enable_scene_tile_render(TheronV1NativeGameTime
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_row_call(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneRowCallSource *row)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_tile_render_enabled ||
+        g->scene_prelude_active || g->scene_phase || !row || row->tag!=UINT32_C(0x524f5731))
+        return false;
+    g->scene_row_call=*row; g->scene_row_call_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
@@ -1100,7 +1110,21 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_TILE_CURSOR_INVALID) goto fault;
             if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
                 if (cpu->pc!=0xc525u || cpu->sp!=(uint8_t)(g->scene_far_return_sp-4u)) goto fault;
-                g->scene_phase=26; g->scene_prelude_call=true;
+                g->scene_phase=26; g->scene_prelude_call=!g->scene_row_call_enabled;
+            }
+            break;
+        }
+        case 26: {
+            TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(
+                &g->scene_row_call,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_ROW_CALL_INVALID) goto fault;
+            if (r==THERON_NATIVE_ROW_CALL_TILE) {
+                if (cpu->pc!=0xc522u) goto fault;
+                g->scene_phase=19;
+            }
+            if (r==THERON_NATIVE_ROW_CALL_RETURN) {
+                if (cpu->pc!=0xc52eu) goto fault;
+                g->scene_phase=27; g->scene_prelude_call=true;
             }
             break;
         }

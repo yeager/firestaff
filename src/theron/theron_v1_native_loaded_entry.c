@@ -1,4 +1,6 @@
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_loaded_vdc.h"
+#include "theron_v1_native_loaded_video_init.h"
 #include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_syscard_cd_init.h"
 #include "theron_v1_syscard_cd_command.h"
@@ -631,6 +633,14 @@ static TheronV1LoadedEntryResult directory_banked(TheronV1SceneColdMappedBus *b,
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc>=0x8066u && cpu->pc<=0x80eau)
+        return theron_v1_native_loaded_video_init_step(b,cpu,cycles);
+    if (cpu->pc==0x8015u || cpu->pc==0x8054u || cpu->pc==0x8055u ||
+        cpu->pc==0x8057u || cpu->pc==0x805au || cpu->pc==0x805cu ||
+        cpu->pc==0x805eu || cpu->pc==0x805fu || cpu->pc==0x8060u ||
+        cpu->pc==0x8063u || cpu->pc==0x8065u)
+        return theron_v1_native_loaded_video_bank_step(b,cpu,cycles);
     static const uint8_t code[]={0x78,0xa2,0xff,0x9a,0xad,0xf5,0xff,0x1a,
         0x53,0x08,0x1a,0x1a,0x1a,0x53,0x10,0x48,0x58,0x20,0x00,0x80};
     uint8_t v;
@@ -771,6 +781,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,cpu,cycles);
         return r==THERON_CD_FINISH_STEP ? THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     }
+    if (cpu->pc==0x8012u || (cpu->pc>=0x83b8u && cpu->pc<=0x83d7u) ||
+        (cpu->pc>=0x83edu && cpu->pc<=0x840cu))
+        return theron_v1_native_loaded_vdc_step(b,cpu,cycles);
     if (cpu->pc==0x800cu || cpu->pc==0x8243u || cpu->pc==0x8246u ||
         cpu->pc==0x8249u || cpu->pc==0x824cu || cpu->pc==0x824fu ||
         cpu->pc==0x8256u) {

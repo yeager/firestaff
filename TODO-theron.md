@@ -3367,3 +3367,9 @@ US disc layout on the test host.
 
 Execute the $C525 tile loop and connect the complete render path to native boot.
 Verify the resulting gameplay with original media and live input.
+
+## 2026-12-17 — remaining startup and row continuation
+
+Continue startup at $8018 and the scene after the $C52E row return.
+Enable the complete scene chain in the boot bridge once its remaining
+boundaries are implemented and verified with original media.

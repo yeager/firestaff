@@ -14125,3 +14125,9 @@ The loaded CD_GET_DIR owner now executes the command, restores the caller state,
 and resumes at $8012. The timed scene scheduler can execute tile address setup,
 the VDC kernel and cursor return to $C525. The following tile loop remains an
 explicit boundary. JP boot and regional timed scene tests passed on trv2.
+
+The loaded video initialization now executes the regional VDC table and
+banked $8066 routine, including VRAM clears and palette transfers, and
+returns to $8018. The boot test retains the $8012 checkpoint assertions.
+The timed scene supports the source-backed $C525 row callback as an
+opt-in continuation. Its row return remains an explicit boundary.

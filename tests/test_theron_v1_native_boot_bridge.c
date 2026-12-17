@@ -122,10 +122,42 @@ int main(int argc,char **argv)
     uint32_t *pixels=NULL;
     bool scan_active=false;
     bool mouse_checked=false;
+    bool checkpoint_seen=false;
     bool directory_seen=false, directory_helper_seen=false, response_seen=false, status_seen=false, return_seen=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
         r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (!checkpoint_seen && stage->runtime.host.cpu.pc==0x8012) {
+            checkpoint_seen=true;
+            assert(stage->runtime.host.cpu.sp==0xfc);
+            assert(ram[0xf8]==ram[0x277] && ram[0xf9]==ram[0x278] &&
+                ram[0xfa]==ram[0x279] && ram[0xfb]==0x22);
+            assert(ram[0xfc]==2 && ram[0xff]==1);
+            assert(ram[0xfd]==(jp ? 0x12 : 0x10) && ram[0xfe]==(jp ? 0x81 : 0x89));
+            assert(ram[0x24c]==0xde && ram[0x24d]==2 && ram[0x24e]==0x19);
+            for (unsigned i=0x24f;i<=0x255;i++) assert(ram[i]==0);
+            assert(ram[0x260]==2 && ram[0x261]==0x19 && ram[0x262]==0x56 && ram[0x263]==0x22);
+            assert(((uint32_t)ram[0x277]<<16 | (uint32_t)ram[0x278]<<8 | ram[0x279])==
+                toc.tracks[18].start_lba);
+            assert(((uint32_t)ram[0x274]<<16 | (uint32_t)ram[0x275]<<8 | ram[0x276])==
+                toc.tracks[1].start_lba);
+            assert(ram[0x1fb]==0x11 && ram[0x1fc]==0x80);
+            assert(ram[0x1fd]==0x13 && ram[0x1fe]==0x40);
+            assert(drive.command_size==10 && drive.command[0]==0xde &&
+                drive.command[1]==2 && drive.command[2]==0x19);
+            assert(!memcmp(ram+0x780,cd+28u*8192u+0x257u,32));
+            assert(ram[0x780]==ram[0x700] && ram[0x781]==ram[0x701]);
+            for (unsigned i=0x7a0;i<0x800;i++) assert(ram[i]==0);
+            assert(ram[0]==0 && ram[1]==0x28 && ram[2]==0 && ram[3]==0);
+            assert(ram[0x244]==0 && ram[0x245]==0x20 && ram[0x246]==0x1e);
+            assert((ram[0xf4]&0x18u)==0);
+            assert(ram[0x243]==0x10 && (uint8_t)vdc->ports.registers[15]==0x10);
+            assert((uint8_t)(vdc->ports.registers[5]>>8u)==ram[0xf4]);
+            assert((ram[0xf3]&0xc4u)==0 && ((uint8_t)vdc->ports.registers[5]&0x3fu)==ram[0xf3]);
+            assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
+            assert(psg_balance_writes && psg_balance==0 && frames>0);
+            assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
+        }
         if (stage->runtime.host.cpu.pc==0xeb8f) directory_seen=true;
         if (directory_seen && stage->runtime.host.cpu.pc==0xeff1) directory_helper_seen=true;
         if (directory_helper_seen && stage->runtime.host.cpu.pc==0xea4d) response_seen=true;
@@ -187,38 +219,12 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=0x8012 || stage->runtime.host.cpu.sp!=0xfc)
+    if (stage->runtime.host.cpu.pc!=0x8018 || stage->runtime.host.cpu.sp!=0xfc)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(stage->runtime.host.cpu.pc==0x8012 && stage->runtime.host.cpu.sp==0xfc);
-    assert(ram[0xf8]==ram[0x277] && ram[0xf9]==ram[0x278] &&
-        ram[0xfa]==ram[0x279] && ram[0xfb]==0x22);
-    assert(ram[0xfc]==2 && ram[0xff]==1);
-    assert(ram[0xfd]==(jp ? 0x12 : 0x10) && ram[0xfe]==(jp ? 0x81 : 0x89));
-    assert(ram[0x24c]==0xde && ram[0x24d]==2 && ram[0x24e]==0x19);
-    for (unsigned i=0x24f;i<=0x255;i++) assert(ram[i]==0);
-    assert(ram[0x260]==2 && ram[0x261]==0x19 && ram[0x262]==0x56 && ram[0x263]==0x22);
-    assert(((uint32_t)ram[0x277]<<16 | (uint32_t)ram[0x278]<<8 | ram[0x279])==
-        toc.tracks[18].start_lba);
-    assert(((uint32_t)ram[0x274]<<16 | (uint32_t)ram[0x275]<<8 | ram[0x276])==
-        toc.tracks[1].start_lba);
-    assert(ram[0x1fb]==0x11 && ram[0x1fc]==0x80);
-    assert(ram[0x1fd]==0x13 && ram[0x1fe]==0x40);
-    assert(drive.command_size==10 && drive.command[0]==0xde &&
-        drive.command[1]==2 && drive.command[2]==0x19);
-    assert(!memcmp(ram+0x780,cd+28u*8192u+0x257u,32));
-    assert(ram[0x780]==ram[0x700] && ram[0x781]==ram[0x701]);
-    for (unsigned i=0x7a0;i<0x800;i++) assert(ram[i]==0);
-    assert(ram[0]==0 && ram[1]==0x28 && ram[2]==0 && ram[3]==0);
-    assert(ram[0x244]==0 && ram[0x245]==0x20 && ram[0x246]==0x1e);
-    assert((ram[0xf4]&0x18u)==0);
-    assert(ram[0x243]==0x10 && (uint8_t)vdc->ports.registers[15]==0x10);
-    assert((uint8_t)(vdc->ports.registers[5]>>8u)==ram[0xf4]);
-    assert((ram[0xf3]&0xc4u)==0 && ((uint8_t)vdc->ports.registers[5]&0x3fu)==ram[0xf3]);
-    assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
-    assert(psg_balance_writes && psg_balance==0 && frames>0);
-    assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $8012 after %u steps and %u frames\n",steps,frames);
+    assert(checkpoint_seen && stage->runtime.host.cpu.pc==0x8018 && stage->runtime.host.cpu.sp==0xfc);
+    assert(stage->runtime.host.bus.mpr[2]==0x80);
+    fprintf(stderr,"Native boot bridge reached $8018 after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
