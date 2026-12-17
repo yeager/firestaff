@@ -13596,3 +13596,58 @@ native scene or timing parity.
 
 - Added the M11 physical-pad entry for a valid held keyboard/mouse
   observation. The source IRQ scheduler still owns when to invoke it.
+
+## 2026-12-17 — startup sequence and cold memory
+
+- Added mutable physical cold-bank storage and mapped CPU bus adapters.
+  The first bank $80 transfer initializes three 2 KiB pages. Later receipts
+  replace the corresponding full banks. Uninitialized accesses latch a fault.
+  See [cold CD RAM](docs/source-lock/theron-disassembly/theron-cold-cd-ram.md).
+- Composed the far call, clear, mapper, palette setup, both VBlank waits,
+  and caller mapping restoration into a bounded startup sequence. The
+  caller still owns CPU timing, IRQ execution and physical hardware.
+- Verified the sequence and source-backed collision prefix against JP and
+  US BIN and ISO media on TRV2. The strict scene tests executed without
+  missing evidence. These tests do not establish native runtime scheduling.
+- Added the [AD_PLAY request decoder](docs/source-lock/theron-disassembly/theron-syscard-ad-play-request.md).
+  The request is available to a caller with a live System Card argument area.
+
+## 2026-12-17 — retained startup sources and ADPCM boundaries
+
+- The boot profile retains the authenticated startup sequence source before
+  releasing Track 02. The accessor rejects an identity mismatch.
+- Added a bounded [ADPCM device](docs/source-lock/theron-disassembly/theron-adpcm-device.md)
+  with explicit sample clocks and an [owned media binding](docs/source-lock/theron-disassembly/theron-adpcm-media-binding.md)
+  for authenticated sector reads. Playback scheduling and mixing remain open.
+- Extended the cold boot call through the source-backed $4179 arithmetic
+  and branch. The caller owns the subsequent TII bus execution.
+- Corrected the $D637 block transfer to TAI. It alternates the two
+  source bytes and advances the destination. The sequence test checks
+  the resulting live buffer, and the instruction test checks each write.
+
+## 2026-12-17 — mapped startup, IRQ handoff and host audio
+
+- Added a caller-owned [mapped cold bus](docs/source-lock/theron-disassembly/theron-cold-bank87-20261217.md)
+  with explicit MPR and backup-RAM state. The cold-bank test executes the
+  overlapping transfer through that bus against authenticated media.
+- Added [startup wait IRQ handoff](docs/source-lock/theron-disassembly/theron-startup-wait-irq-handoff.md)
+  and instruction timing. The caller still owns hardware advancement and
+  System Card handler execution.
+- Added [ADPCM host mixing](docs/source-lock/theron-disassembly/theron-adpcm-host.md)
+  with a bounded SDL queue adapter. Host scheduling, command dispatch and
+  hardware gain remain open.
+- Retained the authenticated initial CD bootstrap in the boot profile.
+  The identity-gated accessor supplies the receipt for application at the
+  source-owned transfer boundary. Tests verify the retained bytes in live
+  cold RAM after the temporary media buffer has been released.
+- Added a persistent bounded cold-start host with mapped registers, stack,
+  ordered TII transfers and an optional base-cycle callback. It stops at
+  external service boundaries and runs its tested startup path without
+  a mapped BIOS ROM.
+- Added [native IRQ1 dispatch](docs/source-lock/theron-disassembly/theron-host-system-irq1.md)
+  and [ADPCM command dispatch](docs/source-lock/theron-disassembly/theron-syscard-adpcm-dispatch.md).
+  The private firmware checks verify the reference routines only.
+- Added a [master scan clock](docs/source-lock/theron-disassembly/theron-master-scan-clock.md)
+  with explicit phase, CPU speed and bounded line callbacks. The boot
+  profile can bind the cold host after the initial CD transfer completes.
+  The caller supplies live registers and owns the transfer boundary.

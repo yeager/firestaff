@@ -175,3 +175,53 @@ both target $413F, which calls $4179 and resumes at $4142. The
 non-taken path begins at $4125 and remains caller-owned. The bounded
 route validates the two live instruction windows and accepts actual
 carry and zero flags from the returning routine.
+
+At $4179 the caller invokes $4512, which calls BIOS $E04B, then
+compares $20FC with $9B and subtracts $01 and the resulting borrow
+from $20FD. BMI at $417C selects $41AB or the regional zero store
+at $417E. The first JP and US traces both returned FC=$DE, FD=$07,
+A=$06, carry set and executed the zero store. The bounded projection
+validates both live instruction windows and the RTS target. It accepts
+binary arithmetic only and leaves BIOS execution, stack, timing and
+other flags to the caller.
+
+After the regional STZ, $4181 executes TII from the cleared byte to
+the following byte for $0198 bytes. The captured first and last writes
+match the forward overlap in JP and US. The destination ends immediately
+before $505E (JP) or $5319 (US). The caller must perform each live read
+and write in order. The projection provides the transfer descriptor.
+At $4188–$41A7 eight immediate values are stored to direct-page $F8–$FF.
+The next pending call at $41A8 targets BIOS $E051. Its effects and timing
+remain caller-owned.
+
+System Card 3 $E051 jumps to $F955, whose first call is $FC32.
+The $FC32 BSR $FC49 owns mapping setup. Its $FC34–$FC41 loop compares
+$8000–$8003 against $F8A9–$F8AC, in descending order. The authentic
+JP and US cold traces both observed X=$03,$02,$01,$00 with A=$4D,$42,$55,$48,
+then X=$FF at $FC41 and a successful return to $41AB with A=$00.
+The live mapped read is authoritative. The emulator's raw FastMap
+pointer for bank $F7 does not represent its CPU read handler.
+The step helper validates the System Card 3 loop and reference bytes.
+It leaves mapping setup, failure unwinding, heap allocation, BIOS return
+and timing to the caller. The optional firmware test requires the
+original 512-byte-header System Card 3 image.
+
+The captured firmware file SHA-256, including its 512-byte header, is
+`df4f75feebb95e53dfef72dea0787df743e3474ba046ff5a4cb88e34dda93ff1`.
+The optional test checks the file size and relevant instruction/reference
+bytes. Verify the full-file hash separately when reproducing the capture.
+
+The bounded mapped bus binds caller-owned storage for the PC Engine CD
+configuration. Eight MPRs select 8 KiB physical banks. Banks $00–$3F
+read the 256 KiB System Card ROM, $68–$87 use CD RAM, $F8–$FB mirror
+the 8 KiB main RAM, and $F7 exposes the enabled 2 KiB backup RAM.
+Other banks, including $FF I/O, require a device callback. The CD I/O
+owner updates the backup-RAM enable latch explicitly. ROM writes are
+discarded. This model excludes SuperGrafx, Arcade Card and CPU timing.
+The bus does not initialize memory or synthesize the boot state.
+
+The authentic JP/US bootstrap regression now executes the bounded
+initial stores, $4179 result and 408 sequential TII bus copies against
+shared live storage, then applies the direct-page parameter stores.
+The supplied $4179 BIOS result is the captured cold result. Full CPU,
+BIOS, CD and interrupt execution remains outside this component.

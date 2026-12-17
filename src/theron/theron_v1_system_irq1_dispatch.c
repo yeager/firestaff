@@ -14,7 +14,7 @@ bool theron_v1_system_irq1_source_read(const uint8_t *track,size_t size,
         !scene_media_copy_user(track,size,md5,(jp?0x81800u:0x82000u)+
             ((jp?0x42bcu:0x42bfu)&8191u),bytes,sizeof bytes) ||
         memcmp(bytes,code,sizeof code)) return false;
-    *out=(TheronV1SystemIrq1Source){true,jp};
+    *out=(TheronV1SystemIrq1Source){.ready=true,.jp=jp};
     return true;
 }
 
@@ -58,7 +58,7 @@ TheronV1SystemIrq1Route theron_v1_system_irq1_enter(
 {
     static const uint8_t code[]={0x9f,0xf5,0xfa,0x48,0xda,0x5a};
     if (!valid(s,host,c,b) || c->core.pc!=0xe870u ||
-        !bytes_at(b,0xe870u,code,sizeof code)) return THERON_SYSTEM_IRQ1_INVALID;
+        (!s->native_bios && !bytes_at(b,0xe870u,code,sizeof code))) return THERON_SYSTEM_IRQ1_INVALID;
     b->advance(b->context,3);
     uint8_t f5=b->read(b->context,0x20f5u);
     b->advance(b->context,(f5&2u)?4u:2u);
@@ -77,7 +77,7 @@ TheronV1SystemIrq1Route theron_v1_system_irq1_direct(
     static const uint8_t game[]={0x48,0x5a,0xda,0xad,0,0,0x29,4};
     if (!valid(s,host,c,b) || c->core.pc!=0xe86du ||
         !(b->peek(b->context,0x20f5u)&2u) ||
-        !bytes_at(b,0xe86du,jump,sizeof jump)) return THERON_SYSTEM_IRQ1_INVALID;
+        (!s->native_bios && !bytes_at(b,0xe86du,jump,sizeof jump))) return THERON_SYSTEM_IRQ1_INVALID;
     uint16_t target=(uint16_t)(b->peek(b->context,0x2202u)|
                             ((uint16_t)b->peek(b->context,0x2203u)<<8));
     uint16_t expected=s->jp?0x42bcu:0x42bfu;
@@ -132,7 +132,7 @@ TheronV1SystemIrq1Route theron_v1_system_irq1_work_prefix(
 {
     static const uint8_t code[]={0xad,0x00,0x00,0x85,0xf6,0x5f,0xf6,0x3b};
     if (!valid(s,host,c,b) || c->core.pc!=0xe876u ||
-        !bytes_at(b,0xe876u,code,sizeof code)) return THERON_SYSTEM_IRQ1_INVALID;
+        (!s->native_bios && !bytes_at(b,0xe876u,code,sizeof code))) return THERON_SYSTEM_IRQ1_INVALID;
     finish(b,c->core.p,5);
     c->a=b->read(b->context,0x0000u);
     c->core.p=(uint8_t)((c->core.p&~0x82u)|(c->a&0x80u)|(c->a?0u:2u));

@@ -3265,3 +3265,38 @@ that route against native Firestaff. Preserve this evidence boundary in
 - The boot profile retains the verified cold CD banks $84–$87 for both
   regions. Copy these into live storage before applying writes. Bank
   mapping, the preceding transfer and frame timing remain unbound.
+
+## 2026-12-17 — native startup and audio ownership
+
+- The bounded startup sequence reaches the restored caller after both
+  VBlank waits. Supply a live mapped machine, instruction timing and IRQ
+  delivery before invoking it from the native host runtime.
+- The cold RAM adapter supports partial initialization and subsequent
+  writes. Connect source-owned CD transfers and intervening writes to
+  the same memory owner before using it as a live scene.
+- Bind AD_PLAY, AD_STOP and AD_STAT to a shared timed ADPCM device and
+  the host mixer. Source request decoding alone does not establish
+  playback or BIOS status behavior.
+- Verify native VDC publication and keyboard and mouse interaction
+  through playable frames with `--debug`. The compatibility input tests
+  do not establish the native frame handoff.
+
+- The boot profile now retains the authenticated startup source. Provide
+  the live machine and IRQ scheduler before invoking the sequence.
+- Connect authenticated ADPCM transfers and the bounded decoder to
+  verified hardware timing, System Card status and the host mixer.
+  The media handle owns its immutable copy until it is closed.
+
+- Connect the mapped bus, timed startup and IRQ entry to a persistent native
+  host owner. Execute the System Card handler and return through live state.
+  Schedule ADPCM on the same host clock and connect command dispatch.
+- Apply the retained bootstrap at the actual CD transfer completion boundary.
+  Do not treat later scene bank receipts as a simultaneous startup snapshot.
+- Connect cold-host instruction cycles to the live VDC/IRQ scheduler and
+  implement native service continuations at the three external boundaries.
+  The bounded host currently reports base cycles without bus subcycles.
+- Finish the normal IRQ1 system-work path and route audio commands and
+  hardware status reads to the ADPCM device on the same host clock.
+- Connect the master clock's line callbacks to VDC scan events and the
+  cold host's instruction-cycle callback. Subline IRQ timing and CPU
+  stalls still require a live scheduling owner.

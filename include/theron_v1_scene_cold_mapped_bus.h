@@ -1,0 +1,51 @@
+#ifndef THERON_V1_SCENE_COLD_MAPPED_BUS_H
+#define THERON_V1_SCENE_COLD_MAPPED_BUS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define THERON_COLD_BUS_MAIN_BYTES 8192u
+#define THERON_COLD_BUS_CD_BYTES (32u * 8192u)
+#define THERON_COLD_BUS_ROM_BYTES (32u * 8192u)
+#define THERON_COLD_BUS_BACKUP_BYTES 2048u
+
+typedef bool (*TheronColdBusReadOther)(void *context, uint32_t physical, uint8_t *value);
+typedef bool (*TheronColdBusWriteOther)(void *context, uint32_t physical, uint8_t value);
+
+typedef struct {
+    uint8_t *main_ram;
+    size_t main_size;
+    uint8_t *cd_ram;
+    size_t cd_size;
+    uint8_t *backup_ram;
+    size_t backup_size;
+    const uint8_t *system_rom;
+    size_t rom_size;
+    TheronColdBusReadOther read_other;
+    TheronColdBusWriteOther write_other;
+    void *other_context;
+} TheronV1SceneColdBusStorage;
+
+typedef struct {
+    TheronV1SceneColdBusStorage storage;
+    uint8_t mpr[8];
+    bool backup_enabled, bound;
+} TheronV1SceneColdMappedBus;
+
+/* Bind caller-owned live storage and an explicit MPR state. No memory is reset.
+ * Storage and callbacks must remain valid while the bus is bound.
+ * System ROM is optional for reference tests. Without it, ROM accesses fail.
+ * Native startup stops at external service boundaries and needs no BIOS. */
+bool theron_v1_scene_cold_bus_bind(TheronV1SceneColdMappedBus *bus,
+    const TheronV1SceneColdBusStorage *storage, const uint8_t mpr[8], bool backup_enabled);
+bool theron_v1_scene_cold_bus_set_mpr(TheronV1SceneColdMappedBus *bus,
+    unsigned page, uint8_t bank);
+/* The CD I/O owner calls this when its backup-RAM latch changes. */
+bool theron_v1_scene_cold_bus_set_backup(TheronV1SceneColdMappedBus *bus, bool enabled);
+bool theron_v1_scene_cold_bus_read(TheronV1SceneColdMappedBus *bus,
+    uint16_t logical, uint8_t *value);
+bool theron_v1_scene_cold_bus_write(TheronV1SceneColdMappedBus *bus,
+    uint16_t logical, uint8_t value);
+
+#endif

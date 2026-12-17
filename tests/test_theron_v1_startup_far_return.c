@@ -293,7 +293,9 @@ static void check(const char *path,const char *md5,bool jp)
         ==THERON_START_WAIT_RETURN);
     assert(cpu.core.pc==0xd637 && cpu.core.sp==old_sp && cpu.core.p==(uint8_t)(wp|0x10u));
     TheronV1StartupPaletteNext next_palette={0};
-    uint8_t input[32]; memcpy(input,memory+0x411d,32);
+    /* Distinct live source bytes expose the TAI alternation. */
+    memory[0x411d]=0x31; memory[0x411e]=0x72;
+    uint8_t input[2]={memory[0x411d],memory[0x411e]};
     uint8_t nx=cpu.x,ny=cpu.y,na=cpu.a,ns_sp=cpu.core.sp;
     write_count=0; memory[0xd637]^=1;
     assert(theron_v1_startup_palette_next_step(&ns,&next_palette,&cpu,mpr,&bus)
@@ -309,9 +311,9 @@ static void check(const char *path,const char *md5,bool jp)
     assert(cpu.a==0x10 && cpu.x==nx && cpu.y==ny && cpu.core.sp==(uint8_t)(ns_sp-2u));
     assert(write_count==39 && values[0]==ny && values[1]==na && values[2]==nx);
     for(unsigned i=0;i<32;++i) {
-        assert(writes[3+i]==0x28bcu+(i&1u) && values[3+i]==input[i]);
+        assert(writes[3+i]==0x28bcu+i && values[3+i]==input[i&1u]);
     }
-    assert(memory[0x28bc]==input[30] && memory[0x28bd]==input[31]);
+    for(unsigned i=0;i<32;++i) assert(memory[0x28bc+i]==input[i&1u]);
     assert(memory[0x20d1]==0x20 && memory[0x20d3]==0x10);
     assert(values[37]==0xd6 && values[38]==0x48);
     write_count=0; wait_cycles=0;

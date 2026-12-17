@@ -77,3 +77,78 @@ bool theron_v1_scene_cold_boot_route(const uint8_t *branch, size_t branch_size,
     *out=r;
     return true;
 }
+
+bool theron_v1_scene_cold_4179_finish(const uint8_t *caller, size_t caller_size,
+    const uint8_t *routine, size_t routine_size, uint8_t rts_opcode,
+    uint8_t fc, uint8_t fd, bool decimal, TheronV1SceneCold4179Result *out)
+{
+    static const uint8_t callers[2][8]={
+        {0x20,0x12,0x45,0x30,0x2d,0x9c,0xc5,0x4e},
+        {0x20,0x12,0x45,0x30,0x2d,0x9c,0x80,0x51}
+    };
+    static const uint8_t body[]={0x20,0x4b,0xe0,0xa5,0xfc,0xc9,
+        0x9b,0xa5,0xfd,0xe9,0x01,0x60};
+    TheronV1SceneCold4179Result r={0};
+    if (!out || !caller || !routine || decimal || caller_size!=8u ||
+        routine_size!=sizeof body || rts_opcode!=0x60u ||
+        (memcmp(caller,callers[0],8u) && memcmp(caller,callers[1],8u)) ||
+        memcmp(routine,body,sizeof body)) return false;
+    /* CMP $9B supplies carry to SBC #$01. */
+    int difference=(int)fd-1-(fc<0x9bu ? 1 : 0);
+    uint8_t value=(uint8_t)difference;
+    r.accumulator=value;
+    r.nz_value=value;
+    r.carry=difference>=0;
+    r.overflow=(((fd^1u)&(fd^value)&0x80u)!=0);
+    r.store=(value&0x80u)==0;
+    r.next_pc=r.store ? 0x4181u : 0x41abu;
+    if (r.store) r.store_address=(uint16_t)(caller[6] | ((uint16_t)caller[7]<<8));
+    *out=r;
+    return true;
+}
+
+bool theron_v1_scene_cold_clear_transfer(const uint8_t *code, size_t size,
+    TheronV1SceneColdClearTransfer *out)
+{
+    static const uint8_t signatures[2][7]={
+        {0x73,0xc5,0x4e,0xc6,0x4e,0x98,0x01},
+        {0x73,0x80,0x51,0x81,0x51,0x98,0x01}
+    };
+    TheronV1SceneColdClearTransfer r={0};
+    if (!out || !code || size!=7u ||
+        (memcmp(code,signatures[0],7u) && memcmp(code,signatures[1],7u))) return false;
+    r.source=(uint16_t)(code[1] | ((uint16_t)code[2]<<8));
+    r.destination=(uint16_t)(code[3] | ((uint16_t)code[4]<<8));
+    r.length=(uint16_t)(code[5] | ((uint16_t)code[6]<<8));
+    r.next_pc=0x4188u;
+    *out=r;
+    return true;
+}
+
+bool theron_v1_scene_cold_parameters(const uint8_t *code, size_t size,
+    TheronV1SceneColdParameters *out)
+{
+    static const uint8_t signatures[2][35]={
+        {0xa9,0xac,0x85,0xf8,0xa9,0x41,0x85,0xf9,0xa9,0xc5,0x85,0xfa,
+         0xa9,0x4e,0x85,0xfb,0xa9,0x99,0x85,0xfc,0xa9,0x01,0x85,0xfd,
+         0xa9,0x00,0x85,0xfe,0xa9,0x00,0x85,0xff,0x20,0x51,0xe0},
+        {0xa9,0xac,0x85,0xf8,0xa9,0x41,0x85,0xf9,0xa9,0x80,0x85,0xfa,
+         0xa9,0x51,0x85,0xfb,0xa9,0x99,0x85,0xfc,0xa9,0x01,0x85,0xfd,
+         0xa9,0x00,0x85,0xfe,0xa9,0x00,0x85,0xff,0x20,0x51,0xe0}
+    };
+    TheronV1SceneColdParameters r={0};
+    if (!out || !code || size!=35u ||
+        (memcmp(code,signatures[0],35u) && memcmp(code,signatures[1],35u))) return false;
+    for (size_t i=0;i<8u;++i) {
+        size_t n=i*4u;
+        r.stores[i].pc=(uint16_t)(0x418au+n);
+        r.stores[i].address=(uint16_t)(0x2000u|code[n+3u]);
+        r.stores[i].value=code[n+1u];
+    }
+    r.call_pc=0x41a8u;
+    r.target=(uint16_t)(code[33]|((uint16_t)code[34]<<8));
+    r.resume_pc=0x41abu; /* JSR returns to $41AB. */
+    r.accumulator=code[29];
+    *out=r;
+    return true;
+}

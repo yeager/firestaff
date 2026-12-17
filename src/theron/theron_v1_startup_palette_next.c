@@ -49,12 +49,12 @@ TheronV1StartupPaletteNextResult theron_v1_startup_palette_next_step(
     unsigned len=1;
     switch(off) {
     case 0:
-        /* HuC6280 TIA: source increments, destination alternates.
+        /* HuC6280 TAI: source alternates, destination increments.
          * Save/restore registers through the actual stack. */
         push(c,b,c->y); push(c,b,c->a); push(c,b,c->x);
         for(unsigned i=0;i<32u;++i) {
-            uint8_t v=b->read(b->context,(uint16_t)(0x411du+i));
-            b->write(b->context,(uint16_t)(0x28bcu+(i&1u)),v);
+            uint8_t v=b->read(b->context,(uint16_t)(0x411du+(i&1u)));
+            b->write(b->context,(uint16_t)(0x28bcu+i),v);
         }
         c->x=pull(c,b); c->a=pull(c,b); c->y=pull(c,b); len=7; break;
     case 7: case 11:

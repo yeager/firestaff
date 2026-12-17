@@ -15,6 +15,7 @@
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
 #include "theron_v1_scene_assets.h"
+#include "theron_v1_startup_sequence.h"
 #include "theron_v1_compact_font.h"
 #include "theron_v1_scene_draw_jp_owned.h"
 #include "theron_v1_scene_record_payload_jp.h"
@@ -247,6 +248,10 @@ typedef struct {
     TheronV1SceneStageSourceUS scene_stage_source_us;
     /* Value-owned JP source evidence survives the temporary media buffer. */
     TheronV1SceneColdShadowsSource scene_cold_shadows_source_jp;
+    /* Immutable startup code evidence, retained before the raw media is freed. */
+    TheronV1StartupSequenceSource startup_sequence_source;
+    char startup_sequence_md5[33];
+    TheronV1SceneColdBootstrap scene_cold_bootstrap;
 } Theron_V1_BootProfile;
 
 /* ── Boot API ──────────────────────────────────────────────────────── */
@@ -254,6 +259,14 @@ typedef struct {
 /* Initialize a boot profile with Theron V1 defaults.
  * Does not touch filesystem — only sets struct fields. */
 void theron_v1_boot_profile_init(Theron_V1_BootProfile *profile);
+/* Borrowed until profile reset/reload. This does not initialize a CPU bus
+ * or start execution. NULL means the source is unavailable or stale. */
+const TheronV1StartupSequenceSource *theron_v1_boot_startup_sequence_source(
+    const Theron_V1_BootProfile *profile);
+/* Borrowed authenticated initial CD transfer. Apply only at its source-owned
+ * completion boundary. NULL means unavailable or identity mismatch. */
+const TheronV1SceneColdBootstrap *theron_v1_boot_cold_bootstrap(
+    const Theron_V1_BootProfile *profile);
 
 /* Scan for Theron's Quest assets in data_dir.
  * Phase 0 gate: assets_verified is set only for known Track 02 hashes.

@@ -92,6 +92,8 @@ static void check(const char *path,const char *md5,bool jp)
     } while (r!=THERON_SEQUENCE_RETURN);
     assert(cpu.core.pc==(jp?0x41e3u:0x41e6u) && mpr[6]==0x6a && mpr[3]==0x76);
     assert(timed>=8 && wait_cycles>=32);
+    for (unsigned i=0;i<32;++i)
+        assert(memory[0x28bcu+i]==memory[0x411du+(i&1u)]);
     assert(theron_v1_startup_sequence_step(&sequence,&state,&cpu,mpr,&bus,
         &clock,&video,&host,&hw,&vector)==THERON_SEQUENCE_INVALID);
 }

@@ -242,7 +242,10 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
     memset(&profile->bitmap_banks, 0, sizeof profile->bitmap_banks);
     memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
+    memset(&profile->startup_sequence_source, 0, sizeof profile->startup_sequence_source);
+    memset(profile->startup_sequence_md5, 0, sizeof profile->startup_sequence_md5);
     memset(&profile->scene_cold_pose_source, 0, sizeof profile->scene_cold_pose_source);
+    memset(&profile->scene_cold_bootstrap, 0, sizeof profile->scene_cold_bootstrap);
     memset(&profile->scene_cold_bank87, 0, sizeof profile->scene_cold_bank87);
     memset(&profile->scene_cold_banks84_86, 0, sizeof profile->scene_cold_banks84_86);
     memset(&profile->scene_cold_banks80_83, 0, sizeof profile->scene_cold_banks80_83);
@@ -282,6 +285,12 @@ static int boot_init_source_theron_party(
                                                &profile->bitmap_banks);
         (void)theron_v1_scene_startup_source_read(bytes, length, profile->graphics_md5,
                                                   &profile->scene_startup_source);
+        if (theron_v1_startup_sequence_read(bytes, length, profile->graphics_md5,
+                                             &profile->startup_sequence_source))
+            memcpy(profile->startup_sequence_md5, profile->graphics_md5,
+                   sizeof profile->startup_sequence_md5);
+        (void)theron_v1_scene_cold_bootstrap_read(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_cold_bootstrap);
         (void)theron_v1_scene_cold_bank87_read(bytes, length, profile->graphics_md5,
                                                &profile->scene_cold_bank87);
         (void)theron_v1_scene_cold_banks84_86_read(bytes, length, profile->graphics_md5,
@@ -873,6 +882,31 @@ static int theron_v1_boot_scan_verified_track02_file(
 }
 
 /* ── Init defaults ────────────────────────────────────────────────── */
+
+const TheronV1StartupSequenceSource *theron_v1_boot_startup_sequence_source(
+    const Theron_V1_BootProfile *profile)
+{
+    if (!profile || !profile->assets_verified || !profile->startup_sequence_source.ready ||
+        !memchr(profile->graphics_md5, 0, sizeof profile->graphics_md5) ||
+        !memchr(profile->startup_sequence_md5, 0, sizeof profile->startup_sequence_md5) ||
+        !profile->startup_sequence_md5[0] ||
+        strcmp(profile->graphics_md5, profile->startup_sequence_md5))
+        return NULL;
+    return &profile->startup_sequence_source;
+}
+
+const TheronV1SceneColdBootstrap *theron_v1_boot_cold_bootstrap(
+    const Theron_V1_BootProfile *profile)
+{
+    if (!profile || !profile->assets_verified || !profile->scene_cold_bootstrap.ready ||
+        !memchr(profile->graphics_md5, 0, sizeof profile->graphics_md5) ||
+        !memchr(profile->scene_cold_bootstrap.track02_md5, 0,
+                sizeof profile->scene_cold_bootstrap.track02_md5) ||
+        !profile->graphics_md5[0] ||
+        strcmp(profile->graphics_md5, profile->scene_cold_bootstrap.track02_md5))
+        return NULL;
+    return &profile->scene_cold_bootstrap;
+}
 
 void theron_v1_boot_profile_init(Theron_V1_BootProfile *profile) {
     if (!profile) return;

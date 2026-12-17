@@ -4,7 +4,10 @@
 #include "theron_v1_host_vdc_bus.h"
 #include <stddef.h>
 
-typedef struct { bool ready,jp; } TheronV1SystemIrq1Source;
+/* native_bios selects the source-projected System Card prefix. It is
+ * enabled only by the native host handoff after source authentication.
+ * The default source reader retains mapped-ROM verification. */
+typedef struct { bool ready,jp,native_bios; } TheronV1SystemIrq1Source;
 typedef struct { TheronV1HostCpuIrq core; uint8_t a,x,y; } TheronV1SystemIrq1Cpu;
 typedef enum {
     THERON_SYSTEM_IRQ1_INVALID=-1,
