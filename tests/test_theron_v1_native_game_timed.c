@@ -221,14 +221,14 @@ int main(int argc,char **argv)
         for (unsigned j=0;j<lengths[k];j++)
             assert(theron_v1_scene_cold_bus_write(&host->bus,starts[k]+j,t2[r+j]));
     }
-    for (unsigned gate_set=0;gate_set<2;gate_set++) {
+    for (unsigned gate_set=0;gate_set<3;gate_set++) {
         game.raster=(TheronV1NativeGameRaster){.host=host,.audio=timed->audio,
             .source=raster_source,.speed=THERON_CPU_CLOCK_HIGH,.active=true,.boundary=true};
         host->cpu=(TheronV1ColdCpu){.pc=entry,.p=4,.sp=0xf0};
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,0xff));
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x2922,gate_set?1:0));
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x2927,0xff));
-        assert(theron_v1_host_physical_pad_publish(&power->pad,0,true));
+        assert(theron_v1_host_physical_pad_publish(&stage->runtime.pad,gate_set==2 ? 0x0f : 0,true));
         TheronV1NativeGameTimedResult result=THERON_NATIVE_GAME_TIMED_STEP;
         for (unsigned i=0;i<200;i++) {
             uint16_t vector=0;
@@ -241,11 +241,11 @@ int main(int argc,char **argv)
             while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         }
         assert(result==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER);
-        assert(host->cpu.pc==(gate_set ? entry+9u : gate+9u));
-        assert(host->cpu.sp==(gate_set ? 0xf0u : 0xeeu));
+        assert(host->cpu.pc==(gate_set==2 ? 0xe000u : gate_set ? entry+9u : gate+9u));
+        assert(host->cpu.sp==(gate_set==1 ? 0xf0u : 0xeeu));
         uint8_t v;
-        assert(theron_v1_scene_cold_bus_read(&host->bus,0x28b7,&v) && v==0);
-        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2927,&v) && v==(gate_set?0:0xff));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x28b7,&v) && v==(gate_set==2 ? 0xff : 0));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2927,&v) && v==(gate_set==1 ? 0 : 0xff));
         game.pad_active=false; game.pad_boundary=false; game.pad_remaining=0;
     }
     free(valid);
