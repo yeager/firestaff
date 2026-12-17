@@ -329,6 +329,23 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         for (unsigned j=0;j<12 && host->cpu.pc!=0x47e9 && r==THERON_STAGE2_TIMED_STEP;j++)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x47e9 && (host->cpu.p&1u));
+        /* A failed marker invokes the next graphics operation only when
+         * the live counter is nonzero. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x4757,0x36));
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<12 && host->cpu.pc!=0x4783 && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x4783 && host->cpu.sp==0xf4);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x4757,&v) && v==0x0a);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f7,&v) && v==0x36);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f6,&v) && v==0x47);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f5,&v) && v==0xfb);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,region==0xbc ? 0x4872 : 0x4896,0));
+        host->cpu.pc=0x47e9; host->cpu.p|=1u; host->cpu.sp=0xf7;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<4 && host->cpu.pc!=0x4800 && r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x4800 && host->cpu.sp==0xf7);
         host->cpu.sp=0xf7;
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,0));
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f9,0));
