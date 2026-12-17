@@ -548,3 +548,10 @@ the low byte as the Structure3 index. Retail LEV01 (24,36) has key
 0122 and projects entry 22 hexadecimal. LEV11 (26,26) has key 0238
 and selects entry 38 hexadecimal. The real-data tests check both
 selections and project the LEV01 instance.
+
+Run `scripts/verify_nexus_flat_resource_keys.py --wram RAM --levels DIR
+--library BRIDGE` with the title capture, the Japanese retail directory
+and the title camera test bridge. The verifier authenticates the capture
+and retail manifest, checks the SH-2 instructions, and compares native
+placement decoding with the source records for all 16 levels.
+The retail run checks 14,758 placements, including 91 extended keys.
