@@ -2625,3 +2625,8 @@ F0115 overlays now follow square depth and native side order. Eligible D1C scene
 ## CSB cell order, doors and cast ownership (2026-12-17)
 
 Center-square objects follow F0115 cell order. Closed front doors admit the front object pass while hiding rear objects and groups. Projectile casts respect edition-specific movement locks, mana rejection and statistics refresh. F31 action selection publishes the native acting owner and clears it on exit. Focused source tests cover these routes; partial door clipping and complete original-frame comparison remain open.
+## CSB falling group random stream (2026-12-17)
+
+F0191 fall damage now uses and advances the shared CSBWin random state when
+available. A teleporter-to-pit runtime regression checks the destination,
+damage and final random state.

@@ -13687,6 +13687,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
     int random_window;
     int base_attack;
     int killed_some = 0;
+    int result;
     int i;
     CSB_V1_F0191GroupFallReceiptPc34 fall_receipt;
 
@@ -13712,13 +13713,17 @@ static int csb_v1_runtime_apply_group_fall_damage(
     random_window = fall_receipt.random_window;
     base_attack = fall_receipt.attack - random_window;
     random_window <<= 1;
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^ profile->game_time ^
-            ((uint32_t)map_index << 4) ^
-            ((uint32_t)map_x << 8) ^
-            ((uint32_t)map_y << 16) ^
-            0xF0191u);
+    if (profile->csbwin_random_seed_valid) {
+        rng.seed = profile->csbwin_random_seed;
+    } else {
+        F0730_COMBAT_RngInit_Compat(
+            &rng,
+            profile->dungeon_seed ^ profile->game_time ^
+                ((uint32_t)map_index << 4) ^
+                ((uint32_t)map_x << 8) ^
+                ((uint32_t)map_y << 16) ^
+                0xF0191u);
+    }
 
     /* ReDMCSB MOVESENS.C F0267 lines 596-617 applies GROUP.C F0191 with
      * attack 20 after a moving C04 group falls through a pit.  GROUP.C F0191
@@ -13735,7 +13740,8 @@ static int csb_v1_runtime_apply_group_fall_damage(
             &thing_type,
             &thing_size);
         if (!group_record || thing_type != 4 || thing_size < 16) {
-            return killed_some ? 2 : 0;
+            result = killed_some ? 2 : 0;
+            goto finish;
         }
         hp = csb_v1_runtime_read_u16(group_record + 6 + i * 2);
         if (hp == 0) continue;
@@ -13759,11 +13765,13 @@ static int csb_v1_runtime_apply_group_fall_damage(
                 map_y,
                 i,
                 &rng)) {
-                return killed_some ? 1 : 0;
+                result = killed_some ? 1 : 0;
+                goto finish;
             }
             killed_some = 1;
             if (creature_count <= 1) {
-                return 2;
+                result = 2;
+                goto finish;
             }
         } else {
             csb_v1_runtime_write_u16(
@@ -13777,15 +13785,23 @@ static int csb_v1_runtime_apply_group_fall_damage(
         &thing_type,
         &thing_size);
     if (!group_record || thing_type != 4 || thing_size < 16) {
-        return killed_some ? 2 : 0;
+        result = killed_some ? 2 : 0;
+        goto finish;
     }
     if (csb_v1_runtime_read_u16(group_record + 0) == 0xFFFFu) {
-        return 2;
+        result = 2;
+        goto finish;
     }
     csb_v1_runtime_sync_active_group_state_from_record(
         profile, group_thing, group_record,
         map_index, map_x, map_y, 1, 1);
-    return killed_some ? 1 : 0;
+    result = killed_some ? 1 : 0;
+finish:
+    /* ReDMCSB MOVESENS.C F0267 -> GROUP.C F0191 uses the shared
+     * BASE.C random stream for every creature and death/drop draw. */
+    if (profile->csbwin_random_seed_valid)
+        profile->csbwin_random_seed = rng.seed;
+    return result;
 }
 
 static int csb_v1_runtime_apply_explosion_group_action(

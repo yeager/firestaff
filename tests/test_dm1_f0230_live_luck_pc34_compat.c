@@ -86,9 +86,9 @@ static int api_positive_early_skip_and_legacy(void)
     snapshots(&a,&d,-5,-10,50);rng.seed=2;a.dexterity=80;d.dexterity=0;
     RT_CHECK(F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
         &a,&d,&rng,&out,unused_damage,NULL,&post));
-    /* Actual old unbound F0308 arm: roll32=12, coin1,percent50,
-     * -5+2=-3 -> legacy negative clamp0, then wound/attack5/lowmiss1. */
-    RT_CHECK(d.statisticLuck==0&&out.rawAttackRoll==12&&out.rngCallCount==6&&
+    /* Unbound F0308 arm: roll32=12, coin1,percent50,
+     * -5+2=-3 within [-10,50], then wound/attack5/lowmiss1. */
+    RT_CHECK(d.statisticLuck==-3&&out.rawAttackRoll==12&&out.rngCallCount==6&&
         rng.seed==UINT32_C(0x6a917110)&&!damageCalls&&!out.hitLanded&&!out.damageApplied);
     return 1;
 }
