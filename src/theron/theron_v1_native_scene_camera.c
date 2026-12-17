@@ -66,12 +66,13 @@ static bool matches(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,si
     }
     return true;
 }
-TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step(
+TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step_at(
     const TheronV1NativeSceneCameraSource *s,TheronV1SceneColdMappedBus *b,
-    TheronV1ColdCpu *cpu,unsigned *cycles)
+    TheronV1ColdCpu *cpu,unsigned *cycles,uint16_t return_pc)
 {
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[2]!=0x68u ||
+        (return_pc!=0xa010u && return_pc!=(s->transform_pc==0x506au ? 0xb01eu : 0xb0a1u)) ||
         !matches(b,s->transform_pc,s->transform,sizeof s->transform) ||
         !matches(b,(uint16_t)(s->transform_pc+26u),s->directions,sizeof s->directions) ||
         !matches(b,(uint16_t)(s->transform_pc+34u),s->adjacent,sizeof s->adjacent))
@@ -103,7 +104,7 @@ TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step(
     case 0x5081: ZR(0x33,c.y); c.pc+=2; n=4; break;
     case 0x5083:
         REQ(pop(b,&c,&lo) && pop(b,&c,&hi) &&
-            lo==(uint8_t)(0xa00f) && hi==0xa0u);
+            lo==(uint8_t)(return_pc-1u) && hi==(uint8_t)((return_pc-1u)>>8));
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; returned=true; break;
     case 0x508c: ZR(0x31,c.y); c.pc++; c.pc++; n=4; break;
     case 0x508e: REQ(push(b,&c,c.a)); ++c.pc; n=3; break;
@@ -135,3 +136,8 @@ TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step(
     *cpu=c; *cycles=n;
     return returned ? THERON_NATIVE_SCENE_CAMERA_RETURN : THERON_NATIVE_SCENE_CAMERA_STEP;
 }
+
+TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step(
+    const TheronV1NativeSceneCameraSource *s,TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return theron_v1_native_scene_camera_step_at(s,b,cpu,cycles,0xa010u); }

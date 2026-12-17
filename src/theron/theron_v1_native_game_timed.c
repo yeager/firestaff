@@ -225,6 +225,17 @@ bool theron_v1_native_game_timed_enable_scene_subentry(TheronV1NativeGameTimed *
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_subwrap(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneSubbodySource *body,const TheronV1NativeSceneSubwrapSource *wrap)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_subentry_enabled ||
+        g->scene_prelude_active || g->scene_phase || !body || !wrap ||
+        body->tag!=UINT32_C(0x53424431) || wrap->tag!=UINT32_C(0x53575231) ||
+        body->wrapper_pc!=g->scene_subentry.wrapper_pc || wrap->pc!=body->wrapper_pc) return false;
+    g->scene_subbody=*body; g->scene_subwrap=*wrap; g->scene_subwrap_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
@@ -1193,7 +1204,28 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_SUBENTRY_INVALID) goto fault;
             if (r==THERON_NATIVE_SUBENTRY_CALL) {
                 if (cpu->pc!=0xa01bu) goto fault;
-                g->scene_phase=31; g->scene_prelude_call=true;
+                g->scene_phase=31; g->scene_prelude_call=!g->scene_subwrap_enabled;
+            }
+            break;
+        }
+        case 31: {
+            TheronV1NativeSceneSubbodyResult r=theron_v1_native_scene_subbody_step(
+                &g->scene_subbody,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SUBBODY_INVALID) goto fault;
+            if (r==THERON_NATIVE_SUBBODY_RETURN) {
+                if (cpu->pc!=g->scene_subwrap.pc+12u) goto fault;
+                g->scene_phase=32;
+            }
+            break;
+        }
+        case 32: {
+            TheronV1NativeSceneSubwrapResult r=theron_v1_native_scene_subwrap_step(
+                &g->scene_subwrap,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SUBWRAP_INVALID) goto fault;
+            if (r==THERON_NATIVE_SUBWRAP_RESUME) g->scene_phase=11;
+            else if (r==THERON_NATIVE_SUBWRAP_CAMERA || r==THERON_NATIVE_SUBWRAP_TILE ||
+                r==THERON_NATIVE_SUBWRAP_DYNAMIC) {
+                g->scene_phase=33; g->scene_prelude_call=true;
             }
             break;
         }

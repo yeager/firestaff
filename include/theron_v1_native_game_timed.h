@@ -34,6 +34,7 @@
 #include "theron_v1_native_scene_tile_cursor.h"
 #include "theron_v1_native_scene_row_call.h"
 #include "theron_v1_native_scene_subentry.h"
+#include "theron_v1_native_scene_subwrap.h"
 #include "theron_v1_native_scene_row_resume.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
@@ -82,7 +83,9 @@ typedef struct {
     bool scene_tile_render_enabled,scene_row_call_enabled,scene_row_resume_enabled,scene_far_sequence_enabled;
     TheronV1NativeSceneRowCallSource scene_row_call;
     TheronV1NativeSceneSubentrySource scene_subentry;
-    bool scene_subentry_enabled;
+    bool scene_subentry_enabled,scene_subwrap_enabled;
+    TheronV1NativeSceneSubbodySource scene_subbody;
+    TheronV1NativeSceneSubwrapSource scene_subwrap;
     TheronV1NativeSceneRowResumeSource scene_row_resume;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
@@ -179,6 +182,9 @@ bool theron_v1_native_game_timed_enable_scene_far_sequence(TheronV1NativeGameTim
 /* Continue the regional caller into the banked scene subroutine. */
 bool theron_v1_native_game_timed_enable_scene_subentry(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneSubentrySource *);
+/* Execute $A01B and its regional wrapper until the next live call. */
+bool theron_v1_native_game_timed_enable_scene_subwrap(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneSubbodySource *,const TheronV1NativeSceneSubwrapSource *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

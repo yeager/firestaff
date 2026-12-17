@@ -14139,3 +14139,7 @@ have source owners. The subentry remains an explicit boundary at $A01B.
 The timed scene can now enter the authenticated regional banked subroutine
 and reach its live $A01B call frame. JP/US timed tests cover successive
 far calls, the subentry, and the independent subroutine body.
+
+Loaded startup now executes the live RAM initializer through $801B.
+The timed scene supports the $A01B body and regional wrapper through the
+next camera, tile or dynamic call. JP/US tests cover the zero-return route.

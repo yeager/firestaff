@@ -20,4 +20,9 @@ typedef enum {
 TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step(
     const TheronV1NativeSceneCameraSource *,TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* Additional callers use the same camera body with a different live JSR
+ * frame. Only the known $A00D and regional scene-wrapper calls are accepted. */
+TheronV1NativeSceneCameraResult theron_v1_native_scene_camera_step_at(
+    const TheronV1NativeSceneCameraSource *,TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,uint16_t return_pc);
 #endif

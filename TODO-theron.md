@@ -3378,3 +3378,6 @@ Continue the scene subentry after $A01B and connect the regional far-call
 sequence to the remaining scene routines.
 
 Connect the $A01B body and its banked wrapper return to timed scene execution.
+
+Continue the loaded startup at $801B and connect the scene wrapper's camera,
+tile and dynamic calls to their live timed owners.
