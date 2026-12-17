@@ -1,3 +1,10 @@
+## 2026-12-17 — extend native reset display setup
+
+Both System Card dimension paths now project their VDC writes and arithmetic
+through the next display setup call at $E2F9/$E33C. The source verifier checks
+the firmware instruction windows. Reset, timed reset and JP/US power-on
+tests pass on trv2. Further display initialization remains open.
+
 ## 2026-12-17 — bind native power-on and complete the second startup wait
 
 The stable power-on owner connects the reset CPU, video, audio, physical

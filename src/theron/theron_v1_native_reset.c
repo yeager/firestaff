@@ -373,7 +373,56 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe381:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
-    case 0xe2fe: case 0xe2c9: return THERON_NATIVE_RESET_BOUNDARY;
+    /* System Card 3 display setup after the first validated dimension path. */
+    case 0xe2c9: case 0xe2e7: case 0xe30b: case 0xe329:
+        c.a=c.pc==0xe2c9 || c.pc==0xe30b ? 0x0a : 0x0b; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe2cb: case 0xe30d: case 0xe2e9: case 0xe32b:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20f7,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xe2cd: case 0xe30f: case 0xe2eb: case 0xe32d:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe2d0: case 0xe312:
+        if (!theron_v1_scene_cold_bus_write(r->bus,2,c.pc==0xe2d0 ? 2 : 3)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xe2d2: case 0xe314: case 0xe2e1: case 0xe323:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2245,&lo)) goto fault;
+        if (c.pc==0xe2d2 || c.pc==0xe314) { c.a=lo; nz(&c,c.a); c.pc+=3; *cycles=5; }
+        else { add(&c,lo); c.pc+=3; *cycles=5; }
+        break;
+    case 0xe2d5: case 0xe317: c.x=c.a; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xe2d6: case 0xe318: c.x--; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xe2d7: case 0xe319: shift_right(&c); c.pc++; *cycles=2; break;
+    case 0xe2d8: case 0xe31a: case 0xe2e4: case 0xe326: c.a^=0xffu; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe2da: case 0xe31c: case 0xe2e0: case 0xe322: case 0xe2f2: case 0xe334: c.p&=(uint8_t)~1u; c.pc++; *cycles=2; break;
+    case 0xe2db: case 0xe31d: case 0xe2f3: case 0xe335:
+        add(&c,c.pc==0xe2db ? 0x13 : c.pc==0xe31d ? 0x19 : c.pc==0xe2f3 ? 0x27 : 0x35); c.pc+=2; *cycles=2; break;
+    case 0xe2dd: case 0xe31f: case 0xe2f5: case 0xe337:
+        if (!theron_v1_scene_cold_bus_write(r->bus,3,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe2e6: case 0xe328: c.y=c.a; nz(&c,c.y); c.pc++; *cycles=2; break;
+    case 0xe2ee: case 0xe330:
+        if (!theron_v1_scene_cold_bus_write(r->bus,2,c.x)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe2f1: case 0xe333: c.a=c.y; nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe2f8: c.a=0; c.pc++; *cycles=2; break; /* CLA */
+    case 0xe2fe:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2245,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe301: case 0xe305:
+        compare(&c,c.a,c.pc==0xe301 ? 0x10 : 0x2d);
+        c.pc+=2; *cycles=2; break;
+    case 0xe303: case 0xe307: {
+        bool branch=c.pc==0xe303 ? !(c.p&1u) : (c.p&1u)!=0;
+        if (branch) c.pc=0xe292;
+        else c.pc+=2;
+        *cycles=branch ? 4 : 2; break;
+    }
+    case 0xe309:
+        if (!call(r,&c,0xe30a,0xe341)) goto fault;
+        *cycles=8; break;
+    case 0xe33a: c.a=0x0a; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe2f9: case 0xe33c: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

@@ -48,6 +48,15 @@ assert window(0xe29d, 0x2d) == bytes.fromhex(
     "8d 44 22 29 05 8d 44 22 8e 45 22 8c 46 22 ad 46 22 "
     "c9 0a 90 e0 c9 1f b0 dc 93 01 44 22 d0 42 ad 45 22 "
     "c9 0a 90 cf c9 23 b0 cb 44 78 a9")
+assert window(0xe2c9, 0x35) == bytes.fromhex(
+    "a9 0a 85 f7 8d 00 00 13 02 ad 45 22 aa ca 4a 49 ff 18 "
+    "69 13 8d 03 00 18 6d 45 22 49 ff a8 a9 0b 85 f7 8d 00 00 "
+    "8e 02 00 98 18 69 27 8d 03 00 62 20 72 e2 18 60")
+assert window(0xe2fe, 0x43) == bytes.fromhex(
+    "ad 45 22 c9 10 90 8d c9 2d b0 89 44 36 a9 0a 85 f7 "
+    "8d 00 00 13 03 ad 45 22 aa ca 4a 49 ff 18 69 19 8d 03 00 "
+    "18 6d 45 22 49 ff a8 a9 0b 85 f7 8d 00 00 8e 02 00 98 18 "
+    "69 35 8d 03 00 a9 0a 20 72 e2 18 60")
 assert window(0xe341, 0x41) == bytes.fromhex(
     "a9 0c 85 f7 8d 00 00 13 02 ad 46 22 0a 0a 0a aa ca 4a 49 ff 18 69 88 "
     "8d 03 00 a9 0d 85 f7 8d 00 00 8e 02 00 23 00 "

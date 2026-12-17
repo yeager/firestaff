@@ -51,10 +51,10 @@ int main(void)
     }
     const uint8_t expected[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x01,0x00};
     assert(!memcmp(bus.mpr,expected,sizeof expected));
-    assert(cpu.pc==0xe2c9 && cpu.a==4 && cpu.x==0xef && cpu.y==0x1e);
-    assert(control[0]==0x0e && control[2]==0xf6 && control[3]==0 && control[0x400]==4);
+    assert(cpu.pc==0xe2f9 && cpu.a==0 && cpu.x==0x1f && cpu.y==0xdd);
+    assert(control[0]==0x0b && control[2]==0x1f && control[3]==0x04 && control[0x400]==4);
     assert(control[0x1804]==0x81 && control[0x1802]==0x6f && control[0x180b]==0 && control[0x180d]==0 && control[0x180f]==0);
-    assert(main_ram[0x27e]==0x5a && !(cpu.p&1));
+    assert(main_ram[0x27e]==0x5a && (cpu.p&1));
     assert(cpu.sp==0xf9 && (cpu.p&0x0c)==0 && speed_events==1 && irq_windows==1);
     assert(main_ram[0x1ff]==0xe1 && main_ram[0x1fe]==0x08);
 
@@ -63,9 +63,19 @@ int main(void)
         if ((i<0x200 || i>0x20b) && i!=0x27e && i!=0x242 && (i<0x244 || i>0x246) && (i<0x284 || i>0x285)) assert(main_ram[i]==0);
     assert(main_ram[0x242]==0x10 && main_ram[0x244]==0 && main_ram[0x245]==0x20 && main_ram[0x246]==0x1e);
     assert(main_ram[0x284]==0 && main_ram[0x285]==0xe0);
-    assert(main_ram[0xe7]==0x80 && main_ram[0xe6]==0 && main_ram[0xf5]==0 && main_ram[0xf7]==0x0e);
+    assert(main_ram[0xe7]==0x80 && main_ram[0xe6]==0 && main_ram[0xf5]==0 && main_ram[0xf7]==0x0b);
     for (unsigned i=0;i<12;i++) assert(main_ram[0x200+i]==(i%2 ? 0xe8 : 0xe2));
     assert(backup[0]==0x66 && total>0);
+    /* Exercise the alternate width range with the same mapped source state. */
+    cpu.pc=0xe2fe;
+    for (unsigned n=0;;n++) {
+        unsigned cycles; bool speed;
+        TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
+        if (result==THERON_NATIVE_RESET_BOUNDARY) break;
+        assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<1000);
+    }
+    assert(cpu.pc==0xe33c && cpu.a==0x0a && cpu.x==0x1f);
+    assert(control[0]==0x0b && control[2]==0x1f && control[3]==0x0c);
     cpu.pc=0xdead;
     unsigned cycles; bool speed;
     assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_FAULT);
