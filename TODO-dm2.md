@@ -1,3 +1,18 @@
+2026-12-17 DM2 shop actuator coordinates: SKWIN `SkWinCore.cpp` resolves the
+wall panel from the rendered wall tile, then follows `Actuator::Xcoord()` /
+`Ycoord()` (W6 bits 6–10 and 11–15) to the floor shop actuator. Those
+coordinates can point at a different map cell. Firestaff now resolves the
+0x3f panel and 0x30 floor actuator separately, and uses the embedded floor
+coordinates for stock presence and flagged-item materialization. The
+authentic Macintosh retail census confirms that all eight panel records link
+to a floor shop actuator at a different tile; the panel click is accepted.
+Build, 6/6 shop ownership checks, 10/10 runtime provenance checks, and the
+shop/NPC compatibility suite pass. This does not yet verify a rendered shop
+selection/stock advance, purchase, or sale. The earlier 2026-10-31 same-tile
+description below is superseded by this coordinate rule. References:
+SKWIN `SkWinCore.cpp::_32cb_0f82_SHOP_GLASS` and `DME.h::Actuator::Xcoord`,
+`Ycoord`.
+
 2026-12-16 DM2 DOS food input: M11 resolves event 70's mouth rectangle from
 the PC inventory page before the shared DM1/CSB hit table. Dungeon-view event
 70 remains forward movement. The
