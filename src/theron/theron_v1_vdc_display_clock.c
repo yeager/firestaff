@@ -7,6 +7,7 @@ bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
         (clock->device && clock->device!=device)) return false;
     if (!theron_v1_vdc_scan_frame_begin(&clock->scan,device)) return false;
     clock->device=device;
+    clock->dma_burst=true; /* VSync starts the non-display period. */
     return true;
 }
 
@@ -48,6 +49,19 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
         clock->irq_asserted=true;
     }
     if (event>=0) {
+        /* VDW latches burst mode. An in-progress DMA is cancelled when
+         * display fetching starts; an unstarted request remains pending. */
+        if (clock->scan.display_counter==clock->scan.display_start_counter) {
+            clock->dma_burst=!(clock->device->ports.registers[5]&0xc0u);
+            if (!clock->dma_burst && clock->device->dma.started) {
+                clock->device->dma.running=false;
+                clock->device->dma.started=false;
+                clock->device->dma.write_phase=false;
+                clock->device->dma.master_remainder=0;
+            }
+        } else if (clock->scan.display_counter==clock->scan.vblank_counter) {
+            clock->dma_burst=true;
+        }
         /* At the horizontal display boundary IncRCR advances the counter.
          * Entry into VDW resets it before the live RCR/CR comparison.
          * This line clock publishes that event at the line boundary. */
@@ -65,11 +79,42 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
     return event;
 }
 
+bool theron_v1_vdc_display_dma_advance(TheronV1VdcDisplayClock *clock,
+    uint64_t ticks,uint8_t control)
+{
+    static const unsigned ratio[4]={4,3,2,2};
+    if (!clock || !clock->device) return false;
+    Theron_V1_VdcDevice *vdc=clock->device;
+    Theron_V1_VdcDma *dma=&vdc->dma;
+    if (!dma->running || !clock->dma_burst || vdc->sat_dma.scanlines_to_completion)
+        return true;
+    unsigned period=2u*ratio[control&3u];
+    uint64_t steps=ticks/period;
+    unsigned tail=(unsigned)(ticks%period)+dma->master_remainder;
+    steps+=tail/period;
+    dma->master_remainder=tail%period;
+    while (steps-- && dma->running) {
+        dma->started=true;
+        Theron_V1_VdcDmaStep result=theron_v1_vdc_device_dma_cycle(vdc);
+        if (result==THERON_V1_DMA_INVALID) return false;
+        if (result==THERON_V1_DMA_COMPLETE) {
+            dma->started=false;
+            dma->master_remainder=0;
+            if (dma->irq_pending) {
+                clock->status|=0x10u;
+                clock->irq_asserted=true;
+            }
+        }
+    }
+    return true;
+}
+
 bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,uint8_t *status)
 {
     if (!clock || !clock->device || !status) return false;
     *status=clock->status;
     if (clock->status&0x08u) clock->device->sat_dma.irq_pending=false;
+    if (clock->status&0x10u) clock->device->dma.irq_pending=false;
     clock->status=0;
     clock->irq_asserted=false;
     return true;

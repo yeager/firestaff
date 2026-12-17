@@ -92,6 +92,10 @@ TheronV1HostLineClockResult theron_v1_host_line_clock_advance(
             if (o->cd->ack_pending && o->cd->ack_due<next) next=o->cd->ack_due;
             if (next>now && next-now<part) part=next-now;
         }
+        if (o->display->device->dma.running &&
+            !theron_v1_vdc_display_dma_advance(o->display,part,*o->vce_control)) {
+            o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
+        }
         /* Deliver CD events through this boundary before any scan callback
          * can observe the device. CPU accesses occur at the caller's
          * instruction boundary, as in the existing clock contract. */

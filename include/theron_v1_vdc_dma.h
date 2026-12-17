@@ -10,6 +10,9 @@ typedef struct {
     bool running;
     bool write_phase;
     bool irq_pending;
+    /* Live display clock state. Manual cycle callers may leave these zero. */
+    bool started;
+    unsigned master_remainder;
 } Theron_V1_VdcDma;
 
 typedef enum {

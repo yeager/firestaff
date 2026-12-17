@@ -169,6 +169,53 @@ int main(void)
     }
     assert(clock.raster_count==0 && clock.status==4);
     assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
+    /* LENR starts a request. Each read/write takes two VDC clocks,
+     * and SAT transfer has priority. The final write latches DV IRQ. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[0x0f]=2;
+    vdc->ports.registers[0x10]=0;
+    vdc->ports.registers[0x11]=4;
+    vdc->vram[0]=0x34; vdc->vram[1]=0x12;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    (void)theron_v1_vdc_device_write(vdc,0,0x12,NULL);
+    (void)theron_v1_vdc_device_write(vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(vdc,3,0,NULL);
+    assert(vdc->dma.running && !vdc->dma.started);
+    assert(theron_v1_vdc_display_dma_advance(&clock,7,0));
+    assert(!vdc->dma.started && !vdc->dma.write_phase);
+    assert(theron_v1_vdc_display_dma_advance(&clock,1,0));
+    assert(vdc->dma.started && vdc->dma.write_phase);
+    vdc->sat_dma.scanlines_to_completion=1;
+    assert(theron_v1_vdc_display_dma_advance(&clock,100,0));
+    assert(vdc->dma.running && vdc->vram[8]==0);
+    vdc->sat_dma.scanlines_to_completion=0;
+    assert(theron_v1_vdc_display_dma_advance(&clock,8,0));
+    assert(!vdc->dma.running && vdc->vram[8]==0x34 && vdc->vram[9]==0x12);
+    assert(clock.status==0x10 && clock.irq_asserted && vdc->dma.irq_pending);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==0x10);
+    assert(!clock.irq_asserted && !vdc->dma.irq_pending);
+
+    /* A transfer begun in blank is cancelled at VDW entry when display
+     * fetches are enabled. Requests made during VDW wait for blank. */
+    vdc->ports.registers[5]=0x80;
+    theron_v1_vdc_dma_begin(&vdc->dma);
+    assert(theron_v1_vdc_display_dma_advance(&clock,8,0) && vdc->dma.started);
+    for (unsigned line=0;line<5;line++) {
+        assert(begin_line(&clock)==0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    assert(!clock.dma_burst && !vdc->dma.running);
+    theron_v1_vdc_dma_begin(&vdc->dma);
+    assert(theron_v1_vdc_display_dma_advance(&clock,100,0) && !vdc->dma.started);
+    while (!clock.dma_burst) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    assert(theron_v1_vdc_display_dma_advance(&clock,4,2) && vdc->dma.started);
     free(other);free(vdc);
     puts("PASS: VDC scan status timing");
     return 0;

@@ -11,7 +11,7 @@ typedef struct {
     uint8_t status, vblank_phase;
     /* RCRCount survives physical frame boundaries until VDW starts. */
     unsigned raster_count;
-    bool irq_asserted, raster_count_valid;
+    bool irq_asserted, raster_count_valid, dma_burst;
 } TheronV1VdcDisplayClock;
 
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
@@ -30,6 +30,11 @@ bool theron_v1_vdc_display_vblank_sample(TheronV1VdcDisplayClock *clock);
 bool theron_v1_vdc_display_vblank_commit(TheronV1VdcDisplayClock *clock);
 int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,
     uint8_t live_vce_control);
+/* Advance VRAM DMA during a host clock segment. The caller splits segments
+ * at scanline boundaries. SAT DMA has priority. VDC dot-clock ratio follows
+ * VCE control bits 0–1. Returns false for an unsupported VRAM source. */
+bool theron_v1_vdc_display_dma_advance(TheronV1VdcDisplayClock *clock,
+    uint64_t master_ticks, uint8_t vce_control);
 /* Acknowledge the modeled status bits and IRQ line. The caller routes
  * the IRQ to the CPU and supplies other VDC status sources independently. */
 bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,
