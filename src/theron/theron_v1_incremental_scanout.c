@@ -80,7 +80,11 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
         unsigned dc=scan->display_counter;
         if (ok && dc>=first && dc-first<height) {
             Theron_V1_VdcDevice *d=clock->device;
-            if (d->unavailable_words) s->suppressed=true;
+            /* A source-driven display disable during VRAM initialization
+             * makes this frame unsuitable for the enabled-display renderer.
+             * Keep clocking hardware and discard the whole partial frame. */
+            if (d->unavailable_words || !(d->ports.registers[5]&0xc0u))
+                s->suppressed=true;
             if (s->suppressed) {
                 /* No partial frame is ever published while boot VRAM is unknown. */
             } else if (clock->vblank_phase || height!=s->input.height ||
