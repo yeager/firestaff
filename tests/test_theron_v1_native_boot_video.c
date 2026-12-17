@@ -44,6 +44,7 @@ int main(void)
     assert(!theron_v1_native_boot_video_init(&bus));
     video.reject=false;
     assert(theron_v1_native_boot_video_init(&bus));
+    assert(ram[0xe6]==0 && ram[0xe7]==0x80);
     assert(video.ports.registers[5]==0x88 && video.ports.selected==2);
     assert(video.ports.registers[10]==0x0202 && video.ports.registers[11]==0x041f);
     assert(video.ports.registers[12]==0x0f02 && video.ports.registers[13]==0xef);

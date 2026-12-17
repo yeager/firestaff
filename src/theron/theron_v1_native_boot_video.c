@@ -25,6 +25,13 @@ bool theron_v1_native_boot_video_init(TheronV1SceneColdMappedBus *bus)
     for (unsigned i=0;i<sizeof(timing)/sizeof(timing[0]);++i)
         if (!register_write(bus,timing[i].reg,timing[i].value)) return false;
     if (!theron_v1_scene_cold_bus_write(bus,0x0400,0x04)) return false;
+    /* $CB3A..$CB3E initializes the timer/PSG service state. $C019
+     * tests $E7 before using the audio service. With bit 7 set it skips
+     * $C221. Its incoming $F8 argument is overwritten before use.
+     * The game sets $FF at $4016. $F8/$F9 are subsequently written by the
+     * game, so the region-dependent scratch bytes are left untouched. */
+    if (!theron_v1_scene_cold_bus_write(bus,0x20e7,0x80) ||
+        !theron_v1_scene_cold_bus_write(bus,0x20e6,0)) return false;
     /* $CB40..$CB4A initializes six IRQ dispatch pointers to $E8E2.
      * $CB85/$CB87 clear the shadows before the display setup. $E3CF
      * and $E3E2/$E3F0 set the enabled control bits. $CCBD..$CCF8
