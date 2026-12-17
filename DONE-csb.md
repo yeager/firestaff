@@ -2773,3 +2773,14 @@ to the existing dispatch limit. Controlled tests cover local and remote
 sensor effects. MEDIA009 F0129 truncates its sampling ratio to ten
 fractional bits before shifting to 16.16. Projectile and explosion
 rendering now use the same source sampling rule as creatures.
+
+## CSB native square timers and Atari wall ornaments (2026-12-17)
+
+TIMELINE.C F0238 merges native square timers by map, time and position,
+including the existing wall cell. Restored CSBWin timer policy remains
+separate. Controlled tests cover replacement and distinct wall cells.
+DUNVIEW.C F0107 selects different source bitmaps for ordinary wall
+ornaments and inscriptions. The Atari viewport now routes these cases
+separately, including the front wall patch and native glyphs. Route
+tests and renderer compilation cover the implementation. Matched
+original-frame pixel comparisons remain open.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB native square timer merging and Atari wall ornament and inscription routing.
+
 - Dispatch newly due CSB events in the same tick and correct Atari effect sampling.
 
 - Correct CSB Atari creature scaling sample positions.

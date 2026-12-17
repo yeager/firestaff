@@ -1,0 +1,24 @@
+#include "csb_v1_atari_media009_wall_ornament_route.h"
+int main(void)
+{
+    static const unsigned char expected[13][3] = {
+        {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
+        {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
+        {10,0,0},{12,1,0},{12,1,0}
+    };
+    for (unsigned i=0; i<13; ++i) {
+        CSB_V1_AtariWallOrnamentRoute r =
+            csb_v1_atari_media009_wall_ornament_route(i, 0);
+        if (r.source_view != expected[i][0] ||
+            r.bitmap_increment != expected[i][1] ||
+            r.flip_horizontal != expected[i][2]) return 1;
+    }
+    for (unsigned i=10; i<=12; ++i) {
+        CSB_V1_AtariWallOrnamentRoute r =
+            csb_v1_atari_media009_wall_ornament_route(i, 1);
+        if (r.source_view != i || r.bitmap_increment != 0 ||
+            r.flip_horizontal != (i == 11) ||
+            r.presentation != (i == 12 ? 2 : 1)) return 2;
+    }
+    return 0;
+}

@@ -75096,3 +75096,7 @@ if(BUILD_TESTING)
     add_test(NAME nexus_v1_scene_depth_bucket COMMAND test_nexus_v1_scene_depth_bucket)
     set_tests_properties(nexus_v1_scene_depth_bucket PROPERTIES LABELS "nexus;scene")
 endif()
+
+add_executable(test_csb_v1_atari_media009_wall_ornament_route tests/test_csb_v1_atari_media009_wall_ornament_route.c)
+target_include_directories(test_csb_v1_atari_media009_wall_ornament_route PRIVATE include)
+add_test(NAME csb_v1_atari_media009_wall_ornament_route COMMAND test_csb_v1_atari_media009_wall_ornament_route)

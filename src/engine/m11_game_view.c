@@ -1,3 +1,4 @@
+#include "csb_v1_atari_media009_wall_ornament_route.h"
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
@@ -9167,19 +9168,14 @@ static int m11_csb_atari_st_draw_alcove_objects(
  * compiled into the Atari game; they are not fields in CSB's C558 record. */
 static int m11_csb_atari_st_draw_wall_ornament(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
-    const CSB_V1_RuntimeProfile *runtime, uint8_t *frame,
+    const CSB_V1_RuntimeProfile *runtime, const M11_AssetSlot *wall, uint8_t *frame,
     int frame_width, int frame_height, int forward, int right,
     unsigned view_index)
 {
     static const uint8_t side_for_view[13] = {
         1, 3, 2, 2, 2, 1, 3, 2, 2, 2, 1, 3, 2
     };
-    static const uint8_t source_view_for_view[13] = {
-        10, 11, 12, 12, 12, 10, 11, 12, 12, 12, 10, 11, 12
-    };
-    static const uint8_t bitmap_increment_for_view[13] = {
-        0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1
-    };
+    CSB_V1_AtariWallOrnamentRoute route;
     const M11_AssetSlot *asset;
     const uint8_t *coordinate;
     uint16_t graphic;
@@ -9313,6 +9309,34 @@ static int m11_csb_atari_st_draw_wall_ornament(
         global_ordinal = selected;
     }
     if (global_ordinal >= 60u) return 0;
+    route = csb_v1_atari_media009_wall_ornament_route(view_index,
+        local_ordinal == (unsigned)dungeon->map_wall_ornament_count[
+            runtime->current_level]);
+    /* F0107 MEDIA009: D1C inscription restores G0202 from G0700
+     * and prints M648 glyphs, bypassing the ornament bitmap. */
+    if (route.presentation == 2u) {
+        CSB_V1_VisibleInscriptionReceipt receipt;
+        uint8_t glyphs[256];
+        size_t size = 0u;
+        const int center[4] = {112,112,112,112};
+        const int bottom[4] = {48,59,75,86};
+        const M11_AssetSlot *font;
+        if (!wall || !wall->pixels || wall->width < 98u || wall->height < 54u ||
+            frame_width < 114 || frame_height < 63) return 0;
+        for (unsigned py = 0; py < 26u; ++py)
+            for (unsigned px = 0; px < 4u; ++px)
+                frame[(37u + py) * (unsigned)frame_width + 110u + px] =
+                    wall->pixels[(28u + py) * wall->width + 94u + px];
+        if (!csb_v1_visible_front_inscription_receipt(runtime, &receipt) ||
+            !csb_v1_m648_decode_glyphs(runtime, receipt.selected_text_thing,
+                                      glyphs, sizeof(glyphs), &size)) return 1;
+        if (!m11_csb_install_runtime_source_graphic(state, 120u)) return 0;
+        font = M11_AssetLoader_Load(&state->assetLoader, 120u);
+        if (!font || !font->pixels || font->height != 8u) return 0;
+        (void)m11_draw_csb_m648_glyphs(font, glyphs, size, center, bottom,
+            frame, frame_width, frame_height, 0, 0);
+        return 1;
+    }
     {
         unsigned alcove_index;
         for (alcove_index = 0u;
@@ -9330,9 +9354,13 @@ static int m11_csb_atari_st_draw_wall_ornament(
     coordinate = csb_atari_st_g0205[coordinate_set][view_index];
     {
         const uint8_t *source_coordinate =
-            csb_atari_st_g0205[coordinate_set][source_view_for_view[view_index]];
+            csb_atari_st_g0205[coordinate_set][route.source_view];
         source_width = (unsigned)source_coordinate[4] * 2u;
         source_height = source_coordinate[5];
+    }
+    if (route.presentation == 1u) {
+        source_width = (unsigned)coordinate[4] * 2u;
+        source_height = coordinate[5];
     }
     source_x = coordinate[0];
     source_y = coordinate[2];
@@ -9368,7 +9396,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
             blit_source_x, (uint16_t)blit_bitmap_width,
             (uint16_t)target_width, &visible_span)) return 0;
     graphic = (uint16_t)(259u + global_ordinal * 2u +
-                         bitmap_increment_for_view[view_index]);
+                         route.bitmap_increment);
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
     if (!asset || !asset->loaded || !asset->pixels ||
@@ -9388,7 +9416,8 @@ static int m11_csb_atari_st_draw_wall_ornament(
      * entire F0128 viewport because a decorative overlay has different pitch. */
     sample_width = source_width < asset->width ? source_width : asset->width;
     sample_height = source_height < asset->height ? source_height : asset->height;
-    if (sample_width == 0u || sample_height == 0u) {
+    if ((route.presentation == 1u && (sample_width != source_width ||
+         sample_height != source_height)) || sample_width == 0u || sample_height == 0u) {
         if (state->debugMovementTraceEnabled) {
             fprintf(stderr,
                 "firestaff: viewport game=csb platform=atari "
@@ -9403,15 +9432,15 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const unsigned sy = y * sample_height / target_height;
         for (x = 0u; x < visible_span.pixel_count; ++x) {
             const unsigned bitmap_x = visible_span.source_offset + x;
-            const unsigned sx = bitmap_x * sample_width / blit_bitmap_width;
-            const unsigned flipped = (view_index == 1u || view_index == 6u ||
-                                      view_index == 11u)
-                ? asset->width - 1u - sx : sx;
+            const unsigned sx = route.presentation == 1u ? bitmap_x :
+                bitmap_x * sample_width / blit_bitmap_width;
+            const unsigned flipped = route.flip_horizontal
+                ? (route.presentation == 1u ? source_width : asset->width) - 1u - sx : sx;
             const uint8_t source_color = asset->pixels[
-                (size_t)sy * asset->width + flipped];
+                (size_t)sy * (route.presentation == 1u ? source_width : asset->width) + flipped];
             uint8_t color;
             if (source_color == 10u) continue;
-            color = source_color < 16u
+            color = route.presentation == 1u ? source_color : source_color < 16u
                 ? (view_index <= 4u
                     ? csb_atari_st_g0198_d3[source_color]
                     : csb_atari_st_g0199_d2[source_color])
@@ -10210,59 +10239,59 @@ static int m11_csb_present_atari_st_runtime_viewport(
         switch (draw->wall) {
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 3, -1, 0u) ||
                     !m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 3, -1, 2u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F3:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 3, 0, 3u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 3, 1, 1u) ||
                     !m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 3, 1, 4u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 2, -1, 5u) ||
                     !m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 2, -1, 7u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F2:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 2, 0, 8u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 2, 1, 6u) ||
                     !m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 2, 1, 9u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1, -1, 10u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1, 0, 12u)) return 0;
                 break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1:
                 if (!m11_csb_atari_st_draw_wall_ornament(
-                        state, dungeon, &profile->runtime, viewport,
+                        state, dungeon, &profile->runtime, wall, viewport,
                         VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1, 1, 11u)) return 0;
                 break;
             default:
@@ -95747,6 +95776,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         /* Standard CSBWin/Atari has its own C232 HUD layout rather than the
          * PC3.4 C017/C040 terminal session.  Once ANIM.C has yielded to the
          * game, consume that real source layer directly. */
+        /* A successful native Atari viewport returns here after its F0107
+         * text pass. The generic viewport and its text fallback run only
+         * if native presentation failed. */
         if (m11_csb_present_atari_st_cached_viewport(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight)) {
             /* The 224x136 viewport is a complete, independently owned

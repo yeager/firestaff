@@ -1,0 +1,30 @@
+#ifndef CSB_V1_ATARI_MEDIA009_WALL_ORNAMENT_ROUTE_H
+#define CSB_V1_ATARI_MEDIA009_WALL_ORNAMENT_ROUTE_H
+typedef struct {
+    unsigned char source_view;
+    unsigned char bitmap_increment;
+    unsigned char flip_horizontal;
+    unsigned char presentation; /* 0 shrink, 1 native bitmap, 2 front patch and text */
+} CSB_V1_AtariWallOrnamentRoute;
+
+/* DUNVIEW.C F0107 MEDIA009 non-inscription branch. D1R_LEFT is
+ * routed to the front bitmap even though its destination is a side view. */
+static inline CSB_V1_AtariWallOrnamentRoute
+csb_v1_atari_media009_wall_ornament_route(unsigned view, int inscription)
+{
+    static const CSB_V1_AtariWallOrnamentRoute routes[13] = {
+        {10,0,0,0},{11,0,1,0},{12,1,0,0},{12,1,0,0},{12,1,0,0},
+        {10,0,0,0},{11,0,1,0},{12,1,0,0},{12,1,0,0},{12,1,0,0},
+        {10,0,0,0},{12,1,0,0},{12,1,0,0}
+    };
+    CSB_V1_AtariWallOrnamentRoute empty = {0,0,0,0};
+    if (inscription && view >= 10 && view <= 12) {
+        CSB_V1_AtariWallOrnamentRoute native = {
+            (unsigned char)view, 0, (unsigned char)(view == 11),
+            (unsigned char)(view == 12 ? 2 : 1)
+        };
+        return native;
+    }
+    return view < 13 ? routes[view] : empty;
+}
+#endif

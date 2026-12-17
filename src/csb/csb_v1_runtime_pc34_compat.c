@@ -29936,6 +29936,16 @@ int csb_v1_runtime_add_timeline_event(CSB_V1_RuntimeProfile *profile,
     if (!profile || !event) return -1;
     profile->timeline_queue.gameTick = profile->game_time;
 
+    /* ReDMCSB TIMELINE.C F0238/F0652 merges native C05..C10
+     * events by map/time/XY, with the cell checked for an existing wall.
+     * A restored CSBWin body owns its separate SetTimer policy below. */
+    if (!profile->csbwin_body_runtime_summary_valid &&
+        profile->variant_id >= CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id < CSB_V1_VARIANT_COUNT &&
+        event->type >= DM1_EVENT_CORRIDOR && event->type <= DM1_EVENT_DOOR) {
+        return dm1v1_event_add(&profile->timeline_queue, event);
+    }
+
     /* CSBWin Timer.cpp GameTimers::SetTimer:967-1007 checks the restored
      * EDBT_DeleteDuplicateTimers policy only for map timers C05..C10. A
      * matching source timer retains its queue slot and receives the new

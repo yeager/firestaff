@@ -31,6 +31,28 @@ static struct DM1_Event_V1 make_event(uint8_t type, uint8_t cell,
     return event;
 }
 
+/* ReDMCSB TIMELINE.C F0238:553-565 merges C05..C10 by
+ * map/time/XY, with the cell included only for an existing C06 wall. */
+static void check_native_square_timer_merge(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    struct DM1_Event_V1 first = make_event(DM1_EVENT_WALL, 1u, 0u);
+    struct DM1_Event_V1 duplicate = make_event(DM1_EVENT_WALL, 1u, 2u);
+    struct DM1_Event_V1 other_cell = make_event(DM1_EVENT_WALL, 2u, 1u);
+    int index;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    index = csb_v1_runtime_add_timeline_event(&profile, &first);
+    check(index >= 0 && csb_v1_runtime_add_timeline_event(&profile, &duplicate) == index &&
+          profile.timeline_queue.eventCount == 1 &&
+          profile.timeline_queue.events[index].c_effect == 2u,
+          "F0238 replaces the native wall effect in the same slot");
+    check(csb_v1_runtime_add_timeline_event(&profile, &other_cell) >= 0 &&
+          profile.timeline_queue.eventCount == 2,
+          "F0238 keeps distinct wall cells");
+    csb_v1_runtime_cleanup(&profile);
+}
+
 int main(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -46,6 +68,7 @@ int main(void)
     int corridor_index;
     int door_index;
 
+    check_native_square_timer_merge();
     csb_v1_runtime_init(&profile, NULL);
     profile.csbwin_delete_duplicate_timers = 1u;
     first_index = csb_v1_runtime_add_timeline_event(&profile, &first);
