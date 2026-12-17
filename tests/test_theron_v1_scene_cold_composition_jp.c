@@ -167,8 +167,11 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
         assert(theron_v1_world_initial_ground_ref(c->world,c->world->current_dungeon,
             c->world->current_level,scan.x,scan.y,&ground,NULL) && ground==0xcc02u);
         Bank before=*c->bank;
+        /* $50AF stores incoming X to $32 at $50BA. The sampled
+         * $D806..$D808 cold handlers do not rewrite it before return. */
+        assert(target.x==ram[0x32]);
         assert(theron_v1_scene_cold_scan_detach_resume_jp(c->scan_source,&scan,
-            ground,ram[0x32],slots,0xf0,bank_view,c->bank,&mpr,&scan));
+            ground,target.x,slots,0xf0,bank_view,c->bank,&mpr,&scan));
         assert(memcmp(&before,c->bank,sizeof before)!=0);
     }
     assert(scan.route==THERON_COLD_SCAN_GROUND && scan.cursor==30u);
@@ -178,9 +181,17 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     unsigned column=map->source_cumulative_column_items/2u+scan.x;
     assert(column<c->world->source_column_thing_count_total[0] &&
         column<256u && scan.y<(unsigned)map->height);
-    TheronV1ScenePostGroundState post={.count_da=ram[0xda],
-        .selected_2df3=ram[0xdf3],.previous_2e39=ram[0xe39],
-        .stage0_bounds=(uint16_t)(ram[0x977]|(uint16_t)ram[0x97b]<<8)};
+    /* $DA, $2E39 and the stage-zero bounds are owned by the
+     * initialization/shadow projections. Check them against the capture
+     * independently before passing their live values to the ground path. */
+    uint16_t bounds=(uint16_t)(owner->slots[0].bound_2977 |
+        (uint16_t)owner->slots[0].bound_297b<<8);
+    assert(owner->active_count==ram[0xda] &&
+        c->shadows.previous_stage==ram[0xe39] &&
+        bounds==(uint16_t)(ram[0x977]|(uint16_t)ram[0x97b]<<8));
+    TheronV1ScenePostGroundState post={.count_da=owner->active_count,
+        .selected_2df3=ram[0xdf3],.previous_2e39=c->shadows.previous_stage,
+        .stage0_bounds=bounds};
     memcpy(post.old_292b,ram+0x92b,3);
     memcpy(post.new_292e,ram+0x92e,3);
     uint8_t live_column[THERON_MAX_MAP_SIZE];

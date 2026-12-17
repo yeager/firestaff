@@ -36,3 +36,9 @@ validates its regional pointers and termination before composing the ordered
 VDC writes. The media test compares this route with the explicit text route
 for all four stages using names decoded from authentic US records. This does
 not establish US cold scheduling or a captured US screen.
+
+The JP composition now derives the camera scratch and selected stage
+bounds from the existing source projections. It compares these values,
+the active count and previous stage independently against the private
+RAM capture. The remaining $2DF3 and prior $292B/$292E shadows are still
+supplied by the capture pending their source ownership.
