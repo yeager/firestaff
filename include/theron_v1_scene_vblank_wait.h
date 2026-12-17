@@ -1,6 +1,7 @@
 #ifndef THERON_V1_SCENE_VBLANK_WAIT_H
 #define THERON_V1_SCENE_VBLANK_WAIT_H
 #include "theron_v1_scene_clock_source.h"
+#include "theron_v1_vdc_display_clock.h"
 #include <stddef.h>
 
 typedef struct { bool ready,jp; } TheronV1SceneVblankWaitSource;
@@ -46,4 +47,26 @@ size_t theron_v1_scene_vblank_wait_skip_equal(
     const TheronV1SceneVblankWaitSource *source,
     const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
     TheronV1SceneWaitCpu *cpu,size_t uninterrupted_cycles);
+/* Live high-speed hardware horizon. The caller owns the physical phase
+ * relative to the VDC scanline start and the independently established
+ * deadline for all other events, including unmodeled VDC events, timer/CD
+ * IRQs, CPU stalls and speed changes. No deadline is inferred here.
+ * other_event_cycles is a conservative lower bound on time to the next
+ * such event, in complete CPU cycles. Zero means no proven horizon. */
+typedef struct {
+    unsigned master_phase;
+    size_t other_event_cycles;
+    uint16_t cpu_pending;
+    bool sampled_irq,high_speed,valid;
+} TheronV1SceneWaitHorizon;
+
+/* Advance the wait CPU and horizon only within the proven quiet interval.
+ * Reject pending VDC/CPU IRQ, active DMA, incomplete VBlank and unknown
+ * timing. The caller advances hardware by the returned cycles before
+ * further execution and updates interrupt latches. */
+size_t theron_v1_scene_vblank_wait_advance(
+    const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
+    const TheronV1VdcDisplayClock *video,TheronV1SceneWaitCpu *cpu,
+    TheronV1SceneWaitHorizon *horizon);
 #endif

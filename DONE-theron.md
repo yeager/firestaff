@@ -1,3 +1,14 @@
+## 2026-12-17 — compose cold scan and post-command clipping
+
+The JP cold scan owner now runs supported type-6 detaches and ground
+continuation against caller-owned live views. Its original-media test
+compares bank mutations and post-ground state with the individual paths.
+The post-command display route reaches the direct VDC renderer boundary.
+The wait helper also accepts a bounded high-speed hardware horizon with
+caller-proven external deadlines. See [cold scan](docs/theron-scene-cold-run.md),
+[post clipping](docs/theron-scene-post-clip.md) and
+[wait horizon](docs/theron-wait-horizon.md).
+
 ## 2026-12-17 — project stage-two pad polling and wait cycles
 
 The stage-two System Card call projects the five-slot poll and stops at

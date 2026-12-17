@@ -154,6 +154,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_irq2_restore_source",
     "theron_v1_scene_ground_commands",
     "theron_v1_scene_post_commands",
+    "theron_v1_scene_post_clip",
     "theron_v1_irq2_rts",
     "theron_v1_irq2_rts_source",
     "theron_v1_irq2_clear",

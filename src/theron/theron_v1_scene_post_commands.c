@@ -47,7 +47,17 @@ bool theron_v1_scene_post_commands_read(const uint8_t *data,size_t size,const ch
         !check(data,size,md5,base,8,jp?0xa61du:0xa62bu,prefix,sizeof prefix) ||
         !check(data,size,md5,base,8,jp?0xa6dcu:0xa6eau,
             jp?lookup_end_jp:lookup_end_us,sizeof lookup_end_jp)) return false;
-    *out=(TheronV1ScenePostCommandsSource){TAG,jp}; return true;
+    static const uint8_t cleanup_jp[]={0x20,0x17,0x59,0xad,0x2b,0x27,0x4c,0xa3,0x59};
+    static const uint8_t cleanup_us[]={0x20,0x19,0x59,0xad,0x2b,0x27,0x4c,0xa5,0x59};
+    static const uint8_t clear[]={0x9c,0x27,0x27,0x9c,0x20,0x27,0x9c,0x21,0x27,
+        0xa9,0xff,0x8d,0x1b,0x27,0x60};
+    TheronV1ScenePostCommandsSource s={.tag=TAG,.jp=jp};
+    if (!check(data,size,md5,base,1,0xc1d6u,jp?cleanup_jp:cleanup_us,sizeof cleanup_jp) ||
+        !check(data,size,md5,base,0,jp?0x5917u:0x5919u,clear,sizeof clear) ||
+        !theron_v1_scene_clip_pipeline_read(data,size,md5,&s.clip) ||
+        !theron_v1_scene_descriptor_source_read(data,size,md5,&s.descriptor))
+        return false;
+    *out=s; return true;
 }
 static uint16_t addr(const TheronV1ScenePostCommandsSource *s,unsigned jp)
 { return (uint16_t)(jp+(s->jp?0u:0x83u)); }
@@ -140,4 +150,42 @@ bool theron_v1_scene_post_commands_display_begin(const TheronV1ScenePostCommands
     *next=(TheronV1ScenePostCommandsCall){.pc=0xc39e,.return_pc=0xc19a,
         .a=inline_bytes[1],.x=inline_bytes[0],.y=inline_bytes[1]};
     return true;
+}
+
+TheronV1ScenePostClipAction theron_v1_scene_post_commands_display_clip(
+    const TheronV1ScenePostCommandsSource *s,const TheronV1BitmapBlockBus *b,
+    TheronV1SceneMapMpr map,uint8_t *ram,size_t size,uint8_t mpr5,uint8_t mpr6,
+    bool decimal,const TheronV1ScenePostCommandsCall *entry,
+    TheronV1ScenePostCommands *st,TheronV1ScenePostCommandsCall *next)
+{
+    if (!valid(s,b,ram,size,mpr5,decimal,st,next) || !map || mpr6!=0x69u ||
+        st->phase!=DISPLAY_ENTERED || !entry || entry->pc!=0xc39eu ||
+        entry->return_pc!=0xc19au || entry->x!=(s->jp?0x5cu:0x4du) ||
+        entry->y!=(s->jp?0x7fu:0x7cu)) return THERON_POST_CLIP_INVALID;
+    st->phase=FINISHED;
+    TheronV1SceneDescriptorResult descriptor;
+    uint8_t a;
+    if (!theron_v1_scene_clip_prepare(&s->clip.prefix,b,false) ||
+        !theron_v1_scene_descriptor_decode(&s->descriptor,b,map,entry->x,entry->y,
+            false,&descriptor) ||
+        !theron_v1_scene_clip_pipeline_run(&s->clip,b,descriptor.y,false,&a))
+        return THERON_POST_CLIP_INVALID;
+    if (a) {
+        /* $C19C immediately reloads A from $C1. Its direct VDC code
+         * differs from the $C515 bitmap renderer. */
+        *next=(TheronV1ScenePostCommandsCall){.pc=0xc19c,.a=1};
+        return THERON_POST_CLIP_DRAW;
+    }
+    /* $C1D6: JSR $5917; LDA $272B; JMP $59A3. */
+    ram[0x727]=0; ram[0x720]=0; ram[0x721]=0; ram[0x71b]=0xff;
+    a=ram[0x72b];
+    unsigned lo=(unsigned)ram[1]+a;
+    uint8_t hi=ram[2];
+    if (lo>255u) hi=(uint8_t)(hi+1u);
+    ram[3]=(uint8_t)lo; ram[4]=hi;
+    ram[1]=(uint8_t)st->display_saved_pointer;
+    ram[2]=(uint8_t)(st->display_saved_pointer>>8u);
+    *next=(TheronV1ScenePostCommandsCall){.pc=(uint16_t)(((unsigned)hi<<8u)|(uint8_t)lo),
+        .a=ram[2]};
+    return THERON_POST_CLIP_RETURN;
 }

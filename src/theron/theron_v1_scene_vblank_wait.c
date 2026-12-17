@@ -72,3 +72,26 @@ size_t theron_v1_scene_vblank_wait_skip_equal(
     cpu->p=(uint8_t)((cpu->p&~0x82u)|0x03u);
     return cycles-(cycles%9u);
 }
+
+size_t theron_v1_scene_vblank_wait_advance(
+    const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneVblankWait *wait,const TheronV1SceneClock *clock,
+    const TheronV1VdcDisplayClock *video,TheronV1SceneWaitCpu *cpu,
+    TheronV1SceneWaitHorizon *h)
+{
+    if (!video || !video->device || !video->scan.active ||
+        !video->scan.line_started || video->vblank_phase || video->status ||
+        video->irq_asserted || video->device->dma.running ||
+        video->device->dma.irq_pending || video->device->sat_dma.irq_pending ||
+        !h || !h->valid || !h->high_speed || h->cpu_pending || h->sampled_irq ||
+        h->master_phase>=1365u || h->other_event_cycles==0u)
+        return 0;
+    /* High speed is three master clocks per CPU cycle. Stop strictly
+     * before the next physical line edge and the external event. */
+    size_t limit=(1364u-h->master_phase)/3u;
+    if (limit>=h->other_event_cycles) limit=h->other_event_cycles-1u;
+    size_t used=theron_v1_scene_vblank_wait_skip_equal(source,wait,clock,cpu,limit);
+    h->master_phase+=(unsigned)(used*3u);
+    h->other_event_cycles-=used;
+    return used;
+}

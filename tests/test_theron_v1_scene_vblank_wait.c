@@ -30,6 +30,49 @@ static void check(const char *path,const char *md5,bool jp)
             assert(theron_v1_scene_clock_irq_finish(&clock));
             assert(theron_v1_scene_vblank_wait_sample(&src,&wait,&clock)==THERON_VBLANK_WAIT_PENDING);
             assert(wait.first==(uint8_t)(t+1u));
+            Theron_V1_VdcDevice device={0};
+            TheronV1VdcDisplayClock video={.device=&device,
+                .scan={.active=true,.line_started=true}};
+            TheronV1SceneWaitCpu horizon_cpu={.pc=jp?0x452b:0x4531,
+                .a=wait.first,.p=0x40};
+            for (unsigned phase=0;phase<1365u;phase++)
+                for (size_t deadline=0;deadline<24u;deadline++) {
+                    TheronV1SceneWaitCpu c=horizon_cpu;
+                    TheronV1SceneWaitHorizon h={.master_phase=phase,
+                        .other_event_cycles=deadline,.high_speed=true,.valid=true};
+                    size_t limit=(1364u-phase)/3u;
+                    if (!deadline) limit=0;
+                    else if (limit>=deadline) limit=deadline-1u;
+                    size_t expected=limit-limit%9u;
+                    size_t used=theron_v1_scene_vblank_wait_advance(
+                        &src,&wait,&clock,&video,&c,&h);
+                    assert(used==expected && h.master_phase==phase+3u*used &&
+                           h.other_event_cycles==deadline-used);
+                    assert(c.pc==horizon_cpu.pc && c.a==horizon_cpu.a && c.p==(used?0x43:0x40));
+                }
+            TheronV1SceneWaitHorizon h={.other_event_cycles=100,
+                .high_speed=true,.valid=true};
+            TheronV1SceneWaitCpu c=horizon_cpu;
+            video.irq_asserted=true;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            video.irq_asserted=false; video.status=0x20;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            video.status=0; video.vblank_phase=1;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            video.vblank_phase=0; device.dma.running=true;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            device.dma.running=false; device.dma.irq_pending=true;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            device.dma.irq_pending=false; device.sat_dma.irq_pending=true;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            device.sat_dma.irq_pending=false; h.cpu_pending=1;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            h.cpu_pending=0; h.sampled_irq=true;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            h.sampled_irq=false; h.high_speed=false;
+            assert(!theron_v1_scene_vblank_wait_advance(&src,&wait,&clock,&video,&c,&h));
+            assert(h.master_phase==0 && h.other_event_cycles==100 && c.p==horizon_cpu.p);
+
             TheronV1SceneWaitCpu cpu={.pc=jp?0x452b:0x4531,
                 .a=wait.first,.p=0xc9};
             for (size_t budget=0;budget<36;budget++) {

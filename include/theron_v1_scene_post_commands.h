@@ -1,11 +1,18 @@
 #ifndef THERON_V1_SCENE_POST_COMMANDS_H
 #define THERON_V1_SCENE_POST_COMMANDS_H
 #include "theron_v1_bitmap_blocks.h"
+#include "theron_v1_scene_clip_pipeline.h"
+#include "theron_v1_scene_descriptor.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct { uint32_t tag; bool jp; } TheronV1ScenePostCommandsSource;
+typedef struct {
+    TheronV1SceneClipPipelineSource clip;
+    TheronV1SceneDescriptorSource descriptor;
+    uint32_t tag;
+    bool jp;
+} TheronV1ScenePostCommandsSource;
 typedef struct { unsigned phase; uint16_t display_saved_pointer; } TheronV1ScenePostCommands;
 typedef struct {
     uint16_t pc, return_pc, inline_address;
@@ -46,5 +53,23 @@ TheronV1ScenePostCommandsAction theron_v1_scene_post_commands_resume(
 bool theron_v1_scene_post_commands_display_begin(
     const TheronV1ScenePostCommandsSource *,const TheronV1BitmapBlockBus *,
     uint8_t *ram,size_t size,const TheronV1ScenePostCommandsCall *,
+    TheronV1ScenePostCommands *,TheronV1ScenePostCommandsCall *next);
+typedef enum {
+    THERON_POST_CLIP_INVALID=-1,
+    THERON_POST_CLIP_DRAW,
+    THERON_POST_CLIP_RETURN
+} TheronV1ScenePostClipAction;
+/* Continue the $C188 DISPLAY path at $C39E. X/Y are the live $5981
+ * result. This runs $C39E's transfer, $C200 and clipping in source order.
+ * DRAW stops before the distinct $C19C direct VDC renderer. RETURN
+ * executes the $C1D6 cleanup and $59A3 pointer return. The caller owns
+ * direct drawing, CPU stack, timing and register flags. MPR5=$70,
+ * MPR6=$69 and binary mode are required at entry. Mapping callbacks
+ * must immediately affect the live bus. On failure after execution starts,
+ * discard the partial state. */
+TheronV1ScenePostClipAction theron_v1_scene_post_commands_display_clip(
+    const TheronV1ScenePostCommandsSource *,const TheronV1BitmapBlockBus *,
+    TheronV1SceneMapMpr,uint8_t *ram,size_t size,uint8_t mpr5,uint8_t mpr6,
+    bool decimal,const TheronV1ScenePostCommandsCall *entry,
     TheronV1ScenePostCommands *,TheronV1ScenePostCommandsCall *next);
 #endif

@@ -15,6 +15,7 @@
 #include "theron_v1_scene_cold_schedule_jp.h"
 #include "theron_v1_scene_draw_gate_source.h"
 #include "theron_v1_scene_cold_scan_jp.h"
+#include "theron_v1_scene_cold_scan_run_jp.h"
 #include "theron_v1_scene_initial_slots_jp.h"
 #include "theron_v1_scene_media_internal.h"
 #include "theron_v1_scene_live_stages.h"
@@ -82,6 +83,7 @@ typedef struct {
     TheronV1SceneClock *clock;
     TheronV1SceneRecordPayload *receipt;
     const TheronV1SceneColdScanSource *scan_source;
+    const TheronV1SceneColdRunSource *run_source;
     const TheronV1SceneInitialSlotsSource *initial_slots;
     const uint8_t *ram;
     struct Bank *bank;
@@ -94,6 +96,29 @@ typedef struct {
     uint8_t override_267c[7];
 } Context;
 typedef struct Bank { uint8_t bytes[2][8192]; } Bank;
+/* This cold fixture supplies the initial map's columns and reference table.
+ * A live scene must instead expose its current source-owned values. */
+typedef struct {
+    const Theron_V1_World *world;
+    uint8_t column[THERON_MAX_MAP_SIZE];
+} SquareFixture;
+static bool square_view(void *opaque,uint8_t x,uint8_t y,TheronV1SceneColdSquare *out)
+{
+    SquareFixture *f=opaque;
+    const Theron_V1_World *w=f->world;
+    unsigned d=(unsigned)w->current_dungeon-1u, l=(unsigned)w->current_level;
+    if (d>=THERON_DUNGEON_COUNT || l>=THERON_MAX_LEVELS_PER_DUNGEON) return false;
+    const Theron_V1_Level *map=&w->levels[d][l];
+    if (x>=map->width || y>=map->height || map->height>THERON_MAX_MAP_SIZE) return false;
+    unsigned col=map->source_cumulative_column_items/2u+x;
+    if (col>=w->source_column_thing_count_total[d] || col>=256u) return false;
+    for (int row=0;row<map->height;++row) f->column[row]=map->source_tiles[row][x];
+    *out=(TheronV1SceneColdSquare){f->column,(size_t)map->height,
+        w->source_initial_ground_columns[d][col],w->source_initial_ground_refs[d],
+        w->source_initial_ground_ref_count[d]};
+    return true;
+}
+
 static bool bank_view(void *opaque, uint8_t bank, TheronV1SceneGroundBank *out)
 {
     if (bank<0x74u || bank>0x75u) return false;
@@ -183,6 +208,7 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     assert(theron_v1_scene_cold_scan_begin_jp(c->scan_source,c->mode,
         owner->active_count,gate.x_0040,gate.y_0041,gate.direction_003f,
         slots,0xf0,&scan));
+    Bank initial_bank=*c->bank;
     static const uint16_t handles[]={0xd808,0xd807,0xd806};
     for (unsigned i=0;i<3;i++) {
         assert(scan.route==THERON_COLD_SCAN_HANDLER && scan.handle==handles[i] &&
@@ -239,6 +265,22 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
         c->world->source_initial_ground_refs[0],
         c->world->source_initial_ground_ref_count[0],bank_view,c->bank,&mpr,
         &post,&scan));
+    SquareFixture squares={.world=c->world};
+    TheronV1ScenePostGroundState run_post={.count_da=owner->active_count,
+        .selected_2df3=first_stage,.previous_2e39=c->shadows.previous_stage,
+        .stage0_bounds=bounds};
+    run_post.old_292b[0]=c->cold_fill[1];
+    run_post.old_292b[1]=c->cold_fill[0];
+    run_post.old_292b[2]=c->cold_fill[1];
+    TheronV1SceneColdScan run_scan={0};
+    uint8_t run_mpr=0;
+    assert(theron_v1_scene_cold_run_jp(c->run_source,c->world,c->mode,
+        owner->active_count,gate.x_0040,gate.y_0041,gate.direction_003f,
+        target.x,slots,0xf0,square_view,&squares,bank_view,&initial_bank,
+        &run_mpr,&run_post,&run_scan));
+    assert(run_scan.route==scan.route && run_scan.handle==scan.handle &&
+        run_mpr==mpr && !memcmp(&initial_bank,c->bank,sizeof initial_bank) &&
+        !memcmp(&run_post,&post,sizeof post));
     assert(scan.route==THERON_COLD_SCAN_DRAW_C807 && scan.handle==0xcc02u &&
         mpr==0x74u && !memcmp(post.old_292b,post.new_292e,3));
     assert(post.previous_2e39==c->shadows.previous_stage && post.selected_2df3==0);
@@ -287,11 +329,13 @@ int main(int argc,char **argv)
     uint8_t *raw=malloc((size_t)len); assert(raw && fread(raw,1,(size_t)len,f)==(size_t)len);
     fclose(f);
     TheronV1SceneColdScanSource scan;
+    TheronV1SceneColdRunSource run_source;
     TheronV1SceneInitialSlotsSource initial_slots;
     TheronV1SceneColdShadowsSource shadow_source;
     assert(theron_v1_scene_initial_slots_read_jp(raw,(size_t)len,md5,&initial_slots));
     assert(theron_v1_scene_cold_shadows_read_jp(raw,(size_t)len,md5,&shadow_source));
     assert(theron_v1_scene_cold_scan_read_jp(raw,(size_t)len,md5,&scan));
+    assert(theron_v1_scene_cold_run_read_jp(raw,(size_t)len,md5,&run_source));
     /* Private PCE Fast run30 capture, not redistributable game data.
      * SHA-256 372709ce1342a0c1c2687c59458c34a078ab4576577da96d72e506a2a1de7b20.
      * This guards capture identity, independently of the Track 02 identity. */
@@ -355,7 +399,7 @@ int main(int argc,char **argv)
     TheronV1SceneStartupWaitRam ram={0};
     TheronV1BootSceneRuntime runtime={0};
     TheronV1SceneRecordPayload receipt;
-    Context c={.profile=profile,.world=world,.scan_source=&scan,.runtime=&runtime,
+    Context c={.profile=profile,.world=world,.scan_source=&scan,.run_source=&run_source,.runtime=&runtime,
         .clock=&clock,.receipt=&receipt,.shadow_source=&shadow_source,
         .initial_slots=&initial_slots,
         .ram=captured_ram,.bank=&bank};
