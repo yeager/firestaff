@@ -865,10 +865,46 @@ static TheronV1LoadedEntryResult loaded_bank_helper(TheronV1SceneColdMappedBus *
 #undef CHECK
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* The source loop clears A/X and masks IRQs before calling $5729.
+ * The caller resumes at $8327 with its actual return frame. */
+static TheronV1LoadedEntryResult loaded_loop_call(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x62,0x82,0x78,0x20,0,0,0x80,0xf8};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x8023) || !dir_frame(b,cpu->sp,2,0x4013))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    uint8_t target[2]={0};
+    for (unsigned i=0;i<sizeof code;i++) {
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x8321u+i),&v))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (i==4 || i==5) target[i-4u]=v;
+        else if (v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    }
+    if (!((target[0]==0x29 && target[1]==0x57) ||
+          (target[0]==0xaf && target[1]==0x56))) return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch (c.pc) {
+    case 0x8321: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags */
+    case 0x8322: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags */
+    case 0x8323: c.p|=4u; ++c.pc; n=2; break;
+    case 0x8324:
+        if (!push(b,&c,0x83) || !push(b,&c,0x26)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)(target[0]|((uint16_t)target[1]<<8)); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc>=0x8321u && cpu->pc<=0x8324u)
+        return loaded_loop_call(b,cpu,cycles);
     if (cpu->pc>=0x5e27u && cpu->pc<=0x5e8eu)
         return loaded_bank_helper(b,cpu,cycles);
     if (cpu->pc>=0x8302u && cpu->pc<=0x831eu)

@@ -229,11 +229,13 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=0x8321 || stage->runtime.host.cpu.sp!=0xfa)
+    if (stage->runtime.host.cpu.pc!=(jp ? 0x5729 : 0x56af) || stage->runtime.host.cpu.sp!=0xf8)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.cpu.pc==0x8321 && stage->runtime.host.cpu.sp==0xfa);
+    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.cpu.pc==(jp ? 0x5729 : 0x56af) && stage->runtime.host.cpu.sp==0xf8);
     assert(stage->runtime.host.bus.mpr[2]==0x80);
+    assert(stage->runtime.host.cpu.a==0 && stage->runtime.host.cpu.x==0 &&
+        (stage->runtime.host.cpu.p&4u) && ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
     assert(helper_seen && vce.address==0x100);
     for (unsigned i=0;i<32;i++) {
         unsigned off=(jp ? 0x1e8fu : 0x1e5fu)+2u*i;
@@ -248,7 +250,7 @@ int main(int argc,char **argv)
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached $8321 after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached the bank-$80 loop helper after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
