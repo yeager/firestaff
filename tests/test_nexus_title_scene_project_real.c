@@ -62,9 +62,9 @@ int main(int argc, char **argv)
     Nexus_V1_SceneBankCandidateState bank_state = {0};
     size_t candidate_total = 0, queued = 0;
     int16_t bucket_heads[512], bucket_tails[512], links[8192];
-    static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b;
+    static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b, batch_scratch;
     static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
-    int raster_verified = 0, indexed_verified = 0, direct_verified = 0;
+    int raster_verified = 0, indexed_verified = 0, direct_verified = 0, batch_verified = 0;
     static Nexus_V1_Level level;
     Nexus_V1_SceneNodeProjectionBuffers ba, bb;
     Nexus_V1_TitleSceneNode nodes[128];
@@ -190,6 +190,8 @@ int main(int argc, char **argv)
             memcmp(a.flags, b.flags, nf * sizeof(*a.flags))) return 12;
         {
             size_t na = 0, nb = 0, j;
+            Nexus_V1_SceneVdp1Draw draws[2];
+            size_t draw_count = 0;
             if (!nexus_v1_scene_bank_candidates(&ra, &ba, &bank_state, bank_candidates, CAP, &na) ||
                 !nexus_v1_scene_projected_candidates(&ra, &ba, &reference_state,
                     reference_candidates, CAP, &nb) || na != nb) return 14;
@@ -259,10 +261,43 @@ int main(int argc, char **argv)
                             }
                         }
                         ++raster_verified;
+                        if (!batch_verified && draw_count < 2) {
+                            draws[draw_count].face = &ba.faces[j];
+                            draws[draw_count].command = &x->texture;
+                            draws[draw_count].packet = ps;
+                            draws[draw_count].state = rs;
+                            draws[draw_count].state.command_index = (uint16_t)(7 + draw_count);
+                            ++draw_count;
+                        }
                         if (((x->texture.words.pmod >> 3) & 7u) == 1u) ++indexed_verified;
                         else ++direct_verified;
                     }
                 }
+            }
+            if (!batch_verified && draw_count == 2) {
+                Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
+                Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count, bases.material_base,
+                                               palette, vram, sizeof(vram)};
+                Nexus_V1_SceneVdp1BatchReceipt br = {0}, unchanged;
+                Nexus_V1_SceneVdp1RasterReceipt rr;
+                size_t k;
+                memset(&raster_a, 0, sizeof(raster_a));
+                memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+                raster_b = raster_a;
+                for (k = 0; k < 2; ++k)
+                    if (!nexus_v1_scene_vdp1_rasterize_bank_words(&raster_a, dgn, dgn_size, 1,
+                            draws[k].face, draws[k].command, &bank, &draws[k].packet,
+                            &draws[k].state, &ws, &rr)) return 24;
+                if (!nexus_v1_scene_vdp1_rasterize_bank_batch(&raster_b, &batch_scratch,
+                        dgn, dgn_size, 1, &bank, draws, 2, &ws, &br) ||
+                    br.commands != 2 || memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 25;
+                unchanged = br;
+                draws[1].face = NULL;
+                if (nexus_v1_scene_vdp1_rasterize_bank_batch(&raster_b, &batch_scratch,
+                        dgn, dgn_size, 1, &bank, draws, 2, &ws, &br) ||
+                    memcmp(&raster_a, &raster_b, sizeof(raster_a)) ||
+                    memcmp(&unchanged, &br, sizeof(br))) return 26;
+                batch_verified = 1;
             }
             candidate_total += na;
         }
@@ -272,5 +307,6 @@ int main(int argc, char **argv)
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
     printf("Raster comparisons: %d indexed, %d direct; %zu depth-queued faces\n",
            indexed_verified, direct_verified, queued);
-    return projected == 59 && raster_verified >= 8 && indexed_verified >= 4 && queued > 0 ? 0 : 9;
+    return projected == 59 && raster_verified >= 8 && indexed_verified >= 4 &&
+           queued > 0 && batch_verified ? 0 : 9;
 }

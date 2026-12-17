@@ -91,4 +91,29 @@ int nexus_v1_scene_vdp1_rasterize_words(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace,
     Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
+typedef struct {
+    const Nexus_V1_DgnStructure3Face *face;
+    const Nexus_V1_SceneTextureFace *command;
+    Nexus_V1_SceneVdp1PacketState packet;
+    Nexus_V1_SceneVdp1RasterState state;
+} Nexus_V1_SceneVdp1Draw;
+
+typedef struct {
+    size_t commands;
+    size_t pixels_written;
+    size_t transparent_texels;
+    size_t clipped_pixels;
+} Nexus_V1_SceneVdp1BatchReceipt;
+
+/* Draw source-bound commands in the supplied submission order. The caller
+ * establishes that order and binds every item to the same frame and bank.
+ * The scratch surface and raster workspace must be distinct from the output
+ * and inputs. On failure scratch may change, but output and receipt do not. */
+int nexus_v1_scene_vdp1_rasterize_bank_batch(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt);
 #endif

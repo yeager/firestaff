@@ -2389,3 +2389,10 @@ the configured build directory. It skips when the evidence is not configured.
 The live viewport still requires ownership of the complete scene state,
 ordered VDP1 submission, and same-frame VDP2 composition. Source-backed
 projection and capture comparisons alone do not establish gameplay parity.
+
+The source-bound VDP1 rasterizer also accepts a sequence of draws in
+caller-supplied submission order. It commits the word surface only after every
+draw passes its source and VRAM checks. The retail title projection test compares
+two draws against individual submissions, including a failed second draw that
+must leave the output and receipt unchanged. The caller still owns ordering and
+same-frame state; this batch path does not infer either from the title test.

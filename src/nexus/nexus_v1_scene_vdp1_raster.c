@@ -180,3 +180,31 @@ int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surf
     return rasterize(NULL, surface, dgn, dgn_size, verified, face, command, bank,
                      packet, state, workspace, receipt);
 }
+
+int nexus_v1_scene_vdp1_rasterize_bank_batch(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    Nexus_V1_SceneVdp1BatchReceipt result = {0};
+    size_t i;
+    if (!output || !scratch || output == scratch || !dgn || dgn_size <= 0 ||
+        !verified || !bank || !draws || !count || !workspace || !receipt)
+        return 0;
+    memcpy(scratch, output, sizeof(*scratch));
+    for (i = 0; i < count; ++i) {
+        Nexus_V1_SceneVdp1RasterReceipt item;
+        if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size,
+                verified, draws[i].face, draws[i].command, bank, &draws[i].packet,
+                &draws[i].state, workspace, &item)) return 0;
+        result.commands++;
+        result.pixels_written += (size_t)item.pixels_written;
+        result.transparent_texels += (size_t)item.transparent_texels;
+        result.clipped_pixels += (size_t)item.clipped_pixels;
+    }
+    memcpy(output, scratch, sizeof(*output));
+    *receipt = result;
+    return 1;
+}
