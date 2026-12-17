@@ -72266,6 +72266,15 @@ if(BUILD_TESTING AND TARGET firestaff_nexus)
     target_link_libraries(nexus_v1_scene_project_node_retail_probe PRIVATE firestaff_nexus)
 endif()
 
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+    foreach(stage texture_command texture_face)
+        add_executable(test_nexus_v1_scene_${stage} tests/test_nexus_v1_scene_${stage}.c)
+        target_link_libraries(test_nexus_v1_scene_${stage} PRIVATE firestaff_nexus)
+        add_test(NAME nexus_v1_scene_${stage} COMMAND test_nexus_v1_scene_${stage})
+        set_tests_properties(nexus_v1_scene_${stage} PROPERTIES LABELS "nexus;projection")
+    endforeach()
+endif()
+
 if(BUILD_TESTING)
     add_executable(test_nexus_v1_scene_clip_face
         tests/test_nexus_v1_scene_clip_face.c

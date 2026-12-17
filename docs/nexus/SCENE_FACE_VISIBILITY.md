@@ -173,3 +173,43 @@ python3 scripts/verify_nexus_ymir_scene_clip_face.py \
   --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
   --library ./clip.so --frame 1605 --require-matches 138
 ```
+
+## Textured face command candidates
+
+`nexus_v1_scene_texture_command` assembles the five VDP1 fields written
+by the textured-face branch at SH-2 `0x0608f53e..0x0608f570`.
+The caller supplies the resolved descriptor, rotation control, PMOD state,
+palette mode and texture base. The command link and corner coordinates
+remain separate.
+
+The Ymir verifier reconstructs descriptor and state reads from captured
+high WRAM and preceding writes. It compares all five fields against the
+actual stores. All 138 frame-1605 commands matched.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_texture_command.c -o command.so
+python3 scripts/verify_nexus_ymir_scene_texture_command.py \
+  --dumps /path/to/command/dumps --library ./command.so \
+  --frame 1605 --require-matches 138
+```
+
+`nexus_v1_scene_texture_face` combines corner gathering, screen tests,
+material control XOR and textured field assembly. It selects a bounded
+descriptor using the low eleven control bits. The caller must bind the
+descriptor table and state to the same face and source context.
+The result is a command candidate. Material ownership, command links,
+draw admission and integration into the runtime renderer remain open.
+
+The composed verifier checks the same staging writes across the bounds,
+result and command captures. It compares all four reordered corners,
+the descriptor index and all five command fields. All 138 candidates
+matched at frame 1605. Its compact screen and descriptor views use
+captured values. Geometry and descriptor ownership require separate proof.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_{texture_command,texture_face,face_gather,clip_face}.c -o face.so
+python3 scripts/verify_nexus_ymir_scene_texture_face.py \
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
+  --command /path/to/command/dumps --library ./face.so \
+  --frame 1605 --require-matches 138
+```
