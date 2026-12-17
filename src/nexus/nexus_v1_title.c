@@ -72,8 +72,13 @@ int nexus_v1_title_decode_mapd(const uint8_t *mapd,
         return 0;
     }
     nexus_title_clear_decoded_maps(title);
+    /* Both retail regions use the catalogued TITLE.CG (MD5
+     * 80fa961fa95d7a0cb57e9a62f48786c8). Bind the actual buffer before
+     * declaring the decoded maps source-bound. */
     if (!mapd || mapd_size < NEXUS_TITLE_MAPD_MIN_BYTES || !title_cg ||
-        title_cg_bytes < (size_t)5249U * 32U ||
+        title_cg_bytes != 167968U ||
+        nexus_title_fnv1a64(title_cg, title_cg_bytes) !=
+            UINT64_C(0xe512247083f14d30) ||
         memcmp(mapd, "MAPD", 4) != 0 ||
         memcmp(mapd + 8U, "TIBG", 4) != 0) {
         return 0;

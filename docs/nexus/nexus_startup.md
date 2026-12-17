@@ -2529,3 +2529,7 @@ The retail test can check every output pixel for all menu selections and
 Configuration rows with `FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR` pointing to the
 original English TITLE.BIN and TITLE.CG. This check covers host composition
 without establishing the missing dungeon background.
+
+The MAPD decoder binds the complete catalogued TITLE.CG buffer before
+marking title maps source-bound. The retail test changes one byte of the
+original buffer and checks rejection and retirement of the previous maps.

@@ -163,6 +163,13 @@ int main(void)
               title_bin + 0x0e278U, 0x8c70U,
               title_cg, cg_size, &title) == 0,
           "truncated MAPD palette table is rejected before palette reads");
+    title_cg[cg_size - 1U] ^= 1U;
+    check(nexus_v1_title_decode_mapd(
+              title_bin + 0x0e278U, bin_size - 0x0e278U,
+              title_cg, cg_size, &title) == 0 &&
+          !title.decoded_map_source_bound && title.decoded_map_count == 0,
+          "altered TITLE.CG is rejected before source binding");
+    title_cg[cg_size - 1U] ^= 1U;
     check(nexus_v1_title_decode_mapd(
               title_bin + 0x0e278U, bin_size - 0x0e278U,
               title_cg, cg_size, &title) == 1,
