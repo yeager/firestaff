@@ -1,4 +1,9 @@
 # Unreleased development notes
+- Restore D1C ceiling pits under open pits and front stairs, and correct F31J inscription background and position.
+- Restore D1C door floor ornaments, F31J inscription shadows and line limits, and waking after lightning damage rounds to zero.
+- Gate native door floors to CSB and restore D1 side and D2 center ornaments and projectile wake behavior.
+- Restore D2 side and D3 center door floors, D3 front stairs, native F31E action labels and the projectile candidate guard.
+- Restore D3 side stair placement, F31 closed spell area clearing and source-specific blocked input handling.
 - Correct CSB D1C corridor ceilings and F31 magic map scroll ownership.
 - Correct CSB cursor throw ownership and D0 side ceiling classification.
 - Restore CSB F31J inventory descriptions on normal entry and refresh light after throwing torches.

@@ -1436,6 +1436,342 @@ static void test_native_d2c_ceiling_pit(void)
 }
 
 
+static int test_d3c_floor_ordinal(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 3 && side == 0 ? 1 : 0;
+}
+
+static int test_d3c_floor_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 10};
+    (void)user;
+    if (index != 386) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d3c_floor_geometry(void *user, int graphic, int zone,
+                                   int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 386 || zone != 1503 || width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = 42;
+    *y = 120;
+    return 1;
+}
+
+static int test_d2c_floor_ordinal(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 2 && side == 0 ? 1 : 0;
+}
+
+static int test_d2c_floor_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 10};
+    (void)user;
+    if (index != 388) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d2c_floor_geometry(void *user, int graphic, int zone,
+                                   int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 388 || zone != 1506 || width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = 42;
+    *y = 120;
+    return 1;
+}
+
+static int test_d1c_floor_ordinal(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 1 && side == 0 ? 1 : 0;
+}
+
+static int test_d1c_floor_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 10};
+    (void)user;
+    if (index != 390) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d1c_floor_geometry(void *user, int graphic, int zone,
+                                   int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 390 || zone != 1509 || width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = 42;
+    *y = 120;
+    return 1;
+}
+
+static int test_d2_side_floor_ordinal(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 2 && (side == -1 || side == 1) ? 1 : 0;
+}
+
+static int test_d2_side_floor_graphic(void *user, int index,
+                                       const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 9};
+    (void)user;
+    if (index != 387) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d2_side_floor_geometry(void *user, int graphic, int zone,
+                                       int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 387 || (zone != 1505 && zone != 1507) ||
+        width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = zone == 1505 ? 42 : 52;
+    *y = 120;
+    return 1;
+}
+
+static void test_native_d2_side_door_floor_ornament(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[1 * 7 + 2] = grid[1 * 7 + 4] = 0x88;
+    aspects[1 * 7 + 2] = aspects[1 * 7 + 4] = 17;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d2_side_floor_graphic;
+    cfg.floor_ornament_geometry_callback = test_d2_side_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d2_side_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1side.door.geometry", calls, 2);
+    check_int("floor.d1side.left.pixel", screen[120 * 320 + 42], 7);
+    check_int("floor.d1side.right.flipped_pixel", screen[120 * 320 + 52], 9);
+    aspects[1 * 7 + 2] = aspects[1 * 7 + 4] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1side.wall.no_floor", calls, 0);
+}
+
+static int test_d1_side_floor_ordinal(void *user, int forward, int side)
+{
+    (void)user;
+    return forward == 1 && (side == -1 || side == 1) ? 1 : 0;
+}
+
+static int test_d1_side_floor_graphic(void *user, int index,
+                                       const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 9};
+    (void)user;
+    if (index != 389) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d1_side_floor_geometry(void *user, int graphic, int zone,
+                                       int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 389 || (zone != 1508 && zone != 1510) ||
+        width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = zone == 1508 ? 42 : 52;
+    *y = 120;
+    return 1;
+}
+
+static void test_native_d1_side_door_floor_ornament(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[2 * 7 + 2] = grid[2 * 7 + 4] = 0x88;
+    aspects[2 * 7 + 2] = aspects[2 * 7 + 4] = 17;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d1_side_floor_graphic;
+    cfg.floor_ornament_geometry_callback = test_d1_side_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d1_side_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1side.door.geometry", calls, 2);
+    check_int("floor.d1side.left.pixel", screen[120 * 320 + 42], 7);
+    check_int("floor.d1side.right.flipped_pixel", screen[120 * 320 + 52], 9);
+    aspects[2 * 7 + 2] = aspects[2 * 7 + 4] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1side.wall.no_floor", calls, 0);
+}
+
+static void test_shared_door_floor_csb_gate(void)
+{
+    DM1_Viewport3DState vp;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[2 * 7 + 3] = 0x88;
+    aspects[2 * 7 + 3] = 17;
+    dm1_viewport_3d_init(&vp, screen, 320);
+    vp.dungeon_grid = grid;
+    vp.dungeon_aspect_grid = aspects;
+    vp.dungeon_width = vp.dungeon_height = 7;
+    vp.graphic_provider_callback = test_d1c_floor_graphic;
+    vp.floor_ornament_geometry_callback = test_d1c_floor_geometry;
+    vp.floor_ornament_geometry_user_data = &calls;
+    vp.floor_ornament_indices[9] = 390;
+    dm1_viewport_3d_draw_frame(&vp, 0, 3, 3);
+    check_int("floor.shared.dm1.door.no_csb_geometry", calls, 0);
+    vp.csb_native_door_floor_ornaments = true;
+    dm1_viewport_3d_draw_frame(&vp, 0, 3, 3);
+    check_int("floor.shared.csb.door.geometry", calls, 1);
+}
+
+static void test_native_d3c_door_floor_ornament(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[0 * 7 + 3] = 0x88;
+    aspects[0 * 7 + 3] = 17; /* C17 door front */
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d3c_floor_graphic;
+    cfg.floor_ornament_geometry_callback = test_d3c_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d3c_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d3c.door.geometry", calls, 1);
+    check_int("floor.d3c.door.pixel", screen[120 * 320 + 42], 7);
+    aspects[0 * 7 + 3] = 1;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d3c.corridor.geometry", calls, 1);
+    aspects[0 * 7 + 3] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d3c.wall.no_floor", calls, 0);
+}
+
+static void test_native_d2c_door_floor_ornament(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[1 * 7 + 3] = 0x88;
+    aspects[1 * 7 + 3] = 17; /* C17 door front */
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d2c_floor_graphic;
+    cfg.floor_ornament_geometry_callback = test_d2c_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d2c_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d2c.door.geometry", calls, 1);
+    check_int("floor.d2c.door.pixel", screen[120 * 320 + 42], 7);
+    aspects[1 * 7 + 3] = 1;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d2c.corridor.geometry", calls, 1);
+    aspects[1 * 7 + 3] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d2c.wall.no_floor", calls, 0);
+}
+
+static void test_native_d1c_door_floor_ornament(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], indices[1] = {0};
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[2 * 7 + 3] = 0x88;
+    aspects[2 * 7 + 3] = 17; /* C17 door front */
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d1c_floor_graphic;
+    cfg.floor_ornament_geometry_callback = test_d1c_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &calls;
+    cfg.floor_ornament_ordinal_callback = test_d1c_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1c.door.geometry", calls, 1);
+    check_int("floor.d1c.door.pixel", screen[120 * 320 + 42], 7);
+    aspects[2 * 7 + 3] = 1;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1c.corridor.geometry", calls, 1);
+    aspects[2 * 7 + 3] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("floor.d1c.wall.no_floor", calls, 0);
+}
+
 static void test_native_d1c_ceiling_pit(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -1479,7 +1815,8 @@ static void test_native_d1c_ceiling_pit(void)
     check_int("ceiling.d1c.closed", calls, 1);
     raw[49 + 3 * 7 + 2] = 0x48;
     {
-        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        /* Open pits also fall through to F0112, with either visibility. */
+        const uint8_t corridors[] = {0x40, 0x48, 0x4c, 0xc4, 0xa8, 0xa0};
         for (size_t i = 0; i < sizeof(corridors); ++i) {
             raw[3 * 7 + 2] = corridors[i];
             calls = 0;
@@ -1487,6 +1824,17 @@ static void test_native_d1c_ceiling_pit(void)
             check_int("ceiling.d1c.normalized_corridor", calls, 1);
             check_int("ceiling.d1c.normalized_pixel", screen[8 * 320 + 42], 7);
         }
+        /* F0124 front stairs also reach F0112 after their floor
+         * blit. A sideways stair is dispatched to a different case. */
+        raw[3 * 7 + 2] = 0x68;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d1c.front_stairs", calls, 1);
+        check_int("ceiling.d1c.front_stairs_pixel", screen[8 * 320 + 42], 7);
+        raw[3 * 7 + 2] = 0x60;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d1c.side_stairs_deferred", calls, 0);
         raw[3 * 7 + 2] = 0xc0;
         calls = 0;
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -1570,6 +1918,133 @@ static void test_native_d0_side_ceiling_pits(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.visible_teleporter_deferred", calls, 0);
+}
+
+static int test_d3c_stairs_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 10};
+    (void)user;
+    if (index != 109 && index != 116) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d3c_stairs_geometry(void *user, int graphic, int zone,
+                                   int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if ((graphic != 109 || zone != 803) && (graphic != 116 || zone != 816))
+        return 0;
+    if (width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = 80;
+    *y = 70;
+    return 1;
+}
+
+static void test_native_d3c_front_stairs(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], up[49] = {0}, screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[0 * 7 + 3] = 0x68;
+    aspects[0 * 7 + 3] = 19;
+    up[0 * 7 + 3] = 1;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d3c_stairs_graphic;
+    cfg.floor_pit_geometry_callback = test_d3c_stairs_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    cfg.dungeon_stairs_up_grid = up;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3c.up.geometry", calls, 1);
+    check_int("stairs.d3c.up.pixel", screen[70 * 320 + 80], 7);
+    up[0 * 7 + 3] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3c.down.geometry", calls, 1);
+    check_int("stairs.d3c.down.pixel", screen[70 * 320 + 80], 7);
+    aspects[0 * 7 + 3] = 18;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3c.side.no_front", calls, 0);
+}
+
+static int test_d3_side_stairs_graphic(void *user, int index,
+                                      const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 9};
+    (void)user;
+    if (index != 108 && index != 115) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d3_side_stairs_geometry(void *user, int graphic, int zone,
+                                       int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (!((graphic == 108 && (zone == 802 || zone == 804)) ||
+          (graphic == 115 && (zone == 815 || zone == 817))) ||
+        width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = (zone == 802 || zone == 815) ? 80 : 90;
+    *y = 70;
+    return 1;
+}
+
+static void test_native_d3_side_front_stairs(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], up[49] = {0}, screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[0 * 7 + 2] = grid[0 * 7 + 4] = 0x68;
+    aspects[0 * 7 + 2] = aspects[0 * 7 + 4] = 19;
+    up[0 * 7 + 2] = up[0 * 7 + 4] = 1;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d3_side_stairs_graphic;
+    cfg.floor_pit_geometry_callback = test_d3_side_stairs_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    cfg.dungeon_stairs_up_grid = up;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3side.up.geometry", calls, 2);
+    check_int("stairs.d3side.left.pixel", screen[70 * 320 + 80], 7);
+    check_int("stairs.d3side.right.flipped_pixel", screen[70 * 320 + 90], 9);
+    up[0 * 7 + 2] = up[0 * 7 + 4] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3side.down.geometry", calls, 2);
+    check_int("stairs.d3side.down.right.flipped_pixel", screen[70 * 320 + 90], 9);
+    aspects[0 * 7 + 2] = aspects[0 * 7 + 4] = 18;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d3side.side.no_front", calls, 0);
 }
 
 static int test_d0c_stairs_graphic(void *user, int index,
@@ -6066,8 +6541,16 @@ int main(void)
     test_native_amiga_background_parity();
     test_native_d1_side_ceiling_pits();
     test_native_d2c_ceiling_pit();
+    test_shared_door_floor_csb_gate();
+    test_native_d2_side_door_floor_ornament();
+    test_native_d1_side_door_floor_ornament();
+    test_native_d3c_door_floor_ornament();
+    test_native_d2c_door_floor_ornament();
+    test_native_d1c_door_floor_ornament();
     test_native_d1c_ceiling_pit();
     test_native_d0_side_ceiling_pits();
+    test_native_d3c_front_stairs();
+    test_native_d3_side_front_stairs();
     test_native_d0c_stairs();
     test_native_d0c_ceiling_pit();
     test_native_d0c_ceiling_before_object();

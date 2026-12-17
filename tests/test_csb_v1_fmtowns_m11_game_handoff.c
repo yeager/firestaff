@@ -36,6 +36,7 @@
 #include "dm1_v1_input_command_queue_pc34_compat.h"
 #include "dm1_v1_inventory_consumables_pc34_compat.h"
 #include "fs_portable_compat.h"
+#include "firestaff_po_loader.h"
 #include "fmtowns_bios_host.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
 #include "redmcsb_f0952_japanese_print_pc34_compat.h"
@@ -6301,6 +6302,54 @@ int main(void)
                           "F31 final active-menu border matches original C010 in all modes");
                 }
             }
+#ifndef _WIN32
+            if (!jp && fmtowns_actions[0] != 0xffu) {
+                /* A loaded UI catalog must not replace the original F0384
+                 * G0490 text in the F31E native action panel. */
+                char dir[] = "firestaff-csb-action-po-XXXXXX";
+                const CSB_V1_BootProfile *p =
+                    (const CSB_V1_BootProfile *)view.csbBootProfile;
+                const char *label = csb_v1_runtime_action_name_c699(
+                    &p->runtime, fmtowns_actions[0]);
+                char path[128];
+                int mismatch = 0;
+                FILE *file = NULL;
+                int ready = mkdtemp(dir) != NULL;
+                if (ready) {
+                    snprintf(path, sizeof(path), "%s/csb.sv.po", dir);
+                    file = fopen(path, "wb");
+                    if (file) {
+                        fprintf(file, "msgid \"%s\"\nmsgstr \"ZZZZZZZZZZZZ\"\n", label);
+                        ready = fclose(file) == 0 && fs_po_load(path) > 0;
+                    } else ready = 0;
+                }
+                CHECK(ready && label[0] && strcmp(label, "ZZZZZZZZZZZZ") != 0 &&
+                      strcmp(fs_po_gettext_in_domain("csb", label), "ZZZZZZZZZZZZ") == 0,
+                      "F31E action test loads a distinct UI translation");
+                if (ready) {
+                    view.presentationMode = modes[0];
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    for (int cell = 0, ended = 0; cell < 12; ++cell) {
+                        unsigned char ch = ' ';
+                        if (!ended && label[cell]) ch = (unsigned char)label[cell];
+                        else ended = 1;
+                        for (int y = 0; y < 6; ++y)
+                            for (int x = 0; x < 6; ++x) {
+                                int bit = y * 1024 + ch * 8 + 3 + x;
+                                unsigned char expected = view.originalFont.bitmap[bit / 8] &
+                                    (0x80u >> (bit % 8)) ? 4u : 0u;
+                                if (framebuffer[(89 + y) * 320 + 241 + cell * 6 + x] != expected)
+                                    ++mismatch;
+                            }
+                    }
+                    CHECK(mismatch == 0, "F31E action uses native C699 bytes despite UI translation");
+                    /* Reset the test process's CSB catalog to pass-through. */
+                    file = fopen(path, "wb");
+                    if (file) { fclose(file); (void)fs_po_load(path); }
+                }
+                if (dir[0] && ready) { unlink(path); rmdir(dir); }
+            }
+#endif
             free(graphics);
             view.presentationMode = savedMode;
         }
@@ -6752,12 +6801,14 @@ int main(void)
                           "F31 close clears both source caster selectors");
                     f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
-                    for (int y = 0; y < 33; ++y)
+                    /* F0394 clears C013, not the C221 caster controls
+                     * above it. C696 C013 is 87x25, bottom 74/82. */
+                    for (int y = 0; y < 25; ++y)
                         for (int x = 0; x < 87; ++x)
-                            if (framebuffer[(42 + offsetY + y) * 320 + 233 + x] != 0)
+                            if (framebuffer[(50 + offsetY + y) * 320 + 233 + x] != 0)
                                 ++mismatch;
                     CHECK(mismatch == 0,
-                          "F31 closed source spell panel is black across C012 in every mode");
+                          "F31 closed source spell area clears C013 in every mode");
                     CHECK(memcmp(&savedChampion,
                               &live_profile->runtime.party_state.Champions[caster],
                               sizeof(savedChampion)) == 0 &&

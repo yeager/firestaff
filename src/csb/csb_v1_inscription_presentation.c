@@ -332,7 +332,7 @@ int csb_v1_f31j_inscription_raster(
     const uint8_t *interface_font, size_t interface_font_size,
     uint8_t *viewport, size_t stride, int width, int height)
 {
-    struct Glyph { int x, y, line, w, h; uint8_t bits[32]; } glyphs[256];
+    struct Glyph { int x, y, line, w, h, opaque; uint8_t bits[32]; } glyphs[256];
     size_t index = 0u, count = 0u;
     int line, japanese;
     if (!text || !text_size || text_size > 256u || !anchor_x || !anchor_y ||
@@ -345,6 +345,8 @@ int csb_v1_f31j_inscription_raster(
         CSB_V1_F31JPrintableSubstringReceipt r;
         size_t i = 0u;
         int x, row_japanese;
+        /* F0107 consumes an empty LF as a line without calling F0644. */
+        if (text[index] == '\n') { ++index; continue; }
         if (anchor_x[line] < 0 || anchor_x[line] > width ||
             anchor_y[line] < 0 || anchor_y[line] > height) return 0;
         memset(&r, 0, sizeof(r));
@@ -352,6 +354,8 @@ int csb_v1_f31j_inscription_raster(
                 &index, plaque_width, row, sizeof(row), &r)
                      : !f31j_ascii_substring(text, text_size, &index,
                 plaque_width, row, &r)) return 0;
+        /* F0107 F31J: F0635 type 7 centers and bottom-aligns the
+         * 16px zone. The white F0644 pass is offset by one pixel. */
         x = anchor_x[line] - ((r.pixel_width + 1) >> 1);
         row_japanese = csb_v1_f31j_f0818_is_japanese(row, r.output_size);
         while (i < r.output_size) {
@@ -380,7 +384,7 @@ int csb_v1_f31j_inscription_raster(
                 int y, col;
                 if (!interface_font || interface_font_size != 768u || lead >= 128u)
                     return 0;
-                g->w = 6; g->h = 6; g->y = anchor_y[line] - 4;
+                g->w = 6; g->h = 6; g->y = anchor_y[line] - 4; g->opaque = 1;
                 /* F0644 reads at character*8 + (8-G2082), width 6. */
                 for (y = 0; y < 6; ++y) for (col = 0; col < 6; ++col) {
                     unsigned int bit = (unsigned int)lead * 8u + 3u + (unsigned int)col;
@@ -393,17 +397,26 @@ int csb_v1_f31j_inscription_raster(
         }
         if (index < text_size && text[index] == '\n') ++index;
     }
-    if (!count || index >= text_size || text[index] != 0u) return 0;
-    /* DUNVIEW.C F0107, MEDIA689 calls F0644 once with white
-     * foreground and transparent color 13. Only ink reaches the viewport. */
-    for (size_t n = 0u; n < count; ++n) {
-        int row, col;
-        struct Glyph *g = &glyphs[n];
-        for (row = 0; row < g->h; ++row) for (col = 0; col < g->w; ++col) {
-            int x = g->x + col, y = g->y + row;
-            int ink = (g->bits[row * 2 + col / 8] & (0x80u >> (col & 7))) != 0;
-            if (ink && x >= 0 && x < width && y >= 0 && y < height)
-                viewport[(size_t)y * stride + (size_t)x] = 15u;
+    /* F0107 stops after C1002 even if more text remains. */
+    if (!count || index >= text_size) return 0;
+    /* DUNVIEW.C F0107 draws white at left+1/top+height, then C02
+     * at left/bottom. F0644's Japanese branch is transparent, while
+     * its M653 branch copies background 13 as well. */
+    for (line = 0; line < 3; ++line) {
+        for (int pass = 0; pass < 2; ++pass) {
+            int shift = pass == 0 ? 1 : 0;
+            for (size_t n = 0u; n < count; ++n) {
+                int row, col;
+                struct Glyph *g = &glyphs[n];
+                if (g->line != line) continue;
+                for (row = 0; row < g->h; ++row) for (col = 0; col < g->w; ++col) {
+                    int x = g->x + col + shift, y = g->y + row + shift;
+                    int ink = (g->bits[row * 2 + col / 8] & (0x80u >> (col & 7))) != 0;
+                    if ((ink || g->opaque) && x >= 0 && x < width && y >= 0 && y < height)
+                        viewport[(size_t)y * stride + (size_t)x] =
+                            (uint8_t)(ink ? (pass == 0 ? 15 : 2) : 13);
+                }
+            }
         }
     }
     return 1;

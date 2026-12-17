@@ -10811,8 +10811,24 @@ static int csb_v1_runtime_apply_explosion_party_action(
                 &defender,
                 rng,
                 &scaled_attack,
-                NULL) ||
-            scaled_attack <= 0) {
+                NULL)) {
+            continue;
+        }
+        if (scaled_attack <= 0) {
+            /* F0321 wakes after F0030 rounds down to zero. C1 can
+             * instead return before F0030 when antifire/shield cancels
+             * the attack; preserve that distinction. */
+            int reached_scale = action->attackTypeCode == COMBAT_ATTACK_LIGHTNING;
+            if (action->attackTypeCode == COMBAT_ATTACK_FIRE) {
+                int adjusted = 0;
+                reached_scale = F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                    defender.statisticAntifire, 255, randomized_attack,
+                    defender.preserveMegamaxF0307Bug, &adjusted) &&
+                    adjusted > defender.partyShieldDefense;
+            }
+            if (reached_scale && profile->csbwin_party_sleeping &&
+                !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+                profile->csbwin_party_sleeping = 0;
             continue;
         }
         /* F0321 bypasses wound selection entirely for C0_ATTACK_NORMAL. */
@@ -14141,6 +14157,11 @@ static int csb_v1_runtime_apply_projectile_champion_action(
             break;
         }
     }
+    /* CHAMPION.C F0321 rejects the candidate ordinal before defense
+     * rolls, pending damage, waking, or F0217's poison chance. */
+    if (champion_index >= 0 &&
+        champion_index + 1 == profile->candidate_champion_ordinal)
+        return 1;
     if (champion_index < 0 ||
         !csb_v1_runtime_fill_defender_combat_snapshot(
             profile, champion_index, action->attackTypeCode, &defender) ||
@@ -14154,7 +14175,17 @@ static int csb_v1_runtime_apply_projectile_champion_action(
             NULL)) {
         return 0;
     }
-    if (scaled_attack <= 0) return 1;
+    if (scaled_attack <= 0) {
+        /* CHAMPION.C F0321 reaches F0314 after F0030 even when
+         * physical projectile damage rounds down to zero. */
+        if ((action->attackTypeCode == COMBAT_ATTACK_SHARP ||
+             action->attackTypeCode == COMBAT_ATTACK_BLUNT ||
+             action->attackTypeCode == COMBAT_ATTACK_LIGHTNING) &&
+            profile->csbwin_party_sleeping &&
+            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
+            profile->csbwin_party_sleeping = 0;
+        return 1;
+    }
     /* F0321 skips wound selection and waking for C0_ATTACK_NORMAL.
      * Other projectile hits use the source-complete RNG path and F0314
      * wakes the party before F0321 returns to F0217. */
@@ -29805,27 +29836,30 @@ int csb_v1_runtime_wake_f0314_pc34(
 {
     struct Dm1V1InputCommandQueuePc34Compat *q;
     unsigned int read, write = 0;
-    int keep_wall_release;
+    int keep_wall_release, atari;
     if (!profile) return 0;
     q = &profile->input_command_queue;
     if (q->count > 7u) return 0;
+    /* COMMAND.C F0357: MEDIA020 also covers Atari F20E/F20J.
+     * Its queue reset has no F0360 pending-click replay. */
+    atari = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20J;
     keep_wall_release = profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
                         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
-    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+    if (!atari &&
         profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
         profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
         profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
-    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+    if (!atari &&
         q->pendingClickPresent && !q->pendingClickCommand && !awake_resolver)
         return 0;
     profile->csbwin_party_sleeping = 0;
-    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+    if (atari) {
         q->count = 0;
         q->pendingClickPresent = 0;
         q->pendingClickCommand = 0;
@@ -41401,10 +41435,30 @@ int csb_v1_runtime_process_input_queue(
                             local_result.movement_destination_y,
                             &local_result);
                     }
-                    /* CLIKMENU.C F0366:317-323 discards queued input
-                     * after a blocked step. F0357 preserves only release/stop
-                     * commands and replays a pending click. Raw host keyboard
-                     * ownership remains with the caller. */
+                    /* CLIKMENU.C F0366:317-323 calls F0357. Atari
+                     * resets the queue; MEDIA622 retains only C129, while
+                     * MEDIA728 also retains C254. Keep this policy CSB-local. */
+                    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+                        queue->count = 0;
+                        queue->pendingClickPresent = 0;
+                        queue->pendingClickCommand = 0;
+                        memset(&queue->pendingClickDesktop, 0,
+                               sizeof(queue->pendingClickDesktop));
+                    } else if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                               profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+                               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                        unsigned int read, write = 0;
+                        for (read = 0; read < queue->count; ++read) {
+                            if (queue->commands[read].command ==
+                                DM1_V1_COMMAND_RELEASE_CHAMPION_ICON)
+                                queue->commands[write++] = queue->commands[read];
+                        }
+                        queue->count = write;
+                    }
                     F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
                         queue, NULL, NULL);
                 }

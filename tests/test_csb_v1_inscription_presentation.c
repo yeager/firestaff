@@ -154,17 +154,17 @@ static void test_f31j_egb_inscription(void)
     check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64),
         "F31J EGB raster accepts complete Japanese lines");
-    check(pixels[5 * 64 + 16] == 15 && pixels[5 * 64 + 32] == 15 &&
-          pixels[6 * 64 + 17] == 7 && pixels[6 * 64 + 18] == 7 &&
-          pixels[20 * 64 + 31] == 15 && pixels[25 * 64 + 24] == 15,
-          "F31J F0107 white foreground and transparent background");
+    check(pixels[5 * 64 + 16] == 2 && pixels[5 * 64 + 32] == 2 &&
+          pixels[6 * 64 + 17] == 15 && pixels[6 * 64 + 18] == 7 &&
+          pixels[20 * 64 + 31] == 2 && pixels[25 * 64 + 24] == 2,
+          "F31J F0107 shadow, foreground and transparent background");
     memset(pixels, 7, sizeof(pixels));
     check(!csb_v1_f31j_inscription_raster(invalid, sizeof(invalid), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
         "F31J truncated glyph leaves viewport unchanged");
     check(csb_v1_f31j_inscription_raster(mixed, sizeof(mixed), 94, x, y,
         test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
-          pixels[5 * 64 + 20] == 15 && pixels[5 * 64 + 36] == 15,
+          pixels[5 * 64 + 20] == 2 && pixels[5 * 64 + 36] == 2,
         "F31J mixed Japanese and ANK use 16- and 8-pixel glyphs");
     {
         uint8_t font[768] = {0};
@@ -173,8 +173,39 @@ static void test_f31j_egb_inscription(void)
         memset(pixels, 7, sizeof(pixels));
         check(csb_v1_f31j_inscription_raster(ascii, sizeof(ascii), 94, x, y,
             NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
-              pixels[16 * 64 + 26] == 15 && pixels[16 * 64 + 27] == 7,
+              pixels[16 * 64 + 26] == 2 && pixels[16 * 64 + 27] == 13,
             "F31J ASCII rows use native M653 six-pixel cells");
+    }
+    {
+        uint8_t font[768] = {0};
+        const uint8_t ascii[] = "A\n\nA";
+        const uint8_t japanese[] = {0x82, 0xa0, '\n', '\n', 0x82, 0xa2, 0};
+        font['A'] = 0x10u;
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(ascii, sizeof(ascii), 94,
+            x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
+              pixels[16 * 64 + 29] == 2 && pixels[46 * 64 + 29] == 2 &&
+              pixels[36 * 64 + 29] == 7,
+            "F31J F0107 preserves empty ASCII inscription lines");
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(japanese, sizeof(japanese), 94,
+            x, y, test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
+              pixels[5 * 64 + 24] == 2 && pixels[35 * 64 + 24] == 2 &&
+              pixels[25 * 64 + 24] == 7,
+            "F31J F0107 preserves empty Japanese inscription lines");
+    }
+    {
+        uint8_t font[768] = {0};
+        const uint8_t four_lines[] = "A\nA\nA\nA";
+        font['A'] = 0x10u;
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(four_lines, sizeof(four_lines),
+            94, x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
+              pixels[16 * 64 + 29] == 2 &&
+              pixels[36 * 64 + 29] == 2 &&
+              pixels[46 * 64 + 29] == 2 &&
+              pixels[56 * 64 + 29] == 7,
+            "F31J F0107 draws only the first three inscription lines");
     }
     {
         uint8_t font[768] = {0};
@@ -183,9 +214,9 @@ static void test_f31j_egb_inscription(void)
         memset(pixels, 7, sizeof(pixels));
         check(csb_v1_f31j_inscription_raster(unbroken, sizeof(unbroken),
             19, x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
-            pixels[16 * 64 + 23] == 15 &&
-            pixels[36 * 64 + 23] == 15 &&
-            pixels[46 * 64 + 23] == 15,
+            pixels[16 * 64 + 23] == 2 &&
+            pixels[36 * 64 + 23] == 2 &&
+            pixels[46 * 64 + 23] == 2,
             "F31J F0646 splits unbroken ASCII at the last fitting glyph");
     }
     {
@@ -206,7 +237,10 @@ static void test_f31j_egb_inscription(void)
             for (int col = 0; col < 17; ++col) {
                 int ink = row < 16 && col < 16 &&
                     (pattern[row * 2 + col / 8] & (0x80u >> (col & 7)));
-                int expected = ink ? 15 : 7;
+                int shadow = row > 0 && col > 0 &&
+                    (pattern[(row - 1) * 2 + (col - 1) / 8] &
+                     (0x80u >> ((col - 1) & 7)));
+                int expected = ink ? 2 : (shadow ? 15 : 7);
                 if (pixels[(5 + row) * 64 + 24 + col] != expected) matches = 0;
             }
         check(matches, "F31J F0952 uses the game-owned 7423 glyph");

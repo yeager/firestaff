@@ -11480,6 +11480,93 @@ static void test_csb_f0321_normal_poison_cloud_rest(void)
           "F0321 normal damage does not wake the resting party");
 }
 
+static void test_csb_f0321_zero_lightning_wakes(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].ShieldStrength = 500;
+    profile.csbwin_party_sleeping = 1;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C002_EXPLOSION_LIGHTNING_BOLT;
+    input.attack = 0;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0,
+          "F0321 normal attack fixture creates poison cloud");
+    if (slot < 0) return;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0321 normal poison cloud dispatches");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+              !profile.csbwin_party_sleeping,
+          "F0321 wakes after positive explosion even when armor scaling rounds to zero");
+}
+
+static void test_csb_f0321_canceled_fire_does_not_wake(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].ShieldStrength = 500;
+    profile.csbwin_party_sleeping = 1;
+    profile.party_state.FireShieldDefense = 500;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C000_EXPLOSION_FIREBALL;
+    input.attack = 0;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0,
+          "F0321 normal attack fixture creates fireball");
+    if (slot < 0) return;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0321 fireball dispatches");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+              profile.csbwin_party_sleeping,
+          "F0321 fire canceled by elemental shield does not wake");
+}
+
 /* F0324 -> F0321 -> F0307 uses the actual current antifire,
  * including zero, rather than a synthetic default statistic. */
 static int test_csb_fire_damage_with_antifire(int antifire)
@@ -13977,7 +14064,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C49 launcher/champion C15 hit consumes shared G0349 through F0216");
     }
 
-    for (int weapon_owner = 0; weapon_owner < 2; ++weapon_owner) {
+    for (int weapon_owner = 0; weapon_owner < 4; ++weapon_owner) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
     dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
@@ -14019,12 +14106,12 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         projectile_input.cell = 0;
         projectile_input.direction = 3;
         projectile_input.kineticEnergy = 20;
-        projectile_input.attack = 20;
-        projectile_input.launcherStrength = 20;
+        projectile_input.attack = weapon_owner == 2 ? 1 : 20;
+        projectile_input.launcherStrength = weapon_owner == 2 ? 1 : 20;
         projectile_input.stepEnergy = 1;
         projectile_input.currentTick = (int)profile.game_time;
         projectile_input.associatedThing = (int)(THING_TYPE_WEAPON << 10);
-        if (weapon_owner) {
+        if (weapon_owner == 1) {
             profile.party_x = 1;
             profile.party_dir = 3;
             CHECK(csb_v1_runtime_spawn_champion_projectile(
@@ -14050,13 +14137,16 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
               profile.csbwin_random_seed == 0xC050u,
           "C05 projectile defers champion collision and F0216 draws until current-square C49");
+    if (weapon_owner == 2) profile.party_state.Champions[0].ShieldStrength = 500;
+    if (weapon_owner == 3) profile.candidate_champion_ordinal = 1;
     profile.csbwin_party_sleeping = 1;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "second C49 resolves the authenticated C05 champion hit");
-    CHECK(!profile.csbwin_party_sleeping,
+    CHECK(profile.csbwin_party_sleeping == (weapon_owner == 3),
           "F0217 non-normal projectile damage wakes the sleeping party via F0321");
     CHECK(profile.projectiles.count == 0 &&
-              profile.party_state.Champions[0].CurrentHealth < 100 &&
+              (weapon_owner >= 2 ? profile.party_state.Champions[0].CurrentHealth == 100 :
+               profile.party_state.Champions[0].CurrentHealth < 100) &&
               profile.csbwin_random_seed != 0xC050u,
           "C05 F0216 applies champion damage and advances shared G0349");
     }
@@ -14426,6 +14516,47 @@ static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int act
     CHECK(p.csbwin_random_seed != seed && p.champion_pending_damage[0] > 0,
           "F0366 vitality fixture executes damage");
     return p.champion_pending_damage[0];
+}
+
+static void test_csb_blocked_input_variant_policy(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST_F20E,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        CSB_V1_InputCommandRuntimeResult result;
+        uint8_t raw[192];
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        raw[real_format_square_offset(1, 0)] = 0;
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &dungeon;
+        p.variant_id = variants[i];
+        p.current_level = 0;
+        p.party_x = p.party_y = 1;
+        p.party_dir = 0;
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].MaximumHealth = 100;
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        queue.count = 4;
+        queue.commands[0].command = DM1_V1_COMMAND_MOVE_FORWARD;
+        queue.commands[1].command = DM1_V1_COMMAND_RELEASE_CHAMPION_ICON;
+        queue.commands[2].command = DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL;
+        queue.commands[3].command = DM1_V1_COMMAND_TURN_RIGHT;
+        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+                  result.movement_blocked_by_wall,
+              "F0366 blocked movement reaches F0357");
+        CHECK(queue.count == (i < 2 ? 0u : i == 3 ? 2u : 1u) &&
+                  (i < 2 || queue.commands[0].command == DM1_V1_COMMAND_RELEASE_CHAMPION_ICON) &&
+                  (i != 3 || queue.commands[1].command == DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL),
+              "F0357 retains only source-variant release commands after blocked movement");
+    }
 }
 
 static void test_csb_f0313_zero_vitality(void)
@@ -17443,6 +17574,25 @@ static void test_f0314_wake_queue(void)
         p.input_command_queue.commands[0].command != DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL) {
         fprintf(stderr, "F0314 Amiga 3.5 release lost\n"); exit(1);
     }
+    /* MEDIA020 includes Atari F20E/F20J. Unlike MEDIA720, it resets
+     * the command ring without resolving the pending desktop click. */
+    for (int i = 0; i < 2; ++i) {
+        memset(&p, 0, sizeof(p));
+        p.variant_id = i ? CSB_V1_VARIANT_ST_F20J : CSB_V1_VARIANT_ST_F20E;
+        p.csbwin_party_sleeping = 1;
+        p.input_command_queue.count = 2;
+        p.input_command_queue.commands[0].command = DM1_V1_COMMAND_RELEASE_CHAMPION_ICON;
+        p.input_command_queue.commands[1].command = DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL;
+        p.input_command_queue.pendingClickPresent = 1;
+        p.input_command_queue.pendingClickX = 20;
+        p.input_command_queue.pendingClickY = 30;
+        p.input_command_queue.pendingClickButtons = 1;
+        CHECK(csb_v1_runtime_wake_f0314_pc34(&p, NULL, NULL) &&
+                  !p.csbwin_party_sleeping && !p.input_command_queue.count &&
+                  !p.input_command_queue.pendingClickPresent &&
+                  !p.input_command_queue.pendingClickCommand,
+              "F0314 Atari F20 resets input without pending-click replay");
+    }
 }
 
 static void test_native_champion_panel_is_not_death(void)
@@ -17697,6 +17847,8 @@ int main(void)
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_csb_f0324_c25_rejected_slots_advance_rng();
     test_csb_f0321_normal_poison_cloud_rest();
+    test_csb_f0321_zero_lightning_wakes();
+    test_csb_f0321_canceled_fire_does_not_wake();
     test_csb_f0307_zero_antifire();
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
@@ -17705,6 +17857,7 @@ int main(void)
     test_input_forward_c008_party_possession_sensor();
     test_csb_f0318_death_drops_slots_in_source_order();
     test_csb_f0313_zero_vitality();
+    test_csb_blocked_input_variant_policy();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_input_floor_sensor_leave_before_enter();
     test_input_turn_nondirectional_hold_sensor();

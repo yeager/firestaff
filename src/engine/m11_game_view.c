@@ -72775,8 +72775,11 @@ static int m11_draw_csb_fmtowns_active_menu(
         m11_draw_dm1_ui_text_trailing_spaces(state, framebuffer,
             framebufferWidth, framebufferHeight, 235, 83, name, 7, 0, 4, &clip);
         for (row = 0; row < 3; ++row) {
+            /* F0384/F0768 consumes G0490 verbatim. The general UI
+             * lookup translates through the CSB catalog, whose UTF-8 bytes
+             * cannot be drawn as native M653 cells. */
             const char *label = actions[row] == 0xFFu ? "" :
-                m11_action_name_for_state(state, actions[row]);
+                csb_v1_runtime_action_name_c699(&profile->runtime, actions[row]);
             m11_draw_dm1_ui_text_trailing_spaces(state, framebuffer,
                 framebufferWidth, framebufferHeight, 241, 93 + 12 * row,
                 label, 12, 4, 0, &clip);
@@ -84410,7 +84413,15 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
     if (!state->spellPanelOpen) {
         DM1_V1_SpellAreaRectPc34 sourceBox =
             dm1_v1_spell_area_source_box_rect_pc34();
-        if (csbTownsSpellPanel) { sourceBox.x = 233; sourceBox.w = 87; }
+        /* CASTER.C F0394 clears C013 only. C696 places that zone at
+         * (233,50) or (233,58) on F31; C221 above it belongs to F0393.
+         * The PC34 physical clear box includes those eight control rows. */
+        if (csbTownsSpellPanel) {
+            sourceBox.x = 233;
+            sourceBox.y = 50;
+            sourceBox.w = 87;
+            sourceBox.h = 25;
+        }
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       sourceBox.x, sourceBox.y + spellYOffset, sourceBox.w, sourceBox.h,
                       M11_COLOR_BLACK);

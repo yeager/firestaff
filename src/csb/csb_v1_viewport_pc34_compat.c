@@ -4170,10 +4170,10 @@ static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    /* F0124 reaches F0112 through the corridor branch. F0172:2628-2692
-     * also normalizes closed pits, open fakewalls and invisible/closed
-     * teleporters to corridors. Leave visible fields and things to the
-     * per-square compositor. The nearer row must remain unobstructed. */
+    /* F0124:7912-7936 falls through from the pit floor blit to
+     * F0108/F0112, even for an open pit (BUG0_64). F0172 also
+     * normalizes open fakewalls and invisible/closed teleporters to
+     * corridors. Leave visible fields and things to the compositor. */
     for (int side = -1; side <= 1; ++side) {
         csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
         raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
@@ -4184,7 +4184,11 @@ static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
     if (raw < 0 || (raw & 0x10)) return;
     {
         int type = (raw >> 5) & 7;
-        if (type != 1 && !(type == 2 && !(raw & 0x08)) &&
+        /* F0172:2694 classifies stairs by their axis relative to
+         * direction. F0124 draws front stairs then jumps to T0124017,
+         * which calls F0112 for the ceiling pit. */
+        int front_stairs = type == 3 && ((raw >> 3) & 1) != (dir & 1);
+        if (type != 1 && type != 2 && !front_stairs &&
             !(type == 6 && (raw & 0x04)) &&
             !(type == 5 && (raw & 0x0c) != 0x0c)) return;
     }
@@ -6393,6 +6397,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI))
         vp.native_floor_ceiling_parity = true;
+    vp.csb_native_door_floor_ornaments = true;
     vp.graphic_provider_callback = cfg->graphic_provider_callback;
     vp.graphic_provider_user_data = cfg->graphic_provider_user_data;
     vp.floor_pit_geometry_callback = cfg->floor_pit_geometry_callback;

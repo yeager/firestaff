@@ -2286,6 +2286,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             state, DM1_VIEW_SQUARE_D3C, 3, 0);
         center_result = dm1_viewport_3d_draw_center_wall_element(
             state, DM1_VIEW_SQUARE_D3C, (int)d3c_x, (int)d3c_y);
+        /* F0118:6668-6693 draws C19 front stairs in C803/C816,
+         * then falls through to the floor ornament and things. */
+        if (center_result == 2 && d3c_element == DM1_VP_ELEMENT_STAIRS_FRONT &&
+            state->media720_stairs_base > 0)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D3C, d3c_x, d3c_y, 803, 0);
         if (center_result == 2 && d3c_element == DM1_VP_ELEMENT_PIT)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D3C, d3c_x, d3c_y, 51, 0, 0, 853);
@@ -2293,6 +2299,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D3C, 3, 3, 0);
         if (center_result == 0) {
+            /* F0118:6722 calls F0108 before the rear thing pass
+             * and the D3C door frame. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D3C, 3, 3, 0);
             const int *left_frame = dm1_v1_g0166_table_pc34();
             const int *right_frame = dm1_v1_g0167_table_pc34();
             /* M657_GRAPHIC_WALLSET_0_DOOR_FRAME_LEFT_D3C is record 89;
@@ -2346,6 +2357,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
         if (!side_result && d2l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+            /* F0119 calls F0108 before the rear thing pass
+             * and door frame. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L);
             /* G2114 is an F0753 alias of M660/G2115.  F0121 writes its
              * source pixels through the G0173 D2L top zone.  Do not revive
@@ -2385,6 +2401,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
         if (!side_result && d2r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+            /* F0120 calls F0108 before the rear thing pass
+             * and door frame. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2R);
             /* G2113 aliases M660/G2115 and F0120 uses G0175's D2R zone.
              * The decoded source is native in both cases; G0175 owns its
@@ -2422,6 +2443,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
         if (center_result == 0) {
+            /* F0121:7314 calls F0108 before the rear thing pass
+             * and the D2C door frame. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
             const int *top_frame = dm1_v1_g0174_table_pc34();
             const int *left_frame = dm1_v1_g0168_table_pc34();
             const int *right_frame = dm1_v1_g0169_table_pc34();
@@ -2483,6 +2509,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
         if (side_result == 0 && d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+            /* F0122 calls F0108 before the rear thing pass
+             * and door frame, even when the ornament comes from a sensor. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
             /* G2111 is F0753-aliases M659/G2112 and F0122 places it in
              * G0176's D1L strip.  A verified session must not replace a
@@ -2522,6 +2553,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
         if (side_result == 0 && d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+            /* F0123 calls F0108 before the rear thing pass
+             * and door frame, even when the ornament comes from a sensor. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1R);
             /* G2110 is the other F0753 alias of M659/G2112.  G0178 owns
              * its right-side placement, with no extra mirror operation.
@@ -2559,6 +2595,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
         if (center_result == 0) {
+            /* F0124:7866-7875 calls F0108 before the rear thing pass
+             * and door frame, including an explicit sensor ornament. */
+            if (state->csb_native_door_floor_ornaments)
+                dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                    state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
             const int *top_frame = dm1_v1_g0177_table_pc34();
             const int *left_frame = dm1_v1_g0170_table_pc34();
             const int *right_frame = dm1_v1_g0171_table_pc34();
@@ -4565,9 +4606,14 @@ static void dm1_viewport_3d_draw_d3_side_square(
             state, square, map_x, map_y, 50, 0, right,
             right ? 854 : 852);
     } else if (element == DM1_VP_ELEMENT_STAIRS_FRONT) {
-        int graphic = state->stairs_indices[(state->dungeon_stairs_up_grid &&
-                                    state->dungeon_stairs_up_grid[map_cell]) ? 0 : 7];
-        {
+        /* F0116/F0117:6383-6407,6500-6528 use C802/C804
+         * (C815/C817 down), with the D3L source flipped for D3R. */
+        if (state->media720_stairs_base > 0) {
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, square, map_x, map_y, right ? 804 : 802, right);
+        } else {
+            int graphic = state->stairs_indices[(state->dungeon_stairs_up_grid &&
+                                        state->dungeon_stairs_up_grid[map_cell]) ? 0 : 7];
             (void)dm1_viewport_3d_draw_native_zone_graphic(
                 state, square, graphic, right, -1);
         }

@@ -1,5 +1,29 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB pit, stair and inscription composition
+
+Matched the D1C ceiling path for open pits and front stairs to ReDMCSB.
+Corrected F31J ASCII inscription background and F0107 shadow and foreground
+placement while preserving transparency for Japanese glyphs. F0107 retains
+the first three lines of longer text. Corrected the D1C door floor ornament
+and waking after lightning damage rounds to zero. The focused viewport and
+inscription tests passed on trv2. The preceding CSB V1 non-media suite
+reported 450 tests, with six skipped; it predates these changes.
+
+The shared door floor path is explicitly enabled only by CSB. It now draws
+the D1 and D2 side and center door ornaments and D3 center door ornament
+in source order. D3 front and side stairs use the native placement.
+F31 spell closure clears only the C013 area. Blocked movement preserves
+the input commands specified by each source variant. Physical
+projectiles wake the party when armor rounds positive damage to zero, but
+do not damage or wake a resurrection candidate. F31E action labels use
+the native C699 text instead of translated UI strings.
+
+The CSB V1 non-media suite was rerun on trv2: 450 tests, six skipped.
+Focused local original-media checks passed for FM Towns English and
+Japanese, Amiga graphics and Atari text. These checks linked current CSB
+owners with existing host libraries; they do not prove full visual parity.
+
 ## 2026-12-17 — Theron scanline rendering
 
 Added staged RGBA scanout using live VDC/VCE state per line. The pinned
