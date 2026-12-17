@@ -4,6 +4,34 @@
 
 #include <string.h>
 
+static bool unavailable(const Theron_V1_VdcDevice *d,unsigned a)
+{ return (d->unavailable[a>>3u] & (1u<<(a&7u)))!=0; }
+static void availability(Theron_V1_VdcDevice *d,unsigned a,bool missing)
+{
+    if (a>=THERON_V1_VDC_VRAM_WORDS || unavailable(d,a)==missing) return;
+    uint8_t mask=(uint8_t)(1u<<(a&7u));
+    if (missing) { d->unavailable[a>>3u]|=mask; ++d->unavailable_words; }
+    else { d->unavailable[a>>3u]&=(uint8_t)~mask; --d->unavailable_words; }
+}
+bool theron_v1_vdc_device_range_available(const Theron_V1_VdcDevice *d,unsigned first,unsigned count)
+{
+    if (!d || first>THERON_V1_VDC_VRAM_WORDS || count>THERON_V1_VDC_VRAM_WORDS-first)
+        return false;
+    for (unsigned i=0;i<count;i++) if (unavailable(d,first+i)) return false;
+    return true;
+}
+bool theron_v1_vdc_device_mark_unavailable(Theron_V1_VdcDevice *d,unsigned first,unsigned count)
+{
+    if (!d || first>THERON_V1_VDC_VRAM_WORDS || count>THERON_V1_VDC_VRAM_WORDS-first)
+        return false;
+    for (unsigned i=0;i<count;i++) availability(d,first+i,true);
+    if (!first && count==THERON_V1_VDC_VRAM_WORDS) {
+        d->vwr_low_unavailable=true;
+        d->vrr.valid=false;
+    }
+    return true;
+}
+
 void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device)
 {
     if (device) {
@@ -26,21 +54,27 @@ bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
     uint16_t committed_address = 0;
     if (!device) return false;
     bool load_marr = device->ports.selected == 1u && (port & 3u) == 3u;
+    bool vwr = device->ports.selected == 2u;
+    if (vwr && (port&3u)==2u) device->vwr_low_unavailable=false;
     if (device->ports.selected == 0x13u && ((port & 3u) == 2u || (port & 3u) == 3u))
         theron_v1_vdc_satb_written(&device->sat_dma);
     bool committed = theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
                                         device->vram, port, value, &committed_address);
     if (committed) {
+        availability(device,committed_address,vwr && device->vwr_low_unavailable);
         if (address) *address = committed_address;
-        if (device->vwr_observer) {
+        if (device->vwr_observer && !unavailable(device,committed_address)) {
             unsigned byte = 2u * committed_address;
             uint16_t word = (uint16_t)device->vram[byte] |
                             ((uint16_t)device->vram[byte + 1u] << 8u);
             device->vwr_observer(device->vwr_observer_context, committed_address, word);
         }
     }
-    if (load_marr)
-        theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
+    if (load_marr) {
+        unsigned a=device->ports.registers[1];
+        if (a<THERON_V1_VDC_VRAM_WORDS && unavailable(device,a)) device->vrr.valid=false;
+        else theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
+    }
     return committed;
 }
 
@@ -48,18 +82,32 @@ bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
                                     uint8_t port, uint8_t *value)
 {
     if (!device) return false;
-    return theron_v1_vdc_vrr_read(&device->vrr, &device->ports, device->vram, port, value);
+    bool ok=theron_v1_vdc_vrr_read(&device->vrr, &device->ports, device->vram, port, value);
+    if (ok && (port&3u)==3u && device->ports.selected==2u &&
+        unavailable(device,device->ports.registers[1]&0x7fffu)) device->vrr.valid=false;
+    return ok;
 }
 
 Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device)
 {
     if (!device) return THERON_V1_DMA_INVALID;
-    return theron_v1_vdc_dma_cycle(&device->ports, &device->dma, device->vram);
+    unsigned source=device->ports.registers[0x10], dest=device->ports.registers[0x11];
+    if (device->dma.running && !device->dma.write_phase &&
+        source<THERON_V1_VDC_VRAM_WORDS && unavailable(device,source))
+        return THERON_V1_DMA_INVALID;
+    Theron_V1_VdcDmaStep result=theron_v1_vdc_dma_cycle(&device->ports,&device->dma,device->vram);
+    if ((result==THERON_V1_DMA_WRITE || result==THERON_V1_DMA_COMPLETE) &&
+        dest<THERON_V1_VDC_VRAM_WORDS) availability(device,dest,false);
+    return result;
 }
 
 Theron_V1_VdcSatResult theron_v1_vdc_device_vblank(Theron_V1_VdcDevice *device)
 {
     if (!device) return THERON_V1_SAT_DMA_INVALID;
+    unsigned base=device->ports.registers[0x13];
+    if ((device->sat_dma.pending || (device->ports.registers[0x0f]&0x10u)) &&
+        !theron_v1_vdc_device_range_available(device,base,256u))
+        return THERON_V1_SAT_DMA_INVALID;
     return theron_v1_vdc_sat_dma_vblank(&device->sat_dma, &device->ports,
                                        device->vram, device->sat);
 }
@@ -77,7 +125,7 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
     static const unsigned bat_widths[4] = {32u, 64u, 128u, 128u};
     unsigned bat_width, bat_height, sy;
     uint16_t cr, mwr;
-    if (!device || !pixels || !width || width > 1024u || y >= 1024u) return false;
+    if (!device || device->unavailable_words || !pixels || !width || width > 1024u || y >= 1024u) return false;
     cr = device->ports.registers[5];
     mwr = device->ports.registers[9];
     bat_width = bat_widths[(mwr >> 4u) & 3u];

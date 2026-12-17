@@ -14,7 +14,7 @@ typedef struct {
     TheronV1VceScanFrame frame;
     uint16_t timing[5];
     uint8_t active_control;
-    bool started, active, failed, in_callback;
+    bool started, active, failed, in_callback, suppressed;
     uint64_t first_line, lines;
     uint8_t *original_fb;
     int original_w, original_h, original_stride;

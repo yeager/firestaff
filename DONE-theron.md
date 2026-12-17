@@ -1,3 +1,7 @@
+## 2026-12-17 — guard omitted boot VRAM
+
+- Track unavailable VDC words and reject reads, DMA and rendering that would expose them. Suppress incomplete scanout frames until the source clear establishes VRAM. Device and scanout tests pass on trv2.
+
 ## 2026-12-17 — establish the observed game entry ABI
 
 - Initialize the authenticated game bootstrap and the source-observed $4002 CPU state. Track RAM validity across stage handoff and reject unknown reads. JP/US tests verify the initial source instructions. The timed path through the VRAM clear and full launch remain open.

@@ -20,10 +20,16 @@ typedef struct {
     uint8_t sat[512];
     Theron_V1_VdcVwrObserver vwr_observer;
     void *vwr_observer_context;
+    /* Words whose firmware-owned contents were deliberately omitted. */
+    uint8_t unavailable[THERON_V1_VDC_VRAM_WORDS / 8u];
+    unsigned unavailable_words;
+    bool vwr_low_unavailable;
 } Theron_V1_VdcDevice;
 
 /* Initialize a cleared device. The host schedules DMA, VBlank and scanline
  * boundaries explicitly and owns interrupt acknowledgement. */
+bool theron_v1_vdc_device_mark_unavailable(Theron_V1_VdcDevice *,unsigned first,unsigned count);
+bool theron_v1_vdc_device_range_available(const Theron_V1_VdcDevice *,unsigned first,unsigned count);
 void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device);
 void theron_v1_vdc_device_set_vwr_observer(Theron_V1_VdcDevice *device,
     Theron_V1_VdcVwrObserver observer, void *context);

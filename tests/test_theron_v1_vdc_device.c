@@ -144,6 +144,30 @@ int main(void)
         theron_v1_vce_scan_abort(&scan);
         assert(!scan.active && !scan.pixels);
     }
+    /* Omitted firmware VRAM is never exposed as a zero-filled image. */
+    theron_v1_vdc_device_init(&device);
+    assert(theron_v1_vdc_device_mark_unavailable(&device,0,THERON_V1_VDC_VRAM_WORDS));
+    assert(device.unavailable_words==THERON_V1_VDC_VRAM_WORDS);
+    assert(!theron_v1_vdc_device_render_line(&device,0,0,0,16,pixels));
+    reg(1,0);
+    theron_v1_vdc_device_write(&device,0,2,NULL);
+    uint8_t unknown;
+    assert(!theron_v1_vdc_device_read_vrr(&device,2,&unknown));
+    reg(0,0);
+    theron_v1_vdc_device_write(&device,0,2,NULL);
+    theron_v1_vdc_device_write(&device,3,0x12,NULL);
+    assert(!theron_v1_vdc_device_range_available(&device,0,1));
+    reg(0,0);
+    theron_v1_vdc_device_write(&device,0,2,NULL);
+    theron_v1_vdc_device_write(&device,2,0x34,NULL);
+    theron_v1_vdc_device_write(&device,3,0x12,NULL);
+    assert(theron_v1_vdc_device_range_available(&device,0,1));
+    assert(!theron_v1_vdc_device_range_available(&device,0,2));
+    reg(1,0);
+    theron_v1_vdc_device_write(&device,0,2,NULL);
+    assert(theron_v1_vdc_device_read_vrr(&device,2,&unknown) && unknown==0x34);
+    assert(theron_v1_vdc_device_read_vrr(&device,3,&unknown) && unknown==0x12);
+    assert(!theron_v1_vdc_device_read_vrr(&device,2,&unknown));
     puts("PASS: native VDC device");
     return 0;
 }

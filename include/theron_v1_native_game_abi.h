@@ -7,7 +7,8 @@
  * bootstrap, not a System Card emulator. Requires a fresh bound bus with
  * live video I/O, authenticated profile and caller-owned validity storage.
  * The caller owns clock phase, IRQ controller and presentation. Suppress
- * presentation until the game's $4511 VRAM clear has completed.
+ * presentation until the game's $4511 VRAM clear has completed. The caller
+ * must mark omitted firmware VRAM unavailable on the live VDC.
  *
  * The validity object must outlive the bus and any stage-two handoff.
  * Failed initialization can leave partial bus writes. Discard the machine
