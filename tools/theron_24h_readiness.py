@@ -191,6 +191,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direction_display",
     "theron_v1_scene_direction_sub312",
     "theron_v1_scene_direction_flow",
+    "theron_v1_scene_cold_bank87",
+    "theron_v1_scene_direction_flow_bridge",
     "theron_v1_scene_direction_bridge",
     "theron_v1_scene_direction_follow",
     "theron_v1_scene_post_search_default",

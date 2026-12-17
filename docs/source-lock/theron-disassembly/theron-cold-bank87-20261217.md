@@ -1,0 +1,50 @@
+# Cold scene bank $87
+
+A cold JP replay reached $C1F1 at frame 4231 with MPRs
+`FF F8 68 69 6A 87 69 00`. Its caller was $68:$4167
+`JSR $C1DF` with inline bytes `EC 7D 01 82`.
+The original System Card copied 8192 bytes into CD RAM bank $87 at
+$EA9C. Each byte equalled the immediately preceding CD data-port read.
+The four sectors were LBA 3897–3900, offsets 0–2047 each. The preceding
+$3840 CD_READ at frame 4198 had A=$10, X=$93, Y=$06, with return to
+$3A07 (raw return $3A06). The preceding read at frame 4180 had X=$83.
+The last read maps banks $84–$87.
+
+A cold US replay independently recorded 8192 $EA9C writes to bank $87
+from LBA 3393–3396, each equal to the immediately preceding data-port
+read. Both captures had MPRs `FF F8 84 85 86 87 6B 00` during the
+bank write. The US bank's CD-to-RAM provenance is established by the
+byte trace. Its preceding command caller was not separately traced.
+
+The ISO offset is $4F800 for both regions. Track 02-relative sectors
+are $9F–$A2. In normalized raw user-data coordinates the start is
+$BF800 for JP and $C0000 for US, equal to the region's code base
+($81800 or $82000) plus `($87 - $68) * $2000`. The ISO conversion
+subtracts 224 JP or 225 US sectors. Raw BIN conversion includes the
+corresponding sector headers.
+
+Captured SHA-256 values are
+`45b90255b078a93cff7bc3585dcb3a8381b6a84e2dd81ef435abdb1c9c4ea539`
+for JP and
+`9a8923a2c3ac2032ad0a2829e154d3e5de820fcbefc6dc4b56bd79d969a2bf6e`
+for US.
+
+The helper projects only this observed cold transfer from hash-verified
+regional Track 02 media. It does not execute BIOS, select arbitrary CD
+requests, populate other banks, initialize work RAM, or establish when
+a later mutable bank remains unchanged. The caller owns live storage,
+mapping, write effects and timing. No game bytes are embedded.
+
+The private probes recorded a write and preceding CD-port value for
+every byte. Their text records use literal backslash-n separators.
+The test compares every projected byte to the authentic media and checks
+the captured FNV-1a fingerprints.
+
+The same 16-sector transfer was captured in full. Banks $84, $85 and $86
+contain 8192 bytes each from Track 02-relative sectors $93–$96,
+$97–$9A and $9B–$9E respectively. JP LBA ranges are 3885–3888,
+3889–3892 and 3893–3896. US ranges are 3381–3384, 3385–3388 and
+3389–3392. All 32768 writes per region matched the immediately
+preceding CD-port bytes. The new helper projects only the first three
+banks of this transfer into caller-owned storage. It does not initialize
+bank $80–$83, work RAM, or CPU timing.

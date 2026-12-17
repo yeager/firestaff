@@ -3258,6 +3258,10 @@ that route against native Firestaff. Preserve this evidence boundary in
 - The bounded $D312 bridge now carries live pad, sprite, zero-page and
   direction shadows through the source-backed search and turn continuations.
   External calls supply their returned CPU flags and publish their writes.
-- Connect the bridge to the suspended $D2F9 display refresh and implement
-  the remaining external calls against live RAM. The bridge tests use
-  controlled RAM states with authenticated regional source media.
+- The opt-in direction flow now suspends $D2F9 through the bridge and
+  resumes with the current mapped page. Implement the remaining external
+  calls against live RAM and establish their actual gameplay ownership.
+  Bridge tests use controlled RAM with authenticated regional source media.
+- The boot profile retains the verified cold CD banks $84–$87 for both
+  regions. Copy these into live storage before applying writes. Bank
+  mapping, the preceding transfer and frame timing remain unbound.

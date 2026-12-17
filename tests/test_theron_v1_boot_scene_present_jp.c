@@ -80,6 +80,14 @@ int main(int argc,char **argv)
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(launch.world,
         raw,(size_t)length,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
     assert(launch.profile->scene_cold_shadows_source_jp.tag==source.tag);
+    TheronV1SceneColdBank87 expected_bank;
+    assert(theron_v1_scene_cold_bank87_read(raw,(size_t)length,md5,&expected_bank));
+    assert(launch.profile->scene_cold_bank87.ready);
+    assert(!memcmp(launch.profile->scene_cold_bank87.bytes,expected_bank.bytes,sizeof expected_bank.bytes));
+    TheronV1SceneColdBanks84To86 expected_banks;
+    assert(theron_v1_scene_cold_banks84_86_read(raw,(size_t)length,md5,&expected_banks));
+    assert(launch.profile->scene_cold_banks84_86.ready);
+    assert(!memcmp(launch.profile->scene_cold_banks84_86.bytes,expected_banks.bytes,sizeof expected_banks.bytes));
     free(raw);
     Theron_V1_BootStartupRuntimeReceipt receipt;
     assert(theron_v1_boot_startup_launch_detach_runtime(&launch,&receipt));
