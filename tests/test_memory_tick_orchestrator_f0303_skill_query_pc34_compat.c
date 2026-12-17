@@ -8398,6 +8398,29 @@ static void test_live_defender_luck_snapshot(void) {
     assert(!defender.useLegacyF0308LuckRange && defender.statisticLuck == 37);
 }
 
+static void test_f0308_luck_bounds(void) {
+    unsigned seed;
+    int sawBound = 0;
+    for (seed = 1; seed <= 64 && !sawBound; ++seed) {
+        struct RngState_Compat rng;
+        struct CombatantChampionSnapshot_Compat champion;
+        int lucky = -1;
+        memset(&champion, 0, sizeof(champion));
+        assert(F0730_COMBAT_RngInit_Compat(&rng, seed));
+        champion.statisticLuck = 5;
+        champion.statisticLuckMin = 10;
+        champion.statisticLuckMax = 50;
+        assert(F0308_COMBAT_IsChampionLuckyForSource_Compat(
+            &champion, &rng, 100, &lucky));
+        if (champion.statisticLuck != 5) {
+            assert(lucky == 0 && champion.statisticLuck == 10);
+            sawBound = 1;
+        }
+    }
+    assert(sawBound);
+}
+
+
 int main(void) {
     test_f0308_luck_bounds();
     test_live_defender_luck_snapshot();
