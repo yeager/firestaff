@@ -107,7 +107,7 @@ int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
     return 1;
 }
 
-int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
+int nexus_v1_grid_material(const uint8_t *cell, size_t cell_size,
     uint16_t selector_base, const uint16_t render_flags[32],
     Nexus_V1_GridMaterial *output)
 {
@@ -115,7 +115,7 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
     unsigned index;
     uint16_t selector;
     if (!cell || cell_size < 8 || !render_flags || !output ||
-        (cell[1] & 0x36u)) return 0;
+        (cell[1] & 0x06u)) return 0;
     /* SH-2 0x06012eac..0x06012f14 selects the texture slot and
      * adds the two source control bits to the selector. */
     index = ((unsigned)(cell[0] & 15u) << 1) | (cell[1] >> 7);
@@ -126,6 +126,14 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
     result.selector = selector;
     *output = result;
     return 1;
+}
+
+int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    Nexus_V1_GridMaterial *output)
+{
+    if (!cell || cell_size < 8 || (cell[1] & 0x30u)) return 0;
+    return nexus_v1_grid_material(cell, cell_size, selector_base, render_flags, output);
 }
 
 int nexus_v1_flat_grid_empty_ceiling(const uint8_t *d, size_t size,
@@ -148,6 +156,88 @@ int nexus_v1_flat_grid_empty_ceiling(const uint8_t *d, size_t size,
         for (x = x0; x <= x0 + width; ++x) {
             const uint8_t *cell = grid + 8u * (z * 64u + x);
             if ((cell[2] & 3u) || cell[3] || (cell[1] & 0x38u)) return 0;
+        }
+    }
+    return 1;
+}
+
+/* SH-2 06088e3c..06088f6a uses signed 16.16 products and the
+ * reciprocal square root at 06088f70. Preserve the low word of each
+ * 32-bit result, including the source's overflow behavior. */
+static int32_t source_word(int64_t value)
+{
+    uint32_t bits = (uint32_t)(uint64_t)value;
+    return bits <= INT32_MAX ? (int32_t)bits : (int32_t)((int64_t)bits - 4294967296LL);
+}
+
+static int32_t fixed_product(int32_t a, int32_t b)
+{
+    int64_t p = (int64_t)a * b;
+    return source_word(p >= 0 ? p / 65536 : -((-p + 65535) / 65536));
+}
+
+static int terrain_normal(const Nexus_V1_GridVertex v[4], int32_t normal[3])
+{
+    int32_t a[3], b[3], n[3], length = 0, r = 65536;
+    const int32_t p[3][3] = {
+        {v[0].x, v[0].y, v[0].z}, {v[1].x, v[1].y, v[1].z},
+        {v[2].x, v[2].y, v[2].z}
+    };
+    int shift = 0;
+    unsigned i;
+    for (i = 0; i < 3; ++i) {
+        a[i] = source_word(((int64_t)p[1][i] - p[0][i]) * 8);
+        b[i] = source_word(((int64_t)p[2][i] - p[1][i]) * 8);
+    }
+    for (i = 0; i < 3; ++i) {
+        unsigned j = (i + 1u) % 3u, k = (i + 2u) % 3u;
+        n[i] = source_word((int64_t)fixed_product(a[k], b[j]) - fixed_product(a[j], b[k]));
+        length = source_word((int64_t)length + fixed_product(n[i], n[i]));
+    }
+    if (length < 65) length = 65;
+    while (length >= 65536) { length >>= 2; ++shift; }
+    while (length <= 16384) { length <<= 2; --shift; }
+    for (i = 0; i < 3; ++i)
+        r = fixed_product(r, source_word(196608LL - fixed_product(length, fixed_product(r, r)))) >> 1;
+    if (shift >= 0) r >>= shift;
+    else r = source_word((int64_t)r * (1LL << -shift));
+    for (i = 0; i < 3; ++i) normal[i] = fixed_product(n[i], r);
+    return 1;
+}
+
+int nexus_v1_grid_geometry(const uint8_t *d, size_t size,
+    uint32_t x0, uint32_t z0, uint32_t width, uint32_t height,
+    Nexus_V1_GridVertex *vertices, size_t vc, Nexus_V1_GridFace *faces, size_t fc)
+{
+    uint64_t start, bytes, offset;
+    const uint8_t *grid;
+    uint32_t x, z, k = 0;
+    if (!d || size < 20 || !vertices || !faces || !width || !height ||
+        x0 >= 63 || z0 >= 63 || width > 63 - x0 || height > 63 - z0 ||
+        (uint64_t)width * height > 16383 || vc < (uint64_t)width * height * 4 ||
+        fc < (uint64_t)width * height) return 0;
+    start = (uint64_t)word(d + 12) * 2048;
+    bytes = longword(d + 16);
+    if (!start || start > size || bytes > size - start || bytes < 0x38 ||
+        d[start + 2] != 64 || d[start + 3] != 64) return 0;
+    offset = longword(d + start + 0x14);
+    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
+    grid = d + start + offset;
+    for (z = z0; z < z0 + height; ++z) {
+        for (x = x0; x < x0 + width; ++x, ++k) {
+            const uint8_t *cell = grid + 8u * (z * 64u + x);
+            Nexus_V1_GridVertex *v = vertices + 4u * k;
+            unsigned j, rotation = cell[0] >> 6;
+            if (!nexus_v1_grid_cell_vertices(d, size, x, z, v)) return 0;
+            if (cell[1] & 0x20u) {
+                if (!terrain_normal(v, faces[k].normal)) return 0;
+            } else {
+                faces[k].normal[0] = 0;
+                faces[k].normal[1] = 65536;
+                faces[k].normal[2] = 0;
+            }
+            for (j = 0; j < 4; ++j)
+                faces[k].vertex[j] = (uint16_t)(4u * k + ((j + 4u - rotation) & 3u));
         }
     }
     return 1;

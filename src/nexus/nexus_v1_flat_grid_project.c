@@ -12,7 +12,7 @@ static uint32_t longword(const uint8_t *p)
     return (word(p) << 16) | word(p + 2);
 }
 
-int nexus_v1_flat_grid_project(const uint8_t *dgn, size_t size,
+static int grid_project(int stepped, const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height,
     uint16_t selector_base, const uint16_t render_flags[32],
     const int32_t matrix[12], const int32_t direction[3],
@@ -35,8 +35,10 @@ int nexus_v1_flat_grid_project(const uint8_t *dgn, size_t size,
     vertices = malloc(nv * sizeof(*vertices));
     faces = malloc(nf * sizeof(*faces));
     if (!vertices || !faces ||
-        !nexus_v1_flat_grid_geometry(dgn, size, x, z, width, height,
-                                      vertices, nv, faces, nf)) goto done;
+        !(stepped ? nexus_v1_grid_geometry(dgn, size, x, z, width, height,
+                                      vertices, nv, faces, nf) :
+                     nexus_v1_flat_grid_geometry(dgn, size, x, z, width, height,
+                                      vertices, nv, faces, nf))) goto done;
     /* Geometry validation has bounded the structure and grid spans. */
     {
         size_t start = (size_t)word(dgn + 12) * 2048u;
@@ -51,7 +53,8 @@ int nexus_v1_flat_grid_project(const uint8_t *dgn, size_t size,
         Nexus_V1_GridMaterial material;
         const uint8_t *cell = grid + 8u * ((z + i / width) * 64u + x + i % width);
         unsigned j;
-        if (!nexus_v1_flat_grid_material(cell, 8, selector_base, render_flags, &material))
+        if (!(stepped ? nexus_v1_grid_material(cell, 8, selector_base, render_flags, &material) :
+                         nexus_v1_flat_grid_material(cell, 8, selector_base, render_flags, &material)))
             goto done;
         for (j = 0; j < 4; ++j) b->faces[i].vertex_indexes[j] = faces[i].vertex[j];
         b->faces[i].flags = (uint8_t)(material.flags >> 8);
@@ -73,4 +76,26 @@ done:
     free(faces);
     free(vertices);
     return ok;
+}
+
+int nexus_v1_flat_grid_project(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    const int32_t matrix[12], const int32_t direction[3],
+    int32_t zmin, int32_t zmax, int32_t sx, int32_t sy, int32_t dx, int32_t dy,
+    Nexus_V1_SceneNodeProjectionBuffers *b, Nexus_V1_FlatGridProjection *receipt)
+{
+    return grid_project(0, dgn, size, x, z, width, height, selector_base, render_flags,
+        matrix, direction, zmin, zmax, sx, sy, dx, dy, b, receipt);
+}
+
+int nexus_v1_grid_project(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    const int32_t matrix[12], const int32_t direction[3],
+    int32_t zmin, int32_t zmax, int32_t sx, int32_t sy, int32_t dx, int32_t dy,
+    Nexus_V1_SceneNodeProjectionBuffers *b, Nexus_V1_FlatGridProjection *receipt)
+{
+    return grid_project(1, dgn, size, x, z, width, height, selector_base, render_flags,
+        matrix, direction, zmin, zmax, sx, sy, dx, dy, b, receipt);
 }

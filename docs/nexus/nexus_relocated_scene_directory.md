@@ -483,6 +483,13 @@ scene admission remain unimplemented.
 `nexus_v1_grid_cell_vertices` now decodes the directional height steps
 selected by bits 5 and 4 of the source cell. The branch follows
 `06012d78..06012e5c` and retains the current height at the grid edge.
-The LEV01 checks cover both directions and signed heights. The slope
-vertices are available for further work. Sloped face normals and the
-complete scene projection still require implementation and capture comparison.
+The LEV01 checks cover both directions and signed heights. The general terrain generator now computes stepped face normals using the
+signed fixed-point operations at `06088e3c..06088f6a` and reciprocal square
+root at `06088f70`. It preserves 32-bit intermediate overflow. The source
+grid projector uses these vertices and normals for the ground pass.
+
+The real-data test compares the general generator with all 121 captured
+flat title faces and checks two LEV01 slopes against a fixed-point
+translation of the SH-2 routine. A live sloped-scene capture is still needed
+to verify normal values and projection independently. Ceiling generation and
+live dungeon scene admission remain open.

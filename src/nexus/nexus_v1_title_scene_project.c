@@ -42,7 +42,7 @@ int nexus_v1_title_scene_project_ground(const Nexus_V1_TitleSceneTransform *node
 {
     if (!node || !window || node->node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
         node->node.mesh_index != 1U) return 0;
-    return nexus_v1_flat_grid_project(dgn, size, window->x, window->z,
+    return nexus_v1_grid_project(dgn, size, window->x, window->z,
         window->width, window->height, selector_base, render_flags, node->view,
         direction, zmin, zmax, sx, sy, dx, dy, buffers, receipt);
 }

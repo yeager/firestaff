@@ -22,6 +22,19 @@ int nexus_v1_flat_grid_geometry(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vertex_capacity,
     Nexus_V1_GridFace *faces, size_t face_capacity);
+/* Generate source-ordered terrain quads including directional steps.
+ * The caller authenticates the DGN. Unsupported arithmetic ranges fail.
+ * Scratch outputs may change on failure. */
+int nexus_v1_grid_geometry(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    Nexus_V1_GridVertex *vertices, size_t vertex_capacity,
+    Nexus_V1_GridFace *faces, size_t face_capacity);
+
+/* Resolve material words independently of the directional height flags. */
+int nexus_v1_grid_material(const uint8_t *cell, size_t cell_size,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    Nexus_V1_GridMaterial *output);
+
 /* Resolve the material words for a flat grid cell. The selector base and
  * 32 render flags must come from the same loaded texture state. The cell
  * view contains the eight source bytes. Output is unchanged on failure. */

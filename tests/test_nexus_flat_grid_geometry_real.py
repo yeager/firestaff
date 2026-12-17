@@ -52,6 +52,15 @@ def main():
     vertices, faces = (Vertex * 484)(), (Face * 121)()
     if not fn(dgn, len(dgn), 27, 26, 11, 11, vertices, 484, faces, 121):
         raise ValueError("Flat grid rejected")
+    terrain = lib.nexus_v1_grid_geometry
+    terrain.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                        C.c_uint32, C.c_uint32, C.POINTER(Vertex), C.c_size_t,
+                        C.POINTER(Face), C.c_size_t]
+    stepped_vertices, stepped_faces = (Vertex * 484)(), (Face * 121)()
+    if not terrain(dgn, len(dgn), 27, 26, 11, 11, stepped_vertices, 484, stepped_faces, 121):
+        raise ValueError("General terrain rejected the title window")
+    if bytes(stepped_vertices) != bytes(vertices) or bytes(stepped_faces) != bytes(faces):
+        raise ValueError("General terrain differs from captured flat geometry")
     def read(address, fmt):
         return struct.unpack_from(">" + fmt, ram, address - 0x06000000)
     for i, v in enumerate(vertices):
@@ -151,6 +160,40 @@ def main():
                 raise ValueError("Retail slope rejected")
             if tuple(v.y for v in corners) != tuple(h * 4096 for h in heights):
                 raise ValueError("Retail slope heights differ from SH-2 decoding")
+            quad, face = (Vertex * 4)(), (Face * 1)()
+            if not terrain(elevated, len(elevated), x, z, 1, 1, quad, 4, face, 1):
+                raise ValueError("Retail slope geometry rejected")
+            if bytes(quad) != bytes(corners):
+                raise ValueError("Retail slope vertices differ")
+            # Reproduce the SH-2 06088e3c fixed-point operations, including
+            # 32-bit overflow before the reciprocal-square-root clamp.
+            def word32(n):
+                return (n + 0x80000000) % 0x100000000 - 0x80000000
+
+            def mul(a, b):
+                return word32((a * b) >> 16)
+
+            a = [(getattr(quad[1], axis) - getattr(quad[0], axis)) * 8
+                 for axis in ("x", "y", "z")]
+            b = [(getattr(quad[2], axis) - getattr(quad[1], axis)) * 8
+                 for axis in ("x", "y", "z")]
+            n = [word32(mul(a[(i+2)%3], b[(i+1)%3]) -
+                        mul(a[(i+1)%3], b[(i+2)%3])) for i in range(3)]
+            length = max(65, word32(sum(mul(v, v) for v in n)))
+            shift = 0
+            while length >= 65536:
+                length >>= 2
+                shift += 1
+            while length <= 16384:
+                length <<= 2
+                shift -= 1
+            reciprocal = 65536
+            for _ in range(3):
+                reciprocal = mul(reciprocal, word32(196608 - mul(length, mul(reciprocal, reciprocal)))) >> 1
+            reciprocal = reciprocal >> shift if shift >= 0 else word32(reciprocal << -shift)
+            expected = [mul(v, reciprocal) for v in n]
+            if list(face[0].normal) != expected:
+                raise ValueError(f"Incorrect source slope normal: {list(face[0].normal)} vs {expected}")
         corners = (Vertex * 4)()
         if cell_vertices(elevated, len(elevated), 64, 0, corners):
             raise ValueError("Out-of-range terrain cell accepted")
