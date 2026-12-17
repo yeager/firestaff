@@ -1,5 +1,15 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron scene square scan and visibility target
+
+Added source-checked JP/US square scanning and adjacent visibility target
+projection and square dispatch. The square scan matches three cold JP calls
+through the observed RAM and bank boundaries. Dispatch was checked against
+regional instructions for all tile and direction byte combinations. The visibility target was checked against independent
+instruction execution for 24,000 JP cases. Both source readers accept authentic
+JP/US BIN and ISO media. The helpers still require caller-owned live state and
+trampolines. They do not establish complete native scene rendering.
+
 ## 2026-12-09 — Require and package desktop SDL3_ttf
 
 Desktop configuration now fails early when SDL3_ttf development files are
