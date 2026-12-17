@@ -147,6 +147,8 @@ typedef struct {
     int16_t ench_power;
     int8_t ench_aura;
     int16_t food;
+    int16_t water;
+    int16_t poison;
     int16_t first_item;
     uint16_t heroflag;
     uint8_t hand_cooldown[3];

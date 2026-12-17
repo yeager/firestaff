@@ -98,6 +98,45 @@ int main(void)
         return 1;
     }
     dm2_v1_asset_free_pixels(pixels);
+    /* DRAW_CHAMPION_PICTURE queries CHAMPIONS/<HeroType>/0. The installed
+     * retail SKSAVE0 carries HeroTypes 48 and 32; record exactly which
+     * authentic image (including SKProject's MISCELLANEOUS/FE/FE fallback)
+     * the image-buffer query selects for those live values. */
+    for (size_t i = 0u; i < 2u; ++i) {
+        static const uint8_t hero_types[] = {48u, 32u};
+        DM2_V1_GdatImageEntryBuffReceipt image_receipt;
+        const uint8_t hero_type = hero_types[i];
+        int direct_entry = 0;
+        memset(&image_receipt, 0, sizeof(image_receipt));
+        for (uint16_t entry_i = 0; entry_i < loader.entry_count; ++entry_i) {
+            const DM2_V1_GdatEntry *entry = &loader.entries[entry_i];
+            if (entry->cls1 == DM2_GDAT_CATEGORY_CHAMPIONS &&
+                entry->cls2 == hero_type &&
+                entry->cls3 == DM2_GDAT_ENTRY_TYPE_IMAGE &&
+                entry->cls4 == 0u) {
+                direct_entry = 1;
+                break;
+            }
+        }
+        if (!dm2_v1_query_gdat_image_entry_buff_receipt(
+                &loader, DM2_GDAT_CATEGORY_CHAMPIONS, hero_type, 0,
+                &image_receipt) || !image_receipt.accepted ||
+            image_receipt.used_default_image == (uint8_t)direct_entry ||
+            image_receipt.width == 0u || image_receipt.height == 0u) {
+            dm2_v1_asset_loader_free(&loader);
+            free(graphics);
+            fprintf(stderr,
+                    "FAIL: HeroType %u source image-buffer fallback is inconsistent\n",
+                    (unsigned)hero_type);
+            return 1;
+        }
+        printf("HeroType %u image owner: %s (%u x %u, data=%04x)\n",
+               (unsigned)hero_type,
+               image_receipt.used_default_image ? "MISCELLANEOUS/FE/FE" :
+                   "CHAMPIONS/HeroType/0",
+               image_receipt.width, image_receipt.height,
+               image_receipt.selected_data_index);
+    }
     if (direct_count != 0) {
         dm2_v1_asset_loader_free(&loader);
         free(graphics);

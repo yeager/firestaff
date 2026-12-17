@@ -92754,6 +92754,127 @@ static void m11_draw_dm2_source_inventory_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
+static int m11_draw_dm2_source_inventory_status(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader,
+    const DM2_V1_InventoryPanelSurveyFrameReceipt *survey)
+{
+    static const uint16_t label_rects[3] = {0x1f4u, 0x1f5u, 0x1f6u};
+    uint16_t label_fields[3];
+    uint16_t bar_rects[2];
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_SkprojectDrawFoodWaterPoisonPanelReceipt panel;
+    int champion;
+
+    if (!state || !framebuffer || !loader || !survey || !survey->valid)
+        return 0;
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    if (!profile || (profile->platform != DM2_PLATFORM_PC_EN &&
+                     profile->platform != DM2_PLATFORM_PC_FR)) return 0;
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (champion < 0 ||
+        champion >= (int)DM2_V1_INTERFACE_HUD_CHAMPION_COUNT ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &hero) ||
+        !dm2_v1_skproject_draw_food_water_poison_panel(
+            hero.food, hero.water, hero.poison, &panel) || !panel.valid)
+        return 0;
+    label_fields[0] = panel.food_text_icon.entry;
+    label_fields[1] = panel.water_text_icon.entry;
+    label_fields[2] = panel.poison_text_icon.entry;
+    bar_rects[0] = panel.food_bar_rect;
+    bar_rects[1] = panel.water_bar_rect;
+
+    /* PC DOS draws food and water labels unconditionally.  Its source
+     * explicitly omits the poison bar because that rect is unavailable, but
+     * shows the poison label while PoisonValue is nonzero. */
+    for (int label = 0; label < 3; ++label) {
+        uint8_t *pixels = NULL;
+        int width = 0, height = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        DM2_V1_BootExpandedRectReceipt rect;
+        if (label == 2 && hero.poison == 0) continue;
+        if (!dm2_v1_query_gdat_summary_image_receipt(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                label_fields[label], &summary) || !summary.accepted ||
+            summary.colors != 16u) continue;
+        pixels = dm2_v1_asset_load_image_field(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+            label_fields[label], &width, &height, &format);
+        memset(&rect, 0, sizeof(rect));
+        if (!pixels || width <= 0 || height <= 0 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !dm2_v1_boot_query_expanded_rect_receipt(
+                profile, label_rects[label], &rect) || !rect.valid ||
+            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
+            rect.rect.h <= 0 || rect.rect.w > width || rect.rect.h > height ||
+            rect.rect.x + rect.rect.w > framebuffer_width ||
+            rect.rect.y + rect.rect.h > framebuffer_height) {
+            dm2_v1_asset_free_pixels(pixels);
+            continue;
+        }
+        for (int y = 0; y < rect.rect.h; ++y) {
+            for (int x = 0; x < rect.rect.w; ++x) {
+                uint8_t index = pixels[(size_t)y * (size_t)width + (size_t)x];
+                if (index != 0x0cu && index < 16u)
+                    framebuffer[(size_t)(rect.rect.y + y) *
+                                (size_t)framebuffer_width +
+                                (size_t)(rect.rect.x + x)] =
+                        summary.palette16[index];
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+
+    for (int bar = 0; bar < 2; ++bar) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        DM2_V1_SkprojectDrawPowerStatBarReceipt bar_plan;
+        int16_t value = bar == 0 ? hero.food : hero.water;
+        int16_t color = bar == 0 ? 5 : 14;
+        const int16_t min_value = -1024;
+        const int16_t max_value = 0x0800;
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, bar_rects[bar], &rect) || !rect.valid ||
+            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
+            rect.rect.h <= 0 || rect.rect.x + rect.rect.w > framebuffer_width ||
+            rect.rect.y + rect.rect.h > framebuffer_height ||
+            !dm2_v1_skproject_draw_power_stat_bar(
+                value, bar_rects[bar], (uint16_t)color, min_value,
+                0, 1, &bar_plan) || !bar_plan.valid) continue;
+        int32_t ratio = ((int32_t)value - min_value) * 10000 /
+                        ((int32_t)max_value - min_value);
+        int scaled_width;
+        int scaled_height;
+        if (ratio <= 0) continue;
+        if (ratio > 10000) ratio = 10000;
+        scaled_width = (rect.rect.w * ratio) / 10000;
+        scaled_height = (rect.rect.h * ratio) / 10000;
+        if (scaled_width == 0) scaled_width = 1;
+        if (scaled_height == 0) scaled_height = 1;
+        uint8_t background = survey->palette16[0];
+        uint8_t foreground = survey->palette16[bar_plan.selected_color & 15u];
+        /* SCALE_RECT scales both axes. With extra_color=0, source draws a
+         * black copy of that scaled bar at the two-pixel GUI border offset,
+         * then the colored bar at the unshifted source rectangle. */
+        for (int y = 0; y < scaled_height; ++y) {
+            for (int x = 0; x < scaled_width; ++x) {
+                int bg_x = rect.rect.x + x + 2;
+                int bg_y = rect.rect.y + y + 2;
+                if (bg_x >= 0 && bg_x < framebuffer_width &&
+                    bg_y >= 0 && bg_y < framebuffer_height)
+                    framebuffer[(size_t)bg_y * (size_t)framebuffer_width +
+                                (size_t)bg_x] = background;
+                framebuffer[(size_t)(rect.rect.y + y) *
+                            (size_t)framebuffer_width +
+                            (size_t)(rect.rect.x + x)] = foreground;
+            }
+        }
+    }
+    return 1;
+}
+
 static int m11_draw_dm2_source_inventory_panel(
     const M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -92871,6 +92992,9 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
+        (void)m11_draw_dm2_source_inventory_status(
+            state, framebuffer, framebuffer_width, framebuffer_height,
+            loader, &survey);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {

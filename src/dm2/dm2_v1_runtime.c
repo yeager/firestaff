@@ -27456,6 +27456,8 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->ench_power = hero->ench_power;
     out_state->ench_aura = hero->ench_aura;
     out_state->food = hero->food;
+    out_state->water = hero->water;
+    out_state->poison = hero->poison;
     out_state->first_item = hero->item[0];
     out_state->heroflag = (uint16_t)hero->heroflag;
     for (unsigned hand = 0u; hand < 3u; ++hand)
