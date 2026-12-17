@@ -29,3 +29,11 @@ not identified. Preserve the payload as opaque
 read-only bytes: do not infer champion or world fields by analogy with FNXS or
 another Dungeon Master version. Saturn save import remains blocked until those
 fields and the post-load state mapping are source-bound.
+
+## Save replacement
+
+Both FNXS writers close the temporary file successfully before replacing the
+previous save. Replacement uses the platform's rename operation with overwrite
+support. A failed write or replacement removes the temporary file and preserves
+the destination. The header rejection test also checks replacement failure
+against an existing directory.

@@ -44397,6 +44397,17 @@ add_executable(test_nexus_v1_dgn_material_raster
         COMMAND test_nexus_v1_dmdf_embedded_blocks
     )
 
+    add_executable(test_nexus_v1_save_header_rejection
+        tests/test_nexus_v1_save_header_rejection.c)
+    target_link_libraries(test_nexus_v1_save_header_rejection PRIVATE
+        firestaff_nexus firestaff_m10)
+    target_include_directories(test_nexus_v1_save_header_rejection PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_v1_save_header_rejection
+        COMMAND test_nexus_v1_save_header_rejection)
+    set_tests_properties(nexus_v1_save_header_rejection PROPERTIES
+        LABELS "tier4;nexus;save_load")
+
     # ── Nexus V1 save slot round-trip (single field, manager-level API) ──
     # Exercises nexus_v1_save_full() -> nexus_v1_load_full() on slot 0 with a
     # deterministic synthetic world + champion pool, and verifies ONE world

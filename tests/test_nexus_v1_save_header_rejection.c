@@ -21,6 +21,7 @@
 #define NTEST_MKDIR(path) _mkdir(path)
 #define NTEST_RMDIR(path) _rmdir(path)
 #define NTEST_UNLINK(path) _unlink(path)
+#define NTEST_ACCESS(path) _access((path), 0)
 #define NTEST_GETPID() _getpid()
 #else
 #include <sys/stat.h>
@@ -29,6 +30,7 @@
 #define NTEST_MKDIR(path) mkdir((path), 0700)
 #define NTEST_RMDIR(path) rmdir(path)
 #define NTEST_UNLINK(path) unlink(path)
+#define NTEST_ACCESS(path) access((path), F_OK)
 #define NTEST_GETPID() getpid()
 #endif
 
@@ -121,6 +123,18 @@ int main(void) {
            "diagnostic from load mirrors probe reason for unknown magic");
     expect(out_header.magic != malformed.magic,
            "failed load keeps output header untouched when probing fails");
+
+    {
+        char target[512];
+        unsigned char payload[] = {1, 2, 3};
+        snprintf(target, sizeof(target), "%s/existing-directory", root);
+        expect(NTEST_MKDIR(target) == 0, "create replacement failure target");
+        result = nexus_v1_save_to_path(target, 0, 0, 0, 0, 0, 0,
+                                       payload, sizeof(payload), NULL, 0);
+        expect(result == NEXUS_SAVE_ERR_WRITE && NTEST_ACCESS(target) == 0,
+               "failed replacement preserves the existing destination");
+        NTEST_RMDIR(target);
+    }
 
     NTEST_UNLINK(path);
     NTEST_RMDIR(root);

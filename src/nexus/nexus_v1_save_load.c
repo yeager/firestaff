@@ -41,10 +41,21 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <windows.h>
 #define NEXUS_MKDIR(path) _mkdir(path)
 #else
 #define NEXUS_MKDIR(path) mkdir((path), 0755)
 #endif
+
+/* Keep the previous save intact if replacing it fails. */
+static int replace_save_file(const char *temporary, const char *path)
+{
+#ifdef _WIN32
+    return MoveFileExA(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(temporary, path) == 0;
+#endif
+}
 
 /* ── CRC-32 (zlib variant, used by many save formats including ReDMCSB) ── */
 
@@ -280,7 +291,8 @@ static Nexus_SaveResult do_save(const char *path,
 
     /* Write to temp file then rename for atomicity */
     char tmp_path[512];
-    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
+    if (snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path) < 0 ||
+        strlen(path) > sizeof(tmp_path) - sizeof(".tmp")) return NEXUS_SAVE_ERR_OPEN;
 
     FILE *f = fopen(tmp_path, "wb");
     if (!f) {
@@ -307,29 +319,33 @@ static Nexus_SaveResult do_save(const char *path,
     hdr.champion_data_size = (uint32_t)champion_data_size;
     hdr.world_data_size = (uint32_t)world_data_size;
 
-    if (fwrite(&hdr, sizeof(hdr), 1, f) != 1) { fclose(f); return NEXUS_SAVE_ERR_WRITE; }
+    if (fwrite(&hdr, sizeof(hdr), 1, f) != 1) goto write_failed;
 
     /* Write champion data */
     if (champion_data_size > 0) {
         if (fwrite(champion_data, 1, champion_data_size, f) != champion_data_size) {
-            fclose(f); return NEXUS_SAVE_ERR_WRITE;
+            goto write_failed;
         }
     }
 
     /* Write world data */
     if (world_data_size > 0) {
         if (fwrite(world_data, 1, world_data_size, f) != world_data_size) {
-            fclose(f); return NEXUS_SAVE_ERR_WRITE;
+            goto write_failed;
         }
     }
 
-    fclose(f);
-
-    /* Atomic rename */
-    remove(path);
-    if (rename(tmp_path, path) != 0) return NEXUS_SAVE_ERR_WRITE;
+    if (fclose(f) != 0 || !replace_save_file(tmp_path, path)) {
+        remove(tmp_path);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     return NEXUS_SAVE_OK;
+
+write_failed:
+    fclose(f);
+    remove(tmp_path);
+    return NEXUS_SAVE_ERR_WRITE;
 }
 
 static Nexus_SaveResult do_load(const char *path,
@@ -943,7 +959,13 @@ Nexus_SaveResult nexus_v1_save_full_to_path_with_runtime(
      * to also append the NGLT tail. Use a temp file + rename for
      * atomicity, mirroring do_save(). */
     char tmp_path[512];
-    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
+    if (snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path) < 0 ||
+        strlen(path) > sizeof(tmp_path) - sizeof(".tmp")) {
+        free(champ_buf);
+        free(world_buf);
+        free(nglt_buf);
+        return NEXUS_SAVE_ERR_OPEN;
+    }
     FILE *f = fopen(tmp_path, "wb");
     if (!f) {
         char dir[512];
@@ -970,7 +992,7 @@ Nexus_SaveResult nexus_v1_save_full_to_path_with_runtime(
     if (write_ok && nglt_size > 0) {
         if (fwrite(nglt_buf, 1, nglt_size, f) != nglt_size) write_ok = 0;
     }
-    fclose(f);
+    if (fclose(f) != 0) write_ok = 0;
     free(champ_buf);
     free(world_buf);
     free(nglt_buf);
@@ -978,8 +1000,10 @@ Nexus_SaveResult nexus_v1_save_full_to_path_with_runtime(
         remove(tmp_path);
         return NEXUS_SAVE_ERR_WRITE;
     }
-    remove(path);
-    if (rename(tmp_path, path) != 0) return NEXUS_SAVE_ERR_WRITE;
+    if (!replace_save_file(tmp_path, path)) {
+        remove(tmp_path);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     if (out_data_size) *out_data_size = champ_size + world_size + nglt_size;
     return NEXUS_SAVE_OK;
