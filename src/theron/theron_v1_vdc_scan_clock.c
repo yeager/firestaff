@@ -11,6 +11,8 @@ bool theron_v1_vdc_scan_frame_begin(Theron_V1_VdcScanClock *clock,
     unsigned blank = vds + vsw + vdw + 1u;
     *clock = (Theron_V1_VdcScanClock){
         .display_wrap = vds + vsw + vdw + vcr + 3u,
+        .display_start_counter = vds + vsw,
+        .display_height = vdw + 1u,
         .vblank_counter = blank > 261u ? 261u : blank,
         .active = true
     };

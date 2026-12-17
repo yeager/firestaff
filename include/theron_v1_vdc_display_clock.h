@@ -15,6 +15,10 @@ typedef struct {
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
     Theron_V1_VdcDevice *device);
 int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock);
+/* True at the beginning of an enabled active display period, after
+ * line_begin and before CPU work for that line. Timing is frame-latched.
+ * A changed live VDW is outside the bounded frame-snapshot path. */
+bool theron_v1_vdc_display_at_start(const TheronV1VdcDisplayClock *clock);
 /* After lead-in CPU work on a VBlank line, sample CR bit 3. This
  * latches VDCS_VD when enabled. The caller then runs the two CPU
  * cycles before the VDC IRQ assertion point. */

@@ -59,3 +59,18 @@ bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,uint8_t *s
     clock->irq_asserted=false;
     return true;
 }
+
+bool theron_v1_vdc_display_at_start(const TheronV1VdcDisplayClock *clock)
+{
+    if (!clock || !clock->device || clock->vblank_phase ||
+        !clock->scan.active || !clock->scan.line_started ||
+        clock->scan.display_counter != clock->scan.display_start_counter ||
+        clock->scan.display_start_counter + clock->scan.display_height !=
+            clock->scan.vblank_counter ||
+        !(clock->device->ports.registers[5] & 0xc0u))
+        return false;
+    /* The snapshot renderer currently reads VDW from the live register.
+     * Reject a mid-frame change until it accepts the latched height. */
+    return clock->scan.display_height ==
+        (unsigned)((clock->device->ports.registers[0x0d] & 0x1ffu) + 1u);
+}

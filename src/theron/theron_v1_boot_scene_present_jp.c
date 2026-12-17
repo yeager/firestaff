@@ -47,3 +47,14 @@ bool theron_v1_boot_scene_present_display_start_jp(TheronV1BootScenePresentation
         p->viewport,p->assets,presentation_is_v2,hud_launch_mode,
         framebuffer,width,height)!=0;
 }
+
+bool theron_v1_boot_scene_present_scan_start_jp(TheronV1BootScenePresentationJP *p,
+    const TheronV1VdcDisplayClock *clock,const TheronV1VcePalettePorts *vce,
+    int presentation_is_v2,int hud_launch_mode,
+    unsigned char *framebuffer,int width,int height)
+{
+    if (!p || !clock || p->vdc!=clock->device ||
+        !theron_v1_vdc_display_at_start(clock)) return false;
+    return theron_v1_boot_scene_present_display_start_jp(p,vce,
+        presentation_is_v2,hud_launch_mode,framebuffer,width,height);
+}

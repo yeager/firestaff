@@ -7,6 +7,7 @@
  * are sampled at frame start, while SATB and DCR are sampled at VBlank. */
 typedef struct {
     unsigned line, display_counter, display_wrap, vblank_counter;
+    unsigned display_start_counter, display_height;
     bool active, line_started;
 } Theron_V1_VdcScanClock;
 

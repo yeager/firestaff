@@ -2,6 +2,7 @@
 #define THERON_V1_BOOT_SCENE_PRESENT_JP_H
 
 #include "theron_v1_boot_scene_cold_shadows_jp.h"
+#include "theron_v1_vdc_display_clock.h"
 
 /* One cold draw and its subsequent stable display-start publication.
  * Zero initialize. Referenced launch resources and runtime must outlive
@@ -32,5 +33,13 @@ bool theron_v1_boot_scene_present_draw_jp(
 bool theron_v1_boot_scene_present_display_start_jp(
     TheronV1BootScenePresentationJP *,const TheronV1VcePalettePorts *,
     int presentation_is_v2,int hud_launch_mode,
+    unsigned char *framebuffer,int width,int height);
+/* Scan-clock-qualified publication. Call immediately after line_begin
+ * at the first active line, before CPU work. The caller still owns
+ * stability of the rest of the frame and palette. A mismatched device,
+ * inactive display or unsupported geometry leaves the draw pending. */
+bool theron_v1_boot_scene_present_scan_start_jp(
+    TheronV1BootScenePresentationJP *,const TheronV1VdcDisplayClock *,
+    const TheronV1VcePalettePorts *,int presentation_is_v2,int hud_launch_mode,
     unsigned char *framebuffer,int width,int height);
 #endif

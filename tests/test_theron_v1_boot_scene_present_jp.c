@@ -129,9 +129,27 @@ int main(int argc,char **argv)
     --receipt.world->party.leader_x;
     assert(!theron_v1_boot_scene_present_display_start_jp(&present,NULL,0,0,
         frame,320,200));
-    /* The test supplies a stable display snapshot after source display
-     * initialization. Host timing and IRQ ownership are outside this test. */
-    assert(theron_v1_boot_scene_present_display_start_jp(&present,&vce,0,0,
+    /* Caller advances the actual device scan clock. The cold display
+     * registers determine the first active line. */
+    TheronV1VdcDisplayClock scan={0};
+    assert(theron_v1_vdc_display_frame_begin(&scan,&vdc));
+    assert(!theron_v1_boot_scene_present_scan_start_jp(&present,&scan,&vce,0,0,
+        frame,320,200));
+    while (scan.scan.display_counter!=scan.scan.display_start_counter) {
+        int event=theron_v1_vdc_display_line_begin(&scan);
+        assert(event==0);
+        assert(!theron_v1_boot_scene_present_scan_start_jp(&present,&scan,&vce,0,0,
+            frame,320,200));
+        assert(theron_v1_vdc_display_line_end(&scan,0)>=0);
+    }
+    assert(theron_v1_vdc_display_line_begin(&scan)==0);
+    assert(theron_v1_vdc_display_at_start(&scan));
+    TheronV1VdcDisplayClock wrong=scan;
+    wrong.device=NULL;
+    assert(!theron_v1_boot_scene_present_scan_start_jp(&present,&wrong,&vce,0,0,
+        frame,320,200));
+    assert(present.drawn && !receipt.viewport->native_vdc_frame_ready);
+    assert(theron_v1_boot_scene_present_scan_start_jp(&present,&scan,&vce,0,0,
         frame,320,200));
     assert(!present.drawn && receipt.viewport->native_vdc_frame_ready);
     assert(receipt.viewport->fb.w==320 && receipt.viewport->fb.h==200);

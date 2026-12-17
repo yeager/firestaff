@@ -21,9 +21,52 @@ int main(void)
     theron_v1_vdc_device_init(other);
     TheronV1VdcDisplayClock clock={0};
     uint8_t status=0xff;
+    assert(!theron_v1_vdc_display_at_start(&clock));
     assert(!theron_v1_vdc_display_status_read(&clock,&status) && status==0xff);
     assert(!theron_v1_vdc_display_vblank_sample(&clock));
     assert(!theron_v1_vdc_display_vblank_commit(&clock));
+    /* Source-latched VDS=3, VSW=2, VDW=4, matching the
+     * display-counter transition used by PCE Fast. */
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[5]=0xc0;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=6;++line) {
+        assert(!theron_v1_vdc_display_at_start(&clock));
+        assert(begin_line(&clock)==0);
+        assert(theron_v1_vdc_display_at_start(&clock)==(line==5));
+        if (line==5) {
+            vdc->ports.registers[13]=5;
+            assert(!theron_v1_vdc_display_at_start(&clock));
+            vdc->ports.registers[13]=4;
+            vdc->ports.registers[5]=0;
+            assert(!theron_v1_vdc_display_at_start(&clock));
+            vdc->ports.registers[5]=0x80;
+            assert(theron_v1_vdc_display_at_start(&clock));
+            vdc->ports.registers[5]=0xc0;
+        }
+        assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+    }
+    while (clock.scan.active) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    /* VBlank clamps at 261, so this active area cannot fit in a
+     * complete frame snapshot. */
+    vdc->ports.registers[12]=0xfe06;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[5]=0x80;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=260;++line) {
+        assert(begin_line(&clock)==0);
+        assert(!theron_v1_vdc_display_at_start(&clock));
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
     vdc->ports.registers[15]=1;
     vdc->sat_dma.pending=true;
     assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
