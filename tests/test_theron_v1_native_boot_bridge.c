@@ -629,6 +629,22 @@ int main(int argc,char **argv)
                 fprintf(stderr,"restart dispatch index=%u target=%04x\n",idx,cpu->pc);
             }
         }
+        /* The first indirect stage call can enter the clear helper directly.
+         * Its real trampoline saves the prior pointer below the return. */
+        ram[0x1fa]=0x2a; ram[0x1fb]=0x43;
+        ram[0x1fc]=(uint8_t)(oldptr>>8); ram[0x1fd]=(uint8_t)oldptr;
+        ram[0x1fe]=0x1d; ram[0x1ff]=0x40;
+        *cpu=(TheronV1ColdCpu){.pc=0x6109,.sp=0xf9,.p=0x80};
+        for (unsigned n=0;n<10 && cpu->pc!=0x432b;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu->pc==0x432b && cpu->sp==0xfb);
+        for (unsigned i=0;i<3;i++) {
+            uint8_t op;
+            assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x40d9u+i),&op) && op==0xea);
+        }
         puts("PASS: authentic stage install and live joy retry jump");
         puts("PASS: authentic stage call trampoline");
         puts("PASS: authentic stage one branches and next dispatch");

@@ -72358,6 +72358,16 @@ if(BUILD_TESTING AND TARGET firestaff_theron)
     add_test(NAME theron_v1_native_irq_5120 COMMAND test_theron_v1_native_irq_5120)
     set_tests_properties(theron_v1_native_irq_5120 PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_irq_519f tests/test_theron_v1_native_irq_519f.c)
+    target_link_libraries(test_theron_v1_native_irq_519f PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_irq_519f PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_irq_519f PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_irq_519f COMMAND test_theron_v1_native_irq_519f)
+    set_tests_properties(theron_v1_native_irq_519f PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_clip_prefix.c")

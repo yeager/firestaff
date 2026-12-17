@@ -830,8 +830,11 @@ bool theron_v1_native_stage_restart_step(TheronV1SceneColdMappedBus *b,
         if (!rd(b,(uint16_t)(0x6148u+i),&v) || v!=code[i]) return false;
     TheronV1ColdCpu c=*cpu;
     if (c.pc>=0x6109u && c.pc<=0x6114u) {
-        if (!stage_zero_frame(b,c.sp,0,0x4a,0x61) || !stage_root_frame(b,c.sp,2))
-            return false;
+        bool restart=stage_zero_frame(b,c.sp,0,0x4a,0x61) &&
+            stage_root_frame(b,c.sp,2);
+        bool trampoline=stage_zero_frame(b,c.sp,0,0x2a,0x43) &&
+            stage_root_frame(b,c.sp,4);
+        if (!restart && !trampoline) return false;
     } else if (c.pc<=0x614eu) {
         if (!stage_root_frame(b,c.sp,0)) return false;
     } else if (c.sp!=0xffu) return false;
@@ -846,7 +849,9 @@ bool theron_v1_native_stage_restart_step(TheronV1SceneColdMappedBus *b,
             return false;
         c.pc+=3; n=5; break;
     case 0x6114:
-        if (!boot_return(b,&c,0x614a)) return false;
+        if (stage_zero_frame(b,c.sp,0,0x4a,0x61)) {
+            if (!boot_return(b,&c,0x614a)) return false;
+        } else if (!boot_return(b,&c,0x432a)) return false;
         n=7; break;
     case 0x614b: c.p|=4u; ++c.pc; n=2; break;
     case 0x614c: c.x=0xff; nz(&c,c.x); c.pc+=2; n=2; break;

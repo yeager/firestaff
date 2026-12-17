@@ -4409,10 +4409,99 @@ static TheronV1LoadedEntryResult loaded_irq_5120(TheronV1SceneColdMappedBus *b,
     return THERON_LOADED_ENTRY_STEP;
 }
 
+
+/* $519F consumes the live descriptor pointed to by $48. The nonzero
+ * path either updates its counter or dispatches via a pair of bytes pushed
+ * for RTS. The latter is a computed jump, leaving the $5162 frame intact. */
+static TheronV1LoadedEntryResult loaded_irq_519f(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0xb2,0x48,0x29,0x02,0xf0,0x42,0xa0,0x0c,0xb1,0x48,0x85,0x4a,0xc8,0xb1,0x48,0x85,
+        0x4b,0xa0,0x08,0xb1,0x48,0xf0,0x05,0x3a,0x91,0x48,0xd0,0x2c,0x64,0x3e,0x64,0x3f,
+        0xa4,0x3e,0xb1,0x4a,0xe6,0x3e,0x0a,0xa8,0xa9,0xe8,0x85,0x38,0xa9,0x51,0x85,0x39,
+        0xc8,0xb1,0x38,0x48,0x88,0xb1,0x38,0x48,0x60,0xa0,0x0c,0xa5,0x4a,0x18,0x65,0x3e,
+        0x91,0x48,0xc8,0x62,0x65,0x4b,0x91,0x48,0x60,
+    };
+    uint8_t v,lo,hi;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+#define Z(a,v) R((uint16_t)(0x2000u|(uint8_t)(a)),(v))
+#define S(a,v) W((uint16_t)(0x2000u|(uint8_t)(a)),(v))
+#define PTR(z,idx,out) (Z(z,&lo) && Z((uint8_t)((z)+1u),&hi) && \
+        R((uint16_t)((lo|((uint16_t)hi<<8))+(idx)),(out)))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+        b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x82 && b->mpr[7]==0);
+    unsigned depth=cpu->pc==0x51d7 ? 2u :
+        (cpu->pc==0x51d3 || cpu->pc==0x51d4 || cpu->pc==0x51d6) ? 1u : 0u;
+    G(dir_frame(b,cpu->sp,depth,0x5162) && dir_frame(b,cpu->sp,depth+3u,0x49ce));
+    for (unsigned i=0;i<sizeof code;i++) G(R((uint16_t)(0x519fu+i),&v) && v==code[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x519f: G(PTR(0x48,0,&c.a)); nz(&c,c.a); c.pc=0x51a1; n=7; break;
+    case 0x51a1: c.a&=2u; nz(&c,c.a); c.pc=0x51a3; n=2; break;
+    case 0x51a3: c.pc=(c.p&2u) ? 0x51e7 : 0x51a5; n=(c.p&2u) ? 4 : 2; break;
+    case 0x51a5: case 0x51b0:
+        c.y=c.pc==0x51a5 ? 12 : 8;
+        nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0x51a7: case 0x51ac: case 0x51b2:
+        G(PTR(0x48,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x51a9: case 0x51ae:
+        G(S(c.pc==0x51a9 ? 0x4a : 0x4b,c.a)); c.pc+=2; n=4; break;
+    case 0x51ab: case 0x51cf:
+        ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x51b4: c.pc=(c.p&2u) ? 0x51bb : 0x51b6; n=(c.p&2u) ? 4 : 2; break;
+    case 0x51b6: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x51b7: {
+        G(Z(0x48,&lo) && Z(0x49,&hi) &&
+          W((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a));
+        c.pc=0x51b9; n=7; break;
+    }
+    case 0x51b9: c.pc=(c.p&2u) ? 0x51bb : 0x51e7; n=(c.p&2u) ? 2 : 4; break;
+    case 0x51bb: case 0x51bd:
+        G(S(c.pc==0x51bb ? 0x3e : 0x3f,0)); c.pc+=2; n=4; break;
+    case 0x51bf:
+        G(Z(0x3e,&c.y)); nz(&c,c.y); c.pc+=2; n=4; break;
+    case 0x51c1:
+        G(PTR(0x4a,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x51c3:
+        G(Z(0x3e,&v)); ++v; G(S(0x3e,v)); nz(&c,v); c.pc+=2; n=6; break;
+    case 0x51c5:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x51c6: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x51c7: case 0x51cb:
+        c.a=c.pc==0x51c7 ? 0xe8 : 0x51; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x51c9: case 0x51cd:
+        G(S(c.pc==0x51c9 ? 0x38 : 0x39,c.a)); c.pc+=2; n=4; break;
+    case 0x51d0: case 0x51d4:
+        G(PTR(0x38,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x51d2: case 0x51d6:
+        G(push(b,&c,c.a)); ++c.pc; n=3; break;
+        case 0x51d3: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x51d7: case 0x51e7:
+        G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef PTR
+#undef S
+#undef Z
+#undef W
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 && ((cpu->pc>=0x519fu && cpu->pc<=0x51d7u) || cpu->pc==0x51e7u))
+        return loaded_irq_519f(b,cpu,cycles);
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x5120u && cpu->pc<=0x5162u)
         return loaded_irq_5120(b,cpu,cycles);
     if (b && b->mpr[2]==0x82 &&
