@@ -1,5 +1,11 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — CSB near stairs, wall impacts and inventory frames
+
+Restored F0125/F0126 near side stairs and wall collision damage at map
+boundaries. F31 inventory status frames now follow the native food, water,
+poison and attribute conditions.
+
 ## 2026-12-17 — CSB front wall faces and native identity
 
 Restored the side and front wall ornament passes for D2L/R and D3L/R,

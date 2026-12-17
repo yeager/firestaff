@@ -1983,6 +1983,65 @@ static void test_native_d3c_front_stairs(void)
     check_int("stairs.d3c.side.no_front", calls, 0);
 }
 
+static int test_d0_side_stairs_graphic(void *user, int index,
+                                      const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 9};
+    (void)user;
+    if (index != 125) return 0;
+    *pixels = bitmap;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d0_side_stairs_geometry(void *user, int graphic, int zone,
+                                       int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 125 || (zone != 832 && zone != 833) ||
+        width != 2 || height != 1) return 0;
+    ++*calls;
+    *x = zone == 832 ? 80 : 90;
+    *y = 100;
+    return 1;
+}
+
+static void test_native_d0_side_stairs(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], up[49] = {0}, screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[3 * 7 + 2] = grid[3 * 7 + 4] = 0x60;
+    aspects[3 * 7 + 2] = aspects[3 * 7 + 4] = 18;
+    up[3 * 7 + 2] = up[3 * 7 + 4] = 1;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0_side_stairs_graphic;
+    cfg.floor_pit_geometry_callback = test_d0_side_stairs_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    cfg.dungeon_stairs_up_grid = up;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d0side.up.geometry", calls, 2);
+    check_int("stairs.d0side.left.pixel", screen[100 * 320 + 80], 7);
+    check_int("stairs.d0side.right.flipped_pixel", screen[100 * 320 + 90], 9);
+    up[3 * 7 + 2] = up[3 * 7 + 4] = 0;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d0side.down.geometry", calls, 2);
+    check_int("stairs.d0side.down.right.flipped_pixel", screen[100 * 320 + 90], 9);
+}
+
 static int test_d2_side_stairs_graphic(void *user, int index,
                                       const uint8_t **pixels, int *width, int *height)
 {
@@ -6570,6 +6629,8 @@ static void test_live_f0172_aspect_materialization(void)
     raw[1 * 3 + 0] = (uint8_t)((5u << 5) | 0x04u); /* closed, visible */
     raw[2 * 3 + 0] = (uint8_t)((5u << 5) | 0x08u); /* open, invisible */
     raw[3 * 3 + 0] = (uint8_t)((5u << 5) | 0x0cu); /* open, visible */
+    raw[1 * 3 + 2] = (uint8_t)((6u << 5) | 0x08u); /* closed fake wall */
+    raw[2 * 3 + 2] = (uint8_t)((6u << 5) | 0x0cu); /* open fake wall */
 
     check_int("csb.f0172.live_aspects.east",
               csb_v1_viewport_build_dungeon_aspect_grids_pc34(
@@ -6590,6 +6651,8 @@ static void test_live_f0172_aspect_materialization(void)
     check_int("csb.f0172.teleporter.closed_visible_corridor", aspects[1], 1);
     check_int("csb.f0172.teleporter.open_hidden_corridor", aspects[2], 1);
     check_int("csb.f0172.teleporter.open_visible_field", aspects[3], 5);
+    check_int("csb.f0172.fakewall.closed_wall", aspects[65], 0);
+    check_int("csb.f0172.fakewall.open_corridor", aspects[66], 1);
     check_int("csb.f0172.live_aspects.north",
               csb_v1_viewport_build_dungeon_aspect_grids_pc34(
                   &dungeon, 0, 0, aspects, stairs_up, pit_invisible), 1);
@@ -6747,6 +6810,7 @@ int main(void)
     test_native_d1c_ceiling_pit();
     test_native_d0_side_ceiling_pits();
     test_native_d3c_front_stairs();
+    test_native_d0_side_stairs();
     test_native_d2_side_stairs();
     test_native_d1_side_stairs();
     test_native_d3_side_front_stairs();

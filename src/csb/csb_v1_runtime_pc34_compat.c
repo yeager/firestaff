@@ -41156,9 +41156,21 @@ static void csb_v1_runtime_apply_wall_collision_f0366(
     if (!profile || !profile->party_state_valid ||
         profile->party_state.ChampionCount <= 0 ||
         !profile->csbwin_random_seed_valid || profile->csbwin_party_sleeping ||
-        !profile->dungeon_handle || csb_v1_dungeon_get_raw_square(
-            profile->dungeon_handle, profile->current_level, target_x, target_y) < 0)
+        !profile->dungeon_handle)
         return;
+    {
+        const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+        int level = profile->current_level;
+        if (!dungeon->raw_data || level < 0 || level >= dungeon->level_count ||
+            dungeon->level_widths[level] <= 0 || dungeon->level_heights[level] <= 0)
+            return;
+        /* DUNGEON.C F0151 returns a wall outside the map. A missing
+         * in-bounds record is still an invalid dungeon, not a wall. */
+        if (target_x >= 0 && target_x < dungeon->level_widths[level] &&
+            target_y >= 0 && target_y < dungeon->level_heights[level] &&
+            csb_v1_dungeon_get_raw_square(dungeon, level, target_x, target_y) < 0)
+            return;
+    }
     rng.seed = profile->csbwin_random_seed;
     for (int pass = 0; pass < 2; ++pass) {
         int cells[4], target = -1;

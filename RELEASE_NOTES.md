@@ -1,4 +1,5 @@
 # Unreleased development notes
+- Restore CSB near side stairs, map boundary collision damage and F31 inventory status frames.
 - Restore CSB side wall ornament passes, wall collision sound and F31J native identity text.
 - Restore F31 side stair zones and wake/input handling for CSB source variants.
 - Restore D1C ceiling pits under open pits and front stairs, and correct F31J inscription background and position.

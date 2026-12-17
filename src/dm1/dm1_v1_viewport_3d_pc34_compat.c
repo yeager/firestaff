@@ -2827,6 +2827,19 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             d0_cell = dm1_viewport_3d_get_dungeon_element(state, d0_x, d0_y);
             d0_element = state->dungeon_aspect_grid ? d0_cell :
                 dm1_viewport_3d_classify_grid_cell(d0_cell);
+            /* ReDMCSB F0125:7978-7990 / F0126:8081-8093:
+             * C18 uses the single C17 bitmap, flipped on the right, and
+             * returns before the corridor F0115 route. */
+            if (state->csb_native_wall_front_ornaments &&
+                d0_element == DM1_VP_ELEMENT_STAIRS_SIDE) {
+                int zone = step->square == DM1_VIEW_SQUARE_D0L ? 832 : 833;
+                int graphic = state->media720_stairs_base > 0 ?
+                    state->media720_stairs_base + 17 : 0;
+                if (graphic > 0)
+                    (void)dm1_viewport_3d_draw_native_zone_graphic(
+                        state, step->square, graphic, zone == 833, zone);
+                continue;
+            }
             if (d0_element == DM1_VP_ELEMENT_PIT) {
                 if (step->square == DM1_VIEW_SQUARE_D0L)
                     (void)dm1_viewport_3d_draw_floor_pit_zone(
@@ -4395,6 +4408,8 @@ static int dm1_viewport_3d_media720_stairs_graphic(
     if (state && state->media720_stairs_base > 0) {
         if (zone == 811 || zone == 812) return state->media720_stairs_base + 4;
         if (zone == 824 || zone == 825) return state->media720_stairs_base + 11;
+        /* C832/C833 share the C17 side-stair bitmap. */
+        if (zone == 832 || zone == 833) return state->media720_stairs_base + 17;
         /* C826/C827 share the C14 side-stair bitmap. */
         if (zone == 826 || zone == 827) return state->media720_stairs_base + 14;
         /* C828-C831 use the separate C15/C16 side stair bitmaps. */

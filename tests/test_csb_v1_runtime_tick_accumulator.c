@@ -14479,7 +14479,7 @@ static void test_csb_f0318_death_drops_slots_in_source_order(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
-static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense, int variant)
+static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int action_defense, int variant, int edge)
 {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData dungeon;
@@ -14492,8 +14492,9 @@ static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int act
     p.dungeon_handle = &dungeon;
     p.variant_id = variant;
     p.current_level = 0;
-    p.party_x = p.party_y = 1;
-    p.party_dir = 0;
+    p.party_x = edge ? 0 : 1;
+    p.party_y = 1;
+    p.party_dir = edge ? 3 : 0;
     p.party_state_valid = 1;
     p.champion_count = p.party_state.ChampionCount = 1;
     p.party_state.Champions[0].CurrentHealth = 100;
@@ -14567,8 +14568,10 @@ static void test_csb_f0313_zero_vitality(void)
     /* F0313 uses the same modulus for 0 and 7. F0366 targets two
      * wound slots and turns their defenses into pending damage. */
     unsigned seed = 8u * 0x9e3779b9u;
-    int zero = test_csb_wall_damage_at_vitality(0, seed, 5, CSB_V1_VARIANT_AMIGA35_EN);
-    int seven = test_csb_wall_damage_at_vitality(7, seed, 5, CSB_V1_VARIANT_ST20_EN);
+    int zero = test_csb_wall_damage_at_vitality(0, seed, 5, CSB_V1_VARIANT_AMIGA35_EN, 0);
+    int seven = test_csb_wall_damage_at_vitality(7, seed, 5, CSB_V1_VARIANT_ST20_EN, 0);
+    CHECK(test_csb_wall_damage_at_vitality(0, seed, 5, CSB_V1_VARIANT_AMIGA35_EN, 1) == 2,
+          "F0151 out-of-map wall applies F0366 collision damage");
     CHECK(zero == 2 && seven == 2,
           "F0313 zero vitality uses the source defense modulus");
 }

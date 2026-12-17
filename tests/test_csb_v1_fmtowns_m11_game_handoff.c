@@ -1165,6 +1165,65 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
 /* Original C696 C554 is type 4 at (104,132), C555 is
  * type 3 at (218,132), in both F31 editions. F0648 uses
  * M653's six-pixel cells and F0644's six rows ending at 132. */
+/* CHAMDRAW.C F0292 blits C033/C034 with C12 transparent
+ * at the C545/C546 border, one pixel outside the 16x16 controls. */
+static int f31_check_inventory_face_borders(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_Champion *champ;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    uint8_t actual[320 * 200];
+    uint16_t stats[CSB_V1_STAT_COUNT][3];
+    int16_t food, water;
+    uint8_t poison;
+    int owner, vx, vy, ok = 1;
+    if (!view || !view->inventoryPanelActive || !view->csbBootProfile) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS ||
+        !csb_v1_media720_f0635_f31_face_rectangles(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, face)) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    food = champ->Food; water = champ->Water; poison = champ->PoisonEventCount;
+    memcpy(stats, champ->Statistics, sizeof(stats));
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    champ->Food = champ->Water = 0; champ->PoisonEventCount = 0;
+    for (int i = CSB_V1_STAT_STR; i <= CSB_V1_STAT_ANTIFIRE; ++i)
+        champ->Statistics[i][CSB_V1_STAT_CUR] = champ->Statistics[i][CSB_V1_STAT_MAX];
+    for (int wounded = 0; wounded < 2 && ok; ++wounded) {
+        const M11_AssetSlot *border;
+        int visible = 0;
+        if (wounded) {
+            champ->Food = -1;
+            champ->Statistics[CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_MAX] = 1;
+            champ->Statistics[CSB_V1_STAT_ANTIFIRE][CSB_V1_STAT_CUR] = 0;
+        }
+        f31_draw_source_frame(view, actual, 320, 200);
+        border = M11_AssetLoader_Load(&view->assetLoader, wounded ? 34u : 33u);
+        if (!border || !border->loaded || !border->pixels ||
+            border->width != 18 || border->height != 18) { ok = 0; break; }
+        for (int i = 0; i < 2; ++i) {
+            int left = vx + face[i].x - 1, top = vy + face[i].y - 1;
+            if (left < 0 || top < 0 || left + 18 > 320 || top + 18 > 200) {
+                ok = 0; break;
+            }
+            for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+                uint8_t pixel;
+                if (x != 0 && x != 17 && y != 0 && y != 17) continue;
+                pixel = border->pixels[y * 18 + x];
+                if (pixel == 12) continue;
+                ++visible;
+                if (actual[(top + y) * 320 + left + x] != pixel) ok = 0;
+            }
+        }
+        if (!visible) ok = 0;
+    }
+    champ->Food = food; champ->Water = water; champ->PoisonEventCount = poison;
+    memcpy(champ->Statistics, stats, sizeof(stats));
+    return ok;
+}
+
 static int f31_check_inventory_load(M11_GameViewState *view)
 {
     const CSB_V1_BootProfile *profile;
@@ -7162,6 +7221,8 @@ int main(void)
               "F31 F0292 C553 presents the selected name and title in source colors");
         CHECK(f31_check_inventory_load(&view),
               "F31 F0292 C554/C555 present native load and maximum in source colors");
+        CHECK(f31_check_inventory_face_borders(&view),
+              "F31 F0292 C545/C546 present native normal and wounded borders");
         {
             CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
             int owner = view.dm1InventoryChampionOrdinal - 1;

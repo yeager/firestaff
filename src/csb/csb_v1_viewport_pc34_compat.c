@@ -5988,6 +5988,10 @@ int csb_v1_viewport_build_dungeon_aspect_grids_pc34(
                  * Both representations draw floor ornaments/things. */
                 if ((raw & 0x0c) != 0x0c)
                     out_aspect_grid[cell] = 1;
+            } else if (type == 6) {
+                /* F0172 DUNGEON.C:2651-2665: a closed fake wall
+                 * is a wall; an open one follows the corridor route. */
+                out_aspect_grid[cell] = (raw & 0x04) ? 1 : 0;
             } else if (type == 3) {
                 out_aspect_grid[cell] =
                     (((raw >> 3) & 1) == (direction & 1)) ? 18 : 19;

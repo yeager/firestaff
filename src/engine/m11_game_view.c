@@ -12550,6 +12550,23 @@ static void m11_draw_csb_fmtowns_object_panel_indicator(
     M11_AssetLoader_Blit(icon, fb, width, height, vx + x, vy + y, 8);
 }
 
+/* CHAMDRAW.C F0292 draws the 18x18 C033/C034 borders around
+ * C545/C546, with C12 transparent. The eye reflects statistics 1..6
+ * in ReDMCSB order, which map to STR..ANTIFIRE in the runtime.
+ * Luck is excluded. The mouth reflects food, water and poison. */
+static unsigned int m11_csb_fmtowns_face_border_graphic(
+    const CSB_V1_Champion *champ, int eye)
+{
+    if (!champ) return 0u;
+    if (!eye)
+        return champ->Food < 0 || champ->Water < 0 || champ->PoisonEventCount
+            ? 34u : 33u;
+    for (int i = CSB_V1_STAT_STR; i <= CSB_V1_STAT_ANTIFIRE; ++i)
+        if (champ->Statistics[i][CSB_V1_STAT_CUR] <
+            champ->Statistics[i][CSB_V1_STAT_MAX]) return 34u;
+    return 33u;
+}
+
 /* PANEL.C F0352:2146-2152 and F0353:2176-2179 draw the
  * opaque C203/C202 icon into F31 C546. This is separate from the
  * C019 object-description indicator at C503. */
@@ -12567,6 +12584,26 @@ static void m11_draw_csb_fmtowns_eye_button(
         return;
     if (face[1].width != 16 || face[1].height != 16) return;
     csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    if (bp->runtime.party_state_valid) {
+        int owner = m11_inventory_champion_index(state);
+        if (owner >= 0 && owner < bp->runtime.party_state.ChampionCount &&
+            owner < CSB_V1_MAX_CHAMPIONS &&
+            bp->runtime.party_state.Champions[owner].CurrentHealth) {
+            const CSB_V1_Champion *champ =
+                &bp->runtime.party_state.Champions[owner];
+            for (int i = 0; i < 2; ++i) {
+                unsigned int graphic = m11_csb_fmtowns_face_border_graphic(champ, i);
+                const M11_AssetSlot *border;
+                if (!m11_csb_install_runtime_source_graphic(state, graphic)) continue;
+                border = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
+                if (border && border->loaded && border->pixels &&
+                    border->width == 18 && border->height == 18)
+                    M11_AssetLoader_BlitRegion(border, 0, 0, 18, 18,
+                        fb, width, height, vx + face[i].x - 1,
+                        vy + face[i].y - 1, 12);
+            }
+        }
+    }
     (void)m11_draw_dm_object_icon_index(state, fb, width, height,
         state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
 }
