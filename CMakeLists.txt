@@ -73953,6 +73953,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_flat_placement_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_scene_depth_selection_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_depth_selection_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_scene_depth_selection_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_scene_bucket_trace_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_bucket_trace_real.py
