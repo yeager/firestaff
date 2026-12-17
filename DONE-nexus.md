@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Source floor decorations
+
+- The bounded Structure1F decoder uniquely matches 32 captured title nodes to retail records. Real-data checks verify six SH2 opcode anchors and reject duplicate and truncated input. Two captured nodes remain unbound.
+
 ## 2026-12-17 — Retail heading and scene evidence
 
 - The SH2 vector producer and retail trig table resolve all four cardinal headings. North and East are calibrated by paired movement captures. South and West follow from the verified vector arithmetic.

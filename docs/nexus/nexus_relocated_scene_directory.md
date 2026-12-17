@@ -61,10 +61,28 @@ Structure1A kind 0 and four flat, zero-height corners.
 
 Twenty-five captured title nodes match the decoded source index, position
 and angles. The observed grid rotations include all four values. The
-remaining 34 directory-bound nodes reference procedural mesh entries
-outside this direct Structure1A subset. Their construction remains open.
+remaining 34 directory-bound nodes lie outside this direct Structure1A
+subset. The floor-decoration decoder below binds 32 of them.
 The decoder does not construct links or establish the complete scene root.
 
 Run `nexus_flat_placement_real` with the title camera evidence
 variables. The test checks the retail and WRAM hashes and rejects
 out-of-range coordinates.
+
+## Floor decorations
+
+The Structure1F floor-decoration family provides a second source of
+scene placements. The descriptor builder at `0x060166be` through
+`0x060167ea` and the node builder at `0x06013888` establish the record
+fields used by the bounded decoder. It accepts flat, zero-height
+corners and converts signed byte offsets to fixed-point positions.
+
+The native matcher requires a unique source record with the same mesh
+index, position and angle words. Thirty-two captured nodes match.
+Two source records do not occur in the captured scene, and two captured nodes
+remain unbound. The matcher does not establish scene links or live
+ownership.
+
+Run `nexus_floor_decoration_real` with the title camera evidence
+variables. The test checks the retail and WRAM hashes, six SH2 opcode
+anchors, unique matches, and rejection of duplicate and truncated input.

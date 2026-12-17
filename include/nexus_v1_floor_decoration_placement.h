@@ -1,0 +1,26 @@
+#ifndef NEXUS_V1_FLOOR_DECORATION_PLACEMENT_H
+#define NEXUS_V1_FLOOR_DECORATION_PLACEMENT_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    uint32_t record_index, structure3_index;
+    int32_t position[3];
+    uint16_t angles[3];
+} Nexus_V1_FloorDecorationPlacement;
+
+/* Decode a source Structure1F floor decoration on flat, zero-height ground.
+ * The caller authenticates the DGN. Output is unchanged on failure. */
+int nexus_v1_floor_decoration_placement(
+    const uint8_t *dgn, size_t size, uint32_t record_index,
+    Nexus_V1_FloorDecorationPlacement *output);
+
+/* Match a captured node to exactly one source floor decoration.
+ * Duplicate matches and unsupported records are rejected. */
+int nexus_v1_floor_decoration_match(
+    const uint8_t *dgn, size_t size, uint32_t structure3_index,
+    const int32_t position[3], const uint16_t angles[3],
+    Nexus_V1_FloorDecorationPlacement *output);
+
+#endif

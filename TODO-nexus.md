@@ -7,7 +7,7 @@ and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 ## Current verification gaps
 
 - Capture direct South and West movement to complement the retail vector derivation.
-- Establish procedural placement for the 34 directory-bound title nodes outside the flat Structure1A subset, and verify scene links and live ownership.
+- Resolve the two remaining directory-bound title nodes after 25 flat placements and 32 floor decorations, and verify scene links and live ownership.
 - Establish warning-time descriptor state and display timing before connecting the indexed VRAM helper to startup.
 
 ## Scene projection and ordering

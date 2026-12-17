@@ -1,0 +1,134 @@
+#include "nexus_v1_floor_decoration_placement.h"
+
+static uint32_t read16(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 8) | p[1];
+}
+
+static uint32_t read32(const uint8_t *p)
+{
+    return (read16(p) << 16) | read16(p + 2);
+}
+
+static const uint8_t *span(const uint8_t *p, size_t size, uint64_t offset,
+                           uint64_t length)
+{
+    if (offset > size || length > (uint64_t)size - offset) return NULL;
+    return p + (size_t)offset;
+}
+
+static int signed_byte(uint8_t value)
+{
+    return value < 128 ? (int)value : (int)value - 256;
+}
+
+static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
+                   uint32_t *record_count, uint32_t *mesh_count,
+                   const uint8_t **grid_data)
+{
+    static const unsigned strides[6] = {8, 12, 16, 12, 12, 16};
+    const uint8_t *header, *structure, *table, *mesh;
+    uint32_t block, blocks, useful, grid_offset, table_offset, mesh_block, mesh_blocks;
+    uint64_t cursor;
+    unsigned i;
+    if (!dgn) return 0;
+    header = span(dgn, size, 0, 0x20);
+    if (!header) return 0;
+    block = read16(header + 12);
+    blocks = read16(header + 14);
+    useful = read32(header + 16);
+    if (!block || !blocks || useful > (uint64_t)blocks * 2048) return 0;
+    structure = span(dgn, size, (uint64_t)block * 2048, useful);
+    if (!structure || useful < 0x38 || structure[2] != 64 || structure[3] != 64)
+        return 0;
+    grid_offset = read32(structure + 0x14);
+    table_offset = read32(structure + 0x34);
+    if (grid_offset > useful || (uint64_t)64 * 64 * 8 > useful - grid_offset ||
+        table_offset > useful || useful - table_offset < 16)
+        return 0;
+    table = structure + table_offset;
+    cursor = 16;
+    for (i = 0; i < 6; ++i) {
+        uint32_t count = read16(table + 4 + 2 * i);
+        uint64_t bytes = (uint64_t)count * strides[i];
+        if (cursor > useful - table_offset || bytes > useful - table_offset - cursor)
+            return 0;
+        if (i == 1) {
+            *record_data = table + (size_t)cursor;
+            *record_count = count;
+        }
+        cursor += bytes;
+    }
+    if (cursor != useful - table_offset) return 0;
+    mesh_block = read16(header + 0x1c);
+    mesh_blocks = read16(header + 0x1e);
+    mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
+    if (!mesh || !mesh_block || !mesh_blocks || mesh_blocks * 2048u < 4)
+        return 0;
+    *mesh_count = read32(mesh);
+    if (!*mesh_count || *mesh_count > (mesh_blocks * 2048u - 4) / 4) return 0;
+    *grid_data = structure + grid_offset;
+    return 1;
+}
+
+int nexus_v1_floor_decoration_placement(
+    const uint8_t *dgn, size_t size, uint32_t index,
+    Nexus_V1_FloorDecorationPlacement *output)
+{
+    const uint8_t *data, *grid, *record;
+    uint32_t count, meshes;
+    unsigned x, z, dx, dz;
+    Nexus_V1_FloorDecorationPlacement result;
+    if (!output || !records(dgn, size, &data, &count, &meshes, &grid) || index >= count)
+        return 0;
+    record = data + (size_t)index * 12;
+    if (record[0] != 0x11 || record[7] != 3 || record[5] >= meshes) return 0;
+    x = record[1];
+    z = record[2];
+    if (x >= 63 || z >= 63) return 0;
+    for (dz = 0; dz < 2; ++dz) {
+        for (dx = 0; dx < 2; ++dx) {
+            const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
+            if (cell[3] || (cell[1] & 0x30)) return 0;
+        }
+    }
+    result.record_index = index;
+    result.structure3_index = record[5];
+    result.position[0] = (int32_t)(x * 0x14000u + 0xa000u) + signed_byte(record[3]) * 1024;
+    result.position[1] = 0;
+    result.position[2] = (int32_t)(z * 0x14000u + 0xa000u) + signed_byte(record[4]) * 1024;
+    result.angles[0] = 0;
+    result.angles[1] = (uint16_t)((uint16_t)record[6] << 8);
+    result.angles[2] = 0;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_floor_decoration_match(
+    const uint8_t *dgn, size_t size, uint32_t mesh,
+    const int32_t position[3], const uint16_t angles[3],
+    Nexus_V1_FloorDecorationPlacement *output)
+{
+    const uint8_t *data, *grid;
+    uint32_t count, meshes, i;
+    int found = 0;
+    Nexus_V1_FloorDecorationPlacement match, candidate;
+    if (!position || !angles || !output ||
+        !records(dgn, size, &data, &count, &meshes, &grid) || mesh >= meshes)
+        return 0;
+    for (i = 0; i < count; ++i) {
+        unsigned j;
+        if (!nexus_v1_floor_decoration_placement(dgn, size, i, &candidate) ||
+            candidate.structure3_index != mesh) continue;
+        for (j = 0; j < 3; ++j)
+            if (candidate.position[j] != position[j] || candidate.angles[j] != angles[j])
+                break;
+        if (j != 3) continue;
+        if (found) return 0;
+        match = candidate;
+        found = 1;
+    }
+    if (!found) return 0;
+    *output = match;
+    return 1;
+}
