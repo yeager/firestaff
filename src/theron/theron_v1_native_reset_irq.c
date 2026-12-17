@@ -585,8 +585,8 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     /* The reset caller retains its existing RTI restoration owner. */
     if (entry && entry->entered && !entry->remaining_master && o->cpu.pc==0xe8e2)
         return 1;
-    int r=theron_v1_native_irq1_step_live(&o->bus,&o->cpu,&o->audio,
-        o->reset.speed,entry,budget);
-    if (r<0 && entry && entry->entered) o->reset.faulted=true;
+    NativeIrqAccess access={&o->bus,&o->cpu,&o->audio,o->reset.speed,false};
+    int r=irq1_step(&access,entry,budget);
+    if (access.faulted) o->reset.faulted=true;
     return r;
 }
