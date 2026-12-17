@@ -71185,6 +71185,26 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_game_timed_${region} PROPERTIES
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(test_theron_v1_native_boot_bridge tests/test_theron_v1_native_boot_bridge.c)
+    target_link_libraries(test_theron_v1_native_boot_bridge PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_boot_bridge PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_boot_bridge PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        if(region STREQUAL "us")
+            set(handoff_kind handoff-us)
+        else()
+            set(handoff_kind handoff)
+        endif()
+        add_test(NAME theron_v1_native_boot_bridge_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_boot_bridge>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_boot_bridge_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_theron_v1_native_cd_coordinator tests/test_theron_v1_native_cd_coordinator.c)
     target_link_libraries(test_theron_v1_native_cd_coordinator PRIVATE firestaff_theron)
     if(MSVC)

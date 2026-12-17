@@ -1,0 +1,36 @@
+#ifndef THERON_V1_NATIVE_BOOT_BRIDGE_H
+#define THERON_V1_NATIVE_BOOT_BRIDGE_H
+#include "theron_v1_native_game_abi_power.h"
+#include "theron_v1_native_game_entry_io.h"
+
+typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
+typedef enum {
+    THERON_BOOT_BRIDGE_ERROR=-1,
+    THERON_BOOT_BRIDGE_STEP=0,
+    THERON_BOOT_BRIDGE_FRAME,
+    THERON_BOOT_BRIDGE_BOUNDARY
+} TheronV1BootBridgeResult;
+/* Start at a fresh, bound power owner using an authenticated profile and
+ * the caller's verified $4002 epoch, IRQ mask and prior pad samples. The
+ * caller owns the live devices, media, storage and power owner at stable
+ * addresses. Publish current input to the power pad before stepping.
+ * Initialization can mutate hardware on failure. Discard the power owner
+ * after failure or close. No firmware or input timeline is synthesized. */
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
+    TheronV1NativePowerOn *,const Theron_V1_BootProfile *,
+    const TheronV1NativeGameEntryIo *,uint16_t horizontal_phase,uint8_t irq_mask);
+/* Budget must be at least 32 scanlines to accommodate grouped source
+ * instructions without partially issuing them. */
+TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(
+    TheronV1NativeBootBridge *,uint64_t scanline_budget);
+/* Call after FRAME and before stepping again. Finish any active scanout
+ * first. The runtime exposes scanout and the live physical input port. */
+bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *);
+TheronV1NativeColdStage2 *theron_v1_native_boot_bridge_stage(TheronV1NativeBootBridge *);
+TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBridge *);
+/* BOUNDARY stops at $8006 or at an unsupported interrupt/service. The
+ * stage remains live for inspection or transfer. A nonzero vector denotes
+ * an external IRQ. The bridge cannot resume after a boundary. */
+uint16_t theron_v1_native_boot_bridge_vector(const TheronV1NativeBootBridge *);
+void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *);
+#endif

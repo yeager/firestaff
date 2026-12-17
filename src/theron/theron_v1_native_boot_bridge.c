@@ -1,0 +1,257 @@
+#include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_native_game_entry_io.h"
+#include "theron_v1_native_game_timed.h"
+#include "theron_v1_native_bm_coordinator.h"
+#include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_loaded_entry.h"
+#include <stdlib.h>
+#include <string.h>
+
+enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
+       BOOT_CD, BOOT_LOADED, BOOT_LOADED_DRAIN };
+struct TheronV1NativeBootBridge {
+    TheronV1NativePowerOn *power;
+    TheronV1NativeColdStage2 stage;
+    TheronV1ColdMemoryValidity validity;
+    TheronV1NativeGameTimed game;
+    TheronV1NativeBmCoordinator bm;
+    TheronV1NativeCdCoordinator cd;
+    TheronV1NativeResetIrqEntry irq;
+    TheronV1ColdCpu interrupted;
+    uint8_t mpr[8],previous;
+    uint64_t remaining;
+    uint16_t vector;
+    TheronV1CpuClockSpeed speed;
+    unsigned phase;
+    bool irq_active,boundary,failed,poll_due;
+};
+
+static bool speed_change(void *ctx,bool high)
+{
+    TheronV1NativeBootBridge *b=ctx;
+    if (!b) return false;
+    b->speed=high ? THERON_CPU_CLOCK_HIGH : THERON_CPU_CLOCK_LOW;
+    return true;
+}
+static bool sample_irq(void *ctx,uint8_t p,TheronV1CpuIrqSample *s)
+{
+    TheronV1NativeBootBridge *b=ctx;
+    uint8_t mask,status;
+    if (!b || !s || !theron_v1_scene_cold_bus_read(&b->stage.runtime.host.bus,0x1402,&mask) ||
+        !theron_v1_scene_cold_bus_read(&b->stage.runtime.host.bus,0x1403,&status)) return false;
+    *s=(TheronV1CpuIrqSample){p,(uint8_t)(~mask&7u),(uint8_t)(status&7u)};
+    *s=theron_v1_native_cold_runtime_cd_irq_sample(&b->stage.runtime,*s);
+    return true;
+}
+static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t vector)
+{ b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY; }
+static TheronV1BootBridgeResult fail(TheronV1NativeBootBridge *b)
+{ b->failed=true; return THERON_BOOT_BRIDGE_ERROR; }
+static TheronV1BootBridgeResult advance_result(TheronV1NativeBootBridge *b,
+    TheronV1ColdStage2TimedResult r)
+{
+    if (r==THERON_STAGE2_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+    if (r==THERON_STAGE2_TIMED_READY || r==THERON_STAGE2_TIMED_STEP ||
+        r==THERON_STAGE2_TIMED_WAIT) return THERON_BOOT_BRIDGE_STEP;
+    return fail(b);
+}
+static bool resume_game(TheronV1NativeBootBridge *b)
+{
+    b->previous=b->stage.runtime.host.cpu.p;
+    if (!theron_v1_native_game_timed_service_resume(&b->game,b->previous)) return false;
+    b->phase=BOOT_GAME;
+    return true;
+}
+/* IRQ1 arbitration for source fragments outside the game timed owner. */
+static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
+    TheronV1CpuIrqSample *sample,bool *handled,uint64_t budget)
+{
+    TheronV1ColdStage2Timed *t=&b->stage.stage2;
+    TheronV1SceneColdHost *h=t->host;
+    *handled=true;
+    if (b->irq_active) {
+        int r=theron_v1_native_irq1_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget);
+        if (r<0) return fail(b);
+        if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==1) {
+            if (!b->irq.completed) return boundary(b,0);
+            TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
+            if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
+                a->y!=c->y || a->p!=c->p || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
+            b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
+            b->previous=c->p;
+        }
+        return THERON_BOOT_BRIDGE_STEP;
+    }
+    if (!sample_irq(b,b->previous,sample)) return fail(b);
+    uint16_t vec=theron_v1_cpu_irq_vector(*sample);
+    if (!vec) { *handled=false; return THERON_BOOT_BRIDGE_STEP; }
+    if (vec!=0xfff8) return boundary(b,vec);
+    b->interrupted=h->cpu; memcpy(b->mpr,h->bus.mpr,8);
+    if (!theron_v1_native_irq1_enter_live(&h->bus,&h->cpu,t->audio,b->speed,*sample,&b->irq,budget))
+        return fail(b);
+    b->irq_active=true;
+    return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME : THERON_BOOT_BRIDGE_STEP;
+}
+TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
+    TheronV1NativePowerOn *power,const Theron_V1_BootProfile *profile,
+    const TheronV1NativeGameEntryIo *io,uint16_t phase,uint8_t mask)
+{
+    if (!power || !profile || !io) return NULL;
+    TheronV1NativeBootBridge *b=calloc(1,sizeof *b);
+    if (!b) return NULL;
+    b->power=power; b->speed=THERON_CPU_CLOCK_HIGH;
+    if (!theron_v1_native_game_abi_power_init(power,&b->validity,profile,phase,mask) ||
+        !theron_v1_native_game_entry_io_init(&power->bus,io) ||
+        !theron_v1_native_power_on_stage2_handoff(power,&b->stage,profile,speed_change,b,b->speed) ||
+        !theron_v1_native_game_timed_bind(&b->game,&b->stage.stage2,sample_irq,b,power->cpu.p)) {
+        if (power->handed_off) power->io_line=NULL;
+        free(b); return NULL;
+    }
+    b->previous=power->cpu.p;
+    return b;
+}
+TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
+{
+    if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
+    if (b->boundary) return THERON_BOOT_BRIDGE_BOUNDARY;
+    TheronV1ColdStage2Timed *t=&b->stage.stage2;
+    TheronV1SceneColdHost *h=t->host;
+    if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
+    if (b->phase==BOOT_GAME) {
+        uint16_t vec=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(&b->game,b->speed,budget,&vec);
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==THERON_NATIVE_GAME_TIMED_STEP) return THERON_BOOT_BRIDGE_STEP;
+        if (r==THERON_NATIVE_GAME_TIMED_SERVICE) {
+            uint16_t pc=h->cpu.pc;
+            b->previous=b->game.previous_p;
+            if (pc==0xe057 || pc==0xe04b || pc==0xe051) {
+                if (theron_v1_cold_stage2_timed_startup_service_begin(t,speed_change,b)!=THERON_STAGE2_TIMED_WAIT)
+                    return fail(b);
+                b->phase=BOOT_STARTUP;
+            } else if (pc==0xe07b) b->phase=BOOT_COLORS;
+            else if (pc==0xe04e || pc==0xe054) {
+                if (!theron_v1_native_bm_begin(&b->bm,t,pc==0xe054,b->speed)) return fail(b);
+                b->previous=b->game.previous_p; b->phase=BOOT_BM;
+            } else if (pc==0xe009 || pc==0xe00f || pc==0xec05 || pc==0xf104) {
+                if (!theron_v1_native_cd_begin(&b->cd,t)) return fail(b);
+                b->previous=b->game.previous_p; b->phase=BOOT_CD;
+            } else return boundary(b,0);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_UNSUPPORTED || r==THERON_NATIVE_GAME_TIMED_IRQ_OTHER ||
+            r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) return boundary(b,vec);
+        return fail(b);
+    }
+    if (b->phase==BOOT_STARTUP || b->phase==BOOT_BM_WAIT) {
+        /* These existing service owners hold I set during their VBlank wait.
+         * Advance in bounded slices so frame and input publication remain live. */
+        if (!(h->cpu.p&4u)) return boundary(b,0);
+        TheronV1ColdStage2TimedResult r;
+        if (!b->poll_due) {
+            uint64_t used=0;
+            r=theron_v1_cold_stage2_timed_service_advance(t,1000,budget,&used);
+            if (r!=THERON_STAGE2_TIMED_READY && r!=THERON_STAGE2_TIMED_FRAME) return fail(b);
+            b->poll_due=true;
+            if (r==THERON_STAGE2_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+        }
+        b->poll_due=false;
+        r=b->phase==BOOT_STARTUP ? theron_v1_cold_stage2_timed_startup_service_poll(t) :
+            b->bm.prefix.deleting ? theron_v1_cold_stage2_timed_bm_delete_poll(t) :
+            theron_v1_cold_stage2_timed_bm_read_poll(t);
+        if (r==THERON_STAGE2_TIMED_READY) return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        return advance_result(b,r);
+    }
+    if (b->phase==BOOT_BM || b->phase==BOOT_CD) {
+        TheronV1CpuIrqSample s;
+        if (!sample_irq(b,b->previous,&s)) return fail(b);
+        uint8_t p=h->cpu.p;
+        if (b->phase==BOOT_BM) {
+            TheronV1NativeBmResult r=theron_v1_native_bm_step(&b->bm,s,speed_change,b,budget);
+            b->previous=p;
+            if (r==THERON_NATIVE_BM_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+            if (r==THERON_NATIVE_BM_STEP) return THERON_BOOT_BRIDGE_STEP;
+            if (r==THERON_NATIVE_BM_WAIT) { b->phase=BOOT_BM_WAIT; return THERON_BOOT_BRIDGE_STEP; }
+            if (r==THERON_NATIVE_BM_IRQ_EXTERNAL) return boundary(b,theron_v1_cpu_irq_vector(s));
+            return fail(b);
+        }
+        uint16_t vec=0;
+        TheronV1NativeCdResult r=theron_v1_native_cd_step(&b->cd,b->speed,s,budget,&vec);
+        b->previous=p;
+        if (r==THERON_NATIVE_CD_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==THERON_NATIVE_CD_STEP) return THERON_BOOT_BRIDGE_STEP;
+        if (r==THERON_NATIVE_CD_READY) return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        if (r==THERON_NATIVE_CD_HANDOFF) { b->previous=h->cpu.p; b->phase=BOOT_LOADED; return THERON_BOOT_BRIDGE_STEP; }
+        if (r==THERON_NATIVE_CD_IRQ_EXTERNAL) return boundary(b,vec);
+        if (r==THERON_NATIVE_CD_UNSUPPORTED) return boundary(b,0);
+        return fail(b);
+    }
+    if (b->phase==BOOT_COLORS || b->phase==BOOT_LOADED) {
+        if (t->pending_master) {
+            TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_drain(t,budget);
+            return advance_result(b,r);
+        }
+        if (b->remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
+                t->audio,b->remaining,budget,&used);
+            if (used>b->remaining) return fail(b);
+            b->remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+            if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        TheronV1CpuIrqSample s; bool handled=false;
+        TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
+        if (handled) return q;
+        uint8_t p=h->cpu.p;
+        if (b->phase==BOOT_COLORS) {
+            TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_colors_wait_step(t,b->speed,budget);
+            b->previous=p;
+            if (r==THERON_STAGE2_TIMED_READY)
+                return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+            return advance_result(b,r);
+        }
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);
+        if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
+        b->previous=p;
+        b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        if (r==THERON_LOADED_ENTRY_RETURN) {
+            /* The RTS clock must drain before exposing the next owner. */
+            b->phase=BOOT_LOADED_DRAIN;
+        }
+        return THERON_BOOT_BRIDGE_STEP;
+    }
+    if (b->phase==BOOT_LOADED_DRAIN) {
+        if (b->remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
+                t->audio,b->remaining,budget,&used);
+            if (used>b->remaining) return fail(b);
+            b->remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+            if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
+        }
+        return boundary(b,0);
+    }
+    return fail(b);
+}
+bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *b)
+{
+    return b && !b->failed && !b->boundary && !b->stage.runtime.scanout.active &&
+        theron_v1_cold_stage2_timed_next_frame(&b->stage.stage2);
+}
+TheronV1NativeColdStage2 *theron_v1_native_boot_bridge_stage(TheronV1NativeBootBridge *b)
+{ return b ? &b->stage : NULL; }
+TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBridge *b)
+{ return b ? &b->stage.runtime.pad : NULL; }
+uint16_t theron_v1_native_boot_bridge_vector(const TheronV1NativeBootBridge *b)
+{ return b ? b->vector : 0; }
+void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *b)
+{
+    if (!b) return;
+    if (b->power && b->power->handed_off) b->power->io_line=NULL;
+    free(b);
+}

@@ -1,0 +1,99 @@
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_native_game_abi_power.h"
+#include "theron_v1_native_game_timed.h"
+#include "theron_v1_native_bm_coordinator.h"
+#include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_native_game_entry_io.h"
+#include "theron_v1_syscard_cd_exec.h"
+#include "theron_v1_boot.h"
+#include "theron_v1_track02.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static unsigned psg_balance_writes;
+static uint8_t psg_balance;
+static bool read_io(void *c,uint32_t a,uint8_t *v)
+{ (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+static bool write_io(void *c,uint32_t a,uint8_t v)
+{ (void)c; if (a==0x1fe801u) { ++psg_balance_writes; psg_balance=v; }
+  return a>=0x1fe800u && a<0x1ff000u; }
+static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
+{ (void)c; (void)e; (void)l; (void)f; return true; }
+static uint8_t *load(const char *path,size_t *size)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long n=ftell(f); assert(n>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *p=malloc((size_t)n); assert(p);
+    assert(fread(p,1,(size_t)n,f)==(size_t)n); fclose(f);
+    *size=(size_t)n; return p;
+}
+int main(int argc,char **argv)
+{
+    assert(argc==6);
+    size_t n2,n19;
+    uint8_t *t2=load(argv[1],&n2),*t19=load(argv[3],&n19);
+    TheronV1CdToc toc={0}; FILE *f=fopen(argv[5],"r"); assert(f);
+    assert(fscanf(f,"%u %u",&toc.count,&toc.leadout)==2 && toc.count<=99);
+    for (unsigned i=0;i<toc.count;i++) {
+        unsigned n,c,l; assert(fscanf(f,"%u %u %u",&n,&c,&l)==3);
+        toc.tracks[i]=(TheronV1CdTocTrack){n,c,l};
+    }
+    fclose(f);
+    Theron_V1_BootProfile *profile=calloc(1,sizeof *profile); assert(profile);
+    assert(theron_v1_scene_cold_bootstrap_read(t2,n2,argv[2],&profile->scene_cold_bootstrap));
+    profile->assets_verified=1; memcpy(profile->graphics_md5,argv[2],33);
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(ram && cd && vdc);
+    memcpy(backup,"HUBM",4); backup[4]=0; backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,read_io,write_io,NULL};
+    TheronV1VdcDisplayClock display={0}; TheronV1VcePalettePorts vce={0};
+    TheronV1AdpcmSchedule audio={0}; uint8_t control=0;
+    theron_v1_vdc_device_init(vdc); theron_v1_vce_palette_init(&vce);
+    assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+    assert(theron_v1_adpcm_schedule_init(&audio,44100));
+    TheronV1CdMedia *m2=theron_v1_cd_media_open(t2,n2,argv[2]);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(t19,n19,argv[4]);
+    TheronV1CdDrive drive={0};
+    assert(m2 && m19 && theron_v1_cd_drive_bind_disc(&drive,m2,m19,&toc));
+    TheronV1NativePowerOn *power=calloc(1,sizeof *power); assert(power);
+    assert(theron_v1_native_power_on_bind(power,&storage,&drive,&display,&vce,
+        &control,&audio,scan,NULL));
+    assert(theron_v1_host_physical_pad_publish(&power->pad,8,true));
+    bool jp=strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0;
+    TheronV1NativeGameEntryIo io={jp ? 0x57 : 0x58,jp ? 0x57 : 0x58,{8,0,0,0,0}};
+    assert(!theron_v1_native_boot_bridge_open(power,profile,&io,1365,0));
+    TheronV1NativeBootBridge *bridge=theron_v1_native_boot_bridge_open(
+        power,profile,&io,jp ? 306u : 18u,0);
+    assert(bridge);
+    TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(bridge);
+    assert(stage && stage->runtime.host.cpu.pc==0x4002);
+    assert(theron_v1_native_boot_bridge_pad(bridge)==&stage->runtime.pad);
+    assert(theron_v1_native_boot_bridge_step(bridge,1)==THERON_BOOT_BRIDGE_ERROR);
+    unsigned frames=0,steps=0;
+    TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
+    while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) {
+            ++frames;
+            assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        } else if (r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
+            fprintf(stderr,"bridge error=%d pc=%04x steps=%u\n",r,stage->runtime.host.cpu.pc,steps);
+            abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
+    assert(stage->runtime.host.cpu.pc==0x8006 && stage->runtime.host.cpu.sp==0xfc);
+    assert(psg_balance_writes && psg_balance==0 && frames>0);
+    assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
+    fprintf(stderr,"Native boot bridge reached $8006 after %u steps and %u frames\n",steps,frames);
+    theron_v1_native_boot_bridge_close(bridge);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+    free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
+    return 0;
+}
