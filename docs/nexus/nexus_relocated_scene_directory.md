@@ -249,3 +249,12 @@ Run `nexus_flat_grid_project_real` with the title camera evidence variables.
 The grid texture flag builder follows SH-2 `0x06018360`. It retains
 previous values for unwritten slots and reports the descriptor and palette
 allocation counts. Selector-base allocation remains caller-owned.
+
+## Texture bank retirement
+
+The scene texture bank release function returns image allocations to the
+caller-supplied VRAM free list in reverse descriptor order. Palette storage
+remains caller-owned. Callers must retire references before releasing the bank.
+A conflicting descriptor leaves both VRAM and the free-list head unchanged.
+The real-data texture upload test checks this behavior against the captured
+82-entry title bank and verifies the subsequent reload.

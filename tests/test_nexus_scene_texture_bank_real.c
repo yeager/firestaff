@@ -16,6 +16,8 @@ static int load(const char *path, uint8_t *p, size_t n)
 int main(int argc, char **argv)
 {
     static uint8_t ram[1048576], dgn[147456], captured[0x80000], v[0x80000], before[0x80000];
+    static uint8_t released[0x80000];
+    uint8_t captured_descriptors[82 * 10], invalid_descriptors[82 * 10];
     uint8_t desc[830], old[830], header[10] = {0};
     Nexus_V1_GridTextureFlags flags = {{0},0,0,0};
     Nexus_V1_LoaderBases bases;
@@ -37,6 +39,22 @@ int main(int argc, char **argv)
         if (!nexus_v1_scene_vram_release(v,sizeof(v),&head,(uint32_t)word(d)*8u,word(d+8)))
             return 1;
     }
+    /* Compare the production bank retirement with the independent
+     * per-allocation release above, using the captured descriptor table. */
+    memcpy(captured_descriptors, ram + 0x4be44 + 0x14cu * 10u,
+           sizeof(captured_descriptors));
+    memcpy(invalid_descriptors, captured_descriptors, sizeof(invalid_descriptors));
+    memcpy(invalid_descriptors, invalid_descriptors + 10, 10);
+    memcpy(released, captured, sizeof(released));
+    offset = lng(ram + 0x95248);
+    if (nexus_v1_scene_texture_bank_release(released, sizeof(released), &offset,
+            invalid_descriptors, sizeof(invalid_descriptors), 82) ||
+        offset != lng(ram + 0x95248) || memcmp(released, captured, sizeof(released)))
+        return 1;
+    if (!nexus_v1_scene_texture_bank_release(released, sizeof(released), &offset,
+            captured_descriptors, sizeof(captured_descriptors), 82) || offset != head)
+        return 1;
+    memcpy(v, released, sizeof(v));
     memcpy(before,v,sizeof(v)); memset(desc,0xa5,sizeof(desc)); memcpy(old,desc,sizeof(desc));
     offset=head;
     /* The final requested ID is the source terminator. */

@@ -61,3 +61,32 @@ done:
     free(staged_vram);
     return success;
 }
+
+int nexus_v1_scene_texture_bank_release(uint8_t *vram, size_t vram_size,
+    uint32_t *head, const uint8_t *descriptors, size_t descriptor_size,
+    size_t count)
+{
+    uint8_t *staged;
+    uint32_t staged_head;
+    size_t i;
+    if (!vram || vram_size != 0x80000u || !head || !descriptors ||
+        !count || count > descriptor_size / 10u) return 0;
+    staged = malloc(vram_size);
+    if (!staged) return 0;
+    memcpy(staged, vram, vram_size);
+    staged_head = *head;
+    for (i = count; i > 0; --i) {
+        const uint8_t *descriptor = descriptors + (i - 1u) * 10u;
+        uint32_t offset = (uint32_t)read_word(descriptor) * 8u;
+        uint16_t blocks = read_word(descriptor + 8);
+        if (!nexus_v1_scene_vram_release(staged, vram_size, &staged_head,
+                                         offset, blocks)) {
+            free(staged);
+            return 0;
+        }
+    }
+    memcpy(vram, staged, vram_size);
+    *head = staged_head;
+    free(staged);
+    return 1;
+}

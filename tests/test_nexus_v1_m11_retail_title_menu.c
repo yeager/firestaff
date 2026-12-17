@@ -452,10 +452,13 @@ int main(void)
                             fprintf(stderr, "FAIL: committed retail start did not reach DGN evaluation\n");
                             ++failures;
                         } else {
-                            printf("Retail runtime route: %s; handoff=%s; structure1=%d\n",
+                            printf("Retail runtime route: %s; handoff=%s; DGN=%s; plan=%s\n",
                                    route.status ? route.status : "unknown",
                                    route.runtime_handoff.status ? route.runtime_handoff.status : "unknown",
-                                   route.runtime_handoff.structure1_host_provenance.status);
+                                   nexus_v1_dgn_renderer_handoff_status_name(
+                                       route.runtime_handoff.dgn_handoff.status),
+                                   nexus_v1_dgn_renderer_handoff_status_name(
+                                       route.runtime_handoff.render_plan.status));
                         }
                     }
                     if (live_state.nexusState.title_active)
