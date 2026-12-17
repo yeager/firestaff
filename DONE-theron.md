@@ -13544,4 +13544,15 @@ native scene or timing parity.
 - Added $CD0A row staging and the $C6C3 transfer continuation through
   the existing masked/plain bitmap paths. See
   [row staging](docs/theron-v1-scene-row-staging.md).
-  The $C721 empty continuation and source CPU scheduling remain open.
+  The $C721 empty continuation is covered by the separate
+  [bitmap advance bus](docs/theron-v1-bitmap-advance-bus.md).
+  Source CPU scheduling remains open.
+
+- Added $C71A partial transfer and $C721 cursor/address advance on the
+  mapped bus. Controlled tests cover masked and plain transfers and rollover.
+
+## 2026-12-17 — game IRQ pad and raster return
+
+- Added bounded source-backed pad subroutine and raster register restoration.
+  See [host pad IRQ](docs/source-lock/theron-disassembly/theron-host-pad-irq.md).
+  The nonraster timer and $4701/$4707 continuation remain caller-owned.

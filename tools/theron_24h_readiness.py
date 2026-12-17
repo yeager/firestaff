@@ -47,6 +47,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_plane",
     "theron_v1_scene_row_prefix",
     "theron_v1_scene_row_staging",
+    "theron_v1_bitmap_advance_bus",
+    "theron_v1_host_pad_irq",
     "theron_v1_scene_initial_slots_jp",
     "theron_v1_scene_initial_slots_trace",
     "theron_v1_scene_cold_camera_trace",
