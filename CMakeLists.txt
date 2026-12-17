@@ -72104,6 +72104,11 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         --test "$<TARGET_FILE:test_theron_v1_scene_bitmap>")
     set_tests_properties(theron_v1_scene_bitmap_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_object_pipeline_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_object_pipeline_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_object_pipeline>")
+    set_tests_properties(theron_v1_scene_object_pipeline_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 add_executable(test_nexus_v1_scene_mesh_bind
