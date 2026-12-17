@@ -147,7 +147,7 @@ static bool cd_write(void *context,uint32_t physical,uint8_t value)
 bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *r,
     TheronV1CdDrive *cd)
 {
-    if (!r || !r->bound || r->cd || r->video.cold!=&r->host.bus ||
+    if (!r || !r->bound || r->cd || r->pad_attached || r->video.cold!=&r->host.bus ||
         r->line.busy || r->audio.busy || r->startup.busy ||
         !theron_v1_host_line_clock_attach_cd(&r->line,cd)) return false;
     r->cd=cd;
@@ -158,6 +158,30 @@ bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *r,
     r->video.write_fallback=cd_write;
     r->video.fallback_context=r;
     return true;
+}
+bool theron_v1_native_cold_runtime_attach_pad(TheronV1NativeColdRuntime *r)
+{
+    if (!r || !r->bound || r->pad_attached || r->video.cold!=&r->host.bus ||
+        r->host.bus.storage.read_other!=theron_v1_scene_physical_video_io_read ||
+        r->host.bus.storage.write_other!=theron_v1_scene_physical_video_io_write ||
+        r->host.bus.storage.other_context!=&r->video ||
+        r->video.read_fallback==theron_v1_scene_physical_pad_read ||
+        r->video.write_fallback==theron_v1_scene_physical_pad_write ||
+        r->line.busy || r->audio.busy || r->cold.busy || r->startup.busy ||
+        r->execution.busy || r->cold.pending_master) return false;
+    theron_v1_scene_physical_pad_bind(&r->pad,0,r->video.read_fallback,
+        r->video.write_fallback,r->video.fallback_context);
+    r->video.read_fallback=theron_v1_scene_physical_pad_read;
+    r->video.write_fallback=theron_v1_scene_physical_pad_write;
+    r->video.fallback_context=&r->pad;
+    r->pad_attached=true;
+    return true;
+}
+TheronV1ScenePhysicalPad *theron_v1_native_cold_runtime_pad(TheronV1NativeColdRuntime *r)
+{
+    return r && r->bound && r->pad_attached && r->video.fallback_context==&r->pad &&
+        r->video.read_fallback==theron_v1_scene_physical_pad_read &&
+        r->video.write_fallback==theron_v1_scene_physical_pad_write ? &r->pad : NULL;
 }
 TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(
     const TheronV1NativeColdRuntime *r,TheronV1CpuIrqSample sample)

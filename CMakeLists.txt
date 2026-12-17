@@ -70966,6 +70966,45 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_recovery.py")
     set_tests_properties(theron_syscard_cd_recovery_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_stage2_handoff tests/test_theron_v1_native_stage2_handoff.c)
+    target_link_libraries(test_theron_v1_native_stage2_handoff PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_stage2_handoff PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_stage2_handoff PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_stage2_handoff COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind handoff --test "$<TARGET_FILE:test_theron_v1_native_stage2_handoff>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_native_stage2_handoff PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_stage2_handoff_us COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind handoff-us --test "$<TARGET_FILE:test_theron_v1_native_stage2_handoff>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_native_stage2_handoff_us PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_reset_timed tests/test_theron_v1_native_reset_timed.c)
+    target_link_libraries(test_theron_v1_native_reset_timed PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_reset_timed PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_reset_timed PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_reset_timed COMMAND test_theron_v1_native_reset_timed)
+    set_tests_properties(theron_v1_native_reset_timed PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_runtime_pad tests/test_theron_v1_native_runtime_pad.c)
+    target_link_libraries(test_theron_v1_native_runtime_pad PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_runtime_pad PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_runtime_pad PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_runtime_pad COMMAND test_theron_v1_native_runtime_pad)
+    set_tests_properties(theron_v1_native_runtime_pad PROPERTIES
+        LABELS "theron;input;regression")
     add_executable(test_theron_v1_cd_toc tests/test_theron_v1_cd_toc.c)
     target_link_libraries(test_theron_v1_cd_toc PRIVATE firestaff_theron)
     if(MSVC)
@@ -70978,6 +71017,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         --kind toc --test "$<TARGET_FILE:test_theron_v1_cd_toc>"
         --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
     set_tests_properties(theron_v1_cd_toc PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_cd_toc_us COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind toc-us --test "$<TARGET_FILE:test_theron_v1_cd_toc>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_cd_toc_us PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_cold_cd tests/test_theron_v1_native_cold_cd.c)
     target_link_libraries(test_theron_v1_native_cold_cd PRIVATE firestaff_theron)
@@ -71004,6 +71049,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         --kind launch --test "$<TARGET_FILE:test_theron_v1_native_launch>"
         --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
     set_tests_properties(theron_v1_native_launch PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_launch_us COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind launch-us --test "$<TARGET_FILE:test_theron_v1_native_launch>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_native_launch_us PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_reset tests/test_theron_v1_native_reset.c)
     target_link_libraries(test_theron_v1_native_reset PRIVATE firestaff_theron)

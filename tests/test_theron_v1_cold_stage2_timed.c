@@ -1,6 +1,7 @@
 #include "theron_v1_native_cold_stage2.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_physical_pad.h"
 #include "theron_v1_vdc_device.h"
 #include <assert.h>
 #include <stdio.h>
@@ -32,7 +33,10 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
     assert(theron_v1_scene_cold_bootstrap_read(track,(size_t)size,md5,&boot)); free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(ram && cd && vdc);
-    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,read_io,write_io,NULL};
+    TheronV1ScenePhysicalPad pad;
+    theron_v1_scene_physical_pad_bind(&pad,0,read_io,write_io,NULL);
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,
+        theron_v1_scene_physical_pad_read,theron_v1_scene_physical_pad_write,&pad};
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
     TheronV1ColdCpu cpu={0x4002,0x51,0x23,0x45,0xc0,0x01};
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile);
@@ -215,6 +219,21 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4b32 : 0x4b97));
         assert(host->cpu.sp==before_delay.sp && host->cpu.a==before_delay.a &&
             host->cpu.x==before_delay.x && host->cpu.y==before_delay.y);
+        /* Idle pad repeats the actual wait. A live pressed key exits it. */
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<800 && host->cpu.pc!=(region==0xbc ? 0x4b2f : 0x4b94) &&
+            r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4b2f : 0x4b94));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2228,&v) && v==0);
+        pad.held=1;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<800 && host->cpu.pc!=(region==0xbc ? 0x4923 : 0x494b) &&
+            r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4923 : 0x494b));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2228,&v) && v==1);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x222c,&v) && v==1);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,1));
         host->cpu.pc=0x47d1; host->cpu.sp=0xf7; r=THERON_STAGE2_TIMED_STEP;

@@ -3,6 +3,7 @@
 #include "m11_game_view.h"
 #include "gamepad_config_m12.h"
 #include "theron_v1_host_physical_pad.h"
+#include "theron_v1_native_cold_runtime.h"
 
 /* Opt-in SDL sample for a bound native physical port. Call after SDL event
  * pumping. mode comes from the live native state. This does not execute the
@@ -10,4 +11,10 @@
 bool M11_TheronSamplePhysicalPad(const M11_GameViewState *,
     const M12_GamepadStatus *,const M12_GamepadMap *,TheronV1HostPadMode,
     TheronV1ScenePhysicalPad *);
+/* Sample into the live runtime port installed by the native launcher.
+ * The caller owns mode selection and invokes this after SDL event pumping,
+ * before source pad reads. It never advances CPU/device time. */
+bool M11_TheronSampleNativePad(const M11_GameViewState *,
+    const M12_GamepadStatus *,const M12_GamepadMap *,TheronV1HostPadMode,
+    TheronV1NativeColdRuntime *);
 #endif

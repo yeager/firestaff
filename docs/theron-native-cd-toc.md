@@ -10,9 +10,10 @@ changing the output.
 Track 02 and Track 19 named by the CUE are authenticated and compared
 sector by sector with the media bound to the drive. Audio format and
 length are checked. Audio content authentication and filesystem symlink
-confinement remain open. The resolver does not support shared-file CUEs,
-INDEX 00, or postgaps.
+confinement remain open. The resolver supports stored data-track pregaps declared with INDEX 00/01
+when their lengths match the authenticated media. Shared-file CUEs and
+postgaps remain unsupported.
 
 CTest compares the resolver against an independent layout calculation
-using the original JP CUE and files, and checks malformed CUE rejection.
+using the original JP and US CUEs and files, and checks malformed CUE rejection.
 The result can be passed to the native CD drive and launch handoff.

@@ -14,6 +14,7 @@ TheronV1CdMedia *theron_v1_cd_media_open_track19(const uint8_t *track,
     size_t size,const char *md5);
 unsigned theron_v1_cd_media_track(const TheronV1CdMedia *media);
 unsigned theron_v1_cd_media_region(const TheronV1CdMedia *media);
+size_t theron_v1_cd_media_pregap_sectors(const TheronV1CdMedia *media);
 void theron_v1_cd_media_close(TheronV1CdMedia *media);
 /* Track-relative MODE1 user sectors. The opened image remains immutable. */
 size_t theron_v1_cd_media_sector_count(const TheronV1CdMedia *media);

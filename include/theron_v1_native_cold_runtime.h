@@ -2,6 +2,7 @@
 #define THERON_V1_NATIVE_COLD_RUNTIME_H
 
 #include "theron_v1_host_line_clock.h"
+#include "theron_v1_scene_physical_pad.h"
 #include "theron_v1_cd_drive.h"
 #include "theron_v1_cold_start_controller.h"
 #include "theron_v1_scene_host_irq.h"
@@ -30,12 +31,20 @@ typedef struct {
     TheronColdBusReadOther cd_read_fallback;
     TheronColdBusWriteOther cd_write_fallback;
     void *cd_fallback_context;
+    /* Stable-address physical pad, owned by this runtime when attached. */
+    TheronV1ScenePhysicalPad pad;
+    bool pad_attached;
 } TheronV1NativeColdRuntime;
 
 /* Attach a bound CD drive after runtime bind at the same master epoch.
  * The drive and its media must outlive the runtime. No device is reset. */
 bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *,
     TheronV1CdDrive *);
+/* Install the runtime-owned standard pad ahead of the existing I/O fallback.
+ * Attach CD first when present. This does not sample the host or reset the
+ * source IRQ latch. The returned pointer remains valid until runtime teardown. */
+bool theron_v1_native_cold_runtime_attach_pad(TheronV1NativeColdRuntime *);
+TheronV1ScenePhysicalPad *theron_v1_native_cold_runtime_pad(TheronV1NativeColdRuntime *);
 /* Add the live CD level to the CPU's supplied IRQ sample. The CPU owner
  * arbitrates the returned sample and executes the IRQ2 handler. */
 TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(

@@ -69,6 +69,8 @@ unsigned theron_v1_cd_media_track(const TheronV1CdMedia *m)
 { return m ? m->track : 0u; }
 unsigned theron_v1_cd_media_region(const TheronV1CdMedia *m)
 { return m ? m->region : 0u; }
+size_t theron_v1_cd_media_pregap_sectors(const TheronV1CdMedia *m)
+{ return m ? m->gap : 0u; }
 
 void theron_v1_cd_media_close(TheronV1CdMedia *media) { free(media); }
 

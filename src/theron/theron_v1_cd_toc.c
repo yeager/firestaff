@@ -90,7 +90,8 @@ static int audio_sectors(const char *path,uint32_t *count)
 /* Authenticate the data files named by the CUE, then compare their region
  * and logical length with the borrowed media used by the drive. */
 static int data_sectors(const char *path,unsigned track,
-    const TheronV1CdMedia *bound,unsigned sector_width,uint32_t *count)
+    const TheronV1CdMedia *bound,unsigned sector_width,uint32_t *count,
+    uint32_t *stored_gap)
 {
     FILE *f=fopen(path,"rb"); long length; uint8_t *bytes=NULL;
     TheronV1CdMedia *media=NULL; int ok=0;
@@ -120,7 +121,8 @@ static int data_sectors(const char *path,unsigned track,
             !theron_v1_cd_media_read_sector(bound,i,b) || memcmp(a,b,sizeof a))
             goto done;
     }
-    *count=(uint32_t)sectors; ok=1;
+    *count=(uint32_t)sectors;
+    *stored_gap=(uint32_t)theron_v1_cd_media_pregap_sectors(media); ok=1;
 done:
     theron_v1_cd_media_close(media); free(bytes); fclose(f); return ok;
 }
@@ -170,8 +172,8 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
     }
     char names[20][512]={{0}};
     unsigned file_type[20]={0},width[20]={0};
-    uint32_t gaps[20]={0},position=0;
-    unsigned files=0,current=0; uint32_t indices=0,gap_seen=0;
+    uint32_t gaps[20]={0},stored[20]={0},position=0;
+    unsigned files=0,current=0; uint32_t indices=0,gap_seen=0,index_zero=0;
     for (char *line=text;line && *line;) {
         char *next=strchr(line,'\n');
         if (next) *next++=0;
@@ -206,14 +208,21 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
         } else if (equal_ci(op,"PREGAP")) {
             if (!a || b || !current || files!=current ||
                 (gap_seen&(1u<<current)) || (indices&(1u<<current)) ||
+                (index_zero&(1u<<current)) ||
                 !cue_time(a,&gaps[current])) goto done;
             gap_seen|=1u<<current;
         } else if (equal_ci(op,"INDEX")) {
             uint32_t at;
             if (!a || !b || extra || !current || files!=current ||
-                strcmp(a,"01") || !cue_time(b,&at) || at ||
-                (indices&(1u<<current))) goto done;
-            indices|=1u<<current;
+                !cue_time(b,&at) || (indices&(1u<<current))) goto done;
+            if (!strcmp(a,"00")) {
+                if (at || width[current]!=2352u || (index_zero&(1u<<current)))
+                    goto done;
+                index_zero|=1u<<current;
+            } else if (!strcmp(a,"01")) {
+                if (at && !(index_zero&(1u<<current))) goto done;
+                stored[current]=at; indices|=1u<<current;
+            } else goto done;
         } else goto done;
         line=next;
     }
@@ -235,7 +244,9 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
             } else goto done;
         }
         if (n==2 || n==19) {
-            if (!data_sectors(path,n,n==2 ? track02 : track19,width[n],&sectors)) goto done;
+            uint32_t actual_gap;
+            if (!data_sectors(path,n,n==2 ? track02 : track19,width[n],&sectors,&actual_gap) ||
+                stored[n]!=actual_gap) goto done;
         } else {
             if ((file_type[n]==1u && !suffix(names[n],".wav")) ||
                 (file_type[n]==2u && !suffix(names[n],".bin")) ||
@@ -244,6 +255,8 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
         }
         if (gaps[n]>UINT32_MAX-position) goto done;
         position+=gaps[n];
+        if (stored[n]>UINT32_MAX-position) goto done;
+        position+=stored[n];
         toc.tracks[n-1]=(TheronV1CdTocTrack){(uint8_t)n,(uint8_t)(n==2||n==19 ? 4:0),position};
         if (sectors>UINT32_MAX-position) goto done;
         position+=sectors;

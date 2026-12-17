@@ -13082,6 +13082,14 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     return theron_v1_host_physical_pad_publish(port,held,true);
 }
 
+bool M11_TheronSampleNativePad(const M11_GameViewState *view,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map,
+    TheronV1HostPadMode mode,TheronV1NativeColdRuntime *runtime)
+{
+    return M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
+        theron_v1_native_cold_runtime_pad(runtime));
+}
+
 /* Observe held host controls. Host loop iterations are not source IRQs.
  * Sampling is unavailable while the SDL window lacks focus. */
 static void m11_theron_observe_host_motion(M11_GameViewState *view,

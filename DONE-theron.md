@@ -1,3 +1,12 @@
+## 2026-12-17 — connect timed reset and native stage-two ownership
+
+The native reset now projects VDC geometry and the System Card pad setup.
+The timed owner carries the live CD drive and physical pad through the
+$4002 handoff, preserving the pad latch and hardware clock. JP and US
+CUE layouts with stored pregaps are supported. The focused reset, launch,
+CD layout, pad and handoff tests pass on trv2 with original media.
+The subsequent startup path and complete playable native loop remain open.
+
 ## 2026-12-17 — compose cold scan and post-command clipping
 
 The JP cold scan owner now runs supported type-6 detaches and ground

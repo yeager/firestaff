@@ -32,7 +32,8 @@ TheronV1NativeLaunch *theron_v1_native_launch_handoff(
           theron_v1_cd_drive_bind(&l->drive,l->track02,toc)) ||
         !theron_v1_native_cold_runtime_bind(&l->runtime,profile,storage,mpr,cpu,
             display,vce,control,audio,phase,lines,scan,scan_context,speed,changed,speed_context) ||
-        !theron_v1_native_cold_runtime_attach_cd(&l->runtime,&l->drive)) {
+        !theron_v1_native_cold_runtime_attach_cd(&l->runtime,&l->drive) ||
+        !theron_v1_native_cold_runtime_attach_pad(&l->runtime)) {
         theron_v1_native_launch_close(l); return NULL;
     }
     return l;

@@ -1,0 +1,36 @@
+#include "theron_v1_native_stage2_handoff.h"
+
+bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
+    const Theron_V1_BootProfile *profile,const TheronV1SceneColdMappedBus *bus,
+    const TheronV1ColdCpu *cpu,const TheronV1SceneColdBusStorage *raw,
+    const TheronV1ScenePhysicalPad *pad,
+    TheronV1HostAudioClockBridge *clock,TheronV1VcePalettePorts *vce,uint8_t *control,
+    TheronColdServiceSpeed changed,void *context,TheronV1CpuClockSpeed speed)
+{
+    if (!out || !bus || !bus->bound || !cpu || cpu->pc!=0x4002 || !raw || !pad ||
+        !control || !clock || !clock->line || clock->line->vce_control!=control || !clock->audio || clock->busy || clock->faulted ||
+        !theron_v1_host_line_clock_can_advance(clock->line,0,0) ||
+        !clock->line->cd || !clock->line->cd->bound ||
+        clock->line->cd->now!=clock->line->master.elapsed_master ||
+        raw->main_ram!=bus->storage.main_ram || raw->main_size!=bus->storage.main_size ||
+        raw->cd_ram!=bus->storage.cd_ram || raw->cd_size!=bus->storage.cd_size ||
+        raw->backup_ram!=bus->storage.backup_ram || raw->backup_size!=bus->storage.backup_size ||
+        raw->system_rom!=bus->storage.system_rom || raw->rom_size!=bus->storage.rom_size)
+        return false;
+    TheronV1HostLineClock *old=clock->line;
+    if (!theron_v1_native_cold_stage2_bind(out,profile,raw,bus->mpr,cpu,old->display,
+        vce,control,clock->audio,old->master.phase,
+        old->master.completed_lines,old->callback,old->context,speed,changed,context))
+        return false;
+    TheronV1NativeColdRuntime *runtime=&out->runtime;
+    runtime->host.bus.backup_enabled=bus->backup_enabled;
+    runtime->line.master.elapsed_master=old->master.elapsed_master;
+    if (!theron_v1_native_cold_runtime_attach_cd(runtime,old->cd) ||
+        !theron_v1_native_cold_runtime_attach_pad(runtime)) {
+        *out=(TheronV1NativeColdStage2){0}; return false;
+    }
+    runtime->pad.held=pad->held; runtime->pad.select=pad->select;
+    old->bound=false;
+    clock->faulted=true;
+    return true;
+}
