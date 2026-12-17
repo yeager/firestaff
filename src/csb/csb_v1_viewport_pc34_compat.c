@@ -4819,7 +4819,7 @@ static int csb_v1_viewport_draw_native_mixed_d0_fields(
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
-    int lx, ly, rx, ry, ax, ay, above, raw, i, found = 0;
+    int lx, ly, rx, ry, ax, ay, above, raw, i, flux_side, found = 0;
     if (!cfg || cfg->suppress_fluxcages_during_endgame ||
         !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
@@ -4837,9 +4837,14 @@ static int csb_v1_viewport_draw_native_mixed_d0_fields(
     csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, -1, &lx, &ly);
     csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, 1, &rx, &ry);
     raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, lx, ly);
-    if (raw < 0 || ((raw >> 5) & 7) != 1 || !(raw & 0x10)) return 0;
+    if (raw < 0) return 0;
+    flux_side = (((raw >> 5) & 7) == 1 && (raw & 0x10)) ? -1 : 1;
+    if (flux_side > 0 && ((raw >> 5) & 7) != 5) return 0;
+    if (flux_side > 0 && (raw & 0x1c) != 0x0c) return 0;
     raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, rx, ry);
-    if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x1c) != 0x0c) return 0;
+    if (raw < 0) return 0;
+    if (flux_side < 0 && (((raw >> 5) & 7) != 5 || (raw & 0x1c) != 0x0c)) return 0;
+    if (flux_side > 0 && (((raw >> 5) & 7) != 1 || !(raw & 0x10))) return 0;
     for (i = 0; i < 2; ++i) {
         ax = i ? x : rx;
         ay = i ? y : ry;
@@ -4860,12 +4865,19 @@ static int csb_v1_viewport_draw_native_mixed_d0_fields(
         if (!entry->reserved0 || entry->slotIndex < 0) continue;
         if (found || entry->explosionType != C050_EXPLOSION_FLUXCAGE ||
             entry->mapIndex != runtime->current_level ||
-            entry->mapX != lx || entry->mapY != ly) return 0;
+            entry->mapX != (flux_side < 0 ? lx : rx) ||
+            entry->mapY != (flux_side < 0 ? ly : ry)) return 0;
         found = 1;
     }
     if (!found) return 0;
-    csb_v1_viewport_draw_native_fluxcage_square(cfg, dir, x, y, -1, 0);
-    csb_v1_viewport_draw_native_field_pixels(cfg, 1, dm1_v1_field_graphic_index_pc34());
+    /* F0125 finishes D0L before F0126 starts D0R. */
+    if (flux_side < 0) {
+        csb_v1_viewport_draw_native_fluxcage_square(cfg, dir, x, y, -1, 0);
+        csb_v1_viewport_draw_native_field_pixels(cfg, 1, dm1_v1_field_graphic_index_pc34());
+    } else {
+        csb_v1_viewport_draw_native_field_pixels(cfg, -1, dm1_v1_field_graphic_index_pc34());
+        csb_v1_viewport_draw_native_fluxcage_square(cfg, dir, x, y, 1, 0);
+    }
     return 1;
 }
 

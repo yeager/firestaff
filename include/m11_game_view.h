@@ -2260,6 +2260,9 @@ typedef struct M11_GameViewState {
     size_t csbAmigaLayout696Size;
     int csbAmigaInventorySlotValid;
     int16_t csbAmigaInventorySlotXY[30][2];
+    /* F31 entrance F0710 waits for the source PCM channel to finish. */
+    uint32_t csbFmtownsEntranceSoundRemainingUs;
+    unsigned int csbFmtownsEntranceRattleTicks;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

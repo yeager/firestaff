@@ -2814,6 +2814,58 @@ static void test_native_mixed_d0_fields(void)
     check_true("mixed_fields.rng_order", random_state == expected);
 }
 
+static void test_native_reverse_mixed_d0_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    TestMixedFieldOrder order = {{0}, 0};
+    uint8_t raw[49], grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    raw[2 * 7 + 3] = 0xac;
+    raw[4 * 7 + 3] = 0x30;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 4;
+    explosions.entries[0].mapY = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_mixed_field_provider;
+    cfg.graphic_provider_user_data = &order;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("reverse_mixed_fields.asset_count", order.count, 4);
+    check_int("reverse_mixed_fields.left_teleporter", order.indices[0], 76);
+    check_int("reverse_mixed_fields.left_mask", order.indices[1], 75);
+    check_int("reverse_mixed_fields.right_flux", order.indices[2], 77);
+    check_int("reverse_mixed_fields.right_mask", order.indices[3], 75);
+    check_int("reverse_mixed_fields.left_pixel", screen[60 * 320 + 5], 4);
+    check_int("reverse_mixed_fields.right_pixel", screen[60 * 320 + 205], 3);
+    check_true("reverse_mixed_fields.rng_order", random_state == expected);
+}
+
 static void test_runtime_projectile_and_explosion_overlays(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -7219,6 +7271,7 @@ int main(void)
 {
     test_config_defaults_and_setters();
     test_native_mixed_d0_fields();
+    test_native_reverse_mixed_d0_fields();
     test_native_d0r_flux_before_party_teleporter();
     test_runtime_drawer_binding_and_count_helpers();
     test_pc34_f0098_aperture_provider_binding();

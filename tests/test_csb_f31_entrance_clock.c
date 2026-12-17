@@ -23,18 +23,21 @@ int main(void)
         s->csbFmtownsTimerAAccumulatorUs = 0;
         s->csbFmtownsFrameTimerARemaining = 0;
         if (M11_GameView_IdleTickIntervalMs(s, 100) != 16u) ++failures;
+        int final_frame_seen = 0;
         for (unsigned int host = 1; host <= 118; ++host) {
             unsigned int source = host * 16000u / 16632u;
             int expected = source < 20u ? 0 : 1 + (int)((source - 20u) / 3u);
             (void)M11_GameView_AdvanceIdleTick(s);
-            if (source >= 113u) {
+            if (final_frame_seen) {
                 if (s->csbState.startup_entrance_opening_active ||
                     s->csbState.startup_entrance_active) ++failures;
                 break;
             }
             if (!s->csbState.startup_entrance_opening_active ||
                 s->csbState.startup_entrance_opening_step != expected) ++failures;
+            if (expected == 31) final_frame_seen = 1;
         }
+        if (!final_frame_seen) ++failures;
     }
     fprintf(stderr, "F31 entrance clock failures: %d\n", failures);
     free(p); free(s);

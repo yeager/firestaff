@@ -2990,8 +2990,17 @@ G20/G21 table does not establish the S20/S21 input mapping.
 
 F31 entrance opening uses the Timer-A clock and the source’s 20-tick
 delay and three-tick composite cadence. A focused idle test covers both
-languages. Rattle timing and the final sound wait remain under review.
+languages.
 
 F31 status-hand frames now use C12 transparency as in F0291. A
 synthetic test verifies opaque black and transparent C12 pixels. The
 original-media handoff test includes a frame check, pending a media run.
+
+F31 entrance C03 rattles follow the source’s 40-tick deadline at frame
+boundaries. The handoff waits for the entrance PCM duration. A synthetic
+fixture checks three rattles and the final wait. Other hardware channels
+and overlapping long sounds remain unverified.
+
+The D0 mixed-field pass now handles a left teleporter and right fluxcage
+in F0125/F0126 order. A targeted rendering test checks both fields, pixel
+output and random-state ordering. Matched original frames remain open.

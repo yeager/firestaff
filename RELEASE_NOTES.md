@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB D0 mixed teleporter and fluxcage rendering order.
+
+- Correct CSB FM Towns entrance rattle timing and PCM handoff wait.
+
 - Correct CSB FM Towns status-hand frame transparency.
 
 - Correct CSB FM Towns entrance opening cadence using the Timer-A clock.
