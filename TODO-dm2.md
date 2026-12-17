@@ -1,16 +1,18 @@
-2026-12-17 DM2 Mac shop panel click direction: SKWIN's
-`_32cb_00f1_DRAW_PICTURE` records signed vertical click offset, which
-`SHOP_GLASS` uses to step stock forward above the image center and backward
-at/below it; once-only panels always step forward. Firestaff now carries the
-pointer Y through the live M11 wall click and uses the rendered target bounds
-to select the direction. The authenticated Mac retail test routes actual
-upper and lower clicks through M11 and passes; DOS retail wall controls pass,
-and the shop suites pass (6/6, 10/10, and all shop/NPC checks). The Mac test
-checks the direction mapper and accepts both input actions, but it does not
-yet compare the selected GDAT item before and after each click. Stock image
-center alignment, rendered stock changes, purchase, and sale remain open.
-References: SKProject `SkWinCore.cpp::_32cb_00f1_DRAW_PICTURE`,
-`SkWinCore.cpp::_32cb_0f82_SHOP_GLASS`; authentic Mac retail shop panel census.
+2026-12-17 DM2 Mac shop panel correction: the earlier Mac click test was a
+false positive. It clicked the generic full-wall rectangle published for a
+DB3 actuator, although the scene was not rendered through `SHOP_GLASS`; its
+stock stayed at item 0. A source-shaped census of the authentic Mac retail
+dungeon found all eight DB3 `0x3f` records linked to remote DB3 `0x30` floor
+actuators, but their resolved `WALL_GFX` word-value 0x0a types are 0 for all
+eight (one panel has no resolvable index), with no type-2 shop-glass surface.
+The retail test now skips the shop-click subtest rather than counting a
+generic wall click as shop behavior. SKWIN's `_32cb_00f1_DRAW_PICTURE` /
+`_32cb_0f82_SHOP_GLASS` direction rule is carried in the M11 input path, but
+its real stock rotation remains unverified until a source-owned shop-glass
+surface can be exercised. The generic shop-panel click-target admission also
+needs to be bound to a rendered source shop surface. DOS retail wall controls
+pass; shop ownership, provenance, and shop/NPC suites pass. A full Mac census
+run still fails its existing DB1 stair-transition assertion.
 
 2026-12-17 DM2 shop actuator coordinates: SKWIN `SkWinCore.cpp` resolves the
 wall panel from the rendered wall tile, then follows `Actuator::Xcoord()` /
@@ -19,7 +21,10 @@ coordinates can point at a different map cell. Firestaff now resolves the
 0x3f panel and 0x30 floor actuator separately, and uses the embedded floor
 coordinates for stock presence and flagged-item materialization. The
 authentic Macintosh retail census confirms that all eight panel records link
-to a floor shop actuator at a different tile; the panel click is accepted.
+to a floor shop actuator at a different tile. That structural pairing does
+not establish a rendered shop: the Mac WALL_GFX type-2 source gate does not
+match these panels, so the former generic wall click was not valid shop
+interaction evidence.
 Build, 6/6 shop ownership checks, 10/10 runtime provenance checks, and the
 shop/NPC compatibility suite pass. This does not yet verify a rendered shop
 selection/stock advance, purchase, or sale. The earlier 2026-10-31 same-tile

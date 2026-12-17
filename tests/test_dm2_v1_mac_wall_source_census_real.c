@@ -480,6 +480,7 @@ static int exercise_authentic_mac_shop_panel_click(
     DM2_V1_BootExpandedRectReceipt rect7;
     DM2_V1_ViewportRect front_wall;
     int panels = 0;
+    int shop_glass_panels = 0;
     if (!state || !dungeon || !dungeon->record_graph_complete)
         return 0;
     profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
@@ -503,6 +504,27 @@ static int exercise_authentic_mac_shop_panel_click(
                         (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
                             0x7fu) == DM2_ACTUATOR_SHOP_PANEL) {
                         ++panels;
+                        {
+                            const DM2_V1_AssetLoader *loader =
+                                dm2_v1_boot_asset_loader(profile);
+                            uint8_t list[16];
+                            uint16_t kind = 0u;
+                            int count = dm2_v1_dungeon_get_map_wall_gfx_list(
+                                dungeon, map, list, 16);
+                            int ordinal = (dm2_v1_dungeon_read_record_u16(
+                                dungeon, record + 4) >> 12) & 15;
+                            int gfx = count > 0 && ordinal > 0 && ordinal <= count
+                                ? list[ordinal - 1] : -1;
+                            if (gfx < 0 || !loader ||
+                                !dm2_v1_asset_load_word_value(
+                                    loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                                    (uint8_t)gfx, 0x0a, &kind) || kind != 2u) {
+                                walk = dm2_v1_dungeon_get_next_thing(
+                                    dungeon, (uint16_t)walk);
+                                continue;
+                            }
+                            ++shop_glass_panels;
+                        }
                         const int face = ((uint16_t)walk >> 14) & 3;
                         const int party_dir = (face + 2) & 3;
                         const int px = x + dx[face];
@@ -566,16 +588,23 @@ static int exercise_authentic_mac_shop_panel_click(
             }
         }
     }
+    if (shop_glass_panels == 0) {
+        puts("SKIP: Mac retail shop panels have no WALL_GFX SHOP_GLASS type-2 entry");
+        return -1;
+    }
     fprintf(stderr, "shop panel targets unavailable: panels=%d\n", panels);
     return 0;
 }
 
 static int authentic_mac_shop_floor_links_follow_wall_coordinates(
-    const DM2_V1_DungeonData *dungeon)
+    const DM2_V1_DungeonData *dungeon,
+    const DM2_V1_BootProfile *profile)
 {
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
     unsigned panels = 0u;
     unsigned linked = 0u;
     unsigned remote = 0u;
+    unsigned alcove_types[4] = {0u, 0u, 0u, 0u};
     if (!dungeon || !dungeon->record_graph_complete) return 0;
     for (int map = 0; map < dungeon->level_count; ++map)
         for (int y = 0; y < dungeon->level_heights[map]; ++y)
@@ -592,11 +621,24 @@ static int authentic_mac_shop_floor_links_follow_wall_coordinates(
                             0x7fu) == DM2_ACTUATOR_SHOP_PANEL) {
                         uint16_t w6 = dm2_v1_dungeon_read_record_u16(
                             dungeon, record + 6);
+                        uint16_t kind = 0u;
                         int shop_x = (w6 >> 6) & 0x1f;
                         int shop_y = (w6 >> 11) & 0x1f;
+                        uint8_t gfx_list[16];
+                        int gfx_count = dm2_v1_dungeon_get_map_wall_gfx_list(
+                            dungeon, map, gfx_list, 16);
+                        int ordinal = (dm2_v1_dungeon_read_record_u16(
+                            dungeon, record + 4) >> 12) & 15;
+                        int gfx = gfx_count > 0 && ordinal > 0 &&
+                            ordinal <= gfx_count ? gfx_list[ordinal - 1] : -1;
                         int shop = dm2_v1_dungeon_get_first_thing(
                             dungeon, map, shop_x, shop_y);
                         int found_floor = 0;
+                        if (gfx >= 0 && loader)
+                            (void)dm2_v1_asset_load_word_value(
+                                loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                                (uint8_t)gfx, 0x0a, &kind);
+                        if (kind < 4u) ++alcove_types[kind];
                         ++panels;
                         if (shop_x != x || shop_y != y) ++remote;
                         for (int steps = 0; shop >= 0 && steps < 256; ++steps) {
@@ -629,8 +671,9 @@ static int authentic_mac_shop_floor_links_follow_wall_coordinates(
                 panels, linked, remote);
         return 0;
     }
-    printf("authenticated Mac shop panel coordinates resolve %u remote floor actuators\n",
-           remote);
+    printf("authenticated Mac shop panels: %u records, %u remote links; WALL_GFX types 0..3: %u/%u/%u/%u\n",
+           panels, remote, alcove_types[0], alcove_types[1],
+           alcove_types[2], alcove_types[3]);
     return 1;
 }
 
@@ -873,16 +916,19 @@ static int run_one(const char *zip, const char *source_id)
         return 1;
     }
     if (getenv("FIRESTAFF_DM2_TEST_SHOP_PANEL_ONLY")) {
-        int accepted =
-            authentic_mac_shop_floor_links_follow_wall_coordinates(dungeon) &&
-            exercise_authentic_mac_shop_panel_click(&state, dungeon);
-        if (accepted)
-            puts("authenticated Mac retail shop panel click accepted");
-        else
+        int links = authentic_mac_shop_floor_links_follow_wall_coordinates(
+            dungeon, profile);
+        int shop_click = links
+            ? exercise_authentic_mac_shop_panel_click(&state, dungeon) : 0;
+        if (shop_click < 0) {
+            M11_GameView_Shutdown(&state);
+            return 77;
+        }
+        if (!shop_click)
             fprintf(stderr, "Mac retail shop panel click failed: %s\n",
                     source_id);
         M11_GameView_Shutdown(&state);
-        return accepted ? 0 : 1;
+        return shop_click ? 0 : 1;
     }
     {
         const uint8_t *pixels = NULL;
@@ -1264,11 +1310,14 @@ static int run_one(const char *zip, const char *source_id)
             return 1;
         }
     }
-    if (!exercise_authentic_mac_shop_panel_click(&state, dungeon)) {
-        fprintf(stderr, "Mac retail shop panel click failed: %s\n",
-                source_id);
-        M11_GameView_Shutdown(&state);
-        return 1;
+    {
+        int shop_click = exercise_authentic_mac_shop_panel_click(&state, dungeon);
+        if (shop_click == 0) {
+            fprintf(stderr, "Mac retail shop panel click failed: %s\n",
+                    source_id);
+            M11_GameView_Shutdown(&state);
+            return 1;
+        }
     }
     M11_GameView_Shutdown(&state);
     return 0;
@@ -1281,7 +1330,10 @@ int main(void)
         puts("SKIP: authentic DM2 Mac ZIP environment is not set");
         return 0;
     }
-    if (retail && run_one(retail, "mac-en-retail") != 0)
-        return 1;
+    if (retail) {
+        int result = run_one(retail, "mac-en-retail");
+        if (result == 77) return 77;
+        if (result != 0) return 1;
+    }
     return 0;
 }

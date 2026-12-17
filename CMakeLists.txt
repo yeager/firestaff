@@ -65769,6 +65769,7 @@ endif()
 add_test(NAME test_dm2_v1_mac_wall_source_census_real
     COMMAND test_dm2_v1_mac_wall_source_census_real)
 set_tests_properties(test_dm2_v1_mac_wall_source_census_real PROPERTIES
+    SKIP_RETURN_CODE 77
     ENVIRONMENT "FIRESTAFF_DM2_MAC_EN_ZIP=${FIRESTAFF_DM2_MAC_RETAIL_ARCHIVE}"
     LABELS "dm2;macintosh;render;real-media;in-memory;skip-safe")
 

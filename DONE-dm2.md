@@ -1,9 +1,3 @@
-- 2026-12-17: DM2 Mac shop panel input now carries pointer Y from the real
-  M11 click into the source stock-direction rule. The authenticated retail
-  test accepts upper and lower clicks through the gameplay input path; DOS
-  wall controls and existing shop regressions pass. It does not yet verify
-  the rendered merchandise transition.
-
 - 2026-12-15: Zero-scale DOS HUD bars now retain the original status-pane
   pixels when SCALE_RECT returns no rectangle. Retail tests compare those
   pixels against the GDAT pane.
