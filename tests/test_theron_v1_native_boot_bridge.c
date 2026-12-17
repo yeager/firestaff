@@ -663,6 +663,30 @@ int main(int argc,char **argv)
     assert(ram[0x1e2]==(uint8_t)(jp ? 0x5617 : 0x559d) &&
         ram[0x1e3]==(jp ? 0x56 : 0x55) &&
         ram[0x1e4]==(uint8_t)(count-2u));
+
+    uint8_t second_saved[4]={0}; bool second_seen=false;
+    uint16_t second_return=jp ? 0x5623 : 0x55a9;
+    for (unsigned extra=0; extra<3000000 && stage->runtime.host.cpu.pc!=second_return; extra++) {
+        if (stage->runtime.host.cpu.pc==(jp ? 0x5621 : 0x55a7)) {
+            second_saved[0]=ram[6]; second_saved[1]=ram[7];
+            second_saved[2]=ram[14]; second_saved[3]=ram[15]; second_seen=true;
+        }
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(second_seen && stage->runtime.host.cpu.pc==second_return && stage->runtime.host.cpu.sp==0xe4);
+    static const unsigned second_zp[]={6,7,14,15};
+    for (unsigned j=0;j<4;j++) assert(ram[second_zp[j]]==second_saved[j]);
+    for (unsigned extra=0; extra<1000 && stage->runtime.host.cpu.pc==second_return; extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x55d2 : 0x5558) &&
+        stage->runtime.host.cpu.sp==0xe6);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

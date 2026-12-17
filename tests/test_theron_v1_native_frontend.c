@@ -91,6 +91,28 @@ int main(int argc,char **argv)
         theron_v1_native_frontend_vector(s));
     assert(game_frames>=2 && ready_frames>=2 && !memcmp(backup,"HUBM",4) &&
         theron_v1_native_frontend_game_started(s));
+    /* Optional pre-existing Mednafen JP .sav reference. The native cold
+     * source path writes backup RAM in place. Compare the complete image
+     * before closing the session, without modifying the reference file. */
+    const char *reference=jp ? getenv("FIRESTAFF_THERON_BRAM_REFERENCE_JP") : NULL;
+    if (reference) {
+        size_t size=0;
+        uint8_t *expected=load(reference,&size);
+        assert(size==sizeof backup);
+        size_t differences=0,first=sizeof backup;
+        for (size_t i=0;i<sizeof backup;i++) {
+            if (backup[i]!=expected[i]) {
+                if (!differences) first=i;
+                ++differences;
+            }
+        }
+        free(expected);
+        if (differences)
+            fprintf(stderr,"JP BRAM differs from Mednafen reference at offset %zu (%zu bytes)\n",
+                first,differences);
+        assert(!differences);
+        fprintf(stderr,"PASS: native JP cold BRAM matches all 2048 Mednafen reference bytes\n");
+    }
     theron_v1_native_frontend_close(s);
     free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
     return 0;
