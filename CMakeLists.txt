@@ -73818,6 +73818,21 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_executable(test_nexus_scene_static_face_binding_real
+        tests/test_nexus_scene_static_face_binding_real.c
+        src/nexus/nexus_v1_scene_static_face_binding.c
+        src/nexus/nexus_v1_scene_material_binding.c
+        src/nexus/nexus_v1_dgn_texture_decode.c
+    )
+    target_include_directories(test_nexus_scene_static_face_binding_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_scene_static_face_binding_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_static_face_binding_real.py
+            $<TARGET_FILE:test_nexus_scene_static_face_binding_real>)
+    set_tests_properties(nexus_scene_static_face_binding_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_library(nexus_title_camera_test_bridge SHARED
         src/nexus/nexus_v1_scene_view.c
         src/nexus/nexus_v1_scene_camera.c

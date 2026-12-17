@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Static scene face binding
+
+- Authentic title evidence binds 498 static textured faces across 59 source-owned nodes. The test verifies source selectors and runtime relocation and rejects a changed selector. Live VDP1 allocation and submission remain open.
+
 ## 2026-12-17 — Source floor decorations
 
 - The bounded Structure1F decoder uniquely matches 32 captured title nodes to retail records. Real-data checks verify six SH2 opcode anchors and reject duplicate and truncated input. Two captured nodes remain unbound.

@@ -86,3 +86,15 @@ ownership.
 Run `nexus_floor_decoration_real` with the title camera evidence
 variables. The test checks the retail and WRAM hashes, six SH2 opcode
 anchors, unique matches, and rejection of duplicate and truncated input.
+
+## Static textured face binding
+
+The static face binding checks the original and relocated face prefixes and
+verifies the runtime selector against the mesh material base. It resolves
+ordinary mode-1 faces using the source selector in the owning DGN. Remapped
+and animated selectors are excluded.
+
+The real-data test checks 59 source-bound nodes and 498 static textured faces
+against the authenticated title WRAM and LEV00 data. It also checks rejection
+of a changed runtime selector. This evidence does not establish VDP1 VRAM
+allocation or draw submission.
