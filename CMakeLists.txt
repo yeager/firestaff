@@ -58268,6 +58268,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_device.c")
     add_test(NAME theron_v1_vdc_device COMMAND test_theron_v1_vdc_device)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_scanout_reference tests/test_theron_v1_scanout_reference.c)
+    target_link_libraries(test_theron_v1_scanout_reference PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scanout_reference PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scanout_reference PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scanout_reference COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scanout_reference.py"
+        "$<TARGET_FILE:test_theron_v1_scanout_reference>")
+    set_tests_properties(theron_v1_scanout_reference PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
+endif()
+
 # HuC6270 sprite attribute table DMA.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_sat_dma.c")
     add_executable(test_theron_v1_vdc_sat_dma
@@ -71652,6 +71667,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_scene_ground_return COMMAND test_theron_v1_scene_ground_return)
     set_tests_properties(theron_v1_scene_ground_return PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_ground_owner tests/test_theron_v1_scene_ground_owner.c)
+    target_link_libraries(test_theron_v1_scene_ground_owner PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_ground_owner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_ground_owner PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_owner PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_ground_owner COMMAND test_theron_v1_scene_ground_owner)
+    set_tests_properties(theron_v1_scene_ground_owner PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 

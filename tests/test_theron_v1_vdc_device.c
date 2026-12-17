@@ -1,4 +1,6 @@
 #include "theron_v1_vdc_device.h"
+#include "theron_v1_vdc_vce_frame.h"
+#include "theron_v1_palette.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -91,6 +93,57 @@ int main(void)
         assert(!theron_v1_vdc_device_read_vrr(&device, 2, &value));
     }
     assert(!theron_v1_vdc_device_render_line(&device, 0, 0, 0, 1025, pixels));
+    /* Scan publication samples both VRAM and VCE at each line. */
+    {
+        TheronV1VceScanFrame scan={0};
+        TheronV1VcePalettePorts vce;
+        uint32_t rgba[40], published[40];
+        theron_v1_vdc_device_init(&device);
+        theron_v1_vce_palette_init(&vce);
+        device.ports.registers[5]=0x80;
+        device.vram[0]=1; device.vram[32]=0x80; device.vram[34]=0x80;
+        vce.colors[1]=7;
+        for (unsigned i=0;i<40;++i) rgba[i]=published[i]=0xdeadbeefu;
+        assert(!theron_v1_vce_scan_begin(&scan,rgba,20,35,16,2));
+        assert(theron_v1_vce_scan_begin(&scan,rgba,20,36,16,2));
+        assert(!theron_v1_vce_scan_begin(&scan,rgba,20,36,16,2));
+        assert(!theron_v1_vce_scan_finish(&scan));
+        assert(!theron_v1_vce_scan_publish(&scan,published,20,36));
+        assert(published[0]==0xdeadbeefu);
+        TheronV1VceScanFrame broken=scan;
+        broken.width=1025;
+        assert(!theron_v1_vce_scan_line(&broken,&device,&vce,0,0));
+        broken=scan; broken.stride=0;
+        assert(!theron_v1_vce_scan_line(&broken,&device,&vce,0,0));
+        broken=scan; broken.capacity=15;
+        assert(!theron_v1_vce_scan_line(&broken,&device,&vce,0,0));
+        assert(theron_v1_vce_scan_line(&scan,&device,&vce,0,0));
+        assert(rgba[0]==tqr_bgr333_to_rgba(7));
+        /* Change the next row's pattern and the live palette. */
+        device.vram[34]=0x40; vce.colors[1]=0x38;
+        assert(theron_v1_vce_scan_line(&scan,&device,&vce,0,1));
+        assert(rgba[21]==tqr_bgr333_to_rgba(0x38));
+        assert(rgba[20]==tqr_bgr333_to_rgba(0));
+        assert(rgba[16]==0xdeadbeefu && rgba[36]==0xdeadbeefu);
+        assert(!theron_v1_vce_scan_line(&scan,&device,&vce,0,2));
+        assert(!theron_v1_vce_scan_publish(&scan,published,20,36));
+        assert(theron_v1_vce_scan_finish(&scan));
+        assert(!theron_v1_vce_scan_begin(&scan,rgba,20,36,16,2));
+        assert(!theron_v1_vce_scan_publish(&scan,rgba,20,36));
+        assert(!theron_v1_vce_scan_publish(&scan,published,20,35));
+        assert(published[0]==0xdeadbeefu);
+        assert(theron_v1_vce_scan_publish(&scan,published,20,36));
+        assert(!theron_v1_vce_scan_publish(&scan,published,20,36));
+        assert(published[0]==rgba[0] && published[21]==rgba[21] &&
+            published[16]==0xdeadbeefu);
+        assert(!theron_v1_vce_scan_finish(&scan));
+        assert(theron_v1_vce_scan_begin(&scan,rgba,20,36,16,2));
+        assert(theron_v1_vce_scan_line(&scan,&device,&vce,0,0));
+        assert(theron_v1_vce_scan_line(&scan,&device,&vce,0,1));
+        assert(theron_v1_vce_scan_finish(&scan));
+        theron_v1_vce_scan_abort(&scan);
+        assert(!scan.active && !scan.pixels);
+    }
     puts("PASS: native VDC device");
     return 0;
 }

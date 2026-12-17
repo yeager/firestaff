@@ -1,5 +1,6 @@
 #include "theron_v1_vdc_vce_frame.h"
 #include "theron_v1_palette.h"
+#include <string.h>
 
 bool theron_v1_vdc_vce_render_frame(const Theron_V1_VdcDevice *vdc,
     const TheronV1VcePalettePorts *vce, uint16_t scroll_x, uint16_t scroll_y,
@@ -21,6 +22,79 @@ bool theron_v1_vdc_vce_render_frame(const Theron_V1_VdcDevice *vdc,
             pixels[(size_t)y * stride + x] = colors[line[x] & 0x1ffu];
     }
     return true;
+}
+
+static bool scan_layout_valid(const TheronV1VceScanFrame *frame)
+{
+    return frame && frame->pixels && frame->width && frame->width<=1024u &&
+        frame->height && frame->height<=1024u && frame->stride>=frame->width &&
+        frame->capacity>=frame->width && (size_t)(frame->height-1u) <=
+        (frame->capacity-frame->width)/frame->stride;
+}
+
+bool theron_v1_vce_scan_begin(TheronV1VceScanFrame *frame, uint32_t *pixels,
+    size_t stride, size_t capacity, unsigned width, unsigned height)
+{
+    if (!frame || frame->active || frame->finished || !pixels || !width || width > 1024u ||
+        !height || height > 1024u || stride < width || capacity < width ||
+        (size_t)(height-1u) > (capacity-width)/stride) return false;
+    *frame=(TheronV1VceScanFrame){pixels,stride,capacity,width,height,0,true,false};
+    return true;
+}
+
+bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
+    const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
+    uint16_t background_x, uint16_t background_y)
+{
+    uint16_t line[1024];
+    if (!scan_layout_valid(frame) || !frame->active || frame->finished || !vdc || !vce ||
+        frame->next_line >= frame->height) return false;
+    unsigned y=frame->next_line;
+    /* The device renderer adds y for the background and uses y for SAT
+     * selection. Cancel that addition when the caller supplies live BG Y. */
+    if (!theron_v1_vdc_device_render_line(vdc,y,background_x,
+        (uint16_t)(background_y-y),frame->width,line)) return false;
+    uint32_t *out=frame->pixels+(size_t)y*frame->stride;
+    for (unsigned x=0;x<frame->width;++x)
+        out[x]=tqr_bgr333_to_rgba(vce->colors[line[x]&0x1ffu]);
+    ++frame->next_line;
+    return true;
+}
+
+bool theron_v1_vce_scan_finish(TheronV1VceScanFrame *frame)
+{
+    if (!scan_layout_valid(frame) || !frame->active || frame->finished ||
+        frame->next_line!=frame->height) return false;
+    frame->active=false;
+    frame->finished=true;
+    return true;
+}
+
+bool theron_v1_vce_scan_publish(TheronV1VceScanFrame *frame, uint32_t *destination,
+    size_t stride, size_t capacity)
+{
+    if (!scan_layout_valid(frame) || frame->active || !frame->finished ||
+        frame->next_line!=frame->height || !destination || stride<frame->width ||
+        capacity<frame->width || (size_t)(frame->height-1u) >
+        (capacity-frame->width)/stride) return false;
+    size_t source_count=(size_t)(frame->height-1u)*frame->stride+frame->width;
+    size_t dest_count=(size_t)(frame->height-1u)*stride+frame->width;
+    if (source_count>UINTPTR_MAX/sizeof(uint32_t) ||
+        dest_count>UINTPTR_MAX/sizeof(uint32_t)) return false;
+    uintptr_t a=(uintptr_t)frame->pixels, b=(uintptr_t)destination;
+    uintptr_t an=source_count*sizeof(uint32_t), bn=dest_count*sizeof(uint32_t);
+    if (an>UINTPTR_MAX-a || bn>UINTPTR_MAX-b || (a<b+bn && b<a+an))
+        return false;
+    for (unsigned y=0;y<frame->height;++y)
+        memcpy(destination+(size_t)y*stride,frame->pixels+(size_t)y*frame->stride,
+            (size_t)frame->width*sizeof(uint32_t));
+    frame->finished=false;
+    return true;
+}
+
+void theron_v1_vce_scan_abort(TheronV1VceScanFrame *frame)
+{
+    if (frame) *frame=(TheronV1VceScanFrame){0};
 }
 
 bool theron_v1_vce_compact_frame(const TheronV1VcePalettePorts *vce,

@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron scanline rendering
+
+Added staged RGBA scanout using live VDC/VCE state per line. The pinned
+US frame 2951 reference matches all 64,000 active pixels. Static snapshots
+differ for this frame. The source scheduler and host viewport integration
+remain open. The bounded ground owner now composes scan and draw entry.
+
 ## 2026-12-17 — Theron scene boundaries
 
 Verified the live ground selector and square-scan scratch clear against
