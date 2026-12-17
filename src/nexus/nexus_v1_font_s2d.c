@@ -14,6 +14,14 @@ static const uint8_t scr_magic[16] = {
     'S','E','G','A',' ','S','A','T','U','R','N',' ','S','C','R','\0'
 };
 
+/* A requested window must belong to a complete region in this source.
+ * Subtraction keeps corrupted 32-bit offsets and sizes from wrapping. */
+static int region_in_source(int data_size, uint32_t offset, uint32_t size)
+{
+    return data_size > 0 && offset <= (uint32_t)data_size &&
+           size <= (uint32_t)data_size - offset;
+}
+
 int nexus_v1_font_s2d_copy_character_generator_tile(
     const uint8_t *data, int data_size,
     const Nexus_V1_FontS2dDecodeResult *decoded,
@@ -23,6 +31,8 @@ int nexus_v1_font_s2d_copy_character_generator_tile(
 
     if (!data || data_size <= 0 || !decoded || !out_tile ||
         !decoded->valid || tile_index < 0 ||
+        !region_in_source(data_size, decoded->character_generator_offset,
+                          decoded->character_generator_size) ||
         tile_index >= NEXUS_V1_FONT_S2D_REAL_TILE_COUNT ||
         decoded->character_generator_size <
             16U + NEXUS_V1_FONT_S2D_REAL_TILE_COUNT * 64U) {
@@ -48,6 +58,7 @@ static int copy_region_be16(const uint8_t *data, int data_size,
 {
     uint32_t offset;
     if (!data || data_size <= 0 || !out_word || index < 0 || index >= count ||
+        !region_in_source(data_size, region_offset, region_size) ||
         region_size < (uint32_t)prefix_size + (uint32_t)count * 2U) {
         return -1;
     }
@@ -65,7 +76,7 @@ int nexus_v1_font_s2d_page_tilemap_word(
     const Nexus_V1_FontS2dDecodeResult *decoded,
     int tilemap_index, uint16_t *out_word)
 {
-    if (!decoded) return -1;
+    if (!decoded || !decoded->valid) return -1;
     return copy_region_be16(data, data_size, decoded->page_offset,
                             decoded->page_size, 16, tilemap_index, 4096,
                             out_word);
@@ -76,7 +87,7 @@ int nexus_v1_font_s2d_palette_word(
     const Nexus_V1_FontS2dDecodeResult *decoded,
     int palette_index, uint16_t *out_word)
 {
-    if (!decoded) return -1;
+    if (!decoded || !decoded->valid) return -1;
     return copy_region_be16(data, data_size, decoded->palette_offset,
                             decoded->palette_size, 16, palette_index, 256,
                             out_word);
@@ -87,7 +98,7 @@ int nexus_v1_font_s2d_attribute_word(
     const Nexus_V1_FontS2dDecodeResult *decoded,
     int tile_index, uint16_t *out_word)
 {
-    if (!decoded) return -1;
+    if (!decoded || !decoded->valid) return -1;
     return copy_region_be16(data, data_size, decoded->attribute_offset,
                             decoded->attribute_size, 0, tile_index,
                             NEXUS_V1_FONT_S2D_REAL_TILE_COUNT,

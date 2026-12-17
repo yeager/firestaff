@@ -106,6 +106,34 @@ static int test_font256(void) {
         }
         printf("  PASS DMWeb Character Generator: 242 bounded 8x8 tiles\n");
         {
+            Nexus_V1_FontS2dDecodeResult invalid = r;
+            uint16_t word = 0x5a5aU;
+            uint8_t sentinel[64];
+            memset(sentinel, 0x5a, sizeof(sentinel));
+            invalid.valid = 0;
+            if (nexus_v1_font_s2d_page_tilemap_word(data, size, &invalid, 0, &word) == 0 ||
+                nexus_v1_font_s2d_palette_word(data, size, &invalid, 0, &word) == 0 ||
+                nexus_v1_font_s2d_attribute_word(data, size, &invalid, 0, &word) == 0 ||
+                word != 0x5a5aU) {
+                printf("  FAIL invalid FONT256 decode admitted\n");
+                free(data);
+                return 1;
+            }
+            invalid = r;
+            invalid.character_generator_size = (uint32_t)size;
+            invalid.page_size = (uint32_t)size;
+            if (nexus_v1_font_s2d_copy_character_generator_tile(
+                    data, size, &invalid, 0, sentinel) == 0 ||
+                sentinel[0] != 0x5a ||
+                nexus_v1_font_s2d_page_tilemap_word(data, size, &invalid, 0, &word) == 0 ||
+                word != 0x5a5aU) {
+                printf("  FAIL truncated FONT256 region admitted\n");
+                free(data);
+                return 1;
+            }
+        }
+
+        {
             Nexus_V1_Font font;
             int character_generator_tiles =
                 (int)((r.character_generator_size - 16U) / 64U);
