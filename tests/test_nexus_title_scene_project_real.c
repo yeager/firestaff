@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_scene_project_bound_node.h"
+#include "nexus_v1_fixed_projection.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,6 +50,10 @@ int main(int argc, char **argv)
     static Nexus_V1_Level level;
     Nexus_V1_SceneNodeProjectionBuffers ba, bb;
     Nexus_V1_TitleSceneNode nodes[128];
+    Nexus_V1_TitleSceneTransform transformed[128];
+    Nexus_V1_SceneCamera camera;
+    Nexus_V1_SceneTransform captured[62];
+    int32_t view[12], reference_view[12];
     Nexus_V1_DgnStructure3MeshEntryReceipt ra, rb;
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
     const int32_t direction[3] = {0,0,0};
@@ -62,6 +67,14 @@ int main(int argc, char **argv)
         nexus_v1_level_load(&level, dgn, dgn_size, 0) ||
         !nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5,
                                     nodes, 128, &count) || count != 61) return 3;
+    if (!nexus_v1_scene_camera_decode(ram + 0x9707c, (size_t)ram_size - 0x9707c, &camera) ||
+        !nexus_v1_scene_camera_transform(&camera, dm, (size_t)dm_size, parent, view) ||
+        !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size, 32, 31, 5,
+            &camera, dm, (size_t)dm_size, parent, parent, transformed, 128, &count))
+        return 10;
+    if (!nexus_v1_scene_node_transforms(ram, (size_t)ram_size, 0x06000000, 0x06049b10,
+            dm, (size_t)dm_size, parent, captured, 62, &count) || count != 62) return 13;
+    count = 61;
     bind_workspace(&a, &ba); bind_workspace(&b, &bb);
     if (nexus_v1_title_scene_project_node(&nodes[0], parent, dm, (size_t)dm_size,
             &level, dgn, dgn_size, direction, -0x140000, -0x1999,
@@ -90,6 +103,19 @@ int main(int argc, char **argv)
             memcmp(a.screen, b.screen, nv * sizeof(*a.screen)) ||
             memcmp(a.masks, b.masks, nv * sizeof(*a.masks)) ||
             memcmp(a.flags, b.flags, nf * sizeof(*a.flags))) return 8;
+        if (!nexus_v1_fixed_compose(view, captured[i + 1].matrix, reference_view)) return 11;
+        memset(a.camera, 0, sizeof(a.camera)); memset(a.screen, 0, sizeof(a.screen));
+        memset(b.camera, 0, sizeof(b.camera)); memset(b.screen, 0, sizeof(b.screen));
+        if (!nexus_v1_title_scene_project_transformed(&transformed[i], &level, dgn, dgn_size,
+                direction, -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256, &ba, &ra) ||
+            !nexus_v1_scene_project_entry((int)nodes[i].mesh_index, reference_view, &level,
+                dgn, dgn_size, direction, -0x140000, -0x1999, -0x3e800, -0x3e800,
+                256, 256, &bb, &rb) || ra.vertex_count != rb.vertex_count ||
+            ra.face_count != rb.face_count ||
+            memcmp(a.camera, b.camera, nv * sizeof(*a.camera)) ||
+            memcmp(a.screen, b.screen, nv * sizeof(*a.screen)) ||
+            memcmp(a.masks, b.masks, nv * sizeof(*a.masks)) ||
+            memcmp(a.flags, b.flags, nf * sizeof(*a.flags))) return 12;
         ++projected;
     }
     free(ram); free(dgn); free(dm);

@@ -17,3 +17,17 @@ int nexus_v1_title_scene_project_node(const Nexus_V1_TitleSceneNode *node,
     return nexus_v1_scene_project_entry((int)node->mesh_index, matrix, level,
         dgn, dgn_size, direction, zmin, zmax, sx, sy, dx, dy, buffers, receipt);
 }
+
+int nexus_v1_title_scene_project_transformed(const Nexus_V1_TitleSceneTransform *node,
+    const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
+    const int32_t direction[3], int32_t zmin, int32_t zmax,
+    int32_t sx, int32_t sy, int32_t dx, int32_t dy,
+    Nexus_V1_SceneNodeProjectionBuffers *buffers,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt)
+{
+    if (!node || node->node.mesh_source != NEXUS_V1_SCENE_RETAIL_MESH ||
+        node->node.mesh_index != node->node.placement.mesh_index ||
+        node->node.mesh_index > INT_MAX) return 0;
+    return nexus_v1_scene_project_entry((int)node->node.mesh_index, node->view,
+        level, dgn, dgn_size, direction, zmin, zmax, sx, sy, dx, dy, buffers, receipt);
+}
