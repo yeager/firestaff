@@ -157,3 +157,16 @@ Still capture-gated in production:
 - DMDF texture palette ownership and creature draw placement
 - VDP2 floor/HUD/automap placement and explored-state writes
 - SDDRVS/SLEV runtime consumers
+
+## Active Structure2 texture surfaces
+
+The active level loader decodes the hash-verified Structure2 descriptors after
+binding the level. Indexed surfaces retain their own 16-color palettes and
+direct-color surfaces retain the original 16-bit words. Failed level loads
+retire the previous surfaces. A partial decode also retires its allocations
+while preserving the decode receipt.
+
+`test_nexus_v1_dgn_active_texture` compares the loaded surfaces with the
+standalone decoder across the 15 playable retail levels and checks cleanup
+after a failed load. This verifies source decoding and ownership. Production
+presentation still requires the separate transform, palette and VDP1 evidence.
