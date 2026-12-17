@@ -32,4 +32,9 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *servic
  * and must not run the waiting host concurrently. No timeout or cycle
  * estimate is imposed. RETURNED has already resumed the host. */
 TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *service);
+/* Execute one source instruction in the live $FCB8..$FCD2 wait/return.
+ * The caller owns clock advancement and delayed IRQ arbitration. The
+ * service has already selected high speed and set I before entry. */
+TheronColdServiceResult theron_v1_cold_service_wait_step(TheronV1ColdService *,
+    unsigned *cycles);
 #endif

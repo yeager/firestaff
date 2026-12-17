@@ -85,6 +85,13 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_service_poll(
  * empty-directory owner does not apply. */
 bool theron_v1_cold_stage2_timed_resume(TheronV1ColdStage2Timed *,
     const TheronV1ColdCpu *returned);
+/* Step the live startup BM wait with source instruction timing. READY
+ * means the RTS completed and its clock drained. previous_p receives the
+ * preceding P of each committed instruction for delayed IRQ sampling.
+ * FRAME requires next_frame then another call. Start with startup_service_begin.
+ * The caller owns IRQ arbitration after READY. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_wait_step(
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t budget,uint8_t *previous_p);
 /* Resume after external CD_READ or a returning CD_EXEC has applied
  * its actual effects and elapsed time. */
 bool theron_v1_cold_stage2_timed_cd_resume(TheronV1ColdStage2Timed *,

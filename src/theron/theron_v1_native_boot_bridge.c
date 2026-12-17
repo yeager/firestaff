@@ -182,7 +182,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) return boundary(b,vec);
         return fail(b);
     }
-    if (b->phase==BOOT_STARTUP || b->phase==BOOT_BM_WAIT) {
+    if (b->phase==BOOT_STARTUP) {
+        TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_startup_wait_step(
+            t,b->speed,budget,&b->previous);
+        if (r==THERON_STAGE2_TIMED_READY)
+            return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        return advance_result(b,r);
+    }
+    if (b->phase==BOOT_BM_WAIT) {
         /* These existing service owners hold I set during their VBlank wait.
          * Advance in bounded slices so frame and input publication remain live. */
         if (!(h->cpu.p&4u)) return boundary(b,0);
@@ -195,8 +202,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_STAGE2_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
         }
         b->poll_due=false;
-        r=b->phase==BOOT_STARTUP ? theron_v1_cold_stage2_timed_startup_service_poll(t) :
-            b->bm.prefix.deleting ? theron_v1_cold_stage2_timed_bm_delete_poll(t) :
+        r=b->bm.prefix.deleting ? theron_v1_cold_stage2_timed_bm_delete_poll(t) :
             theron_v1_cold_stage2_timed_bm_read_poll(t);
         if (r==THERON_STAGE2_TIMED_READY) return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
         return advance_result(b,r);

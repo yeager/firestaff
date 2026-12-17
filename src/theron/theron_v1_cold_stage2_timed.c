@@ -1728,6 +1728,46 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_service_poll(
     t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
 }
 
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_startup_wait_step(
+    TheronV1ColdStage2Timed *t,TheronV1CpuClockSpeed speed,uint64_t budget,uint8_t *previous_p)
+{
+    if (!current(t) || !previous_p || speed!=THERON_CPU_CLOCK_HIGH ||
+        !t->startup_service_active || !t->service_wait) return THERON_STAGE2_TIMED_INVALID;
+    if (t->faulted || t->audio->faulted || t->audio->line->faulted)
+        return THERON_STAGE2_TIMED_FAILED;
+    if (t->busy || t->audio->busy) return THERON_STAGE2_TIMED_BLOCKED;
+    if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    if (t->pending_master) {
+        TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (r!=THERON_STAGE2_TIMED_READY) return r;
+    }
+    if (t->startup_service.phase==THERON_COLD_SERVICE_RETURNED) {
+        t->startup_service=(TheronV1ColdService){0};
+        t->startup_service_active=false; t->service_wait=false;
+        return THERON_STAGE2_TIMED_READY;
+    }
+    TheronV1ColdStage2TimedResult ready=preflight(t,24u,budget);
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    t->busy=true;
+    uint8_t p=t->host->cpu.p;
+    unsigned cycles=0;
+    TheronColdServiceResult r=theron_v1_cold_service_wait_step(&t->startup_service,&cycles);
+    if (r!=THERON_COLD_SERVICE_HIGH && r!=THERON_COLD_SERVICE_LOW &&
+        r!=THERON_COLD_SERVICE_RETURNED) {
+        t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+    }
+    *previous_p=p;
+    t->pending_master=(uint64_t)cycles*3u;
+    ready=advance(t,budget); t->busy=false;
+    if (ready!=THERON_STAGE2_TIMED_READY) return ready;
+    if (r==THERON_COLD_SERVICE_RETURNED) {
+        t->startup_service=(TheronV1ColdService){0};
+        t->startup_service_active=false; t->service_wait=false;
+        return THERON_STAGE2_TIMED_READY;
+    }
+    return THERON_STAGE2_TIMED_STEP;
+}
+
 static TheronV1ColdStage2TimedResult bm_begin(
     TheronV1ColdStage2Timed *t,TheronColdServiceSpeed speed,void *context,bool deleting)
 {

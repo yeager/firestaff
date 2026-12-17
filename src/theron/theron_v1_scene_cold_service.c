@@ -170,3 +170,52 @@ TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *s)
     s->phase=THERON_COLD_SERVICE_RETURNED;
     return s->phase;
 }
+
+TheronColdServiceResult theron_v1_cold_service_wait_step(TheronV1ColdService *s,
+    unsigned *cycles)
+{
+    if (!s || !s->host || !cycles ||
+        (s->phase!=THERON_COLD_SERVICE_HIGH && s->phase!=THERON_COLD_SERVICE_LOW))
+        return THERON_COLD_SERVICE_ERROR;
+    TheronV1SceneColdHost *h=s->host;
+    if (!h->bound || !h->waiting) return fail(s);
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t lo,hi;
+    unsigned n;
+    switch (c.pc) {
+    case 0xfcb8: case 0xfcbf:
+        if (!rd(h,0,&c.a)) return fail(s);
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfcbb: case 0xfcc2:
+        c.a&=0x20u; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfcbd:
+        c.pc=(c.p&2u) ? 0xfcbf : 0xfcb8; n=(c.p&2u) ? 2 : 4;
+        if (c.p&2u) s->phase=THERON_COLD_SERVICE_LOW;
+        break;
+    case 0xfcc4:
+        c.pc=(c.p&2u) ? 0xfcbf : 0xfcc6; n=(c.p&2u) ? 4 : 2; break;
+    case 0xfcc6:
+        if (!rd(h,0x20f3,&c.a)) return fail(s);
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfcc8:
+        if (!wr(h,2,c.a)) return fail(s);
+        c.pc+=3; n=5; break;
+    case 0xfccb:
+        if (!rd(h,0x20f7,&c.a)) return fail(s);
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfccd:
+        if (!wr(h,0,c.a)) return fail(s);
+        c.pc+=3; n=5; break;
+    case 0xfcd0:
+        if (!pop(h,&c,&c.a)) return fail(s);
+        nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xfcd1: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 0xfcd2:
+        if (!pop(h,&c,&lo) || !pop(h,&c,&hi)) return fail(s);
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u);
+        if (!theron_v1_scene_cold_host_resume(h,&c)) return fail(s);
+        *cycles=7; s->phase=THERON_COLD_SERVICE_RETURNED; return s->phase;
+    default: return fail(s);
+    }
+    h->cpu=c; *cycles=n; return s->phase;
+}

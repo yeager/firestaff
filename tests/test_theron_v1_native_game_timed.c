@@ -25,6 +25,12 @@ static bool sample_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
     return true;
 }
 static bool speed(void *c,bool h) { (void)c; (void)h; return true; }
+static bool speed_probe(void *c,bool high)
+{
+    unsigned *count=c;
+    if (*count>=2 || high!=(*count==1)) return false;
+    ++*count; return true;
+}
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
 static uint8_t *load(const char *path,size_t *size)
@@ -224,6 +230,38 @@ int main(int argc,char **argv)
     assert(host->cpu.sp==colors_caller.sp && host->cpu.a==colors_caller.a &&
         host->cpu.x==colors_caller.x && host->cpu.y==colors_caller.y);
     fprintf(stderr,"post RTI completed live color wait %04x sp=%02x\n",host->cpu.pc,host->cpu.sp);
+    /* The next startup BM_FILES wait runs on the same live clock.
+     * Its SEI masks IRQs through CLI, whose effect is delayed past RTS. */
+    uint16_t vector=0;
+    TheronV1NativeGameTimedResult next=THERON_NATIVE_GAME_TIMED_STEP;
+    for (unsigned i=0;i<100 && next==THERON_NATIVE_GAME_TIMED_STEP;i++) {
+        next=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (next==THERON_NATIVE_GAME_TIMED_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            next=THERON_NATIVE_GAME_TIMED_STEP;
+        }
+    }
+    assert(next==THERON_NATIVE_GAME_TIMED_SERVICE && host->cpu.pc==0xe057);
+    unsigned speeds=0;
+    assert(theron_v1_cold_stage2_timed_startup_service_begin(timed,speed_probe,&speeds)==
+        THERON_STAGE2_TIMED_WAIT);
+    assert(speeds==2 && host->cpu.pc==0xfcb8 && (host->cpu.p&4));
+    uint64_t before_wait=timed->audio->line->master.elapsed_master;
+    uint8_t previous=host->cpu.p;
+    TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
+    bool saw_cli=false;
+    for (unsigned i=0;i<100000 && wait!=THERON_STAGE2_TIMED_READY;i++) {
+        if (host->cpu.pc==0xfcd1) saw_cli=true;
+        wait=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);
+        if (wait==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(wait==THERON_STAGE2_TIMED_STEP || wait==THERON_STAGE2_TIMED_READY);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(wait==THERON_STAGE2_TIMED_READY && saw_cli && host->cpu.pc==0x42e3);
+    assert(!(host->cpu.p&4) && !(previous&4) && !timed->service_wait &&
+        timed->audio->line->master.elapsed_master>before_wait);
+    assert(theron_v1_native_game_timed_service_resume(&game,host->cpu.p));
     /* Restore the isolated controlled-test coordinator configuration. */
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     /* Exercise the live regional IRQ prologue with bytes projected from
