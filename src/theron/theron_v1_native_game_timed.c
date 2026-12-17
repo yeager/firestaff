@@ -1311,6 +1311,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_TILE_HELPER_FACING_CALL) g->scene_phase=52;
             if (r==THERON_NATIVE_TILE_HELPER_DIRECTION_CALL) g->scene_phase=53;
             if (r==THERON_NATIVE_TILE_HELPER_POINTER_CALL) g->scene_phase=54;
+            if (r==THERON_NATIVE_TILE_HELPER_READER_CALL) g->scene_phase=56;
             if (r==THERON_NATIVE_TILE_HELPER_OPEN_CALL) g->scene_phase=45;
             if (r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN &&
                 cpu->pc>=g->scene_tile_helper.trampoline_pc &&
@@ -1422,10 +1423,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             break;
         }
+        case 56: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_READER_BUILDER) g->scene_phase=55;
+            else if (r==THERON_NATIVE_TILE_HELPER_READER_RETURN) {
+                if (cpu->pc<g->scene_tile_helper.reader_pc ||
+                    cpu->pc>=g->scene_tile_helper.reader_pc+sizeof g->scene_tile_helper.reader)
+                    g->scene_phase=42;
+            } else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            break;
+        }
         case 55: {
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
-            if (r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) g->scene_phase=54;
+            if (r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) {
+                if (cpu->pc==g->scene_tile_helper.reader_inner_pc+5u) g->scene_phase=56;
+                else if (cpu->pc==g->scene_tile_helper.pointer_pc+14u) g->scene_phase=54;
+                else goto fault;
+            }
             else if (r!=THERON_NATIVE_TILE_HELPER_STEP && r!=THERON_NATIVE_TILE_HELPER_TYPE_RETURN)
                 goto fault;
             break;

@@ -12,6 +12,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,
 }
 static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
+    if (frame(b,sp,0,0x50,0xec) && frame(b,sp,2,0xa3,0xe1) &&
+        frame(b,sp,4,0x1c,0xe1)) return true;
+
     if (frame(b,sp,0,0x08,0xf0))
         return frame(b,sp,2,0xa8,0xeb) && frame(b,sp,4,0xe2,0x81) &&
             frame(b,sp,6,0x11,0x80) && frame(b,sp,8,0x13,0x40);

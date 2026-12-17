@@ -238,9 +238,16 @@ int main(int argc,char **argv)
                     if (getenv("THERON_TEST_POWER_AUTO_RUN"))
                         assert(machine.direct_start_phase==2 && !(pad->held&THERON_PAD_RUN));
                     assert(sent_run && !machine.splash_phase && !machine.vector &&
-                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe1a1));
+                        owner->cpu.pc==(getenv("THERON_TEST_POWER_SELECT") ? 0xe10f : 0xe1a4));
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        for (unsigned j=0;j<4096;j++) {
+                            uint8_t byte;
+                            assert(theron_v1_scene_cold_bus_read(&owner->bus,(uint16_t)(0x2800u+j),&byte));
+                            assert(byte==t2[(n2==6596608u ? 0u : (strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0 ? 224u : 225u))* (n2==6596608u ? 2048u : 2352u) +
+                                (j/2048u)*(n2==6596608u ? 2048u : 2352u) +
+                                (n2==6596608u ? 0u : 16u) + j%2048u]);
+                        }
                         uint8_t track,lo,mid,hi;
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2269,&track) && track==2);
                         assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2274,&hi));
@@ -367,7 +374,7 @@ int main(int argc,char **argv)
                     entered=true;
                     assert(owner->reset.reset.irq_pc==0xcb64);
                 }
-                if (mr==THERON_POWER_MACHINE_BOUNDARY) break;
+                if (entered && owner->cpu.pc==0xe7c0) break;
                 if (mr==THERON_POWER_MACHINE_FRAME)
                     assert(theron_v1_native_power_machine_next_frame(&machine));
                 else assert(mr==THERON_POWER_MACHINE_STEP);
@@ -393,7 +400,12 @@ int main(int argc,char **argv)
                 assert(!remaining && drive.port2==(uint8_t)(0x7f&~masks[k]));
                 assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f2,&value) &&
                     value==(uint8_t)(0x7f&~flags[k]));
-                assert(theron_v1_native_reset_irq2_step(owner,&remaining,200)==THERON_POWER_TIMER_BOUNDARY);
+                if (k==0) {
+                    assert(theron_v1_native_reset_irq2_step(owner,&remaining,200)==THERON_POWER_TIMER_STEP);
+                    assert(owner->cpu.pc==0xe7c2);
+                } else {
+                    assert(theron_v1_native_reset_irq2_step(owner,&remaining,200)==THERON_POWER_TIMER_BOUNDARY);
+                }
             }
             /* CLI's previous P delays acceptance for one instruction. */
             owner->cpu.pc=0xe7c0;

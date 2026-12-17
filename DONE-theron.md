@@ -14268,3 +14268,9 @@ Corrected the System Card reset TRB operation and added a regression test
 with selected and unselected interrupt bits. Loaded startup now appends
 indexed bounds and returns to the next service. The Debug native suite
 passes on trv2 with the private firmware and palette checks enabled.
+
+Cold startup executes the System Card CD_READ path with timed nested IRQ2
+handling. JP and US tests compare all 4096 transferred bytes to the original
+disc and reach $E1A4. The tile reader and loaded item call also advance.
+The Debug native suite passes on trv2, with US CloneCD audio skipped because
+the original CCD/IMG pair is unavailable.

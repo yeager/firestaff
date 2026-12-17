@@ -12,10 +12,15 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     uint64_t restore_remaining, splash_remaining;
     TheronV1ResetSplashOpaque splash_opaque;
-    unsigned splash_phase;
+    unsigned splash_phase, cold_cd_phase;
     unsigned direct_start_phase;
     bool direct_start;
-    unsigned phase;
+    unsigned phase, interrupted_phase, irq_depth;
+    struct {
+        unsigned phase;
+        uint16_t pc,vector;
+        bool shadow;
+    } irq_parent[4];
     /* During a proven non-dispatching IRQ1, saved A and/or N/Z may be
      * opaque. Their stack slots are private to the IRQ/RTI owner. */
     bool bound, boundary, sample_due, splash_irq_shadow;

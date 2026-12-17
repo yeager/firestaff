@@ -11,7 +11,7 @@ static bool trb(TheronV1NativePowerOn *o,TheronV1ColdCpu *c,uint16_t address)
     if (!theron_v1_scene_cold_bus_read(&o->bus,address,&v) ||
         !theron_v1_scene_cold_bus_write(&o->bus,address,(uint8_t)(v&~c->a)))
         return false;
-    c->p=(uint8_t)((c->p&~2u)|((v&c->a) ? 0u : 2u));
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&c->a) ? 0u : 2u));
     return true;
 }
 
@@ -26,9 +26,9 @@ static TheronV1PowerTimerResult irq2_step(
     if (o->line.between_frames) return THERON_POWER_TIMER_FRAME;
     if (!*remaining) {
         TheronV1ColdCpu c=o->cpu;
-        if (c.pc==0xe733u || c.pc==0xe74fu || c.pc==0xe7e8u ||
+        if (c.pc==0xe733u || (!service && c.pc==0xe7e8u) ||
             c.pc==0xe7e5u || c.pc==0xe83au || c.pc==0xe853u ||
-            (!service && (c.pc==0xe7c0u || c.pc==0xe7d2u || c.pc==0xe83au)))
+            (!service && (c.pc==0xe7d2u || c.pc==0xe83au)))
             return THERON_POWER_TIMER_BOUNDARY;
         uint64_t ratio=o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         if (!theron_v1_host_line_clock_can_advance(&o->line,8u*ratio,budget))
@@ -76,6 +76,22 @@ static TheronV1PowerTimerResult irq2_step(
             if (!theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&lo) ||
                 !theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&hi)) return THERON_POWER_TIMER_INVALID;
             c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); cycles=7; break;
+        case 0xe74f: c.a=4; nz(&c,c.a); c.pc=0xe751; cycles=2; break;
+        case 0xe751: if (!trb(o,&c,0x1802)) return THERON_POWER_TIMER_INVALID;
+            c.pc+=3; cycles=7; break;
+        case 0xe754: c.a=4; nz(&c,c.a); c.pc+=2; cycles=2; break;
+        case 0xe756: if (!trb(o,&c,0x20f2)) return THERON_POWER_TIMER_INVALID;
+            c.pc+=2; cycles=6; break;
+        case 0xe758: c.p&=(uint8_t)~4u; c.pc++; cycles=2; break;
+        case 0xe759: case 0xe75c: case 0xe75f:
+            if (!theron_v1_scene_cold_bus_read(&o->bus,
+                c.pc==0xe759 ? 0x229e : c.pc==0xe75c ? 0x229f : 0x22a0,&v))
+                return THERON_POWER_TIMER_INVALID;
+            if (c.pc==0xe759) c.a=v; else c.a|=v;
+            nz(&c,c.a); c.pc+=3; cycles=5; break;
+        case 0xe762:
+            if (!(c.p&2u)) return THERON_POWER_TIMER_BOUNDARY;
+            c.pc=0xe7b3; cycles=4; break;
         case 0xe7b6: case 0xe7bb: case 0xe7c8: case 0xe7cd:
         case 0xe830: case 0xe835: case 0xe845: case 0xe84a:
             c.a=c.pc==0xe7b6 || c.pc==0xe7bb ? 0x40 :
@@ -91,6 +107,64 @@ static TheronV1PowerTimerResult irq2_step(
             c.pc+=2; cycles=6; break;
         case 0xe7bf: case 0xe7d1: case 0xe839:
             c.p&=(uint8_t)~4u; c.pc++; cycles=2; break; /* CLI */
+        case 0xe7e5:
+            if (!theron_v1_scene_cold_bus_write(&o->bus,0x2100u|c.sp,0xe7)) return THERON_POWER_TIMER_INVALID;
+            c.sp--;
+            if (!theron_v1_scene_cold_bus_write(&o->bus,0x2100u|c.sp,0xe7)) return THERON_POWER_TIMER_INVALID;
+            c.sp--; c.pc=0xf6ce; cycles=7; break;
+        case 0xf6ce: case 0xf6d1: case 0xf6d4: case 0xf6d7:
+            if (!theron_v1_scene_cold_bus_write(&o->bus,
+                c.pc==0xf6ce ? 0x229d : c.pc==0xf6d1 ? 0x229e :
+                c.pc==0xf6d4 ? 0x229f : 0x22a0,0)) return THERON_POWER_TIMER_INVALID;
+            c.pc+=3; cycles=5; break;
+        case 0xf6da:
+            if (!theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&lo) ||
+                !theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&hi)) return THERON_POWER_TIMER_INVALID;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); cycles=7; break;
+        case 0xe7e8: case 0xe7f3: case 0xe804: case 0xe80f:
+            c.a=0x80; nz(&c,c.a); c.pc+=2; cycles=2; break;
+        case 0xe7ea: case 0xe806:
+            if (!theron_v1_scene_cold_bus_read(&o->bus,0x1802,&v) ||
+                !theron_v1_scene_cold_bus_write(&o->bus,0x1802,(uint8_t)(v|c.a)))
+                return THERON_POWER_TIMER_INVALID;
+            c.p=(uint8_t)((c.p&~2u)|((v&c.a) ? 0u : 2u));
+            c.pc+=3; cycles=7; break;
+        case 0xe7f5: case 0xe811:
+            if (!trb(o,&c,0x1802)) return THERON_POWER_TIMER_INVALID;
+            c.pc+=3; cycles=7; break;
+        case 0xe7ed: case 0xe809: case 0xe814: {
+            unsigned mask=c.pc==0xe814 ? 0x80u : 0x40u;
+            if (!theron_v1_scene_cold_bus_read(&o->bus,0x1800,&v)) return THERON_POWER_TIMER_INVALID;
+            c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v&mask) ? 0u : 2u));
+            c.pc+=4; cycles=7; break;
+        }
+        case 0xe7f1: case 0xe80d: case 0xe818:
+            if (!(c.p&2u)) { c.pc=c.pc==0xe7f1 ? 0xe7ed : c.pc==0xe80d ? 0xe809 : 0xe814; cycles=4; }
+            else { c.pc+=2; cycles=2; } break;
+        case 0xe7f8: case 0xe801: case 0xe81a:
+            if (!theron_v1_scene_cold_bus_read(&o->bus,c.pc==0xe7f8 ? 0x1800 :
+                c.pc==0xe801 ? 0x1801 : 0x22a4,&c.a)) return THERON_POWER_TIMER_INVALID;
+            nz(&c,c.a); c.pc+=3; cycles=5; break;
+        case 0xe7fb: c.a&=0xf8; nz(&c,c.a); c.pc+=2; cycles=2; break;
+        case 0xe7fd:
+            v=c.a; c.p=(uint8_t)((c.p&~0x83u)|(v>=0xf8u ? 1u : 0u)|
+                (v==0xf8u ? 2u : 0u)|((v-0xf8u)&0x80u));
+            c.pc+=2; cycles=2; break;
+        case 0xe7ff:
+            if (!(c.p&2u)) { c.pc=0xe7f8; cycles=4; }
+            else { c.pc+=2; cycles=2; } break;
+        case 0xe81d:
+            c.pc=(c.p&2u) ? 0xe82d : 0xe81f; cycles=(c.p&2u) ? 4 : 2; break;
+        case 0xe81f: case 0xe825:
+            if (!theron_v1_scene_cold_bus_write(&o->bus,c.pc==0xe81f ? 0x22a4 : 0x229d,0))
+                return THERON_POWER_TIMER_INVALID;
+            c.pc+=3; cycles=5; break;
+        case 0xe822: {
+            if (!theron_v1_scene_cold_bus_write(&o->bus,0x2100u|c.sp,0xe8)) return THERON_POWER_TIMER_INVALID;
+            c.sp--;
+            if (!theron_v1_scene_cold_bus_write(&o->bus,0x2100u|c.sp,0x24)) return THERON_POWER_TIMER_INVALID;
+            c.sp--; c.pc=0xf68c; cycles=7; break;
+        }
         case 0xe7c0: c.a=2; nz(&c,c.a); c.pc+=2; cycles=2; break;
         case 0xe7c2:
             if (!theron_v1_scene_cold_bus_write(&o->bus,0x180b,c.a)) return THERON_POWER_TIMER_INVALID;

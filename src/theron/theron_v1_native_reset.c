@@ -1343,7 +1343,10 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
             c.pc==0xe196 ? 0x20fb : c.pc==0xe19a ? 0x20ff : 0x20f8,c.a)) goto fault;
         c.pc+=2; *cycles=4; break;
     case 0xe19c: ++c.a; nz(&c,c.a); c.pc++; *cycles=2; break;
-    case 0xe1a1: case 0xe11d: case 0xe12c: case 0xe12e: case 0xe130:
+    case 0xe1a1:
+        if (!call(r,&c,0xe1a3,0xec05)) goto fault;
+        *cycles=7; break;
+    case 0xe1a4: case 0xe11d: case 0xe12c: case 0xe12e: case 0xe130:
         return THERON_NATIVE_RESET_BOUNDARY;
     case 0xc922: case 0xc950: case 0xc96a: case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xf022:
         return THERON_NATIVE_RESET_BOUNDARY;

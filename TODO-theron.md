@@ -3406,3 +3406,5 @@ Continue the nested loaded-item iteration after its source dispatch.
 Continue the cold source at $E11B and the loaded VDC address service.
 
 Continue the cold two-sector read at $E1A1 and its live completion.
+
+Continue the cold source validation at $E1A4 and the live $2B26 entry.

@@ -12,6 +12,8 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (frame(b,sp,off,0xa3,0xe1) && frame(b,sp,off+2u,0x1c,0xe1))
+        return true;
     return (frame(b,sp,off,0xe2,0x81) && frame(b,sp,off+2u,0x11,0x80) &&
             frame(b,sp,off+4u,0x13,0x40)) ||
         (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
