@@ -2648,3 +2648,10 @@ in both banks. Set `FIRESTAFF_NEXUS_MOVED_FRAME_PPM` to dump the composed
 frame. The same comparison script accepts the retained Up screenshot and
 matches all 286,720 RGB subpixels. This checks rendering from the captured pose.
 The live input and movement simulation still need to produce that pose.
+
+The game-scene interface also accepts a continuous entity pose through
+`nexus_v1_game_scene_render_pose`. It validates the playable level and
+party cell, then selects the scene window from the supplied world position.
+This allows the window to follow the pose during a step. The paired Up
+capture exercises this entry point and checks both VDP1 banks. The caller
+must still supply the movement-owned position, angles and display state.

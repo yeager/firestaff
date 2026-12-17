@@ -1597,10 +1597,16 @@ int main(int argc, char **argv)
                                                             game_display.vram = moved_display[0];
                                                             game_display.cram = moved_display[1];
                                                             game_display.registers = moved_display[2];
+                                                            if (nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                    &game_scene, &work, &game, 2, 5, &moved_camera,
+                                                                    moved_camera.origin_translation, moved_camera.angles,
+                                                                    0, 0, dm, (size_t)dm_size, parent, parent,
+                                                                    live_nodes, 128, &live_camera, &live_window, &gameplay))
+                                                                return 127;
                                                             if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                                                     queue_tails, 512, queue_links, queued_faces, 8192) ||
-                                                                !nexus_v1_live_gameplay_scene_render(&pipeline_frame,
-                                                                    &game_scene, &work, 5, &moved_camera,
+                                                                !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                    &game_scene, &work, &game, 1, 5, &moved_camera,
                                                                     moved_camera.origin_translation, moved_camera.angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay) ||
