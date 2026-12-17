@@ -110,3 +110,27 @@ done:
     free(pending);
     return ok;
 }
+
+int nexus_v1_title_scene_link_root(const uint8_t *dm, size_t size,
+    uint32_t pool_base, uint8_t *root, size_t root_size)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    uint8_t node[36];
+    size_t i;
+    if (!dm || size != 555144U || !pool_base || (pool_base & 3U) ||
+        !root || root_size < sizeof(node)) return 0;
+    for (i = 0; i < size; ++i) {
+        hash ^= dm[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x91d431c7eae4f9c9)) return 0;
+    /* The static root in DM.BIN has an empty child slot. The startup
+     * scene construction binds the freshly allocated root to that slot. */
+    memcpy(node, dm + 0x39b10U, sizeof(node));
+    node[32] = (uint8_t)(pool_base >> 24);
+    node[33] = (uint8_t)(pool_base >> 16);
+    node[34] = (uint8_t)(pool_base >> 8);
+    node[35] = (uint8_t)pool_base;
+    memcpy(root, node, sizeof(node));
+    return 1;
+}

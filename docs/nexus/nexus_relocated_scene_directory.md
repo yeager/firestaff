@@ -280,6 +280,8 @@ remain unbound.
 including its two built-in nodes, using caller-resolved mesh addresses. The
 fresh title pool uses consecutive header indices. The real-data test compares
 all 61 traversal prefixes and links against the authenticated title WRAM and
-checks graph transforms. Mesh address resolution and the outer scene root
-remain the caller's responsibility. The test takes mesh addresses from the
-capture, so it does not prove live allocation or relocation.
+checks graph transforms. The static outer root is copied from the pinned
+Japanese DM.BIN at offset 0x39b10 and linked to the pool. The real-data test
+compares the complete 62-node traversal and matrices with the captured graph.
+The test takes mesh addresses from the capture, so it does not prove live
+mesh allocation, relocation or scene selection.

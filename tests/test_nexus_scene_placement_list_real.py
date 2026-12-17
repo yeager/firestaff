@@ -93,6 +93,8 @@ def main():
     build_pool = lib.nexus_v1_title_scene_build_pool
     build_pool.argtypes = [C.POINTER(TitleSceneNode), C.c_size_t,
                            C.POINTER(C.c_uint32), C.c_void_p, C.c_size_t, C.c_uint32]
+    link_root = lib.nexus_v1_title_scene_link_root
+    link_root.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_void_p, C.c_size_t]
     Matrix = C.c_int32 * 12
     parent = Matrix(65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0)
     n = C.c_size_t()
@@ -206,6 +208,28 @@ def main():
         if address != 0x06067634 + offset or title_pool.raw[offset:offset + 36] != \
                 ram[address - 0x06000000:address - 0x06000000 + 36]:
             raise ValueError(f"Title traversal pool mismatch at {i}")
+    root_address, pool_address = 0x06049b10, 0x06067634
+    root_node_bytes = C.create_string_buffer(36)
+    if not link_root(dm, len(dm), pool_address, root_node_bytes, len(root_node_bytes)) or \
+            root_node_bytes.raw != ram[root_address - 0x06000000:
+                                       root_address - 0x06000000 + 36]:
+        raise ValueError("Source root differs from captured root")
+    scene_memory = C.create_string_buffer(pool_address - root_address + len(title_pool))
+    C.memmove(scene_memory, root_node_bytes, len(root_node_bytes))
+    C.memmove(C.addressof(scene_memory) + pool_address - root_address,
+              title_pool, len(title_pool))
+    actual, reference = (SceneTransform * 62)(), (SceneTransform * 62)()
+    actual_count, reference_count = C.c_size_t(), C.c_size_t()
+    if (not graph_transforms(scene_memory, len(scene_memory), root_address, root_address,
+                             dm, len(dm), parent, actual, 62, C.byref(actual_count)) or
+            not graph_transforms(ram, len(ram), 0x06000000, root_address, dm, len(dm),
+                                 parent, reference, 62, C.byref(reference_count)) or
+            actual_count.value != 62 or reference_count.value != 62):
+        raise ValueError("Full source scene traversal failed")
+    for a, b in zip(actual, reference):
+        if (a.address, a.mesh, a.parent, tuple(a.matrix)) != \
+                (b.address, b.mesh, b.parent, tuple(b.matrix)):
+            raise ValueError("Full source scene transform differs from capture")
     title_nodes[1].next = 99
     before = title_pool.raw
     if build_pool(title_nodes, 61, mesh_addresses, title_pool, len(title_pool), 0x06067634) \

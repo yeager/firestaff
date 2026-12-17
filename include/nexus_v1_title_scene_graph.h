@@ -41,4 +41,10 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
 int nexus_v1_title_scene_build_pool(const Nexus_V1_TitleSceneNode *nodes,
     size_t count, const uint32_t *mesh_addresses, uint8_t *pool,
     size_t pool_size, uint32_t base);
+
+/* Copy the retail static scene root and bind its child to a constructed
+ * pool. The source root is at 0x06049b10 in the Japanese DM.BIN image.
+ * Output is one 36-byte traversal node and remains unchanged on failure. */
+int nexus_v1_title_scene_link_root(const uint8_t *dm_bin, size_t dm_size,
+    uint32_t pool_base, uint8_t *root, size_t root_size);
 #endif
