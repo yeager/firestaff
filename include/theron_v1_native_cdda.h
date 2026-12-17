@@ -15,7 +15,7 @@ typedef struct {
     TheronV1CddaMode mode;
 } TheronV1CddaEvent;
 /* The owner and its immutable audio buffers must outlive the drive and mixer.
- * Only the explicitly pinned JP PCM tracks are admitted. */
+ * Only explicitly pinned regional PCM tracks are admitted. */
 typedef struct TheronV1NativeCdda {
     struct TheronV1AdpcmDma *dma;
     TheronV1CdDrive *drive;
@@ -30,6 +30,10 @@ typedef struct TheronV1NativeCdda {
 
 bool theron_v1_native_cdda_bind(TheronV1NativeCdda *,TheronV1CdDrive *,
     struct TheronV1AdpcmDma *,const char *cue,const char *verified_track02_md5);
+/* Original US CloneCD CCD/IMG. Each used raw span is hash-verified and
+ * Track 02 must match the live authenticated drive sector by sector. */
+bool theron_v1_native_cdda_bind_us_clonecd(TheronV1NativeCdda *,TheronV1CdDrive *,
+    struct TheronV1AdpcmDma *,const char *ccd,const char *img);
 /* Close after all clock/mixer activity and before destroying the bus or DMA. */
 void theron_v1_native_cdda_close(TheronV1NativeCdda *);
 bool theron_v1_native_cdda_command(TheronV1NativeCdda *,const TheronV1CdToc *,

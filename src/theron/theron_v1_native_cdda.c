@@ -128,6 +128,69 @@ bool theron_v1_native_cdda_bind(TheronV1NativeCdda *c,TheronV1CdDrive *d,
 fail:
     free(tmp.audio[0]); free(tmp.audio[1]); return false;
 }
+/* The US CloneCD image has interleaved raw 2352-byte sectors. These
+ * positions come from the pinned CCD's Point/PLBA entries. Each consumed
+ * span is authenticated independently before it becomes live. */
+static uint8_t *image_span(FILE *f,uint32_t first,uint32_t count,const char *md5)
+{
+    size_t size=(size_t)count*2352u;
+    if (fseek(f,(long)((uint64_t)first*2352u),SEEK_SET)) return NULL;
+    uint8_t *p=malloc(size);
+    if (!p || fread(p,1,size,f)!=size ||
+        !theron_v1_track02_raw_bytes_match_md5(p,size,md5)) {
+        free(p); return NULL;
+    }
+    return p;
+}
+bool theron_v1_native_cdda_bind_us_clonecd(TheronV1NativeCdda *c,
+    TheronV1CdDrive *d,TheronV1AdpcmDma *dma,const char *ccd,const char *img)
+{
+    static const uint32_t lba[19]={0,3234,6605,19416,26174,31664,34339,
+        48056,60895,67827,76424,87661,101454,109138,111639,125620,
+        136090,168602,174637};
+    static const char *hashes[2]={
+        "6e9a05c80a62e57b31262dfadaa2aa02","ab9e3d95b9913de6390af91f78732ca7"};
+    if (!c || !d || !d->bound || d->cdda || !dma || !dma->bound || dma->cdda ||
+        !ccd || !img || theron_v1_cd_media_region(d->media)!=2u ||
+        d->toc.count!=19u || d->toc.leadout!=177709u ||
+        theron_v1_cd_media_sector_count(d->media)!=3221u) return false;
+    for (unsigned i=0;i<19u;i++) {
+        unsigned control=(i==1u || i==18u) ? 4u : 0u;
+        if (d->toc.tracks[i].number!=i+1u || d->toc.tracks[i].start_lba!=lba[i] ||
+            d->toc.tracks[i].control!=control) return false;
+    }
+    FILE *f=fopen(ccd,"rb");
+    uint8_t cue[65536];
+    if (!f) return false;
+    size_t n=fread(cue,1,sizeof cue,f);
+    bool ok=!ferror(f) && fgetc(f)==EOF &&
+        theron_v1_track02_raw_bytes_match_md5(cue,n,"e0f4423bae78518365e0760057ad4640");
+    fclose(f);
+    if (!ok || !(f=fopen(img,"rb"))) return false;
+    if (fseek(f,0,SEEK_END) || ftell(f)!=417971568L) { fclose(f); return false; }
+    TheronV1NativeCdda tmp={.play_mode=1u};
+    uint8_t *data=image_span(f,3234u,3371u,"168bd6a63784e91885df8c47be62ab5a");
+    if (!data) goto fail;
+    uint8_t sector[2048];
+    for (size_t i=0;i<3221u;i++) {
+        if (!theron_v1_cd_media_read_sector(d->media,i,sector) ||
+            memcmp(sector,data+i*2352u+16u,2048u)) {
+            free(data); goto fail;
+        }
+    }
+    free(data);
+    for (unsigned i=0;i<2u;i++) {
+        unsigned track=i ? 17u : 13u;
+        tmp.start[i]=lba[track-1u]; tmp.end[i]=lba[track];
+        tmp.bytes[i]=(size_t)(tmp.end[i]-tmp.start[i])*2352u;
+        tmp.audio[i]=image_span(f,tmp.start[i],tmp.end[i]-tmp.start[i],hashes[i]);
+        if (!tmp.audio[i]) goto fail;
+    }
+    fclose(f); tmp.bound=true; tmp.drive=d; tmp.dma=dma;
+    *c=tmp; d->cdda=c; dma->cdda=c; return true;
+fail:
+    fclose(f); free(tmp.audio[0]); free(tmp.audio[1]); return false;
+}
 void theron_v1_native_cdda_close(TheronV1NativeCdda *c)
 {
     if (!c) return;
