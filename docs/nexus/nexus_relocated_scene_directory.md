@@ -440,6 +440,11 @@ runtime. This test uses authenticated captured VRAM for table contents.
 Use `--require-shading 132` with the queue trace comparison to check the
 Gouraud addresses in addition to the geometry.
 
+Use `--require-packet 132` to check the command control bits, draw mode,
+colour and Gouraud address together with the texture and corners. All 132
+packets match for frame 8037. The control comparison excludes the link and
+jump bits, which depend on command-list placement.
+
 The source luminance levels at DM.BIN offset `0x3a180` expand into 32
 four-corner RGB555 Gouraud tables. The real-data test reconstructs all
 256 bytes and compares them with the captured VDP1 VRAM at table base
