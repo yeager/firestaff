@@ -1554,6 +1554,7 @@ int main(int argc, char **argv)
                                                             uint8_t *moved_ram, *moved_vram, *moved_display[3];
                                                             Nexus_V1_SceneCamera moved_camera;
                                                             uint16_t moved_angles[3];
+                                                            int32_t moved_position[3];
                                                             size_t moved_first;
                                                             written = snprintf(path, sizeof(path), "%s/wram-hi.bin", moved_root);
                                                             if (written < 0 || (size_t)written >= sizeof(path) ||
@@ -1586,18 +1587,40 @@ int main(int argc, char **argv)
                                                             }
                                                             {
                                                                 uint32_t address = longword(moved_ram + 0x64564);
+                                                                uint32_t initial_address = longword(captured_ram + 0x64564);
+                                                                uint8_t placement[16];
                                                                 size_t offset;
-                                                                int32_t position[3];
-                                                                if (address < 0x06000000u) return 128;
+                                                                size_t initial_offset;
+                                                                if (address < 0x06000000u ||
+                                                                    initial_address < 0x06000000u) return 128;
                                                                 offset = (size_t)(address - 0x06000000u);
+                                                                initial_offset = (size_t)(initial_address - 0x06000000u);
                                                                 if (offset > (size_t)ram_bytes - 16u ||
-                                                                    !nexus_v1_saturn_placement_position(moved_ram + offset,
-                                                                        (size_t)ram_bytes - offset,
-                                                                        moved_camera.origin_translation[1], position) ||
-                                                                    memcmp(position, moved_camera.origin_translation,
-                                                                        sizeof(position)) ||
-                                                                    nexus_v1_saturn_placement_position(moved_ram + offset,
-                                                                        15, 0, position)) return 129;
+                                                                    initial_offset > (size_t)ram_bytes - 16u) return 129;
+                                                                memcpy(placement, captured_ram + initial_offset, 16);
+                                                                if (!getenv("FIRESTAFF_NEXUS_TURN_CAPTURE_DIR")) {
+                                                                    unsigned tick;
+                                                                    /* The paired Up capture holds for 30 frames.
+                                                                     * The observed travel rate is 0x400 per tick. */
+                                                                    for (tick = 0; tick < 30; ++tick) {
+                                                                        Nexus_V1_SaturnTravelStep travel;
+                                                                        if (nexus_v1_saturn_travel_placement(
+                                                                                placement, 16, 64, 64, dm,
+                                                                                (size_t)dm_size, captured_camera.angles[1],
+                                                                                0x400, 0x400, 1, placement, 16,
+                                                                                &travel) < 0 ||
+                                                                            travel.scale != 0x400 || !travel.complete)
+                                                                            return 132;
+                                                                    }
+                                                                }
+                                                                if (memcmp(placement, moved_ram + offset, 4) ||
+                                                                    memcmp(placement + 8, moved_ram + offset + 8, 8) ||
+                                                                    !nexus_v1_saturn_placement_position(placement, 16,
+                                                                        moved_camera.origin_translation[1], moved_position) ||
+                                                                    memcmp(moved_position, moved_camera.origin_translation,
+                                                                        sizeof(moved_position)) ||
+                                                                    nexus_v1_saturn_placement_position(placement, 15, 0,
+                                                                        moved_position)) return 129;
                                                             }
                                                             memcpy(level_vram, moved_vram, sizeof(level_vram));
                                                             if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1,
@@ -1630,7 +1653,7 @@ int main(int argc, char **argv)
                                                             game_display.registers = moved_display[2];
                                                             if (nexus_v1_game_scene_render_pose(&pipeline_frame,
                                                                     &game_scene, &work, &game, 2, 5, &moved_camera,
-                                                                    moved_camera.origin_translation, moved_angles,
+                                                                    moved_position, moved_angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay))
                                                                 return 127;
@@ -1638,7 +1661,7 @@ int main(int argc, char **argv)
                                                                     queue_tails, 512, queue_links, queued_faces, 8192) ||
                                                                 !nexus_v1_game_scene_render_pose(&pipeline_frame,
                                                                     &game_scene, &work, &game, 1, 5, &moved_camera,
-                                                                    moved_camera.origin_translation, moved_angles,
+                                                                    moved_position, moved_angles,
                                                                     0, 0, dm, (size_t)dm_size, parent, parent,
                                                                     live_nodes, 128, &live_camera, &live_window, &gameplay) ||
                                                                 !gameplay.composition.valid ||

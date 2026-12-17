@@ -2797,3 +2797,18 @@ scale to the source vector and normalizes the record. It publishes the
 travel result and placement only on success. The verifier checks the
 combined entry point against the separate operations and the captured
 player records.
+
+### Source travel in the viewport comparison
+
+The paired Up viewport test now starts with the New Game placement
+record and applies 30 native travel steps at the observed rate 0x400.
+It checks the resulting grid and offsets against the moved capture,
+converts the record to the camera position, and uses that position to
+render the scene. Both VDP1 banks match all 71,680 words. The turn
+capture continues to derive yaw from the native turn path.
+
+Set `FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR` to the retained
+`nexus_travel_viewport_20261217` directory on Extern-disk. The
+test wrapper authenticates its six files. Camera height, the prior
+camera state and display registers remain capture inputs. Live
+collision, input scheduling and display-state production remain open.

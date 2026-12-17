@@ -69,6 +69,22 @@ def main():
             path = Path(new_game) / name
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256: {path}")
+    moved_capture = os.environ.get("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR")
+    if moved_capture:
+        if not new_game:
+            raise ValueError("Moved capture requires the New Game capture")
+        hashes = {
+            "wram-hi.bin": "af31918698f87f413f8962b389c640137b86dabdb24e9618cd6275419914e920",
+            "vdp1-fbs.bin": "476f02c719d49f7f7bd22e43d477345b77dc1929534932ec19ba176e97476fcc",
+            "vdp1-vram.bin": "31937ac327ef21b819f9dd1aec873d80efa0e5e75d78ccc88acec091a3e53bae",
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "3af75bcaa5ef07abadb7f2365df929f71dcfe58cd43c66cb036ad84ef2b48517",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in hashes.items():
+            path = Path(moved_capture) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected SHA-256: {path}")
     turn_capture = os.environ.get("FIRESTAFF_NEXUS_TURN_CAPTURE_DIR")
     if turn_capture:
         if not new_game or os.environ.get("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR"):
