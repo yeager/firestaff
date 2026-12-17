@@ -2422,3 +2422,12 @@ to check scanline addressing and foreground preservation. Nonzero color
 offsets and back-screen shadows remain outside this bounded profile. Set
 `FIRESTAFF_NEXUS_FRAME1605_COMPOSITION_DIR` to the capture directory containing
 `snapshots` and `rendered` to run `nexus_v1_vdp2_scene_frame1605_real`.
+
+### Japanese title menu layout admission
+
+The Japanese title menu requires the authenticated DM.BIN layout before
+rendering its selection rows or accepting pointer clicks. Missing or invalid
+layout state leaves the framebuffer and selection unchanged. Configuration
+uses its separate source-bound page. The real-media title layout test checks
+the missing-layout rejection and all three selections across the 15 marker
+frames.

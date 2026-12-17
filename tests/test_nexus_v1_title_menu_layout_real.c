@@ -251,9 +251,14 @@ static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
     title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
     if (!nexus_v1_title_menu_layout(dm, dm_size, 0, 0, title.retail_menu_layout[0], 5))
         return 0;
-    title.retail_menu_layout_valid = 1;
     nexus_v1_retail_title_menu_init(&state);
     state.menu_active = 1;
+    memset(&framebuffer, 0x5a, sizeof(framebuffer));
+    if (nexus_v1_retail_title_menu_render(&title, &state, &framebuffer, 0))
+        return 0;
+    for (x = 0; x < sizeof(framebuffer); ++x)
+        if (((const unsigned char *)&framebuffer)[x] != 0x5a) return 0;
+    title.retail_menu_layout_valid = 1;
     for (frame = 0; frame < 15; ++frame) {
         size_t image = 0xb76U + frame * 0x150U;
         state.marker_clock.frame = (uint16_t)frame;

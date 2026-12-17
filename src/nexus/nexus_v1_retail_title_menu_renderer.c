@@ -442,7 +442,8 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                                  framebuffer, animation_frame);
     }
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
-        if (source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64) {
+        if (!title->retail_menu_layout_valid ||
+            source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64) {
             return 0;
         }
         if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
