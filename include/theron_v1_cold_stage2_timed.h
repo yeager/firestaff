@@ -88,6 +88,9 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_exec_step(
 /* Apply the independently completed nested CD_READ RTS to $EBF8. */
 bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
     TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
+/* Resume after the actual System Card $E07B wait has returned. */
+bool theron_v1_cold_stage2_timed_colors_resume(
+    TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
 /* Continue a source-initialized CD_READ at $F104 through the command
  * builder, mode-1 read prefix and hardware selection prefix. Earlier BIOS
  * initialization remains caller-owned and must have executed on the live

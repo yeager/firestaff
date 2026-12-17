@@ -236,6 +236,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_cold_stage2_video",
     "theron_v1_cold_stage2_entry",
     "theron_v1_cold_startup_tiles",
+    "theron_v1_cold_startup_colors",
     "theron_v1_cold_stage2_bank",
     "theron_v1_cold_stage2_timed",
     "theron_syscard_cd_command",

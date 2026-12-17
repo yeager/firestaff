@@ -210,7 +210,27 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         }
         assert(steps<20000 && host->cpu.pc==0x40f7);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
-            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f7);
+            THERON_STAGE2_TIMED_STEP);
+        TheronV1ColdStage2TimedResult color=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<8 && color==THERON_STAGE2_TIMED_STEP;i++)
+            color=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(color==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xe07b);
+        /* The wait is owned externally until the firmware wait is bound. */
+        TheronV1ColdCpu after_wait=host->cpu;
+        after_wait.pc=(uint16_t)((boot.bytes[0xf8]==0xb2 ? 0x4bb2 : 0x4b4d)+6u);
+        after_wait.sp+=2;
+        assert(theron_v1_cold_stage2_timed_colors_resume(timed,&after_wait));
+        for (unsigned i=0;i<16 && host->cpu.pc!=0x40fa;i++) {
+            TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+            if (step==THERON_STAGE2_TIMED_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+            } else assert(step==THERON_STAGE2_TIMED_STEP);
+        }
+        assert(host->cpu.pc==0x40fa);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
     TheronV1ColdCpu before=host->cpu;

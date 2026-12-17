@@ -13693,3 +13693,5 @@ native scene or timing parity.
 
 - Source-backed cold startup tile upload at $40F4/$4438 is dispatched through the live mapped bus. JP and US original media tests check all 1,316 VDC data writes and stop at $40F7.
 - The timed stage-two owner can continue a source-initialized $F104 through the CD command builder, read prefix and hardware selection prefix. It stops before the remaining hardware handshake.
+
+- Source-backed regional startup color initialization is dispatched through the live bus, with an explicit System Card wait boundary and a 64-byte VCE transfer.

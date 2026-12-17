@@ -56,7 +56,7 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     CHECK(cpu.pc==0x40f7 && cpu.sp==0xfd && !(cpu.p&4u) && !ports.bad && ports.count==4+41*32);
     CHECK(main[0]==(jp ? 0xdd : 0xa9) && main[1]==0x4d);
-    CHECK(theron_v1_cold_stage2_dispatch_step(&bus,&cpu,&cycles)==THERON_STAGE2_DISPATCH_UNSUPPORTED && !cycles);
+    CHECK(theron_v1_cold_startup_tiles_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_BOUNDARY && !cycles);
     cd[24u*8192u+0x438]^=1;
     CHECK(theron_v1_cold_startup_tiles_step(&bus,&cpu,&cycles)==THERON_STAGE2_ENTRY_INVALID);
     ok=true;

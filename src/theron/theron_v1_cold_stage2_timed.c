@@ -1,5 +1,6 @@
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_cold_stage2_entry.h"
+#include "theron_v1_cold_startup_colors.h"
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_syscard_cd_command.h"
@@ -61,7 +62,8 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     /* TII at $4002/$4009/$4055 transfers 15/128/227 bytes.
      * The grouped $44E5/$44FB word loops take at most 14 cycles.
      * Other dispatched instructions take at most 8 cycles. */
-    unsigned max=t->host->cpu.pc==0x4002 ? 107u : t->host->cpu.pc==0x4009 ? 785u :
+    unsigned max=(t->host->cpu.pc==0x4b61 || t->host->cpu.pc==0x4bc6) ? 401u :
+        t->host->cpu.pc==0x4002 ? 107u : t->host->cpu.pc==0x4009 ? 785u :
         t->host->cpu.pc==0x4055 ? 1379u :
         (t->host->cpu.pc==0x44e5 || t->host->cpu.pc==0x44fb) ? 14u : 8u;
     TheronV1ColdStage2TimedResult ready=preflight(t,(uint64_t)max*ratio,budget);
@@ -339,4 +341,14 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
     t->busy=false;
     if (ready!=THERON_STAGE2_TIMED_READY) return ready;
     return THERON_STAGE2_TIMED_STEP;
+}
+
+bool theron_v1_cold_stage2_timed_colors_resume(TheronV1ColdStage2Timed *t,
+    const TheronV1ColdCpu *returned)
+{
+    if (!current(t) || t->busy || t->faulted || t->pending_master || !t->service_wait ||
+        t->bm_active || t->cd_exec_active || t->cd_prefix_phase ||
+        t->audio->line->between_frames || t->host->cpu.pc!=0xe07b) return false;
+    if (!theron_v1_cold_startup_colors_resume(&t->host->bus,&t->host->cpu,returned)) return false;
+    t->service_wait=false; return true;
 }

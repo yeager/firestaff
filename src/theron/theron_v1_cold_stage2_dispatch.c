@@ -8,6 +8,7 @@
 #include "theron_v1_cold_stage2_bank.h"
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_cold_startup_tiles.h"
+#include "theron_v1_cold_startup_colors.h"
 
 TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -53,7 +54,19 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
         if (r==THERON_STAGE2_VIDEO_STEP) return THERON_STAGE2_DISPATCH_STEP;
         return THERON_STAGE2_DISPATCH_INVALID;
     }
-    case 0x40f4: case 0x40f7: case 0x4438: case 0x443a: case 0x443c: case 0x443e:
+    case 0x40f7: case 0x40fa: case 0xe07b: case 0x4b4d: case 0x4b4e: case 0x4b4f:
+    case 0x4b50: case 0x4b53: case 0x4b54: case 0x4b57: case 0x4b5a: case 0x4b5b:
+    case 0x4b5e: case 0x4b61: case 0x4b68: case 0x4b69: case 0x4b6a: case 0x4b6b:
+    case 0x4bb2: case 0x4bb3: case 0x4bb4: case 0x4bb5: case 0x4bb8: case 0x4bb9:
+    case 0x4bbc: case 0x4bbf: case 0x4bc0: case 0x4bc3: case 0x4bc6: case 0x4bcd:
+    case 0x4bce: case 0x4bcf: case 0x4bd0: {
+        TheronStage2EntryResult r=theron_v1_cold_startup_colors_step(b,c,cycles);
+        if (r==THERON_STAGE2_ENTRY_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && c->pc==0xe07b) return THERON_STAGE2_DISPATCH_SERVICE;
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && c->pc==0x40fa) return THERON_STAGE2_DISPATCH_UNSUPPORTED;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x40f4: case 0x4438: case 0x443a: case 0x443c: case 0x443e:
     case 0x4440: case 0x4441: case 0x4443: case 0x4445: case 0x4447: case 0x4449:
     case 0x444b: case 0x444c: case 0x444e: case 0x444f: case 0x4451: case 0x4453:
     case 0x4455: case 0x4457: case 0x4459: case 0x445a: case 0x445b: case 0x445d:
