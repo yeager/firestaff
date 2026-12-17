@@ -1,3 +1,9 @@
+## 2026-12-17 — continue native reset register setup
+
+The reset projection executes the $E3F8 System Card call and the following
+register initialization through $CBB1. Original firmware byte windows and
+JP/US power-on tests pass on trv2. The next System Card call remains open.
+
 ## 2026-12-17 — advance reset and startup return paths
 
 Native reset now executes the $CB97 display call and reaches $CB9E.

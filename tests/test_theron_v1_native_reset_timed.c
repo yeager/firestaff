@@ -55,7 +55,7 @@ int main(void)
             irq++; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(cpu.pc==0xcb9e && timed.speed==THERON_CPU_CLOCK_HIGH);
+            assert(cpu.pc==0xcbb1 && timed.speed==THERON_CPU_CLOCK_HIGH);
             assert(frames && irq==1 && line.master.elapsed_master>100000);
             free(vdc); free(cd); return 0;
         }

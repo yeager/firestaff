@@ -78,7 +78,7 @@ int main(int argc,char **argv)
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(owner->cpu.pc==0xcb9e && irq==1);
+            assert(owner->cpu.pc==0xcbb1 && irq==1);
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
