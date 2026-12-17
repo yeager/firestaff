@@ -226,3 +226,26 @@ Live entity and configuration ownership remain the caller's responsibility.
 Run `nexus_live_scene_pose_real` with the title camera evidence variables
 and `FIRESTAFF_NEXUS_TITLE_CAMERA_CONTROL_BUNDLE` and
 `FIRESTAFF_NEXUS_TITLE_CAMERA_UP_BUNDLE`.
+
+## Flat grid projection
+
+The grid material helper resolves source cell control bits and the texture
+slot using a caller-supplied selector base and 32-word render-flag table.
+The source grid projector combines these material words with generated
+vertices and normals, then applies the same bounded projection and face
+visibility functions used by retail meshes.
+
+The real-data projection test compares all 121 generated faces and 484
+vertices with the authenticated title inputs. It checks projected camera
+coordinates, screen words, masks and visibility flags using the same
+matrix. The render-flag table is generated from the source Structure2
+descriptors and compared with the captured table. The test supplies the
+captured selector base; live allocation and render-state ownership remain
+separate.
+
+Run `nexus_flat_grid_project_real` with the title camera evidence variables.
+
+
+The grid texture flag builder follows SH-2 `0x06018360`. It retains
+previous values for unwritten slots and reports the descriptor and palette
+allocation counts. Selector-base allocation remains caller-owned.

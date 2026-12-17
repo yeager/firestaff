@@ -5,6 +5,7 @@
 
 typedef struct { int32_t x, y, z; } Nexus_V1_GridVertex;
 typedef struct { uint16_t vertex[4]; int32_t normal[3]; } Nexus_V1_GridFace;
+typedef struct { uint16_t flags, selector; } Nexus_V1_GridMaterial;
 
 /* Generate the flat, zero-height title grid geometry in source cell order.
  * Each cell emits four vertices and one face. Face material and command
@@ -15,4 +16,10 @@ int nexus_v1_flat_grid_geometry(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vertex_capacity,
     Nexus_V1_GridFace *faces, size_t face_capacity);
+/* Resolve the material words for a flat grid cell. The selector base and
+ * 32 render flags must come from the same loaded texture state. The cell
+ * view contains the eight source bytes. Output is unchanged on failure. */
+int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    Nexus_V1_GridMaterial *output);
 #endif

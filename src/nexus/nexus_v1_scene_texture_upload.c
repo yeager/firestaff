@@ -85,3 +85,39 @@ int nexus_v1_scene_texture_upload(const uint8_t *dgn, size_t size,
     memcpy(descriptor, result, sizeof(result));
     return 1;
 }
+
+int nexus_v1_scene_grid_texture_flags(const uint8_t *dgn, size_t size,
+    Nexus_V1_GridTextureFlags *result)
+{
+    Nexus_V1_GridTextureFlags next;
+    size_t off, useful, pos;
+    uint16_t block, blocks;
+    if (!dgn || !result || size < 0x20) return 0;
+    block = word(dgn + 0x14);
+    blocks = word(dgn + 0x16);
+    useful = lng(dgn + 0x18);
+    off = (size_t)block * 2048u;
+    if (!block || !blocks || off > size || (size_t)blocks * 2048u > size - off ||
+        useful > (size_t)blocks * 2048u || useful < 2) return 0;
+    next = *result;
+    next.written_mask = next.descriptor_count = next.allocated_count = 0;
+    /* SH-2 0x06018360 writes one flag word for each of the first 32
+     * descriptor IDs and counts indexed descriptors with a palette. */
+    for (pos = 0; pos <= useful - 2; pos += 20) {
+        const uint8_t *p = dgn + off + pos;
+        uint16_t id = word(p), type;
+        if (id == 0xffffu) {
+            *result = next;
+            return 1;
+        }
+        if (useful - pos < 20) return 0;
+        type = word(p + 2);
+        if (id < 32) {
+            next.flags[id] = type == 8 ? 0x40c8 : 0x40a8;
+            next.written_mask |= UINT32_C(1) << id;
+        }
+        if (type == 8 && lng(p + 16)) ++next.allocated_count;
+        ++next.descriptor_count;
+    }
+    return 0;
+}

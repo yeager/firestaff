@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Grid projection and materials
+
+- The flat-grid source projector matches the captured geometry and material words for 121 faces. Its projected outputs match projection of the captured inputs under the same matrix. Texture-state ownership remains separate.
+
 ## 2026-12-17 — Grid geometry and camera handoff
 
 - The flat-grid generator matches 484 vertices and 121 faces in the title capture. The camera handoff matches three authentic snapshots. The VRAM pool initializer accepts the captured configuration.

@@ -73871,6 +73871,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_scene_placement_list.c
         src/nexus/nexus_v1_title_scene_graph.c
         src/nexus/nexus_v1_flat_grid_geometry.c
+        src/nexus/nexus_v1_scene_texture_upload.c
         src/nexus/nexus_v1_scene_vram_init.c
         src/nexus/nexus_v1_live_scene_pose.c
     )
@@ -73884,6 +73885,16 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_title_scene_camera_real PROPERTIES
         LABELS "nexus;projection;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_flat_grid_project_real
+        tests/test_nexus_flat_grid_project_real.c)
+    target_link_libraries(test_nexus_flat_grid_project_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_flat_grid_project_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_flat_grid_project_real.py
+            $<TARGET_FILE:test_nexus_flat_grid_project_real>)
+    set_tests_properties(nexus_flat_grid_project_real PROPERTIES
+        LABELS "nexus;scene;projection;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)

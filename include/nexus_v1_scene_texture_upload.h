@@ -12,4 +12,14 @@ int nexus_v1_scene_texture_upload(const uint8_t *dgn, size_t dgn_size,
     int source_hash_verified, uint16_t source_id, uint32_t image_vram_offset,
     uint32_t palette_vram_base, uint16_t palette_index_base,
     uint8_t *vram, size_t vram_size, uint8_t descriptor[10]);
+typedef struct {
+    uint16_t flags[32];
+    uint32_t written_mask, descriptor_count, allocated_count;
+} Nexus_V1_GridTextureFlags;
+
+/* Build the grid render-flag table from the Structure2 descriptor stream.
+ * The caller initializes flags with the previous table. Entries absent from
+ * this resource retain their values. Failure leaves the result unchanged. */
+int nexus_v1_scene_grid_texture_flags(const uint8_t *dgn, size_t size,
+    Nexus_V1_GridTextureFlags *result);
 #endif
