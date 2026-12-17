@@ -1197,6 +1197,18 @@ void nexus_viewport_to_rgba(const Nexus_Viewport *vp, uint32_t *rgba_out) {
     }
 }
 
+void nexus_viewport_palette_rgb8(const Nexus_Viewport *vp, uint8_t rgb8[256][3])
+{
+    unsigned int i;
+    if (!vp || !rgb8) return;
+    for (i = 0; i < 256U; ++i) {
+        uint32_t color = vp->fb.palette[i];
+        rgb8[i][0] = (uint8_t)(color >> 16U);
+        rgb8[i][1] = (uint8_t)(color >> 8U);
+        rgb8[i][2] = (uint8_t)color;
+    }
+}
+
 int nexus_viewport_last_dgn_render_receipt(
     const Nexus_Viewport *vp,
     Nexus_V1_DgnViewportRenderReceipt *out_receipt)

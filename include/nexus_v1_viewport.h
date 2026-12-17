@@ -297,6 +297,8 @@ int nexus_viewport_replay_vdp12_runtime_frame_mode1_over_tilemap(
 
 /* Convert indexed framebuffer to RGBA for SDL presentation */
 void nexus_viewport_to_rgba(const Nexus_Viewport *vp, uint32_t *rgba_out);
+/* Preserve the framebuffer's full eight-bit channels for indexed hosts. */
+void nexus_viewport_palette_rgb8(const Nexus_Viewport *vp, uint8_t rgb8[256][3]);
 
 int nexus_viewport_last_dgn_render_receipt(
     const Nexus_Viewport *vp,

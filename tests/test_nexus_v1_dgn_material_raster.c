@@ -153,6 +153,19 @@ int main(void) {
     uint8_t *structure1;
     static const uint8_t canonical_dgn_bytes[] = {'a', 'b', 'c'};
 
+    {
+        uint8_t rgb8[256][3];
+        unsigned i;
+        memset(&viewport, 0, sizeof(viewport));
+        for (i = 0; i < 256U; ++i)
+            viewport.fb.palette[i] = UINT32_C(0xff000000) | (i << 16U) |
+                                     ((255U - i) << 8U) | i;
+        nexus_viewport_palette_rgb8(&viewport, rgb8);
+        for (i = 0; i < 256U; ++i)
+            expect(rgb8[i][0] == i && rgb8[i][1] == 255U - i && rgb8[i][2] == i,
+                   "viewport palette preserves all eight channel bits");
+    }
+
     expect(nexus_v1_dgn_bytes_match_canonical_md5(
                canonical_dgn_bytes, (int)sizeof(canonical_dgn_bytes),
                "900150983cd24fb0d6963f7d28e17f72") == 1,

@@ -79,6 +79,7 @@ static int api_result, palette_calls;
 static void nexus_viewport_init(Nexus_Viewport *v) { memset(v, 0, sizeof(*v)); }
 static void nexus_viewport_render(Nexus_Viewport *v, const Nexus_V1_Engine *e) {
     (void)e; memset(v->fb.color_buffer, 7, sizeof(v->fb.color_buffer));
+    v->fb.palette[7] = UINT32_C(0xff123457);
 }
 static int nexus_viewport_dgn_host_route_receipt(const Nexus_Viewport *v,
     const Nexus_V1_Engine *e, Nexus_V1_DgnViewportHostRouteReceipt *r) {
@@ -96,7 +97,18 @@ static int nexus_viewport_dgn_host_route_receipt(const Nexus_Viewport *v,
 static void m11_fill_rect(unsigned char *f, int w, int h, int x, int y, int a, int b, int c) {
     (void)x; (void)y; (void)a; (void)b; memset(f, c, (size_t)w*h);
 }
-static void M11_Render_SetIndexedPaletteRgb6(uint8_t p[256][3]) { (void)p; ++palette_calls; }
+static void nexus_viewport_palette_rgb8(const Nexus_Viewport *v, uint8_t p[256][3]) {
+    unsigned i;
+    for (i = 0; i < 256; ++i) {
+        p[i][0] = (uint8_t)(v->fb.palette[i] >> 16);
+        p[i][1] = (uint8_t)(v->fb.palette[i] >> 8);
+        p[i][2] = (uint8_t)v->fb.palette[i];
+    }
+}
+static void M11_Render_SetIndexedPaletteRgb8(uint8_t p[256][3]) {
+    assert(p[7][0] == 0x12 && p[7][1] == 0x34 && p[7][2] == 0x57);
+    ++palette_calls;
+}
 static void nexus_v2_hud_runtime_set_direction(int x) { (void)x; }
 static void nexus_v2_hud_runtime_set_level(int x, int y) { (void)x; (void)y; }
 static void nexus_v2_hud_runtime_set_party_gold(int x) { (void)x; }

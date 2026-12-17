@@ -2548,3 +2548,10 @@ its own pixels using the Western sprite layout. The optional native menu test
 accepts `FIRESTAFF_NEXUS_FRENCH_TITLE_DIR` with the original title members.
 This verifies host composition. An independent French Saturn capture is still
 needed to establish pixel parity with the original display.
+
+### Viewport palette presentation
+
+The host route for an admitted rendered mesh now preserves all eight bits of
+each framebuffer colour channel when setting the indexed display palette.
+The viewport palette test covers all 256 entries and the host-route test checks
+the palette handoff. This does not admit a blocked scene or supply HUD pixels.
