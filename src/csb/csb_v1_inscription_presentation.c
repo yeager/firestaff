@@ -814,6 +814,29 @@ int csb_v1_media720_f0354_portrait_origin(
     return *out_x >= 0 && *out_y >= 0 && *out_x + 32 <= 320 && *out_y + 29 <= 200;
 }
 
+int csb_v1_media720_f0344_food_water_bar(
+    const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,
+    int shadow_offset, CSB_V1_F31FoodWaterBar *out)
+{
+    int percent, width;
+    if (!layout || !out || bar < 0 || bar > 1 || layout->bar_width <= 0 ||
+        layout->bar_width > 224 || layout->bar_height <= 0) return 0;
+    if (amount < -1024) amount = -1024;
+    if (amount > 2048) amount = 2048;
+    /* PANEL.C F0344 uses F0637's 0..10000 proportional zone.
+     * Its shadow copies the box and offsets only X1 and X2. */
+    percent = ((amount + 1024) * 10000) / 3072;
+    width = layout->bar_width * percent / 10000;
+    if (width <= 0) return 0;
+    out->x = layout->bar_x[bar];
+    out->y = layout->bar_y[bar];
+    out->width = width;
+    out->height = layout->bar_height;
+    out->shadow_x = out->x + shadow_offset;
+    out->color = amount < -512 ? 8 : amount < 0 ? 11 : bar == 0 ? 5 : 14;
+    return 1;
+}
+
 int csb_v1_media720_f0345_food_water_layout(
     const uint8_t *layout, size_t size, int be,
     const int label_width[3], const int label_height[3],

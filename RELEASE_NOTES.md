@@ -9200,3 +9200,4 @@ does not switch to a neighboring copy.
 
 - Corrected CSB ordinary-object teleporter sound and added full directional audio-grid coverage.
 - Restored the CSB generator's independent placement sound and map restriction.
+- Corrected the F31 CSB food and water bar shadow position.

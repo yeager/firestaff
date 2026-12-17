@@ -133,6 +133,14 @@ typedef struct CSB_V1_F31FoodWaterLayout {
     int bar_x[2], bar_y[2], bar_width, bar_height;
 } CSB_V1_F31FoodWaterLayout;
 
+/* F0344 offsets only the shadow's horizontal bounds. */
+typedef struct CSB_V1_F31FoodWaterBar {
+    int x, y, width, height, shadow_x, color;
+} CSB_V1_F31FoodWaterBar;
+int csb_v1_media720_f0344_food_water_bar(
+    const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,
+    int shadow_offset, CSB_V1_F31FoodWaterBar *out);
+
 /* A zero width and height for label 2 means C032 is not requested. */
 int csb_v1_media720_f0345_food_water_layout(
     const uint8_t *layout, size_t size, int big_endian,

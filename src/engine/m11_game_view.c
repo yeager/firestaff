@@ -11577,20 +11577,14 @@ static void m11_draw_csb_fmtowns_food_water_panel(
     shadow = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 1 : 2;
     for (i = 0; i < 2; ++i) {
         int amount = i == 0 ? champ->Food : champ->Water;
-        int color = amount < -512 ? 8 : amount < 0 ? 11 : i == 0 ? 5 : 14;
-        int percent, width;
-        if (amount < -1024) amount = -1024;
-        if (amount > 2048) amount = 2048;
-        percent = ((amount + 1024) * 10000) / 3072;
-        width = layout.bar_width * percent / 10000;
-        if (width <= 0) continue;
+        CSB_V1_F31FoodWaterBar bar;
+        if (!csb_v1_media720_f0344_food_water_bar(
+                &layout, i, amount, shadow, &bar)) continue;
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                      vx + layout.bar_x[i] + shadow,
-                      vy + layout.bar_y[i] + shadow, width,
-                      layout.bar_height, 0u);
+                      vx + bar.shadow_x, vy + bar.y, bar.width, bar.height, 0u);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                      vx + layout.bar_x[i], vy + layout.bar_y[i], width,
-                      layout.bar_height, (unsigned char)color);
+                      vx + bar.x, vy + bar.y, bar.width, bar.height,
+                      (unsigned char)bar.color);
     }
 }
 

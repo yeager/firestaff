@@ -2946,3 +2946,10 @@ volume grid against independently calculated source receipts.
 F0185 requests BUZZ after successful group placement independently of
 F0245's Audible request. Both requests respect the party-map restriction.
 The tick test covers one and two requests for silent and audible sensors.
+
+## CSB F31 food and water bar shadows (2026-12-17)
+
+PANEL.C F0344 copies the proportional box and offsets only its X bounds.
+The F31 HUD now uses that horizontal shadow geometry. A focused test
+covers both bar positions, both edition offsets, empty bars and warning
+colors. Full interactive frame comparison remains open.
