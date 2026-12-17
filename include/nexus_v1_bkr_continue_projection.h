@@ -3,6 +3,7 @@
 
 #include "nexus_v1_champions.h"
 #include "nexus_v1_saturn_bkr.h"
+#include "nexus_v1_dungeon.h"
 
 typedef struct {
     int level, x, y, direction;
@@ -14,6 +15,14 @@ typedef struct {
  * against the loaded level before entering gameplay. */
 int nexus_v1_bkr_continue_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
+    Nexus_V1_BkrContinuePose *pose);
+
+/* Resolve the saved pose against the authenticated level loaded by the
+ * caller. loaded_level_index must identify that DGN. A mismatched level,
+ * invalid heading or blocked cell leaves the destination unchanged. */
+int nexus_v1_bkr_continue_resolve_pose(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
+    const Nexus_V1_Level *loaded_level, int loaded_level_index,
     Nexus_V1_BkrContinuePose *pose);
 
 /* Project the verified health, stamina and mana pairs and leader slot into an already bound

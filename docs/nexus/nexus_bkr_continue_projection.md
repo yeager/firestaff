@@ -12,8 +12,11 @@ component and cosine to the second. Its fixed multiply shifts the signed
 product by 16 bits. The retail trig table gives `0x0000` South and
 `0xc000` West using the same coordinate mapping. Noncardinal headings
 are rejected. Direct movement captures for South and West remain open.
-The pose bounds are checked against the native level and map limits. The
-caller still needs to validate the actual destination cell and level.
+The pose bounds are checked against the native level and map limits.
+`nexus_v1_bkr_continue_resolve_pose` additionally checks the caller's loaded
+level index and its DGN cell before returning the pose. The caller must
+authenticate the DGN and bind its level index. Failed resolution leaves the
+destination unchanged.
 
 The decompiled loader projects each `0xe0`-byte record from payload offset
 `0x11c` into a `0x13c`-byte runtime record. Source offsets `+0x3c` and
@@ -40,3 +43,10 @@ The real-data test uses the four SHA-256-pinned retail-written BKR images under
 checks stamina against the raw source records, and verifies atomic rejection
 of invalid slots, leader indices, headings and coordinates. Run the
 `nexus_v1_bkr_continue_projection_real` test when the corpus is mounted.
+
+
+Set `FIRESTAFF_NEXUS_BKR_LEVEL_DIR` to the authenticated DGN directory when
+running the projection test to exercise the level-cell checks. The test
+pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
+an out-of-bounds coordinate and a blocked cell. The full Continue transition
+and other saved world fields remain unbound.

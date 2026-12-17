@@ -58,6 +58,59 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    {
+        const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
+        if (level_dir && *level_dir) {
+            static Nexus_V1_Level level;
+            unsigned char *dgn = NULL;
+            Nexus_V1_BkrContinuePose resolved, sentinel = {-1, -1, -1, -1};
+            long size;
+            if (payload.loader_tuple.level != 1U) return 0;
+            n = snprintf(path, sizeof(path), "%s/LEV01.DGN", level_dir);
+            if (n < 0 || (size_t)n >= sizeof(path) || !(f = fopen(path, "rb")))
+                return 0;
+            if (fseek(f, 0, SEEK_END) || (size = ftell(f)) != 280576L ||
+                fseek(f, 0, SEEK_SET)) { fclose(f); return 0; }
+            dgn = malloc((size_t)size);
+            if (!dgn || fread(dgn, 1, (size_t)size, f) != (size_t)size) {
+                free(dgn); fclose(f); return 0;
+            }
+            fclose(f);
+            if (firestaff_x68k_media_receipt_sha256_hex(dgn, (size_t)size,
+                    digest, sizeof(digest)) ||
+                strcmp(digest, "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723") ||
+                nexus_v1_level_load(&level, dgn, (int)size, 1)) {
+                free(dgn); return 0;
+            }
+            free(dgn);
+            resolved = sentinel;
+            if (nexus_v1_bkr_continue_resolve_pose(&payload, &level, 2, &resolved) ||
+                memcmp(&resolved, &sentinel, sizeof(resolved)) ||
+                !nexus_v1_bkr_continue_resolve_pose(&payload, &level, 1, &resolved) ||
+                resolved.x != payload.loader_tuple.x || resolved.y != payload.loader_tuple.y ||
+                resolved.level != 1) return 0;
+            invalid = payload;
+            invalid.loader_tuple.x = (unsigned short)level.width;
+            resolved = sentinel;
+            if (nexus_v1_bkr_continue_resolve_pose(&invalid, &level, 1, &resolved) ||
+                memcmp(&resolved, &sentinel, sizeof(resolved))) return 0;
+            {
+                int x, y, found = 0;
+                for (y = 0; y < level.height && !found; ++y)
+                    for (x = 0; x < level.width; ++x)
+                        if (!nexus_v1_level_move_allowed(&level, x, y, x, y)) {
+                            invalid = payload;
+                            invalid.loader_tuple.x = (uint16_t)x;
+                            invalid.loader_tuple.y = (uint16_t)y;
+                            if (nexus_v1_bkr_continue_resolve_pose(&invalid, &level, 1, &resolved) ||
+                                memcmp(&resolved, &sentinel, sizeof(resolved))) return 0;
+                            found = 1;
+                            break;
+                        }
+                if (!found) return 0;
+            }
+        }
+    }
     if (!nexus_v1_bkr_continue_pose(&payload, &pose) ||
         pose.level != (int)be16(bytes + 0x10) ||
         pose.x != (int)be16(bytes + 0x14) || pose.y != (int)be16(bytes + 0x16) ||

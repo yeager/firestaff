@@ -26,6 +26,21 @@ int nexus_v1_bkr_continue_pose(
     return 1;
 }
 
+int nexus_v1_bkr_continue_resolve_pose(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
+    const Nexus_V1_Level *loaded_level, int loaded_level_index,
+    Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_BkrContinuePose candidate;
+    if (!pose || !loaded_level ||
+        !nexus_v1_bkr_continue_pose(payload, &candidate) ||
+        candidate.level != loaded_level_index ||
+        !nexus_v1_level_move_allowed(loaded_level, candidate.x, candidate.y,
+                                     candidate.x, candidate.y)) return 0;
+    *pose = candidate;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_apply_vitals(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool)
