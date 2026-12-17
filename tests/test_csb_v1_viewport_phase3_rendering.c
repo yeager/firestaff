@@ -649,6 +649,172 @@ static void test_native_party_fluxcage_field(void)
     check_true("fluxcage.other_level_no_rng", random_state == UINT32_C(12345));
 }
 
+static int s_test_fluxcage_mask_open;
+
+static int test_fluxcage_side_provider(void *user, int index,
+                                       const uint8_t **pixels, int *width,
+                                       int *height)
+{
+    static uint8_t field[32 * 32], mask[128 * 128], closed[128 * 128];
+    static int initialized;
+    (void)user;
+    if (!pixels || !width || !height || (index != 75 && index != 77))
+        return 0;
+    if (!initialized) {
+        memset(field, 3, sizeof(field));
+        memset(mask, 15, sizeof(mask));
+        initialized = 1;
+    }
+    *pixels = index == 77 ? field :
+        (s_test_fluxcage_mask_open ? mask : closed);
+    *width = *height = index == 77 ? 32 : 128;
+    return 1;
+}
+
+static void test_native_d0_side_fluxcage_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    uint8_t raw[49], grid[49], screen[320 * 200], baseline[320 * 200];
+    uint32_t random_state = UINT32_C(12345), after_four = random_state;
+    int i, left_changed = 0, right_changed = 0, outside_changed = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    memset(baseline, 0x55, sizeof(baseline));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = baseline;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_fluxcage_side_provider;
+    cfg.real_graphics_session = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 2;
+    explosions.entries[0].mapY = 3;
+    explosions.entries[1] = explosions.entries[0];
+    explosions.entries[1].slotIndex = 1;
+    explosions.entries[1].mapX = 4;
+    cfg.viewport_pixels = screen;
+    s_test_fluxcage_mask_open = 1;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (i = 0; i < 4; ++i)
+        after_four = after_four * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    for (i = 0; i < 320 * 200; ++i) {
+        if (screen[i] == baseline[i]) continue;
+        if (i % 320 < 33) ++left_changed;
+        else if (i % 320 >= 191 && i % 320 < 224) ++right_changed;
+        else ++outside_changed;
+    }
+    check_true("fluxcage.d0_left", left_changed > 0);
+    check_true("fluxcage.d0_right", right_changed > 0);
+    check_true("fluxcage.d0_clipped", outside_changed == 0);
+    check_true("fluxcage.d0_four_rng_steps", random_state == after_four);
+    s_test_fluxcage_mask_open = 0;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("fluxcage.d0_mask_blocks", memcmp(screen, baseline, sizeof(screen)) == 0);
+    raw[3 * 7 + 3] |= 0x10; /* Foreground list requires interleaved drawing. */
+    random_state = UINT32_C(12345);
+    s_test_fluxcage_mask_open = 1;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("fluxcage.d0_foreground_deferred", random_state == UINT32_C(12345));
+}
+
+typedef struct {
+    int calls;
+    int saw_side_field;
+} TestFluxForegroundReceipt;
+
+static int test_fluxcage_foreground_object(
+    void *user, const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    TestFluxForegroundReceipt *receipt = user;
+    (void)blit;
+    ++receipt->calls;
+    receipt->saw_side_field = screen[60 * stride + 5] == 3;
+    screen[60 * stride + 5] = 9;
+    return 1;
+}
+
+static void test_native_d0_fluxcage_before_party_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    TestFluxForegroundReceipt receipt = {0};
+    uint8_t raw[256] = {0}, grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345);
+    uint32_t expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 180;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    memset(raw + 100, 0x20, 49);
+    raw[100 + 3 * 7 + 3] |= 0x10;
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
+    write_fixture_u16(raw, 0, THING_ENDOFLIST);
+    write_fixture_u16(raw, 2, 8);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+    explosions.entries[0].mapX = 2;
+    explosions.entries[0].mapY = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_fluxcage_side_provider;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_fluxcage_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    s_test_fluxcage_mask_open = 1;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("fluxcage.d0c_object_once", receipt.calls, 1);
+    check_true("fluxcage.d0c_object_after_field", receipt.saw_side_field);
+    check_int("fluxcage.d0c_object_preserved", screen[60 * 320 + 5], 9);
+    check_true("fluxcage.d0c_field_rng_once", random_state == expected);
+}
+
 static void test_runtime_projectile_and_explosion_overlays(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -4625,6 +4791,8 @@ int main(void)
     test_real_session_draws_source_teleporter_field();
     test_null_framebuffer_render_is_noop();
     test_native_party_fluxcage_field();
+    test_native_d0_side_fluxcage_fields();
+    test_native_d0_fluxcage_before_party_object();
     test_runtime_projectile_and_explosion_overlays();
     test_dsa_runtime_overlay_material_lifecycle();
     test_csb_custom_background_slot_contracts();

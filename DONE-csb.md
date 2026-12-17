@@ -2414,4 +2414,17 @@ The focused runtime test covers native wound selection and the poison route.
 F31J status names now select the Japanese ROM path when F0818 detects a
 high bit or leading escape. F0644 blits a full glyph at the resolved bottom
 anchor, clipped to the native screen. The classifier test passes; matching
-original ROM pixels and mixed-width names remain unverified.
+original ROM pixels remain unverified.
+
+## CSB D0 side fluxcages and mixed F31J names
+
+The native D0L/R fluxcage path uses the source side zones and mask. When
+D0C contains floor things, the bounded interleave draws the side fields before
+those things, as in `DUNVIEW.C:F0125/F0126/F0127`. The interleave does not yet
+cover active projectiles or ordinary explosions in the same scene.
+
+F31J labels now combine 8-pixel ANK and 16-pixel SJIS glyphs through the ROM
+provider. `TEXT2.C:F0644` and `JAPANESE.C:F0952` define the widths. A label
+is validated before painting; missing glyphs leave the screen unchanged.
+Synthetic tests cover mixed text, control codes, and malformed input.
+Original ROM pixel comparison remains open.

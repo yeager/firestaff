@@ -258,6 +258,15 @@ int csb_v1_f31j_f0646_printable_substring(
  * use the native 768-byte M653 1bpp interface font (1024x6). */
 typedef int (*CSB_V1_F31JGlyphProvider)(
     void *context, uint8_t lead, uint8_t trail, uint8_t glyph[32]);
+
+/* F0644 Japanese branch: validate the entire label before painting.
+ * F0952 returns 8px ANK or 16px SJIS, with ESC and | consuming no width.
+ * x is the left edge, or the horizontal centre when centered is set. */
+int csb_v1_f31j_japanese_label_raster(
+    const uint8_t *text, size_t size, CSB_V1_F31JGlyphProvider provider,
+    void *context, uint8_t *pixels, size_t stride, int width, int height,
+    int x, int y, int centered, uint8_t foreground, uint8_t background);
+
 int csb_v1_f31j_inscription_raster(
     const uint8_t *text, size_t text_size, int plaque_width,
     const int anchor_x[4], const int anchor_y[4],

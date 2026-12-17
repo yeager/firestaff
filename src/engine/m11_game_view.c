@@ -72093,16 +72093,14 @@ static int m11_draw_dm1_fmtowns_dmenu_backdrop(
     return 1;
 }
 
-/* F31J F0952 obtains 16x16 double-byte glyphs from EGB_sjisString.
- * Validate the complete string before changing the source panel. The
- * current ROM shim does not supply single-byte EGB glyphs. */
+/* F0818 selects M653 or the F0952 system font for the whole label. */
 static int m11_draw_csb_fmtowns_japanese_label(
     const M11_GameViewState *state, unsigned char *pixels,
     int width, int height, int x, int y,
     const unsigned char *text, int centered, unsigned char foreground,
     unsigned char background)
 {
-    size_t count = 0u, i;
+    size_t count = 0u;
     if (!pixels || !text || !*text) return 0;
     /* F0818 selects the M653 font when the entire string is ASCII. */
     {
@@ -72113,6 +72111,7 @@ static int m11_draw_csb_fmtowns_japanese_label(
             ++length;
         }
         if (length == 64u) return 0;
+        count = length;
         if (!japanese) {
             int baseline = centered ? y + 9 : y + 4;
             if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return 0;
@@ -72125,39 +72124,9 @@ static int m11_draw_csb_fmtowns_japanese_label(
             return 1;
         }
     }
-    if (!m11_csb_bind_fmtowns_font_rom()) return 0;
-    while (text[count]) {
-        unsigned char glyph[32], gw = 0, gh = 0;
-        size_t bytes = 0u;
-        unsigned char lead = text[count], trail = text[count + 1u];
-        if (!trail || lead == 0x1bu || lead == 0x7cu ||
-            fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph,
-                sizeof(glyph), &bytes, &gw, &gh) != FMTOWNS_BIOS_HOST_OK ||
-            bytes != sizeof(glyph) || gw != 16u || gh != 16u) return 0;
-        count += 2u;
-        if (count > 64u) return 0;
-    }
-    if (centered) x -= ((int)(count / 2u) * 16 + 1) >> 1;
-    for (i = 0u; i < count; i += 2u) {
-        unsigned char glyph[32], gw = 0, gh = 0;
-        size_t bytes = 0u;
-        int row, col;
-        if (fmtowns_bios_host_fetch_sjis_glyph_pc34(text[i], text[i + 1u],
-                glyph, sizeof(glyph), &bytes, &gw, &gh) != FMTOWNS_BIOS_HOST_OK)
-            return 0;
-        for (row = 0; row < 16; ++row) for (col = 0; col < 16; ++col) {
-            int px = x + col, py = y + row;
-            /* F0644 blits to the native 320x200 screen. The host
-             * framebuffer may be larger, but is only its row stride. */
-            if (px >= 0 && px < 320 && px < width &&
-                py >= 0 && py < 200 && py < height)
-                pixels[py * width + px] =
-                    (glyph[row * 2 + col / 8] & (0x80u >> (col & 7)))
-                        ? foreground : background;
-        }
-        x += 16;
-    }
-    return 1;
+    return csb_v1_f31j_japanese_label_raster(text, count + 1u,
+        m11_csb_f31j_inscription_glyph, NULL, pixels, (size_t)width,
+        width, height, x, y, centered, foreground, background);
 }
 
 /* F31's C696 binds ACTIDRAW.C F0387:323,333-374 to C010 and

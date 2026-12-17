@@ -2921,5 +2921,7 @@ utility Undo pointer sequence against an original session. Original Japanese
 HUD font pixels and mixed-width names still need a matching ROM capture.
 
 Verify F31J status names against matching ROM output, including mixed
-single and double byte names. The current ROM helper accepts only complete
-double-byte sequences on the Japanese path.
+single and double byte names.
+
+Extend D0 side fluxcage interleaving to scenes with projectiles or ordinary
+explosions, and compare the result against matching original frames.

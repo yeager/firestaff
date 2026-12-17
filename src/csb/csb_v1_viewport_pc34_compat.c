@@ -3509,8 +3509,67 @@ static void csb_v1_viewport_draw_post_teleport_projectile_handoffs(
     }
 }
 
+static void csb_v1_viewport_draw_native_fluxcage_square(
+    CSB_V1_ViewportConfig *cfg, int party_dir, int party_x, int party_y,
+    int side, int allow_foreground);
+
+static int csb_v1_viewport_interleave_native_side_flux(
+    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    int raw, i, side;
+    if (!cfg || cfg->suppress_fluxcages_during_endgame ||
+        !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        !cfg->runtime_explosions || !cfg->field_random_state ||
+        !cfg->graphic_provider_callback ||
+        (cfg->runtime_overlay_source_required &&
+         (!cfg->runtime_overlay_source_admitted ||
+          cfg->runtime_overlay_source_hash == 0u)) ||
+        runtime->party_dir != dir || runtime->party_x != x ||
+        runtime->party_y != y || cfg->post_teleport_projectile_handoff_count)
+        return 0;
+    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
+    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
+    if (raw < 0 || ((raw >> 5) & 7) != 1 || !(raw & 0x10)) return 0;
+    /* This bounded path interleaves floor things. Projectile and ordinary
+     * explosion passes still need their own per-square interleaving. */
+    if (cfg->runtime_projectiles) {
+        for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return 0;
+    }
+    for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        const struct ExplosionInstance_Compat *entry =
+            &cfg->runtime_explosions->entries[i];
+        if (entry->reserved0 && entry->slotIndex >= 0 &&
+            entry->explosionType != C050_EXPLOSION_FLUXCAGE) return 0;
+    }
+    for (side = -1; side <= 1; side += 2) {
+        int sx, sy;
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0 || ((raw >> 5) & 7) != 1) continue;
+        for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+            const struct ExplosionInstance_Compat *entry =
+                &cfg->runtime_explosions->entries[i];
+            if (entry->reserved0 && entry->slotIndex >= 0 &&
+                entry->explosionType == C050_EXPLOSION_FLUXCAGE &&
+                entry->mapIndex == runtime->current_level &&
+                entry->mapX == sx && entry->mapY == sy) return 1;
+        }
+    }
+    return 0;
+}
+
 static void csb_v1_viewport_draw_runtime_thing_overlays(
-    CSB_V1_ViewportConfig *cfg)
+    CSB_V1_ViewportConfig *cfg, int interleave)
 {
     CSB_V1_ViewportRuntimeThingOverlay overlays[80];
     size_t overlay_count;
@@ -3542,9 +3601,20 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     /* ReDMCSB: DUNVIEW.C F0115 lines 5170-5656 draws floor objects and
      * creature groups before projectiles.  CSB viewport owns the ordered
      * thing-list pass; callers may only provide asset-backed blitters. */
+    /* F0125/F0126 finish D0L/R before F0127 starts D0C. */
+    for (int pass = 0; pass < (interleave ? 2 : 1); ++pass) {
+        if (interleave && pass == 1) {
+            const CSB_V1_RuntimeProfile *runtime = cfg->runtime_profile;
+            csb_v1_viewport_draw_native_fluxcage_square(
+                cfg, runtime->party_dir, runtime->party_x, runtime->party_y, -1, 1);
+            csb_v1_viewport_draw_native_fluxcage_square(
+                cfg, runtime->party_dir, runtime->party_x, runtime->party_y, 1, 1);
+        }
     for (overlay_index = 0; overlay_index < overlay_count; ++overlay_index) {
         const CSB_V1_ViewportRuntimeThingOverlay *overlay =
             &overlays[overlay_index];
+        if (interleave && ((overlay->forward == 0 && overlay->side == 0) !=
+                           (pass == 1))) continue;
 
         if (overlay->kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) {
             const CSB_V1_ViewportRuntimeObjectOverlayPlacement *placement =
@@ -3624,6 +3694,7 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
             }
         }
     }
+    }
 }
 
 /* ReDMCSB DUNVIEW.C F0115:5990-6020,6202-6219 draws a
@@ -3631,12 +3702,21 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
  * last square drawn, so its native field can be composited here after
  * the ordinary explosion pass. Other depths remain separately pending.
  * G2035[D0C] selects G0188[13]: C077, no mask, full viewport. */
-static void csb_v1_viewport_draw_native_party_fluxcage(
-    CSB_V1_ViewportConfig *cfg, int party_x, int party_y)
+/* MEDIA720 F0115:5920-5924, 6006-6015, 6203-6219 defers one
+ * fluxcage per square to F0113. G2035 maps D0L/R/C to 14/15/13.
+ * F0125/F0126 draw the sides before F0127 draws the party square.
+ * The late overlay can safely handle side fields when the foreground
+ * square is an empty corridor; other foreground cases still need an
+ * interleaved F0115 pass. */
+static void csb_v1_viewport_draw_native_fluxcage_square(
+    CSB_V1_ViewportConfig *cfg, int party_dir, int party_x, int party_y,
+    int side, int allow_foreground)
 {
     DM1_FieldRenderPlanPc34 plan;
-    const uint8_t *pixels = NULL;
-    int width = 0, height = 0, delta, phase, i, y;
+    DM1_FieldAssetBindingPc34 binding;
+    const uint8_t *pixels = NULL, *mask = NULL;
+    int width = 0, height = 0, mask_width = 0, mask_height = 0;
+    int delta, phase, i, x, y, map_x, map_y;
     const CSB_V1_RuntimeProfile *runtime;
 
     if (!cfg || cfg->suppress_fluxcages_during_endgame ||
@@ -3653,34 +3733,73 @@ static void csb_v1_viewport_draw_native_party_fluxcage(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    if (!dm1_v1_field_render_plan_for_relative_pc34(0, 0, &plan))
-        return;
+    if (side < -1 || side > 1) return;
+    csb_v1_viewport_runtime_map_from_relative(
+        party_dir, party_x, party_y, 0, side, &map_x, &map_y);
+    if (side != 0) {
+        const CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+        int foreground, square;
+        if (!dungeon || dungeon->square_bytes != 1) return;
+        foreground = csb_v1_dungeon_get_raw_square(
+            dungeon, runtime->current_level, party_x, party_y);
+        square = csb_v1_dungeon_get_raw_square(
+            dungeon, runtime->current_level, map_x, map_y);
+        /* F0127 must not paint foreground things or a door/stair/pit/
+         * teleporter over a side field. Only the empty corridor is
+         * supported by this late pass. The side itself must be a corridor. */
+        if (foreground < 0 || (!allow_foreground && (foreground & 0x10)) ||
+            ((foreground >> 5) & 7) != 1 ||
+            square < 0 || ((square >> 5) & 7) != 1) return;
+    }
+    if (!dm1_v1_field_render_plan_for_relative_pc34(0, side, &plan) ||
+        !dm1_v1_field_asset_binding_pc34(&plan, &binding)) return;
     for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
         const struct ExplosionInstance_Compat *entry =
             &cfg->runtime_explosions->entries[i];
         if (!entry->reserved0 || entry->slotIndex < 0 ||
             entry->explosionType != C050_EXPLOSION_FLUXCAGE ||
             entry->mapIndex != runtime->current_level ||
-            entry->mapX != party_x || entry->mapY != party_y) continue;
+            entry->mapX != map_x || entry->mapY != map_y) continue;
         if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 77, &pixels, &width, &height) || !pixels ||
-            width <= 0 || height <= 0 ||
-            !csb_v1_viewport_f0113_next_field_phase(
+            width <= 0 || height <= 0) return;
+        if (binding.maskRequired &&
+            (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+                binding.maskGraphicIndex, &mask, &mask_width, &mask_height) ||
+             !mask || mask_width <= 0 || mask_height <= 0)) return;
+        if (!csb_v1_viewport_f0113_next_field_phase(
                 cfg->field_random_state, &delta, &phase)) return;
-        for (y = 0; y < DM1_VIEWPORT_HEIGHT; ++y) {
-            int x;
-            for (x = 0; x < DM1_VIEWPORT_WIDTH; ++x) {
+        for (y = 0; y < plan.dstH; ++y) {
+            for (x = 0; x < plan.dstW; ++x) {
                 uint8_t pixel;
+                int dst_x = plan.dstX + x, dst_y = plan.dstY + y;
+                if (dst_x < 0 || dst_x >= DM1_VIEWPORT_WIDTH ||
+                    dst_y < 0 || dst_y >= DM1_VIEWPORT_HEIGHT) continue;
                 if (dm1_v1_field_bitmap_pixel_with_phase_pc34(
                         &plan, delta, phase, x, y, pixels, width, height,
-                        width, NULL, 0, 0, 0, &pixel) && pixel != 0u)
-                    cfg->viewport_pixels[(size_t)y * cfg->viewport_stride + x] =
-                        pixel;
+                        width, mask, mask_width, mask_height, mask_width,
+                        &pixel) && pixel != 0u)
+                    cfg->viewport_pixels[(size_t)dst_y * cfg->viewport_stride +
+                                         dst_x] = pixel;
             }
         }
         /* F0115 retains one fluxcage pointer per square. */
         return;
     }
+}
+
+static void csb_v1_viewport_draw_native_party_fluxcage(
+    CSB_V1_ViewportConfig *cfg, int party_dir, int party_x, int party_y,
+    int interleave)
+{
+    if (!interleave) {
+        csb_v1_viewport_draw_native_fluxcage_square(
+            cfg, party_dir, party_x, party_y, -1, 0);
+        csb_v1_viewport_draw_native_fluxcage_square(
+            cfg, party_dir, party_x, party_y, 1, 0);
+    }
+    csb_v1_viewport_draw_native_fluxcage_square(
+        cfg, party_dir, party_x, party_y, 0, 0);
 }
 
 static void csb_v1_viewport_draw_runtime_explosion_overlays(
@@ -5595,6 +5714,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * work without modification. */
     DM1_Viewport3DState vp;
     CSB_V1_CustomBackgroundsPreSquareDrawContext custom_bg_ctx;
+    int interleave;
     /* F0128 shares the V1 viewport's initialized wall/door-frame tables.
      * Clearing this state by hand leaves G2107/G2110-style defaults at zero
      * before CSB applies the active map set, which makes the CSB path depend
@@ -5784,8 +5904,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
+    interleave = csb_v1_viewport_interleave_native_side_flux(
+        cfg, party_dir, party_x, party_y);
     if (cfg->runtime_profile) {
-        csb_v1_viewport_draw_runtime_thing_overlays(cfg);
+        csb_v1_viewport_draw_runtime_thing_overlays(cfg, interleave);
     }
     csb_v1_viewport_draw_post_teleport_projectile_handoffs(
         cfg, party_dir, party_x, party_y);
@@ -5868,7 +5990,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_runtime_explosion_overlays(
         cfg, party_dir, party_x, party_y);
-    csb_v1_viewport_draw_native_party_fluxcage(cfg, party_x, party_y);
+    csb_v1_viewport_draw_native_party_fluxcage(
+        cfg, party_dir, party_x, party_y, interleave);
 }
 
 /* ReDMCSB: DUNVIEW.C F0678 lines 6848-6862 and F0679 lines

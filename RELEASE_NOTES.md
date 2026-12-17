@@ -9008,3 +9008,4 @@ does not switch to a neighboring copy.
 - Correct CSB normal damage while resting and FM Towns utility portrait Undo.
 - Route CSB projectile damage and poison through the native champion rules.
 - Select the F31J ROM font for Japanese champion status names.
+- Restore CSB side fluxcage ordering in supported D0 scenes and render mixed F31J labels.

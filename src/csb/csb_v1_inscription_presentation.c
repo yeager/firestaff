@@ -242,6 +242,50 @@ static int f31j_ascii_substring(const uint8_t *text, size_t size, size_t *at,
     return 1;
 }
 
+/* TEXT2.C F0644 and JAPANESE.C F0952: once F0818 selects
+ * Japanese, even ASCII bytes use the 8x16 system ANK font. */
+int csb_v1_f31j_japanese_label_raster(
+    const uint8_t *text, size_t size, CSB_V1_F31JGlyphProvider provider,
+    void *context, uint8_t *pixels, size_t stride, int width, int height,
+    int x, int y, int centered, uint8_t foreground, uint8_t background)
+{
+    struct LabelGlyph { uint8_t bits[32]; int width; } glyphs[64];
+    size_t i = 0u, count = 0u;
+    int total = 0;
+    if (!text || !size || size > 64u || !provider || !pixels ||
+        width <= 0 || width > 32768 || height <= 0 || height > 32768 ||
+        stride < (size_t)width || stride > (size_t)-1 / (size_t)height ||
+        x < -2048 || x > 32768 || y < -16 || y > 32768) return 0;
+    while (i < size && text[i]) {
+        uint8_t lead = text[i++], trail = 0u;
+        int w;
+        if (lead == 0x1bu || lead == 0x7cu) continue;
+        if (f31j_sjis_lead(lead)) {
+            if (i >= size || !f31j_sjis_trail(text[i])) return 0;
+            trail = text[i++]; w = 16;
+        } else w = 8;
+        if (count >= 64u || !provider(context, lead, trail, glyphs[count].bits))
+            return 0;
+        glyphs[count++].width = w;
+        total += w;
+    }
+    if (i >= size || !count) return 0;
+    if (centered) x -= total >> 1;
+    for (i = 0u; i < count; ++i) {
+        int row, col;
+        for (row = 0; row < 16; ++row) for (col = 0; col < glyphs[i].width; ++col) {
+            int px = x + col, py = y + row;
+            if (px >= 0 && px < width && px < 320 &&
+                py >= 0 && py < height && py < 200)
+                pixels[(size_t)py * stride + (size_t)px] =
+                    (glyphs[i].bits[row * 2 + col / 8] & (0x80u >> (col & 7)))
+                        ? foreground : background;
+        }
+        x += glyphs[i].width;
+    }
+    return 1;
+}
+
 int csb_v1_f31j_inscription_raster(
     const uint8_t *text, size_t text_size, int plaque_width,
     const int anchor_x[4], const int anchor_y[4],

@@ -119,8 +119,32 @@ static int test_f31j_glyph(void *context, uint8_t lead, uint8_t trail,
     return 1;
 }
 
+static void test_f31j_mixed_label(void)
+{
+    uint8_t pixels[64 * 32];
+    const uint8_t mixed[] = {'A', 0x82, 0xa0, '|', 0x1b, 'A', 0};
+    const uint8_t truncated[] = {'A', 0x82, 0};
+    const uint8_t missing[] = {'A', 0x82, 0xa4, 0};
+    memset(pixels, 7, sizeof(pixels));
+    check(csb_v1_f31j_japanese_label_raster(mixed, sizeof(mixed),
+        test_f31j_glyph, NULL, pixels, 64u, 64, 32, 32, 3, 1, 4, 0),
+        "F31J mixed label accepts ANK, SJIS and zero-width controls");
+    check(pixels[3 * 64 + 16] == 4 && pixels[3 * 64 + 24] == 4 &&
+          pixels[3 * 64 + 40] == 4 && pixels[3 * 64 + 17] == 0 &&
+          pixels[3 * 64 + 48] == 7 && pixels[18 * 64 + 39] == 4,
+          "F31J mixed label uses 8/16/8 widths and opaque native colors");
+    memset(pixels, 7, sizeof(pixels));
+    check(!csb_v1_f31j_japanese_label_raster(truncated, sizeof(truncated),
+        test_f31j_glyph, NULL, pixels, 64u, 64, 32, 0, 0, 0, 4, 0) &&
+          pixels[0] == 7, "F31J truncated label remains unchanged");
+    check(!csb_v1_f31j_japanese_label_raster(missing, sizeof(missing),
+        test_f31j_glyph, NULL, pixels, 64u, 64, 32, 0, 0, 0, 4, 0) &&
+          pixels[0] == 7, "F31J missing glyph remains unchanged");
+}
+
 static void test_f31j_egb_inscription(void)
 {
+    test_f31j_mixed_label();
     uint8_t pixels[64 * 64];
     const uint8_t text[] = {0x82, 0xa0, 0x82, 0xa2, '\n', 0x82, 0xa0, 0};
     const uint8_t invalid[] = {0x82, 0xa0, 0x82, 0};
