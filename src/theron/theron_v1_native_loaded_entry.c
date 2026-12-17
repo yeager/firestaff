@@ -3055,10 +3055,48 @@ static TheronV1LoadedEntryResult loaded_item_advance_row(TheronV1SceneColdMapped
 #undef CHECK
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* Finish the source row loop using the live decrement flags and return frame. */
+static TheronV1LoadedEntryResult loaded_item_row_branch(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    uint8_t region,op,disp,lo,hi;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0 ||
+        !theron_v1_scene_cold_bus_read(b,0x831f,&region) ||
+        (region!=0x57 && region!=0x27)) return THERON_LOADED_ENTRY_INVALID;
+    bool jp=region==0x57;
+    uint16_t branch=jp ? 0x56ce : 0x5654;
+    if ((cpu->pc!=branch && cpu->pc!=branch+2u) ||
+        !dir_frame(b,cpu->sp,0,jp ? 0x5598 : 0x551e)) return THERON_LOADED_ENTRY_INVALID;
+    if (!dir_frame(b,cpu->sp,2,jp ? 0x555b : 0x54e1) ||
+        !dir_frame(b,cpu->sp,4,jp ? 0x5950 : 0x58d6) ||
+        !dir_frame(b,cpu->sp,6,jp ? 0x5918 : 0x589e) ||
+        !theron_v1_scene_cold_bus_read(b,branch,&op) || op!=0xd0 ||
+        !theron_v1_scene_cold_bus_read(b,branch+1u,&disp) || disp!=0xcd ||
+        !theron_v1_scene_cold_bus_read(b,branch+2u,&op) || op!=0x60)
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    if (c.pc==branch) {
+        bool taken=(c.p&2u)==0;
+        c.pc=taken ? (uint16_t)(branch+2u-(uint8_t)(256u-disp)) : (uint16_t)(branch+2u);
+        n=taken ? 4u : 2u;
+    } else {
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    uint8_t branch_region;
+    if (b && theron_v1_scene_cold_bus_read(b,0x831f,&branch_region) &&
+        ((branch_region==0x57 && (cpu->pc==0x56ceu || cpu->pc==0x56d0u)) ||
+         (branch_region==0x27 && (cpu->pc==0x5654u || cpu->pc==0x5656u))))
+        return loaded_item_row_branch(b,cpu,cycles);
     uint8_t advance_region;
     if (b && theron_v1_scene_cold_bus_read(b,0x831f,&advance_region) &&
         ((advance_region==0x57 && cpu->pc>=0x56ad && cpu->pc<=0x56cd) ||

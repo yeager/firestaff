@@ -96,7 +96,8 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
             return THERON_NATIVE_BM_WAIT;
         }
         t->startup_service=(TheronV1ColdService){.host=t->host,.speed=speed,
-            .context=context,.phase=THERON_COLD_SERVICE_HIGH};
+            .context=context,.phase=THERON_COLD_SERVICE_HIGH,
+            .bm_signature_unwind=c->body.signature_unwind};
         t->bm_active=false; t->startup_service_active=true;
         c->active=false;
         return THERON_NATIVE_BM_WAIT;

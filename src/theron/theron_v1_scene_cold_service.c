@@ -195,7 +195,10 @@ TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *s)
         if (!pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi) ||
             lo!=0x43u || hi!=0xfcu ||
             !pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi) ||
-            lo!=0x57u || hi!=0xf9u) return fail(s);
+            lo!=(h->external_target==0xe057u ? 0x74u :
+                h->external_target==0xe04bu ? 0xbau : 0x57u) ||
+            hi!=(h->external_target==0xe057u ? 0xfau :
+                h->external_target==0xe04bu ? 0xf8u : 0xf9u)) return fail(s);
         h->cpu.a=0xffu; nz(&h->cpu,h->cpu.a);
     }
     if (!pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi)) return fail(s);
@@ -246,6 +249,20 @@ TheronColdServiceResult theron_v1_cold_service_wait_step(TheronV1ColdService *s,
         nz(&c,c.a); ++c.pc; n=4; break;
     case 0xfcd1: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
     case 0xfcd2:
+        if (s->bm_signature_unwind) {
+            if (!pop(h,&c,&lo) || !pop(h,&c,&hi) || lo!=0x43 || hi!=0xfc)
+                return fail(s);
+            c.pc=0xfc44; n=7; break;
+        }
+        if (!pop(h,&c,&lo) || !pop(h,&c,&hi)) return fail(s);
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u);
+        if (!theron_v1_scene_cold_host_resume(h,&c)) return fail(s);
+        *cycles=7; s->phase=THERON_COLD_SERVICE_RETURNED; return s->phase;
+    case 0xfc44: case 0xfc45:
+        if (!pop(h,&c,&lo)) return fail(s);
+        c.a=lo; nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xfc46: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfc48:
         if (!pop(h,&c,&lo) || !pop(h,&c,&hi)) return fail(s);
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u);
         if (!theron_v1_scene_cold_host_resume(h,&c)) return fail(s);

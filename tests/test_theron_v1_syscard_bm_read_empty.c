@@ -71,6 +71,47 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
     CHECK(cpu.pc==0xe04e);
     TheronV1ColdCpu entry=cpu;
     TheronV1BmReadEmpty service={0};
+    if (timed==3) {
+        /* Source caller $42E0 JSR $E057, with a blank physical backup. */
+        memset(backup,0,sizeof backup);
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+        CHECK(vdc);
+        theron_v1_vdc_device_init(vdc);
+        TheronV1VdcDisplayClock video={0};
+        TheronV1HostLineClock line={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1HostAudioClockBridge bridge={0};
+        uint8_t control=0;
+        CHECK(theron_v1_vdc_display_frame_begin(&video,vdc));
+        CHECK(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,scan,NULL));
+        CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+        CHECK(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
+        cpu.pc=0xe057;
+        main[0x100u|(uint8_t)(cpu.sp+1u)]=0xe2;
+        main[0x100u|(uint8_t)(cpu.sp+2u)]=0x42;
+        TheronV1SceneColdHost host={.bus=bus,.cpu=cpu,.bound=true,.waiting=true,
+            .external_target=0xe057,.external_resume=0x42e3,.external_sp=(uint8_t)(cpu.sp+2u)};
+        TheronV1ColdStage2Timed stage={.host=&host,.audio=&bridge,
+            .bound=true,.service_wait=true,.startup_call_active=true};
+        TheronV1NativeBmCoordinator coord={0};
+        CHECK(theron_v1_native_startup_bm_begin(&coord,&stage,THERON_CPU_CLOCK_HIGH));
+        TheronV1NativeBmResult result=THERON_NATIVE_BM_STEP;
+        TheronV1CpuIrqSample idle={0};
+        unsigned steps=0;
+        while (result==THERON_NATIVE_BM_STEP && steps++<200)
+            result=theron_v1_native_bm_step(&coord,idle,speed,&q,20);
+        CHECK(result==THERON_NATIVE_BM_WAIT && stage.startup_service.bm_signature_unwind);
+        TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
+        uint8_t previous=0;
+        while (wait==THERON_STAGE2_TIMED_STEP && steps++<1000)
+            wait=theron_v1_cold_stage2_timed_startup_wait_step(&stage,
+                THERON_CPU_CLOCK_HIGH,20,&previous);
+        CHECK(wait==THERON_STAGE2_TIMED_READY && !host.waiting &&
+            host.cpu.pc==0x42e3 && host.cpu.a==0xff && !(host.cpu.p&4) &&
+            host.cpu.sp==(uint8_t)(cpu.sp+2u) && !memcmp(host.bus.mpr,mpr,8));
+        for (unsigned i=0;i<sizeof backup;i++) CHECK(!backup[i]);
+        free(vdc); ok=true; goto done;
+    }
     if (timed==2) {
         memset(backup,0,sizeof backup);
         Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -207,7 +248,7 @@ int main(void)
     const char *ids[]={THERON_TRACK02_MD5_JP_BIN,THERON_TRACK02_MD5_JP_ISO,THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;i++) if (paths[i]) {
-        for (unsigned mode=0;mode<3;mode++)
+        for (unsigned mode=0;mode<4;mode++)
             if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"),mode)) return 1;
         ++n;
     }

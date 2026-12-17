@@ -215,10 +215,14 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
     if (h->cpu.pc==0xe051 && !theron_v1_syscard_bm_write_supported(0xe051,&h->bus))
         return false;
     const uint8_t *ram=h->bus.storage.backup_ram;
-    if (!ram || h->bus.storage.backup_size<2048 || memcmp(ram,"HUBM",4) ||
-        ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17]) return false;
-    unsigned end=ram[4]|((unsigned)ram[5]<<8);
-    if (end<0x8022u || end>0x8800u) return false;
+    if (!ram || h->bus.storage.backup_size<2048) return false;
+    /* An unformatted physical backup reaches the source signature failure
+     * path. A formatted directory still requires the bounded empty layout. */
+    if (!memcmp(ram,"HUBM",4)) {
+        if (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17]) return false;
+        unsigned end=ram[4]|((unsigned)ram[5]<<8);
+        if (end<0x8022u || end>0x8800u) return false;
+    }
     *s=(TheronV1BmPrefix){.initial=h->cpu,.bus=&h->bus,.pc=h->cpu.pc,
         .startup_target=h->cpu.pc,.speed=speed,.bound=true};
     memcpy(s->mpr,h->bus.mpr,8);

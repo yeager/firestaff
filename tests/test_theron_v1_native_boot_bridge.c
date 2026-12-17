@@ -31,6 +31,25 @@ static uint8_t *load(const char *path,size_t *size)
     assert(fread(p,1,(size_t)n,f)==(size_t)n); fclose(f);
     *size=(size_t)n; return p;
 }
+static TheronV1CdToc read_clonecd_toc(const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    TheronV1CdToc toc={0}; char line[256]; int point=-1,control=-1,entry=0;
+    while (fgets(line,sizeof line,f)) {
+        if (!strncmp(line,"[Entry ",7)) { ++entry; point=control=-1; }
+        else if (!strncmp(line,"Point=",6)) point=(int)strtol(line+6,NULL,0);
+        else if (!strncmp(line,"Control=",8)) control=(int)strtol(line+8,NULL,0);
+        else if (!strncmp(line,"PLBA=",5) && entry) {
+            uint32_t lba=(uint32_t)strtoul(line+5,NULL,0);
+            if (point==0xa2) toc.leadout=lba;
+            else if (point>=1 && point<=19) {
+                assert(control>=0); toc.tracks[point-1]=(TheronV1CdTocTrack){
+                    (uint8_t)point,(uint8_t)control,lba}; ++toc.count;
+            }
+        }
+    }
+    fclose(f); return toc;
+}
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -43,6 +62,19 @@ int main(int argc,char **argv)
         toc.tracks[i]=(TheronV1CdTocTrack){n,c,l};
     }
     fclose(f);
+    /* The original CloneCD leadout includes the final 150 sectors absent
+     * from the CUE test layout. Use the actual authenticated disc TOC when
+     * binding its audio, and verify the shared track starts first. */
+    const char *clonecd=getenv("FIRESTAFF_THERON_US_CCD");
+    if (clonecd && !strcmp(argv[2],THERON_TRACK02_MD5_US_BIN)) {
+        TheronV1CdToc actual=read_clonecd_toc(clonecd);
+        assert(actual.count==toc.count);
+        for (unsigned i=0;i<toc.count;i++)
+            assert(actual.tracks[i].number==toc.tracks[i].number &&
+                actual.tracks[i].control==toc.tracks[i].control &&
+                actual.tracks[i].start_lba==toc.tracks[i].start_lba);
+        toc=actual;
+    }
     for (unsigned mouse_mode=0;mouse_mode<2;mouse_mode++) {
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile); assert(profile);
     assert(theron_v1_scene_cold_bootstrap_read(t2,n2,argv[2],&profile->scene_cold_bootstrap));
@@ -137,7 +169,8 @@ int main(int argc,char **argv)
     bool checkpoint_seen=false, ram_call_seen=false, helper_seen=false;
     bool directory_seen=false, directory_helper_seen=false, response_seen=false, status_seen=false, return_seen=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
-    while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
+    while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY &&
+        stage->runtime.host.cpu.pc!=(jp ? 0x56ce : 0x5654)) {
         r=theron_v1_native_boot_bridge_step(bridge,32);
         if (jp && !row_branch_checked && stage->runtime.host.cpu.pc==0x5351) {
             /* Exercise the taken branch with a copy of the live CPU and
@@ -269,7 +302,7 @@ int main(int argc,char **argv)
         fprintf(stderr,"Boot limit result=%d pc=%04x p=%02x sp=%02x counter=%02x/%02x steps=%u frames=%u\n",
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
-    assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
+    assert(r==THERON_BOOT_BRIDGE_STEP && stage->runtime.host.cpu.pc==(jp ? 0x56ce : 0x5654));
     assert(checkpoint_seen && ram_call_seen && stage->runtime.host.bus.mpr[2]==0x80);
     assert(stage->runtime.host.cpu.sp==0xea && (stage->runtime.host.cpu.p&4u) &&
         ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
@@ -432,6 +465,29 @@ int main(int argc,char **argv)
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
     fprintf(stderr,"Native boot bridge reached the nested address step after %u steps and %u frames\n",steps,frames);
+    /* Follow the actual source branch until the row counter reaches zero. */
+    unsigned visited=0;
+    for (unsigned extra=0; extra<20000000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x56d0 : 0x5656); extra++) {
+        if (stage->runtime.host.cpu.pc==(jp ? 0x56ce : 0x5654)) {
+            assert(stage->runtime.host.cpu.x<10);
+            visited|=1u<<stage->runtime.host.cpu.x;
+        }
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(visited==0x3ff && stage->runtime.host.cpu.pc==(jp ? 0x56d0 : 0x5656));
+    assert(stage->runtime.host.cpu.sp==0xea && stage->runtime.host.cpu.x==0);
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x5599 : 0x551f); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x5599 : 0x551f) && stage->runtime.host.cpu.sp==0xec);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
