@@ -13664,3 +13664,9 @@ native scene or timing parity.
 - Added bounded native [empty backup-directory services](docs/source-lock/theron-disassembly/theron-cold-bm-services.md)
   and a [mapped VCE bus](docs/source-lock/theron-disassembly/theron-host-vce-bus.md)
   sharing the live control byte with the line clock.
+- Added [incremental scanout](docs/source-lock/theron-disassembly/theron-incremental-scanout.md)
+  for live line callbacks, with publication after a complete frame.
+- Added the source-PC-specific [stage-two prefix](docs/source-lock/theron-disassembly/theron-cold-stage2-prefix.md)
+  for the two ordered block transfers and CLA at the IPL entry.
+- Added [stage-two fade continuation](docs/source-lock/theron-disassembly/theron-cold-stage2-fade.md) and [physical video I/O](docs/source-lock/theron-disassembly/theron-scene-physical-video-io.md) for source-backed mapped accesses.
+- Added the [cold start controller](docs/source-lock/theron-disassembly/theron-cold-start-controller.md) to coordinate bounded execution and service continuations.

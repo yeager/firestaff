@@ -3306,3 +3306,5 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Complete native services for nonempty backup RAM and the pending video
   initialization call. The bounded empty-directory service requires a
   caller-owned status source and clock speed control.
+- Bind the stage-two prefix to its actual IPL handoff and continue from
+  $4011. The $40FA cold-host entry remains a separately supplied boundary.

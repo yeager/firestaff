@@ -1,0 +1,119 @@
+#include "theron_v1_incremental_scanout.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static Theron_V1_VdcDevice vdc;
+static TheronV1VcePalettePorts vce;
+static Theron_V1_Viewport vp,reference;
+static TheronV1VdcDisplayClock display;
+static TheronV1HostLineClock line;
+static TheronV1IncrementalScanout scanout;
+static uint16_t bg_y;
+static uint8_t control;
+static uint32_t staging[32], reference_staging[32];
+static unsigned rows;
+static bool fail, change, check_reentry;
+
+static bool producer(void *ctx,TheronV1HostScanEvent event,unsigned physical,int flags)
+{
+    (void)ctx; (void)flags;
+    if (check_reentry) {
+        assert(!theron_v1_incremental_scanout_finish(&scanout));
+        assert(!theron_v1_incremental_scanout_abort(&scanout));
+        check_reentry=false;
+    }
+    if (fail && physical==10 && event==THERON_HOST_SCAN_BEFORE_LINE) return false;
+    if (event==THERON_HOST_SCAN_BEFORE_LINE) {
+        unsigned dc=display.scan.display_counter, first=display.scan.display_start_counter;
+        if (dc>=first && dc-first<display.scan.display_height) {
+            unsigned row=dc-first;
+            bg_y=(uint16_t)row;
+            vdc.vram[128u+2u*row]=row?0x40:0x80;
+            vce.colors[1]=row?0x38:7;
+            if (change && row==1) ++vdc.ports.registers[0x0b];
+            ++rows;
+        }
+    }
+    return true;
+}
+static TheronV1HostScanout input(Theron_V1_Viewport *v,uint32_t *storage)
+{
+    return (TheronV1HostScanout){.viewport=v,.vce=&vce,.vce_control=&control,
+        .background_y=&bg_y,.staging_rgba=storage,.stride=16,.capacity=32,
+        .width=16,.height=2};
+}
+static void init(void)
+{
+    theron_v1_vdc_device_init(&vdc); theron_v1_vce_palette_init(&vce);
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    memset(&scanout,0,sizeof scanout);
+    control=0; bg_y=0; rows=0; fail=change=check_reentry=false;
+    vdc.ports.registers[5]=0x80; vdc.ports.registers[0x0b]=1;
+    vdc.ports.registers[0x0d]=1; vdc.ports.registers[0x0c]=0x2302;
+    vdc.ports.registers[0x0e]=0xe2; vdc.vram[0]=4;
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+}
+static void viewport_init(Theron_V1_Viewport *v)
+{
+    memset(v,0,sizeof *v); v->initialized=1;
+    v->fb.data=malloc(1); assert(v->fb.data);
+    v->fb.w=v->fb.h=v->fb.stride=1;
+}
+static void success(void)
+{
+    viewport_init(&vp); viewport_init(&reference);
+    init();
+    TheronV1HostScanout s=input(&vp,staging);
+    TheronV1HostScanout ref=input(&reference,reference_staging);
+    TheronV1HostScenePublication pub;
+    memset(&display,0,sizeof display);
+    /* Existing complete-frame path is the independent comparison. */
+    assert(theron_v1_host_scanout_frame(&ref,&display,&vdc,producer,NULL,&pub));
+    assert(pub==THERON_HOST_SCENE_PUBLISHED && rows==2);
+    init();
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    assert(!theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data==old);
+    check_reentry=true;
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,1365u*40u,40,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==1365u*40u);
+    assert(vp.fb.data==old && rows==2 && !check_reentry);
+    assert(!theron_v1_incremental_scanout_finish(&scanout));
+    assert(theron_v1_host_line_clock_advance(&line,1365u*222u+9u,223,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME && used==1365u*222u);
+    assert(vp.fb.data==old);
+    assert(theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.fb.w==reference.fb.w && vp.fb.h==reference.fb.h &&
+        vp.host_palette_source_count==reference.host_palette_source_count);
+    assert(!memcmp(vp.fb.data,reference.fb.data,32));
+    assert(!memcmp(vp.host_palette_source_indices,reference.host_palette_source_indices,
+        vp.host_palette_source_count*sizeof(uint16_t)));
+    assert(theron_v1_host_line_clock_next_frame(&line));
+    assert(!scanout.active);
+    free(vp.fb.data); free(reference.fb.data);
+}
+static void failure(bool timing)
+{
+    viewport_init(&vp); init();
+    TheronV1HostScanout s=input(&vp,staging);
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    change=timing; fail=!timing;
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FAILED);
+    assert(used && line.faulted && scanout.failed && vp.fb.data==old);
+    assert(!theron_v1_incremental_scanout_finish(&scanout));
+    assert(theron_v1_incremental_scanout_abort(&scanout));
+    assert(vp.fb.data==old); free(vp.fb.data);
+}
+int main(void)
+{
+    success(); failure(false); failure(true);
+    puts("Incremental scanout passed"); return 0;
+}
