@@ -14113,3 +14113,7 @@ Empty and plane-tail execution remain explicit boundaries.
 The source-backed tile address owner now executes $C6B2 through $C70C,
 including the live VDC address writes and block transfer. JP/US tests cover
 64 control cases. The following VDC kernels remain separate.
+
+The source-backed VDC kernel executes the patched plain and masked tile
+paths through $C71A. JP/US tests compare complete VRAM against the independent
+projection for 32 control cases.
