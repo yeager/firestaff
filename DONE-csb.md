@@ -1,3 +1,11 @@
+## CSB door collision and surviving groups (2026-12-17)
+
+ReDMCSB TIMELINE.C F0241:774–788 requests a danger reaction only
+when F0191 leaves a surviving creature. The existing runtime scheduling
+guard already rejects removed groups. Focused tests now cover live and
+restored door events with surviving and killed groups. A natural
+original-media encounter remains unverified.
+
 ## CSB native poison timeline (2026-12-17)
 
 ReDMCSB CHAMPION.C F0322:1954–1960 writes the continuation to

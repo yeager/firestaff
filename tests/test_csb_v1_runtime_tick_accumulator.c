@@ -6186,6 +6186,7 @@ static void test_f0209_frozen_impact_reaction(void)
 
 static void test_f0241_vertical_door_group_collision(void)
 {
+    for (int lethal = 0; lethal <= 1; ++lethal)
     for (int saved = 0; saved <= 1; ++saved)
     for (int door_state = 1; door_state <= 2; ++door_state) {
         CSB_V1_RuntimeProfile profile;
@@ -6205,9 +6206,10 @@ static void test_f0241_vertical_door_group_collision(void)
         test_put_le16(raw, 70, (uint16_t)(4u << 10));
         test_put_le16(raw, 72, 0x0020u); /* vertical */
         test_put_le16(raw, 74, THING_ENDOFLIST);
+        test_put_le16(raw, 76, THING_ENDOFLIST);
         raw[78] = 2u; /* material creature, M051 height 2 */
         raw[79] = 0xffu;
-        test_put_le16(raw, 80, 40u);
+        test_put_le16(raw, 80, lethal ? 1u : 40u);
         test_put_le16(raw, 88, 0x0207u);
         csb_v1_runtime_init(&profile, NULL);
         profile.dungeon_handle = &dungeon;
@@ -6215,7 +6217,7 @@ static void test_f0241_vertical_door_group_collision(void)
         profile.party_x = 2;
         profile.party_y = 2;
         seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
-                                      0, 0, 1, 0, 0);
+                                      0, 1, 1, 0, 0);
         if (saved) {
             CSB_V1_CSBWin512TimerSummary *timer = &profile.csbwin_timers[0];
             profile.csbwin_body_runtime_summary_valid = 1;
@@ -6240,7 +6242,15 @@ static void test_f0241_vertical_door_group_collision(void)
         }
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
               "F0241 closing door dispatches");
-        if (door_state == 1) {
+        if (lethal && door_state == 2) {
+            CHECK(test_get_le16(raw, 74) == 0xffffu && count_queued_event_type(
+                      &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0,
+                  "F0241 killed group has no danger reaction");
+        } else if (lethal) {
+            CHECK(count_queued_event_type(
+                      &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0,
+                  "unhit group has no reaction");
+        } else if (door_state == 1) {
             CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 2u &&
                       test_get_le16(raw, 80) == 40u && count_queued_event_type(
                           &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0,

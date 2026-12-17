@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify CSB closing-door reactions for surviving and destroyed groups.
+
 - Store and read CSB poison continuations in the native timeline attack field.
 
 - Preserve source Luck values in CSB combat snapshots.
