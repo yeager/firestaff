@@ -1548,6 +1548,92 @@ int main(int argc, char **argv)
                                                         }
                                                         free(fbs);
                                                     }
+                                                    {
+                                                        const char *moved_root = getenv("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR");
+                                                        if (moved_root && *moved_root) {
+                                                            uint8_t *moved_ram, *moved_vram, *moved_display[3];
+                                                            Nexus_V1_SceneCamera moved_camera;
+                                                            size_t moved_first;
+                                                            written = snprintf(path, sizeof(path), "%s/wram-hi.bin", moved_root);
+                                                            if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                !(moved_ram = load(path, &ram_bytes)) ||
+                                                                ram_bytes != 1048576) return 119;
+                                                            written = snprintf(path, sizeof(path), "%s/vdp1-vram.bin", moved_root);
+                                                            if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                !(moved_vram = load(path, &vram_bytes)) ||
+                                                                vram_bytes != 0x80000) return 120;
+                                                            moved_first = (size_t)(moved_ram[0x49b0a] << 8 |
+                                                                                   moved_ram[0x49b0b]);
+                                                            if (moved_first != first ||
+                                                                !nexus_v1_scene_camera_decode(moved_ram + 0x9707c,
+                                                                    (size_t)ram_bytes - 0x9707c, &moved_camera))
+                                                                return 121;
+                                                            memcpy(level_vram, moved_vram, sizeof(level_vram));
+                                                            if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1,
+                                                                    shade.table_base, level_vram, sizeof(level_vram)) ||
+                                                                memcmp(level_vram + (size_t)shade.table_base * 8u,
+                                                                    moved_vram + (size_t)shade.table_base * 8u, 256))
+                                                                return 122;
+                                                            for (byte = 0; byte < sizeof(level_vram); byte += 2) {
+                                                                level_vram_le[byte] = level_vram[byte + 1];
+                                                                level_vram_le[byte + 1] = level_vram[byte];
+                                                            }
+                                                            level_bank.descriptors = moved_ram + 0x4be44 + first * 10u;
+                                                            level_candidates.bank.descriptors = level_bank.descriptors;
+                                                            level_candidates.remap = moved_ram + 0x747a8;
+                                                            level_candidates.remap_size = (size_t)ram_bytes - 0x747a8;
+                                                            for (part = 0; part < 3; ++part)
+                                                                captured_direction[part] = (int32_t)longword(
+                                                                    moved_ram + 0x97070 + (size_t)part * 4u);
+                                                            game_scene.near_depth = (int32_t)longword(moved_ram + 0x96880);
+                                                            game_scene.depth_shift = (int32_t)longword(moved_ram + 0x96884);
+                                                            for (part = 0; part < 3; ++part) {
+                                                                written = snprintf(path, sizeof(path), "%s/%s", moved_root,
+                                                                                   display_names[part]);
+                                                                if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                    !(moved_display[part] = load(path, &vram_bytes)) ||
+                                                                    vram_bytes != display_sizes[part]) return 123;
+                                                            }
+                                                            game_display.vram = moved_display[0];
+                                                            game_display.cram = moved_display[1];
+                                                            game_display.registers = moved_display[2];
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                !nexus_v1_live_gameplay_scene_render(&pipeline_frame,
+                                                                    &game_scene, &work, 5, &moved_camera,
+                                                                    moved_camera.origin_translation, moved_camera.angles,
+                                                                    0, 0, dm, (size_t)dm_size, parent, parent,
+                                                                    live_nodes, 128, &live_camera, &live_window, &gameplay) ||
+                                                                !gameplay.composition.valid ||
+                                                                !dump_frame(getenv("FIRESTAFF_NEXUS_MOVED_FRAME_PPM"),
+                                                                    &pipeline_frame) ||
+                                                                !dump_word_surface(getenv("FIRESTAFF_NEXUS_MOVED_WORDS"),
+                                                                    &raster_b, 0)) return 124;
+                                                            {
+                                                                uint8_t *moved_fbs;
+                                                                size_t bank_index, pixel;
+                                                                written = snprintf(path, sizeof(path), "%s/vdp1-fbs.bin", moved_root);
+                                                                if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                    !(moved_fbs = load(path, &vram_bytes)) ||
+                                                                    vram_bytes != 0x80000) return 125;
+                                                                for (bank_index = 0; bank_index < 2; ++bank_index) {
+                                                                    for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                                                                        size_t off = bank_index * 0x40000u +
+                                                                            ((pixel / NEXUS_FB_W) * 512u +
+                                                                             pixel % NEXUS_FB_W) * 2u;
+                                                                        uint16_t actual = (uint16_t)(
+                                                                            moved_fbs[off] << 8 | moved_fbs[off + 1]);
+                                                                        if (raster_b.words[pixel] != actual) return 126;
+                                                                    }
+                                                                }
+                                                                free(moved_fbs);
+                                                            }
+                                                            puts("Retail moved scene: both VDP1 banks match all 71680 words");
+                                                            for (part = 0; part < 3; ++part) free(moved_display[part]);
+                                                            free(moved_vram);
+                                                            free(moved_ram);
+                                                        }
+                                                    }
                                                     game_display = saved_display;
                                                     for (part = 0; part < 3; ++part) free(display_parts[part]);
                                                     free(captured_vram);

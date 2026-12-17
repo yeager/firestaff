@@ -2632,7 +2632,7 @@ The retail LEV01 New Game scene test can dump its composed frame with
 `FIRESTAFF_NEXUS_NEW_GAME_FRAME_PPM` set to an output path. With the
 same captured VDP2 state and retail inputs used by the New Game test, compare
 the dump against the retained Ymir screenshot using
-`python3 scripts/verify_nexus_new_game_frame.py <frame.ppm> <screenshot.png>`.
+`python3 scripts/verify_nexus_gameplay_frame.py <frame.ppm> <screenshot.png>`.
 The script checks the screenshot SHA-256 and compares all 286,720 RGB
 subpixels after nearest-neighbour scaling from 320x224 to 640x448.
 
@@ -2640,3 +2640,11 @@ The retained frame matches all 286,720 subpixels. This verifies the source
 scene and bounded compositor with captured display state. It does not establish
 that the live game independently produces that VDP2 state or that other frames
 and HUD states match. Original media and captures remain external to Git.
+
+The paired Up capture can also be supplied as
+`FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR` alongside the New Game capture directory.
+It uses the captured continuous camera pose and checks all 71,680 VDP1 words
+in both banks. Set `FIRESTAFF_NEXUS_MOVED_FRAME_PPM` to dump the composed
+frame. The same comparison script accepts the retained Up screenshot and
+matches all 286,720 RGB subpixels. This checks rendering from the captured pose.
+The live input and movement simulation still need to produce that pose.
