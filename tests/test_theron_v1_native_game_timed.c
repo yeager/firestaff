@@ -633,9 +633,22 @@ int main(int argc,char **argv)
     start=timed->audio->line->master.elapsed_master;
     scene=THERON_NATIVE_GAME_TIMED_STEP;
     unsigned phases=0;
+    bool block_stack_checked=false;
     for (unsigned i=0;i<100000 && scene!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
         if (game.scene_phase) phases|=1u<<game.scene_phase;
+        TheronV1ColdCpu before=host->cpu;
+        bool block=game.scene_phase==8 && before.pc==0xa1b7u;
         scene=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&scene_vector);
+        if (block) {
+            uint8_t y,a,x;
+            assert(host->cpu.sp==before.sp && host->cpu.a==before.a &&
+                host->cpu.x==before.x && host->cpu.y==before.y);
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|before.sp,&y));
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(before.sp-1u),&a));
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(before.sp-2u),&x));
+            assert(y==before.y && a==before.a && x==before.x);
+            block_stack_checked=true;
+        }
         if (scene==THERON_NATIVE_GAME_TIMED_FRAME)
             assert(theron_v1_cold_stage2_timed_next_frame(timed));
         else if (scene!=THERON_NATIVE_GAME_TIMED_STEP && scene!=THERON_NATIVE_GAME_TIMED_SCENE_CALL) {
@@ -648,7 +661,7 @@ int main(int argc,char **argv)
     assert(scene==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host->cpu.pc==0xa1d1);
     assert((phases & ((1u<<1)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<8)))==
         ((1u<<1)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<8)));
-    assert(host->cpu.sp==0xf0 && host->bus.mpr[3]==0x70);
+    assert(host->cpu.sp==0xf0 && host->bus.mpr[3]==0x70 && block_stack_checked);
     assert(timed->audio->line->master.elapsed_master>start && samples>100);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

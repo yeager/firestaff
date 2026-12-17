@@ -291,10 +291,14 @@ TheronV1NativeScenePreludeResult theron_v1_native_scene_prelude_tail_step(
         uint16_t to=(uint16_t)(s->tail[i+3]|((unsigned)s->tail[i+4]<<8));
         unsigned len=(unsigned)s->tail[i+5]|((unsigned)s->tail[i+6]<<8);
         NEED(len==0x14u);
+        /* HuC6280 block moves save Y/A/X on the live stack, including
+         * the writes left behind after the registers are restored. */
+        NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
         for (unsigned j=0;j<len;j++) {
             NEED(rd(b,(uint16_t)(from+j),&v));
             NEED(wr(b,(uint16_t)(to+j),v));
         }
+        NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
         c.pc+=7; n=17u+6u*len; break;
     }
     default: return THERON_NATIVE_SCENE_PRELUDE_INVALID;

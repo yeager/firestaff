@@ -14058,3 +14058,6 @@ operations. JP/US tests cover every byte of the flag for all three entries.
 The timed scene owner now executes all thirteen $A000 calls, their inline
 returns, the scene setup tail, and the $43AB/$43AE and MPR6 helpers. JP/US
 timed tests reach the live $A1D1 far-call boundary with clock and IRQ sampling.
+
+The scene setup TII now preserves the live HuC6280 block-move stack writes.
+Timed JP/US tests verify the saved Y/A/X bytes and restored registers.
