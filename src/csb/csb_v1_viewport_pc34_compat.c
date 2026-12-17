@@ -4139,13 +4139,23 @@ static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    for (int forward = 0; forward <= 1; ++forward) {
-        for (int side = forward ? 0 : -1; side <= (forward ? 0 : 1); ++side) {
-            csb_v1_viewport_runtime_map_from_relative(
-                dir, x, y, forward, side, &sx, &sy);
-            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
-        }
+    /* F0124 reaches F0112 through the corridor branch. F0172:2628-2692
+     * also normalizes closed pits, open fakewalls and invisible/closed
+     * teleporters to corridors. Leave visible fields and things to the
+     * per-square compositor. The nearer row must remain unobstructed. */
+    for (int side = -1; side <= 1; ++side) {
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
+    }
+    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
+    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+    if (raw < 0 || (raw & 0x10)) return;
+    {
+        int type = (raw >> 5) & 7;
+        if (type != 1 && !(type == 2 && !(raw & 0x08)) &&
+            !(type == 6 && (raw & 0x04)) &&
+            !(type == 5 && (raw & 0x0c) != 0x0c)) return;
     }
     if (cfg->runtime_explosions) {
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
@@ -4247,7 +4257,10 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         int sx, sy;
         csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
         raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-        if (raw < 0 || (raw & 0x10) || ((raw >> 5) & 7) == 5) return;
+        /* F0172 converts closed/invisible teleporters to corridors.
+         * Visible fields require separate ordering. */
+        if (raw < 0 || (raw & 0x10) ||
+            (((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)) return;
     }
     if (cfg->runtime_explosions) {
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
@@ -4265,7 +4278,10 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         if (side) {
             csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &ax, &ay);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, ax, ay);
-            if (raw < 0 || ((raw >> 5) & 7) == 0) continue; /* wall returns before F0112 */
+            /* F0172 maps closed fakewalls to walls, whose F0125/26
+             * branch returns before F0112. Open fakewalls are corridors. */
+            if (raw < 0 || ((raw >> 5) & 7) == 0 ||
+                (((raw >> 5) & 7) == 6 && !(raw & 0x04))) continue;
         } else {
             ax = x;
             ay = y;

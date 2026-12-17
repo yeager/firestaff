@@ -13,6 +13,7 @@
  */
 
 #include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v1_boot.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
@@ -17460,8 +17461,58 @@ static void test_native_champion_panel_is_not_death(void)
           "F0283 revival preserves the native PANEL flag");
 }
 
+static void test_csb_f0329_cursor_throw_ownership(void)
+{
+    CSB_V1_BootProfile *boot = calloc(1, sizeof(*boot));
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_RuntimeProfile *p;
+    CSB_V1_Champion *c;
+    uint16_t torch = THING_TYPE_WEAPON << 10;
+    uint16_t keepsake = THING_TYPE_JUNK << 10;
+    uint16_t restored = THING_NONE;
+    int projectile = -1;
+    if (!boot) { CHECK(0, "F0329 fixture allocation"); return; }
+    p = &boot->runtime;
+    make_c38_giggler_steal_fixture(p, &dungeon, raw, sizeof(raw), 0);
+    dm1v1_event_queue_init(&p->timeline_queue, 0);
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 98;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 114;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    dungeon.map_difficulty[0] = 1;
+    test_put_le16(raw, 98, THING_ENDOFLIST);
+    test_put_le16(raw, 100, 0x8c02u); /* lit torch, charge 3 */
+    test_put_le16(raw, 114, THING_ENDOFLIST);
+    test_put_le16(raw, 116, 0);
+    c = &p->party_state.Champions[0];
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    c->Load = 0;
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              p, 0, CSB_V1_SLOT_ACTION_HAND, keepsake) &&
+          csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(p, torch),
+          "F0329 fixture has an equipped item and a held lit torch");
+    p->acting_champion_ordinal = 1;
+    p->dungeon_view_palette_index = 4;
+    CHECK(csb_v1_runtime_throw_leader_hand_from_boot_profile_pc34(
+              boot, 0, torch, 1, &restored, &projectile) && projectile >= 0,
+          "F0329 launches the cursor object through the boot bridge");
+    /* M11 also clears its cursor mirror after the successful bridge call. */
+    CHECK(csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(p, THING_NONE) &&
+          c->Load == 1 && c->Slots[CSB_V1_SLOT_ACTION_HAND] == keepsake &&
+          restored == keepsake && p->party_state.LeaderHandThing == THING_NONE,
+          "F0329 removes cursor weight exactly once and restores C01");
+    CHECK(test_get_le16(raw, 100) == 0x8c02u &&
+          p->acting_champion_ordinal == 1 && p->dungeon_view_palette_index == 4,
+          "F0329 does not unequip or extinguish the cursor object");
+    p->dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(p);
+    free(boot);
+}
+
 int main(void)
 {
+    test_csb_f0329_cursor_throw_ownership();
     test_native_champion_panel_is_not_death();
     test_f0314_wake_queue();
     test_csb_f0205_opposite_turn_shared_rng();

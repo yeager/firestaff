@@ -21678,6 +21678,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
     int source_throw_side,
+    int from_cursor,
     int *out_projectile_slot)
 {
     CSB_V1_Champion *champion;
@@ -21784,12 +21785,14 @@ static int csb_v1_runtime_throw_action_hand_impl(
     /* F0328 computes F0312 strength first, then F0300 removes the
      * action-hand object (including F0299 modifiers and F0140 load).
      * Restore the champion snapshot below if projectile creation fails. */
-    csb_v1_runtime_object_modifiers_pc34(
-        profile, champion, CSB_V1_SLOT_ACTION_HAND, thrown_thing, -1);
-    champion->Load = (uint16_t)(champion->Load -
-        csb_v1_runtime_get_object_weight_pc34_compat(profile, thrown_thing));
+    if (!from_cursor) {
+        csb_v1_runtime_object_modifiers_pc34(
+            profile, champion, CSB_V1_SLOT_ACTION_HAND, thrown_thing, -1);
+        champion->Load = (uint16_t)(champion->Load -
+            csb_v1_runtime_get_object_weight_pc34_compat(profile, thrown_thing));
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x8000u;
+    }
     champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
-    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x8000u;
     csb_v1_runtime_decrement_stamina_f0325(
         profile, champion_index, throw_stamina_cost);
     /* F0328 calls F0330 before F0304 and F0212. The C11 must
@@ -21894,12 +21897,14 @@ static int csb_v1_runtime_throw_action_hand_impl(
                 profile->dungeon_handle, thrown_thing, &object_type, &object_size);
             uint16_t old_word = object_record && object_size >= 4
                 ? csb_v1_runtime_read_u16(object_record + 2) : 0;
-            csb_v1_runtime_hand_object_state_pc34(
-                profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
+            if (!from_cursor)
+                csb_v1_runtime_hand_object_state_pc34(
+                    profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
             if (csb_v1_runtime_materialize_launcher_create_failure(
                     profile, profile->dungeon_handle, profile->current_level, &dropped)) {
-                csb_v1_runtime_finish_throw_f0300_pc34(
-                    profile, champion_index, thrown_thing);
+                if (!from_cursor)
+                    csb_v1_runtime_finish_throw_f0300_pc34(
+                        profile, champion_index, thrown_thing);
                 if (profile->csbwin_random_seed_valid)
                     profile->csbwin_random_seed = rng.seed;
                 return 1;
@@ -21923,12 +21928,60 @@ static int csb_v1_runtime_throw_action_hand_impl(
         profile->csbwin_random_seed = rng.seed;
 
     /* Commit F0300 object state only after projectile allocation succeeds. */
-    csb_v1_runtime_hand_object_state_pc34(
-        profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
-    csb_v1_runtime_finish_throw_f0300_pc34(profile, champion_index, thrown_thing);
+    if (!from_cursor) {
+        csb_v1_runtime_hand_object_state_pc34(
+            profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
+        csb_v1_runtime_finish_throw_f0300_pc34(profile, champion_index, thrown_thing);
+    }
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
     if (out_projectile_slot) *out_projectile_slot = slot;
     return 1;
+}
+
+/* CHAMPION.C F0329/F0328: F0298 removes the cursor object, then
+ * F0312 sees it temporarily in C01. The temporary slot is never equipped
+ * or removed with F0300, and the original action hand is restored. */
+int csb_v1_runtime_throw_cursor_hand_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, uint16_t thing,
+    int throw_side, uint16_t *out_restored, int *out_projectile_slot)
+{
+    CSB_V1_Champion *champion;
+    uint16_t saved_hand, saved_cursor, saved_csbwin_cursor;
+    uint16_t saved_load = 0, saved_attributes = 0;
+    int leader, result;
+    if (out_restored) *out_restored = THING_NONE;
+    if (!profile || !profile->party_state_valid ||
+        champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS || thing == THING_NONE ||
+        thing == THING_ENDOFLIST || csb_v1_runtime_export_leader_hand_thing(profile) != thing)
+        return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    saved_hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (out_restored) *out_restored = saved_hand;
+    saved_cursor = profile->party_state.LeaderHandThing;
+    saved_csbwin_cursor = profile->csbwin_object_in_hand;
+    leader = profile->leader_index;
+    if (leader >= 0 && leader < profile->party_state.ChampionCount &&
+        leader < CSB_V1_MAX_CHAMPIONS) {
+        saved_load = profile->party_state.Champions[leader].Load;
+        saved_attributes = profile->party_state.Champions[leader].Attributes;
+    }
+    if (!csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(profile, THING_NONE))
+        return 0;
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
+    result = csb_v1_runtime_throw_action_hand_impl(
+        profile, champion_index, throw_side, 1, out_projectile_slot);
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = saved_hand;
+    if (!result) {
+        profile->party_state.LeaderHandThing = saved_cursor;
+        profile->csbwin_object_in_hand = saved_csbwin_cursor;
+        if (leader >= 0 && leader < profile->party_state.ChampionCount &&
+            leader < CSB_V1_MAX_CHAMPIONS) {
+            profile->party_state.Champions[leader].Load = saved_load;
+            profile->party_state.Champions[leader].Attributes = saved_attributes;
+        }
+    }
+    return result;
 }
 
 int csb_v1_runtime_throw_action_hand(
@@ -21937,7 +21990,7 @@ int csb_v1_runtime_throw_action_hand(
     int *out_projectile_slot)
 {
     return csb_v1_runtime_throw_action_hand_impl(
-        profile, champion_index, -1, out_projectile_slot);
+        profile, champion_index, -1, 0, out_projectile_slot);
 }
 
 int csb_v1_runtime_throw_action_hand_from_side_pc34(
@@ -21947,7 +22000,7 @@ int csb_v1_runtime_throw_action_hand_from_side_pc34(
     int *out_projectile_slot)
 {
     return csb_v1_runtime_throw_action_hand_impl(
-        profile, champion_index, throw_side, out_projectile_slot);
+        profile, champion_index, throw_side, 0, out_projectile_slot);
 }
 
 int csb_v1_runtime_shoot_ready_hand(

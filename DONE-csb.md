@@ -1,3 +1,11 @@
+## CSB D1 corridor ceilings and F31 map ownership (2026-12-17)
+
+D1C ceiling classification now accepts native closed pits, open fake walls and nonvisible teleporters. F0347 reads the inventory champion slots for magic map scrolls, while F0342 retains the leader hand.
+
+## CSB cursor throws and side ceiling aspects (2026-12-17)
+
+Cursor throws retain native object state and account for load once. D0 side ceilings follow the source classification for closed fake walls and invisible teleporters.
+
 ## CSB inventory dispatch and thrown torches (2026-12-17)
 
 Normal F31J inventory entry now dispatches native item, compass and bone descriptions. Throwing a lit torch refreshes the light palette and clears the acting champion after the successful transaction.

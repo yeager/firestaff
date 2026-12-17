@@ -2998,6 +2998,10 @@ int csb_v1_runtime_throw_action_hand(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
     int *out_projectile_slot);
+/* F0329 throws the leader cursor through a temporary C01 slot. */
+int csb_v1_runtime_throw_cursor_hand_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, uint16_t thing,
+    int throw_side, uint16_t *out_restored, int *out_projectile_slot);
 int csb_v1_runtime_throw_action_hand_from_side_pc34(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,

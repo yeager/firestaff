@@ -1,4 +1,6 @@
 # Unreleased development notes
+- Correct CSB D1C corridor ceilings and F31 magic map scroll ownership.
+- Correct CSB cursor throw ownership and D0 side ceiling classification.
 - Restore CSB F31J inventory descriptions on normal entry and refresh light after throwing torches.
 - Restore CSB closed pit ceilings and F31J creature scroll substitutions.
 - Correct CSB stolen-light palette updates and D0C ceiling composition under objects.

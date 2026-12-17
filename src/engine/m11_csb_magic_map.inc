@@ -435,10 +435,14 @@ static int m11_csb_magic_map_scroll(const M11_GameViewState *state, int eye)
     char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
     int index;
     if (!state || !(boot = state->csbBootProfile) ||
+        !boot->runtime.party_state_valid ||
         (index = m11_inventory_champion_index(state)) < 0 ||
-        index >= CHAMPION_MAX_PARTY) return 0;
+        index >= CHAMPION_MAX_PARTY ||
+        index >= boot->runtime.party_state.ChampionCount) return 0;
+    /* F0347 reads the inventory champion's native action hand; F0342
+     * instead receives the leader hand. The M11 party mirror may lag. */
     thing = eye ? DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
-        state->world.party.champions[index].inventory[CHAMPION_SLOT_ACTION_HAND];
+        boot->runtime.party_state.Champions[index].Slots[CHAMPION_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
         !csb_v1_runtime_decode_scroll_text_pc34(&boot->runtime, thing,

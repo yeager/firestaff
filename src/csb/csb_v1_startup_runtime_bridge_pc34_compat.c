@@ -397,46 +397,16 @@ int csb_v1_runtime_write_leader_hand_from_boot_profile_pc34(
 }
 
 int csb_v1_runtime_throw_leader_hand_from_boot_profile_pc34(
-    void *boot_profile,
-    int champion_index,
-    unsigned short leader_thing,
-    int throw_side,
-    unsigned short *out_restored_action_hand,
+    void *boot_profile, int champion_index, unsigned short leader_thing,
+    int throw_side, unsigned short *out_restored_action_hand,
     int *out_projectile_slot)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)boot_profile;
-    CSB_V1_RuntimeProfile *runtime;
-    CSB_V1_Champion *champion;
-    unsigned short saved_action_hand;
-
     if (out_restored_action_hand) *out_restored_action_hand = 0xffffu;
-    if (!profile || leader_thing == 0xffffu || leader_thing == 0xfffeu) {
-        return 0;
-    }
-    runtime = &profile->runtime;
-    if (!runtime->party_state_valid) return 0;
-    if (champion_index < 0 ||
-        champion_index >= runtime->party_state.ChampionCount ||
-        champion_index >= CSB_V1_MAX_CHAMPIONS) {
-        return 0;
-    }
-
-    champion = &runtime->party_state.Champions[champion_index];
-    saved_action_hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
-    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = leader_thing;
-    if (!csb_v1_runtime_throw_action_hand_from_side_pc34(
-            runtime, champion_index, throw_side, out_projectile_slot)) {
-        champion->Slots[CSB_V1_SLOT_ACTION_HAND] = saved_action_hand;
-        if (out_restored_action_hand) {
-            *out_restored_action_hand = saved_action_hand;
-        }
-        return 0;
-    }
-    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = saved_action_hand;
-    if (out_restored_action_hand) {
-        *out_restored_action_hand = saved_action_hand;
-    }
-    return 1;
+    if (!profile) return 0;
+    return csb_v1_runtime_throw_cursor_hand_pc34(
+        &profile->runtime, champion_index, leader_thing, throw_side,
+        out_restored_action_hand, out_projectile_slot);
 }
 
 int csb_v1_runtime_write_champion_vitals_from_boot_profile_pc34(

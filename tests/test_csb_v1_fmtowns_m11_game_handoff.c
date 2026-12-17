@@ -7846,6 +7846,15 @@ int main(void)
                 view.world.party.champions[0].present = 1;
                 view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
                     (uint16_t)(0x1c00 | found);
+                uint16_t prior_action = bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND];
+                /* A stale UI mirror must not supply a native F0347 scroll. */
+                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+                CSB_MagicMapPresentation absent_map = {0};
+                CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &absent_map,
+                          CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+                      "F31 F0347 rejects a mirror-only map");
+                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] =
+                    (uint16_t)(0x1c00 | found);
                 uint8_t prior_priest = bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal;
                 bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = 0;
                 CSB_MagicMapPresentation session_map = {0};
@@ -8072,6 +8081,7 @@ int main(void)
                 view.world.party.championCount = saved->world.party.championCount;
                 view.world.party.champions[0] = saved->world.party.champions[0];
                 bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = prior_priest;
+                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] = prior_action;
                 free(saved);
             }
         }
