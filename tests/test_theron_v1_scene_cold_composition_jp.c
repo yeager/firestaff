@@ -190,8 +190,14 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
     assert(owner->active_count==ram[0xda] &&
         c->shadows.previous_stage==ram[0xe39] &&
         bounds==(uint16_t)(ram[0x977]|(uint16_t)ram[0x97b]<<8));
+    /* $CC00 increments $DA. With $DA=1, $CC08 CLX supplies
+     * X=0 to the $CC09 far call. $CF02 preserves X through $453A,
+     * stores it to $BB and $CF46/$CF48 commits it to $2DF3. */
+    assert(owner->active_count==1u);
+    uint8_t first_stage=(uint8_t)(owner->active_count-1u);
+    assert(first_stage==ram[0xdf3]);
     TheronV1ScenePostGroundState post={.count_da=owner->active_count,
-        .selected_2df3=ram[0xdf3],.previous_2e39=c->shadows.previous_stage,
+        .selected_2df3=first_stage,.previous_2e39=c->shadows.previous_stage,
         .stage0_bounds=bounds};
     /* $3810 TAI $3985,$2702,$10FE writes $292B from
      * $3986, then $292C from $3985 and $292D from $3986.
@@ -289,6 +295,14 @@ int main(int argc,char **argv)
     /* Stage two reads one Track 02 sector to $3800 before JMP
      * $3800. The private cold trace joins this sector's $3810 TAI
      * and $3985/$3986 to the later RAM transfer. */
+    /* Verify the first-stage branch and its far-call operand. */
+    static const uint8_t expected_first_stage[]={
+        0xe6,0xda,0xa5,0xda,0xc9,0x01,0xd0,0x08,0x82,0x20,0xdd,0x45,0x02,0xaf
+    };
+    uint8_t first_stage_code[sizeof expected_first_stage];
+    assert(scene_media_copy_user(raw,(size_t)len,md5,
+        0x81800u+2u*8192u+0xc00u,first_stage_code,sizeof first_stage_code));
+    assert(!memcmp(first_stage_code,expected_first_stage,sizeof first_stage_code));
     uint8_t stage3_tai[7],stage3_fill[2];
     static const uint8_t expected_tai[]={0xf3,0x85,0x39,0x02,0x27,0xfe,0x10};
     assert(scene_media_copy_user(raw,(size_t)len,md5,0x71010u,
