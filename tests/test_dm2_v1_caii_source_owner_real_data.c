@@ -1,9 +1,56 @@
 /* Real-media admission proof for the private CAII prerequisite owner. */
 #include "dm2_v1_boot.h"
 #include "dm2_v1_caii_source_owner.h"
+#include "dm2_v1_creature.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    int merchants;
+    int map[32];
+    int x[32];
+    int y[32];
+} MerchantCensus;
+
+static int scan_merchant(void *context, uint16_t thing, int type, int index,
+                         const uint8_t *record, int record_size,
+                         int level, int x, int y)
+{
+    MerchantCensus *census = (MerchantCensus *)context;
+    (void)thing;
+    (void)index;
+    if (!census || !record || type != 4 || record_size < 5 ||
+        record[4] != DM2_AI_MERCHANT)
+        return 0;
+    if (census->merchants < 32) {
+        census->map[census->merchants] = level;
+        census->x[census->merchants] = x;
+        census->y[census->merchants] = y;
+    }
+    ++census->merchants;
+    return 0;
+}
+
+static int census_merchants(const DM2_V1_DungeonData *dungeon,
+                            MerchantCensus *out)
+{
+    MerchantCensus census;
+    memset(&census, 0, sizeof(census));
+    if (!dungeon || !out) return 0;
+    for (int level = 0; level < dungeon->level_count; ++level) {
+        for (int y = 0; y < dungeon->level_heights[level]; ++y) {
+            for (int x = 0; x < dungeon->level_widths[level]; ++x) {
+                if (dm2_v1_dungeon_walk_square_things(
+                        dungeon, level, x, y, 256, scan_merchant, &census) < 0)
+                    return 0;
+            }
+        }
+    }
+    *out = census;
+    return 1;
+}
 
 int main(void)
 {
@@ -15,6 +62,7 @@ int main(void)
     int comparable = 0;
     int distinct = 0;
     uint8_t previous = 0xffu;
+    MerchantCensus merchants;
 
     if (!archive || !archive[0]) {
         puts("SKIP: FIRESTAFF_DM2_DOS_ARCHIVE is not configured");
@@ -29,6 +77,11 @@ int main(void)
     }
     dungeon = (const DM2_V1_DungeonData *)profile.dungeon_data;
     loader = dm2_v1_boot_asset_loader(&profile);
+    if (!census_merchants(dungeon, &merchants)) {
+        fputs("FAIL: could not census authentic DM2 merchant records\n", stderr);
+        dm2_v1_boot_cleanup(&profile);
+        return 1;
+    }
     if (!dungeon || !loader || !dm2_v1_caii_source_owner_init(&owner, loader, dungeon) ||
         !owner.valid || !owner.slots_unowned || owner.source_hash == 0u ||
         owner.db4_record_count != (uint16_t)dungeon->thing_type_counts[4] ||
@@ -64,6 +117,15 @@ int main(void)
     printf("PASS: private CAII owner rows=%u bindings=%u DB4=%u hash=%08x\n",
            owner.ai_row_count, owner.creature_binding_count, owner.db4_record_count,
            owner.source_hash);
+    if (merchants.merchants) {
+        printf("DM2 DOS merchant census: %d AI-33 records\n",
+               merchants.merchants);
+        for (int i = 0; i < merchants.merchants && i < 32; ++i)
+            printf("  merchant %d: map=%d tile=(%d,%d)\n", i + 1,
+                   merchants.map[i], merchants.x[i], merchants.y[i]);
+    } else {
+        puts("DM2 DOS merchant census: no AI-33 creatures in admitted static map chains");
+    }
     dm2_v1_caii_source_owner_free(&owner);
     dm2_v1_boot_cleanup(&profile);
     return 0;

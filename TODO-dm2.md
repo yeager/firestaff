@@ -37,6 +37,18 @@ campaign data. References: SKProject `dme.h::Ax3`,
 `skgame.cpp::MOVE_RECORD_AT_WALL`; MOCAGH retail manual, “On Shopkeepers,”
 pp. 50–51.
 
+2026-12-17 DM2 DOS merchant fixture census: the opt-in authentic-data CAII
+owner test now also walks the admitted DOS EN map record chains and reports
+only source AI type 33. Running it against the local retail ZIP found four
+merchants: two on map 5 and two on map 23. This establishes that merchant
+records and their exact map tiles are present in authenticated campaign data;
+it does not exercise CAII allocation, the merchant timer/CCM loop, either
+barter table, or an exchange. The archive's eight bundled save slots resume
+on maps 8, 11, and 24, so a supported save route does not yet start near these
+merchants. Keep commerce end-to-end open until a source-faithful, in-memory
+play route reaches one and verifies item ownership through purchase, sale,
+change, and rejection.
+
 2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
 text and to ignore separator characters the same way SKWIN does. Authentic
 DOS masks now resolve for all eight type-2 `SHOP_GLASS` panels. The DOS
