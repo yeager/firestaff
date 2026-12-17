@@ -120,7 +120,8 @@ int nexus_v1_game_resolve_dungeon_start(
 {
     Nexus_V1_DungeonStartReceipt receipt;
     Nexus_V1_DgnCellGeometry cell;
-    int normalized_dir = requested_dir >= 0 ? (requested_dir & 3) : -1;
+    int normalized_dir = requested_dir >= 0 && requested_dir <= 3
+        ? requested_dir : -1;
 
     if (!out_receipt) return 0;
     memset(&receipt, 0, sizeof(receipt));

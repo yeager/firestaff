@@ -116,6 +116,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "FAIL: unknown direction became a READY start\n");
         return 1;
     }
+    if (nexus_v1_game_resolve_dungeon_start(&level, 1, 2, 3, 4,
+                                            &receipt) != 0 ||
+        receipt.status != NEXUS_V1_DUNGEON_START_BLOCKED_DIRECTION ||
+        receipt.requested_dir != -1 || receipt.party_dir != -1 ||
+        !receipt.blocks_runtime) {
+        fprintf(stderr, "FAIL: out-of-range direction became a valid start\n");
+        return 1;
+    }
     nexus_v1_game_init(&state, "retail");
     receipt.status = NEXUS_V1_DUNGEON_START_READY;
     receipt.party_dir = -1;
