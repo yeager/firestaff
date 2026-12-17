@@ -162,32 +162,49 @@ int main(int argc,char **argv)
                 assert(mr==THERON_POWER_MACHINE_STEP);
             }
         }
+        /* Optional offline verification against the authentic VCE capture.
+         * The capture is never required by the runtime. */
+        const char *capture_path=getenv("THERON_TEST_RESET_VCE_CAPTURE");
+        if (capture_path) {
+            size_t capture_size=0;
+            uint8_t *capture=load(capture_path,&capture_size);
+            assert(capture_size==1024);
+            for (unsigned i=0;i<64;i++) {
+                uint16_t color=(uint16_t)(capture[2*i]|((uint16_t)capture[2*i+1]<<8));
+                assert(color<512 && vce.colors[i]==color && vce.colors[256+i]==color);
+            }
+            free(capture);
+        }
         /* Exercise both source palette entries with live RAM operands.
          * The natural cold path above supplies the initial machine state. */
         for (unsigned alt=0;alt<2;alt++) for (unsigned second=0;second<2;second++) {
-            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2220,0x34));
-            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2221,0x12));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2220,0x00));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2221,0x23));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2222,second ? 0 : 1));
-            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2223,0x78));
-            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2224,0x56));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2223,0x00));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2224,0x24));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2225,second ? 2 : 0));
+            for (unsigned j=0;j<64;j++) {
+                assert(theron_v1_scene_cold_bus_write(&owner->bus,(uint16_t)(0x2300u+j),j&1u ? 1 : 0x55));
+                assert(theron_v1_scene_cold_bus_write(&owner->bus,(uint16_t)(0x2400u+j),j&1u ? 1 : 0x55));
+            }
             owner->cpu.pc=alt ? 0xe579 : 0xe515;
             TheronV1NativeResetIrqEntry entry={.entered=true};
             int result=0;
             for (unsigned j=0;!result;j++) {
-                assert(j<80);
+                assert(j<240);
                 if (owner->line.between_frames)
                     assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
                 result=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(result>=0);
             }
-            assert(owner->cpu.pc==(alt ? (second ? 0xe5d0 : 0xe5a8) :
-                (second ? 0xe572 : 0xe54a)));
+            assert(owner->cpu.pc==(alt ? 0xe5d6 : 0xe578));
             uint8_t v;
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2286,&v) && v==(alt ? 0x73 : 0xe3));
-            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2287,&v) && v==(second ? 0x78 : 0x34));
-            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2288,&v) && v==(second ? 0x56 : 0x12));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2287,&v) && v==0);
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2288,&v) && v==(second ? 0x24 : 0x23));
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x228b,&v) && v==(second ? 0x40 : 0x20));
+            if (!alt) assert(vce.colors[second ? 0x100 : 0]==0x155);
         }
         assert(owner->line.master.elapsed_master==drive.now);
         free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

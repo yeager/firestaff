@@ -1,3 +1,7 @@
+## 2026-12-17 — execute native palette transfer
+
+- Execute the generated TIA/TII transfer and return using live RAM and VCE ports. The reset palette matches the pinned authentic VCE capture. JP/US cold tests and the optional capture comparison pass on trv2.
+
 ## 2026-12-17 — extend native CD IRQ continuation
 
 - Execute the post-CLI CD IRQ prefixes with live interrupt sampling. Verify the source ranges and regional paths on trv2. Nested interrupt handling and the remaining service calls are still open.

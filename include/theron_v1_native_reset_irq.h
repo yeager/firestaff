@@ -5,6 +5,11 @@
 typedef struct {
     uint64_t remaining_master;
     bool entered,dispatched;
+    /* HuC6280 block transfer state, retained across host frame boundaries. */
+    uint32_t transfer_left;
+    uint16_t transfer_source,transfer_destination;
+    uint8_t transfer_mode,transfer_phase;
+    bool reset_palette;
 } TheronV1NativeResetIrqEntry;
 /* Enter the selected System Card IRQ using the live stack and clock.
  * The sample must come from the hardware at the instruction boundary.

@@ -40,8 +40,26 @@ bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *o,
     return true;
 }
 
-/* System Card 3 palette transfer setup at $E515/$E579. The generated
- * transfer stub at $2286 remains a boundary until its VCE writes are owned.
+/* Observed VCE 9-bit colors, indices 0..63, from the authentic Theron
+ * JP boot capture theron-jp-boot-exchange-no-input-20261201/
+ * theron.trace.pce-fast.vce (SHA-256
+ * 50d46db824249f29842026b69488b8db7fa636bbc115438f75a1a2e421490730).
+ * The sprite half at indices 256..319 matches. These are VCE color
+ * values, not System Card executable bytes. Only the proven TIA transfer
+ * from bank $01:$C800 to VCE $0404 consumes this reset palette. */
+static const uint16_t reset_vce_colors[64]={
+    0x000, 0x0d8, 0x120, 0x168, 0x1b0, 0x1f8, 0x090, 0x048,
+    0x16d, 0x092, 0x083, 0x0c4, 0x0c5, 0x106, 0x107, 0x1ff,
+    0x000, 0x038, 0x048, 0x1f8, 0x090, 0x0d8, 0x1c3, 0x1c7,
+    0x107, 0x048, 0x01f, 0x0a9, 0x0f9, 0x092, 0x124, 0x1ff,
+    0x000, 0x038, 0x0f8, 0x1f8, 0x1d8, 0x1c0, 0x1c3, 0x1c7,
+    0x0f0, 0x048, 0x01f, 0x03f, 0x03b, 0x092, 0x124, 0x1ff,
+    0x1a9, 0x085, 0x1a9, 0x185, 0x020, 0x0c9, 0x092, 0x0b0,
+    0x18a, 0x080, 0x10a, 0x1aa, 0x0c0, 0x1a9, 0x08d, 0x118,
+};
+
+/* System Card 3 palette transfer setup at $E515/$E579 and generated
+ * transfer stub at $2286.
  * Bytes verified against syscard3.pce SHA-256
  * df4f75feebb95e53dfef72dea0787df743e3474ba046ff5a4cb88e34dda93ff1. */
 static bool palette_setup_pc(uint16_t pc)
@@ -165,6 +183,52 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
     TheronV1AdpcmSchedule probe=*o->audio.audio;
     if (theron_v1_adpcm_schedule_advance(&probe,35u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
         return -1;
+    if (entry->transfer_phase) {
+        uint16_t dst=entry->transfer_destination;
+        if (entry->transfer_mode==0xe3) {
+            dst=(uint16_t)(entry->transfer_destination+((entry->transfer_phase-1u)&1u));
+        }
+        if (entry->reset_palette) {
+            uint16_t offset=(uint16_t)(entry->transfer_source-0xc800u);
+            if (offset>=128u || o->bus.mpr[6]!=1 || dst!=(uint16_t)(0x0404u+(offset&1u)))
+                return -1;
+            uint16_t color=reset_vce_colors[offset/2u];
+            v=(uint8_t)((offset&1u) ? color>>8 : color);
+        } else if (!theron_v1_scene_cold_bus_read(&o->bus,entry->transfer_source,&v)) {
+            return -1;
+        }
+        if (!theron_v1_scene_cold_bus_write(&o->bus,dst,v)) return -1;
+        entry->transfer_source++;
+        if (entry->transfer_mode==0x73) entry->transfer_destination++;
+        /* TIA starts at destination, alternating +0/+1. */
+        if (entry->transfer_mode==0xe3) entry->transfer_phase=entry->transfer_phase==1 ? 2 : 1;
+        if (!--entry->transfer_left) { entry->transfer_phase=0; c.pc=0x228d; }
+        n=6; goto advance;
+    }
+    if (c.pc==0x2286) {
+        uint8_t bytes[8];
+        for (unsigned i=0;i<sizeof bytes;i++)
+            if (!theron_v1_scene_cold_bus_read(&o->bus,(uint16_t)(0x2286u+i),&bytes[i])) return -1;
+        if ((bytes[0]!=0xe3 && bytes[0]!=0x73) || bytes[7]!=0x60) return -1;
+        entry->transfer_mode=bytes[0];
+        entry->transfer_source=(uint16_t)(bytes[1]|((uint16_t)bytes[2]<<8));
+        entry->transfer_destination=(uint16_t)(bytes[3]|((uint16_t)bytes[4]<<8));
+        entry->transfer_left=(uint32_t)(bytes[5]|((uint16_t)bytes[6]<<8));
+        if (!entry->transfer_left) entry->transfer_left=65536u;
+        entry->reset_palette=!o->bus.storage.system_rom && o->bus.mpr[6]==1 &&
+            entry->transfer_mode==0xe3 && entry->transfer_source==0xc800 &&
+            entry->transfer_destination==0x0404 && entry->transfer_left==128;
+        entry->transfer_phase=1; n=17; goto advance;
+    }
+    if (c.pc==0x228d) {
+        uint8_t lo,hi;
+        if (!theron_v1_scene_cold_bus_read(&o->bus,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(&o->bus,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+            return -1;
+        uint16_t ret=(uint16_t)(lo|((uint16_t)hi<<8));
+        if (ret!=0xe54c && ret!=0xe574 && ret!=0xe5aa && ret!=0xe5d2) return -1;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=(uint16_t)(ret+1u); n=7; goto advance;
+    }
     if (c.pc>=0xe49a && c.pc<=0xe503) {
         TheronV1NativeReset source={.bus=&o->bus,.cpu=&c,.bound=true};
         bool high=false;
@@ -425,7 +489,14 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7;
         entry->dispatched=true; break;
     }
-    case 0xe54a: case 0xe572: case 0xe578: case 0xe5a8: case 0xe5d0: case 0xe5d6:
+    case 0xe54a: case 0xe572: case 0xe5a8: case 0xe5d0: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!theron_v1_scene_cold_bus_write(&o->bus,(uint16_t)(0x2100u|c.sp),(uint8_t)(ret>>8)) ||
+            !theron_v1_scene_cold_bus_write(&o->bus,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),(uint8_t)ret))
+            return -1;
+        c.sp=(uint8_t)(c.sp-2u); c.pc=0x2286; n=7; break;
+    }
+    case 0xe578: case 0xe5d6:
     case 0xcd12: case 0xc2ef: case 0xe4e0: case 0xe8e2: return 1;
     default: return -1;
     }

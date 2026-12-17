@@ -58,9 +58,14 @@ bool theron_v1_scene_physical_video_io_write(void *context,uint32_t physical,
             (void)theron_v1_vdc_device_write(s->display->device,(uint8_t)offset,value,NULL);
             return true;
         }
-        if (offset==0x400u) { *s->vce_control=value; return true; }
-        if (offset>=0x402u && offset<=0x405u)
-            return theron_v1_vce_palette_write(s->vce,(uint8_t)(offset&7u),value);
+        /* HuC6260 is selected throughout $0400-$07FF. Its low three
+         * address bits select the mirrored register (PCEdev CPU memory map). */
+        if (offset>=0x400u && offset<0x800u) {
+            uint8_t port=(uint8_t)(offset&7u);
+            if (port==0) { *s->vce_control=value; return true; }
+            if (port>=2 && port<=5) return theron_v1_vce_palette_write(s->vce,port,value);
+            return true; /* unused VCE register */
+        }
         /* $1807 bit 7 sets the enable latch. A clear bit does not clear it. */
         if (offset==0x1807u)
             return !(value&0x80u) || theron_v1_scene_cold_bus_set_backup(s->cold,true);
