@@ -19,6 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("placement_dump", type=Path)
     parser.add_argument("--position-library", type=Path, required=True)
+    parser.add_argument("--dm-bin", type=Path,
+                        help="also check cardinal movement with the retail trigonometry table")
     args = parser.parse_args()
     receipt, rows = read_rows(args.placement_dump)
     if (receipt.get("trace_file_complete") != "1" or
@@ -50,7 +52,28 @@ def main():
     position.restype = ctypes.c_int
     records = {frame: struct.pack(">4I", *(words[i] for i in pcs))
                for frame, words in frames.items()}
+    movement = trig = dm = heading = None
+    if args.dm_bin:
+        dm = args.dm_bin.read_bytes()
+        memory = (args.placement_dump / "wram-hi.bin").read_bytes()
+        if len(memory) != 0x100000:
+            parser.error("unexpected high WRAM size")
+        heading = int.from_bytes(memory[0x64546:0x64548], "big")
+        trig = lib.nexus_v1_sh2_trig
+        trig.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint16,
+                         ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32)]
+        trig.restype = ctypes.c_int
+        movement = lib.nexus_v1_sh2_move_horizontal
+        movement.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint16,
+                             ctypes.c_int32, ctypes.POINTER(ctypes.c_int32)]
+        movement.restype = ctypes.c_int
+        cosine, sine = ctypes.c_int32(), ctypes.c_int32()
+        if not trig(dm, len(dm), heading, ctypes.byref(cosine), ctypes.byref(sine)):
+            parser.error("retail trigonometry table is unavailable")
+        if sorted((abs(sine.value), abs(cosine.value))) != [0, 65536]:
+            parser.error("captured heading is not cardinal")
     deltas = collections.Counter()
+    scales = collections.Counter()
     crossings = []
     for frame in sorted(records):
         if frame - 1 not in records:
@@ -81,6 +104,23 @@ def main():
         if (not position(previous, 16, 0, before) or not position(rebased, 16, 0, after)
                 or tuple(before) != tuple(after)):
             parser.error("rebasing changed the world position")
+        if movement:
+            rebased_words = struct.unpack(">4I", rebased)
+            signed32 = lambda value: ctypes.c_int32(value).value
+            offsets = (ctypes.c_int32 * 3)(signed32(rebased_words[2]), 0,
+                                          signed32(rebased_words[3]))
+            target = (signed32(new[2]), signed32(new[3]))
+            dx = signed32(target[0] - offsets[0])
+            dz = signed32(target[1] - offsets[2])
+            # Infer the signed scale from the recorded displacement. This
+            # checks the vector arithmetic without assuming input timing.
+            scale = dx * 65536 // sine.value if sine.value else dz * 65536 // cosine.value
+            if not -(1 << 31) <= scale < (1 << 31):
+                parser.error("movement scale exceeds a signed long")
+            if (not movement(dm, len(dm), heading, scale, offsets) or
+                    (offsets[0], offsets[2]) != target):
+                parser.error("native movement vector differs from the trace")
+            scales[scale] += 1
         delta = tuple(signed_word(new_high[i] - result[i]) for i in range(2))
         deltas[delta] += 1
         if old_grid != new_grid:
@@ -89,6 +129,8 @@ def main():
         parser.error("no consecutive placement records")
     print(f"consecutive native rebase checks: {sum(deltas.values())}")
     print(f"movement high-word deltas: {dict(deltas)}")
+    if movement:
+        print(f"native cardinal vector checks by observed scale: {dict(scales)}")
     for crossing in crossings:
         print(f"grid crossing: {crossing}")
 

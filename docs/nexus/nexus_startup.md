@@ -2697,3 +2697,12 @@ Compile the position source as a shared library and run
 The analyzer checks the native rebase against the SH-2 word arithmetic,
 checks world-position preservation, and reports the observed movement
 deltas. The paired traces come from separate deterministic emulator runs.
+
+Pass `--dm-bin <retail-DM.BIN>` and link
+`src/nexus/nexus_v1_sh2_trig.c` into the same shared library to check the
+native movement vector as well. The analyzer reads the captured heading and
+infers each signed scale from the recorded displacement. All 98 transitions
+match the native cardinal vector, with 97 inferred scales of 65,536 and one
+of 131,072. This verifies the arithmetic for the observed steps. The source
+of the scale, the input schedule and collision decisions still require
+separate binding.
