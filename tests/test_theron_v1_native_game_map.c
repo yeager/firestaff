@@ -43,7 +43,7 @@ static void check(const char *path,const char *md5)
     uint16_t pc=source.jp?0x4505u:0x450bu;
     TheronV1NativeGameMap map={0};
     host.cpu=(TheronV1ColdCpu){pc,5,0x23,0x45,4,0xf0};
-    ram[0]=0; ram[0x1f1]=source.jp?0xed:0xf0; ram[0x1f2]=0x42;
+    ram[0]=0x68; ram[0x1f1]=source.jp?0xed:0xf0; ram[0x1f2]=0x42;
     uint64_t before=line.master.elapsed_master;
     assert(theron_v1_native_game_map_begin(&map,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
     for (unsigned i=0;;i++) {
@@ -54,7 +54,7 @@ static void check(const char *path,const char *md5)
         else assert(r==THERON_GAME_MAP_STEP);
     }
     assert(host.cpu.pc==(source.jp?0x42eeu:0x42f1u) && host.cpu.sp==0xf2);
-    assert(host.cpu.a==5 && host.cpu.x==0x23 && host.cpu.y==0x45 && host.bus.mpr[6]==5);
+    assert(host.cpu.a==5 && host.cpu.x==0x23 && host.cpu.y==0x45 && host.bus.mpr[6]==0x6d);
     assert((host.cpu.p&~0x10u)==4 && line.master.elapsed_master-before==32u*3u);
     host.cpu=(TheronV1ColdCpu){pc,5,0,0,0x0c,0xf0};
     assert(!theron_v1_native_game_map_begin(&map,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));

@@ -41,7 +41,7 @@ static void check(const char *path,const char *md5)
     uint16_t pc=source.jp?0x42e9u:0x42ecu;
     TheronV1NativeGameDisplayCall call={0};
     host.cpu=(TheronV1ColdCpu){pc,0x55,0x23,0x45,4,0xf0};
-    ram[0]=0;
+    ram[0]=0x68;
     uint64_t before=line.master.elapsed_master;
     assert(theron_v1_native_game_display_begin(&call,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
     for (unsigned i=0;;i++) {
@@ -51,7 +51,7 @@ static void check(const char *path,const char *md5)
         if (r==THERON_GAME_DISPLAY_FRAME) assert(theron_v1_host_audio_clock_next_frame(&bridge));
         else assert(r==THERON_GAME_DISPLAY_STEP);
     }
-    assert(host.cpu.pc==0xd6ed && host.cpu.sp==0xee && host.bus.mpr[6]==5);
+    assert(host.cpu.pc==0xd6ed && host.cpu.sp==0xee && host.bus.mpr[6]==0x6d);
     assert(host.cpu.a==5 && host.cpu.x==0x23 && host.cpu.y==0x45);
     uint16_t ret=(uint16_t)(pc+7u);
     assert(ram[0x1f0]==(uint8_t)(ret>>8) && ram[0x1ef]==(uint8_t)ret);
