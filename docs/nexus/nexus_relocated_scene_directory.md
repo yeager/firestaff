@@ -477,8 +477,8 @@ sampled cells have no shape flags. The SH-2 extracts the signed low ten bits
 of the word at cell offset 2 and scales the value by 4096. The optional
 `FIRESTAFF_NEXUS_GRID_LEVEL01` test checks a hash-verified elevated LEV01
 cell and its Structure1A placement. Material selection is independent of the
-height. Sloped face projection, other elevated placement families and live dungeon
-scene admission remain unimplemented.
+height. Directional slopes and two additional placement families are supported
+by the source geometry helpers. Live dungeon scene admission remains open.
 
 `nexus_v1_grid_cell_vertices` now decodes the directional height steps
 selected by bits 5 and 4 of the source cell. The branch follows
@@ -499,5 +499,21 @@ Use the authenticated title `wram-hi.bin`, LEV01 or LEV11, and the built
 `nexus_title_camera_test_bridge` shared library. The script executes the
 captured normal routine on each stepped cell's generated vertices and
 compares its output with the native generator. The current retail inputs
-cover 5 LEV01 and 58 LEV11 cells. Live sloped-scene projection, ceiling
-generation and live dungeon scene admission remain open.
+cover 5 LEV01 and 58 LEV11 cells. Ceiling generation and live dungeon scene
+admission remain open.
+
+## Gameplay scene composition
+
+The live scene transform helper accepts a caller-supplied radius and derives
+the window and camera from the same entity pose. The title entry point retains
+its observed radius of five. The real-data test selects a window at the retail
+New Game position (29,47) in LEV01 and compares its 17 nodes with the direct
+source transform path.
+
+The gameplay render entry point selects the source graph and uses the gameplay
+VDP2 compositor. Its caller must bind the live pose, radius, source textures
+and same-frame display state. The current graph requires an empty ceiling
+window. An optional test combines title geometry with an independently
+authenticated frame-300 gameplay display to verify pipeline dispatch. This
+combination does not establish same-frame gameplay parity. The live engine
+still lacks the complete source-state binding and presentation path.
