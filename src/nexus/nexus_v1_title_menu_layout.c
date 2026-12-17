@@ -111,6 +111,28 @@ static void write_be16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)value;
 }
 
+int nexus_v1_title_menu_describe_sprite(
+    uint16_t sprite_id, uint16_t source_address, uint16_t colour,
+    uint8_t *output, size_t output_size)
+{
+    Nexus_V1_TitleMenuSource source;
+    uint8_t descriptor[10];
+    size_t bytes, address = (size_t)source_address * 8U;
+    if (!output || output_size < sizeof(descriptor) ||
+        (colour & 0xfc0fU) != 0x5000U ||
+        !nexus_v1_title_menu_sprite_source(sprite_id, &source)) return 0;
+    bytes = (size_t)source.width * source.height / 2U;
+    if (address > 0x80000U || bytes > 0x80000U - address || bytes % 8U)
+        return 0;
+    write_be16(descriptor, source_address);
+    write_be16(descriptor + 2, (uint16_t)(((source.width / 8U) << 8U) | source.height));
+    write_be16(descriptor + 4, 0x80U);
+    write_be16(descriptor + 6, colour);
+    write_be16(descriptor + 8, (uint16_t)(bytes / 8U));
+    memcpy(output, descriptor, sizeof(descriptor));
+    return 1;
+}
+
 static int descriptor_matches_source(const uint8_t *descriptor,
                                      const Nexus_V1_TitleMenuSource *source)
 {
@@ -119,6 +141,18 @@ static int descriptor_matches_source(const uint8_t *descriptor,
         (size & 255U) == source->height && read_be16(descriptor + 4) == 0x80U &&
         read_be16(descriptor + 8) * 8U ==
             (unsigned)source->width * source->height / 2U;
+}
+
+static int title_menu_source_valid(const uint8_t *title, size_t size)
+{
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t i;
+    if (!title || size != 112216U) return 0;
+    for (i = 0; i < size; ++i) {
+        fingerprint ^= title[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    return fingerprint == UINT64_C(0x064414f722d0409c);
 }
 
 int nexus_v1_title_menu_command_prefix(
@@ -154,9 +188,8 @@ int nexus_v1_title_menu_upload_palette(
     uint8_t *cram, size_t cram_size)
 {
     Nexus_V1_TitleMenuSource source;
-    uint64_t fingerprint = UINT64_C(1469598103934665603);
     uint16_t colour;
-    size_t i, destination;
+    size_t destination;
     if (!descriptor || descriptor_size != 10U || !descriptor_join_verified ||
         !title_bin || title_size != 112216U || !cram || cram_size != 0x1000U ||
         !nexus_v1_title_menu_sprite_source(sprite_id, &source) ||
@@ -166,11 +199,27 @@ int nexus_v1_title_menu_upload_palette(
     destination = (size_t)(colour & 0x03f0U) * 2U;
     if (source.palette_offset > title_size - 32U || destination > cram_size - 32U)
         return 0;
-    for (i = 0; i < title_size; ++i) {
-        fingerprint ^= title_bin[i];
-        fingerprint *= UINT64_C(1099511628211);
-    }
-    if (fingerprint != UINT64_C(0x064414f722d0409c)) return 0;
+    if (!title_menu_source_valid(title_bin, title_size)) return 0;
     memmove(cram + destination, title_bin + source.palette_offset, 32U);
+    return 1;
+}
+
+int nexus_v1_title_menu_upload_texture(
+    uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,
+    uint8_t *vram, size_t vram_size)
+{
+    Nexus_V1_TitleMenuSource source;
+    size_t destination, bytes;
+    if (!descriptor || descriptor_size != 10U || !descriptor_join_verified ||
+        !vram || vram_size != 0x80000U ||
+        !nexus_v1_title_menu_sprite_source(sprite_id, &source) ||
+        !descriptor_matches_source(descriptor, &source)) return 0;
+    destination = (size_t)read_be16(descriptor) * 8U;
+    bytes = (size_t)source.width * source.height / 2U;
+    if (destination > vram_size || bytes > vram_size - destination ||
+        source.image_offset > title_size || bytes > title_size - source.image_offset ||
+        !title_menu_source_valid(title_bin, title_size)) return 0;
+    memmove(vram + destination, title_bin + source.image_offset, bytes);
     return 1;
 }

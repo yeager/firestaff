@@ -72,3 +72,10 @@ palette to its own CRAM bank. The real-data test checks all six label and
 15 marker descriptors against the frame-8037 CRAM snapshot when
 `FIRESTAFF_NEXUS_YMIR_TITLE_CRAM` is set. Descriptor ownership and live
 allocation remain the caller's responsibility.
+
+The companion texture uploader copies the packed retail image to the
+descriptor's VDP1 allocation. The descriptor builder accepts the live
+allocation address and colour bank and derives the remaining words from the
+verified sprite dimensions. The real-data test reconstructs all 21 descriptors,
+textures and palettes against the retained snapshots. The allocator and its
+scene lifetime still need to supply the address and colour bank.

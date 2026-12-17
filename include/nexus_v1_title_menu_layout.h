@@ -50,6 +50,13 @@ typedef struct {
 int nexus_v1_title_menu_sprite_source(uint16_t sprite_id,
                                       Nexus_V1_TitleMenuSource *output);
 
+/* Build a mode-0 descriptor using the live VDP1 allocation and CRAM colour
+ * bank returned by the caller's allocator. Values are Saturn bus words.
+ * The output is the ten-byte runtime descriptor. */
+int nexus_v1_title_menu_describe_sprite(
+    uint16_t sprite_id, uint16_t source_address, uint16_t colour,
+    uint8_t *output, size_t output_size);
+
 /* Encode the eight words written for a normal menu sprite by the SH-2
  * command builder. The caller binds the 10-byte runtime descriptor to
  * sprite->sprite_id and supplies the allocator's link word. The remaining
@@ -67,5 +74,12 @@ int nexus_v1_title_menu_upload_palette(
     uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
     int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,
     uint8_t *cram, size_t cram_size);
+
+/* Copy the authenticated sprite's packed 4bpp image to the descriptor's
+ * VDP1 VRAM allocation. Failure leaves VRAM unchanged. */
+int nexus_v1_title_menu_upload_texture(
+    uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,
+    uint8_t *vram, size_t vram_size);
 
 #endif

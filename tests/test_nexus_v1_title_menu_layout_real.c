@@ -55,28 +55,54 @@ static int check_palette_uploads(void)
 {
     const char *work_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM");
     const char *cram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_CRAM");
+    const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_VRAM");
     const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     static uint8_t work[0x100000], cram[0x1000], output[0x1000], title[112216];
+    static uint8_t vram[0x80000], texture_output[0x80000];
     unsigned id;
     if (!cram_path) return 1;
-    if (!work_path || !title_path ||
+    if (!work_path || !title_path || !vram_path ||
         !read_pinned(work_path, work, sizeof(work),
             "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48") ||
         !read_pinned(cram_path, cram, sizeof(cram),
             "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de") ||
         !read_pinned(title_path, title, sizeof(title),
-            "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"))
+            "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3") ||
+        !read_pinned(vram_path, vram, sizeof(vram),
+            "807d5f5eb7314e58c4c1207695e0bb5752aedeac6f58999aeb21848600cda84a"))
         return 0;
     for (id = 0x330; id <= 0x344; ++id) {
         const uint8_t *desc = work + 0x4be44U + id * 10U;
+        uint8_t generated[10], saved[10];
+        uint16_t address_word = (uint16_t)(((unsigned)desc[0] << 8) | desc[1]);
+        uint16_t colour_word = (uint16_t)(((unsigned)desc[6] << 8) | desc[7]);
         size_t bank = (size_t)((((unsigned)desc[6] << 8) | desc[7]) & 0x3f0U) * 2U;
+        size_t texture = (size_t)(((unsigned)desc[0] << 8) | desc[1]) * 8U;
+        size_t bytes = (size_t)(((unsigned)desc[8] << 8) | desc[9]) * 8U;
+        if (!nexus_v1_title_menu_describe_sprite((uint16_t)id, address_word,
+                colour_word, generated, sizeof(generated)) ||
+            memcmp(generated, desc, sizeof(generated))) return 0;
+        memcpy(saved, generated, sizeof(saved));
+        if (nexus_v1_title_menu_describe_sprite((uint16_t)id, 0xffffU,
+                colour_word, generated, sizeof(generated)) ||
+            nexus_v1_title_menu_describe_sprite((uint16_t)id, address_word,
+                0U, generated, sizeof(generated)) ||
+            memcmp(saved, generated, sizeof(saved))) return 0;
         memcpy(output, cram, sizeof(output));
         memset(output + bank, 0, 32);
         if (nexus_v1_title_menu_upload_palette((uint16_t)id, desc, 10, 0,
                 title, sizeof(title), output, sizeof(output)) ||
             !nexus_v1_title_menu_upload_palette((uint16_t)id, desc, 10, 1,
                 title, sizeof(title), output, sizeof(output)) ||
-            memcmp(output, cram, sizeof(output))) return 0;
+            memcmp(output, cram, sizeof(output)) ||
+            texture > sizeof(vram) || bytes > sizeof(vram) - texture) return 0;
+        memcpy(texture_output, vram, sizeof(vram));
+        memset(texture_output + texture, 0, bytes);
+        if (nexus_v1_title_menu_upload_texture((uint16_t)id, desc, 10, 0,
+                title, sizeof(title), texture_output, sizeof(texture_output)) ||
+            !nexus_v1_title_menu_upload_texture((uint16_t)id, desc, 10, 1,
+                title, sizeof(title), texture_output, sizeof(texture_output)) ||
+            memcmp(texture_output, vram, sizeof(vram))) return 0;
     }
     return 1;
 }
