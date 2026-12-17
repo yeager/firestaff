@@ -14174,3 +14174,7 @@ The scene reference now executes the bank-query helper through its live
 register and stack restoration for all 32 bank values.
 
 The loaded startup reaches the regional loop body with its live call frame.
+
+The reset splash tail has a bounded native owner through $CCF8. Its
+firmware payload is explicitly unavailable and scanout remains suppressed.
+The preceding firmware table loop and full cold boot remain unresolved.

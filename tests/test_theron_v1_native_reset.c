@@ -1,4 +1,5 @@
 #include "theron_v1_native_reset.h"
+#include "theron_v1_native_reset_splash_tail.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -215,6 +216,38 @@ int main(void)
     cpu.pc=0xdead;
     unsigned cycles; bool speed;
     assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_FAULT);
+    /* The source tail can execute without the firmware payload. Its
+     * destination remains unavailable until a real VDC write replaces it. */
+    Theron_V1_VdcDevice *vdc=malloc(sizeof *vdc);
+    assert(vdc);
+    theron_v1_vdc_device_init(vdc);
+    memset(vdc->vram,0xa5,sizeof vdc->vram);
+    bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[4]=0x82;
+    bus.mpr[5]=0x83; bus.mpr[6]=1;
+    vdc->ports.selected=2; vdc->ports.registers[0]=0x2800;
+    cpu=(TheronV1ColdCpu){.pc=0xccde,.a=0xc0,.x=2,.y=0,.sp=0xf9,.p=0};
+    assert(theron_v1_scene_cold_bus_write(&bus,0x21fa,0xeb));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x21fb,0xcb));
+    unsigned tail_cycles=0;
+    for (unsigned i=0;;i++) {
+        unsigned n=0;
+        TheronV1ResetSplashTailResult r=theron_v1_native_reset_splash_tail_step(
+            &bus,&cpu,vdc,&n);
+        assert(r!=THERON_RESET_SPLASH_INVALID && n && i<20);
+        tail_cycles+=n;
+        if (r==THERON_RESET_SPLASH_RETURN) break;
+    }
+    assert(cpu.pc==0xcbec && cpu.sp==0xfb && cpu.a==0x82 && cpu.x==2 && !cpu.y);
+    assert(bus.mpr[4]==0x82 && bus.mpr[5]==0x83);
+    assert(vdc->ports.registers[0]==0x3800 && vdc->unavailable_words==0x1000);
+    assert(!theron_v1_vdc_device_range_available(vdc,0x2800,0x1000));
+    assert(theron_v1_vdc_device_range_available(vdc,0x2000,0x800));
+    for (unsigned i=0;i<sizeof vdc->vram;i++) assert(vdc->vram[i]==0xa5);
+    assert(tail_cycles==17u+6u*0x2000u+53u);
+    cpu.pc=0xcceb; vdc->ports.selected=0;
+    unsigned n=0;
+    assert(theron_v1_native_reset_splash_tail_step(&bus,&cpu,vdc,&n)==THERON_RESET_SPLASH_INVALID);
+    free(vdc);
     free(cd);
     return 0;
 }
