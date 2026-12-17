@@ -8023,6 +8023,9 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_warning_dgt2_resource_corpus\\
 # keep it available to the real-data decoder test without exporting a host
 # presentation path from firestaff_nexus.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_mns\\.c$")
+# The standalone DGN texture decoder is an isolated source-format probe.  No
+# production caller binds its bytes to an authenticated Saturn presentation.
+list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_dgn_texture_decode\\.c$")
 # The standalone Structure2 texture decoder accepts caller-supplied bytes and
 # The bounded decoder never attests source identity. The scene face adapter
 # requires a caller-bound canonical DGN before using its output.

@@ -383,7 +383,7 @@ static int verify_shop_glass_target(M11_GameViewState *view,
                                             continue;
                                         rendered_target_seen = 1u;
                                         int upper_x = -1, upper_y = -1;
-                                        int lower_x = -1, lower_y = -1;
+                                        int lower_x = -1;
                                         for (int iy = hit.rect.y;
                                              iy < hit.rect.y + hit.rect.h; ++iy) {
                                             for (int ix = hit.rect.x;
@@ -404,7 +404,6 @@ static int verify_shop_glass_target(M11_GameViewState *view,
                                                 }
                                                 if (direction < 0 && lower_x < 0) {
                                                     lower_x = ix;
-                                                    lower_y = iy;
                                                 }
                                             }
                                         }
