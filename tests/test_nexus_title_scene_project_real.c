@@ -772,6 +772,26 @@ int main(int argc, char **argv)
                                     memcmp(live_nodes, transformed, count * sizeof(*live_nodes)) ||
                                     live_window.x != window.x || live_window.z != window.z)
                                     return 64;
+                                /* Exercise a different source window using the
+                                 * same authenticated entity pose and DGN. */
+                                {
+                                    static Nexus_V1_TitleSceneTransform direct[128];
+                                    size_t live_count = 0, direct_count = 0;
+                                    if (!nexus_v1_scene_live_transforms(dgn,
+                                            (size_t)dgn_size, 0, &camera,
+                                            camera.origin_translation, camera.angles,
+                                            0, 0, dm, (size_t)dm_size, parent, parent,
+                                            &live_camera, &live_window, live_nodes, 128,
+                                            &live_count) ||
+                                        live_window.width != 1 || live_window.height != 1 ||
+                                        !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size,
+                                            (int32_t)live_window.x, (int32_t)live_window.z, 0,
+                                            &live_camera, dm, (size_t)dm_size, parent, parent,
+                                            direct, 128, &direct_count) ||
+                                        live_count != direct_count ||
+                                        memcmp(live_nodes, direct, live_count * sizeof(*direct)))
+                                        return 67;
+                                }
                                 {
                                     int32_t invalid[3] = {-1, 0, 0};
                                     Nexus_V1_SceneCamera old_camera = live_camera;

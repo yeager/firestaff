@@ -58,8 +58,8 @@ done:
     return ok;
 }
 
-int nexus_v1_title_scene_live_transforms(const uint8_t *dgn, size_t size,
-    const Nexus_V1_SceneCamera *previous, const int32_t position[3],
+int nexus_v1_scene_live_transforms(const uint8_t *dgn, size_t size,
+    uint32_t radius, const Nexus_V1_SceneCamera *previous, const int32_t position[3],
     const uint16_t angles[3], int32_t height, int16_t step,
     const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
     const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
@@ -73,14 +73,27 @@ int nexus_v1_title_scene_live_transforms(const uint8_t *dgn, size_t size,
     if (!position || !camera || !window || !count) return 0;
     xz[0] = position[0];
     xz[1] = position[2];
-    /* The supported title call selects radius five on the 64 by 64 map. */
     if (!nexus_v1_live_grid_center(xz, 64, 64, center) ||
-        !nexus_v1_scene_window(center[0], center[1], 5, 64, 64, &selected) ||
+        !nexus_v1_scene_window(center[0], center[1], radius, 64, 64, &selected) ||
         !nexus_v1_live_scene_pose(previous, position, angles, height, step, &next) ||
-        !nexus_v1_title_scene_transforms(dgn, size, center[0], center[1], 5,
+        !nexus_v1_title_scene_transforms(dgn, size, center[0], center[1], radius,
             &next, dm, dm_size, camera_parent, scene_parent, output, capacity, count))
         return 0;
     *camera = next;
     *window = selected;
     return 1;
+}
+
+int nexus_v1_title_scene_live_transforms(const uint8_t *dgn, size_t size,
+    const Nexus_V1_SceneCamera *previous, const int32_t position[3],
+    const uint16_t angles[3], int32_t height, int16_t step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count)
+{
+    /* The authenticated title call sites supply radius five. */
+    return nexus_v1_scene_live_transforms(dgn, size, 5, previous, position,
+        angles, height, step, dm, dm_size, camera_parent, scene_parent,
+        camera, window, output, capacity, count);
 }
