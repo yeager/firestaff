@@ -125,11 +125,32 @@ bool theron_v1_native_game_timed_enable_scene_far(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_clip_chain(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneClipMapperSource *map,
+    const TheronV1NativeSceneClipDescriptorSource *descriptor,
+    const TheronV1NativeSceneClipBoundsSource *bounds,
+    const TheronV1NativeSceneDrawPrefixSource *draw,
+    const TheronV1NativeSceneClipFinishSource *finish)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_far_enabled ||
+        g->scene_prelude_active || g->scene_phase || !map || !descriptor || !bounds ||
+        !draw || !finish || map->tag!=UINT32_C(0x434d4150) ||
+        descriptor->tag!=UINT32_C(0x43444531) || bounds->tag!=UINT32_C(0x43424e44) ||
+        draw->tag!=UINT32_C(0x44525031) || finish->tag!=UINT32_C(0x43465431) ||
+        map->mapper_pc!=(g->scene_far.enter_pc==0x5981u ? 0x44e7u : 0x44edu))
+        return false;
+    g->scene_clip_mapper=*map; g->scene_clip_descriptor=*descriptor;
+    g->scene_clip_bounds=*bounds; g->scene_draw_prefix=*draw;
+    g->scene_clip_finish=*finish; g->scene_clip_chain_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
         !g->scene_prelude_call || g->irq.entered || g->scene_prelude_remaining ||
-        (g->scene_phase!=13 && g->scene_phase!=14)) return false;
+        (g->scene_phase!=13 && g->scene_phase!=14) ||
+        (g->scene_phase==13 && g->scene_clip_chain_enabled)) return false;
     TheronV1ColdCpu *c=&g->timed->host->cpu;
     TheronV1SceneColdMappedBus *b=&g->timed->host->bus;
     if (c->pc!=(g->scene_phase==13 ? 0xc1e5u : 0xc1f4u) ||
@@ -924,7 +945,57 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_clip,bus,cpu,&cycles);
             if (r==THERON_NATIVE_CLIP_ENTRY_INVALID) goto fault;
             if (r==THERON_NATIVE_CLIP_ENTRY_MAPPER) {
-                g->scene_phase=13; g->scene_prelude_call=true;
+                g->scene_phase=13;
+                if (!g->scene_clip_chain_enabled) g->scene_prelude_call=true;
+            }
+            break;
+        }
+        case 13: {
+            TheronV1NativeClipMapperResult r=theron_v1_native_scene_clip_mapper_step(
+                &g->scene_clip_mapper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_CLIP_MAPPER_INVALID) goto fault;
+            if (r==THERON_NATIVE_CLIP_MAPPER_DONE) g->scene_phase=15;
+            break;
+        }
+        case 15: {
+            TheronV1NativeClipDescriptorResult r=theron_v1_native_scene_clip_descriptor_step(
+                &g->scene_clip_descriptor,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_CLIP_DESCRIPTOR_INVALID) goto fault;
+            if (r==THERON_NATIVE_CLIP_DESCRIPTOR_RETURN) {
+                if (cpu->pc!=0xc3a8u) goto fault;
+                g->scene_phase=16;
+            }
+            break;
+        }
+        case 16: {
+            TheronV1NativeClipBoundsResult r=theron_v1_native_scene_clip_bounds_step(
+                &g->scene_clip_bounds,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_CLIP_BOUNDS_INVALID) goto fault;
+            if (r==THERON_NATIVE_CLIP_BOUNDS_CONTINUE) g->scene_phase=17;
+            if (r==THERON_NATIVE_CLIP_BOUNDS_RETURN) {
+                if (cpu->pc!=0xc1e5u || cpu->sp!=g->scene_far_return_sp) goto fault;
+                g->scene_phase=11;
+            }
+            break;
+        }
+        case 17: {
+            TheronV1NativeDrawPrefixResult r=theron_v1_native_scene_draw_prefix_step(
+                &g->scene_draw_prefix,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_DRAW_PREFIX_INVALID) goto fault;
+            if (r==THERON_NATIVE_DRAW_PREFIX_CLIP_CALL) g->scene_phase=18;
+            if (r==THERON_NATIVE_DRAW_PREFIX_RETURN) {
+                if (cpu->pc!=0xc1e5u || cpu->sp!=g->scene_far_return_sp) goto fault;
+                g->scene_phase=11;
+            }
+            break;
+        }
+        case 18: {
+            TheronV1NativeSceneClipFinishResult r=theron_v1_native_scene_clip_finish_step(
+                &g->scene_clip_finish,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_CLIP_FINISH_INVALID) goto fault;
+            if (r==THERON_NATIVE_CLIP_FINISH_REJECT || r==THERON_NATIVE_CLIP_FINISH_DRAW) {
+                if (cpu->pc!=0xc1e5u || cpu->sp!=g->scene_far_return_sp) goto fault;
+                g->scene_phase=11;
             }
             break;
         }

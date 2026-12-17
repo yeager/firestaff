@@ -21,6 +21,11 @@
 #include "theron_v1_native_scene_flag_map.h"
 #include "theron_v1_native_scene_far_call.h"
 #include "theron_v1_native_scene_clip_entry.h"
+#include "theron_v1_native_scene_clip_mapper.h"
+#include "theron_v1_native_scene_clip_descriptor.h"
+#include "theron_v1_native_scene_clip_bounds.h"
+#include "theron_v1_native_scene_draw_prefix.h"
+#include "theron_v1_native_scene_clip_finish.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -53,6 +58,12 @@ typedef struct {
     TheronV1NativeSceneFlagMapSource scene_flag_map;
     TheronV1NativeSceneFarCallSource scene_far;
     TheronV1NativeSceneClipEntrySource scene_clip;
+    TheronV1NativeSceneClipMapperSource scene_clip_mapper;
+    TheronV1NativeSceneClipDescriptorSource scene_clip_descriptor;
+    TheronV1NativeSceneClipBoundsSource scene_clip_bounds;
+    TheronV1NativeSceneDrawPrefixSource scene_draw_prefix;
+    TheronV1NativeSceneClipFinishSource scene_clip_finish;
+    bool scene_clip_chain_enabled;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
     TheronV1NativeSceneTileGateSource scene_gate;
@@ -109,11 +120,19 @@ bool theron_v1_native_game_timed_enable_scene_tail(TheronV1NativeGameTimed *,
 bool theron_v1_native_game_timed_enable_scene_setup(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneFlagMapSource *);
 /* Continue $A1D1 through $C1DF and the $C39E/$C200 prefix.
- * SCENE_CALL at $C240 leaves the mapper JSR unexecuted. The caller
- * owns the remainder of the descriptor/clip and any $C515 draw.
- * Resume after their actual RTS using scene_far_resume. */
+ * Without the clip chain, SCENE_CALL leaves $C240 unexecuted.
+ * With it, the next external boundary is the $C515 draw, if requested.
+ * Resume after the actual external RTS using scene_far_resume. */
 bool theron_v1_native_game_timed_enable_scene_far(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneFarCallSource *,const TheronV1NativeSceneClipEntrySource *);
+/* Continue the live $C240 mapper, descriptor and clip routines through
+ * their actual RTS to $C1E5. The remaining $C515 rendering call is external. */
+bool theron_v1_native_game_timed_enable_scene_clip_chain(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneClipMapperSource *,
+    const TheronV1NativeSceneClipDescriptorSource *,
+    const TheronV1NativeSceneClipBoundsSource *,
+    const TheronV1NativeSceneDrawPrefixSource *,
+    const TheronV1NativeSceneClipFinishSource *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

@@ -128,6 +128,13 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeSceneCameraSource camera={0};
     TheronV1NativeSceneTileGateSource gate={0};
     TheronV1NativeSceneTileLookupSource lookup={0};
+    TheronV1NativeSceneFarCallSource far={0};
+    TheronV1NativeSceneClipEntrySource clip={0};
+    TheronV1NativeSceneClipMapperSource mapper={0};
+    TheronV1NativeSceneClipDescriptorSource descriptor={0};
+    TheronV1NativeSceneClipBoundsSource bounds={0};
+    TheronV1NativeSceneDrawPrefixSource draw={0};
+    TheronV1NativeSceneClipFinishSource finish={0};
     TheronV1NativeGameRasterSource raster={0};
     TheronV1NativeGamePaletteSource palette={0};
     TheronV1NativeGameDisplaySource display={0};
@@ -144,6 +151,13 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_scene_camera_read(track,n,md5,&camera) ||
         !theron_v1_native_scene_tile_gate_read(track,n,md5,&gate) ||
         !theron_v1_native_scene_tile_lookup_read(track,n,md5,&lookup) ||
+        !theron_v1_native_scene_far_call_read(track,n,md5,&far) ||
+        !theron_v1_native_scene_clip_entry_read(track,n,md5,&clip) ||
+        !theron_v1_native_scene_clip_mapper_read(track,n,md5,&mapper) ||
+        !theron_v1_native_scene_clip_descriptor_read(track,n,md5,&descriptor) ||
+        !theron_v1_native_scene_clip_bounds_read(track,n,md5,&bounds) ||
+        !theron_v1_native_scene_draw_prefix_read(track,n,md5,&draw) ||
+        !theron_v1_native_scene_clip_finish_read(track,n,md5,&finish) ||
         !theron_v1_native_game_raster_source(track,n,md5,&raster) ||
         !theron_v1_native_game_palette_source(track,n,md5,&palette) ||
         !theron_v1_native_game_display_source(track,n,md5,&display) ||
@@ -158,6 +172,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_scene_chain(&game,&a000,&camera,&gate,&lookup) ||
         !theron_v1_native_game_timed_enable_scene_tail(&game,&scene_return) ||
         !theron_v1_native_game_timed_enable_scene_setup(&game,&scene_flag_map) ||
+        !theron_v1_native_game_timed_enable_scene_far(&game,&far,&clip) ||
+        !theron_v1_native_game_timed_enable_scene_clip_chain(&game,&mapper,&descriptor,&bounds,&draw,&finish) ||
         !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||

@@ -23,10 +23,20 @@ static void run(const char *path,const char *md5)
     TheronV1NativeSceneFarCallSource far;
     TheronV1NativeSceneClipEntrySource clip;
     TheronV1NativeSceneFlagMapSource flag;
+    TheronV1NativeSceneClipMapperSource mapper;
+    TheronV1NativeSceneClipDescriptorSource descriptor;
+    TheronV1NativeSceneClipBoundsSource bounds;
+    TheronV1NativeSceneDrawPrefixSource draw;
+    TheronV1NativeSceneClipFinishSource finish;
     TheronV1SceneA097Source prelude;
     assert(theron_v1_native_scene_far_call_read(track,(size_t)len,md5,&far));
     assert(theron_v1_native_scene_clip_entry_read(track,(size_t)len,md5,&clip));
     assert(theron_v1_native_scene_flag_map_read(track,(size_t)len,md5,&flag));
+    assert(theron_v1_native_scene_clip_mapper_read(track,(size_t)len,md5,&mapper));
+    assert(theron_v1_native_scene_clip_descriptor_read(track,(size_t)len,md5,&descriptor));
+    assert(theron_v1_native_scene_clip_bounds_read(track,(size_t)len,md5,&bounds));
+    assert(theron_v1_native_scene_draw_prefix_read(track,(size_t)len,md5,&draw));
+    assert(theron_v1_native_scene_clip_finish_read(track,(size_t)len,md5,&finish));
     assert(theron_v1_scene_a097_read(track,(size_t)len,md5,&prelude));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -55,6 +65,9 @@ static void run(const char *path,const char *md5)
      * independently tested by the full timed-game test. */
     game.scene_chain_enabled=true; game.scene_setup_enabled=true; game.scene_flag_map=flag;
     assert(theron_v1_native_game_timed_enable_scene_far(&game,&far,&clip));
+    TheronV1NativeSceneClipMapperSource bad={0};
+    assert(!theron_v1_native_game_timed_enable_scene_clip_chain(&game,&bad,&descriptor,&bounds,&draw,&finish));
+    assert(theron_v1_native_game_timed_enable_scene_clip_chain(&game,&mapper,&descriptor,&bounds,&draw,&finish));
     host.bus.mpr[2]=0x68; host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x69;
     block(&host.bus,0xa1d1,far.caller,sizeof far.caller);
     block(&host.bus,0xc1df,far.dispatch,sizeof far.dispatch);
@@ -64,13 +77,27 @@ static void run(const char *path,const char *md5)
     block(&host.bus,0xc200,clip.code,sizeof clip.code);
     static const uint8_t prefix[]={0xf3,0x1d,0x41,0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
     block(&host.bus,0xc39e,prefix,sizeof prefix);
+    block(&host.bus,0xc240,mapper.calls,sizeof mapper.calls);
+    block(&host.bus,mapper.mapper_pc,mapper.mapper,sizeof mapper.mapper);
+    block(&host.bus,0xc247,descriptor.code,sizeof descriptor.code);
+    block(&host.bus,0xc3a8,bounds.bounds,sizeof bounds.bounds);
+    block(&host.bus,0xc2bf,bounds.flip,sizeof bounds.flip);
+    block(&host.bus,0xc2d2,finish.clip,sizeof finish.clip);
+    block(&host.bus,0xc3f8,finish.continuation,sizeof finish.continuation);
+    block(&host.bus,finish.multiply_pc,finish.multiply,sizeof finish.multiply);
     block(&host.bus,0x411d,prelude.fill_pair,sizeof prelude.fill_pair);
     ram[0]=0x68; ram[1]=0x76; ram[2]=0x98;
+    /* Source $A1C7/$A1C9 sets the right edge before this call. */
+    ram[0x71e]=0xdf; ram[0x71b]=0xff;
     host.cpu=(TheronV1ColdCpu){.pc=0xa1d1,.sp=0xf0,.p=4};
     game.scene_phase=11;
     uint64_t start=line.master.elapsed_master;
     TheronV1NativeGameTimedResult r=THERON_NATIVE_GAME_TIMED_STEP;
-    for (unsigned i=0;i<200 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+    unsigned phases=0;
+    bool bounds_return=false;
+    for (unsigned i=0;i<10000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+        if (game.scene_phase) phases|=1u<<game.scene_phase;
+        if (game.scene_phase==16 && host.cpu.pc==0xc3f5u) bounds_return=true;
         uint16_t vector=0;
         r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
         if (r==THERON_NATIVE_GAME_TIMED_FRAME)
@@ -81,31 +108,42 @@ static void run(const char *path,const char *md5)
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
-    assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host.cpu.pc==0xc240);
-    assert(game.scene_phase==13 && host.cpu.sp==0xea && line.master.elapsed_master>start);
-    assert(!theron_v1_native_game_timed_scene_far_resume(&game,host.cpu.p));
-    /* Model the external owner's completed RTS contract only. */
-    host.cpu.pc=0xc1e5; host.cpu.sp=game.scene_far_return_sp;
-    host.cpu.p=6;
-    assert(theron_v1_native_game_timed_scene_far_resume(&game,6));
-    assert(!theron_v1_native_game_timed_scene_far_resume(&game,6));
-    r=THERON_NATIVE_GAME_TIMED_STEP;
-    ram[0x72b]=5;
-    for (unsigned i=0;i<100 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
-        uint16_t vector=0;
-        r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
-        if (r==THERON_NATIVE_GAME_TIMED_FRAME)
-            assert(theron_v1_host_audio_clock_next_frame(&bridge));
-        else if (r!=THERON_NATIVE_GAME_TIMED_STEP && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL) {
-            fprintf(stderr,"result %d pc %04x phase %u step %u\n",r,host.cpu.pc,game.scene_phase,i); abort();
-        }
-        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
-        while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && line.master.elapsed_master>start);
+    const unsigned common_phases=(1u<<11)|(1u<<12)|(1u<<13)|(1u<<15)|(1u<<16);
+    assert((phases & common_phases)==common_phases);
+    /* With this explicitly initialized bus, the original regional inline
+     * descriptor takes different bounds branches. US returns before draw;
+     * JP exercises the complete draw-prefix/clip-finish path. */
+    if (!strcmp(md5,"f23601102138f87c33025877767ebf76")) {
+        assert(bounds_return && !(phases & ((1u<<17)|(1u<<18))));
+    } else {
+        const unsigned draw_phases=(1u<<17)|(1u<<18);
+        assert(!bounds_return && (phases & draw_phases)==draw_phases);
     }
-    assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host.cpu.pc==0xa1d8);
+    if (host.cpu.pc==0xc515u) {
+        assert(game.scene_phase==14);
+        /* Model only the external draw owner's completed RTS contract. */
+        uint8_t lo,hi;
+        ++host.cpu.sp; assert(theron_v1_scene_cold_bus_read(&host.bus,0x2100u|host.cpu.sp,&lo));
+        ++host.cpu.sp; assert(theron_v1_scene_cold_bus_read(&host.bus,0x2100u|host.cpu.sp,&hi));
+        host.cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+        assert(host.cpu.pc==0xc1f4u);
+        assert(theron_v1_native_game_timed_scene_far_resume(&game,host.cpu.p));
+        r=THERON_NATIVE_GAME_TIMED_STEP;
+        for (unsigned i=0;i<100 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+            uint16_t vector=0;
+            r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            if (r==THERON_NATIVE_GAME_TIMED_FRAME)
+                assert(theron_v1_host_audio_clock_next_frame(&bridge));
+            else assert(r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+    }
+    assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host.cpu.pc==0xa1d8u);
     assert(host.cpu.sp==0xf0 && ram[1]==0x76 && ram[2]==0x98);
     free(track); free(ram); free(cd); free(vdc);
-    puts("Timed native far call: mapper handoff and resumed inline return");
+    puts("Timed native scene clip: mapper through finish and resumed inline return");
 }
 int main(void)
 {

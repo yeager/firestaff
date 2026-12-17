@@ -14109,3 +14109,8 @@ through the live reject or draw return. JP/US source tests cover 2048 cases.
 The loaded CD command sender now writes the first live command byte and
 returns to the next handshake boundary. Paired boot tests verify the byte
 and observed handshake.
+
+The timed scene chain now executes the mapper, descriptor, clip bounds,
+draw prefix and clip finish with regional return paths. The boot bridge
+enables these source owners. JP/US timed tests cover the distinct draw and
+early-return paths. Bitmap setup and tile entry execute to the plane boundary.
