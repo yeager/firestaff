@@ -5298,7 +5298,7 @@ static void test_orch_f0266_group_move_precheck_keeps_thrown_sharp_weapon(void) 
     assert(world.creatureAI[0].groupMapY == 0);
 }
 
-static void test_orch_explosion_advance_applies_group_damage(void) {
+static void check_orch_explosion_group_damage(int zeroRoll) {
     struct GameWorld_Compat world;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
@@ -5316,6 +5316,7 @@ static void test_orch_explosion_advance_applies_group_damage(void) {
     struct TickResult_Compat result;
     int slot = -1;
     (void)slot;
+    unsigned char rawGroupData[16] = {0};
     int i;
 
     init_world(&world, &things, weapons, junks);
@@ -5340,6 +5341,7 @@ static void test_orch_explosion_advance_applies_group_damage(void) {
     tiles[0].squareCount = 9;
     world.dungeon = &dungeon;
     world.newPartyMapIndex = -1;
+    if (zeroRoll) world.masterRng.seed = 11;
     world.gameTick = 101;
     world.timeline.nowTick = 101;
     world.party.mapIndex = 0;
@@ -5353,8 +5355,12 @@ static void test_orch_explosion_advance_applies_group_damage(void) {
     things.squareFirstThingCount = 1;
     things.groups = groups;
     things.groupCount = 1;
+    if (zeroRoll) {
+        things.thingCounts[THING_TYPE_GROUP] = 1;
+        things.rawThingData[THING_TYPE_GROUP] = rawGroupData;
+    }
     groups[0].next = THING_ENDOFLIST;
-    groups[0].creatureType = 0;
+    groups[0].creatureType = zeroRoll ? 1 : 0;
     groups[0].count = 0;
     groups[0].health[0] = 200;
     groups[0].cells = 0xFFu;
@@ -5367,8 +5373,8 @@ static void test_orch_explosion_advance_applies_group_damage(void) {
     world.creatureAI[0].reserved0 = 0;
 
     memset(&explosionIn, 0, sizeof(explosionIn));
-    explosionIn.explosionType = C000_EXPLOSION_FIREBALL;
-    explosionIn.attack = 80;
+    explosionIn.explosionType = zeroRoll ? C007_EXPLOSION_POISON_CLOUD : C000_EXPLOSION_FIREBALL;
+    explosionIn.attack = zeroRoll ? 1 : 80;
     explosionIn.mapIndex = 0;
     explosionIn.mapX = 1;
     explosionIn.mapY = 1;
@@ -5385,8 +5391,20 @@ static void test_orch_explosion_advance_applies_group_damage(void) {
     assert(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK);
     assert(world.explosions.count == 0);
     assert(world.timeline.count == 0);
-    assert(groups[0].health[0] < 200);
-    assert(groups[0].health[0] > 0);
+    if (zeroRoll) {
+        /* Swamp slime resistance 14, seed 11: cloud AoE, F0192 and
+         * F0191 consume three draws. F0192 yields 1, F0191 yields 0. */
+        assert(world.masterRng.seed == 1190727812u);
+        assert(groups[0].health[0] == 200);
+    } else {
+        assert(groups[0].health[0] < 200);
+        assert(groups[0].health[0] > 0);
+    }
+}
+
+static void test_orch_explosion_advance_applies_group_damage(void) {
+    check_orch_explosion_group_damage(0);
+    check_orch_explosion_group_damage(1);
 }
 
 static void test_orch_explosion_advance_applies_party_damage(void) {
