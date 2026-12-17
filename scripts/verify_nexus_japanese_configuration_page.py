@@ -38,6 +38,9 @@ JAPANESE_SCREENSHOT_SHA256 = (
 ENGLISH_TITLE_SHA256 = (
     "a634e8daf2a581df154b454919ee2ed44e937371668219d7cdf6d0983a613e44"
 )
+FRENCH_TITLE_SHA256 = (
+    "3bd33594cb952ea9be9e398b85bb8c9a112483088eb6c93cb628bba14c57262d"
+)
 
 
 def verify_screenshot(title: bytes, screenshot_path: Path) -> None:
@@ -127,11 +130,21 @@ def main() -> int:
                         help="C compiler for the production renderer probe")
     parser.add_argument("--english-title", type=Path,
                         help="optional authenticated English TITLE.BIN for span comparison")
+    parser.add_argument("--french-title", type=Path,
+                        help="optional authenticated French TITLE.BIN for renderer checks")
     args = parser.parse_args()
     try:
         verify(args.title_bin, args.screenshot, args.cc)
         if args.english_title:
             verify_cross_region_spans(args.title_bin, args.english_title)
+        if args.french_title:
+            french = args.french_title.read_bytes()
+            if len(french) != 112216 or hashlib.sha256(french).hexdigest() != FRENCH_TITLE_SHA256:
+                raise ValueError("TITLE.BIN is not the authenticated French retail resource")
+            verify_production_renderer(Path(__file__).resolve().parents[1], french,
+                                       args.french_title, args.french_title.parent,
+                                       args.cc, source_region="french")
+            print("french_renderer_source=hash-verified French retail TITLE.BIN")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     return 0

@@ -48,14 +48,16 @@ int main(int argc, char **argv)
         row > NEXUS_V1_RETAIL_CONFIGURATION_EXIT || music > 1 ||
         stereo > 1 || easy > 1 || gauge > 1 ||
         (argc == 10 && strcmp(argv[9], "japanese") != 0 &&
-         strcmp(argv[9], "english") != 0)) {
+         strcmp(argv[9], "english") != 0 && strcmp(argv[9], "french") != 0)) {
         fprintf(stderr,
-                "usage: %s TITLE.BIN OUTPUT ROW MUSIC STEREO EASY GAUGE FRAME [english|japanese]\n",
+                "usage: %s TITLE.BIN OUTPUT ROW MUSIC STEREO EASY GAUGE FRAME [english|japanese|french]\n",
                 argc > 0 ? argv[0] : "probe_nexus_retail_configuration_renderer");
         return 2;
     }
     if (argc == 10 && strcmp(argv[9], "japanese") == 0) {
         source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+    } else if (argc == 10 && strcmp(argv[9], "french") == 0) {
+        source_region = NEXUS_V1_TITLE_MENU_SOURCE_FRENCH;
     }
 
     memset(&title, 0, sizeof(title));

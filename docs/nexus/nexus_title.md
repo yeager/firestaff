@@ -934,3 +934,7 @@ its title-layout and NBG0 source dependencies. The Japanese comparison matched
 English capture checks also passed. These checks cover the foreground and
 indexed renderer output, with scene background and marker timing remaining
 separate verification work.
+The Japanese verifier also accepts `--french-title` to check the pinned French
+retail resource across all seven configuration states. This compares the
+renderer with the decoded French source pixels. A paired French Ymir screenshot
+is still needed for an independent visual comparison.
