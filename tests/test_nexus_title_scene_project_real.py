@@ -69,6 +69,26 @@ def main():
             path = Path(new_game) / name
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256: {path}")
+    turn_capture = os.environ.get("FIRESTAFF_NEXUS_TURN_CAPTURE_DIR")
+    if turn_capture:
+        if not new_game or os.environ.get("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR"):
+            raise ValueError("Turn capture requires New Game and a free moved-capture route")
+        hashes = {
+            "wram-hi.bin": "7dee47cc9bb39267cea7f2e0f6f6a675a3d8120a629c7a0d35f52a5f14b987d6",
+            "vdp1-fbs.bin": "7321562b9d4c388a0f3a7129902b032ba67d86f525d52814410b7f85bd7d1a1e",
+            "vdp1-vram.bin": "8515f71b76037969f79c4bb73ad5a5da7c1d76a955146567072f444181f2b306",
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "60702c624f13e1991afcab98893b47c9b7677a1f89e4e4f6171b019f37e07cfb",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in hashes.items():
+            path = Path(turn_capture) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected SHA-256: {path}")
+        ram = (Path(turn_capture) / "wram-hi.bin").read_bytes()
+        # The paired eight-frame left hold ends at the recorded angle.
+        if ram[0x746d0:0x746d2] != bytes.fromhex("8389") or ram[0x97096:0x97098] != bytes.fromhex("8389"):
+            raise ValueError("Turn capture entity and camera angles differ")
     gameplay_root = os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR")
     if new_game and not gameplay_root:
         raise ValueError("New Game scene test requires the frame-300 pipeline fixture")
@@ -88,6 +108,8 @@ def main():
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
         queue = str(Path(directory) / "queue.csv")
         env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
+        if turn_capture:
+            env["FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR"] = turn_capture
         game_queue = str(Path(directory) / "new-game-queue.csv")
         if new_game:
             packets = []

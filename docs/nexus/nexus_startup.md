@@ -2730,3 +2730,17 @@ offset longs. The separate middle placement word has its own source path.
 
 The paired turn initialization and active-step checks are described in
 [the Saturn turn-step notes](../nexus_saturn_turn_step.md).
+
+### Continuous turn viewport
+
+The paired eight-frame left hold ends with entity and camera angle
+`0x8389`. A separate Ymir viewport capture at the resulting pose
+matches all 71,680 words in each VDP1 bank using the native scene
+renderer. Set `FIRESTAFF_NEXUS_TURN_CAPTURE_DIR` to the retained
+capture directory when running the New Game scene test. The test
+authenticates the six capture files and checks the angle before using
+the continuous-pose route.
+
+The comparison uses captured VDP2 state and a captured camera pose.
+The live input, camera and display state still need to be connected
+to the production viewport.
