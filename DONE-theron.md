@@ -1,8 +1,8 @@
 ## 2026-12-17 — verify native boot and IRQ continuations
 
 - Bind authenticated game IRQ sources to the direct-entry boot bridge.
-- Execute the loaded RAM clear, display control and geometry setup through $8039 in JP and US tests.
-- Verify the source-backed post-RTI path and execute the color wait with live interrupt sampling.
+- Execute the loaded RAM clear, display control and geometry setup through $803F in JP and US tests.
+- Verify the source-backed post-RTI path and execute the color wait with live interrupt sampling. Time the startup backup RAM read prefix, masked body and VBlank wait.
 - Verify the private reset splash source offline. Live BIOS-independent reset handoff and playable frontend integration remain open.
 
 ## 2026-12-17 — advance loaded entry and native input

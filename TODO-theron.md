@@ -1,6 +1,6 @@
 ## 2026-12-17 — complete direct native startup
 
-The direct-entry JP/US tests now reach $8039 after RAM clear and display geometry setup. The game IRQ path reaches the next startup service in bounded tests. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
+The direct-entry JP/US tests now reach $803F after RAM clear, display geometry and two video calls. The game IRQ path reaches the next startup service in bounded tests. The first IRQ1 and RTI now pass paired tests with explicit captured entry state. Verify interruptible system-service prefixes and subsequent game IRQ dispatch, then connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond tracks 13 and 17, connect its owner during native launch, and establish analog audio filtering.
 
 ## 2026-12-17 — bind live ground projection state
 
@@ -3323,3 +3323,9 @@ The reset splash transfers private System Card data to VRAM. Its
 unobservability before the game clear remains unproven, including during
 interrupts. Establish a source-backed, BIOS-independent path to the live
 $4002 handoff. The offline splash verifier checks the source only.
+
+## 2026-12-17 — finish timed startup services
+
+The startup backup RAM read prefix, masked body and VBlank wait execute
+with live clocks. Complete the write path and subsequent loaded calls,
+then establish the live reset handoff and playable frontend.
