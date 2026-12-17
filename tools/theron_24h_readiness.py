@@ -149,6 +149,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_irq2_prefix",
     "theron_v1_irq2_prefix_source",
     "theron_v1_scene_lookup_traversal",
+    "theron_v1_scene_lookup_finish",
     "theron_v1_scene_project_arithmetic",
     "theron_v1_scene_selector_world",
     "theron_v1_scene_open_scan",
