@@ -8244,6 +8244,9 @@ if(THERON_SOURCES)
     # dependency on the owning target so standalone test targets configured
     # with Ninja receive SDL's headers as well as the final M11 executable.
     target_link_libraries(firestaff_theron PUBLIC SDL3::SDL3 firestaff_theron_world_support)
+    if(UNIX)
+        target_link_libraries(firestaff_theron PUBLIC m)
+    endif()
     firestaff_link_zlib(firestaff_theron PUBLIC)
     if(TARGET PkgConfig::VORBISFILE)
         target_compile_definitions(firestaff_theron PRIVATE FIRESTAFF_HAVE_VORBISFILE=1)
@@ -71245,6 +71248,19 @@ if(BUILD_TESTING AND THERON_SOURCES)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     set_tests_properties(theron_v1_native_reset PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_cdda tests/test_theron_v1_native_cdda.c)
+    target_link_libraries(test_theron_v1_native_cdda PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_cdda PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_cdda PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_cdda COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind handoff --test "$<TARGET_FILE:test_theron_v1_native_cdda>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-native-cdda")
+    set_tests_properties(theron_v1_native_cdda PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_cd_drive tests/test_theron_v1_cd_drive.c)
     target_link_libraries(test_theron_v1_cd_drive PRIVATE firestaff_theron)
     if(MSVC)

@@ -1,3 +1,7 @@
+## 2026-12-17 — add bounded native CD-DA playback
+
+- Bind authenticated JP PCM tracks 13 and 17 to the native CD drive and master-clock mixer. Test track-addressed play, pause, loop, end IRQ and fade on trv2. Other tracks, US audio and subchannel remain open.
+
 ## 2026-12-17 — carry native mouse port through handoff
 
 - Preserve the opt-in PCE mouse serial state and its master-clock reference across stage two. The SDL physical sampler forwards relative motion and buttons when selected. Port and handoff tests pass on trv2. Complete launch and world-click parity remain open.

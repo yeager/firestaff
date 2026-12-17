@@ -1,0 +1,42 @@
+#ifndef THERON_V1_NATIVE_CDDA_H
+#define THERON_V1_NATIVE_CDDA_H
+#include "theron_v1_cd_drive.h"
+#include <stddef.h>
+
+struct TheronV1AdpcmDma;
+#define THERON_CDDA_EVENTS 256u
+typedef enum {
+    THERON_CDDA_STOPPED, THERON_CDDA_SEEK_PLAY, THERON_CDDA_SEEK_PAUSE,
+    THERON_CDDA_PLAYING, THERON_CDDA_PAUSED
+} TheronV1CddaMode;
+typedef struct {
+    uint64_t tick, sector;
+    uint32_t start,end;
+    TheronV1CddaMode mode;
+} TheronV1CddaEvent;
+/* The owner and its immutable audio buffers must outlive the drive and mixer.
+ * Only the explicitly pinned JP PCM tracks are admitted. */
+typedef struct TheronV1NativeCdda {
+    struct TheronV1AdpcmDma *dma;
+    TheronV1CdDrive *drive;
+    uint8_t *audio[2];
+    size_t bytes[2];
+    uint32_t start[2],end[2];
+    TheronV1CddaEvent live,mix,events[THERON_CDDA_EVENTS];
+    unsigned head,count,play_mode;
+    uint32_t head_lba;
+    bool bound,cd_active;
+} TheronV1NativeCdda;
+
+bool theron_v1_native_cdda_bind(TheronV1NativeCdda *,TheronV1CdDrive *,
+    struct TheronV1AdpcmDma *,const char *cue,const char *verified_track02_md5);
+/* Close after all clock/mixer activity and before destroying the bus or DMA. */
+void theron_v1_native_cdda_close(TheronV1NativeCdda *);
+bool theron_v1_native_cdda_command(TheronV1NativeCdda *,const TheronV1CdToc *,
+    uint64_t tick,const uint8_t command[10],uint8_t *status,bool *completed);
+bool theron_v1_native_cdda_advance(TheronV1NativeCdda *,uint64_t tick,bool *completed);
+bool theron_v1_native_cdda_stop(TheronV1NativeCdda *,uint64_t tick);
+void theron_v1_native_cdda_data_head(TheronV1NativeCdda *,uint32_t lba);
+void theron_v1_native_cdda_sample(TheronV1NativeCdda *,uint64_t tick,
+    int16_t *left,int16_t *right);
+#endif

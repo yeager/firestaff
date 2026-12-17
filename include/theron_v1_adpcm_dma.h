@@ -9,6 +9,7 @@
 typedef struct { uint64_t tick; int16_t sample; } TheronV1AdpcmPcmEvent;
 /* Volume is in 1/30000 units, supporting both reference fade steps. */
 typedef struct { uint64_t tick; uint16_t volume; uint8_t control; } TheronV1FadeState;
+struct TheronV1NativeCdda;
 typedef struct TheronV1AdpcmDma {
     Theron_V1_AdpcmDevice *device;
     uint8_t *enabled;
@@ -25,6 +26,7 @@ typedef struct TheronV1AdpcmDma {
     TheronV1FadeState fade_live,fade_mix,fade_events[THERON_V1_ADPCM_PCM_EVENTS];
     unsigned fade_head,fade_count;
     bool write_pending,read_pending,dma_ack_pending,half,end,bound;
+    struct TheronV1NativeCdda *cdda;
 } TheronV1AdpcmDma;
 
 bool theron_v1_adpcm_dma_bind(TheronV1AdpcmDma *,Theron_V1_AdpcmDevice *,

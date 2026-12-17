@@ -1,6 +1,6 @@
 ## 2026-12-17 — complete direct native startup
 
-Establish source-backed CPU, clock and service state at the direct game entry. The video initializer leaves VRAM unknown until the game's clear. Connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. CD-DA gain and analog audio filtering remain to be verified and connected.
+Establish source-backed CPU, clock and service state at the direct game entry. The video initializer leaves VRAM unknown until the game's clear. Connect the live stage-two and scene owners to the native frontend after verifying the complete path on original JP/US media. Verify CD-DA beyond the bounded JP tracks, connect its owner during native launch, and establish analog audio filtering.
 
 ## 2026-12-17 — bind live ground projection state
 

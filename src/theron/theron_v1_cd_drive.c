@@ -1,4 +1,5 @@
 #include "theron_v1_cd_drive.h"
+#include "theron_v1_native_cdda.h"
 #include <string.h>
 
 /* Reference PCE CD transfer model, expressed in the project's master ticks.
@@ -67,6 +68,15 @@ static bool dispatch(TheronV1CdDrive *d)
         d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
         return true;
     }
+    if (d->command[0]==0xd8u || d->command[0]==0xd9u || d->command[0]==0xdau) {
+        uint8_t status;
+        bool completed;
+        if (!d->cdda || !theron_v1_native_cdda_command(d->cdda,&d->toc,d->now,
+                d->command,&status,&completed)) goto unsupported;
+        d->phase=THERON_CD_STATUS; d->db=status; d->req=true;
+        if (completed) d->irq_flags|=0x20u;
+        return true;
+    }
     if (d->command[0]==0xdeu) {
         if (!directory(d)) goto unsupported;
         return true;
@@ -90,6 +100,10 @@ static bool dispatch(TheronV1CdDrive *d)
     size_t sectors=theron_v1_cd_media_sector_count(media);
     if (!media || lba<start || (uint64_t)(lba-start)+count>sectors ||
         !deadline(d->now,FIRST_TICKS,&d->sector_due)) goto unsupported;
+    if (d->cdda) {
+        /* READ takes ownership of the same physical drive as CD-DA. */
+        if (!theron_v1_native_cdda_stop(d->cdda,d->now)) goto unsupported;
+    }
     d->active_media=media; d->active_start=start;
     d->next_lba=lba; d->sectors_left=count; d->sector_pos=2048; d->sector_len=2048;
     d->sector_pending=true; d->phase=THERON_CD_READ_WAIT;
@@ -130,7 +144,11 @@ static bool settle(TheronV1CdDrive *d)
     case THERON_CD_STATUS:
         d->phase=THERON_CD_MESSAGE; d->db=0; d->req=true; return true;
     case THERON_CD_MESSAGE:
-        d->phase=THERON_CD_BUS_FREE; d->irq_flags&=(uint8_t)~0x20u; return true;
+        d->phase=THERON_CD_BUS_FREE;
+        /* CD-DA completion stays asserted until the next selection. */
+        if (d->command[0]!=0xd8u && d->command[0]!=0xd9u)
+            d->irq_flags&=(uint8_t)~0x20u;
+        return true;
     }
     return false;
 }
@@ -193,6 +211,7 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
             if (!theron_v1_cd_media_read_sector(d->active_media,relative,d->sector)) {
                 d->unsupported=true; return false;
             }
+            theron_v1_native_cdda_data_head(d->cdda,d->next_lba+1u);
             ++d->next_lba; --d->sectors_left; d->sector_pos=0; d->sector_len=2048;
             d->sector_pending=d->sectors_left!=0;
             if (d->sector_pending &&
@@ -200,6 +219,11 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
             d->phase=THERON_CD_DATA_IN; d->irq_flags|=0x40u;
             if (!settle(d)) return false;
         }
+    }
+    if (d->cdda) {
+        bool completed;
+        if (!theron_v1_native_cdda_advance(d->cdda,target,&completed)) return false;
+        if (completed) d->irq_flags|=0x20u;
     }
     d->now=target; return true;
 }

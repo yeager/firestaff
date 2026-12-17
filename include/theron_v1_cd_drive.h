@@ -18,6 +18,7 @@ typedef enum {
     THERON_CD_STATUS, THERON_CD_MESSAGE
 } TheronV1CdPhase;
 
+struct TheronV1NativeCdda;
 typedef struct {
     const TheronV1CdMedia *media,*track19,*active_media;
     TheronV1CdToc toc;
@@ -27,6 +28,7 @@ typedef struct {
     uint8_t command[12],sector[2048],db,port2,port3,port4,irq_flags;
     TheronV1CdPhase phase;
     bool req,ack,sector_pending,ack_pending,bound,unsupported;
+    struct TheronV1NativeCdda *cdda;
 } TheronV1CdDrive;
 
 /* The authenticated media must outlive the drive. TOC is copied. This bounded

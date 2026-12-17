@@ -1,4 +1,5 @@
 #include "theron_v1_adpcm_dma.h"
+#include "theron_v1_native_cdda.h"
 
 /* Ares PCE PCD::power uses 9,216,900 Hz. The pinned reference
  * estimates 20 PCD clocks for RAM read/write and SCSI ACK.
@@ -252,12 +253,14 @@ bool theron_v1_adpcm_fade_write(TheronV1AdpcmDma *d,uint64_t now,uint8_t control
     d->fade_events[slot]=next; d->fade_live=next;
     return true;
 }
-static int16_t mix_sample(int16_t input,int16_t logical,int16_t sample,uint16_t gain)
+static int64_t mix_sample(int16_t input,int16_t logical,int16_t sample,uint16_t gain)
 {
     int64_t contribution=(int64_t)logical+(int64_t)sample*16;
     int64_t n=input+contribution*gain/30000;
-    return (int16_t)(n>INT16_MAX ? INT16_MAX : n<INT16_MIN ? INT16_MIN : n);
+    return n;
 }
+static int16_t clip_sample(int64_t n)
+{ return (int16_t)(n>INT16_MAX ? INT16_MAX : n<INT16_MIN ? INT16_MIN : n); }
 void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *d,uint32_t rate,int16_t *out,
     const int16_t *logical,size_t frames)
 {
@@ -280,8 +283,18 @@ void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *d,uint32_t rate,int16_t *out,
         }
         uint16_t gain=((d->fade_mix.control&0x0au)==0x0au) ?
             fade_volume(d->fade_mix,d->mix_tick) : 30000u;
-        out[2u*i]=mix_sample(out[2u*i],logical ? logical[2u*i] : 0,d->mix_sample,gain);
-        out[2u*i+1u]=mix_sample(out[2u*i+1u],logical ? logical[2u*i+1u] : 0,
+        int64_t left=mix_sample(out[2u*i],logical ? logical[2u*i] : 0,d->mix_sample,gain);
+        int64_t right=mix_sample(out[2u*i+1u],logical ? logical[2u*i+1u] : 0,
             d->mix_sample,gain);
+        if (d->cdda) {
+            int16_t l,r;
+            theron_v1_native_cdda_sample(d->cdda,d->mix_tick,&l,&r);
+            uint16_t cg=((d->fade_mix.control&0x0au)==0x08u) ?
+                fade_volume(d->fade_mix,d->mix_tick) : 30000u;
+            left+=(int64_t)l*cg/30000;
+            right+=(int64_t)r*cg/30000;
+        }
+        out[2u*i]=clip_sample(left);
+        out[2u*i+1u]=clip_sample(right);
     }
 }
