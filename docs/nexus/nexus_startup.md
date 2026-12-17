@@ -2620,6 +2620,11 @@ with Pillow installed. The first and fourth slots switch between their gold
 and silver variants when the leader changes. The middle-slot gold variants
 follow the same source map ordering and still need independent capture checks.
 
+For native 640x448 Ymir screenshots, use
+`python3 scripts/verify_nexus_stabg_native_screenshot.py <STABG.BIN> <screenshot.png> --sha256 <hash> --maps 1,6,7,8`.
+The verifier compares source palette colours at each panel position and rejects
+ambiguous matches. The supplied hash must come from the retained capture record.
+
 The rendered-mesh host route now composites the selected retail panel maps
 when every party member is alive and the exact colours fit the indexed host
 palette. Existing framebuffer colours are preserved. The compositor leaves the
