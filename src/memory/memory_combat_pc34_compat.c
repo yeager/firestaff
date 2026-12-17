@@ -545,17 +545,11 @@ static int combat_apply_f0321_armor_defense_scale(
         }
     }
 
-    if (defenseCount <= 0) {
-        /* F0321 source: with no allowed wound slots, defense stays 0
-         * and the scale evaluates to (attack * 130) / 64. We mirror
-         * that to keep the gate deterministic for fixtures whose
-         * wound mask collapses to zero. */
-        return (attack * 130) >> 6;
-    }
-    avgDefense = defenseSum / defenseCount;
-    /* ReDMCSB CHAMPION.C:1888 F0321 C2: Impact defense is halved. */
+    /* F0321 starts at zero when no wound slots are allowed. */
+    avgDefense = defenseCount > 0 ? defenseSum / defenseCount : 0;
+    /* CHAMPION.C:1888-1892, F0321 C2: halve defense, add F0303 Ninja. */
     if (attackType == COMBAT_ATTACK_SELF) {
-        avgDefense /= 2;
+        avgDefense = (avgDefense / 2) + defender->skillLevelNinja;
     }
     if (avgDefense > 130) {
         avgDefense = 130;
@@ -612,13 +606,10 @@ static int combat_apply_f0321_armor_defense_scale_rng(
         }
     }
 
-    if (defenseCount <= 0) {
-        return (attack * 130) >> 6;
-    }
-    avgDefense = defenseSum / defenseCount;
-    /* ReDMCSB CHAMPION.C:1888 F0321 C2: Impact defense is halved. */
+    avgDefense = defenseCount > 0 ? defenseSum / defenseCount : 0;
+    /* CHAMPION.C:1888-1892, F0321 C2: halve defense, add F0303 Ninja. */
     if (attackType == COMBAT_ATTACK_SELF) {
-        avgDefense /= 2;
+        avgDefense = (avgDefense / 2) + defender->skillLevelNinja;
     }
     if (avgDefense > 130) {
         avgDefense = 130;
@@ -1762,7 +1753,7 @@ int F0744_COMBAT_ChampionSnapshotSerialize_Compat(
     if (outBufSize < COMBATANT_CHAMPION_SERIALIZED_SIZE) return 0;
     /* The legacy format has one shield field; never silently lose the
      * independent F0313 runtime layer. Savegame formats are unchanged. */
-    if (champ->separateBodyShield) return 0;
+    if (champ->separateBodyShield || champ->skillLevelNinja) return 0;
 
     write_i32_le(outBuf +  0, champ->championIndex);
     write_i32_le(outBuf +  4, champ->currentHealth);
@@ -1793,6 +1784,7 @@ int F0745_COMBAT_ChampionSnapshotDeserialize_Compat(
     if (bufSize < COMBATANT_CHAMPION_SERIALIZED_SIZE) return 0;
     champ->separateBodyShield = 0;
     champ->bodyShieldDefense = 0;
+    champ->skillLevelNinja = 0;
 
     champ->championIndex      = read_i32_le(buf +  0);
     champ->currentHealth      = read_i32_le(buf +  4);

@@ -9239,3 +9239,8 @@ The complete C08/C09 component passes with genuine cold admission for the
 large-pile and cyclic-chain fixtures. The displaced C24 assertion checks
 original-square expiry and the source dangling reference. This verifies
 synthetic source-shaped fixtures, not a complete original campaign.
+## DM1 self-damage defense (2026-12-17)
+
+The native F0321 C2 calculation now includes the live Ninja skill after
+halving wound defense. Focused tests cover both scaling paths and the legacy
+snapshot serialization boundary.

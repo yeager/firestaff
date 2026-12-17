@@ -165,6 +165,8 @@ struct CombatantChampionSnapshot_Compat {
      * M002_RANDOM(Luck), while MEDIA722 uses M002_RANDOM((uint8_t)Luck << 1).
      * Set from the authenticated CSB media variant; zero keeps PC/I34 rules. */
     int useLegacyF0308LuckRange;
+    /* Live F0303 Ninja level used by F0321 C2 self damage. */
+    int skillLevelNinja;
 };
 
 /*

@@ -6470,6 +6470,79 @@ static void test_c37_attack_entry_turns_active_group_per_creature(void)
           "C37 attack-entry queues per-creature C38/C39 attacks");
 }
 
+static void test_c38_signed_luck_snapshot(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    int observed_change[2] = {0, 0};
+    for (int trial = 0, i = 0; trial < 128; ++trial) {
+        int case_index = trial / 64;
+        int seed = trial % 64;
+        uint16_t *luck;
+        make_real_format_corridor_text_generator_dungeon(
+            &dungeon,
+            raw,
+            sizeof(raw));
+        raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+        test_put_le16(raw, 68, (uint16_t)(4u << 10));
+        test_put_le16(raw, 82, 0xfffeu);
+        raw[86] = 15u;       /* C15 Magenta Worm: poisonAttack=35 */
+        raw[87] = 0xffu;
+        test_put_le16(raw, 88, 39u);
+        test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
+        /* C6 attack, one creature already facing the adjacent party. */
+
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 1;
+        profile.party_y = 2;
+        profile.champion_count = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderIndex = 0;
+        profile.leader_index = 0;
+        profile.party_state.Champions[0].CurrentHealth = 500;
+        profile.party_state.Champions[0].MaximumHealth = 500;
+        profile.party_state.Champions[0].Attributes = 0;
+        profile.party_state.Champions[0].Cell = 0;
+        for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+            profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MIN] = 30;
+            profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_CUR] = 30;
+            profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 30;
+        }
+        profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        dungeon.map_difficulty[0] = 7;
+        profile.dungeon_view_palette_index = 5;
+        profile.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 110;
+        profile.party_state.Champions[0].Skills[7] = 1;
+        profile.party_state.Champions[0].SkillExperienceValid = 1;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 123u;
+        profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
+        profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 50;
+
+        luck = profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK];
+        luck[CSB_V1_STAT_MIN] = case_index ? 246u : 0u; /* signed -10 */
+        luck[CSB_V1_STAT_CUR] = case_index ? 251u : 0u; /* signed -5 */
+        luck[CSB_V1_STAT_MAX] = 50;
+        profile.csbwin_random_seed = (uint32_t)seed;
+        profile.game_time = 200u + (uint32_t)seed * 17u;
+        profile.timeline_queue.gameTick = profile.game_time;
+        queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+                           DM1_EFFECT_SET, 1, 1);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "C38 signed-Luck attack dispatches");
+        CHECK(luck[CSB_V1_STAT_CUR] == (case_index ? 251u : 0u) ||
+              luck[CSB_V1_STAT_CUR] == (case_index ? 253u : 2u),
+              "F0308 uses signed current Luck and the actual bounds");
+        observed_change[case_index] |= luck[CSB_V1_STAT_CUR] == (case_index ? 253u : 2u);
+    }
+    CHECK(observed_change[0] && observed_change[1],
+          "C38 signed-Luck fixtures reach the F0308 update");
+}
+
 static void test_c38_poison_followup_and_c75_tick(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -18084,6 +18157,7 @@ int main(void)
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();
     test_c37_attack_entry_turns_active_group_per_creature();
+    test_c38_signed_luck_snapshot();
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_stolen_neck_charge();
     test_c38_giggler_flee_duration();

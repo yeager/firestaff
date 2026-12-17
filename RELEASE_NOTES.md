@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve source Luck values in CSB combat snapshots.
+- Include Ninja defense in DM1 self-damage calculations.
+
 - Publish the DM2 spell selection mode to the native party state.
 
 - Preserve the shared random stream through CSB group fall damage.

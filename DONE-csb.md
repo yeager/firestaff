@@ -2630,3 +2630,8 @@ Center-square objects follow F0115 cell order. Closed front doors admit the fron
 F0191 fall damage now uses and advances the shared CSBWin random state when
 available. A teleporter-to-pit runtime regression checks the destination,
 damage and final random state.
+## CSB native Luck snapshots (2026-12-17)
+
+F0308 combat snapshots now preserve zero and signed byte values for MEDIA722,
+and retain unsigned values for MEDIA029. A C38 runtime regression exercises
+zero and negative Luck through the native attack path.

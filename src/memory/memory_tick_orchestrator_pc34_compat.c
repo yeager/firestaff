@@ -3950,6 +3950,13 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
     outChampion->statisticAntifire = champion->attributes[CHAMPION_ATTR_ANTIFIRE];
     outChampion->statisticAntimagic = champion->attributes[CHAMPION_ATTR_ANTIMAGIC];
     outChampion->statisticWisdom = champion->attributes[CHAMPION_ATTR_WISDOM];
+    /* CHAMPION.C F0321 C2 adds F0303 Ninja in MEDIA720.
+     * The Atari DM1 builds predate that addition. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        !world->pc34PreserveMegamaxF0307Bug) {
+        outChampion->skillLevelNinja = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
+            world, championIndex, DM1_SKILL_IDX_NINJA);
+    }
     outChampion->preserveMegamaxF0307Bug =
         world->pc34PreserveMegamaxF0307Bug != 0;
     /* CHAMPION.C F0308 reads the live Luck statistic. Atari and FM Towns

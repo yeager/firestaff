@@ -10313,6 +10313,28 @@ static int csb_v1_runtime_fill_creature_combat_snapshot(
     return 1;
 }
 
+/* F0308 reads the stored byte directly. MEDIA029 uses unsigned char,
+ * while MEDIA722 reads signed char (ReDMCSB CHAMPION.C:1123-1153). */
+static void csb_v1_runtime_fill_luck_snapshot(
+    const CSB_V1_RuntimeProfile *profile, const CSB_V1_Champion *champion,
+    struct CombatantChampionSnapshot_Compat *out)
+{
+    int legacy = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    const uint16_t *stat = champion->Statistics[CSB_V1_STAT_LUCK];
+    out->useLegacyF0308LuckRange = legacy;
+    out->statisticLuck = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_CUR] :
+        (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_CUR];
+    out->statisticLuckMin = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_MIN] :
+        (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_MIN];
+    out->statisticLuckMax = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_MAX] :
+        (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_MAX];
+}
+
 static int csb_v1_runtime_fill_defender_combat_snapshot(
     const CSB_V1_RuntimeProfile *profile,
     int champion_index, int attack_type,
@@ -10359,25 +10381,7 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
     out->preserveMegamaxF0307Bug =
         profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN;
-    out->useLegacyF0308LuckRange =
-        profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
-    out->statisticLuck = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_LUCK,
-        CSB_V1_STAT_CUR);
-    out->statisticLuckMax = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_LUCK,
-        CSB_V1_STAT_MAX);
-    out->statisticLuckMin = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_LUCK,
-        CSB_V1_STAT_MIN);
+    csb_v1_runtime_fill_luck_snapshot(profile, champion, out);
     out->wounds = (int)champion->Wounds;
 
     {
@@ -24436,25 +24440,7 @@ int csb_v1_runtime_perform_melee_action(
         attacker.skillLevelAction =
             csb_v1_runtime_imported_skill_level(champion,
                 dm1_v1_graphic560_action_skill_index_get_pc34(action_index));
-        attacker.statisticLuck = csb_v1_runtime_stat_or_default(
-            champion,
-            CSB_V1_STAT_LUCK,
-            CSB_V1_STAT_CUR);
-        attacker.statisticLuckMax = csb_v1_runtime_stat_or_default(
-            champion,
-            CSB_V1_STAT_LUCK,
-            CSB_V1_STAT_MAX);
-        attacker.statisticLuckMin = csb_v1_runtime_stat_or_default(
-            champion,
-            CSB_V1_STAT_LUCK,
-            CSB_V1_STAT_MIN);
-        attacker.useLegacyF0308LuckRange =
-            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-            profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
-            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+        csb_v1_runtime_fill_luck_snapshot(profile, champion, &attacker);
         attacker.wounds = champion->Wounds;
         csb_v1_runtime_build_melee_weapon_profile(
             action_index,
