@@ -163,12 +163,11 @@ int M11_Render_SetNextIndexedRgbaOverlay(const unsigned char* rgba,
     return M11_RENDER_OK;
 }
 
-static void m11_apply_next_indexed_rgba_overlay(int logicalWidth,
-                                                 int logicalHeight,
-                                                 int uploadW,
-                                                 int uploadH) {
+static void m11_apply_next_rgba_overlay(unsigned char *buffer,
+                                         int logicalWidth, int logicalHeight,
+                                         int uploadW, int uploadH) {
     int y, x;
-    if (g_next_rgba_overlay_w <= 0 || g_next_rgba_overlay_h <= 0 ||
+    if (!buffer || g_next_rgba_overlay_w <= 0 || g_next_rgba_overlay_h <= 0 ||
         logicalWidth <= 0 || logicalHeight <= 0 || uploadW <= 0 || uploadH <= 0) {
         return;
     }
@@ -186,7 +185,7 @@ static void m11_apply_next_indexed_rgba_overlay(int logicalWidth,
             if (logicalX < 0 || logicalX >= logicalWidth || dstX < 0 || dstX >= uploadW) continue;
             src = &g_next_rgba_overlay[((size_t)y * (size_t)g_next_rgba_overlay_w + (size_t)x) * 4u];
             if (src[3] == 0) continue;
-            dst = &g_state.presentBuffer[((size_t)dstY * (size_t)uploadW + (size_t)dstX) * 4u];
+            dst = &buffer[((size_t)dstY * (size_t)uploadW + (size_t)dstX) * 4u];
             alpha = src[3];
             for (channel = 0; channel < 3; ++channel) {
                 dst[channel] = (unsigned char)(((unsigned int)src[channel] * alpha +
@@ -197,6 +196,11 @@ static void m11_apply_next_indexed_rgba_overlay(int logicalWidth,
     }
     g_next_rgba_overlay_w = 0;
     g_next_rgba_overlay_h = 0;
+}
+
+void M11_Render_ApplyPendingRgbaOverlay(unsigned char *rgba, int width, int height)
+{
+    m11_apply_next_rgba_overlay(rgba, width, height, width, height);
 }
 
 static Uint64 m11_present_timing_now(void) {
@@ -1913,7 +1917,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
                                           uploadH);
     }
     m11_apply_v2_filters_rgba_post(uploadW, uploadH);
-    m11_apply_next_indexed_rgba_overlay(logicalWidth, logicalHeight,
+    m11_apply_next_rgba_overlay(g_state.presentBuffer, logicalWidth, logicalHeight,
                                         uploadW, uploadH);
     g_last_present_timing.framebufferConvertMs =
         m11_present_timing_elapsed_ms(stageStart);
@@ -2227,7 +2231,7 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
         }
     }
     m11_apply_v2_filters_rgba_post(uploadW, uploadH);
-    m11_apply_next_indexed_rgba_overlay(logicalWidth, logicalHeight,
+    m11_apply_next_rgba_overlay(g_state.presentBuffer, logicalWidth, logicalHeight,
                                         uploadW, uploadH);
     g_last_present_timing.framebufferConvertMs =
         m11_present_timing_elapsed_ms(stageStart);

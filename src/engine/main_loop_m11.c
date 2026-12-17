@@ -18,6 +18,7 @@
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_viewport.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_hud_hit_rects.h"
 #include "dm1_entrance_m11.h"
@@ -1924,12 +1925,56 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     /* The original object cursor is painted into the source framebuffer.
      * Keep the host arrow from covering it while an item is in G4055. */
     m11_sync_source_object_cursor(gameView);
-    M11_GameView_DrawNexusPointerOverlay(
-        gameView, M11_Render_GetFramebuffer(), M11_FB_WIDTH, M11_FB_HEIGHT);
-
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
     }
+    /* Present the admitted dungeon scene at Saturn's full height. The M11
+     * indexed framebuffer has only 200 rows and cannot retain the native
+     * 224-line scene or an independent STABG palette. */
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        gameView->nexusEngine && !gameView->nexusState.title_active &&
+        !gameView->nexusState.startup_save_select_active &&
+        !gameView->nexusState.champion_select_active &&
+        gameView->nexusState.startup_host_execute_dgn_draws &&
+        gameView->nexusState.startup_dgn_render_ready &&
+        gameView->nexusState.startup_dgn_viewport_host_route_ready &&
+        !gameView->nexusState.startup_dgn_viewport_host_blocks_runtime) {
+        static Nexus_Viewport native_viewport;
+        static uint8_t native_rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
+        Nexus_V1_DgnViewportHostRouteReceipt native_receipt;
+        const Nexus_V1_ChampionPool *pool = &gameView->nexusEngine->champions;
+        int slot, party_ready = pool->party_count > 0 &&
+            pool->party_count <= NEXUS_MAX_PARTY && pool->champion_count > 0 &&
+            pool->champion_count <= NEXUS_MAX_CHAMPIONS;
+        for (slot = 0; party_ready && slot < pool->party_count; ++slot) {
+            int index = pool->party[slot];
+            if (index < 0 || index >= pool->champion_count ||
+                !pool->champions[index].alive) party_ready = 0;
+        }
+        if (party_ready) {
+            nexus_viewport_init(&native_viewport);
+            nexus_viewport_render(&native_viewport, gameView->nexusEngine);
+            if (nexus_viewport_dgn_host_route_receipt(&native_viewport,
+                    gameView->nexusEngine, &native_receipt) == 1 &&
+                native_receipt.status == NEXUS_V1_DGN_HOST_ROUTE_READY_RENDERED_MESH &&
+                native_receipt.can_present_runtime_dgn &&
+                !native_receipt.blocks_runtime_dgn && native_receipt.written_pixels &&
+                nexus_viewport_compose_native_rgba(&native_viewport,
+                    &gameView->nexusEngine->ui, (size_t)pool->party_count,
+                    pool->leader_index, native_rgba, sizeof(native_rgba))) {
+                M11_GameView_DrawNexusPointerOverlay(gameView, native_rgba,
+                    NEXUS_FB_W, NEXUS_FB_H);
+                M11_Render_ApplyPendingRgbaOverlay(native_rgba, NEXUS_FB_W, NEXUS_FB_H);
+                M11_Render_SetV2PresentationActive(0);
+                M11_Render_SetModernPresentationActive(0);
+                result = M11_Render_PresentRGBA(native_rgba, NEXUS_FB_W, NEXUS_FB_H);
+                return result == M11_RENDER_OK;
+            }
+        }
+    }
+    M11_GameView_DrawNexusPointerOverlay(
+        gameView, M11_Render_GetFramebuffer(), M11_FB_WIDTH, M11_FB_HEIGHT);
+
     if (m11_nexus_native_title_menu_active(gameView)) {
         static unsigned char nexus_title_rgba[NEXUS_FB_W * NEXUS_FB_H * 4];
         if (nexus_v1_retail_title_menu_render_native_rgba(

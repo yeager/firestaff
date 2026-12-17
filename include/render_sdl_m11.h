@@ -167,6 +167,8 @@ int  M11_Render_PresentIndexed(const unsigned char* framebuffer,
                                int logicalHeight);
 /* Queue one source-local RGBA layer for the next indexed presentation.
  * Pixels use RGBA byte order; alpha zero leaves the game pixel unchanged. */
+/* Apply the pending pointer overlay to a native RGBA frame and consume it. */
+void M11_Render_ApplyPendingRgbaOverlay(unsigned char *rgba, int width, int height);
 int  M11_Render_SetNextIndexedRgbaOverlay(const unsigned char* rgba,
                                           int overlayWidth,
                                           int overlayHeight,

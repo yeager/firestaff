@@ -299,6 +299,13 @@ int nexus_viewport_replay_vdp12_runtime_frame_mode1_over_tilemap(
 void nexus_viewport_to_rgba(const Nexus_Viewport *vp, uint32_t *rgba_out);
 /* Preserve the framebuffer's full eight-bit channels for indexed hosts. */
 void nexus_viewport_palette_rgb8(const Nexus_Viewport *vp, uint8_t rgb8[256][3]);
+/* Compose a source-rendered viewport and its retail STABG party panels at
+ * Saturn's full 320x224 resolution. The caller must admit the scene first.
+ * Invalid party selection or insufficient capacity leaves output unchanged. */
+int nexus_viewport_compose_native_rgba(const Nexus_Viewport *vp,
+    const Nexus_UI_Manager *ui, size_t party_count, int leader_slot,
+    uint8_t *rgba, size_t capacity);
+
 
 int nexus_viewport_last_dgn_render_receipt(
     const Nexus_Viewport *vp,

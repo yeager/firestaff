@@ -1,5 +1,6 @@
 #include "nexus_v1_stabg_capture_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
+#include "nexus_v1_viewport.h"
 #include "nexus_v1_engine.h"
 
 #include <stdio.h>
@@ -180,6 +181,50 @@ static int test_retail_maps(void)
                     }
                 }
                 if (rgba[0] != 0x5a || rgba[(48U * 320U + 8U) * 4U] != 0x5a) ok = 0;
+            }
+            if (ok) {
+                Nexus_Viewport *viewport = calloc(1, sizeof(*viewport));
+                const int maps[4] = {5, 6, 3, 8};
+                size_t pixel;
+                ok = viewport != NULL;
+                if (ok) {
+                    /* A diagnostic colour pattern tests the compositor's
+                     * preservation of all source rows and both palettes. */
+                    viewport->fb.palette[1] = UINT32_C(0xff123456);
+                    viewport->fb.palette[2] = UINT32_C(0xffabcdef);
+                    for (pixel = 0; pixel < 320U * 224U; ++pixel)
+                        viewport->fb.color_buffer[pixel] = (uint8_t)(1U + pixel % 2U);
+                    memset(rgba, 0x5a, sizeof(rgba));
+                    ok = !nexus_viewport_compose_native_rgba(viewport, &manager,
+                            4, 4, rgba, sizeof(rgba)) &&
+                        !nexus_viewport_compose_native_rgba(viewport, &manager,
+                            4, 2, rgba, sizeof(rgba) - 1U) && rgba[0] == 0x5a &&
+                        nexus_viewport_compose_native_rgba(viewport, &manager,
+                            4, 2, rgba, sizeof(rgba));
+                    for (pixel = 0; ok && pixel < 320U * 224U; ++pixel) {
+                        size_t x = pixel % 320U, y = pixel / 320U;
+                        unsigned index = 0;
+                        if (y < 48U && x >= 8U && x < 264U) {
+                            size_t slot = (x - 8U) / 64U;
+                            const uint8_t *panel = nexus_ui_stabg_panel_pixels(&manager, maps[slot]);
+                            index = panel[y * 64U + (x - 8U) % 64U];
+                        }
+                        if (index) {
+                            uint16_t color = (uint16_t)source[palette_offset + index * 2U] |
+                                ((uint16_t)source[palette_offset + index * 2U + 1U] << 8U);
+                            ok = rgba[pixel * 4U] == ((color & 31U) << 3U) &&
+                                rgba[pixel * 4U + 1U] == (((color >> 5U) & 31U) << 3U) &&
+                                rgba[pixel * 4U + 2U] == (((color >> 10U) & 31U) << 3U);
+                        } else {
+                            uint32_t color = viewport->fb.palette[1U + pixel % 2U];
+                            ok = rgba[pixel * 4U] == (uint8_t)(color >> 16U) &&
+                                rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8U) &&
+                                rgba[pixel * 4U + 2U] == (uint8_t)color;
+                        }
+                        ok = ok && rgba[pixel * 4U + 3U] == 255U;
+                    }
+                }
+                free(viewport);
             }
             if (ok) {
                 uint8_t indexed[320U * 224U], saved[320U * 224U];

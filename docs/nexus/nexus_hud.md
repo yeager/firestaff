@@ -162,3 +162,14 @@ and state owner remain unverified.
 2. Bind FACE.BIN palette/VDP1 command ownership before portrait blit.
 3. Bind FONT256/SLEV text and attribute consumers before message rendering.
 4. Bind SMAP00-15 VDP2 placement and explored-state writes.
+
+### Native-height host composition
+
+When the source-rendered mesh route is admitted, the host now composes the
+viewport and the selected retail STABG panels into a 320×224 RGBA frame.
+The independent STABG palette and all 224 viewport rows are preserved.
+The source-bound pointer overlay is applied to the same native frame.
+The compositor regression checks every output pixel with authentic STABG
+panels and a diagnostic viewport colour pattern. The runtime route still
+requires its existing scene and material receipts. An end-to-end playable
+Nexus frame has not yet been verified.

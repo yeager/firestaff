@@ -1209,6 +1209,32 @@ void nexus_viewport_palette_rgb8(const Nexus_Viewport *vp, uint8_t rgb8[256][3])
     }
 }
 
+int nexus_viewport_compose_native_rgba(const Nexus_Viewport *vp,
+    const Nexus_UI_Manager *ui, size_t party_count, int leader_slot,
+    uint8_t *rgba, size_t capacity)
+{
+    int maps[NEXUS_MAX_PARTY];
+    size_t i;
+    if (!vp || !ui || !rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||
+        !nexus_ui_stabg_party_panel_maps(party_count, leader_slot,
+                                         maps, NEXUS_MAX_PARTY) ||
+        !ui->surfaces[NEXUS_SURFACE_STABG].source_palette_loaded)
+        return 0;
+    for (i = 0; i < party_count; ++i)
+        if (!nexus_ui_stabg_panel_pixels(ui, maps[i])) return 0;
+    /* Keep all 224 source rows and the viewport's full RGB palette. The
+     * independent STABG palette is applied directly to the panel pixels. */
+    for (i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t color = vp->fb.palette[vp->fb.color_buffer[i]];
+        rgba[i * 4U] = (uint8_t)(color >> 16U);
+        rgba[i * 4U + 1U] = (uint8_t)(color >> 8U);
+        rgba[i * 4U + 2U] = (uint8_t)color;
+        rgba[i * 4U + 3U] = 255U;
+    }
+    return nexus_ui_stabg_composite_slots_rgba(ui, maps, party_count, rgba,
+        capacity, NEXUS_FB_W, NEXUS_FB_H);
+}
+
 int nexus_viewport_last_dgn_render_receipt(
     const Nexus_Viewport *vp,
     Nexus_V1_DgnViewportRenderReceipt *out_receipt)
