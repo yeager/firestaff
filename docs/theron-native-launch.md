@@ -113,3 +113,17 @@ remain caller-owned.
 Register-triggered ADPCM playback runs on the shared master clock. The
 logical decoder supplies timestamped samples to the host mixer. Analog
 filtering and fading remain unimplemented.
+
+## Current native game boundaries
+
+The timed game owner can execute the authenticated regional raster,
+palette, display, sprite and VDC tail paths. The pad and joypad owners
+cover the nonraster scan and the zero-gate map helper. The raster IRQ
+return restores the live stack, MPRs, registers and interrupted PC, with
+clock advancement across frame boundaries. These continuations are
+opt-in and require matching original Track 02 data.
+
+Focused JP and US tests exercise the timed IRQ return and game paths.
+The frontend boot probe verifies the original media. The complete native
+machine is still unbound in the frontend and a playable Theron session
+has not yet been verified. Unsupported source boundaries remain explicit.
