@@ -1,7 +1,23 @@
 # Theron native launch ownership
 
-The native reset prefix executes the source-derived System Card reset instructions through the first JSR to $CB0F. It preserves caller-owned RAM and registers until the instructions change them. The caller advances hardware clocks for each returned cycle count and switches to high speed on the last CSH cycle. The source verifier checks the pinned System Card image offline. Runtime execution does not load the BIOS.
+The native power-on owner binds the reset CPU, mapped memory, physical pad,
+video, audio and an authenticated CD drive to a shared clock epoch. The
+caller owns the hardware, storage, remaining I/O callbacks and media.
+Advance the timed reset owner and drain pending cycles across frame
+boundaries. Interrupt acceptance requires the live hardware sample and
+the corresponding source handler.
 
-The native launch handoff accepts an already completed $40FA bootstrap and live CPU, MPR, memory, display, palette, audio and clock state. It authenticates and owns the supplied Track 02 and optional Track 19, binds the CD drive using the caller's resolved original TOC, and attaches the drive to the live runtime. Keep borrowed hardware and callback contexts alive until the launch owner is closed. Advance CD through the runtime clock only. The caller owns IRQ2 acceptance and must combine the CD interrupt sample with other interrupt sources.
+The reset projection currently reaches the end of the indexed System Card
+pad scan at $E4E0. The source verifier checks the pinned System Card image
+offline. Native execution does not load the BIOS. Reset continuation,
+bootstrap transfer and a playable native loop remain open.
 
-This handoff does not yet execute the reset-to-bootstrap services. The reset prefix stops before $CB0F and cannot be used to claim a complete native boot. Unsupported CD operations stop the drive.
+The separate stage-two handoff accepts an already running $4002 CPU and
+preserves the live memory, video, audio, CD clock and pad latch. The $40FA
+launch handoff authenticates Track 02 and optional Track 19 and owns their
+media and drive. It requires the caller's completed bootstrap state and
+resolved original TOC. Advance the drive through the runtime clock.
+
+The timed startup owner covers the two button waits and the post-draw
+return through $47D4. Focused JP/US tests verify source paths using original
+media. These boundaries do not establish complete native gameplay.

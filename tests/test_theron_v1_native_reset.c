@@ -93,15 +93,28 @@ int main(void)
     assert(cpu.pc==0xcbb1 && cpu.a==0x10 && control[0]==0x0f && control[2]==0);
     assert(main_ram[0x243]==0 && main_ram[0x214]==0 && main_ram[0x215]==0x10);
     assert(main_ram[0x226]==0 && main_ram[0x227]==0);
-    for (unsigned n=0;;n++) {
+    for (unsigned n=0;cpu.pc!=0xe4ae;n++) {
         unsigned cycles; bool speed;
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
-        if (result==THERON_NATIVE_RESET_BOUNDARY) break;
         assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<100);
     }
     assert(cpu.pc==0xe4ae && cpu.a==1 && cpu.y==0);
     assert(main_ram[0x100u|((cpu.sp+1u)&255u)]==0xb3);
     assert(main_ram[0x100u|((cpu.sp+2u)&255u)]==0xcb);
+    unsigned scans=0;
+    for (unsigned n=0;;n++) {
+        unsigned cycles; bool speed;
+        if (cpu.pc==0xe4ae) scans++;
+        TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
+        if (result==THERON_NATIVE_RESET_BOUNDARY) break;
+        assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<500);
+    }
+    assert(cpu.pc==0xe4e0 && cpu.y==5 && scans==5);
+    for (unsigned i=0;i<5;i++) {
+        assert(main_ram[0x228+i]==0xef);
+        assert(main_ram[0x22d+i]==0xef);
+        assert(main_ram[0x232+i]==0);
+    }
     /* Exercise the alternate width range with the same mapped source state. */
     saw_vdc_low_three=false;
     cpu.pc=0xe2fe;

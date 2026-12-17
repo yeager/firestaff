@@ -80,7 +80,7 @@ int main(int argc,char **argv)
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(owner->cpu.pc==0xe4ae && irq==1);
+            assert(owner->cpu.pc==0xe4e0 && irq==1);
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
             /* $1808 reads CD data but writes belong to the ADPCM device. */
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x53));

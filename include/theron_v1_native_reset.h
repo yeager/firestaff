@@ -24,8 +24,8 @@ typedef enum {
 bool theron_v1_native_reset_bind(TheronV1NativeReset *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *);
 /* One source instruction. cycles is CPU cycles. speed_high changes on the
- * last cycle of CSH. Boundary means the RAM clear at $CB0F has completed, at the next unimplemented VDC setup path ($E2C9, $E2FE or $E292).
- * No subsequent instructions are executed. */
+ * last cycle of CSH. The current boundary is $E4E0 after the indexed
+ * System Card pad scan. No subsequent instructions are executed. */
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *,
     unsigned *cycles,bool *speed_high);
 /* After CLI, advance its cycles and arbitrate with live hardware. If an IRQ

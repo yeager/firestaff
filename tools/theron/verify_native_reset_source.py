@@ -54,6 +54,10 @@ assert window(0xe272, 0x20) == bytes.fromhex(
 assert window(0xe267, 0x0b) == bytes.fromhex("29 07 0a 0a 0a 0a a8 a9 8f 80 05")
 assert window(0xe49a, 0x14) == bytes.fromhex(
     "a9 01 8d 00 10 a9 03 8d 00 10 c2 a9 01 8d 00 10 48 68 ea ea")
+assert window(0xe4ae, 0x32) == bytes.fromhex(
+    "b9 28 22 99 32 22 ad 00 10 0a 0a 0a 0a 99 28 22 "
+    "9c 00 10 48 68 ea ea ad 00 10 29 0f 19 28 22 49 ff "
+    "99 28 22 59 32 22 39 28 22 99 2d 22 c8 c0 05 90 c5")
 assert rom[512 + 8192 + 0xbb1:512 + 8192 + 0xbb4] == bytes.fromhex("20 9a e4")
 assert rom[512 + 8192 + 0xb97:512 + 8192 + 0xba4] == bytes.fromhex(
     "a9 00 20 67 e2 a9 00 20 f8 e3 a9 00 8d")

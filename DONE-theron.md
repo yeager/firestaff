@@ -1,3 +1,10 @@
+## 2026-12-17 — execute the reset pad scan
+
+The native reset owner executes the five indexed System Card pad samples
+through $E4E0. The source verifier checks the firmware bytes and focused
+JP/US power-on tests pass on trv2. The remaining handler and boot path
+are still open.
+
 ## 2026-12-17 — advance native reset through the pad scan entry
 
 The reset projection now executes the $CBB1 call and initial System Card

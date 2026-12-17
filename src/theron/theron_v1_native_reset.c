@@ -515,7 +515,42 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe4ab: if (!pop(r,&c,&c.a)) goto fault;
         nz(&c,c.a); c.pc++; *cycles=4; break;
     case 0xe4ac: case 0xe4ad: c.pc++; *cycles=2; break; /* NOP */
-    case 0xe4ae: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xe4ae: case 0xe4b4: case 0xe4c5: case 0xe4ca: case 0xe4d2: case 0xe4d5: {
+        uint16_t address=c.pc==0xe4ae ? (uint16_t)(0x2228u+c.y) :
+            c.pc==0xe4b4 || c.pc==0xe4c5 ? 0x1000 :
+            c.pc==0xe4d2 ? (uint16_t)(0x2232u+c.y) : (uint16_t)(0x2228u+c.y);
+        if (!theron_v1_scene_cold_bus_read(r->bus,address,&lo)) goto fault;
+        if (c.pc==0xe4d2) c.a^=lo;
+        else if (c.pc==0xe4d5) c.a&=lo;
+        else if (c.pc==0xe4ca) c.a|=lo;
+        else c.a=lo;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    }
+    case 0xe4b1: case 0xe4bb: case 0xe4cf: case 0xe4d8: {
+        uint16_t address=(uint16_t)((c.pc==0xe4b1 ? 0x2232u :
+            c.pc==0xe4d8 ? 0x222du : 0x2228u)+c.y);
+        if (!theron_v1_scene_cold_bus_write(r->bus,address,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    }
+    case 0xe4b7: case 0xe4b8: case 0xe4b9: case 0xe4ba:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe4be:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x1000,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe4c8: c.a&=0x0fu; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe4c1: if (!push(r,&c,c.a)) goto fault;
+        c.pc++; *cycles=3; break;
+    case 0xe4c2: if (!pop(r,&c,&c.a)) goto fault;
+        nz(&c,c.a); c.pc++; *cycles=4; break;
+    case 0xe4c3: case 0xe4c4: c.pc++; *cycles=2; break;
+    case 0xe4cd: c.a^=0xffu; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe4db: c.y++; nz(&c,c.y); c.pc++; *cycles=2; break;
+    case 0xe4dc: compare(&c,c.y,5); c.pc+=2; *cycles=2; break;
+    case 0xe4de:
+        c.pc=(c.p&1u) ? 0xe4e0 : 0xe4a5;
+        *cycles=(c.p&1u) ? 2 : 4; break;
+    case 0xe4e0: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;
