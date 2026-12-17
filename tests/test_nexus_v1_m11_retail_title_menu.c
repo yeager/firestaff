@@ -5,9 +5,45 @@
 #include "nexus_v1_title.h"
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include "nexus_v1_retail_title_menu.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
 
 #include <stdio.h>
+
+/* Exercise the host draw route using the title loaded by the real launcher.
+ * Compare its indexed pixels with the source-bound menu renderer. */
+static int check_live_japanese_menu_draw(M11_GameViewState *state,
+                                         const Nexus_TitleScreen *title)
+{
+    Nexus_Framebuffer *expected = malloc(sizeof(*expected));
+    uint8_t *actual = malloc(NEXUS_FB_W * NEXUS_FB_H);
+    Nexus_V1_RetailTitleMenuState saved = state->nexusState.retail_title_menu;
+    unsigned row;
+    int ok = expected && actual;
+    if (ok && title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+        free(actual);
+        free(expected);
+        return 1;
+    }
+    for (row = 0; ok && row < 3U; ++row) {
+        state->nexusState.retail_title_menu.selection =
+            (Nexus_V1_RetailTitleMenuSelection)row;
+        nexus_fb_init(expected);
+        memset(actual, 0x5a, NEXUS_FB_W * NEXUS_FB_H);
+        ok = nexus_v1_retail_title_menu_render(title,
+            &state->nexusState.retail_title_menu, expected, 0);
+        if (ok) {
+            M11_GameView_Draw(state, actual, NEXUS_FB_W, NEXUS_FB_H);
+            ok = memcmp(actual, expected->color_buffer,
+                        NEXUS_FB_W * NEXUS_FB_H) == 0;
+        }
+    }
+    state->nexusState.retail_title_menu = saved;
+    free(actual);
+    free(expected);
+    return ok;
+}
 
 int main(void)
 {
@@ -360,6 +396,10 @@ int main(void)
                 live_state.nexusTitleScreen = live_title;
                 (void)M11_GameView_HandleInput(
                     &live_state, M12_MENU_INPUT_ACTION);
+                if (!check_live_japanese_menu_draw(&live_state, live_title)) {
+                    fprintf(stderr, "FAIL: host Japanese title menu composition\n");
+                    ++failures;
+                }
                 if (input_kind == 0) {
                     (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
                     (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
