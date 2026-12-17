@@ -1,0 +1,115 @@
+#include "theron_v1_native_cold_runtime.h"
+#include "theron_v1_boot.h"
+#include "theron_v1_scene_cold_boot_init.h"
+#include "theron_v1_track02.h"
+#include <string.h>
+
+static const TheronV1SceneColdBootstrap *bootstrap(const Theron_V1_BootProfile *profile)
+{
+    const TheronV1SceneColdBootstrap *b=theron_v1_boot_cold_bootstrap(profile);
+    if (!b) return NULL;
+    const char *id=b->track02_md5;
+    if (strcmp(id,THERON_TRACK02_MD5_JP_BIN) && strcmp(id,THERON_TRACK02_MD5_JP_ISO) &&
+        strcmp(id,THERON_TRACK02_MD5_US_BIN) && strcmp(id,THERON_TRACK02_MD5_US_ISO)) return NULL;
+    TheronV1SceneColdBootInit init;
+    return theron_v1_scene_cold_boot_init(b->bytes+0xfau,
+        THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES,&init) ? b : NULL;
+}
+
+const char *theron_v1_native_cold_runtime_profile_status(const Theron_V1_BootProfile *profile)
+{
+    return bootstrap(profile) ? "bootstrap-verified machine-unbound" : "bootstrap-unavailable";
+}
+
+bool theron_v1_native_cold_runtime_bind(TheronV1NativeColdRuntime *out,
+    const Theron_V1_BootProfile *profile,const TheronV1SceneColdBusStorage *storage,
+    const uint8_t mpr[8],const TheronV1ColdCpu *cpu,TheronV1VdcDisplayClock *display,
+    TheronV1VcePalettePorts *vce,uint8_t *control,TheronV1AdpcmSchedule *audio,
+    uint16_t phase,uint64_t lines,TheronV1HostScanCallback scan,void *scan_context,
+    TheronV1CpuClockSpeed speed,TheronColdServiceSpeed changed,void *speed_context)
+{
+    const TheronV1SceneColdBootstrap *b=bootstrap(profile);
+    if (!out || !b || !storage || !storage->read_other || !storage->write_other ||
+        !mpr || mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x80 ||
+        !cpu || cpu->pc!=0x40fa || (cpu->p&0x20u) || !display ||
+        !display->device || !display->scan.active || display->scan.line_started ||
+        display->vblank_phase || !vce || !control || !audio || !scan ||
+        phase>=THERON_MASTER_TICKS_PER_LINE || !changed ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
+    TheronV1AdpcmSchedule audio_probe=*audio;
+    if (theron_v1_adpcm_schedule_advance(&audio_probe,0)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return false;
+    TheronV1SceneColdMappedBus bus;
+    if (!theron_v1_scene_cold_bus_bind(&bus,storage,mpr,false)) return false;
+    /* This entry is the alternate $40FA path. Preserve live CD RAM and
+     * authenticate only the instruction window about to execute. */
+    if (memcmp(storage->cd_ram+24u*8192u+0xfau,b->bytes+0xfau,
+            THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES)) return false;
+    /* The bus's device callbacks are redirected to the live video owner.
+     * Its fallback retains the caller's CD and other I/O handlers. */
+    bus.storage.read_other=theron_v1_scene_physical_video_io_read;
+    bus.storage.write_other=theron_v1_scene_physical_video_io_write;
+    bus.storage.other_context=&out->video;
+    *out=(TheronV1NativeColdRuntime){0};
+    if (!theron_v1_scene_cold_host_bind(&out->host,&bus,cpu) ||
+        !theron_v1_scene_physical_video_io_bind(&out->video,&out->host.bus,
+            display,vce,control,storage->read_other,storage->write_other,storage->other_context) ||
+        !theron_v1_host_line_clock_bind(&out->line,display,control,phase,lines,scan,scan_context) ||
+        !theron_v1_host_audio_clock_bind(&out->audio,&out->line,audio) ||
+        !theron_v1_cold_line_bridge_bind(&out->cold,&out->host,&out->line) ||
+        !theron_v1_cold_audio_execution_bind(&out->execution,&out->cold,&out->audio) ||
+        !theron_v1_cold_start_bind(&out->startup,&out->execution,speed,changed,speed_context)) {
+        *out=(TheronV1NativeColdRuntime){0};
+        return false;
+    }
+    out->scan_callback=scan;
+    out->scan_context=scan_context;
+    out->bound=true;
+    return true;
+}
+
+static void restore_scan_callback(TheronV1NativeColdRuntime *r)
+{
+    r->line.callback=r->scan_callback;
+    r->line.context=r->scan_context;
+}
+
+bool theron_v1_native_cold_runtime_scanout_begin(TheronV1NativeColdRuntime *r,
+    const TheronV1HostScanout *input)
+{
+    if (!r || !r->bound || !input || r->scanout.active ||
+        r->line.busy || r->startup.busy || input->vce!=r->video.vce ||
+        input->vce_control!=r->video.vce_control ||
+        r->line.callback!=r->scan_callback || r->line.context!=r->scan_context)
+        return false;
+    r->line.callback=theron_v1_incremental_scanout_event;
+    r->line.context=&r->scanout;
+    if (!theron_v1_incremental_scanout_begin(&r->scanout,input,&r->line,
+            r->scan_callback,r->scan_context)) {
+        restore_scan_callback(r);
+        return false;
+    }
+    return true;
+}
+
+bool theron_v1_native_cold_runtime_scanout_finish(TheronV1NativeColdRuntime *r)
+{
+    if (!r || !r->bound || r->startup.busy ||
+        !theron_v1_incremental_scanout_finish(&r->scanout)) return false;
+    restore_scan_callback(r);
+    return true;
+}
+
+bool theron_v1_native_cold_runtime_scanout_abort(TheronV1NativeColdRuntime *r)
+{
+    if (!r || !r->bound || !r->scanout.active || r->startup.busy ||
+        !theron_v1_incremental_scanout_abort(&r->scanout)) return false;
+    restore_scan_callback(r);
+    return true;
+}
+
+bool theron_v1_native_cold_runtime_next_frame(TheronV1NativeColdRuntime *r)
+{
+    return r && r->bound && !r->scanout.active &&
+        theron_v1_cold_start_next_frame(&r->startup);
+}

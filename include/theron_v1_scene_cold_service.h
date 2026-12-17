@@ -17,10 +17,11 @@ typedef struct {
     TheronColdServiceSpeed speed;
     void *context;
     TheronColdServiceResult phase;
+    bool bm_signature_unwind;
 } TheronV1ColdService;
 
-/* Zero-initialize before use. Supports BM_FILES and BM_FREE only on a
- * valid empty HUBM directory. No media or BIOS is mapped. The live bus,
+/* Zero-initialize before use. Supports bounded BM_WRITE and BM_FILES/BM_FREE on a
+ * valid empty HUBM directory respectively. No BIOS is mapped. The live bus,
  * VDC status, clock speed and CPU arbitration remain caller owned.
  * A failed I/O can have side effects. Discard the transaction on ERROR.
  * UNSUPPORTED is a preflight rejection and leaves the host untouched. */

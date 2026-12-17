@@ -13670,3 +13670,9 @@ native scene or timing parity.
   for the two ordered block transfers and CLA at the IPL entry.
 - Added [stage-two fade continuation](docs/source-lock/theron-disassembly/theron-cold-stage2-fade.md) and [physical video I/O](docs/source-lock/theron-disassembly/theron-scene-physical-video-io.md) for source-backed mapped accesses.
 - Added the [cold start controller](docs/source-lock/theron-disassembly/theron-cold-start-controller.md) to coordinate bounded execution and service continuations.
+- Composed the [stage-two dispatcher](docs/source-lock/theron-disassembly/theron-cold-stage2-dispatch.md) through the initialized PSG return and added a [physical standard pad](docs/source-lock/theron-disassembly/theron-scene-physical-pad.md) adapter.
+- Added bounded [System Card BM_WRITE](docs/source-lock/theron-disassembly/theron-syscard-bm-write.md) for existing records with authentic firmware checks.
+- Added [stage-two video initialization](docs/source-lock/theron-disassembly/theron-cold-stage2-video.md) through the $40E3 call boundary.
+- Added the [native cold runtime binder](docs/source-lock/theron-disassembly/theron-native-cold-runtime.md) and launch diagnostics for its verified bootstrap status.
+- Added [bounded BM_WRITE service integration](docs/source-lock/theron-disassembly/theron-cold-bm-write-service.md) and corrected VBlank polling polarity against System Card 3.
+- Added [stage-two entry](docs/source-lock/theron-disassembly/theron-cold-stage2-entry.md) and [bank setup](docs/source-lock/theron-disassembly/theron-cold-stage2-bank.md) through the CD_READ boundary.

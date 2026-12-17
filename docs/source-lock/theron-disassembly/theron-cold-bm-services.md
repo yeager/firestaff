@@ -23,15 +23,17 @@ The supported range avoids its negative/clamping branch.
 At $FC7F the result is pushed and the saved MPRs are restored.
 Reading $1803 locks backup RAM. $FCAB selects high speed. $FCAC–$FCB7
 selects VDC register 5 and writes the low control shadow OR $08.
-$FCB8–$FCBE polls VDC status bit 5 until set; $FCBF–$FCC5
-polls until clear. $FCC6–$FCD2 restores the control shadow and
+$FCB8–$FCBE polls while VDC status bit 5 is set; $FCBF–$FCC5
+polls while it is clear. $FCC6–$FCD2 restores the control shadow and
 register selection, pulls the result, enables interrupts and returns.
 The mapped bus performs the real status reads and the clock owner
 receives the speed changes. One poll represents a completed status
 test, with no cycle or interrupt arbitration guarantee. The caller
 must advance devices and avoid concurrent CPU execution. This is a
 bounded service projection, not a general System Card implementation.
-No save creation, formatting, nonempty directory or $E051 is supported.
+The separate [bounded BM_WRITE projection](theron-cold-bm-write-service.md)
+supports an existing-record suffix. Save creation, formatting and general
+nonempty directory operations remain unsupported.
 
 The regional test authenticates game media and runs the existing cold
 host to both service calls, using test-owned empty hardware state and

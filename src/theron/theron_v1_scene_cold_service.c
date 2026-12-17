@@ -1,4 +1,5 @@
 #include "theron_v1_scene_cold_service.h"
+#include "theron_v1_syscard_bm_write.h"
 
 #include <string.h>
 
@@ -30,7 +31,7 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
         !h->bus.bound || !h->bus.storage.read_other || !h->bus.storage.write_other ||
         h->bus.backup_enabled || h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
         h->cpu.pc!=h->external_target || (h->cpu.p&0x28u) ||
-        (h->external_target!=0xe057u && h->external_target!=0xe04bu) ||
+        (h->external_target!=0xe057u && h->external_target!=0xe04bu && h->external_target!=0xe051u) ||
         h->cpu.sp!=(uint8_t)(h->external_sp-2u)) return THERON_COLD_SERVICE_UNSUPPORTED;
     if (!rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u)),&lo) ||
         !rd(h,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+2u)),&hi) ||
@@ -41,15 +42,50 @@ TheronColdServiceResult theron_v1_cold_service_begin(TheronV1ColdService *s,
      * BM_FILES only takes the empty first-entry branch. BM_FREE uses
      * the same header and subtracts the source's 18-byte overhead. */
     const uint8_t *b=h->bus.storage.backup_ram;
-    if (!b || h->bus.storage.backup_size<2048u || memcmp(b,"HUBM",4) ||
-        b[6]!=0x10 || b[7]!=0x80 || b[0x10] || b[0x11])
+    bool writing=h->external_target==0xe051u;
+    if (writing && !theron_v1_syscard_bm_write_supported(0xe051u,&h->bus))
         return THERON_COLD_SERVICE_UNSUPPORTED;
-    unsigned end=(unsigned)b[4]|((unsigned)b[5]<<8);
-    if (end<0x8022u || end>0x8800u) return THERON_COLD_SERVICE_UNSUPPORTED;
+    if (!writing && (!b || h->bus.storage.backup_size<2048u || memcmp(b,"HUBM",4) ||
+        b[6]!=0x10 || b[7]!=0x80 || b[0x10] || b[0x11]))
+        return THERON_COLD_SERVICE_UNSUPPORTED;
+    unsigned end=writing ? 0u : (unsigned)b[4]|((unsigned)b[5]<<8);
+    if (!writing && (end<0x8022u || end>0x8800u)) return THERON_COLD_SERVICE_UNSUPPORTED;
 
-    *s=(TheronV1ColdService){h,speed,context,THERON_COLD_SERVICE_ERROR};
+    *s=(TheronV1ColdService){.host=h,.speed=speed,.context=context,
+        .phase=THERON_COLD_SERVICE_ERROR};
     TheronV1ColdCpu c=h->cpu;
     uint8_t a=c.a, v;
+    if (writing) {
+        /* $F955 JSR $FC32, $FC32 BSR $FC49, then PHA.
+         * The helper owns the mapped memory effects and MPR restoration.
+         * Clock changes do not advance time here. */
+        const uint8_t frame[]={0xf9u,0x57u,0xfcu,0x33u,c.a};
+        for (unsigned i=0;i<sizeof frame;i++) if (!push(h,&c,frame[i])) return fail(s);
+        if (!speed(context,false)) return fail(s);
+        c.p|=4u;
+        TheronV1BmWriteHandoff handoff;
+        if (theron_v1_syscard_bm_write_begin(0xe051u,&h->bus,&handoff)!=THERON_V1_BM_WRITE_WAIT)
+            return fail(s);
+        const uint8_t inner[]={c.a,0x33u,0xfcu};
+        for (unsigned i=0;i<sizeof inner;i++)
+            if (!pop(h,&c,&v) || v!=inner[i]) return fail(s);
+        s->bm_signature_unwind=handoff.unwind_signature_failure;
+        if (s->bm_signature_unwind) {
+            /* $FC42 BSR $FC7F leaves the $F957 frame underneath. */
+            if (!push(h,&c,0xfcu) || !push(h,&c,0x43u)) return fail(s);
+        } else {
+            if (!pop(h,&c,&v) || v!=0x57u || !pop(h,&c,&v) || v!=0xf9u)
+                return fail(s);
+            c.y=3;
+        }
+        c.x=handoff.return_x;
+        c.p=(uint8_t)((c.p&~handoff.flags_mask)|handoff.flags_bits);
+        c.a=handoff.saved_a;
+        if (!push(h,&c,c.a) || !speed(context,true) || !wr(h,0x0000u,5) ||
+            !wr(h,0x0002u,(uint8_t)(cr|8u))) return fail(s);
+        c.a=(uint8_t)(cr|8u); nz(&c,c.a); c.pc=0xfcb8u;
+        h->cpu=c; s->phase=THERON_COLD_SERVICE_HIGH; return s->phase;
+    }
     uint16_t jsrret=h->external_target==0xe057u ? 0xfa74u : 0xf8bau;
     /* JSR FC32, BSR FC49, PHA and their returns. Stack is live RAM. */
     if (!push(h,&c,(uint8_t)(jsrret>>8)) || !push(h,&c,(uint8_t)jsrret) ||
@@ -111,14 +147,22 @@ TheronColdServiceResult theron_v1_cold_service_poll(TheronV1ColdService *s)
         !rd(h,0x0000u,&status)) return fail(s);
     h->cpu.a=(uint8_t)(status&0x20u); nz(&h->cpu,h->cpu.a);
     if (s->phase==THERON_COLD_SERVICE_HIGH) {
-        if (status&0x20u) { s->phase=THERON_COLD_SERVICE_LOW; h->cpu.pc=0xfcbfu; }
+        if (!(status&0x20u)) { s->phase=THERON_COLD_SERVICE_LOW; h->cpu.pc=0xfcbfu; }
         return s->phase;
     }
-    if (status&0x20u) return s->phase;
+    if (!(status&0x20u)) return s->phase;
     if (!rd(h,0x20f3u,&cr) || !wr(h,0x0002u,cr) ||
         !rd(h,0x20f7u,&sel) || !wr(h,0x0000u,sel) ||
         !pop(h,&h->cpu,&h->cpu.a)) return fail(s);
     nz(&h->cpu,h->cpu.a); h->cpu.p&=(uint8_t)~4u;
+    if (s->bm_signature_unwind) {
+        /* RTS to $FC44, discard $F957, LDA #$FF, RTS. */
+        if (!pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi) ||
+            lo!=0x43u || hi!=0xfcu ||
+            !pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi) ||
+            lo!=0x57u || hi!=0xf9u) return fail(s);
+        h->cpu.a=0xffu; nz(&h->cpu,h->cpu.a);
+    }
     if (!pop(h,&h->cpu,&lo) || !pop(h,&h->cpu,&hi)) return fail(s);
     h->cpu.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
     TheronV1ColdCpu returned=h->cpu;

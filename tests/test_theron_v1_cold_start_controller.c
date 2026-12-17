@@ -17,7 +17,7 @@ static bool read_io(void *context,uint32_t address,uint8_t *value)
     Probe *p=context;
     if (address==0x1ff803u) { *value=0; return true; }
     if (address!=0x1fe000u) return false;
-    static const uint8_t status[]={0,0x20,0x20,0};
+    static const uint8_t status[]={0x20,0,0,0x20};
     if (p->reads>=sizeof status) return false;
     *value=status[p->reads++]; return true;
 }
@@ -41,7 +41,7 @@ static bool event(void *context,TheronV1HostScanEvent event,unsigned line,int fl
     return true;
 }
 
-static void check(const TheronV1SceneColdBootstrap *bootstrap)
+static void check(const TheronV1SceneColdBootstrap *bootstrap,const char *bram)
 {
     uint8_t *main=calloc(1,8192),*cd=calloc(1,262144);
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -92,7 +92,30 @@ static void check(const TheronV1SceneColdBootstrap *bootstrap)
         if (services==2) {
             assert(host.external_target==0xe051u);
             assert(theron_v1_cold_start_service_begin(&controller)==THERON_COLD_START_UNSUPPORTED);
-            assert(host.waiting); break;
+            assert(host.waiting);
+            if (bram) {
+                FILE *f=fopen(bram,"rb"); assert(f);
+                assert(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF);
+                fclose(f);
+                unsigned size=backup[16]|((unsigned)backup[17]<<8);
+                assert(size>24 && size<=2032);
+                /* Controlled replacement of an existing saved record suffix. */
+                memcpy(main+0x400,backup+20,12); memcpy(main+0x500,backup+32,8);
+                unsigned offset=size-24;
+                uint8_t zp[]={0,0x24,0,0x25,8,0,(uint8_t)offset,(uint8_t)(offset>>8)};
+                memcpy(main+0xf8,zp,8); p.reads=0;
+                assert(theron_v1_cold_start_service_begin(&controller)==THERON_COLD_START_WAIT);
+                assert(theron_v1_cold_start_step(&controller,8)==THERON_COLD_START_BLOCKED);
+                assert(theron_v1_cold_start_service_advance(&controller,13,1,&used)==
+                    THERON_COLD_START_READY && used==13);
+                assert(theron_v1_cold_start_service_poll(&controller)==THERON_COLD_START_WAIT);
+                assert(theron_v1_cold_start_service_poll(&controller)==THERON_COLD_START_WAIT);
+                assert(theron_v1_cold_start_service_poll(&controller)==THERON_COLD_START_WAIT);
+                assert(theron_v1_cold_start_service_poll(&controller)==THERON_COLD_START_RETURNED);
+                assert(!host.waiting && host.cpu.a==0 && !controller.service_active);
+                assert(!memcmp(backup+32+offset,main+0x500,8));
+            }
+            break;
         }
         assert(host.external_target==(services ? 0xe04bu : 0xe057u));
         unsigned old=p.speeds;
@@ -136,7 +159,8 @@ static void check(const TheronV1SceneColdBootstrap *bootstrap)
         assert(!host.waiting && !controller.service_active && !memcmp(host.bus.mpr,mpr,8));
         ++services;
     }
-    assert(services==2 && host.waiting && host.external_target==0xe051u);
+    assert(services==2 && (bram ? !host.waiting :
+        (host.waiting && host.external_target==0xe051u)));
     free(main); free(cd); free(vdc);
 }
 
@@ -155,7 +179,8 @@ int main(void)
         assert(fread(track,1,(size_t)length,f)==(size_t)length); fclose(f);
         TheronV1SceneColdBootstrap bootstrap;
         assert(theron_v1_scene_cold_bootstrap_read(track,(size_t)length,ids[i],&bootstrap));
-        free(track); check(&bootstrap); ++tested;
+        free(track); check(&bootstrap,getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" :
+            "FIRESTAFF_THERON_BRAM_US")); ++tested;
     }
     if (!tested) return 77;
     puts("PASS: cold startup controller service handoffs");

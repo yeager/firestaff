@@ -1,0 +1,82 @@
+#include "theron_v1_cold_stage2_dispatch.h"
+#include "theron_v1_cold_stage2_prefix.h"
+#include "theron_v1_cold_stage2_fade.h"
+#include "theron_v1_cold_stage2_psg.h"
+#include "theron_v1_cold_stage2_psg_return.h"
+#include "theron_v1_cold_stage2_video.h"
+#include "theron_v1_cold_stage2_entry.h"
+#include "theron_v1_cold_stage2_bank.h"
+
+TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
+{
+    if (!b || !b->bound || !c || !cycles) return THERON_STAGE2_DISPATCH_INVALID;
+    switch (c->pc) {
+    case 0x4002: case 0x4009: case 0x4010: {
+        TheronStage2PrefixResult r=theron_v1_cold_stage2_prefix_step(b,c,cycles);
+        return r==THERON_STAGE2_PREFIX_STEP ? THERON_STAGE2_DISPATCH_STEP :
+            THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x4011: case 0xe02d: case 0xf379: case 0xf37b: case 0xf37e:
+    case 0x4014: case 0x4016: {
+        TheronStage2FadeResult r=theron_v1_cold_stage2_fade_step(b,c,cycles);
+        return r==THERON_STAGE2_FADE_STEP ? THERON_STAGE2_DISPATCH_STEP :
+            THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x4018: case 0xe0d8:
+    case 0xfe0c: case 0xfe0d: case 0xfe0e: case 0xfe10: case 0xfe11:
+    case 0xfe13: case 0xfe15: case 0xfe17: case 0xfe19: case 0xfe1b:
+    case 0xfe1c: case 0xfe1d: case 0xfe1f: case 0xfe2a: {
+        TheronStage2PsgResult r=theron_v1_cold_stage2_psg_step(b,c,cycles);
+        return r==THERON_STAGE2_PSG_STEP ? THERON_STAGE2_DISPATCH_STEP :
+            THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0xc019: case 0xc01b: case 0xc01d: case 0xc020: case 0xc022:
+    case 0xc024: case 0xc026: case 0xc029: case 0xfe22: case 0xfe23:
+    case 0xfe24: case 0xfe26: case 0xfe27: case 0xfe28: case 0xfe29: {
+        TheronStage2PsgReturnResult r=theron_v1_cold_stage2_psg_return_step(b,c,cycles);
+        if (r==THERON_STAGE2_PSG_RETURN_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_PSG_RETURN_BOUNDARY && c->pc==0xc01d)
+            return THERON_STAGE2_DISPATCH_UNSUPPORTED;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x401b: case 0x401c: case 0x401e: case 0x401f:
+    case 0x4020: case 0x4022: case 0x4024: case 0x4026: case 0x4028:
+    case 0x402b: case 0x402d: case 0x4030: case 0x4031: case 0x4032:
+    case 0x4034: case 0x4037: case 0x403a: case 0x403d: case 0x4040:
+    case 0x4041: case 0x4043: case 0x4044: case 0x4046: case 0xe05a:
+    case 0xf02d: case 0xf030: case 0xf033: case 0x4049: case 0x404b:
+    case 0x404d: {
+        TheronStage2VideoResult r=theron_v1_cold_stage2_video_step(b,c,cycles);
+        if (r==THERON_STAGE2_VIDEO_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x40e3: case 0x40e6: case 0x40e8:
+    case 0x4143: case 0x4145: case 0x4147: case 0x4149: case 0x414b:
+    case 0x414d: case 0x414f: case 0x4151: case 0x4153: case 0x4155:
+    case 0x4157: case 0x4159: case 0x415b: case 0x415d: case 0x415f:
+    case 0x4161: case 0x4163: case 0xe04e: case 0x4166: case 0x4168:
+    case 0x416a: case 0x416c: case 0x416e: case 0x4170: case 0x4172:
+    case 0x4177: case 0x4178: {
+        TheronStage2EntryResult r=theron_v1_cold_stage2_entry_step(b,c,cycles);
+        if (r==THERON_STAGE2_ENTRY_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && (c->pc==0xe04e || c->pc==0x4172))
+            return THERON_STAGE2_DISPATCH_SERVICE;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x4050: case 0x4053: case 0x4055: case 0x405c: case 0x405e:
+    case 0x405f: case 0x4061: case 0x4062: case 0x4064: case 0x4065:
+    case 0x4067: case 0x4068: case 0x406a: case 0x40a9: case 0x40aa:
+    case 0x40ad: case 0x40af: case 0x40b0: case 0x40b3: case 0x40b5:
+    case 0x40b6: case 0x40b9: case 0x40bb: case 0x40bc: case 0x40bf:
+    case 0x40c1: case 0x40c3: case 0x40c5: case 0x40c7: case 0x40c9:
+    case 0x40cb: case 0x40cd: case 0xe009: {
+        TheronStage2BankResult r=theron_v1_cold_stage2_bank_step(b,c,cycles);
+        if (r==THERON_STAGE2_BANK_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_BANK_BOUNDARY && c->pc==0xe009)
+            return THERON_STAGE2_DISPATCH_SERVICE;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    default: return THERON_STAGE2_DISPATCH_INVALID;
+    }
+}

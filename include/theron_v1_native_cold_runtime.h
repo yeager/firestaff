@@ -1,0 +1,54 @@
+#ifndef THERON_V1_NATIVE_COLD_RUNTIME_H
+#define THERON_V1_NATIVE_COLD_RUNTIME_H
+
+#include "theron_v1_cold_start_controller.h"
+#include "theron_v1_scene_physical_video_io.h"
+#include "theron_v1_incremental_scanout.h"
+
+#include "theron_v1_boot.h"
+
+/* Owns the mapped CPU and startup controllers. The display, palette,
+ * audio schedule, backing memory and callback contexts remain borrowed.
+ * Do not copy or move a bound runtime. */
+typedef struct {
+    TheronV1SceneColdHost host;
+    TheronV1ScenePhysicalVideoIo video;
+    TheronV1HostLineClock line;
+    TheronV1HostAudioClockBridge audio;
+    TheronV1ColdLineBridge cold;
+    TheronV1ColdAudioExecution execution;
+    TheronV1ColdStartController startup;
+    TheronV1IncrementalScanout scanout;
+    TheronV1HostScanCallback scan_callback;
+    void *scan_context;
+    bool bound;
+} TheronV1NativeColdRuntime;
+
+/* Call at the alternate $40FA boundary with live CPU/MPR state,
+ * horizontal phase, hardware owners and fallback CD I/O. The caller
+ * owns the initial CD transfer. The live $40FA instruction window must
+ * match the authenticated bootstrap. Binding preserves all CD RAM.
+ * No BIOS, timing phase, backup contents or CD loads are synthesized.
+ * out must be fresh storage and remain at the same address. */
+bool theron_v1_native_cold_runtime_bind(TheronV1NativeColdRuntime *out,
+    const Theron_V1_BootProfile *profile,
+    const TheronV1SceneColdBusStorage *storage,const uint8_t mpr[8],
+    const TheronV1ColdCpu *cpu,TheronV1VdcDisplayClock *display,
+    TheronV1VcePalettePorts *vce,uint8_t *vce_control,
+    TheronV1AdpcmSchedule *audio,uint16_t phase,uint64_t completed_lines,
+    TheronV1HostScanCallback scan,void *scan_context,
+    TheronV1CpuClockSpeed speed,TheronColdServiceSpeed speed_changed,void *speed_context);
+
+/* Begin at the live frame origin using the runtime's existing line,
+ * display and palette owners. The original scan callback is forwarded.
+ * Finish after FRAME and before next_frame. Abort discards staging only. */
+bool theron_v1_native_cold_runtime_scanout_begin(TheronV1NativeColdRuntime *,
+    const TheronV1HostScanout *);
+bool theron_v1_native_cold_runtime_scanout_finish(TheronV1NativeColdRuntime *);
+bool theron_v1_native_cold_runtime_scanout_abort(TheronV1NativeColdRuntime *);
+bool theron_v1_native_cold_runtime_next_frame(TheronV1NativeColdRuntime *);
+
+/* The ordinary launch can inspect media readiness without claiming a live
+ * machine is bound. This never executes or changes game state. */
+const char *theron_v1_native_cold_runtime_profile_status(const Theron_V1_BootProfile *profile);
+#endif

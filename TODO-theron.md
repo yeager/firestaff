@@ -3306,5 +3306,9 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Complete native services for nonempty backup RAM and the pending video
   initialization call. The bounded empty-directory service requires a
   caller-owned status source and clock speed control.
-- Bind the stage-two prefix to its actual IPL handoff and continue from
-  $4011. The $40FA cold-host entry remains a separately supplied boundary.
+- Bind the stage-two dispatcher to its actual IPL handoff. The normal
+  startup path now reaches $E009 after a caller-owned BM_READ return.
+  The $40FA cold-host entry belongs to the alternate error path.
+- Continue the normal $4050 startup path from the live $E009 CD_READ request.
+  The $40FA cold-host entry belongs to the alternate nonzero BM_READ path.
+  Preserve the caller's live mapping and device state at each handoff.

@@ -16,7 +16,7 @@ static bool read_io(void *p,uint32_t a,uint8_t *v)
     Probe *q=p;
     if (a==0x1ff803u) { *v=0; return true; }
     if (a!=0x1fe000u) return false;
-    static const uint8_t statuses[]={0,0x20,0x20,0};
+    static const uint8_t statuses[]={0x20,0,0,0x20};
     if (q->reads>=sizeof statuses) return false;
     *v=statuses[q->reads++]; return true;
 }
@@ -73,7 +73,50 @@ static bool run(const char *path,const char *md5)
         TheronV1ColdHostResult r=theron_v1_scene_cold_host_step(&host);
         if (r==THERON_COLD_HOST_STEP) continue;
         CHECK(r==THERON_COLD_HOST_EXTERNAL);
-        if (services==2) { CHECK(host.external_target==0xe051); ok=true; break; }
+        if (services==2) {
+            CHECK(host.external_target==0xe051);
+            const char *bram=getenv((!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+                !strcmp(md5,THERON_TRACK02_MD5_JP_ISO)) ?
+                "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US");
+            if (!bram) { ok=true; break; }
+            FILE *f=fopen(bram,"rb"); CHECK(f);
+            size_t count=fread(backup,1,sizeof backup,f); int tail=fgetc(f); fclose(f);
+            CHECK(count==sizeof backup && tail==EOF && !memcmp(backup,"HUBM",4));
+            unsigned size=backup[16]|((unsigned)backup[17]<<8);
+            CHECK(size>24 && size<=2032);
+            /* Controlled request into real saved data, not the game's request. */
+            memcpy(main+0x400,backup+20,12);
+            memcpy(main+0x500,backup+32,8);
+            unsigned offset=size-24;
+            uint8_t zp[]={0,0x24,0,0x25,8,0,(uint8_t)offset,(uint8_t)(offset>>8)};
+            memcpy(main+0xf8,zp,8);
+            TheronV1SceneColdHost entry=host;
+            uint8_t saved_main[8192],saved_bram[2048];
+            memcpy(saved_main,main,sizeof saved_main); memcpy(saved_bram,backup,sizeof saved_bram);
+            TheronV1ColdService service={0};
+            q=(Probe){0};
+            CHECK(theron_v1_cold_service_begin(&service,&host,speed,&q)==THERON_COLD_SERVICE_HIGH);
+            CHECK(host.cpu.pc==0xfcb8 && !host.bus.backup_enabled && !memcmp(host.bus.mpr,mpr,8));
+            CHECK(q.speeds==2 && !q.high[0] && q.high[1]);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_HIGH);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_LOW);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_LOW);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_RETURNED);
+            CHECK(!host.waiting && host.cpu.a==0 && !(host.cpu.p&4));
+            CHECK(!memcmp(backup+32+offset,main+0x500,8));
+            /* Signature failure still waits and unwinds the two BIOS frames. */
+            host=entry; memcpy(main,saved_main,sizeof saved_main);
+            memcpy(backup,saved_bram,sizeof saved_bram); backup[3]^=0x80;
+            service=(TheronV1ColdService){0}; q=(Probe){0};
+            CHECK(theron_v1_cold_service_begin(&service,&host,speed,&q)==THERON_COLD_SERVICE_HIGH);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_HIGH);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_LOW);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_LOW);
+            CHECK(theron_v1_cold_service_poll(&service)==THERON_COLD_SERVICE_RETURNED);
+            CHECK(!host.waiting && host.cpu.a==0xff && !(host.cpu.p&4));
+            CHECK(!memcmp(host.bus.mpr,mpr,8));
+            ok=true; break;
+        }
         CHECK(host.external_target==(services ? 0xe04b : 0xe057));
         TheronV1ColdService s={0};
         unsigned old_writes=q.writes,old_speeds=q.speeds;
@@ -118,6 +161,6 @@ int main(void)
         ++n;
     }
     if (!n) return 77;
-    puts("PASS: cold empty-HUBM service handoffs on authentic game media");
+    puts("PASS: cold service handoffs on authentic game media");
     return 0;
 }

@@ -89,6 +89,7 @@
 #include "dm2_v1_mac_input.h"
 #include "fs_gesture_navigation_gate.h"
 #include "theron_v1_world.h"
+#include "theron_v1_native_cold_runtime.h"
 #include "theron_v1_host_held_direction.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_viewport.h"
@@ -3934,6 +3935,9 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
             g_m11_sync_launch_serial) {
             const Theron_V1_Viewport* viewport =
                 (const Theron_V1_Viewport*)state->theronViewport;
+            fprintf(stderr, "firestaff: theron-native-cold %s\n",
+                    theron_v1_native_cold_runtime_profile_status(
+                        (const Theron_V1_BootProfile*)state->theronBootProfile));
             fprintf(stderr,
                     "firestaff: game-event-stream game=theron source=native-runtime "
                     "status=unavailable reason=compatibility-tick-result-is-not-authoritative "

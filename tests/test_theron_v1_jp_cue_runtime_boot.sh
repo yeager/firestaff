@@ -50,6 +50,7 @@ output=$(FIRESTAFF_DEBUG_HUD=1 \
 }
 
 if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
+   ! grep -Fq 'firestaff: theron-native-cold bootstrap-verified machine-unbound' <<<"$output" ||
    ! grep -Fq 'sourceKind=4 sourceId=theron ' <<<"$output" ||
    ! grep -Eq "assetMd5=($expected_md5_raw|$expected_md5_iso)" <<<"$output" ||
    ! grep -Fq 'phase=theron-runtime' <<<"$output" ||
