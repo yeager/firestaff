@@ -133,10 +133,12 @@ run_pose_probe "$keyboard_right_output"     "$startup_script,down,wait:16,key:ri
 run_pose_probe "$keyboard_left_output"     "$startup_script,down,wait:16,key:right,wait:16,key:left" '1,3,1'
 run_pose_probe "$turn_alias_left_output" "$startup_script,key:home" '2,3,0'
 run_pose_probe "$turn_alias_right_output" "$startup_script,key:kp6" '2,3,2'
-run_pose_probe "$forward_alias_keypad_output"     "$startup_script,down,wait:16,key:kp8" '2,3,1'
+# Turn away from the source teleporter before testing forward aliases.
+# Its delayed activation has a separate source timing boundary.
+run_pose_probe "$forward_alias_keypad_output"     "$startup_script,down,wait:16,key:q,wait:16,key:kp8" '1,2,0'
 run_pose_probe "$mouse_turn_left_output" "$startup_script,click:204:144" '2,3,0'
 run_pose_probe "$mouse_turn_right_output" "$startup_script,click:292:144" '2,3,2'
-run_pose_probe "$mouse_forward_output"     "$startup_script,down,wait:16,click:248:144" '2,3,1'
+run_pose_probe "$mouse_forward_output"     "$startup_script,down,wait:16,key:q,wait:16,click:248:144" '1,2,0'
 run_pose_probe "$mouse_back_output" "$startup_script,click:248:163" '1,3,1'
 run_pose_probe "$mouse_step_pair_output"     "$startup_script,down,wait:16,click:292:163,wait:16,click:204:163" '1,3,1'
 run_pose_probe "$mouse_next_output" "$startup_script,click:204:182" '2,3,1'
