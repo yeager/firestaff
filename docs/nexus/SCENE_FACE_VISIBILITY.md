@@ -46,3 +46,10 @@ The comparison does not establish complete scene ownership or rendering.
 Run the script with the same scene inputs as
 `analyze_nexus_ymir_scene_chain.py`, a visibility dump directory, and a
 shared library containing the scene and visibility helpers.
+
+The scene adapter consumes the bounded Structure3 extraction receipt,
+source normals and faces, and camera-space vertices from the same
+instance. It validates all indices and output capacity before writing
+flags. The retail comparison also checks the adapter's full mesh output
+against the individual face helper. The comparison library must include
+`nexus_v1_scene_face_flags.c` and the scene transform sources.

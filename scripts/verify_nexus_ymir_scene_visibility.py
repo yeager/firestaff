@@ -82,6 +82,49 @@ def main():
     normal_transform.argtypes = [ctypes.POINTER(ctypes.c_int32)] * 3
     flags_fn = lib.nexus_v1_face_visibility_flags
     flags_fn.argtypes = [ctypes.POINTER(ctypes.c_int32)] * 4 + [ctypes.POINTER(ctypes.c_uint32)]
+    class SourceVector(ctypes.Structure):
+        _fields_ = [(k, ctypes.c_int32) for k in ("x", "y", "z")]
+
+    class SourceFace(ctypes.Structure):
+        _fields_ = [("indices", ctypes.c_uint16 * 4), ("flags", ctypes.c_uint8),
+                    ("raw_byte_9", ctypes.c_uint8), ("fill_selector", ctypes.c_uint16),
+                    ("triangle", ctypes.c_int)]
+
+    class SourceReceipt(ctypes.Structure):
+        _fields_ = [(k, ctypes.c_int) for k in (
+            "entry_index", "vertex_count", "face_count", "normal_count",
+            "vertex_capacity_sufficient", "face_capacity_sufficient",
+            "normal_capacity_sufficient", "source_identity_valid", "valid",
+            "transform_or_draw_semantics_proven")]
+
+    scene_flags = lib.nexus_v1_scene_face_flags
+    scene_flags.argtypes = [ctypes.POINTER(SourceReceipt), ctypes.POINTER(SourceFace),
+                            ctypes.c_size_t, ctypes.POINTER(SourceVector), ctypes.c_size_t,
+                            ctypes.POINTER(SourceVector), ctypes.c_size_t,
+                            ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32),
+                            ctypes.POINTER(ctypes.c_uint32), ctypes.c_size_t]
+    mesh_cache = {}
+
+    def mesh_flags(m, raw, rv, rf, rn, nv, nf, face_index, direction):
+        key = (tuple(m), id(raw), rv, rf, rn, nv, nf, tuple(direction))
+        if key not in mesh_cache:
+            source_faces = (SourceFace * nf)()
+            normals = (SourceVector * nf)()
+            vertices = (SourceVector * nv)()
+            for j in range(nf):
+                indices = struct.unpack_from(">4H", raw, rf + 12 * j)
+                source_faces[j].indices[:] = indices
+                normals[j] = SourceVector(*struct.unpack_from(">3i", raw, rn + 12 * j))
+            for j in range(nv):
+                vertices[j] = SourceVector(*point(m, struct.unpack_from(">3i", raw, rv + 12 * j)))
+            receipt = SourceReceipt(0, nv, nf, nf, 1, 1, 1, 1, 1, 0)
+            output = (ctypes.c_uint32 * nf)()
+            if not scene_flags(ctypes.byref(receipt), source_faces, nf, normals, nf,
+                               vertices, nv, matrix(*m), vector(*direction), output, nf):
+                raise ValueError("Scene face flags rejected verified mesh")
+            mesh_cache[key] = list(output)
+        return mesh_cache[key][face_index]
+
     index = retail_index(args.retail, args.repo)
     files = {}
     faces = collections.defaultdict(list)
@@ -111,7 +154,7 @@ def main():
         raw, rv, rf, rn = source_candidates[0]
         for i in range(nf):
             faces[BASE + f + 12 * i].append((list(node.matrix), raw, rv, rf + 12 * i,
-                                              rn + 12 * i, nv))
+                                              rn + 12 * i, nv, rf, rn, nf, i))
     read_meta = (args.visibility / "sh2-memory-read-trace-bundle.txt").read_text()
     write_meta = (args.visibility / "sh2-memory-write-trace-bundle.txt").read_text()
     for meta in (read_meta, write_meta):
@@ -148,7 +191,7 @@ def main():
                     raise ValueError("MAC and flag sequences differ")
                 accumulator = (int(read["mach"], 0) << 32) | int(read["macl"], 0)
                 candidates = []
-                for m, raw, v, f, n, nv in faces.get(int(read["r5"], 0), ()):
+                for m, raw, v, f, n, nv, rf, rn, nf, face_index in faces.get(int(read["r5"], 0), ()):
                     indices = struct.unpack_from(">4H", raw, f)
                     if max(indices) >= nv:
                         raise ValueError("Invalid face indices")
@@ -165,7 +208,7 @@ def main():
                         continue
                     expected = sum(transformed[i] * vertex[i] for i in range(2)) & ((1 << 64) - 1)
                     if expected == accumulator:
-                        candidates.append((list(transformed), vertex))
+                        candidates.append((list(transformed), vertex, m, raw, v, rf, rn, nv, nf, face_index))
                 if len(candidates) != 1:
                     stats["unbound" if not candidates else "ambiguous"] += 1
                 else:
@@ -175,12 +218,15 @@ def main():
                     except KeyError:
                         stats["unbound_direction"] += 1
                     else:
-                        normal, vertex = candidates[0]
+                        normal, vertex, m, raw, rv, rf, rn, nv, nf, face_index = candidates[0]
                         flags = ctypes.c_uint32()
                         if not flags_fn(vector(*normal), vector(*direction), vector(*vertex),
                                         vector(0, 0, 0), ctypes.byref(flags)):
                             raise ValueError("Visibility calculation failed")
-                        stats["exact" if flags.value == value else "mismatch"] += 1
+                        combined = mesh_flags(m, raw, rv, rf, rn, nv, nf, face_index, direction)
+                        if combined != flags.value:
+                            raise ValueError("Mesh and individual face flags differ")
+                        stats["exact" if combined == value else "mismatch"] += 1
             normal_writes = []
     if position != len(reads):
         raise ValueError("Unconsumed MAC snapshots")
