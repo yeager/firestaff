@@ -213,7 +213,7 @@ int nexus_v1_grid_geometry(const uint8_t *d, size_t size,
     const uint8_t *grid;
     uint32_t x, z, k = 0;
     if (!d || size < 20 || !vertices || !faces || !width || !height ||
-        x0 >= 63 || z0 >= 63 || width > 63 - x0 || height > 63 - z0 ||
+        x0 >= 64 || z0 >= 64 || width > 64 - x0 || height > 64 - z0 ||
         (uint64_t)width * height > 16383 || vc < (uint64_t)width * height * 4 ||
         fc < (uint64_t)width * height) return 0;
     start = (uint64_t)word(d + 12) * 2048;
@@ -249,8 +249,8 @@ int nexus_v1_grid_empty_ceiling(const uint8_t *d, size_t size,
     uint64_t start, bytes, offset;
     const uint8_t *grid;
     uint32_t x, z;
-    if (!d || size < 20 || !width || !height || x0 >= 63 || z0 >= 63 ||
-        width > 63 - x0 || height > 63 - z0) return 0;
+    if (!d || size < 20 || !width || !height || x0 >= 64 || z0 >= 64 ||
+        width > 64 - x0 || height > 64 - z0) return 0;
     start = (uint64_t)word(d + 12) * 2048;
     bytes = longword(d + 16);
     if (!start || start > size || bytes > size - start || bytes < 0x38 ||

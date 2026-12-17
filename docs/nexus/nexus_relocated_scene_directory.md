@@ -525,3 +525,10 @@ The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and
 in the tested window set those bits. The test checks their selectors and
 material flags with a relative selector base. Live texture allocation and
 same-frame display parity remain unverified.
+
+The general terrain generator and projector accept cells on the last row
+and column. Their adjacent-height lookup clamps at the source grid edge.
+The real-data geometry test checks both complete edge strips in LEV01 and
+LEV11, including face rotation and ceiling-bit classification. Source scene
+placement selection still rejects windows touching these edges until its
+placement-family boundary behavior is established.

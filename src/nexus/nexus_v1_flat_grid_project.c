@@ -26,7 +26,9 @@ static int grid_project(int stepped, const uint8_t *dgn, size_t size,
     int ok = 0;
     if (!dgn || !render_flags || !matrix || !direction || !b || !receipt ||
         !b->vertices || !b->faces || !b->normals || width == 0 || height == 0 ||
-        x >= 63 || z >= 63 || width > 63 - x || height > 63 - z) return 0;
+        x >= (stepped ? 64u : 63u) || z >= (stepped ? 64u : 63u) ||
+        width > (stepped ? 64u : 63u) - x ||
+        height > (stepped ? 64u : 63u) - z) return 0;
     nf = (size_t)width * height;
     nv = nf * 4;
     if (b->vertex_capacity < 0 || b->face_capacity < 0 || b->normal_capacity < 0 ||

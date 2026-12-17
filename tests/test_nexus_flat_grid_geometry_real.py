@@ -105,12 +105,49 @@ def main():
         raise ValueError("Nonzero high height bits accepted as flat")
     if not material(raised[cell_offset:cell_offset + 8], 8, selector_base, flags, C.byref(result)):
         raise ValueError("Height changed flat material selection")
+    def check_grid_edges(data):
+        # The source clamps the adjacent height at the final row/column.
+        # Compare both complete edge strips with the per-cell decoder.
+        cell_fn = lib.nexus_v1_grid_cell_vertices
+        cell_fn.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                            C.POINTER(Vertex)]
+        empty = lib.nexus_v1_grid_empty_ceiling
+        empty.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
+                          C.c_uint32, C.c_uint32]
+        start = struct.unpack_from(">H", data, 12)[0] * 2048
+        grid = start + struct.unpack_from(">I", data, start + 0x14)[0]
+        for x0, z0, width, height in ((0, 63, 64, 1), (63, 0, 1, 64)):
+            quad, faces = (Vertex * 256)(), (Face * 64)()
+            if not terrain(data, len(data), x0, z0, width, height, quad, 256, faces, 64):
+                raise ValueError("Retail boundary terrain rejected")
+            has_ceiling = False
+            for i in range(64):
+                x, z = x0 + i % width, z0 + i // width
+                corners = (Vertex * 4)()
+                if not cell_fn(data, len(data), x, z, corners):
+                    raise ValueError("Boundary cell rejected")
+                if any((a.x, a.y, a.z) != (b.x, b.y, b.z)
+                       for a, b in zip(quad[4*i:4*i+4], corners)):
+                    raise ValueError("Boundary cell geometry mismatch")
+                cell = data[grid + 8*(z*64+x):grid + 8*(z*64+x)+8]
+                rotation = cell[0] >> 6
+                if list(faces[i].vertex) != [4*i + ((j+4-rotation)&3) for j in range(4)]:
+                    raise ValueError("Boundary face rotation mismatch")
+                if (cell[1] & 0x20) and any(v.y != corners[0].y for v in corners):
+                    raise ValueError("Boundary height did not clamp")
+                has_ceiling |= bool(cell[1] & 8)
+            if bool(empty(data, len(data), x0, z0, width, height)) == has_ceiling:
+                raise ValueError("Boundary ceiling classification mismatch")
+        if terrain(data, len(data), 63, 63, 2, 1, quad, 256, faces, 64):
+            raise ValueError("Out-of-range boundary accepted")
+
     level01 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL01")
     if level01:
         elevated = Path(level01).read_bytes()
         if hashlib.sha256(elevated).hexdigest() != (
                 "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"):
             raise ValueError("Unexpected LEV01 hash")
+        check_grid_edges(elevated)
         if not fn(elevated, len(elevated), 14, 6, 1, 1, vertices, 484, faces, 121):
             raise ValueError("Uniform elevated retail cell rejected")
         expected = ((14 * 0x14000, 0x10000, 6 * 0x14000),
@@ -207,6 +244,7 @@ def main():
         if hashlib.sha256(elevated).hexdigest() != (
                 "59e8145166cfa3350f09c23141aad7ff5641c4d49b96eff1d898193646aa589e"):
             raise ValueError("Unexpected LEV11 hash")
+        check_grid_edges(elevated)
         ceiling = lib.nexus_v1_grid_empty_ceiling
         ceiling.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32, C.c_uint32, C.c_uint32]
         if ceiling(elevated, len(elevated), 26, 21, 1, 1):
