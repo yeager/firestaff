@@ -3769,7 +3769,11 @@ static void csb_v1_runtime_f0331_decay_scents(CSB_V1_RuntimeProfile *profile)
     if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return;
     while (index < (int)scents->count - 1) {
         DM1_V1_NeedsScentPc34Compat *scent = &scents->entries[index];
-        if ((int)scent->mapX != profile->party_x ||
+        /* CHAMPION.C F0331's S20/S21 comparison is an unused
+         * expression. These editions decay even the party's scent. */
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            (int)scent->mapX != profile->party_x ||
             (int)scent->mapY != profile->party_y ||
             (int)scent->mapIndex != profile->current_level) {
             if (scent->strength) --scent->strength;
@@ -13047,7 +13051,10 @@ static void csb_v1_runtime_sync_active_group_state_from_record(
     if (moved) {
         state->prior_map_x = state->map_x;
         state->prior_map_y = state->map_y;
-    } else {
+    } else if (!existed) {
+        /* GROUP.C F0183 initializes PriorMap to the group's square.
+         * F0209 changes it only after an actual F0267 move. A state
+         * refresh or a cadence-deferred move must retain the old square. */
         state->prior_map_x = map_x;
         state->prior_map_y = map_y;
     }
@@ -38696,11 +38703,13 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         return 1;
     }
     if (timer->function == 20u) {
-        /* ReDMCSB TIMELINE.C F0246 lines 953-960: TT_PLAYSND plays the
-         * sound index stored in the timer's aux0 field. */
+        /* F0261 sets the current map from the event before F0064
+         * receives C01. Prioritized sounds on other maps are rejected. */
         if (timer->valid && !timer->truncated &&
             timer->source_index == timer_index &&
-            record->eventType == timer->function) {
+            record->eventType == timer->function &&
+            record->mapIndex == timer->level &&
+            timer->level == profile->current_level) {
             CsbV1AudioRequest snd;
             memset(&snd, 0, sizeof(snd));
             snd.soundIndex = (int16_t)timer->ubyte5;

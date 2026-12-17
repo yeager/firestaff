@@ -5965,8 +5965,8 @@ static void test_c37_wander_respects_last_move_cadence(void)
     profile.active_group_state[0].map_index = 0;
     profile.active_group_state[0].map_x = 0;
     profile.active_group_state[0].map_y = 0;
-    profile.active_group_state[0].prior_map_x = 3;
-    profile.active_group_state[0].prior_map_y = 3;
+    profile.active_group_state[0].prior_map_x = 0;
+    profile.active_group_state[0].prior_map_y = 1;
     profile.active_group_state[0].last_move_time = 0u;
     /* Dispatch is at tick 0: elapsed is zero, leaving (21 >> 1) = 10 ticks. */
     expected_random_state = 24u * UINT32_C(0xbb40e62d) + UINT32_C(11);
@@ -5993,6 +5993,9 @@ static void test_c37_wander_respects_last_move_cadence(void)
           "C0 does not move before half MovementTicks have elapsed");
     CHECK(profile.active_group_state[0].last_move_time == 0u,
           "deferred C0 movement preserves LastMoveTime");
+    CHECK(profile.active_group_state[0].prior_map_x == 0 &&
+              profile.active_group_state[0].prior_map_y == 1,
+          "deferred C0 movement preserves the previous square");
     /* Mummy F0179: horizontal and vertical offsets and signs, aspect jitter. */
     for (int i = 0; i < 5; ++i)
         expected_random_state = expected_random_state *

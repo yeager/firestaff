@@ -3175,3 +3175,11 @@ script verifies the slot rule. The original script reuses the same item.
 F31 object blits clip to the C004 viewport while retaining the screen
 stride. Party projectiles use the local aperture origin and preserve
 surrounding HUD pixels. Subview tests cover clipping, flipping and C10.
+
+Group state now retains PriorMap across deferred movement and state refresh.
+A cadence test checks the previous square. CSB projectile plans use local
+viewport coordinates for rasterization, with a test of the plan contract.
+
+Restored C20 sounds now honor the party map. S20/S21 F0331 decays scent
+on the party square as the source does; the F20 comparison remains active.
+Focused tests cover both edition and map boundaries.

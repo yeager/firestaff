@@ -18941,6 +18941,29 @@ if(BUILD_TESTING)
     add_test(NAME csb_atari_load_slot COMMAND test_csb_atari_load_slot)
     set_tests_properties(csb_atari_load_slot PROPERTIES LABELS "tier2;csb;atari;animation;data_free")
 
+    add_executable(test_csb_saved_c20_sound
+        tests/test_csb_saved_c20_sound.c
+        src/shared/asset_find_by_hash.c
+        src/shared/firestaff_amiga_adf.c
+        src/shared/firestaff_amiga_mfm.c
+        src/shared/firestaff_caps_raw.c
+    )
+    target_include_directories(test_csb_saved_c20_sound PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_saved_c20_sound PRIVATE firestaff_m10)
+    add_test(NAME csb_saved_c20_sound COMMAND test_csb_saved_c20_sound)
+    set_tests_properties(csb_saved_c20_sound PROPERTIES LABELS "tier2;csb;data_free")
+    add_executable(test_csb_st_f0331_scent
+        tests/test_csb_st_f0331_scent.c
+        src/shared/asset_find_by_hash.c
+        src/shared/firestaff_amiga_adf.c
+        src/shared/firestaff_amiga_mfm.c
+        src/shared/firestaff_caps_raw.c
+    )
+    target_include_directories(test_csb_st_f0331_scent PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_st_f0331_scent PRIVATE firestaff_m10)
+    add_test(NAME csb_st_f0331_scent COMMAND test_csb_st_f0331_scent)
+    set_tests_properties(csb_st_f0331_scent PROPERTIES LABELS "tier2;csb;data_free")
+
     add_executable(test_csb_v1_runtime_tick_accumulator
         tests/test_csb_v1_runtime_tick_accumulator.c
         src/shared/asset_find_by_hash.c
@@ -27137,6 +27160,15 @@ endif()
     add_test(
         NAME csb_v1_viewport_phase3_rendering
         COMMAND test_csb_v1_viewport_phase3_rendering
+    )
+
+    add_executable(test_csb_projectile_local_plan
+        tests/test_csb_projectile_local_plan.c
+    )
+    target_link_libraries(test_csb_projectile_local_plan PRIVATE firestaff_m10)
+    add_test(
+        NAME csb_projectile_local_plan
+        COMMAND test_csb_projectile_local_plan
     )
 
     add_executable(test_csb_v1_viewport_surface_pc34_compat

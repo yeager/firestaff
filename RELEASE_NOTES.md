@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB group prior squares, projectile origins and restored sound/scent behavior.
+
 - Correct CSB group direction, native animation slots, map audio and viewport clipping.
 
 - Correct CSB F31 object raster scaling, Atari sight and off-party sound.

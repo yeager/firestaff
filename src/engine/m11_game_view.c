@@ -57149,6 +57149,7 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
     const M11_AssetSlot* slot;
     DM1_ProjectileSpriteBlitPlan plan;
     int effectiveTransparentColor;
+    const int csb_local = state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT;
     if (!state || !state->assetsAvailable || gfxIndex < 454 ||
         gfxIndex >= 486) return 0;
     (void)relativeDir;
@@ -57168,8 +57169,8 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
             relativeCell,
             flipFlags,
             sourceZoneRow,
-            M11_VIEWPORT_X,
-            M11_VIEWPORT_Y,
+            csb_local ? 0 : M11_VIEWPORT_X,
+            csb_local ? 0 : M11_VIEWPORT_Y,
             M11_VIEWPORT_W,
             M11_VIEWPORT_H,
             x,
@@ -57190,6 +57191,16 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
         (usesF0791Blit && transparentColor >= 0)
             ? transparentColor
             : plan.transparent_color;
+    if (csb_local) {
+        /* F0791 receives the local F0128 aperture from the CSB callback.
+         * C2900 coordinates must remain local (DUNVIEW.C:5635-5900). */
+        if (framebufferHeight < M11_VIEWPORT_H || effectiveTransparentColor != 10)
+            return 0;
+        return csb_v1_viewport_surface_blit_projectile_pc34(
+            framebuffer, framebufferWidth, slot->pixels, (int)slot->width,
+            (int)slot->height, plan.draw_x, plan.draw_y,
+            plan.draw_w, plan.draw_h, plan.flip_flags);
+    }
     if (plan.flip_flags & 0x02) {
         m11_blit_scaled_flip(slot, framebuffer, framebufferWidth, framebufferHeight,
                              plan.draw_x, plan.draw_y,
@@ -57251,6 +57262,7 @@ static int m11_draw_thrown_object_projectile_sprite(
 {
     const M11_AssetSlot* slot;
     DM1_ThrownObjectProjectileBlitPlanPc34 plan;
+    const int csb_local = state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT;
 
     if (!state || !state->assetsAvailable || gfxIndex < DM1_GRAPHIC_FIRST_OBJECT) {
         return 0;
@@ -57261,13 +57273,21 @@ static int m11_draw_thrown_object_projectile_sprite(
         slot->width == 0 || slot->height == 0 ||
         !dm1_v1_thrown_object_projectile_blit_plan_pc34(
             &plan, gfxIndex, objectAspectIndex, depthIndex, relativeCell,
-            viewLane, sourceZoneRow, M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W,
+            viewLane, sourceZoneRow, csb_local ? 0 : M11_VIEWPORT_X,
+            csb_local ? 0 : M11_VIEWPORT_Y, M11_VIEWPORT_W,
             M11_VIEWPORT_H, (int)slot->width, (int)slot->height)) {
         return 0;
     }
     /* ReDMCSB DUNVIEW.C F0115:5896-5900 jumps from F0142's positive
      * OBJECT_ASPECT result to T0115015 with the C2900 projectile position.
      * This is an effect-lane draw only, never an F0115 floor-item receipt. */
+    if (csb_local) {
+        if (framebufferHeight < M11_VIEWPORT_H) return 0;
+        return csb_v1_viewport_surface_blit_projectile_pc34(
+            framebuffer, framebufferWidth, slot->pixels, (int)slot->width,
+            (int)slot->height, plan.draw_x, plan.draw_y,
+            plan.draw_w, plan.draw_h, plan.use_mirror);
+    }
     if (plan.use_mirror) {
         M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
                                          framebufferHeight, plan.draw_x,
