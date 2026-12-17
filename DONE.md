@@ -1,5 +1,12 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron open-scan continuation
+
+Added the bounded $5803 source projection through the $5764 call boundary.
+The JP/US BIN/ISO instruction tests compare RAM and registers across all
+input X, direction and table indices. Live execution of this branch remains
+unobserved in the cold capture.
+
 ## 2026-12-17 — Theron US cold draw and adjacent visibility
 
 Added the bounded US cold shadow and draw path and composed the adjacent
