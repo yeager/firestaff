@@ -80,6 +80,12 @@ int main(void)
     for (image = 0; image < 16; ++image)
         if (palette[image] != 0x5a5aU) goto shutdown;
     if (active.level_index != -1 || active.texture.source_verified) goto shutdown;
+    /* LEV00 is title-only and its failed load clears the previous level. */
+    if (nexus_v1_load_level(engine, 0) == 0 || engine->level_loaded ||
+        engine->structure2_surface_count != 0) goto shutdown;
+    for (image = 0; image < NEXUS_DGN_MAX_STRUCTURE2_TEXTURES; ++image)
+        if (engine->structure2_surfaces[image].pixels ||
+            engine->structure2_surfaces[image].direct_pixels) goto shutdown;
     ok = 1;
 shutdown:
     nexus_v1_launcher_shutdown();

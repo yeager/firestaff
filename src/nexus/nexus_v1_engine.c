@@ -4101,6 +4101,7 @@ static void nexus_v1_clear_failed_level_load(Nexus_V1_Engine *engine)
 {
     if (!engine) return;
     nexus_v1_invalidate_dgn_material_plan(engine);
+    nexus_v1_free_structure2_surfaces(engine);
     free(engine->current_level_dgn_data);
     free(engine->current_level_dgn_identity_data);
     engine->current_level_dgn_data = NULL;
