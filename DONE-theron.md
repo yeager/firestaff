@@ -14051,3 +14051,6 @@ until scanout finishes.
 
 Loaded startup executes the $8243 32-byte live table copy and returns to
 $800F. Paired boot tests verify the copied table and caller stack.
+
+The source-backed regional scene flag helpers execute live BBR0 and RAM
+operations. JP/US tests cover every byte of the flag for all three entries.
