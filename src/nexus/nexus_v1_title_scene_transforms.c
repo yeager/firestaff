@@ -4,6 +4,7 @@
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_live_scene_pose.h"
 #include "nexus_v1_live_grid_center.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -96,4 +97,21 @@ int nexus_v1_title_scene_live_transforms(const uint8_t *dgn, size_t size,
     return nexus_v1_scene_live_transforms(dgn, size, 5, previous, position,
         angles, height, step, dm, dm_size, camera_parent, scene_parent,
         camera, window, output, capacity, count);
+}
+
+int nexus_v1_scene_grid_transforms(const uint8_t *dgn, size_t size,
+    uint32_t x, uint32_t z, uint32_t radius, int32_t vertical_offset,
+    const uint16_t angles[3], const Nexus_V1_SceneCamera *previous,
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count)
+{
+    int32_t position[3];
+    if (!nexus_v1_grid_center_position(dgn, size, x, z, vertical_offset, position))
+        return 0;
+    return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+        angles, height_offset, vertical_step, dm, dm_size, camera_parent,
+        scene_parent, camera, window, output, capacity, count);
 }

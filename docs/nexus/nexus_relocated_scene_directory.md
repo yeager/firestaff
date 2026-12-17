@@ -576,3 +576,6 @@ retail levels and round-trips the resulting X/Z positions through the
 live grid-center selector. The helper supplies a cell-centered pose.
 Continuous movement offsets and ownership of the actor's vertical
 offset remain to be bound before live gameplay rendering can use it.
+The scene transform entry point can also consume a cell-centered position
+directly. The LEV01 regression compares its camera, window and complete
+transforms with the existing world-position route.

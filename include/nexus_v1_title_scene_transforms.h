@@ -31,6 +31,17 @@ int nexus_v1_scene_live_transforms(const uint8_t *dgn, size_t dgn_size,
     const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
     Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
     size_t capacity, size_t *count);
+/* Build a cell-centered gameplay scene from the current grid cell.
+ * Entity angles and vertical offsets are supplied by their runtime owner.
+ * This entry point does not interpolate movement between cells. */
+int nexus_v1_scene_grid_transforms(const uint8_t *dgn, size_t dgn_size,
+    uint32_t x, uint32_t z, uint32_t radius, int32_t vertical_offset,
+    const uint16_t entity_angles[3], const Nexus_V1_SceneCamera *previous,
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count);
 /* Select the title window from a normalized entity position, update the
  * camera from that same pose and compose the source graph. The caller owns
  * the entity and configuration. Camera and window outputs change on success. */

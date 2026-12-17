@@ -382,6 +382,22 @@ int main(int argc, char **argv)
                 return 73;
             position[0] = xz[0]; position[1] = 0xe666; position[2] = xz[1];
             {
+                Nexus_V1_TitleSceneTransform from_grid[128], from_position[128];
+                Nexus_V1_SceneCamera grid_camera, position_camera;
+                Nexus_V1_SceneWindow grid_window, position_window;
+                size_t grid_count = 0, position_count = 0;
+                if (!nexus_v1_scene_grid_transforms(level_data, (size_t)level_size,
+                        29, 47, 5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,
+                        parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count) ||
+                    !nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
+                        &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent, parent,
+                        &position_camera, &position_window, from_position, 128, &position_count) ||
+                    grid_count != position_count ||
+                    memcmp(&grid_camera, &position_camera, sizeof(grid_camera)) ||
+                    memcmp(&grid_window, &position_window, sizeof(grid_window)) ||
+                    memcmp(from_grid, from_position, grid_count * sizeof(*from_grid))) return 97;
+            }
+            {
                 uint16_t key = 0;
                 Nexus_V1_FlatScenePlacement flat;
                 Nexus_V1_TitleSceneNode nodes[16];
