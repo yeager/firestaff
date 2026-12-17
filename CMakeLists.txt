@@ -70930,6 +70930,21 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_input.py")
     set_tests_properties(theron_syscard_cd_input_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_syscard_cd_finish tests/test_theron_syscard_cd_finish.c)
+    target_link_libraries(test_theron_syscard_cd_finish PRIVATE firestaff_theron)
+    target_include_directories(test_theron_syscard_cd_finish PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_syscard_cd_finish PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_syscard_cd_finish PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_syscard_cd_finish COMMAND test_theron_syscard_cd_finish)
+    set_tests_properties(theron_syscard_cd_finish PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_syscard_cd_finish_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_finish.py")
+    set_tests_properties(theron_syscard_cd_finish_bios PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_vblank_wait tests/test_theron_v1_syscard_vblank_wait.c)
     target_link_libraries(test_theron_v1_syscard_vblank_wait PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_syscard_vblank_wait PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

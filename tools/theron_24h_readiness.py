@@ -243,6 +243,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_syscard_cd_handshake_bios",
     "theron_syscard_cd_input",
     "theron_syscard_cd_input_bios",
+    "theron_syscard_cd_finish",
+    "theron_syscard_cd_finish_bios",
     "theron_v1_syscard_vblank_wait",
     "theron_v1_syscard_vblank_wait_bios",
     "theron_syscard_cd_select",

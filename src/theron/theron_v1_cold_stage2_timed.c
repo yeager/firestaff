@@ -6,6 +6,7 @@
 #include "theron_v1_syscard_cd_select.h"
 #include "theron_v1_syscard_cd_handshake.h"
 #include "theron_v1_syscard_cd_input.h"
+#include "theron_v1_syscard_cd_finish.h"
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_syscard_cd_command.h"
@@ -426,6 +427,15 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
         t->bm_active || (t->cd_exec_active && !t->cd_exec_read_wait))
         return THERON_STAGE2_TIMED_BLOCKED;
     if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
+    if (t->cd_prefix_phase==8u) {
+        if (t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
+            t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
+        }
+        t->cd_prefix_phase=0;
+        if (t->cd_exec_active) t->cd_exec_read_wait=false;
+        else t->service_wait=false;
+        return THERON_STAGE2_TIMED_READY;
+    }
     if (!t->cd_prefix_phase && t->host->cpu.pc!=0xf104u)
         return THERON_STAGE2_TIMED_UNSUPPORTED;
     unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : speed==THERON_CPU_CLOCK_LOW ? 12u : 0u;
@@ -465,10 +475,15 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
             valid=r==THERON_CD_HANDSHAKE_STEP;
         } else if (t->cd_prefix_phase==6u) {
             TheronV1CdInputResult r=theron_v1_syscard_cd_input_step(&t->host->bus,&t->host->cpu,&cycles);
-            if (r==THERON_CD_INPUT_BOUNDARY) {
+            if (r==THERON_CD_INPUT_BOUNDARY) { t->cd_prefix_phase=7; continue; }
+            valid=r==THERON_CD_INPUT_STEP;
+        } else if (t->cd_prefix_phase==7u) {
+            TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(&t->host->bus,&t->host->cpu,&cycles);
+            if (r==THERON_CD_FINISH_BOUNDARY) {
                 t->busy=false; return THERON_STAGE2_TIMED_CD_HARDWARE;
             }
-            valid=r==THERON_CD_INPUT_STEP;
+            if (r==THERON_CD_FINISH_RETURN) t->cd_prefix_phase=8;
+            valid=r==THERON_CD_FINISH_STEP || r==THERON_CD_FINISH_RETURN;
         }
         break;
     }

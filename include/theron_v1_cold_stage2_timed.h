@@ -105,12 +105,12 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_colors_wait_step(
 /* Resume after the actual System Card $E07B wait has returned. */
 bool theron_v1_cold_stage2_timed_colors_resume(
     TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
-/* Continue a source-initialized CD_READ at $F104 through the command
- * builder, mode-1 read prefix and hardware selection prefix. Earlier BIOS
- * initialization remains caller-owned and must have executed on the live
- * CPU and clock. At CD_HARDWARE the CPU is before the first unsupported
- * hardware instruction. No device status or completion is inferred.
- * Drain and acknowledge frames before retrying. */
+/* Continue a source-initialized CD_READ at $F104 through command
+ * selection, handshake, input and completion. Earlier BIOS initialization
+ * remains caller owned and must have executed on the live CPU and clock.
+ * CD_HARDWARE leaves an unsupported error or further-read path pending.
+ * READY denotes a validated return after clock drain. Drain and acknowledge
+ * frames before retrying after FRAME. */
 TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
     TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t boundary_budget);
 #endif

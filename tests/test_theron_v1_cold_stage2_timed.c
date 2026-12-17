@@ -93,7 +93,7 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         assert(host->cpu.pc==0x42e3 && host->cpu.a==1 && !host->waiting &&
             !timed->service_wait && !timed->startup_service_active);
         r=THERON_STAGE2_TIMED_STEP;
-        for (unsigned i=0;i<8 && r==THERON_STAGE2_TIMED_STEP;i++)
+        for (unsigned i=0;i<16 && r==THERON_STAGE2_TIMED_STEP && host->cpu.pc!=0x413f;i++)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x413f);
         for (unsigned i=0;i<32 && r==THERON_STAGE2_TIMED_STEP;i++)
@@ -183,12 +183,12 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         assert(timed->service_wait && !timed->faulted);
         /* Exercise the timed handoff after a controlled returned status.
          * The standalone input test covers the full data-in transfer. */
-        host->cpu.pc=0xec51; host->cpu.sp=0xf9; host->cpu.a=0;
+        host->cpu.pc=0xec51; host->cpu.sp=0xf9; host->cpu.a=0; ram[0x29b]=1;
         r=THERON_STAGE2_TIMED_STEP;
-        for (unsigned i=0;i<8 && r==THERON_STAGE2_TIMED_STEP;i++)
+        for (unsigned i=0;i<16 && r==THERON_STAGE2_TIMED_STEP;i++)
             r=theron_v1_cold_stage2_timed_cd_prefix_step(timed,THERON_CPU_CLOCK_HIGH,8);
-        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xec5f &&
-            timed->cd_prefix_phase==6);
+        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xe9ca &&
+            timed->cd_prefix_phase==7);
         assert(line->master.elapsed_master>elapsed && ram[0x280]==2 && ram[0xf9]==16);
         assert(!theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&initial));
         free(native); free(profile); free(vdc); free(cd); free(ram); return;

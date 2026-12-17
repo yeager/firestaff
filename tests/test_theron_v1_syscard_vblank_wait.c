@@ -10,16 +10,14 @@ static bool port_write(void *ctx,uint32_t a,uint8_t v)
     if (p->count>=2 || a!=0x1fe000u+2u*p->count || v!=(p->count ? 0x88 : 5)) p->bad=true;
     ++p->count; return !p->bad;
 }
-static bool run(const char *path)
+static bool run(void)
 {
-    FILE *f=fopen(path,"rb");
-    uint8_t *rom=malloc(0x40000),*cd=calloc(1,262144),*ram=calloc(1,8192),backup[2048]={0};
-    uint8_t header[512];
+    uint8_t *cd=calloc(1,262144),*ram=calloc(1,8192),backup[2048]={0};
     bool ok=false;
-    CHECK(f && rom && cd && ram && fread(header,1,512,f)==512 && fread(rom,1,0x40000,f)==0x40000);
+    CHECK(cd && ram);
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
     Ports ports={0};
-    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,rom,0x40000,NULL,port_write,&ports};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,port_write,&ports};
     TheronV1SceneColdMappedBus bus;
     CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     for (unsigned scenario=0;scenario<3;scenario++) {
@@ -53,14 +51,11 @@ static bool run(const char *path)
     CHECK(!theron_v1_syscard_vblank_wait_step(&bus,&cpu,&cycles) && cpu.pc==0xe07b && cycles==99);
     ok=true;
 done:
-    if (f) fclose(f);
-    free(rom); free(cd); free(ram); return ok;
+    free(cd); free(ram); return ok;
 }
 int main(void)
 {
-    const char *path=getenv("THERON_SYSTEM_CARD");
-    if (!path) return 77;
-    if (!run(path)) return 1;
+    if (!run()) return 1;
     puts("PASS: authentic System Card VBlank wait");
     return 0;
 }
