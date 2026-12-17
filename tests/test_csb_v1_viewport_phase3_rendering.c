@@ -3411,7 +3411,7 @@ static void test_runtime_projectile_and_explosion_overlays(void)
         check_int("runtime.explosion_sprite.rect_x",
                   explosion_capture.sprite_x, 96);
         check_int("runtime.explosion_sprite.rect_y",
-                  explosion_capture.sprite_y, 105);
+                  explosion_capture.sprite_y, 72);
         check_int("runtime.explosion_sprite.rect_w",
                   explosion_capture.sprite_w, 32);
         check_int("runtime.explosion_sprite.rect_h",
@@ -6709,7 +6709,7 @@ static void test_csb_runtime_overlay_placement_contracts(void)
     check_int("csb.runtime_group_overlay.d1c.sprite_blit.x",
               group_sprite_blit.x, 85);
     check_int("csb.runtime_group_overlay.d1c.sprite_blit.y",
-              group_sprite_blit.y, 74);
+              group_sprite_blit.y, 41);
     check_int("csb.runtime_group_overlay.d1c.sprite_blit.depth",
               group_sprite_blit.depth_index, 0);
     check_int("csb.runtime_group_overlay.d1c.sprite_blit.coord",
@@ -6736,6 +6736,9 @@ static void test_csb_runtime_overlay_placement_contracts(void)
     check_int("csb.runtime_group_overlay.d3l2.sprite_blit",
               csb_v1_viewport_runtime_group_sprite_blit(
                   &group_place, &group_sprite_blit), 1);
+    check_int("csb.runtime_group_overlay.d3l2.sprite_blit.local_y",
+              group_sprite_blit.y,
+              group_place.sprite_y - DM1_VIEWPORT_SCREEN_Y);
     check_int("csb.runtime_group_overlay.d3l2.sprite_blit.zone",
               group_sprite_blit.source_zone, 3215);
     check_int("csb.runtime_group_overlay.d3l2.sprite_blit.coord",
@@ -6879,7 +6882,7 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.runtime_explosion_overlay.d3l2.center.blit_x",
                   blit.x, 0);
         check_int("csb.runtime_explosion_overlay.d3l2.center.blit_y",
-                  blit.y, 33);
+                  blit.y, 0);
         check_int("csb.runtime_explosion_overlay.d3l2.center.blit_w",
                   blit.w, 224);
         check_int("csb.runtime_explosion_overlay.d3l2.center.blit_h",
@@ -6941,6 +6944,20 @@ static void test_csb_runtime_overlay_placement_contracts(void)
               explosion_place.sprite_w, 32);
     check_int("csb.runtime_explosion_overlay.d2c.generic.sprite_h",
               explosion_place.sprite_h, 32);
+    {
+        struct ExplosionInstance_Compat explosion;
+        CSB_V1_ViewportRuntimeExplosionSpriteBlit blit;
+        memset(&explosion, 0, sizeof(explosion));
+        explosion.explosionType = C007_EXPLOSION_POISON_CLOUD;
+        check_int("csb.explosion.local_generic.bind",
+                  csb_v1_viewport_runtime_bind_explosion_sprite(
+                      &explosion, &explosion_place), 1);
+        check_int("csb.explosion.local_generic.blit",
+                  csb_v1_viewport_runtime_explosion_sprite_blit(
+                      &explosion_place, &blit), 1);
+        check_int("csb.explosion.local_generic.x", blit.x, 96);
+        check_int("csb.explosion.local_generic.y", blit.y, 54);
+    }
     {
         int depth = 99;
         int x = 0;

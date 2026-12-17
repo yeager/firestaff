@@ -5320,6 +5320,14 @@ static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
     profile.party_state.Champions[0].CurrentHealth = 100;
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Cell = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].home_map_x = 0;
+    profile.active_group_state[0].home_map_y = 1;
 
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -5336,6 +5344,9 @@ static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
           "C31 fixture dispatches the party-bump reaction");
     CHECK((test_get_le16(raw, 84) & 0x000fu) == 6u,
           "C31 changes an eligible non-fleeing group to C6 attack");
+    CHECK(profile.active_group_state[0].home_map_x == 0 &&
+              profile.active_group_state[0].home_map_y == 1,
+          "C31 attack entry preserves the F0183 home square");
     CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
           "C31 deletes stale C37 group work before attack entry");
     CHECK(count_queued_event_type(&profile,
@@ -10491,6 +10502,9 @@ static void test_c5_hidden_party_walks_toward_home(void)
     CHECK(profile.active_group_state[0].map_x == 1 &&
               profile.active_group_state[0].map_y == 0,
           "C5 hidden-party home branch walks toward home");
+    CHECK(profile.active_group_state[0].home_map_x == 1 &&
+              profile.active_group_state[0].home_map_y == 0,
+          "C5 movement retains the F0183 home square");
 }
 
 /* F0209 reaches T0209073 when a hidden party's last-seen target

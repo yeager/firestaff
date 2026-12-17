@@ -3059,8 +3059,10 @@ int csb_v1_viewport_runtime_group_sprite_blit(
     blit.direction = placement->sprite_direction;
     blit.aspect_frame = placement->sprite_aspect_frame;
     blit.relative_side = placement->sprite_relative_side;
-    blit.x = placement->sprite_x;
-    blit.y = placement->sprite_y;
+    /* F0791 receives the local F0128 aperture. C3200 placement
+     * rectangles retain screen coordinates until this handoff. */
+    blit.x = placement->sprite_x - DM1_VIEWPORT_SCREEN_X;
+    blit.y = placement->sprite_y - DM1_VIEWPORT_SCREEN_Y;
     blit.w = placement->sprite_w;
     blit.h = placement->sprite_h;
     blit.depth_index = placement->depth_index;
@@ -3577,8 +3579,11 @@ int csb_v1_viewport_runtime_explosion_sprite_blit(
     blit.source_zone_row = placement->source_zone_row;
     blit.viewport_x = placement->viewport_x;
     blit.viewport_y = placement->viewport_y;
-    blit.x = placement->sprite_x;
-    blit.y = placement->sprite_y;
+    /* The callback receives cfg.viewport_pixels, already at C003.
+     * Placement rectangles retain their screen-space origin. Convert once
+     * before F0791 consumes the local destination (DUNVIEW.C:6133-6198). */
+    blit.x = placement->sprite_x - DM1_VIEWPORT_SCREEN_X;
+    blit.y = placement->sprite_y - DM1_VIEWPORT_SCREEN_Y;
     blit.w = placement->sprite_w;
     blit.h = placement->sprite_h;
     blit.forward = placement->forward;

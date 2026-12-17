@@ -8746,7 +8746,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
         moved_map_y = record->mapY + dy[selected_direction];
         csb_v1_runtime_sync_active_group_state_from_record(
             profile, group_thing, thing_record,
-            record->mapIndex, record->mapX, record->mapY, 0, 0);
+            record->mapIndex, record->mapX, record->mapY, 1, 0);
         moved = csb_v1_runtime_move_group_thing_to_square(
             profile, dungeon, group_thing,
             record->mapIndex, record->mapX, record->mapY,
@@ -8858,7 +8858,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 if (behavior == 6 || behavior == 5) return;
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, thing_record, record->mapIndex,
-                    record->mapX, record->mapY, 0, 0);
+                    record->mapX, record->mapY, 1, 0);
                 if (csb_v1_runtime_main_random2(profile) != 0) {
                     visible_distance = csb_v1_runtime_f0200_visible_party_distance(
                         profile, creature_profile, group_thing, creature_count,
@@ -8895,7 +8895,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
 
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, thing_record, record->mapIndex,
-                    record->mapX, record->mapY, 0, 0);
+                    record->mapX, record->mapY, 1, 0);
                 active_state = csb_v1_runtime_active_group_state_for_thing(
                     profile, group_thing);
                 do {
@@ -9122,7 +9122,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         wander_y = record->mapY + dy[scent_direction];
                         csb_v1_runtime_sync_active_group_state_from_record(
                             profile, group_thing, thing_record,
-                            record->mapIndex, record->mapX, record->mapY, 0, 0);
+                            record->mapIndex, record->mapX, record->mapY, 1, 0);
                         active_state = csb_v1_runtime_active_group_state_for_thing(
                             profile, group_thing);
                         cadence_remaining =
@@ -9143,7 +9143,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     wander_dir = csb_v1_runtime_main_random2(profile);
                     csb_v1_runtime_sync_active_group_state_from_record(
                         profile, group_thing, thing_record,
-                        record->mapIndex, record->mapX, record->mapY, 0, 0);
+                        record->mapIndex, record->mapX, record->mapY, 1, 0);
                     active_state = csb_v1_runtime_active_group_state_for_thing(
                         profile, group_thing);
                     for (attempt = 0; attempt < 4; ++attempt) {
@@ -9244,7 +9244,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, record->mapIndex, flee_x, flee_y)) {
                     csb_v1_runtime_sync_active_group_state_from_record(
                         profile, group_thing, thing_record,
-                        record->mapIndex, record->mapX, record->mapY, 0, 0);
+                        record->mapIndex, record->mapX, record->mapY, 1, 0);
                     fled = csb_v1_runtime_move_group_thing_to_square(
                         profile, dungeon, group_thing,
                         record->mapIndex, record->mapX, record->mapY,
@@ -9541,7 +9541,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     csb_v1_runtime_sync_active_group_state_from_record(
                         profile, group_thing, thing_record,
                         record->mapIndex, record->mapX, record->mapY,
-                        0, 0);
+                        1, 0);
                     moved = csb_v1_runtime_move_group_thing_to_square(
                         profile, dungeon, group_thing,
                         record->mapIndex, record->mapX, record->mapY,
@@ -9637,7 +9637,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             record->mapIndex,
                             record->mapX,
                             record->mapY,
-                            0,
+                            1,
                             0);
                         moved = csb_v1_runtime_move_group_thing_to_square(
                             profile, dungeon,
@@ -13417,7 +13417,7 @@ static void csb_v1_runtime_turn_active_group_toward_attack(
         level,
         map_x,
         map_y,
-        0,
+        1,
         0);
     state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
     if (!state) return;

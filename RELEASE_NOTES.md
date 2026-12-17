@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB creature and explosion viewport coordinates and preserve group home squares.
+
 - Correct CSB group prior squares, projectile origins and restored sound/scent behavior.
 
 - Correct CSB group direction, native animation slots, map audio and viewport clipping.

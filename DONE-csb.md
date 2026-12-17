@@ -3183,3 +3183,10 @@ viewport coordinates for rasterization, with a test of the plan contract.
 Restored C20 sounds now honor the party map. S20/S21 F0331 decays scent
 on the party square as the source does; the F20 comparison remains active.
 Focused tests cover both edition and map boundaries.
+
+Creature and explosion sprite handoffs now convert screen-space placement
+to the local F0128 aperture. Phase 3 tests cover D1/D3 group and explosion
+coordinates. Full original-frame geometry remains unverified.
+
+Group behavior synchronization now preserves the F0183 home square.
+C31 and C5 tests cover attack entry and movement toward home.
