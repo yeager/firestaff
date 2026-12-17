@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "nexus_v1_scene_mesh_bind.h"
 #include <assert.h>
 #include <string.h>

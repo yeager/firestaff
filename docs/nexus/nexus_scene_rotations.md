@@ -92,3 +92,23 @@ Build a shared library from `src/nexus/nexus_v1_scene_mesh_bind.c` with
 against the independently indexed and hash-verified retail files.
 Japanese retail frame 1605 has 15 matching meshes among 18 nodes.
 The remaining three do not match the retail index.
+
+## Camera matrix
+
+The camera routine at `0x0608a09c` reads the camera state at
+`0x0609707c`. It changes the Z basis, applies the first translation,
+rotates in the selected order, and applies the negated origin translation.
+The first two source angles are negated before the trigonometric lookup.
+The third is passed unchanged.
+
+`nexus_v1_scene_camera_decode` reads the 36-byte state block.
+`nexus_v1_scene_camera_transform` accepts the initial DMA matrix and
+returns the resulting signed 16.16 matrix. It rejects arithmetic overflow.
+
+Pass `--verify-camera` with `--native-library PATH` to
+`scripts/analyze_nexus_ymir_scene_dma.py` to compare the camera matrix with
+the recorded DMA output. The state is read from capture-end WRAM, so the
+comparison requires a capture in which that state remains unchanged.
+Japanese retail frame 1605 matches all 12 camera coefficients.
+The six rotation orders were also checked using generated inputs with
+Ymir's SCU DSP. Those inputs support arithmetic verification only.

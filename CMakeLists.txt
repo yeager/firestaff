@@ -72164,3 +72164,12 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     set_tests_properties(theron_v1_scene_gate_owner_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+add_executable(test_nexus_v1_scene_camera
+    tests/test_nexus_v1_scene_camera.c
+    src/nexus/nexus_v1_scene_camera.c
+    src/nexus/nexus_v1_scene_node.c
+    src/nexus/nexus_v1_fixed_projection.c
+    src/nexus/nexus_v1_sh2_trig.c)
+target_include_directories(test_nexus_v1_scene_camera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_camera COMMAND test_nexus_v1_scene_camera)
+set_tests_properties(nexus_v1_scene_camera PROPERTIES LABELS "nexus;projection")

@@ -15,6 +15,41 @@ class SceneTransform(ctypes.Structure):
                 ("parent", ctypes.c_uint32), ("matrix", ctypes.c_int32 * 12)]
 
 
+class SceneCamera(ctypes.Structure):
+    _fields_ = [("first", ctypes.c_int32 * 3), ("origin", ctypes.c_int32 * 3),
+                ("angles", ctypes.c_uint16 * 3), ("order", ctypes.c_uint32)]
+
+
+def verify_camera(library, ram, dm, pairs, writes):
+    addresses = [int(row["value"], 0) << 2 for row in writes
+                 if int(row["instruction_pc"], 0) == 0x608a0ce
+                 and row["sh2"] == "master"]
+    if len(addresses) != 1:
+        raise ValueError("Expected one camera matrix address")
+    camera_pairs = [(before, after) for address, before, after in pairs
+                    if address == addresses[0]]
+    if len(camera_pairs) != 1:
+        raise ValueError("Expected one camera DMA pair")
+    decode = library.nexus_v1_scene_camera_decode
+    decode.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(SceneCamera)]
+    transform = library.nexus_v1_scene_camera_transform
+    transform.argtypes = [ctypes.POINTER(SceneCamera), ctypes.c_void_p, ctypes.c_size_t,
+                          ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32)]
+    offset = 0x609707c - 0x06000000
+    camera = SceneCamera()
+    raw = ram[offset:offset + 36]
+    if not decode(raw, len(raw), ctypes.byref(camera)):
+        raise ValueError("Invalid camera state")
+    matrix = ctypes.c_int32 * 12
+    before, after = camera_pairs[0]
+    output = matrix()
+    if not transform(ctypes.byref(camera), dm, len(dm), matrix(*before), output):
+        raise ValueError("Native camera transform failed")
+    if [word & 0xffffffff for word in output] != after:
+        raise ValueError("Native camera differs from DSP DMA output")
+    return 12
+
+
 def receipt(path):
     return dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
 
@@ -24,7 +59,7 @@ def rows(path):
         return list(csv.DictReader(stream))
 
 
-def analyze(dump, dm_bin, frame, root, native_library=None):
+def analyze(dump, dm_bin, frame, root, native_library=None, check_camera=False):
     rotations = analyze_rotations(dump, dm_bin, frame, native_library, root)
     manifest = receipt(dump / "scu-dsp-dma-trace-bundle.txt")
     if any(manifest.get(key) != "1" for key in
@@ -123,6 +158,7 @@ def analyze(dump, dm_bin, frame, root, native_library=None):
             parent_matches += 1
         parents[depth] = after
     native_matches = 0
+    camera_words = 0
     if native_library:
         library = ctypes.CDLL(str(native_library.resolve()))
         transform = library.nexus_v1_scene_node_transforms
@@ -141,11 +177,15 @@ def analyze(dump, dm_bin, frame, root, native_library=None):
         results = (SceneTransform * count.value)()
         if not transform(*args, results, count.value, ctypes.byref(count)):
             raise ValueError("Native scene hierarchy transform failed")
+        if check_camera:
+            camera_words = verify_camera(library, ram, data_bytes, pairs, writes)
         for result, (address, _), (_, _, after) in zip(results, nodes, scene_pairs):
             if result.address != address or [word & 0xffffffff for word in result.matrix] != after:
                 raise ValueError("Native scene transform differs from DSP DMA output")
             native_matches += 1
-    return {"frame": frame, "scene_nodes": len(scene_pairs), "dma_pairs": len(pairs),
+    if check_camera and not native_library:
+        raise ValueError("Camera verification requires a native library")
+    return {"frame": frame, "camera_matrix_words": camera_words, "scene_nodes": len(scene_pairs), "dma_pairs": len(pairs),
             "scene_matrix_words": len(scene_pairs) * 24, "parent_matches": parent_matches,
             "native_matrix_matches": native_matches,
             "limits": "Captured nonzero rotations cover operation 5. Visibility remains unverified."}
@@ -158,8 +198,10 @@ def main():
     parser.add_argument("--frame", required=True, type=int)
     parser.add_argument("--root", required=True, type=lambda s: int(s, 0))
     parser.add_argument("--native-library", type=Path)
+    parser.add_argument("--verify-camera", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.dump, args.dm_bin, args.frame, args.root, args.native_library), indent=2))
+    print(json.dumps(analyze(args.dump, args.dm_bin, args.frame, args.root, args.native_library,
+                          args.verify_camera), indent=2))
 
 
 if __name__ == "__main__":
