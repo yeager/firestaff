@@ -393,3 +393,35 @@ session is authentic but is not a title/menu render candidate:
 It must therefore remain excluded from title and menu admission.  It is useful
 as a real-data regression input for the capture-only decoders, not as a
 substitute for the missing same-session title/menu capture.
+
+## Live leader selection
+
+The authentic BKR state was replayed four times with no input, L once, L
+twice and R once. WorkRAM at `0x0608009c` held leader indices 3, 2, 1
+and 0 respectively. A bounded write trace recorded the L transition at
+`0x06036c70` inside `FUN_06036bd4`. The same trace recorded writes
+to the old and new champion flags at `0x06036c10` and `0x06036c6e`.
+A separate trace records the redraw write at `0x06036c78` to
+`0x060798e0`. The trace bundles report no dropped rows.
+
+The retail SH-2 instructions use the context word at `0x06080090` as
+the party count and the long at context offset `0x0c` as the leader
+index. The selection loop walks the `0x13c`-byte champion records in
+the requested direction, wrapping at the party count and skipping
+records whose first long is zero. It marks the old record with
+`0x04008000`, marks the new record with `0x04008080`, stores the
+index, and ORs the redraw word with `0x50` when the index changes.
+The preceding helper call remains outside this selection stage.
+
+`nexus_v1_saturn_leader_cycle` implements this bounded stage on
+separate Saturn-order spans. It rejects invalid contexts and an
+all-zero roster without changing the spans. The retail loop has no
+bounded exit for the latter case. This helper is not yet wired to host
+input or the live HUD state.
+
+Run `python3 scripts/verify_nexus_saturn_leader_trace.py <DM.BIN> <evidence-directory>`
+to check the pinned source instructions, four snapshots and the three
+selection and redraw writes. The external evidence directory is
+`nexus_leader_ram_20261218`. Set `FIRESTAFF_NEXUS_LEADER_RAM_DIR` to
+that directory when running `nexus_v1_saturn_leader` to exercise the
+native helper against the captured contexts.

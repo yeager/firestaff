@@ -2638,7 +2638,10 @@ are 1,6,7,8 for slot 0, 5,2,7,8 for slot 1, 5,6,3,8 for slot 2, and
 `python3 scripts/verify_nexus_stabg_native_leaders.py <STABG.BIN> <slots-directory> <fourth.png>`
 with the retained screenshots in slot0, slot1 and slot2 subdirectories.
 The verifier pins their hashes. The captures establish panel selection for
-these states. The guest RAM field owning leader selection remains unproven.
+these states. A subsequent SH-2 write trace identifies the live leader
+index at `0x0608009c` and the selection routine. See
+`nexus_sh2_startup_decompilation.md` for the bounded native implementation
+and remaining integration work.
 
 The gameplay scene can now render directly from the 16-byte Saturn placement
 record with `nexus_v1_game_scene_render_placement`. It checks that the

@@ -142,7 +142,9 @@ party member and R returned to the first. The before/after game captures are
 in [`nexus-leader-cycle-debug-20261025`](../../parity-evidence/verification/nexus-leader-cycle-debug-20261025/README.md).
 Firestaff routes its existing Tab “cycle champion” input through the loaded
 Nexus party order, matching the manual's leader-change control. The captures
-establish the retail behavior, but do not identify the guest RAM leader field.
+establish the retail behavior. A later four-state WorkRAM comparison
+and SH-2 write trace identify the live leader field at `0x0608009c`.
+See `nexus_sh2_startup_decompilation.md` for the selection-stage evidence.
 The retail PLRD roster has no live/dead field, so Firestaff does not treat its
 zero-initialized runtime `alive` member as proof that a selected champion is
 dead. Leader cycling accepts a roster-backed party member with positive

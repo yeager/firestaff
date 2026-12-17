@@ -740,6 +740,15 @@ set_tests_properties(nexus_v1_champion_plrd PROPERTIES
     ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus"
     LABELS "nexus;champions;real-media;tier4")
 
+add_executable(test_nexus_v1_saturn_leader
+    tests/test_nexus_v1_saturn_leader.c
+    src/nexus/nexus_v1_saturn_leader.c)
+target_include_directories(test_nexus_v1_saturn_leader PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_saturn_leader COMMAND test_nexus_v1_saturn_leader)
+set_tests_properties(nexus_v1_saturn_leader PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;input;real-media")
+
 add_executable(test_nexus_v1_saturn_position
     tests/test_nexus_v1_saturn_position.c
     src/nexus/nexus_v1_saturn_position.c
