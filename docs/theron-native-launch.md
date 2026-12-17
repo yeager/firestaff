@@ -407,3 +407,6 @@ controlled returns. Timed service integration remains open.
 
 The main initialization helper now executes the regional palette loop and
 mapper through the next far-call boundary.
+
+The $45CA continuation now reaches $4C16 on both regions with live nested
+record and I/O state.

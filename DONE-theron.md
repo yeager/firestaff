@@ -1,3 +1,7 @@
+## 2026-12-17 — advance nested banked record path
+
+- Verify live $45CA calls, nested record operations and I/O through $4C16 on JP and US.
+
 ## 2026-12-17 — execute main palette initialization
 
 - Extend $411F through the live palette loop and mapper to the next regional far call.
