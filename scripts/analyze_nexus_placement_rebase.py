@@ -193,6 +193,22 @@ def main():
             if (not movement(dm, len(dm), heading, scale, offsets) or
                     (offsets[0], offsets[2]) != target):
                 parser.error("native movement vector differs from the trace")
+            # Exercise the native vector producer and normalizer together.
+            # The middle word is owned by a separate source path.
+            candidate_offsets = (ctypes.c_int32 * 3)(signed32(old[2]), 0,
+                                                       signed32(old[3]))
+            if not movement(dm, len(dm), heading, scale, candidate_offsets):
+                parser.error("native movement rejected the source data")
+            candidate = struct.pack(">4I", old[0], old[1],
+                                    candidate_offsets[0] & 0xffffffff,
+                                    candidate_offsets[2] & 0xffffffff)
+            normalized_bytes = ctypes.create_string_buffer(16)
+            if normalize(candidate, 16, 64, 64, normalized_bytes, 16) < 0:
+                parser.error("native normalization rejected moved placement")
+            normalized_words = struct.unpack(">4I", normalized_bytes.raw)
+            if (normalized_words[0], normalized_words[2], normalized_words[3]) != (
+                    new[0], new[2], new[3]):
+                parser.error("composed movement differs from the placement trace")
             scales[scale] += 1
         delta = tuple(signed_word(new_high[i] - result[i]) for i in range(2))
         deltas[delta] += 1
