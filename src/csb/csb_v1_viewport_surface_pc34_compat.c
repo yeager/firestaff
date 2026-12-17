@@ -69,3 +69,31 @@ int csb_v1_viewport_surface_blit_projectile_pc34(
     }
     return 1;
 }
+
+int csb_v1_viewport_surface_blit_creature_pc34(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y, int mirror,
+    int transparent_color, const uint8_t palette[16])
+{
+    int sy;
+    if (!viewport || !source || !palette || stride < CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34 ||
+        source_width <= 0 || source_height <= 0) return 0;
+    /* F0791:3394-3420 and F0635:2388-2410 clip the bitmap to C004.
+     * Preserve the source offsets when the C3200 anchor crosses an edge. */
+    for (sy = 0; sy < source_height; ++sy) {
+        const int64_t dy = (int64_t)y + sy;
+        int sx;
+        if (dy < 0 || dy >= CSB_V1_VIEWPORT_SCREEN_HEIGHT_PC34) continue;
+        for (sx = 0; sx < source_width; ++sx) {
+            const int64_t dx = (int64_t)x + sx;
+            uint8_t color;
+            if (dx < 0 || dx >= CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34) continue;
+            color = source[(size_t)sy * (size_t)source_width +
+                           (size_t)(mirror ? source_width - 1 - sx : sx)];
+            if (transparent_color >= 0 && color == (uint8_t)transparent_color)
+                continue;
+            viewport[(size_t)dy * (size_t)stride + (size_t)dx] = palette[color & 15u];
+        }
+    }
+    return 1;
+}

@@ -69534,10 +69534,10 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
         const int anchorY = y + h;
         drawX = anchorX - spriteW / 2;
         drawY = anchorY - spriteH;
-        m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
-                                       drawX, drawY, spriteW, spriteH,
-                                       transparentColor, useMirror, palette);
-        return 1;
+        if (fbH < M11_VIEWPORT_H) return 0;
+        return csb_v1_viewport_surface_blit_creature_pc34(
+            framebuffer, fbW, slot->pixels, spriteW, spriteH,
+            drawX, drawY, useMirror, transparentColor, palette);
     }
 
     /* Mirror only when the original pose needs it. Side placement has
@@ -88436,7 +88436,11 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         /* PANEL.C F0355 owns G0423 without changing CLIKCHAM.C G0411.
          * Close the previous chest before assigning the new panel owner. */
-        if (m11_is_dm1_source_kind(state->sourceKind)) {
+        if (m11_is_dm1_source_kind(state->sourceKind) ||
+            (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile))) {
+            /* PANEL.C F0355:2315-2320 closes G0426 before F0347
+             * expands the newly selected inventory. */
             DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
         }
         state->dm1InventoryChampionOrdinal = sameOpen ? 0 : championIndex + 1;
@@ -88492,7 +88496,9 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * action-hand container before returning to F0380. The
      * previous chest was closed before assigning this inventory ordinal.
      * This narrow transaction does not replace candidate/scroll rendering. */
-    if (m11_dm1_english_input_identity(state) &&
+    if ((m11_dm1_english_input_identity(state) ||
+         (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+             (const CSB_V1_BootProfile *)state->csbBootProfile))) &&
         !state->candidateMirrorPanelActive &&
         THING_GET_TYPE(state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {

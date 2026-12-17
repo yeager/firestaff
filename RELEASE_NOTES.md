@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB creature viewport clipping, active-group teleporter rotation and F31 inventory chest transitions.
+
 - Correct CSB initial creature aspects on map activation and generation.
 
 - Correct CSB F31 native inventory portraits and off-party creature activation.

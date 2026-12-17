@@ -3204,3 +3204,5 @@ local runtime build for execution.
 F0195 map activation and F0185 creature generation now initialize aspects
 through F0183/F0179 on the party map. Source-oracle tests check draw order
 and the generated group's first aspect. Off-party groups remain inactive.
+
+CSB creature drawing clips to the 224×136 viewport while retaining the page stride. F0262 teleporter rotations use active group directions on the party map. F31 inventory changes close the previous chest and expand the new action-hand container. Edge and tick regressions passed on the build host; the F31 chest transition was checked with isolated callbacks.

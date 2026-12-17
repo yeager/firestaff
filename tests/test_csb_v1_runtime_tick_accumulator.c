@@ -12377,6 +12377,17 @@ static void test_c37_group_approach_teleporter_rotation(void)
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].directions = 1u;
+    profile.active_group_state[0].cells = 0u;
+    profile.active_group_state[0].target_map_x = 0;
+    profile.active_group_state[0].target_map_y = 1;
+    profile.active_group_state[0].last_move_time = profile.game_time - 127u;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -12402,10 +12413,9 @@ static void test_c37_group_approach_teleporter_rotation(void)
     CHECK(profile.audio_runtime.totalRequests >= 2u,
           "F0267 requests audible creature teleporter buzzes on the party map");
     flags = test_get_le16(raw, 114);
-    CHECK(raw[105] == 2u && ((flags >> 8) & 0x03u) == 0u,
-          "C37 group chained teleporter applies two F0262 relative rotations");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(raw[105] == 2u && ((flags >> 8) & 0x03u) == 3u,
+          "C37 F0262 rotates active directions, ignoring stale raw direction");
+    event_index = find_queued_group_boundary(&profile);
     CHECK(event_index >= 0 &&
               profile.timeline_queue.events[event_index].b_mapX == 2 &&
               profile.timeline_queue.events[event_index].b_mapY == 1,

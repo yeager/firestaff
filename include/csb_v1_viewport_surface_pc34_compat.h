@@ -35,6 +35,13 @@ int csb_v1_viewport_surface_blit_projectile_pc34(
     int source_width, int source_height, int x, int y,
     int draw_width, int draw_height, int flip_flags);
 
+/* Copy a native C3200 creature bitmap into the local F0128 aperture.
+ * Stride belongs to the enclosing page. Pixels outside C004 are preserved. */
+int csb_v1_viewport_surface_blit_creature_pc34(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y, int mirror,
+    int transparent_color, const uint8_t palette[16]);
+
 const char *csb_v1_viewport_screen_surface_source_evidence_pc34(void);
 
 #endif

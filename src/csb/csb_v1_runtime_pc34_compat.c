@@ -7800,6 +7800,17 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         group.directions_packed =
             csb_v1_runtime_repeated_group_direction_pack(direction);
         group.cells_packed = (uint16_t)group_record[5];
+        /* DUNGEON.C F0145/F0147 read the ACTIVE_GROUP on the party
+         * map. The C04's packed cells and facing can be stale during
+         * movement and must not drive F0262 rotation. */
+        if (current_map_index == profile->current_level) {
+            CSB_V1_RuntimeActiveGroupState *active =
+                csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
+            if (active) {
+                group.directions_packed = active->directions;
+                group.cells_packed = active->cells;
+            }
+        }
         group.behavior = (int)(flags & 0x000Fu);
         group.active_group_index = 0;
         group.source_map_index = current_map_index;
@@ -7828,6 +7839,15 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             &thing_type,
             &thing_size);
         if (!group_record || thing_type != 4 || thing_size < 16) break;
+        if (current_map_index == profile->current_level) {
+            CSB_V1_RuntimeActiveGroupState *active =
+                csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
+            if (active) {
+                active->directions = result.directions_packed;
+                active->cells = (uint8_t)result.cells_packed;
+            }
+        }
+        /* Keep the raw C04 mirror usable when the group changes maps. */
         group_record[5] = (uint8_t)(result.cells_packed & 0xFFu);
         flags = csb_v1_runtime_read_u16(group_record + 14);
         flags = (uint16_t)((flags & ~(uint16_t)(0x03u << 8)) |

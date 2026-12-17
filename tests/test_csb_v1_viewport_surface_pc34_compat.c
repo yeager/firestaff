@@ -15,8 +15,36 @@ static int expect_int(const char *label, int got, int expected)
     return 1;
 }
 
+static int test_creature_viewport_edges(void)
+{
+    static uint8_t page[320 * 200], expected[320 * 200];
+    const uint8_t source[12] = {1, 2, 3, 4, 5, 10, 7, 8, 9, 11, 12, 13};
+    uint8_t palette[16];
+    uint8_t *viewport = page + 33 * 320;
+    for (int i = 0; i < 16; ++i) palette[i] = (uint8_t)i;
+    palette[11] = 14;
+    memset(page, 0xee, sizeof(page));
+    memset(expected, 0xee, sizeof(expected));
+    /* Mirrored source at (-2,-1) exposes 10 and 5, then 11 and 9. */
+    expected[33 * 320] = 0xee;
+    expected[33 * 320 + 1] = 5;
+    expected[34 * 320] = 14;
+    expected[34 * 320 + 1] = 9;
+    expected[(33 + 135) * 320 + 223] = 1;
+    if (!csb_v1_viewport_surface_blit_creature_pc34(
+            viewport, 320, source, 4, 3, -2, -1, 1, 10, palette) ||
+        !csb_v1_viewport_surface_blit_creature_pc34(
+            viewport, 320, source, 4, 3, 223, 135, 0, 10, palette) ||
+        memcmp(page, expected, sizeof(page))) {
+        fprintf(stderr, "Creature viewport clipping or stride mismatch\n");
+        return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
+    if (test_creature_viewport_edges()) return 1;
     uint8_t screen[320 * 200];
     uint8_t *viewport = NULL;
     int stride = 0;
