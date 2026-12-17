@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_BANK_CANDIDATES_H
 
 #include "nexus_v1_scene_projected_candidates.h"
+#include "nexus_v1_flat_grid_project.h"
 
 typedef struct {
     const uint8_t *descriptors; /* Packed 10-byte big-endian records. */
@@ -24,6 +25,13 @@ typedef struct {
  * Output and count remain unchanged on failure. No draw order is implied. */
 int nexus_v1_scene_bank_candidates(
     const Nexus_V1_DgnStructure3MeshEntryReceipt *receipt,
+    const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *state,
+    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count);
+/* Resolve a generated ground projection. Its selectors already include the
+ * grid selector base, so the retail mesh material offset is not applied.
+ * The caller binds the remaining state to the same scene instance. */
+int nexus_v1_scene_ground_bank_candidates(const Nexus_V1_FlatGridProjection *receipt,
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *state,
     Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count);

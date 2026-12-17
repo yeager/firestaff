@@ -8,7 +8,7 @@ static uint16_t word(const uint8_t *p)
 
 static int resolve(const Nexus_V1_DgnStructure3Face *face,
     const uint16_t (*screen)[2], size_t vertices, uint32_t visibility,
-    const Nexus_V1_SceneBankCandidateState *state, Nexus_V1_SceneFaceCandidate *out)
+    const Nexus_V1_SceneBankCandidateState *state, Nexus_V1_SceneFaceCandidate *out, int ground)
 {
     Nexus_V1_SceneFaceCandidate result = {0};
     Nexus_V1_SceneFaceMaterialInput material;
@@ -32,12 +32,20 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
     else if (result.material.projection_mode != 1) result.path = NEXUS_V1_FACE_OTHER_PATH;
     else {
         if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
-            !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control))
-            return 0;
+            !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control)) return 0;
+        /* The clipper replaces wholly offscreen faces with four identical
+         * sentinel corners. Such ground faces have zero raster area. */
+        if (ground && result.texture.corners[0] == UINT32_C(0xffffff80) &&
+            result.texture.corners[1] == UINT32_C(0xffffff80) &&
+            result.texture.corners[2] == UINT32_C(0xffffff80) &&
+            result.texture.corners[3] == UINT32_C(0xffffff80)) {
+            result.path = NEXUS_V1_FACE_SKIPPED;
+            *out = result;
+            return 1;
+        }
         control ^= result.material.material_control;
         result.texture.descriptor_index = (uint16_t)(control & 0x7ffu);
-        if (!state->bank.descriptors || result.texture.descriptor_index < state->bank.first)
-            return 0;
+        if (!state->bank.descriptors || result.texture.descriptor_index < state->bank.first) return 0;
         offset = (size_t)result.texture.descriptor_index - state->bank.first;
         if (offset >= state->bank.count || offset > SIZE_MAX / 10u) return 0;
         fields.rotation_control = control;
@@ -54,28 +62,50 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
     return 1;
 }
 
-int nexus_v1_scene_bank_candidates(const Nexus_V1_DgnStructure3MeshEntryReceipt *receipt,
+static int candidates(size_t n, size_t vertices,
     const Nexus_V1_SceneNodeProjectionBuffers *p, const Nexus_V1_SceneBankCandidateState *state,
-    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count)
+    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count, int ground)
 {
-    Nexus_V1_SceneFaceCandidate candidate;
-    size_t i, n, vertices;
+    size_t i;
     unsigned pass;
-    if (!receipt || !receipt->valid || !receipt->source_identity_valid ||
-        receipt->face_count <= 0 || receipt->vertex_count <= 0 || !p || !state ||
-        !output || !count || !p->faces || !p->screen || !p->flags) return 0;
-    n = (size_t)receipt->face_count;
-    vertices = (size_t)receipt->vertex_count;
-    if (p->face_capacity < receipt->face_count || p->vertex_capacity < receipt->vertex_count ||
+    if (!n || !vertices || !p || !state || !output || !count ||
+        !p->faces || !p->screen || !p->flags ||
+        p->face_capacity < 0 || p->vertex_capacity < 0) return 0;
+    if ((size_t)p->face_capacity < n || (size_t)p->vertex_capacity < vertices ||
         p->projected_face_capacity < n || p->projected_vertex_capacity < vertices ||
         capacity < n) return 0;
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < n; ++i) {
+            Nexus_V1_SceneFaceCandidate candidate;
             if (!resolve(&p->faces[i], (const uint16_t (*)[2])p->screen, vertices,
-                    p->flags[i], state, &candidate)) return 0;
+                    p->flags[i], state, &candidate, ground)) return 0;
             if (pass) output[i] = candidate;
         }
     }
     *count = n;
     return 1;
+}
+
+int nexus_v1_scene_bank_candidates(const Nexus_V1_DgnStructure3MeshEntryReceipt *receipt,
+    const Nexus_V1_SceneNodeProjectionBuffers *p, const Nexus_V1_SceneBankCandidateState *state,
+    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count)
+{
+    if (!receipt || !receipt->valid || !receipt->source_identity_valid ||
+        receipt->face_count <= 0 || receipt->vertex_count <= 0) return 0;
+    return candidates((size_t)receipt->face_count, (size_t)receipt->vertex_count,
+                      p, state, output, capacity, count, 0);
+}
+
+int nexus_v1_scene_ground_bank_candidates(const Nexus_V1_FlatGridProjection *receipt,
+    const Nexus_V1_SceneNodeProjectionBuffers *p, const Nexus_V1_SceneBankCandidateState *state,
+    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count)
+{
+    Nexus_V1_SceneBankCandidateState ground;
+    if (!receipt || !state || !receipt->face_count ||
+        receipt->face_count > SIZE_MAX / 4u ||
+        receipt->vertex_count != receipt->face_count * 4u) return 0;
+    ground = *state;
+    ground.material_base = 0;
+    return candidates(receipt->face_count, receipt->vertex_count, p, &ground,
+                      output, capacity, count, 1);
 }

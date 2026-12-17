@@ -162,6 +162,51 @@ int main(int argc, char **argv)
             memcmp(a.screen, b.screen, ga.vertex_count * sizeof(*a.screen)) ||
             memcmp(a.masks, b.masks, ga.vertex_count * sizeof(*a.masks)) ||
             memcmp(a.flags, b.flags, ga.face_count * sizeof(*a.flags))) return 24;
+        {
+            Nexus_V1_SceneBankCandidateState ground_state = bank_state;
+            size_t na = 0, nb = 0, j, textured = 0, skipped = 0;
+            /* The captured ground faces contain the already relocated
+             * selectors. Compare their candidate resolution with the
+             * source-generated faces using the same projected coordinates. */
+            for (j = 0; j < ga.face_count; ++j) {
+                const uint8_t *f = ram + 0x6ee48 + 12 * j;
+                unsigned k;
+                for (k = 0; k < 4; ++k)
+                    bb.faces[j].vertex_indexes[k] = (uint16_t)((f[2*k] << 8) | f[2*k+1]);
+                bb.faces[j].flags = f[8];
+                bb.faces[j].raw_byte_9 = f[9];
+                bb.faces[j].fill_selector = (uint16_t)((f[10] << 8) | f[11]);
+                bb.faces[j].triangle = 0;
+            }
+            if (memcmp(ba.faces, bb.faces, ga.face_count * sizeof(*ba.faces))) return 28;
+            ground_state.material_base = 0;
+            if (!nexus_v1_scene_ground_bank_candidates(&ga, &ba, &bank_state,
+                    bank_candidates, CAP, &na) ||
+                !nexus_v1_scene_ground_bank_candidates(&gb, &bb, &ground_state,
+                    reference_candidates, CAP, &nb) || na != nb) return 26;
+            for (j = 0; j < na; ++j) {
+                const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j], *y = &reference_candidates[j];
+                textured += x->path == NEXUS_V1_FACE_TEXTURED;
+                skipped += x->path == NEXUS_V1_FACE_SKIPPED;
+                if (x->path != y->path ||
+                    x->material.material_control != y->material.material_control ||
+                    x->material.write_back != y->material.write_back ||
+                    x->material.replacement_flags != y->material.replacement_flags ||
+                    x->material.replacement_material != y->material.replacement_material ||
+                    (x->path == NEXUS_V1_FACE_TEXTURED &&
+                     (x->texture.descriptor_index != y->texture.descriptor_index ||
+                      memcmp(x->texture.corners, y->texture.corners, sizeof(x->texture.corners)) ||
+                      x->texture.words.control != y->texture.words.control ||
+                      x->texture.words.pmod != y->texture.words.pmod ||
+                      x->texture.words.colour != y->texture.words.colour ||
+                      x->texture.words.source != y->texture.words.source ||
+                      x->texture.words.size != y->texture.words.size))) return 27;
+            }
+            if (!textured || !skipped) return 29;
+            na = 123;
+            if (nexus_v1_scene_ground_bank_candidates(&ga, &ba, &bank_state,
+                    bank_candidates, ga.face_count - 1, &na) || na != 123) return 30;
+        }
         ga.vertex_count = 123;
         if (nexus_v1_title_scene_project_ground(&transformed[count - 1], dgn,
                 (size_t)dgn_size, &window, selector, grid_flags.flags, direction,

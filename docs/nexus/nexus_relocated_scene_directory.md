@@ -309,3 +309,11 @@ scene window and texture flags. The real-data title test compares all 484
 projected vertices and 121 face flags with the flat-grid projector. It also
 checks that the trailing built-in node is rejected. Ceiling geometry, live
 window selection, and draw submission remain separate work.
+
+The ground candidate path consumes the generated projection and its already
+based selectors. It resolves against the loaded scene bank without applying
+the retail mesh offset again. Wholly offscreen ground faces with four identical
+clip sentinel corners are skipped for raster purposes. The title test compares
+the generated face records with the captured ground records and checks the
+candidate results for both. Command ordering and live scene ownership remain
+unverified.
