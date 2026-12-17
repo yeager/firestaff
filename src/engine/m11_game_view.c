@@ -5073,6 +5073,45 @@ static int m11_csb_viewport_explosion_sprite_drawer(
         screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
     }
+    if (blit->d0c_pattern) {
+        static const uint8_t smoke_palette[16] = {
+            0,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15
+        };
+        static const uint8_t native_black_key[16] = {
+            10,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+        };
+        static const uint8_t native_smoke_black_key[16] = {
+            10,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15
+        };
+        const uint8_t *palette;
+        unsigned int graphic = (unsigned int)blit->graphic_index;
+        const M11_AssetSlot *asset;
+        M11_GameViewState *state = (M11_GameViewState *)ctx->state;
+        /* MEDIA720 M636 starts at 351; PC34 M636 starts at 489.
+         * F0133 fills the local 224x136 viewport with native pattern units. */
+        const int native_black_keyed = ctx->state->assetLoader.csbAmiga ||
+            ctx->state->assetLoader.csbFmtowns;
+        /* MEDIA746/713 uses C00 for the final F0132; PC34's
+         * MEDIA525 uses the supplied C10. Map C00 to the skipped key
+         * only for the native black-keyed paths. */
+        palette = native_black_keyed
+            ? (blit->is_smoke ? native_smoke_black_key : native_black_key)
+            : (blit->is_smoke ? smoke_palette : NULL);
+        if (native_black_keyed) {
+            if (graphic < 489u || graphic > 497u) return 0;
+            graphic -= 138u;
+        }
+        if (!m11_csb_install_runtime_source_graphic(ctx->state, graphic))
+            return 0;
+        asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            asset->width == 0 || asset->height == 0) return 0;
+        return csb_v1_atari_f0133_fill_indexed_box(
+            asset->pixels, (int)asset->width, (int)asset->height,
+            blit->d0c_last_unit, blit->d0c_first_unit, screen_pixels,
+            screen_stride, 0, 0, 224, 136, blit->transparent_color,
+            palette) >= 0;
+    }
     /* ReDMCSB DUNVIEW.C F0115 lines 5916-6200 draws explosions in a
      * final pass with F0114/F0675 bitmap selection.  CSB PC34 shares
      * the DM1 explosion bitmap aspect mapping for this M11 bridge. */
@@ -19100,6 +19139,14 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
     } else if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_UTILITY) {
+        if (!csb_v1_boot_bind_fmtowns_switch_language(
+                (CSB_V1_BootProfile *)state->csbBootProfile,
+                state->csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE
+                    ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN)) {
+            m11_set_status(state, "CSB FM TOWNS", "LANGUAGE MEDIA REQUIRED");
+            return M11_GAME_INPUT_IGNORED;
+        }
+
         /* AUTOEXEC.BAT exits 2/5 into the separate F31 C06_CEDT owner.
          * The English frame is admitted only after UTILE's P3/menu/font
          * chain verifies. F31J's captured first chooser has its own
@@ -19111,6 +19158,14 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
     } else if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_GAME) {
+        if (!csb_v1_boot_bind_fmtowns_switch_language(
+                (CSB_V1_BootProfile *)state->csbBootProfile,
+                state->csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE
+                    ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN)) {
+            m11_set_status(state, "CSB FM TOWNS", "LANGUAGE MEDIA REQUIRED");
+            return M11_GAME_INPUT_IGNORED;
+        }
+
         /* AUTOEXEC.BAT maps exits 3/6 to CHTWJ/CHTWE.  The game program,
          * not SWITCHTW and never the PC3.4 launcher, owns STARTUP1.C's
          * F0435 load loop and ENTRANCE.C's F0807 prison sequence. */

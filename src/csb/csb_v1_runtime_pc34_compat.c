@@ -10717,12 +10717,14 @@ static int csb_v1_runtime_apply_explosion_party_action(
         int scaled_attack = 0;
         int selected_wounds = 0;
 
+        /* F0324 evaluates M002_RANDOM for every party slot before
+         * F0321 rejects dead or candidate champions. */
+        randomized_attack = base_attack +
+            F0732_COMBAT_RngRandom_Compat(rng, random_window);
         if (i + 1 == profile->candidate_champion_ordinal ||
             champion->CurrentHealth <= 0) {
             continue;
         }
-        randomized_attack = base_attack +
-            F0732_COMBAT_RngRandom_Compat(rng, random_window);
         if (randomized_attack < 1) randomized_attack = 1;
         if (!csb_v1_runtime_fill_defender_combat_snapshot(
                 profile,
@@ -17727,7 +17729,7 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
     adjusted = power / 25 + 8;
     if (type == 12 && profile->timeline_queue.eventCount >=
             profile->timeline_queue.maxEvents) return 0;
-    if (type == 14 && !profile->csbwin_random_seed_valid) return 0;
+    if (type == 14 && champion->Wounds && !profile->csbwin_random_seed_valid) return 0;
 
     switch (type) {
     case 6:

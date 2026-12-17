@@ -3659,21 +3659,36 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                 &placement)) {
             continue;
         }
-        (void)csb_v1_viewport_runtime_bind_explosion_sprite(
-            explosion,
-            &placement);
+        if (!csb_v1_viewport_runtime_bind_explosion_sprite(
+                explosion, &placement)) continue;
         /* ReDMCSB DUNVIEW.C F0115 lines 5916-6200 restarts the thing list
          * for explosions after all object/creature/projectile cells and maps
          * D3L2/D3R2 through C3014/C3031 via G2034. */
         if (cfg->explosion_sprite_drawer) {
             CSB_V1_ViewportRuntimeExplosionSpriteBlit blit;
-            if (csb_v1_viewport_runtime_explosion_sprite_blit(
-                    &placement, &blit) &&
-                cfg->explosion_sprite_drawer(
-                    cfg->explosion_sprite_user,
-                    &blit,
-                    cfg->viewport_pixels,
-                    cfg->viewport_stride)) {
+            if (!csb_v1_viewport_runtime_explosion_sprite_blit(
+                    &placement, &blit)) continue;
+            if (placement.forward == 0 && placement.side == 0) {
+                int last_random, first_random;
+                /* DUNVIEW.C F0115:6032-6063 selects M636 and F0133
+                 * for D0C. M004(4) precedes M003(64) on shared G0349.
+                 * Missing source RNG may not be replaced by host RNG. */
+                if (!cfg->field_random_state ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(3), &last_random) ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(63), &first_random))
+                    continue;
+                blit.d0c_pattern = 1;
+                blit.d0c_first_unit = first_random;
+                blit.d0c_last_unit = 87 + last_random;
+                blit.graphic_index = dm1_v1_explosion_pattern_graphic_index(
+                    explosion->explosionType, explosion->attack);
+                if (blit.graphic_index < 0) continue;
+            }
+            if (cfg->explosion_sprite_drawer(
+                    cfg->explosion_sprite_user, &blit,
+                    cfg->viewport_pixels, cfg->viewport_stride)) {
                 ++cfg->runtime_explosion_sprite_drawn_count;
                 continue;
             }
@@ -5527,6 +5542,16 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.door_front_transaction_callback =
         csb_v1_viewport_f31_door_front_transaction_pc34;
     vp.door_front_transaction_user_data = cfg;
+    /* ReDMCSB BLITMASK.C F0133 MEDIA720/713 uses C00 for
+     * the final F0132, after converting the field's transparent color
+     * to black. MEDIA525 uses the supplied color instead. */
+    vp.field_final_black_transparent = cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
     vp.field_animation_tick = cfg->field_animation_tick;
     vp.field_phase_callback = cfg->field_random_state
         ? csb_v1_viewport_f0113_next_field_phase : NULL;

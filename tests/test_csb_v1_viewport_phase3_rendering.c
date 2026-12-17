@@ -72,6 +72,9 @@ typedef struct {
     int frame;
     int max_frames;
     int attack;
+    int d0c_pattern;
+    int d0c_first_unit;
+    int d0c_last_unit;
 } TestRuntimeSpritePlacementCapture;
 
 typedef struct {
@@ -181,6 +184,9 @@ static int test_explosion_sprite_drawer(
         capture->frame = blit->frame;
         capture->max_frames = blit->max_frames;
         capture->attack = blit->attack;
+        capture->d0c_pattern = blit->d0c_pattern;
+        capture->d0c_first_unit = blit->d0c_first_unit;
+        capture->d0c_last_unit = blit->d0c_last_unit;
     }
     screen_pixels[(DM1_VIEWPORT_SCREEN_Y + blit->viewport_y) *
                       screen_stride +
@@ -483,6 +489,7 @@ static void test_real_session_blocks_synthetic_teleporter_field(void)
 }
 
 static int s_test_real_field_provider_calls;
+static int s_test_field_black_mode;
 
 static int test_real_field_graphic_provider(void *user_data,
                                             int graphic_index,
@@ -491,6 +498,7 @@ static int test_real_field_graphic_provider(void *user_data,
                                             int *out_height)
 {
     static uint8_t field[32 * 32];
+    static const uint8_t black_field[32 * 32] = {0};
     static uint8_t mask[32 * 32];
     static int initialized;
     (void)user_data;
@@ -498,13 +506,15 @@ static int test_real_field_graphic_provider(void *user_data,
         graphic_index < 70 || graphic_index > 76) {
         return 0;
     }
+    if (s_test_field_black_mode == 2 && graphic_index == 76) return 0;
     ++s_test_real_field_provider_calls;
     if (!initialized) {
         memset(field, 0x2bu, sizeof(field));
         memset(mask, 1, sizeof(mask));
         initialized = 1;
     }
-    *out_pixels = graphic_index == 76 ? field : mask;
+    *out_pixels = graphic_index == 76
+        ? (s_test_field_black_mode == 1 ? black_field : field) : mask;
     *out_width = 32;
     *out_height = 32;
     return 1;
@@ -547,6 +557,34 @@ static void test_real_session_draws_source_teleporter_field(void)
     }
     check_true("real.teleporter.source.pixels_drawn", source_pixels > 0);
     check_true("real.teleporter.source.no_synthetic_cyan", 1);
+    {
+        CSB_V1_RuntimeProfile runtime;
+        uint8_t baseline[320 * 200];
+        const uint32_t initial_random = UINT32_C(0x12345678);
+        memset(&runtime, 0, sizeof(runtime));
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        cfg.runtime_profile = &runtime;
+        memset(baseline, 0x55, sizeof(baseline));
+        cfg.viewport_pixels = baseline;
+        field_random_state = initial_random;
+        s_test_field_black_mode = 2;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        memset(screen, 0x55, sizeof(screen));
+        cfg.viewport_pixels = screen;
+        field_random_state = initial_random;
+        s_test_field_black_mode = 1;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_true("real.teleporter.native_black_is_transparent",
+                   memcmp(screen, baseline, sizeof(screen)) == 0);
+        cfg.runtime_profile = NULL;
+        memset(screen, 0x55, sizeof(screen));
+        field_random_state = initial_random;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_true("real.teleporter.pc_black_is_opaque",
+                   memcmp(screen, baseline, sizeof(screen)) != 0);
+        s_test_field_black_mode = 0;
+    }
+
 }
 
 static void test_runtime_projectile_and_explosion_overlays(void)
@@ -777,6 +815,34 @@ static void test_runtime_projectile_and_explosion_overlays(void)
                   cfg.runtime_explosion_sprite_drawn_count, 1);
         check_int("runtime.explosion_sprite.skips_marker_count",
                   cfg.runtime_explosion_marker_drawn_count, 0);
+        cfg.explosion_sprite_drawer = NULL;
+        cfg.explosion_sprite_user = NULL;
+    }
+
+    {
+        TestRuntimeSpritePlacementCapture capture = {0};
+        uint32_t random_state = UINT32_C(12345);
+        uint32_t first = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        uint32_t second = first * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        explosions.entries[0].mapX = 1;
+        explosions.entries[0].mapY = 2;
+        cfg.explosion_sprite_drawer = test_explosion_sprite_drawer;
+        cfg.explosion_sprite_user = &capture;
+        cfg.field_random_state = NULL;
+        csb_v1_viewport_render_frame(&cfg, 0, 1, 2);
+        check_int("runtime.d0c.no_rng_no_draw", capture.calls, 0);
+        cfg.field_random_state = &random_state;
+        csb_v1_viewport_render_frame(&cfg, 0, 1, 2);
+        check_int("runtime.d0c.calls", capture.calls, 1);
+        check_int("runtime.d0c.pattern", capture.d0c_pattern, 1);
+        check_int("runtime.d0c.graphic", capture.graphic_index,
+            dm1_v1_explosion_pattern_graphic_index(C040_EXPLOSION_SMOKE, 96));
+        check_int("runtime.d0c.last", capture.d0c_last_unit,
+            87 + (int)((first >> 8) & 3u));
+        check_int("runtime.d0c.first", capture.d0c_first_unit,
+            (int)((second >> 8) & 63u));
+        check_true("runtime.d0c.shared_rng", random_state == second);
+        cfg.field_random_state = NULL;
         cfg.explosion_sprite_drawer = NULL;
         cfg.explosion_sprite_user = NULL;
     }

@@ -7295,6 +7295,44 @@ static void test_csb_potion_shield_native_event(void)
     }
 }
 
+static void test_csb_f0349_vi_potion_without_random(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[160];
+    CSB_V1_Champion *champion;
+    uint16_t thing = (uint16_t)(THING_TYPE_POTION << 10);
+    int accepted;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, (14u << 8) | 80u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderHandThing = thing;
+    profile.leader_index = 0;
+    profile.csbwin_random_seed_valid = 0;
+    champion = &profile.party_state.Champions[0];
+    champion->CurrentHealth = 50;
+    champion->MaximumHealth = 100;
+    champion->Load = 100;
+    champion->Wounds = 1;
+    accepted = csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0);
+    CHECK(!accepted && champion->CurrentHealth == 50 && champion->Wounds == 1 &&
+              champion->Load == 100 && (raw[85] & 0x7f) == 14,
+          "F0349 wounded Vi requires a source random draw before mutation");
+    champion->Wounds = 0;
+    accepted = csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0);
+    CHECK(accepted && champion->CurrentHealth > 50 && champion->Wounds == 0 &&
+              (raw[85] & 0x7f) == 20 && !profile.csbwin_random_seed_valid,
+          "F0349 unwounded Vi heals and returns an empty flask without a random draw");
+}
+
 static void test_csb_f0349_candidate_hand_guard(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -11042,6 +11080,59 @@ static void test_explosion_c25_persistent_smoke_requeues_until_depleted(void)
           "C25 smoke final advance despawns the depleted explosion");
     CHECK(count_queued_event_type(&profile, DM1_EVENT_EXPLOSION) == 0,
           "C25 smoke final advance leaves no stale C25 event");
+}
+
+static void test_csb_f0324_c25_rejected_slots_advance_rng(void)
+{
+    uint32_t seeds[2] = {0, 0};
+    int count;
+    for (count = 1; count <= 2; ++count) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct ExplosionCreateInput_Compat input;
+        struct TimelineEvent_Compat first;
+        int slot = -1;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = profile.party_y = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = count;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].Cell = 0;
+        profile.party_state.Champions[1].CurrentHealth = 0;
+        profile.candidate_champion_ordinal = 1;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 123u;
+        memset(&input, 0, sizeof(input));
+        input.explosionType = C007_EXPLOSION_POISON_CLOUD;
+        input.attack = 40;
+        input.mapIndex = 0;
+        input.mapX = input.mapY = 1;
+        input.cell = EXPLOSION_CELL_CENTERED;
+        input.centered = 1;
+        input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex = -1;
+        input.creatorProjectileSlot = -1;
+        CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+                  &slot, &first) && slot >= 0,
+              "F0324 C25 fixture creates a poison cloud");
+        if (slot < 0) continue;
+        profile.explosions.entries[slot].sourceC25Priority =
+            EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34;
+        queue_explosion_advance_event(&profile, &first);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1,
+              "F0324 C25 poison cloud dispatches");
+        CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+                  profile.champion_pending_damage[0] == 0,
+              "F0321 rejects the candidate after the F0324 draw");
+        seeds[count - 1] = profile.csbwin_random_seed;
+    }
+    CHECK(seeds[0] != seeds[1],
+          "F0324 also draws for the extra dead party slot");
 }
 
 static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
@@ -17055,6 +17146,7 @@ int main(void)
     test_csb_f0213_c19_nonmaterial_live_damage();
     test_csb_potion_shield_native_event();
     test_csb_f0349_candidate_hand_guard();
+    test_csb_f0349_vi_potion_without_random();
     test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();
     test_csb_f0328_projectile_overflow_drops_object();
@@ -17097,6 +17189,7 @@ int main(void)
     test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
+    test_csb_f0324_c25_rejected_slots_advance_rng();
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
     test_explosion_c25_door_destruction_writeback();

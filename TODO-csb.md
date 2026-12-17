@@ -2908,3 +2908,10 @@ captures. The source and pixel fixtures do not establish full visual parity.
 Verify the complete FM Towns startup and dungeon handoff with a clean build
 and matching original media. The incremental Mac probe only covers the FTL,
 title and switch phases.
+
+## Native field and language follow-up
+
+Compare party-square explosion and field pixels against matched original
+frames. Verify the complete FM Towns SWITCHTW language and Game/Utility
+pointer sequence on the original bilingual media. Source fixtures and the
+language rebind probe do not establish full interactive parity.

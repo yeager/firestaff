@@ -684,8 +684,64 @@ static void test_sensor_order(void)
           "last zero floor sensor suppresses ornament");
 }
 
+/* Optional original bilingual disc test. No media is copied. The selected
+ * root must contain both CDATA and CJDATA, or the original CD archive. */
+static void test_fmtowns_language_rebind(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_BILINGUAL_ROOT");
+    CSB_V1_BootProfile *p;
+    CSB_V1_FmtownsGameHandoffReceipt game;
+    CSB_V1_FmtownsUtilityHandoffReceipt utility;
+    CSB_V1_VariantId first, other;
+    CSB_V1_FmtownsSwitchLanguage language;
+    CHECK(!csb_v1_boot_bind_fmtowns_switch_language(
+              NULL, CSB_V1_VARIANT_FMTOWNS_EN),
+          "F31 language binding rejects a null profile");
+    if (!root || !root[0]) return;
+    p = (CSB_V1_BootProfile *)calloc(1u, sizeof(*p));
+    CHECK(p != NULL, "allocate F31 language profile");
+    if (!p) return;
+    csb_v1_boot_profile_init(p);
+    if (csb_v1_boot_scan_assets(p, root) != 0 ||
+        csb_v1_boot_enter_game(p) != 0 ||
+        (p->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         p->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) {
+        CHECK(0, "open authenticated bilingual F31 source");
+        csb_v1_boot_cleanup(p);
+        free(p);
+        return;
+    }
+    first = p->variant_id;
+    other = first == CSB_V1_VARIANT_FMTOWNS_EN
+        ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    language = other == CSB_V1_VARIANT_FMTOWNS_JA
+        ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;
+    CHECK(!csb_v1_fmtowns_game_handoff_open(p, language, &game),
+          "unselected F31 executable is rejected");
+    if (csb_v1_boot_bind_fmtowns_switch_language(p, other)) {
+        CHECK(p->variant_id == other && p->runtime.dungeon_handle &&
+              csb_v1_fmtowns_game_handoff_open(p, language, &game) &&
+              game.language_matches_profile && game.startup_mini_verified &&
+              csb_v1_fmtowns_utility_handoff_open(p, language, &utility),
+              "SWITCHTW rebind authenticates the other C03/C06 and MINI");
+        language = first == CSB_V1_VARIANT_FMTOWNS_JA
+            ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;
+        CHECK(csb_v1_boot_bind_fmtowns_switch_language(p, first) &&
+              p->variant_id == first && p->runtime.dungeon_handle &&
+              csb_v1_fmtowns_game_handoff_open(p, language, &game) &&
+              game.language_matches_profile && game.startup_mini_verified &&
+              csb_v1_fmtowns_utility_handoff_open(p, language, &utility),
+              "SWITCHTW rebind restores the first C03/C06 and MINI");
+    } else {
+        CHECK(0, "SWITCHTW can bind the other original language");
+    }
+    csb_v1_boot_cleanup(p);
+    free(p);
+}
+
 int main(void)
 {
+    test_fmtowns_language_rebind();
     test_sensor_order();
     printf("=== CSB V1 Boot Profile Smoke Test ===\n\n");
     test_defaults();

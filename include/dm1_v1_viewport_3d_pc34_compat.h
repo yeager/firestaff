@@ -1099,6 +1099,8 @@ typedef struct {
      * synthetic replacement art. */
     DM1_ViewportD3BackWallRuntimeReceipt last_d3_back_wall_receipt;
 
+    /* MEDIA720 F0133 ends with F0132 C00 transparency. */
+    bool field_final_black_transparent;
 } DM1_Viewport3DState;
 
 /* ────────────────────────────────────────────────────────────────────────────

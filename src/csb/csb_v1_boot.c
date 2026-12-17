@@ -10417,6 +10417,86 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     return 0;
 }
 
+int csb_v1_boot_bind_fmtowns_switch_language(
+    CSB_V1_BootProfile *profile, CSB_V1_VariantId variant)
+{
+    CSB_V1_BootProfile *candidate;
+    const CSB_V1_VariantInfo *info;
+    char root[sizeof(profile->asset_root)];
+    char parent[sizeof(profile->asset_root)];
+    const char *leaf;
+    if (!profile ||
+        (variant != CSB_V1_VARIANT_FMTOWNS_EN &&
+         variant != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        profile->state != CSB_V1_BOOT_STATE_RUNTIME_READY ||
+        !profile->asset_root[0]) return 0;
+    if (profile->variant_id == variant) return 1;
+
+    /* M12 can select a loose GRAPHICS.DAT rather than the disc root.
+     * Resolve its original sibling tree before asking for the other language.
+     * Archive selections retain their original archive path. */
+    csb_v1_boot_copy(root, sizeof(root), profile->asset_root);
+    if (FSP_FileExists(root) && !FSP_DirExists(root) &&
+        !strstr(profile->graphics_path, "::") &&
+        csb_v1_boot_has_suffix_pc34(profile->graphics_path, "GRAPHICS.DAT")) {
+        const char *separator;
+        if (!FSP_ParentDir(parent, sizeof(parent), profile->graphics_path))
+            return 0;
+        separator = strrchr(parent, '/');
+#ifdef _WIN32
+        {
+            const char *backslash = strrchr(parent, '\\');
+            if (backslash && (!separator || backslash > separator))
+                separator = backslash;
+        }
+#endif
+        leaf = separator ? separator + 1 : parent;
+        if (strcmp(leaf, "CDATA") == 0 || strcmp(leaf, "CJDATA") == 0) {
+            if (!FSP_ParentDir(root, sizeof(root), parent)) return 0;
+        } else {
+            csb_v1_boot_copy(root, sizeof(root), parent);
+        }
+    }
+    candidate = (CSB_V1_BootProfile *)calloc(1u, sizeof(*candidate));
+    if (!candidate) return 0;
+    csb_v1_boot_profile_init(candidate);
+    csb_v1_boot_copy(candidate->asset_root, sizeof(candidate->asset_root), root);
+    csb_v1_boot_copy(candidate->save_root, sizeof(candidate->save_root),
+                     profile->save_root);
+    if (!csb_v1_boot_reselect_fmtowns_variant_pc34(candidate, root, variant)) {
+        csb_v1_boot_cleanup(candidate);
+        free(candidate);
+        return 0;
+    }
+    info = csb_v1_runtime_get_variant_info(variant);
+    csb_v1_boot_copy(candidate->variant_label, sizeof(candidate->variant_label),
+                     info->name);
+    csb_v1_boot_copy(candidate->media_ref, sizeof(candidate->media_ref),
+                     info->media_ref);
+    csb_v1_boot_copy(candidate->version_id, sizeof(candidate->version_id),
+                     candidate->graphics_md5);
+    candidate->state = CSB_V1_BOOT_STATE_ASSETS_READY;
+
+    /* ReDMCSB SWITCH.C returns to AUTOEXEC before CHTWE/J or UTILE/J
+     * initializes its own world. No live game may be switched here.
+     * The runtime owns a global dungeon singleton, so release the old
+     * runtime before initializing the new one and restore it on failure. */
+    csb_v1_runtime_cleanup(&profile->runtime);
+    if (csb_v1_boot_enter_game(candidate) != 0) {
+        csb_v1_boot_cleanup(candidate);
+        free(candidate);
+        (void)csb_v1_boot_enter_game(profile);
+        return 0;
+    }
+    csb_v1_boot_free_fmtowns_media(profile);
+    csb_v1_boot_reset_csbgraphics(profile);
+    *profile = *candidate;
+    free(candidate);
+    return 1;
+}
+
 static const char *csb_v1_boot_amiga_language_dungeon_md5(uint8_t index)
 {
     static const char *const hashes[3] = {

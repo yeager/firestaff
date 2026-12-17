@@ -9002,3 +9002,5 @@ does not switch to a neighboring copy.
 - `Original-media verification`: headless startup checks do not establish physical display or audible parity on every platform. Nexus Saturn still needs an admitted authentic presentation capture before its menu can be considered verified.
 
 # Firestaff v3.0.404
+- Correct CSB native field transparency, party-square explosion patterns and combat random draws.
+- Rebind the selected CSB FM Towns language before Game or Utility startup.

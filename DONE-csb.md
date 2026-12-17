@@ -2370,3 +2370,21 @@ mutations, including cell relocation and clearing the champion's load and slots.
 
 F0337 follows the source's four selection passes and hand order when
 choosing the fifth torch contribution to the dungeon palette.
+
+## CSB native field, explosion and language ownership (2026-12-17)
+
+ReDMCSB `BLITMASK.C:F0133` uses a black final key for Amiga and FM Towns,
+while PC34 uses the supplied color. The CSB field renderer now selects the
+native key by edition. A raster fixture checks both cases. `DUNVIEW.C:F0115`
+uses a patterned fill for party-square explosions, with two draws from G0349;
+the native renderer now uses the source graphic and fill bounds. Original
+explosion framebuffer comparisons remain open.
+
+FM Towns SWITCHTW now rebinds the authenticated English or Japanese C03/C06
+owner before entering Game or Utility. The original bilingual media test
+passes in both directions. A missing sibling leaves the current selection
+active. The complete interactive pointer sequence remains unverified.
+
+`PANEL.C:F0349` draws wound-healing random values only for wounded champions;
+`CHAMPION.C:F0324` draws the attack value for each party slot before rejecting
+dead or candidate champions. Focused runtime tests cover both random streams.

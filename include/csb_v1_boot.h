@@ -2199,6 +2199,11 @@ const char *csb_v1_boot_last_assumption_reason(void);
 
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile);
 
+/* Rebind only at the SWITCHTW -> C03/C06 boundary, before gameplay.
+ * The selected language owns a distinct executable, MINI and data pair. */
+int csb_v1_boot_bind_fmtowns_switch_language(
+    CSB_V1_BootProfile *profile, CSB_V1_VariantId variant);
+
 /* Bind the selected multilingual Amiga dungeon before the C03_GAME handoff.
  * Returns zero without publishing an unverified language file. */
 int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,

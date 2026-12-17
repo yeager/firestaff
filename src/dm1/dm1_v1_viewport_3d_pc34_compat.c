@@ -4040,6 +4040,11 @@ static void dm1_viewport_3d_draw_field(DM1_Viewport3DState *state,
                         &pixel)) {
                     continue;
                 }
+                /* BLITMASK.C F0133:1208/1323 uses C00 for the final
+                 * F0132 on MEDIA720/713. Source C10 was cleared to C00
+                 * in the temporary bitmap, and native C00 also skips. */
+                if (state->field_final_black_transparent && pixel == 0u)
+                    continue;
                 state->viewport_pixels[dst_y * state->viewport_stride + dst_x] =
                     pixel;
             }
