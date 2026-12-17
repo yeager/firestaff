@@ -49,7 +49,8 @@ for i in range(15):
     palette = (colour & 0x3f0)*2
     if size != 0x318 or pmod != 0x80 or vram[src*8:src*8+288] != title[image:image+288]:
         raise ValueError(f"marker image mismatch {i}")
-    if cram[palette:palette+32] != title[image-32:image]:
+    if (cram[palette:palette+32] != title[image-32:image] or
+        frame_cram[palette:palette+32] != title[image-32:image]):
         raise ValueError(f"marker palette mismatch {i}")
     frames[src] = i
 observed = {}

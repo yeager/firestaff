@@ -60,4 +60,12 @@ int nexus_v1_title_menu_command_prefix(
     int descriptor_join_verified, uint16_t link,
     uint8_t *output, size_t output_size);
 
+/* Copy one authenticated Japanese TITLE.BIN sprite palette into its
+ * descriptor's Saturn CRAM bank. The caller binds the descriptor to the
+ * sprite ID and supplies the live CRAM image. Failure leaves CRAM unchanged. */
+int nexus_v1_title_menu_upload_palette(
+    uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
+    int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,
+    uint8_t *cram, size_t cram_size);
+
 #endif

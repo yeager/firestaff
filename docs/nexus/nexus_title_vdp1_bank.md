@@ -66,3 +66,9 @@ caller-bound runtime descriptor and allocator link. It writes the first
 The real-data test can compare all five prefixes with frame 8037 by setting
 `FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM` and `FIRESTAFF_NEXUS_YMIR_TITLE_VRAM`
 to the hash-pinned work RAM and VDP1 VRAM files.
+
+The palette upload helper copies each descriptor's authenticated 16-word
+palette to its own CRAM bank. The real-data test checks all six label and
+15 marker descriptors against the frame-8037 CRAM snapshot when
+`FIRESTAFF_NEXUS_YMIR_TITLE_CRAM` is set. Descriptor ownership and live
+allocation remain the caller's responsibility.

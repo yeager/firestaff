@@ -51,6 +51,36 @@ static int check_command_prefixes(const uint8_t *dm, size_t size)
     return 1;
 }
 
+static int check_palette_uploads(void)
+{
+    const char *work_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM");
+    const char *cram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_CRAM");
+    const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+    static uint8_t work[0x100000], cram[0x1000], output[0x1000], title[112216];
+    unsigned id;
+    if (!cram_path) return 1;
+    if (!work_path || !title_path ||
+        !read_pinned(work_path, work, sizeof(work),
+            "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48") ||
+        !read_pinned(cram_path, cram, sizeof(cram),
+            "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de") ||
+        !read_pinned(title_path, title, sizeof(title),
+            "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"))
+        return 0;
+    for (id = 0x330; id <= 0x344; ++id) {
+        const uint8_t *desc = work + 0x4be44U + id * 10U;
+        size_t bank = (size_t)((((unsigned)desc[6] << 8) | desc[7]) & 0x3f0U) * 2U;
+        memcpy(output, cram, sizeof(output));
+        memset(output + bank, 0, 32);
+        if (nexus_v1_title_menu_upload_palette((uint16_t)id, desc, 10, 0,
+                title, sizeof(title), output, sizeof(output)) ||
+            !nexus_v1_title_menu_upload_palette((uint16_t)id, desc, 10, 1,
+                title, sizeof(title), output, sizeof(output)) ||
+            memcmp(output, cram, sizeof(output))) return 0;
+    }
+    return 1;
+}
+
 static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
@@ -156,7 +186,7 @@ int main(void)
             nexus_v1_title_menu_marker_span(15, &image, &palette)) return 1;
     }
     if (!check_marker_renderer(dm, sizeof(dm)) ||
-        !check_command_prefixes(dm, sizeof(dm))) return 1;
+        !check_command_prefixes(dm, sizeof(dm)) || !check_palette_uploads()) return 1;
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))
