@@ -3344,3 +3344,7 @@ IRQ boundaries and live bus state. Verify the complete path from direct startup.
 
 Extend timed scheduling through the $A000 and camera owners, then verify the
 complete native path from startup.
+
+## 2026-12-17 — tile lookup
+
+Execute the tile lookup callees and connect the gate to timed scene execution.

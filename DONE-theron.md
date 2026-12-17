@@ -14025,3 +14025,8 @@ and four facings in JP/US tests. These owners still require live scheduling.
 
 The timed game owner can schedule the source-backed scene prelude with live
 clock and IRQ sampling. JP and US timed game and boot bridge tests pass.
+
+## 2026-12-17 — scene tile gate
+
+The source-backed tile gate executes bounds checks and lookup call frames.
+JP and US tests cover signed coordinates and boundary values.
