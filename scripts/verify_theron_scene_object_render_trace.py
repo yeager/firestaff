@@ -48,6 +48,14 @@ def main():
     if digest.hexdigest() != "f2fe8b00d02c6f8a52bdde2ab33d862fe2c7a8bb2bd4b5b6247a93d7c3c63825":
         print("FAIL: unexpected draw trace SHA-256", file=sys.stderr)
         return 1
+    row = os.environ.get("FIRESTAFF_THERON_ROW_CALLBACK_TRACE")
+    if not row:
+        return 77
+    with open(row, "rb") as trace:
+        digest = hashlib.sha256(trace.read())
+    if digest.hexdigest() != "a4cb80500b19c8f75a6844baf16e7f712332379f4cda25f7ce38aed6960543fd":
+        print("FAIL: unexpected row callback trace SHA-256", file=sys.stderr)
+        return 1
     return subprocess.run([str(args.test.resolve()), "--trace"], check=False).returncode
 
 
