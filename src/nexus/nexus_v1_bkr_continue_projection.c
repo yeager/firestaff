@@ -1,6 +1,6 @@
 #include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_game.h"
-#include "nexus_v1_movement.h"
+#include "nexus_v1_saturn_position.h"
 #include "nexus_v1_world.h"
 
 int nexus_v1_bkr_continue_pose(
@@ -17,11 +17,7 @@ int nexus_v1_bkr_continue_pose(
     result.level = tuple->level;
     result.x = tuple->x;
     result.y = tuple->y;
-    if (tuple->heading == 0x8000U) result.direction = NEXUS_DIR_NORTH;
-    else if (tuple->heading == 0x4000U) result.direction = NEXUS_DIR_EAST;
-    else if (tuple->heading == 0x0000U) result.direction = NEXUS_DIR_SOUTH;
-    else if (tuple->heading == 0xc000U) result.direction = NEXUS_DIR_WEST;
-    else return 0;
+    if (!nexus_v1_saturn_heading_direction(tuple->heading, &result.direction)) return 0;
     *pose = result;
     return 1;
 }

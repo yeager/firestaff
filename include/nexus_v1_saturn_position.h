@@ -14,4 +14,11 @@ int nexus_v1_saturn_position(int16_t grid_x, int16_t grid_z,
                               int32_t offset_x, int32_t offset_z,
                               int32_t output_xz[2]);
 
+/* Convert between the four source heading words and Firestaff's
+ * N/E/S/W grid directions. Non-cardinal headings remain continuous
+ * source angles and cannot be represented by a grid direction.
+ * Outputs are unchanged on failure. */
+int nexus_v1_saturn_heading_direction(uint16_t heading, int *direction);
+int nexus_v1_saturn_direction_heading(int direction, uint16_t *heading);
+
 #endif

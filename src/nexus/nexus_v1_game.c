@@ -1,6 +1,7 @@
 
 #include "nexus_v1_game.h"
 #include "nexus_v1_movement.h"
+#include "nexus_v1_saturn_position.h"
 #include "nexus_v1_world.h"
 #include "asset_find_by_hash.h"
 #include <string.h>
@@ -97,15 +98,7 @@ int nexus_v1_game_parse_retail_start_entry(
         *out_entry = entry;
         return 0;
     }
-    if (entry.retail_heading == 0x8000U) {
-        entry.party_dir = NEXUS_DIR_NORTH; /* DGN Y decreases. */
-    } else if (entry.retail_heading == 0x4000U) {
-        entry.party_dir = NEXUS_DIR_EAST;
-    } else if (entry.retail_heading == 0x0000U) {
-        entry.party_dir = NEXUS_DIR_SOUTH;
-    } else if (entry.retail_heading == 0xc000U) {
-        entry.party_dir = NEXUS_DIR_WEST;
-    }
+    (void)nexus_v1_saturn_heading_direction(entry.retail_heading, &entry.party_dir);
     *out_entry = entry;
     return 1;
 }
