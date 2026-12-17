@@ -12,6 +12,12 @@ typedef struct {
     uint32_t grid_rotation;
 } Nexus_V1_FlatScenePlacement;
 
+/* Read the full source resource key for a referenced Structure1A record.
+ * The SH-2 resource cache uses the complete word at 06012fca..06012fcc.
+ * A key does not establish a resolved Structure3 mesh or draw permission. */
+int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, uint16_t *key);
+
 /* Decode a flat-ground Structure1A placement referenced by a Structure1B
  * cell. The caller authenticates the DGN. Angles retain source words.
  * This does not construct a scene graph or establish draw ownership.

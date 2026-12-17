@@ -31,16 +31,13 @@ static int32_t grid_height(const uint8_t *cell)
     return value * 4096;
 }
 
-int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
-                                   unsigned x, unsigned z,
-                                   Nexus_V1_FlatScenePlacement *output)
+static int flat_source(const uint8_t *dgn, size_t size, unsigned x, unsigned z,
+    const uint8_t **out_cell, const uint8_t **out_model, uint32_t *out_index)
 {
-    const uint8_t *header, *structure, *grid, *model;
+    const uint8_t *header, *structure, *grid, *model, *cell;
     uint32_t block, blocks, useful, count, model_offset, grid_offset, index;
-    int32_t elevation = 0;
     uint64_t start;
-    Nexus_V1_FlatScenePlacement placement;
-    if (!dgn || !output || x >= 64 || z >= 64) return 0;
+    if (!dgn || !out_cell || !out_model || !out_index || x >= 64 || z >= 64) return 0;
     header = span(dgn, size, 0, 0x14);
     if (!header) return 0;
     block = word16(header + 0x0c);
@@ -59,24 +56,47 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
         (uint64_t)64 * 64 * 8 > useful - grid_offset)
         return 0;
     grid = structure + grid_offset;
-    {
-        const uint8_t *cell = grid + 8 * (z * 64 + x);
-        /* 0601300e..06013024 averages the four generated vertex heights.
-         * A directional step supplies two vertices from the adjacent cell. */
-        elevation = grid_height(cell);
-        if (cell[1] & 0x20u) {
-            int has_adjacent = (cell[1] & 0x10u) ? z + 1u < 64u : x + 1u < 64u;
-            if (has_adjacent) {
-                const uint8_t *adjacent = cell + ((cell[1] & 0x10u) ? 512u : 8u);
-                elevation = (elevation + grid_height(adjacent)) / 2;
-            }
-        }
-        if (!(cell[4] & 0x80)) return 0;
-        placement.grid_rotation = cell[0] >> 6;
-        index = (((uint32_t)cell[5] << 4) | (cell[6] >> 4)) & 0xfff;
-    }
+    cell = grid + 8 * (z * 64 + x);
+    if (!(cell[4] & 0x80)) return 0;
+    index = (((uint32_t)cell[5] << 4) | (cell[6] >> 4)) & 0xfff;
     if (index >= count) return 0;
     model = structure + model_offset + (size_t)index * 24;
+    *out_cell = cell;
+    *out_model = model;
+    *out_index = index;
+    return 1;
+}
+
+int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, uint16_t *key)
+{
+    const uint8_t *cell, *model;
+    uint32_t index;
+    if (!key || !flat_source(dgn, size, x, z, &cell, &model, &index)) return 0;
+    *key = (uint16_t)word16(model);
+    return 1;
+}
+
+int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
+                                   unsigned x, unsigned z,
+                                   Nexus_V1_FlatScenePlacement *output)
+{
+    const uint8_t *cell, *model;
+    uint32_t index;
+    int32_t elevation;
+    Nexus_V1_FlatScenePlacement placement;
+    if (!output || !flat_source(dgn, size, x, z, &cell, &model, &index)) return 0;
+    /* SH-2 0601300e..06013024 averages the four generated vertex heights.
+     * Directional steps use the adjacent height when it exists. */
+    elevation = grid_height(cell);
+    if (cell[1] & 0x20u) {
+        int has_adjacent = (cell[1] & 0x10u) ? z + 1u < 64u : x + 1u < 64u;
+        if (has_adjacent) {
+            const uint8_t *adjacent = cell + ((cell[1] & 0x10u) ? 512u : 8u);
+            elevation = (elevation + grid_height(adjacent)) / 2;
+        }
+    }
+    placement.grid_rotation = cell[0] >> 6;
     if (model[0]) return 0;
     placement.structure1a_index = index;
     placement.structure3_index = model[1];

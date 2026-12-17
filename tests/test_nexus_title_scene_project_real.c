@@ -194,6 +194,16 @@ int main(int argc, char **argv)
                     edge_nodes[node].placement.grid_z == 63) ++found;
             if (found != 1) return 83;
             {
+                uint16_t key = 0;
+                if (!nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 26, 26, &key) ||
+                    key != 0x0238 ||
+                    nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 26, 26, &flat))
+                    return 86;
+                key = 0xbeef;
+                if (nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 64, 0, &key) ||
+                    key != 0xbeef) return 87;
+            }
+            {
                 static Nexus_V1_TitleSceneTransform edge_transforms[128];
                 static Workspace edge_workspace;
                 Nexus_V1_SceneNodeProjectionBuffers projection;
@@ -239,6 +249,14 @@ int main(int argc, char **argv)
             if (!level_data || !nexus_v1_saturn_position(29, 47, 0, 0, xz))
                 return 73;
             position[0] = xz[0]; position[1] = 0xe666; position[2] = xz[1];
+            {
+                uint16_t key = 0;
+                Nexus_V1_FlatScenePlacement unresolved;
+                if (!nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 24, 36, &key) ||
+                    key != 0x0122 ||
+                    nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 24, 36,
+                                                  &unresolved)) return 88;
+            }
             if (!nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
                     &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent,
                     parent, &next, &selected, game_nodes, 128, &game_count) ||

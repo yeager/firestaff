@@ -533,3 +533,12 @@ LEV11, including face rotation and ceiling-bit classification. Placement
 selection also accepts edge windows. The LEV11 test verifies the source
 Structure1A placement at (3,63), including its presence in the selected graph.
 Directional placement elevation clamps the adjacent sample at the grid edge.
+
+Structure1A records can carry a nonzero high byte in their resource key.
+The source passes the full word through the resource-cache path at
+06012fca and 0601690e. The flat placement renderer currently admits only
+the zero-high-byte cases. The source-key reader exposes the full word for
+further analysis without resolving it to a mesh. Retail LEV01 (24,36)
+contains 0122 and LEV11 (26,26) contains 0238. Their real-data tests check
+both keys and the current placement admission boundary. Resolving these
+resource keys and including their instances remains open.
