@@ -1,6 +1,9 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
+#include "nexus_v1_scene_bank_candidates.h"
+#include "nexus_v1_scene_texture_bank.h"
+#include "nexus_v1_scene_vram_pool.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +50,12 @@ static uint32_t longword(const uint8_t *p)
 int main(int argc, char **argv)
 {
     static Workspace a, b;
+    static uint8_t vram[0x80000], descriptors[82 * 10];
+    static Nexus_V1_SceneFaceCandidate bank_candidates[CAP], reference_candidates[CAP];
+    uint8_t context[64] = {0};
+    Nexus_V1_SceneCandidateState reference_state = {0};
+    Nexus_V1_SceneBankCandidateState bank_state = {0};
+    size_t candidate_total = 0;
     static Nexus_V1_Level level;
     Nexus_V1_SceneNodeProjectionBuffers ba, bb;
     Nexus_V1_TitleSceneNode nodes[128];
@@ -58,11 +67,18 @@ int main(int argc, char **argv)
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
     const int32_t direction[3] = {0,0,0};
     uint8_t *ram, *dgn, *dm;
-    int ram_size, dgn_size, dm_size;
+    int ram_size, dgn_size, dm_size, vram_size;
+    uint32_t head, palette;
     size_t count, i, projected = 0;
-    if (argc != 4) return 2;
+    if (argc != 5) return 2;
     ram = load(argv[1], &ram_size); dgn = load(argv[2], &dgn_size);
     dm = load(argv[3], &dm_size);
+    {
+        uint8_t *captured_vram = load(argv[4], &vram_size);
+        if (!captured_vram || vram_size != (int)sizeof(vram)) return 17;
+        memcpy(vram, captured_vram, sizeof(vram));
+        free(captured_vram);
+    }
     if (!ram || !dgn || !dm || ram_size != 1048576 ||
         nexus_v1_level_load(&level, dgn, dgn_size, 0) ||
         !nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5,
@@ -74,6 +90,37 @@ int main(int argc, char **argv)
         return 10;
     if (!nexus_v1_scene_node_transforms(ram, (size_t)ram_size, 0x06000000, 0x06049b10,
             dm, (size_t)dm_size, parent, captured, 62, &count) || count != 62) return 13;
+    /* Reconstruct the pre-bank free list, then load the source textures.
+     * The captured table remains an independent reference for the candidates. */
+    head = longword(ram + 0x95248);
+    palette = longword(ram + 0x95218) - 0x25c00000u;
+    for (i = 0; i < 82; ++i) {
+        const uint8_t *d = ram + 0x4be44 + (0x14cu + i) * 10u;
+        uint16_t source = (uint16_t)(((unsigned)d[0] << 8) | d[1]);
+        uint16_t blocks = (uint16_t)(((unsigned)d[8] << 8) | d[9]);
+        if (!nexus_v1_scene_vram_release(vram, sizeof(vram), &head, (uint32_t)source * 8u, blocks))
+            return 18;
+    }
+    if (!nexus_v1_scene_texture_bank_load(dgn, (size_t)dgn_size, 1, 0, 82, palette, 0x2a,
+            vram, sizeof(vram), &head, descriptors, sizeof(descriptors)) ||
+        memcmp(descriptors, ram + 0x4be44 + 0x14cu * 10u, sizeof(descriptors))) return 19;
+    context[32] = 0x06; context[33] = 0x04; context[34] = 0xbe; context[35] = 0x44;
+    reference_state.bounds = (Nexus_V1_SceneClipBounds){-320, 320, -224, 224};
+    reference_state.material_base = 0x14c;
+    reference_state.remap_bytes = ram + 0x747a8;
+    reference_state.remap_size = (size_t)ram_size - 0x747a8;
+    reference_state.context_bytes = context;
+    reference_state.context_size = sizeof(context);
+    reference_state.table_bytes = ram + 0x4be44;
+    reference_state.table_size = 0x19e * 10u;
+    reference_state.table_address = 0x0604be44;
+    bank_state.bounds = reference_state.bounds;
+    bank_state.material_base = reference_state.material_base;
+    bank_state.remap = reference_state.remap_bytes;
+    bank_state.remap_size = reference_state.remap_size;
+    bank_state.bank.descriptors = descriptors;
+    bank_state.bank.first = 0x14c;
+    bank_state.bank.count = 82;
     count = 61;
     bind_workspace(&a, &ba); bind_workspace(&b, &bb);
     if (nexus_v1_title_scene_project_node(&nodes[0], parent, dm, (size_t)dm_size,
@@ -116,9 +163,31 @@ int main(int argc, char **argv)
             memcmp(a.screen, b.screen, nv * sizeof(*a.screen)) ||
             memcmp(a.masks, b.masks, nv * sizeof(*a.masks)) ||
             memcmp(a.flags, b.flags, nf * sizeof(*a.flags))) return 12;
+        {
+            size_t na = 0, nb = 0, j;
+            if (!nexus_v1_scene_bank_candidates(&ra, &ba, &bank_state, bank_candidates, CAP, &na) ||
+                !nexus_v1_scene_projected_candidates(&ra, &ba, &reference_state,
+                    reference_candidates, CAP, &nb) || na != nb) return 14;
+            for (j = 0; j < na; ++j) {
+                const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j], *y = &reference_candidates[j];
+                if (x->path != y->path || x->material.material_control != y->material.material_control ||
+                    x->material.write_back != y->material.write_back ||
+                    x->material.replacement_flags != y->material.replacement_flags ||
+                    x->material.replacement_material != y->material.replacement_material) return 15;
+                if (x->path == NEXUS_V1_FACE_TEXTURED &&
+                    (x->texture.descriptor_index != y->texture.descriptor_index ||
+                     memcmp(x->texture.corners, y->texture.corners, sizeof(x->texture.corners)) ||
+                     x->texture.words.control != y->texture.words.control ||
+                     x->texture.words.pmod != y->texture.words.pmod ||
+                     x->texture.words.colour != y->texture.words.colour ||
+                     x->texture.words.source != y->texture.words.source ||
+                     x->texture.words.size != y->texture.words.size)) return 16;
+            }
+            candidate_total += na;
+        }
         ++projected;
     }
     free(ram); free(dgn); free(dm);
-    printf("PASS: %zu source graph nodes reproduce captured-bound projections\n", projected);
+    printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
     return projected == 59 ? 0 : 9;
 }

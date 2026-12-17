@@ -1,0 +1,81 @@
+#include "nexus_v1_scene_bank_candidates.h"
+#include "nexus_v1_scene_texture_command.h"
+
+static uint16_t word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static int resolve(const Nexus_V1_DgnStructure3Face *face,
+    const uint16_t (*screen)[2], size_t vertices, uint32_t visibility,
+    const Nexus_V1_SceneBankCandidateState *state, Nexus_V1_SceneFaceCandidate *out)
+{
+    Nexus_V1_SceneFaceCandidate result = {0};
+    Nexus_V1_SceneFaceMaterialInput material;
+    Nexus_V1_SceneTextureCommandFields fields;
+    uint32_t gathered[4], control;
+    size_t offset;
+    unsigned i;
+    if ((visibility & UINT32_C(0x80000000)) && !(state->bank.context_mode & 0x1000u)) {
+        result.path = NEXUS_V1_FACE_CULLED;
+        *out = result;
+        return 1;
+    }
+    material.node_override = state->node_override;
+    material.face_flags = (uint16_t)(((uint16_t)face->flags << 8) | face->raw_byte_9);
+    material.face_material = nexus_v1_scene_material_relocate(material.face_flags,
+        face->fill_selector, state->material_base);
+    material.remap_bytes = state->remap;
+    material.remap_size = state->remap_size;
+    if (!nexus_v1_scene_face_material(&material, &result.material)) return 0;
+    if (!result.material.continue_candidate) result.path = NEXUS_V1_FACE_SKIPPED;
+    else if (result.material.projection_mode != 1) result.path = NEXUS_V1_FACE_OTHER_PATH;
+    else {
+        if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
+            !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control))
+            return 0;
+        control ^= result.material.material_control;
+        result.texture.descriptor_index = (uint16_t)(control & 0x7ffu);
+        if (!state->bank.descriptors || result.texture.descriptor_index < state->bank.first)
+            return 0;
+        offset = (size_t)result.texture.descriptor_index - state->bank.first;
+        if (offset >= state->bank.count || offset > SIZE_MAX / 10u) return 0;
+        fields.rotation_control = control;
+        fields.state_pmod = result.material.state_pmod;
+        fields.context_pmod = state->bank.context_pmod;
+        fields.palette_mode = result.material.palette_mode;
+        fields.colour_base = state->bank.colour_base;
+        for (i = 0; i < 4; ++i)
+            fields.descriptor[i] = word(state->bank.descriptors + offset * 10u + i * 2u);
+        if (!nexus_v1_scene_texture_command(&fields, &result.texture.words)) return 0;
+        result.path = NEXUS_V1_FACE_TEXTURED;
+    }
+    *out = result;
+    return 1;
+}
+
+int nexus_v1_scene_bank_candidates(const Nexus_V1_DgnStructure3MeshEntryReceipt *receipt,
+    const Nexus_V1_SceneNodeProjectionBuffers *p, const Nexus_V1_SceneBankCandidateState *state,
+    Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count)
+{
+    Nexus_V1_SceneFaceCandidate candidate;
+    size_t i, n, vertices;
+    unsigned pass;
+    if (!receipt || !receipt->valid || !receipt->source_identity_valid ||
+        receipt->face_count <= 0 || receipt->vertex_count <= 0 || !p || !state ||
+        !output || !count || !p->faces || !p->screen || !p->flags) return 0;
+    n = (size_t)receipt->face_count;
+    vertices = (size_t)receipt->vertex_count;
+    if (p->face_capacity < receipt->face_count || p->vertex_capacity < receipt->vertex_count ||
+        p->projected_face_capacity < n || p->projected_vertex_capacity < vertices ||
+        capacity < n) return 0;
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < n; ++i) {
+            if (!resolve(&p->faces[i], (const uint16_t (*)[2])p->screen, vertices,
+                    p->flags[i], state, &candidate)) return 0;
+            if (pass) output[i] = candidate;
+        }
+    }
+    *count = n;
+    return 1;
+}
