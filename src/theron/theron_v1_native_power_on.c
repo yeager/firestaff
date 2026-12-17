@@ -19,7 +19,7 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
     TheronV1NativePowerOn *o=context;
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_write(&o->pad,a,v);
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
-        a==0x1ff804u || a==0x1ff808u) return theron_v1_cd_drive_write(o->line.cd,a,v);
+        a==0x1ff804u) return theron_v1_cd_drive_write(o->line.cd,a,v);
     return o->raw.write_other(o->raw.other_context,a,v);
 }
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,

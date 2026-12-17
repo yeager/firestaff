@@ -7,8 +7,10 @@
 
 static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+static uint32_t last_write_address;
+static uint8_t last_write_value;
 static bool write_io(void *c,uint32_t a,uint8_t v)
-{ (void)c; (void)a; (void)v; return true; }
+{ (void)c; last_write_address=a; last_write_value=v; return true; }
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
 static uint8_t *load(const char *path,size_t *size)
@@ -80,6 +82,9 @@ int main(int argc,char **argv)
         if (r==THERON_RESET_TIMED_BOUNDARY) {
             assert(owner->cpu.pc==0xe4ae && irq==1);
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
+            /* $1808 reads CD data but writes belong to the ADPCM device. */
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x53));
+            assert(last_write_address==0x1ff808u && last_write_value==0x53);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
         }
