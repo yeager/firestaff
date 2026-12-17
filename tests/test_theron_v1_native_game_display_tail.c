@@ -42,6 +42,9 @@ static void check(const char *path,const char *md5)
     TheronV1AdpcmSchedule audio={0}; uint8_t control=0;
     theron_v1_vdc_device_init(vdc); theron_v1_vce_palette_init(&vce);
     assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+    /* Compare register programming during active display, when VRAM DMA
+     * remains pending. Live blanking DMA is covered by the display-clock test. */
+    display.dma_burst=false;
     assert(theron_v1_adpcm_schedule_init(&audio,44100));
     assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
     assert(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
