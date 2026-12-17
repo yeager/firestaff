@@ -1314,6 +1314,19 @@ int csb_v1_media720_f0635_object_origin(
     return 1;
 }
 
+int csb_v1_fmtowns_f0377_door_button_contains(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    int left, top;
+    /* F31 GRAPHICS.DAT graphic 453 is 8x9 in both editions. F0110
+     * F0791 resolves C1950 + D1C, then copies the clipped G2032 to C05.
+     * F0377/F0798 use inclusive bounds in viewport coordinates. */
+    return media720_f0635_bitmap_anchor(layout, size, 0, 1953, 8, 9,
+                                        &left, &top) &&
+        x >= 0 && x < 224 && y >= 0 && y < 136 &&
+        x >= left && x < left + 8 && y >= top && y < top + 9;
+}
+
 int csb_v1_media720_f0635_amiga_entrance_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)

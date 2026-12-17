@@ -4798,7 +4798,8 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
 /* F0125/F0126 DUNVIEW.C:8022-8059,8127-8159 draw the
  * visible teleporter after F0115 and before the next square. For empty
  * side lanes, with no ceiling pit or dynamic effects, defer the fields
- * until immediately before D0C things, or until the end for an empty D0C. */
+ * until immediately before D0C things, or until the end for an empty D0C.
+ * An empty D0C teleporter is drawn by the subsequent party field pass. */
 static int csb_v1_viewport_native_side_teleporters(
     CSB_V1_ViewportConfig *cfg, int dir, int x, int y,
     int party_has_things, int draw)
@@ -4837,6 +4838,10 @@ static int csb_v1_viewport_native_side_teleporters(
         } else if (side && ((raw >> 5) & 7) == 5) {
             /* F0172 treats closed or invisible teleporters as corridors. */
             teleporters[side > 0] = (raw & 0x0c) == 0x0c;
+        } else if (!side && !party_has_things &&
+                   ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c) {
+            /* F0127 draws the empty party teleporter after both side
+             * fields. It is rendered by the final party field pass. */
         } else return 0;
         above_x = sx;
         above_y = sy;

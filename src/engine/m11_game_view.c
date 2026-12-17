@@ -97,6 +97,7 @@ enum {
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
+#include "m11_csb_atari_entrance_viewport.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
 #include "csb_v1_atari_f0115_explosion_plan.h"
@@ -10499,21 +10500,16 @@ static int m11_csb_present_atari_st_entrance_micro_viewport(
      * before returning to the input/timeline owner. */
     saved_profile = state->csbBootProfile;
     state->csbBootProfile = &micro_profile;
-    /* The CSBWin runtime page places its 224x136 viewport at (48,33), but
-     * F0797/F0439 blits that exact completed page into C004's Entrance box
-     * (0,3).  Render into a private page first, then make only that source
-     * blit; drawing the runtime page directly would corrupt the C004 frame
-     * and shift the corridor 48 pixels right. */
+    /* F0439 draws through F0097. BASE.C's VBlank handler copies
+     * G0296 to screen offset 5280 bytes (y=33). G0006's y=3 is
+     * local to the F0438 door composite, whose screen origin is y=30. */
     memcpy(rendered_page, framebuffer, sizeof(rendered_page));
     result = m11_csb_present_atari_st_runtime_viewport(
         state, rendered_page, 320, 200, 1);
     state->csbBootProfile = saved_profile;
-    if (result) {
-        for (y = 0; y < 136; ++y) {
-            memcpy(framebuffer + (size_t)(3 + y) * (size_t)framebuffer_width,
-                   rendered_page + (size_t)(33 + y) * 320u + 48u, 224u);
-        }
-    }
+    if (result)
+        m11_csb_atari_st_blit_entrance_viewport(
+            rendered_page, framebuffer, framebuffer_width);
     return result;
 }
 
@@ -49860,20 +49856,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 state->csbState.startup_entrance_credits_remaining_ticks = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
-            /* The Atari media uses the same G0445 Enter Dungeon zone as the
-             * verified ST entrance surface. Its Resume choice is inert until
-             * an Atari MINI.DAT loader is bound; never misroute it into the
-             * generic new-game path. */
-            if (input == M12_MENU_INPUT_ACCEPT ||
-                input == M12_MENU_INPUT_ACTION) {
-                m11_audio_emit_source_sound_with_volume(
-                    state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
-                state->csbState.startup_entrance_opening_active = 1;
-                state->csbState.startup_entrance_opening_step = 0;
-                state->csbState.startup_entrance_opening_delay_ticks =
-                    csb_v1_startup_entrance_pre_open_delay_ticks_pc34();
-                return M11_GAME_INPUT_REDRAW;
-            }
+            /* ENTRANCE.C F0441 sets both keyboard input lists to NULL
+             * on S20/S21. COMMAND.C F0361 therefore queues no entrance
+             * command for Return or Space. Mouse C200 remains available. */
             return M11_GAME_INPUT_IGNORED;
         }
         /* ENTRANCE.C F0442 owns all input while its C005 page is visible.
@@ -59500,8 +59485,12 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         static const int kCsbDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
         const int doorButtonHit = atariSt
             ? m11_csb_atari_c05_contains(localX, localY)
-            : m11_point_in_source_box(localX, localY,
-                                      kCsbDoorButtonD1CBox);
+            : m11_csb_is_fmtowns_profile(profile)
+                ? csb_v1_fmtowns_f0377_door_button_contains(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, localX, localY)
+                : m11_point_in_source_box(localX, localY,
+                                          kCsbDoorButtonD1CBox);
         if (doorButtonHit &&
             csb_v1_boot_runtime_trigger_front_door_button_click_pc34(
                 (CSB_V1_BootProfile *)state->csbBootProfile,

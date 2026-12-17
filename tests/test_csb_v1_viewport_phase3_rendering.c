@@ -2835,6 +2835,48 @@ static int test_mixed_field_provider(void *user, int index,
     return 1;
 }
 
+static void test_native_d0_party_and_side_teleporters(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    TestMixedFieldOrder order = {{0}, 0};
+    uint8_t raw[49], grid[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    raw[2 * 7 + 3] = raw[3 * 7 + 3] = raw[4 * 7 + 3] = 0xac;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_mixed_field_provider;
+    cfg.graphic_provider_user_data = &order;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 6; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("party_side_fields.asset_count", order.count, 5);
+    check_int("party_side_fields.left", order.indices[0], 76);
+    check_int("party_side_fields.left_mask", order.indices[1], 75);
+    check_int("party_side_fields.right", order.indices[2], 76);
+    check_int("party_side_fields.right_mask", order.indices[3], 75);
+    check_int("party_side_fields.party", order.indices[4], 76);
+    check_true("party_side_fields.rng", random_state == expected);
+}
+
 static void test_native_mixed_d0_fields(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -7344,6 +7386,7 @@ int main(void)
 {
     test_config_defaults_and_setters();
     test_native_mixed_d0_fields();
+    test_native_d0_party_and_side_teleporters();
     test_native_reverse_mixed_d0_fields();
     test_native_d0r_flux_before_party_teleporter();
     test_runtime_drawer_binding_and_count_helpers();

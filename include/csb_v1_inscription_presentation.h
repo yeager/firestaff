@@ -190,6 +190,10 @@ int csb_v1_media720_f0635_object_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int shift_x, int shift_y,
     int *out_x, int *out_y);
+/* F31 F0377 uses the C05 rectangle copied by F0110 from F0791 C1953.
+ * The native door button is graphic 453. Coordinates are viewport-local. */
+int csb_v1_fmtowns_f0377_door_button_contains(
+    const uint8_t *layout, size_t size, int x, int y);
 /* Big-endian C696 counterpart used by the original CSB Amiga MEDIA720
  * C2500 object zones. */
 int csb_v1_media720_f0635_amiga_object_origin(

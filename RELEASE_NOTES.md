@@ -1,5 +1,13 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns door-button click bounds.
+
+- Correct the CSB Atari entrance viewport screen position.
+
+- Require the Atari entrance mouse command to open CSB doors.
+
+- Preserve CSB D0 side fields when the party square is a teleporter.
+
 - Restore CSB Atari entrance credits and their palette.
 
 - Correct CSB front-wall switch face selection.

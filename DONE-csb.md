@@ -3022,3 +3022,19 @@ Atari ST 2.0/2.1 credits now use C005 and the G0019 palette, with
 source-zone clicks, input dismissal and the 1800-VBlank timeout. The
 original graphics table was checked locally. A synthetic presentation test
 covers both editions. Fade transitions remain unverified.
+
+The bounded D0 side-field pass also accepts an empty party teleporter,
+so both side fields precede the party field. A rendering fixture checks
+asset ordering and random-state consumption.
+
+Atari ST entrance keyboard lists are NULL in F0441. Return and Space
+no longer open the doors; the C200 mouse zone still does. A focused test
+covers both editions and credits dismissal.
+
+Atari F0439/F0097 now places the entrance viewport at screen (0,33),
+using the VBlank destination from BASE.C. A raster fixture checks two
+strides. Full original-frame comparison remains open.
+
+F31 door-button clicks now use C1953 and the native graphic 453 bounds.
+Both original language editions contain an 8x9 button. The geometry test
+covers inclusive edges and rejects an invalid layout.

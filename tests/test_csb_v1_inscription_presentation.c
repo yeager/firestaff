@@ -343,8 +343,40 @@ static void test_f31_fountain_receipt(void)
     }
 }
 
+/* F31 layout696 C1953 has type 0, parent C004 and anchor (171,48).
+ * GRAPHICS.DAT item 453 is 8x9. F0110 copies F0791's clipped
+ * rectangle to C05, and F0377 tests it with inclusive endpoints. */
+static void test_f31_door_button(void)
+{
+    unsigned char layout[24] = {0};
+    put16(layout, 0xfc0d);
+    put16(layout + 2, 1);
+    put16(layout + 4, 1953);
+    put16(layout + 6, 1953);
+    put16(layout + 8, 0);
+    put16(layout + 10, 4);
+    put16(layout + 12, 171);
+    put16(layout + 14, 48);
+    for (int y = 41; y <= 54; ++y) {
+        for (int x = 158; x <= 177; ++x) {
+            int expected = x >= 167 && x <= 174 && y >= 43 && y <= 51;
+            if (!!csb_v1_fmtowns_f0377_door_button_contains(
+                    layout, sizeof(layout), x, y) != expected) {
+                check(0, "F31 F0377 C05 matches native C1953 bitmap bounds");
+                return;
+            }
+        }
+    }
+    check(!csb_v1_fmtowns_f0377_door_button_contains(NULL, 0, 171, 48),
+          "F31 F0377 rejects missing layout");
+    put16(layout + 10, 5);
+    check(!csb_v1_fmtowns_f0377_door_button_contains(layout, sizeof(layout), 171, 48),
+          "F31 F0377 rejects a different parent");
+}
+
 int main(void)
 {
+    test_f31_door_button();
     {
         /* C696 status/name and inventory portrait anchors for champion 3. */
         unsigned char layout[8 + 33 * 8] = {0};
