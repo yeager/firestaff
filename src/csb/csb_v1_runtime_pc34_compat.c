@@ -11446,12 +11446,8 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
             break;
         }
         moved_count++;
-        if (teleporter.audible) {
-            csb_v1_runtime_request_buzz_sound(
-                profile,
-                *inout_map_x,
-                *inout_map_y);
-        }
+        /* F0267 requests teleporter buzz only for the party or C04 groups.
+         * Ordinary objects pass through silently even on audible teleporters. */
         csb_v1_runtime_process_object_floor_sensors_at(
             profile,
             dungeon,
@@ -28419,6 +28415,18 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         record->mapY,
         result.spawnedCreatureType,
         1u);
+    /* GROUP.C F0185 calls F0064 after a successful F0267, independently
+     * of the corridor sensor's Audible flag. Off-party-map prioritized
+     * sounds are rejected by F0064. */
+    if (record->mapIndex == profile->current_level) {
+        CsbV1AudioRequest sound;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = CSB_V1_SOUND_BUZZ;
+        sound.mapX = (int16_t)record->mapX;
+        sound.mapY = (int16_t)record->mapY;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
 }
 
 static void csb_v1_runtime_apply_corridor_timeline_record(
@@ -28510,7 +28518,8 @@ static void csb_v1_runtime_apply_corridor_timeline_record(
                 /* ReDMCSB TIMELINE.C F0245 calls F0185 first, requests the
                  * source C17 buzz when Audible is set, then mutates the
                  * generator type and schedules C65. */
-                if ((flags_word & (1u << 6)) != 0u) {
+                if ((flags_word & (1u << 6)) != 0u &&
+                    record->mapIndex == profile->current_level) {
                     CsbV1AudioRequest request;
 
                     memset(&request, 0, sizeof(request));

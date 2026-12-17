@@ -3321,6 +3321,43 @@ static void test_csb_f0311_dexterity(void)
     }
 }
 
+static void test_f0249_audible_teleporter_moves_object_silently(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[5] = 152;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 120, (uint16_t)(1u << 10));
+    test_put_le16(raw, 122, 0xfffeu);
+    test_put_le16(raw, 136, (uint16_t)(5u << 10));
+    test_put_le16(raw, 138, (uint16_t)(2u | (1u << 5) | (2u << 13) | 0x8000u));
+    test_put_le16(raw, 140, 0);
+    test_put_le16(raw, 152, 0xfffeu);
+    test_put_le16(raw, 154, 0);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 0;
+    queue_square_event(&p, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          test_get_le16(raw, 122) == (uint16_t)(5u << 10),
+          "F0249 moves an ordinary object through an audible teleporter");
+    CHECK(p.audio_runtime.totalRequests == 0,
+          "F0267 does not request teleporter buzz for an ordinary object");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_open_pit_moves_empty_party(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -4063,6 +4100,33 @@ static void make_real_format_corridor_text_generator_dungeon(
 
 /* TIMELINE.C F0245 resolves count and direction before GROUP.C F0185
  * checks active capacity and allocates a group. M045=0 uses map difficulty. */
+/* GROUP.C F0185 requests BUZZ after successful placement, and
+ * TIMELINE.C F0245 requests another when the sensor is Audible. */
+static void test_csb_f0185_generator_buzz(void)
+{
+    for (int audible = 0; audible <= 1; ++audible) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[192];
+        make_real_format_corridor_text_generator_dungeon(&d, raw, sizeof(raw));
+        csb_v1_runtime_init(&p, NULL);
+        p.chaos_magic.magic_initialized = 1;
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_x = 1;
+        p.party_y = 1;
+        p.variant_id = CSB_V1_VARIANT_ST21_EN;
+        test_put_le16(raw, 78, (uint16_t)((1u << 7) | (audible << 6)));
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0185 generator dispatches");
+        CHECK(p.audio_runtime.totalRequests == (unsigned)(1 + audible) &&
+              p.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ,
+              "F0185 buzz is independent of the F0245 audible buzz");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_f0245_generator_shared_stream(void)
 {
     for (int scenario = 0; scenario < 4; ++scenario) {
@@ -19431,6 +19495,7 @@ int main(void)
     test_csb_invisibility_expiry_marks_champion_icons();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
+    test_f0249_audible_teleporter_moves_object_silently();
     test_csb_open_pit_moves_empty_party();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();
@@ -19441,6 +19506,7 @@ int main(void)
     test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
+    test_csb_f0185_generator_buzz();
     test_csb_f0245_generator_shared_stream();
     test_csb_f0245_party_text_message();
     test_timeline_corridor_text_and_generator_mutations();

@@ -9197,3 +9197,6 @@ does not switch to a neighboring copy.
 - Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.
 
 - Corrected CSB F31 door button anchors and scaling using the native C696 coordinates.
+
+- Corrected CSB ordinary-object teleporter sound and added full directional audio-grid coverage.
+- Restored the CSB generator's independent placement sound and map restriction.

@@ -2935,3 +2935,14 @@ and the difficulty fallback.
 F31 door buttons now use the native C1950..C1953 center anchors and
 F0675 scaling for D3/D2. A targeted test covers all four anchors and
 palette banks, including the active D3R door transaction.
+
+## CSB object teleport audio (2026-12-17)
+
+F0267 moves ordinary objects through audible teleporters without the
+party/group buzz. A native square fixture covers the transition and sound
+request count. The F0505 test also checks the complete directional G1028
+volume grid against independently calculated source receipts.
+
+F0185 requests BUZZ after successful group placement independently of
+F0245's Audible request. Both requests respect the party-map restriction.
+The tick test covers one and two requests for silent and audible sensors.

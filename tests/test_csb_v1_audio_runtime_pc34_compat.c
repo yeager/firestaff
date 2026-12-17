@@ -129,6 +129,33 @@ static void test_amiga_spatial_volume_vectors(void)
           "F0505 rejects sources beyond twelve map squares");
 }
 
+/* ReDMCSB SOUND.C G1028 and F0505. These FNV-1a receipts were computed
+ * independently from the original 25×25 table, in world Y/X order,
+ * with the left byte followed by the right byte for each position. */
+static void test_amiga_spatial_volume_source_grid(void)
+{
+    static const uint32_t expected[4] = {
+        UINT32_C(0x3271eb9f), UINT32_C(0x0dd38647),
+        UINT32_C(0xb499be0b), UINT32_C(0xf4a7c84b)
+    };
+    for (int direction = 0; direction < 4; ++direction) {
+        uint32_t hash = UINT32_C(2166136261);
+        int valid = 1;
+        for (int y = -12; y <= 12; ++y) {
+            for (int x = -12; x <= 12; ++x) {
+                uint8_t left = 0, right = 0;
+                if (!csb_v1_audio_runtime_amiga_spatial_volume(
+                        20, 20, (int16_t)direction, (int16_t)(20 + x),
+                        (int16_t)(20 + y), &left, &right)) valid = 0;
+                hash = (hash ^ left) * UINT32_C(16777619);
+                hash = (hash ^ right) * UINT32_C(16777619);
+            }
+        }
+        CHECK(valid && hash == expected[direction],
+              "F0505 complete directional grid matches G1028");
+    }
+}
+
 static void test_amiga_graphics_sound_view(void)
 {
     uint8_t graphics[400000];
@@ -695,6 +722,7 @@ int main(void)
     test_pc34_source_sound_table();
     test_amiga_source_sound_record();
     test_amiga_spatial_volume_vectors();
+    test_amiga_spatial_volume_source_grid();
     test_amiga_graphics_sound_view();
     test_amiga_original_graphics_sound_view();
     test_pc34_source_sound_payload();
