@@ -60,6 +60,10 @@ static int retail_extended_meshes(const char *directory)
     static Nexus_V1_Level level;
     static Workspace workspace;
     unsigned number, checked = 0;
+    const int32_t matrix[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,-0x100000};
+    const int32_t direction[3] = {0,0,0};
+    Nexus_V1_SceneNodeProjectionBuffers buffers;
+    bind_workspace(&workspace, &buffers);
     for (number = 0; number < 16; ++number) {
         char path[4096];
         uint8_t *data;
@@ -98,11 +102,23 @@ static int retail_extended_meshes(const char *directory)
                 free(data);
                 return 0;
             }
+            /* The full source key selects the cache entry while its low byte
+             * selects the mesh. Exercise the same projection used by the
+             * scene path for every extended retail record. */
+            if (!nexus_v1_scene_project_entry(record[1], matrix, &level, data, size,
+                    direction, -0x140000, -0x1999, -0x3e800, -0x3e800,
+                    256, 256, &buffers, &mesh) ||
+                mesh.entry_index != record[1] || !mesh.face_count) {
+                fprintf(stderr, "LEV%02u source %u key %02x%02x projection failed\n",
+                        number, i, record[0], record[1]);
+                free(data);
+                return 0;
+            }
             ++checked;
         }
         free(data);
     }
-    printf("Retail extended resource records: %u meshes extracted\n", checked);
+    printf("Retail extended resource records: %u meshes extracted and projected\n", checked);
     return checked != 0;
 }
 
