@@ -174,3 +174,8 @@ The M11 launch path now owns the native session and presents its indexed
 scanout, physical input and mixed audio. Historical capture inspection remains
 available separately. Native execution can still stop at an unsupported source
 boundary, so this binding does not establish full gameplay.
+
+The cold path also executes the source-backed backup format and its timed
+delay, including a repeated format of the canonical empty HUBM image.
+Loaded-entry callback dispatch has focused original-media tests. The
+remaining loaded hardware handoff is still an explicit boundary.

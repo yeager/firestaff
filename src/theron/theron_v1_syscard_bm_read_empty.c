@@ -226,7 +226,13 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         for (unsigned i=0;i<sizeof confirm-1u;i++)
             if (!rd(&h->bus,(uint16_t)(0x430cu+i),&v) || v!=(uint8_t)confirm[i])
                 return false;
-        for (unsigned i=0;i<2048u;i++) if (ram[i]) return false;
+        /* The caller formats twice. The second call may repeat the exact
+         * empty image produced by the first call. Preserve any save data. */
+        static const uint8_t empty_header[]={ 'H','U','B','M',0,0x88,0x10,0x80 };
+        bool empty=h->external_resume==0x430bu &&
+            !memcmp(ram,empty_header,sizeof empty_header);
+        for (unsigned i=empty ? sizeof empty_header : 0u;i<2048u;i++)
+            if (ram[i]) return false;
     }
     /* An unformatted physical backup reaches the source signature failure
      * path. A formatted directory still requires the bounded empty layout. */

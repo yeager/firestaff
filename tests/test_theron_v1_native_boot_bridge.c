@@ -566,6 +566,20 @@ int main(int argc,char **argv)
     assert(ram[0x1e3]==(uint8_t)(jp ? 0x560a : 0x5590) &&
         ram[0x1e4]==(uint8_t)(jp ? 0x56 : 0x55) &&
         ram[0x1e5]==(uint8_t)(jp ? 0x55d1 : 0x5557) && ram[0x1e6]==0x55);
+    uint8_t prior_5a=ram[0x5a], saved_args[]={ram[6],ram[7],ram[14],ram[15]};
+    for (unsigned extra=0; extra<1000 &&
+         stage->runtime.host.cpu.pc!=(jp ? 0x551a : 0x54a0); extra++) {
+        r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(stage->runtime.host.cpu.pc==(jp ? 0x551a : 0x54a0) &&
+        stage->runtime.host.cpu.sp==0xda && ram[0x5a]==(uint8_t)(prior_5a-1u));
+    assert(ram[0x1db]==(uint8_t)(jp ? 0x5674 : 0x55fa) &&
+        ram[0x1dc]==(jp ? 0x56 : 0x55));
+    assert(ram[0x1dd]==(uint8_t)(jp ? 0x563d : 0x55c3) &&
+        ram[0x1de]==(jp ? 0x56 : 0x55));
+    for (unsigned j=0;j<4;j++) assert(ram[0x1df+j]==saved_args[3u-j]);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

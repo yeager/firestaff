@@ -437,6 +437,7 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==0x45ce && host->cpu.sp==0xfb);
         host->cpu.sp=0xfb;
+        ram[0x1fc]=0xcd; ram[0x1fd]=0x45;
         /* Controlled entry into the format fallback using blank physical BRAM. */
         host->cpu.pc=0x42ee;
         r=THERON_STAGE2_TIMED_STEP;
@@ -477,9 +478,62 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         }
         assert(wr==THERON_STAGE2_TIMED_READY && host->cpu.pc==0x42fd &&
             !host->waiting && !timed->service_wait);
+        static const uint8_t delay[]={0x48,0xda,0x5a,0xa9,0x03,0x82,0xc2,
+            0x88,0xd0,0xfd,0xca,0xd0,0xf9,0x3a,0xd0,0xf5,0x7a,0xfa,0x68,0x60};
+        static const uint8_t format_code[]={0xa9,0x0c,0x85,0xf8,0xa9,0x43,
+            0x85,0xf9,0x20,0x48,0xe0,0x60};
+        for (unsigned i=0;i<sizeof delay;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x476fu+i),delay[i]));
+        for (unsigned i=0;i<sizeof format_code;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x4300u+i),format_code[i]));
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
         assert(host->cpu.pc==0x476f);
-        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
+        TheronV1ColdCpu saved=host->cpu;
+        uint64_t start=line->master.elapsed_master;
+        r=THERON_STAGE2_TIMED_STEP;
+        int16_t pcm[THERON_V1_ADPCM_MIX_MAX*2u]={0};
+        for (unsigned i=0;i<700000 && host->cpu.pc!=0x4300;i++) {
+            if (!(i&255u))
+                while (native->runtime.audio.audio->pending)
+                    assert(theron_v1_adpcm_schedule_mix(native->runtime.audio.audio,pcm,
+                        THERON_V1_ADPCM_MIX_MAX));
+            if (timed->pending_master) r=theron_v1_cold_stage2_timed_drain(timed,8);
+            else r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+            if (r==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            else assert(r==THERON_STAGE2_TIMED_STEP || r==THERON_STAGE2_TIMED_READY);
+        }
+        assert(host->cpu.pc==0x4300 && host->cpu.a==saved.a && host->cpu.x==saved.x &&
+            host->cpu.y==saved.y && host->cpu.sp==(uint8_t)(saved.sp+2u));
+        unsigned delay_cycles=9u+2u+3u*2u+3u*256u*(2u+1534u+2u)+3u*1022u+3u*2u+10u+12u+7u;
+        assert(line->master.elapsed_master-start==(uint64_t)delay_cycles*3u);
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<16 && r==THERON_STAGE2_TIMED_STEP;i++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xe048 &&
+            host->external_resume==0x430b);
+        format=(TheronV1NativeBmCoordinator){0};
+        assert(theron_v1_native_startup_bm_begin(&format,timed,THERON_CPU_CLOCK_HIGH));
+        fr=THERON_NATIVE_BM_STEP;
+        for (unsigned i=0;i<50000 && fr==THERON_NATIVE_BM_STEP;i++) {
+            fr=theron_v1_native_bm_step(&format,no_irq,speed,NULL,8);
+            if (fr==THERON_NATIVE_BM_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                fr=THERON_NATIVE_BM_STEP;
+            }
+        }
+        assert(fr==THERON_NATIVE_BM_WAIT);
+        previous=host->cpu.p; wr=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<50000 && wr!=THERON_STAGE2_TIMED_READY;i++) {
+            wr=theron_v1_cold_stage2_timed_startup_wait_step(timed,THERON_CPU_CLOCK_HIGH,8,&previous);
+            if (wr==THERON_STAGE2_TIMED_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            else assert(wr==THERON_STAGE2_TIMED_STEP || wr==THERON_STAGE2_TIMED_READY);
+        }
+        assert(wr==THERON_STAGE2_TIMED_READY && host->cpu.pc==0x430b);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x42f0);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x45ce);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
     if (cd_case) {
