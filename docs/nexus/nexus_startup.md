@@ -2625,3 +2625,18 @@ when every party member is alive and the exact colours fit the indexed host
 palette. Existing framebuffer colours are preserved. The compositor leaves the
 frame and palette unchanged when space is insufficient. Names, the LEADER
 marker, portraits, inventory and other HUD layers remain separate work.
+
+### New Game frame composition
+
+The retail LEV01 New Game scene test can dump its composed frame with
+`FIRESTAFF_NEXUS_NEW_GAME_FRAME_PPM` set to an output path. With the
+same captured VDP2 state and retail inputs used by the New Game test, compare
+the dump against the retained Ymir screenshot using
+`python3 scripts/verify_nexus_new_game_frame.py <frame.ppm> <screenshot.png>`.
+The script checks the screenshot SHA-256 and compares all 286,720 RGB
+subpixels after nearest-neighbour scaling from 320x224 to 640x448.
+
+The retained frame matches all 286,720 subpixels. This verifies the source
+scene and bounded compositor with captured display state. It does not establish
+that the live game independently produces that VDP2 state or that other frames
+and HUD states match. Original media and captures remain external to Git.

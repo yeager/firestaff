@@ -1504,6 +1504,8 @@ int main(int argc, char **argv)
                                                                captured_camera.origin_translation,
                                                                sizeof(captured_camera.origin_translation)))
                                                         return 111;
+                                                    if (!dump_frame(getenv("FIRESTAFF_NEXUS_NEW_GAME_FRAME_PPM"),
+                                                                    &pipeline_frame)) return 118;
                                                     if (!dump_queue(getenv("FIRESTAFF_NEXUS_NEW_GAME_QUEUE_CSV"),
                                                                     &queue, &shade) ||
                                                         !dump_queue(getenv("FIRESTAFF_NEXUS_NEW_GAME_DEBUG_QUEUE"),
