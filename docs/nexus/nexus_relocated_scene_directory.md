@@ -397,8 +397,8 @@ Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
 export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
 TRACE --frame 8037 --require-matches 131` with the authenticated Ymir command
 trace. The test also compares the composed output with the captured display.
-The retained workspace with ascending traversal yields 11,670 equal pixels
-out of 71,680 in the current test state.
+The retained workspace with ascending traversal and source depth lighting
+yields 47,372 equal display pixels out of 71,680 in the current test state.
 
 ## Source title rendering pipeline
 
@@ -414,3 +414,23 @@ workspace. The retained pass substantially reduces excess commands. Live
 workspace initialization, remaining command differences and display parity
 still require verification. This pipeline is not yet connected to Firestaff
 presentation.
+
+## Source Gouraud selection
+
+The queue retains the four camera depths and visibility word used by the
+SH-2 face loop. The shaded raster path computes a per-face Gouraud table
+address from the wrapped average depth, the source lighting bucket and the
+caller-bound depth bias and table base. The title test uses the bias at
+`0608f450` and table base `1814` inferred from the captured title commands.
+Its light vector is read from the captured context at `060968c0`.
+
+For frame 8037, 131 source commands match the captured texture, corners and
+Gouraud table address. The retained queue has 137 commands and 123 ordered
+matches. The VDP1 comparison reports 46,666 equal nonzero words out of 70,970
+pixels occupied in both buffers. The remaining differences include extra
+source commands and a missing captured command. The source lighting table
+allocation and live VRAM initialization still need to be bound to the
+runtime. This test uses authenticated captured VRAM for table contents.
+
+Use `--require-shading 131` with the queue trace comparison to check the
+Gouraud addresses in addition to the geometry.

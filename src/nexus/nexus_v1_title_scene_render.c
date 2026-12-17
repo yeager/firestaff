@@ -62,9 +62,9 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     }
     result.queued = ws->queue->count;
     *ws->surface = *in->display->display;
-    if (!nexus_v1_scene_vdp1_rasterize_queue(ws->surface, ws->scratch, in->dgn,
+    if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(ws->surface, ws->scratch, in->dgn,
             in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
-            in->ground_selector_base, in->descending_buckets, in->packet, in->raster,
+            in->ground_selector_base, in->descending_buckets, in->packet, in->shading, in->raster,
             ws->raster, &result.draws)) return 0;
     display = *in->display;
     display.display = ws->surface;

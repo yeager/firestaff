@@ -27,8 +27,21 @@ int nexus_v1_scene_face_depth_bucket(const Nexus_V1_DgnStructure3Face *face,
 int nexus_v1_scene_bucket_append(int16_t *heads, int16_t *tails,
     size_t bucket_count, int16_t *links, size_t command_count,
     uint32_t bucket, uint32_t command);
+/* SH-2 0608f226..0608f2xx depth lighting configuration.
+ * The table base is a VDP1 VRAM word address in units of eight bytes. */
 typedef struct {
-    uint32_t node_index, face_index;
+    int32_t depth_bias;
+    uint16_t table_base;
+} Nexus_V1_SceneShadeState;
+
+/* Compute the per-face Gouraud table address using the retained visibility
+ * and camera depths. The caller binds the lighting state to this scene. */
+int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
+    const Nexus_V1_SceneShadeState *state, uint16_t *table);
+
+typedef struct {
+    uint32_t node_index, face_index, visibility;
+    int32_t camera_depths[4];
     Nexus_V1_DgnStructure3Face face;
     Nexus_V1_SceneTextureFace texture;
 } Nexus_V1_SceneQueuedFace;

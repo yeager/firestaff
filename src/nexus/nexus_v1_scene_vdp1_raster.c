@@ -210,11 +210,11 @@ int nexus_v1_scene_vdp1_rasterize_bank_batch(
     return 1;
 }
 
-int nexus_v1_scene_vdp1_rasterize_queue(
+int nexus_v1_scene_vdp1_rasterize_queue_shaded(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
     const Nexus_V1_SceneDrawQueue *q, uint32_t ground_node, uint16_t ground_base,
-    int descending, const Nexus_V1_SceneVdp1PacketState *packet,
+    int descending, const Nexus_V1_SceneVdp1PacketState *packet, const Nexus_V1_SceneShadeState *shading,
     const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
     Nexus_V1_SceneVdp1BatchReceipt *receipt)
 {
@@ -237,6 +237,7 @@ int nexus_v1_scene_vdp1_rasterize_queue(
             Nexus_V1_DgnStructure3Face ground_face;
             Nexus_V1_SceneFaceCandidate candidate = {0};
             Nexus_V1_SceneVdp1RasterState draw_state = *state;
+            Nexus_V1_SceneVdp1PacketState draw_packet = *packet;
             Nexus_V1_SceneVdp1RasterReceipt rr;
             if (index <= last || (size_t)index >= q->count || result.commands >= q->count)
                 return 0;
@@ -251,9 +252,12 @@ int nexus_v1_scene_vdp1_rasterize_queue(
                                                          &ground_face)) return 0;
                 face = &ground_face;
             }
+            if (shading && (entry->texture.words.pmod & 4u) &&
+                !nexus_v1_scene_shade_table(entry->visibility, entry->camera_depths,
+                                            shading, &draw_packet.gouraud)) return 0;
             draw_state.command_index = (uint16_t)(state->command_index + result.commands);
             if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
-                    face, &entry->texture, bank, packet, &draw_state, workspace, &rr))
+                    face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr))
                 return 0;
             ++result.commands;
             result.pixels_written += (size_t)rr.pixels_written;
@@ -268,4 +272,17 @@ int nexus_v1_scene_vdp1_rasterize_queue(
     *output = *scratch;
     *receipt = result;
     return 1;
+}
+
+int nexus_v1_scene_vdp1_rasterize_queue(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneDrawQueue *queue, uint32_t ground_node, uint16_t ground_base,
+    int descending, const Nexus_V1_SceneVdp1PacketState *packet,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    return nexus_v1_scene_vdp1_rasterize_queue_shaded(output, scratch, dgn, dgn_size,
+        verified, bank, queue, ground_node, ground_base, descending, packet, NULL,
+        state, workspace, receipt);
 }

@@ -71,14 +71,15 @@ static int dump_frame(const char *path, const Nexus_V1_Vdp2SceneFrame *frame)
     return fclose(f) == 0;
 }
 
-static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue)
+static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
+                      const Nexus_V1_SceneShadeState *shading)
 {
     FILE *f;
     size_t bucket, corner, order = 0;
     if (!path || !*path) return 1;
     f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3\n");
+    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3,visibility,z0,z1,z2,z3,gouraud\n");
     for (bucket = 0; bucket < queue->bucket_count; ++bucket) {
         int n = queue->heads[bucket];
         while (n >= 0) {
@@ -92,7 +93,13 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue)
             for (corner = 0; corner < 4; ++corner)
                 fprintf(f, ",%u,%u", entry->texture.corners[corner] >> 16,
                         entry->texture.corners[corner] & 0xffffu);
-            fputc('\n', f);
+            {
+                uint16_t table = 0;
+                if (shading && !nexus_v1_scene_shade_table(entry->visibility,
+                        entry->camera_depths, shading, &table)) { fclose(f); return 0; }
+                fprintf(f, ",%u,%d,%d,%d,%d,%u\n", entry->visibility, entry->camera_depths[0],
+                        entry->camera_depths[1], entry->camera_depths[2], entry->camera_depths[3], table);
+            }
             n = queue->links[n];
         }
     }
@@ -126,7 +133,7 @@ int main(int argc, char **argv)
     int32_t view[12], reference_view[12];
     Nexus_V1_DgnStructure3MeshEntryReceipt ra, rb;
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
-    const int32_t direction[3] = {0,0,0};
+    int32_t direction[3] = {0,0,0};
     uint8_t *ram, *dgn, *dm;
     int ram_size, dgn_size, dm_size, vram_size;
     uint32_t head, palette;
@@ -140,6 +147,9 @@ int main(int argc, char **argv)
         memcpy(vram, captured_vram, sizeof(vram));
         free(captured_vram);
     }
+    if (!ram || ram_size != 1048576 || longword(ram + 0x968c0) != 0x06097070u)
+        return 69;
+    for (i = 0; i < 3; ++i) direction[i] = (int32_t)longword(ram + 0x97070 + i * 4);
     if (!ram || !dgn || !dm || ram_size != 1048576 ||
         nexus_v1_level_load(&level, dgn, dgn_size, 0) ||
         !nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5,
@@ -564,7 +574,7 @@ int main(int argc, char **argv)
         if (seen != queue.count || !seen) return 42;
         printf("Source scene queue: %zu textured faces in %zu depth buckets\n",
                seen, queue.bucket_count);
-        if (!dump_queue(getenv("FIRESTAFF_NEXUS_SCENE_QUEUE_CSV"), &queue)) return 56;
+        if (!dump_queue(getenv("FIRESTAFF_NEXUS_SCENE_QUEUE_CSV"), &queue, NULL)) return 56;
         {
             Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
                 bases.material_base, palette, vram, sizeof(vram)};
@@ -674,16 +684,34 @@ int main(int argc, char **argv)
                         memset(a.screen, 0, sizeof(a.screen));
                         if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
                                 512, queue_links, queued_faces, 8192)) return 61;
+                        /* The title capture binds this Gouraud table bank.
+                         * The depth bias is the SH-2 constant at 0608f450. */
+                        {
+                            static const Nexus_V1_SceneShadeState shade = {0x80000, 0x1814};
+                            scene.shading = &shade;
+                        }
+                        rs.vram_verified = 1;
                         work.clear_projection_per_node = 0;
                         if (!nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
                             rendered.queued != 137 ||
-                            !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue) ||
+                            !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue, scene.shading) ||
                             !dump_frame(getenv("FIRESTAFF_NEXUS_RETAINED_SCENE_DEBUG_PPM"),
                                         &pipeline_frame)) return 62;
                         {
                             size_t equal = 0;
                             static Nexus_V1_Vdp2SceneFrame saved;
+                            size_t both = 0, same = 0, source_only = 0, captured_only = 0;
                             saved = pipeline_frame;
+                            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                                uint16_t source_word = raster_b.words[pixel];
+                                uint16_t captured_word = reference.words[pixel];
+                                both += source_word != 0 && captured_word != 0;
+                                same += source_word != 0 && source_word == captured_word;
+                                source_only += source_word != 0 && captured_word == 0;
+                                captured_only += source_word == 0 && captured_word != 0;
+                            }
+                            printf("VDP1 occupancy: %zu both, %zu equal nonzero, %zu source only, %zu captured only\n",
+                                   both, same, source_only, captured_only);
                             for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel)
                                 equal += pipeline_frame.rgba[pixel] == reference_frame.rgba[pixel];
                             printf("Retained projection: %zu commands, %zu equal display pixels\n",

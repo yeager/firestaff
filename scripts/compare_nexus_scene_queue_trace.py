@@ -11,19 +11,27 @@ def main():
     parser.add_argument("trace")
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--require-matches", type=int, default=0)
+    parser.add_argument("--require-shading", type=int, default=0)
     args = parser.parse_args()
     with open(args.queue, newline="") as f:
-        source_order = [
-            (int(row["source"]), int(row["size"]),
-             *(int(row[f"{axis}{i}"]) for i in range(4) for axis in ("x", "y")))
-            for row in csv.DictReader(f)]
+        rows = list(csv.DictReader(f))
+    source_order = [
+        (int(row["source"]), int(row["size"]),
+         *(int(row[f"{axis}{i}"]) for i in range(4) for axis in ("x", "y")))
+        for row in rows]
+    source_shading = collections.Counter(
+        (*key, int(row["gouraud"])) for key, row in zip(source_order, rows)
+        if "gouraud" in row)
     captured_order = []
+    captured_shading = collections.Counter()
     with open(args.trace, newline="") as f:
         for row in csv.DictReader(f):
             if int(row["frame"]) != args.frame or int(row["word0"], 0) & 15 != 2:
                 continue
-            captured_order.append((int(row["word4"], 0), int(row["word5"], 0),
-                                   *(int(row[f"word{i}"], 0) for i in range(6, 14))))
+            key = (int(row["word4"], 0), int(row["word5"], 0),
+                   *(int(row[f"word{i}"], 0) for i in range(6, 14)))
+            captured_order.append(key)
+            captured_shading[(*key, int(row["word14"], 0))] += 1
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
     # Longest common subsequence also accounts for duplicate commands.
@@ -32,9 +40,11 @@ def main():
         previous = lengths[:]
         for j, actual in enumerate(captured_order, 1):
             lengths[j] = previous[j - 1] + 1 if command == actual else max(previous[j], lengths[j - 1])
+    shading = sum((source_shading & captured_shading).values())
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
-          f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}")
-    return 0 if matches >= args.require_matches else 1
+          f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
+          f"Gouraud matches: {shading}")
+    return 0 if matches >= args.require_matches and shading >= args.require_shading else 1
 
 
 if __name__ == "__main__":

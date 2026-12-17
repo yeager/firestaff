@@ -22,6 +22,7 @@ typedef struct {
     int32_t near_depth, depth_shift;
     const Nexus_V1_SceneVdp1Bank *bank;
     const Nexus_V1_SceneVdp1PacketState *packet;
+    const Nexus_V1_SceneShadeState *shading;
     const Nexus_V1_SceneVdp1RasterState *raster;
     const Nexus_V1_Vdp2SceneInput *display;
     int descending_buckets;

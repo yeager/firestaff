@@ -129,4 +129,13 @@ int nexus_v1_scene_vdp1_rasterize_queue(
     const Nexus_V1_SceneVdp1PacketState *packet,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1BatchReceipt *receipt);
+/* As above, with optional per-face source Gouraud table selection. */
+int nexus_v1_scene_vdp1_rasterize_queue_shaded(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneDrawQueue *queue,
+    uint32_t ground_node_index, uint16_t ground_selector_base, int descending,
+    const Nexus_V1_SceneVdp1PacketState *packet, const Nexus_V1_SceneShadeState *shading,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1BatchReceipt *receipt);
 #endif

@@ -133,6 +133,9 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 Nexus_V1_SceneQueuedFace *entry = &q->faces[index];
                 entry->node_index = node_index; entry->face_index = (uint32_t)i;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
+                entry->visibility = p->flags[i];
+                for (j = 0; j < 4; ++j)
+                    entry->camera_depths[j] = p->camera[p->faces[i].vertex_indexes[j]].z;
                 /* Validated tail indices and monotonically increasing IDs
                  * establish the append preconditions. */
                 nexus_v1_scene_bucket_append(q->heads, q->tails, q->bucket_count,
@@ -140,5 +143,34 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
             }
         }
     }
+    return 1;
+}
+
+static int32_t scene_signed_word(uint32_t value)
+{
+    return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
+}
+
+int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
+    const Nexus_V1_SceneShadeState *state, uint16_t *table)
+{
+    uint32_t sum = 0, shifted, shade;
+    int32_t average, depth;
+    uint64_t product;
+    unsigned i;
+    if (!depths || !state || !table) return 0;
+    for (i = 0; i < 4; ++i) sum += (uint32_t)depths[i];
+    /* SH-2 arithmetic right shift of the wrapped sum. */
+    average = scene_signed_word((sum >> 2) | ((sum & UINT32_C(0x80000000)) ?
+                                UINT32_C(0xc0000000) : 0));
+    depth = scene_signed_word((uint32_t)state->depth_bias + (uint32_t)average);
+    shade = 0;
+    if (depth > 0) {
+        shifted = (uint32_t)depth >> 3;
+        product = (uint64_t)(((visibility & 255u) >> 1) + 17u) * shifted;
+        shade = (uint32_t)(product >> 16);
+    }
+    if (shade > UINT16_MAX - (uint32_t)state->table_base) return 0;
+    *table = (uint16_t)(state->table_base + shade);
     return 1;
 }

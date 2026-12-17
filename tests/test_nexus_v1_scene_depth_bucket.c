@@ -19,6 +19,16 @@ int main(void)
     b = 99;
     assert(!nexus_v1_scene_depth_bucket(behind, 0, 1, 0, 0, -1000, 4, 100, &b) && b == 99);
     assert(!nexus_v1_scene_depth_bucket(d, 0x80000000u, 0, 0, 0, -1000, 4, 100, &b) && b == 99);
+    {
+        /* Captured title ground face 2, frame 8037. */
+        const int32_t depths[4] = {-450677, -450677, -368765, -368765};
+        const int32_t behind_light[4] = {-600000, -600000, -600000, -600000};
+        const Nexus_V1_SceneShadeState light = {0x80000, 0x1814};
+        uint16_t table = 0;
+        assert(nexus_v1_scene_shade_table(27, depths, &light, &table) && table == 0x181a);
+        assert(nexus_v1_scene_shade_table(27, behind_light, &light, &table) && table == 0x1814);
+        assert(!nexus_v1_scene_shade_table(27, NULL, &light, &table) && table == 0x1814);
+    }
     assert(nexus_v1_scene_bucket_append(heads, tails, 4, links, 5, 2, 0));
     assert(nexus_v1_scene_bucket_append(heads, tails, 4, links, 5, 2, 3));
     assert(heads[2] == 0 && tails[2] == 3 && links[0] == 3);
