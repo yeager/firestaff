@@ -1,17 +1,16 @@
 ## 2026-12-17 — bind adjacent visibility calls
 
-Establish the live $6C:$CC2B call ownership and return state for the
-adjacent visibility path. Connect the resulting masks to the scene
-walk and its drawing trampoline. See [adjacent path](docs/source-lock/theron-disassembly/theron-scene-visibility-adjacent.md).
+The bounded adjacent call, target and masks now compose. Bind their inputs,
+RNG and bank state to the live scene walk and drawing trampoline. Verify the
+result against an authentic live scene. See [adjacent bridge](docs/source-lock/theron-disassembly/theron-scene-visibility-adjacent-bridge.md).
 
 ## 2026-12-17 — connect live gate execution
 
-Bind the source-owned $5527 scan and drawing entries to the gate owner,
-then connect the descriptor trampoline to live scene and VDC state.
-Establish the full US $5039 runtime instruction and RAM-page provenance.
-The US static candidate and cold JP trace do not prove live US execution.
-See [gate ownership](docs/theron-scene-gate-owner.md) and
-[US candidate](docs/theron-us-ground-candidate.md).
+The bounded $5527 square scan, dispatch, and $55B1 open scan now have
+source projections. Connect their caller-owned trampolines, live bus and
+$5764 return to the scene owner. Verify the US runtime RAM-page provenance
+and remaining live drawing state. See [square scan](docs/theron-scene-square-scan.md),
+[open scan](docs/theron-scene-open-scan.md) and [US candidate](docs/theron-us-ground-candidate.md).
 
 ## 2026-12-17 — bind live scene dispatch
 
