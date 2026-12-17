@@ -52,13 +52,18 @@ static void trace(const TheronV1SceneSquareScanSource *s,const char *path,
     for (unsigned i=0;i<32;++i)
         assert(scene_media_copy_user(data,size,md5,0x81800u+8192u*i,image->banks[i],8192));
     FILE *f=fopen(path,"r"); assert(f);
-    char line[20000]; unsigned scans=0,finishes=0;
+    char *line=malloc(550000); assert(line); unsigned scans=0,finishes=0;
     bool scanning=false,finishing=false;
     TheronV1SceneSquareScanResult r={0};
-    while (fgets(line,sizeof line,f)) {
+    while (fgets(line,550000,f)) {
         if (strncmp(line,"snap ",5)) continue;
         unsigned pc=num(line,"pc=");
-        if (pc==0x552d) {
+        if (!s->jp) {
+            assert(num(line,"mpr0=")==0xff && num(line,"mpr1=")==0xf8 &&
+                num(line,"mpr2=")==0x68 && num(line,"mpr5=")==0x70 &&
+                num(line,"mpr7=")==0x00);
+        }
+        if (pc==(s->jp ? 0x552du : 0x552fu)) {
             seed(m,image,line);
             uint16_t next=0,raw=(uint16_t)(m->ram[1]|(unsigned)m->ram[2]<<8);
             uint8_t old=m->ram[0x4e];
@@ -66,22 +71,30 @@ static void trace(const TheronV1SceneSquareScanSource *s,const char *path,
                 (uint16_t)(raw+1u),false,&next));
             assert(m->ram[0x4e]==old && next==0);
             assert(theron_v1_scene_square_scan_begin(s,m->ram,sizeof m->ram,raw,false,&next));
-            assert(next==0x5034);
-        } else if (pc==0x5533) {
+            assert(next==(s->jp ? 0x5034u : 0x5039u));
+        } else if (pc==(s->jp ? 0x5533u : 0x5535u)) {
             compare(m,line);
-        } else if (pc==0x4fce) {
+        } else if (pc==(s->jp ? 0x4fceu : 0x4fd3u)) {
             assert(!scanning); seed(m,image,line);
+            /* US runtime banks have been mutated since the initial CD load.
+             * The optional trace owns the live bytes at this entry boundary. */
+            if (!s->jp) {
+                const char *banks=field(line,"banks=");
+                assert(strlen(banks)>=2u*sizeof m->banks);
+                unhex(banks,&m->banks[0][0],sizeof m->banks);
+            }
             TheronV1BitmapBlockBus bus={m,rd,wr,NULL};
             assert(theron_v1_scene_square_scan(s,m->ram,sizeof m->ram,&bus,map,
                 (uint8_t)num(line," x="),(uint8_t)num(line," y="),false,&r));
             scanning=true;
-        } else if (scanning && (pc==0x5025 || pc==0x4fda)) {
+        } else if (scanning && (pc==(s->jp ? 0x5025u : 0x502au) ||
+                   pc==(s->jp ? 0x4fdau : 0x4fdfu))) {
             compare(m,line);
-            if (pc==0x5025) {
+            if (pc==(s->jp ? 0x5025u : 0x502au)) {
                 assert(r.next_pc==pc && r.x==num(line," x=") && r.y==num(line," y="));
-            } else assert(r.next_pc==0x4fde && r.x==0xff && r.y==0xff);
+            } else assert(r.next_pc==(s->jp ? 0x4fdeu : 0x4fe3u) && r.x==0xff && r.y==0xff);
             scanning=false; ++scans;
-        } else if (pc==0x503e) {
+        } else if (s->jp && pc==0x503e) {
             assert(!finishing); seed(m,image,line);
             TheronV1BitmapBlockBus bus={m,rd,wr,NULL};
             assert(theron_v1_scene_square_scan_finish(s,m->ram,sizeof m->ram,&bus,map,
@@ -94,8 +107,10 @@ static void trace(const TheronV1SceneSquareScanSource *s,const char *path,
             finishing=false; ++finishes;
         }
     }
-    assert(!scanning && !finishing && scans==3 && finishes==3);
-    fclose(f); free(m); free(image);
+    /* US capture ends inside the final scan. Only completed pairs are checked. */
+    if (s->jp) assert(!scanning && !finishing && scans==3 && finishes==3);
+    else assert(scans==29 && scanning && !finishing && finishes==0);
+    fclose(f); free(line); free(m); free(image);
 }
 static int run(const char *path,const char *md5,bool check_trace)
 {
@@ -108,7 +123,8 @@ static int run(const char *path,const char *md5,bool check_trace)
     save=source; data[0]^=1;
     assert(!theron_v1_scene_square_scan_read(data,(size_t)n,md5,&source));
     assert(!memcmp(&source,&save,sizeof source)); data[0]^=1;
-    if (check_trace) trace(&source,getenv("FIRESTAFF_THERON_SQUARE_SCAN_TRACE"),data,(size_t)n,md5);
+    if (check_trace) trace(&source,getenv(source.jp ? "FIRESTAFF_THERON_SQUARE_SCAN_TRACE" :
+        "FIRESTAFF_THERON_US_SQUARE_SCAN_TRACE"),data,(size_t)n,md5);
     free(data); return 0;
 }
 int main(void)
@@ -120,7 +136,9 @@ int main(void)
         THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;++i) if (paths[i]) {
-        if (run(paths[i],ids[i],i==0 && getenv("FIRESTAFF_THERON_SQUARE_SCAN_TRACE"))) return 1;
+        if (run(paths[i],ids[i],((i==0 && getenv("FIRESTAFF_THERON_SQUARE_SCAN_TRACE")) ||
+            (i==2 && getenv("FIRESTAFF_THERON_US_SQUARE_SCAN_TRACE")) ||
+            (i==3 && getenv("FIRESTAFF_THERON_US_SQUARE_SCAN_TRACE"))))) return 1;
         ++n;
     }
     if (!n) return 77;

@@ -128,26 +128,35 @@ static void trace(const TheronV1SceneOpenScanSource *s,const char *path)
     char line[20000]; Cpu c={0}; unsigned calls=0;
     TheronV1SceneOpenScan state={0}; TheronV1SceneOpenScanCall call={0};
     TheronV1SceneOpenScanRoute r=THERON_OPEN_SCAN_INVALID;
+    bool active=false;
     while (fgets(line,sizeof line,f)) {
         if (strncmp(line,"snap ",5)) continue;
         unsigned pc=num(line,"pc=");
-        if (pc==0x55b1) {
+        if (!s->jp) {
+            assert(num(line,"mpr0=")==0xff && num(line,"mpr1=")==0xf8 &&
+                num(line,"mpr2=")==0x68 && num(line,"mpr5=")==0x70 &&
+                num(line,"mpr7=")==0x00);
+        }
+        if (pc==(s->jp ? 0x55b1u : 0x55b3u)) {
             unpack(field(line,"ram="),c.ram); c.bank=(uint8_t)num(line,"m3=");
             TheronV1BitmapBlockBus bus={&c,NULL,NULL,NULL};
+            active=true;
             r=theron_v1_scene_open_scan_begin(s,(uint16_t)pc,c.ram,sizeof c.ram,
                 &bus,map,false,&state,&call);
-        } else if (pc==0x5803 || pc==0x55cb || pc==0x560d) {
+        } else if (active && (pc==(s->jp ? 0x5803u : 0x5805u) ||
+            pc==(s->jp ? 0x55cbu : 0x55cdu) || pc==(s->jp ? 0x560du : 0x560fu))) {
+            if (call.next_pc!=pc || call.a!=num(line,"a=")) fprintf(stderr,"open pc=%04x expected=%04x A=%02x got=%02x route=%d\n",pc,call.next_pc,num(line,"a="),call.a,r);
             assert(call.next_pc==pc && call.a==num(line,"a="));
             uint8_t expected[8192]; unpack(field(line,"ram="),expected);
             memcpy(expected+0x100,c.ram+0x100,0x100);
             assert(!memcmp(expected,c.ram,sizeof expected));
             assert(c.bank==num(line,"m3="));
-            assert(r==(pc==0x55cb ? THERON_OPEN_SCAN_DRAW_ITEM :
+            assert(r==(pc==(s->jp ? 0x55cbu : 0x55cdu) ? THERON_OPEN_SCAN_DRAW_ITEM :
                                      THERON_OPEN_SCAN_STOP_ITEM));
-            ++calls;
+            ++calls; active=false;
         }
     }
-    assert(calls==3); fclose(f);
+    assert(calls==(s->jp ? 3u : 2u)); fclose(f);
 }
 static int run(const char *path,const char *md5,bool check_trace)
 {
@@ -163,7 +172,8 @@ static int run(const char *path,const char *md5,bool check_trace)
     uint8_t code[8192]; size_t base=source.jp ? 0x81800u : 0x82000u;
     assert(scene_media_copy_user(data,(size_t)n,md5,base,code,sizeof code));
     exhaustive(&source,code);
-    if (check_trace) trace(&source,getenv("FIRESTAFF_THERON_OPEN_SCAN_TRACE"));
+    if (check_trace) trace(&source,getenv(source.jp ? "FIRESTAFF_THERON_OPEN_SCAN_TRACE" :
+        "FIRESTAFF_THERON_US_OPEN_SCAN_TRACE"));
     free(data); return 0;
 }
 int main(void)
@@ -175,7 +185,8 @@ int main(void)
         THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;++i) if (paths[i]) {
-        if (run(paths[i],ids[i],i==0 && getenv("FIRESTAFF_THERON_OPEN_SCAN_TRACE"))) return 1;
+        if (run(paths[i],ids[i],((i==0 && getenv("FIRESTAFF_THERON_OPEN_SCAN_TRACE")) ||
+            (i>=2 && getenv("FIRESTAFF_THERON_US_OPEN_SCAN_TRACE"))))) return 1;
         ++n;
     }
     if (!n) return 77;

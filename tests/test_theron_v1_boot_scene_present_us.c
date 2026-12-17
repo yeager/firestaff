@@ -14,6 +14,29 @@
 #include <stdlib.h>
 #include <string.h>
 static Theron_V1_VdcDevice vdc;
+/* Source capture frame 5135 covers the final words written by this bounded
+ * cold draw. Track addresses so unrelated VDC state remains outside the check. */
+static uint8_t drawn_words[THERON_V1_VDC_VRAM_WORDS];
+static void observe_draw(void *context,uint16_t address,uint16_t value)
+{
+    (void)context; (void)value;
+    if (address < THERON_V1_VDC_VRAM_WORDS) drawn_words[address]=1;
+}
+static void check_cold_draw_words(void)
+{
+    uint64_t hash=UINT64_C(14695981039346656037);
+    size_t count=0;
+    for (unsigned address=0;address<THERON_V1_VDC_VRAM_WORDS;++address) {
+        if (!drawn_words[address]) continue;
+        ++count;
+        const uint8_t bytes[]={ (uint8_t)address,(uint8_t)(address>>8),
+            vdc.vram[2u*address],vdc.vram[2u*address+1u] };
+        for (size_t i=0;i<sizeof bytes;++i)
+            hash=(hash^bytes[i])*UINT64_C(1099511628211);
+    }
+    assert(count==960u && hash==UINT64_C(0x1c63f14c168c2570));
+}
+
 static TheronV1VcePalettePorts vce;
 static void initialize_display(const Theron_V1_BootProfile *profile)
 {
@@ -101,9 +124,13 @@ static void run(const char *path,const char *md5)
         call.route==THERON_SCENE_DRAW_GATE_CALL_50AF);
     runtime.owner.us.busy=gate.busy;
     TheronV1BootScenePresentationUS present={0};
+    memset(drawn_words,0,sizeof drawn_words);
+    theron_v1_vdc_device_set_vwr_observer(&vdc,observe_draw,NULL);
     assert(theron_v1_boot_scene_present_draw_us(&present,&receipt,&runtime,
         &source,&vdc,&shadows,flags,1,0));
     assert(shadows.previous_stage==0 && shadows.rows[1]==0xa5 && present.drawn);
+    theron_v1_vdc_device_set_vwr_observer(&vdc,NULL,NULL);
+    check_cold_draw_words();
     assert(!theron_v1_boot_scene_present_draw_us(&present,&receipt,&runtime,
         &source,&vdc,&shadows,flags,1,0));
     unsigned char *frame=calloc(320*200,1); assert(frame);
