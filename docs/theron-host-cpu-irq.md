@@ -18,3 +18,9 @@ through the actual handler. No source handler execution is implied.
 The optional System Card hash/byte test uses
 FIRESTAFF_THERON_TEST_SYSCARD_PATH. CPU timing follows the HuC6280
 reference's IRQ sequence and RTI opcode implementation.
+
+The wait-step bridge executes a CMP or BEQ and enters IRQ1 immediately
+when the live arbitration accepts the VDC. The caller resumes at the
+mapped vector and owns the handler. Other IRQs remain explicit handoffs.
+The wait's retained timer supplies A, so callers must only use the bridge
+at the recurring wait boundary where that register is unchanged.

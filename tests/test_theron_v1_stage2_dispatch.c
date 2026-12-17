@@ -38,6 +38,12 @@ static void test(const char *path,const char *md5,bool jp)
     free(p);
     assert(fnv(b.bytes+0xdc,8)==UINT64_C(0x820a12ee9c7b1d3b));
     assert(fnv(b.bytes+0x10d,0xb8)==UINT64_C(0xc914d0846b43c530));
+    static const uint8_t id0b[]={0x20,0xf8,0x41,0xb1,0x1c,0x9d,0x80,
+                                 0x27,0x80,0x1a};
+    static const uint8_t tail[]={0x4c,0xf9,0x40};
+    assert(!memcmp(b.bytes+0x259,id0b,sizeof id0b));
+    assert(!memcmp(b.bytes+0x27d,tail,sizeof tail));
+
     uint8_t ram[8192]={0}, mpr[8]={0}, mpr3=0;
     mpr[1]=0xf8; mpr[2]=0x80;
     ram[0x1c]=0; ram[0x1d]=0x21; ram[0x100]=0x0b;
@@ -53,10 +59,30 @@ static void test(const char *path,const char *md5,bool jp)
     assert(result.target==0x4259 && result.opcode==0x0b && result.a==0x16 &&
            result.x==0x16 && result.y==0 && !result.carry && !result.zero &&
            !result.negative);
+    /* Source ID $0B executes its indexed store and +3 cursor tail. */
+    ram[0x101]=0x0a; ram[0x102]=0xfe;
+    TheronV1Stage2Handler handler={0};
+    assert(theron_v1_stage2_dispatch_id0b(&gate,mpr,ram,sizeof ram,false,
+             read_bank,&b,&handler)==THERON_STAGE2_HANDLER_ID0B);
+    assert(handler.dispatch.target==0x4259 && handler.advance.next_pc==0x40cc &&
+           handler.advance.cursor==0x2103 && ram[0x78a]==0xfe &&
+           ram[0x1c]==3 && ram[0x1d]==0x21);
+    ram[0x1c]=0; ram[0x1d]=0x21;
+    assert(theron_v1_stage2_dispatch_id0b(&gate,mpr,ram,sizeof ram,true,
+             read_bank,&b,&handler)==THERON_STAGE2_HANDLER_INVALID);
+    assert(ram[0x1c]==0 && ram[0x1d]==0x21);
+    uint8_t saved=b.bytes[0x123]; b.bytes[0x123]^=1;
+    assert(theron_v1_stage2_dispatch_id0b(&gate,mpr,ram,sizeof ram,false,
+             read_bank,&b,&handler)==THERON_STAGE2_HANDLER_INVALID);
+    b.bytes[0x123]=saved;
     /* A higher table entry sets N after ASL/TAX. */
     ram[0x100]=0x4f;
     assert(theron_v1_stage2_dispatch(&gate,mpr,ram,sizeof ram,read_bank,&b,&result));
     assert(result.a==0x9e && result.negative);
+    assert(theron_v1_stage2_dispatch_id0b(&gate,mpr,ram,sizeof ram,false,
+             read_bank,&b,&handler)==THERON_STAGE2_HANDLER_OTHER);
+    assert(handler.dispatch.opcode==0x4f && ram[0x1c]==0);
+
     ram[0x100]=0;
     assert(theron_v1_stage2_dispatch(&gate,mpr,ram,sizeof ram,read_bank,&b,&result));
     assert(result.target==0x41c5 && result.zero);

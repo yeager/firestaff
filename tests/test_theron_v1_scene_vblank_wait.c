@@ -1,4 +1,5 @@
 #include "theron_v1_scene_vblank_wait.h"
+#include "theron_v1_host_cpu_irq.h"
 #include "theron_v1_track02.h"
 #include <string.h>
 #include <assert.h>
@@ -8,6 +9,7 @@
 typedef struct {
     unsigned cycles,edge;
     TheronV1VdcDisplayClock *video;
+    uint8_t memory[65536];
 } StepHardware;
 
 static void step_advance(void *context,unsigned cycles)
@@ -26,6 +28,11 @@ static void step_advance(void *context,unsigned cycles)
         }
     }
 }
+
+static uint8_t step_read(void *context,uint16_t address)
+{ return ((StepHardware *)context)->memory[address]; }
+static void step_write(void *context,uint16_t address,uint8_t value)
+{ ((StepHardware *)context)->memory[address]=value; }
 
 static TheronV1CpuIrqSample step_last(void *context,uint8_t p)
 {
@@ -58,6 +65,25 @@ static void check_steps(const TheronV1SceneVblankWaitSource *src)
         StepHardware context={.edge=edge,.video=&video};
         TheronV1SceneWaitHardware hw={&context,step_advance,step_last};
         uint16_t vector=0;
+        if (edge==4) {
+            TheronV1HostCpuIrq live={.pc=cpu.pc,.sp=0xff};
+            TheronV1HostCpuIrqBus bus={&context,step_advance,step_read,
+                step_read,step_write,step_last};
+            TheronV1CpuIrqSample sample={0};
+            context.memory[0xfff8]=0x70; context.memory[0xfff9]=0xe8;
+            context.memory[0xe870]=0x40;
+            assert(theron_v1_host_cpu_wait_step(src,&wait,&clock,&video,&host,
+                &live,&bus,&vector,&sample)==THERON_HOST_WAIT_IRQ_ENTERED);
+            assert(context.cycles==13 && vector==0xfff8 && live.pc==0xe870 &&
+                live.sp==0xfc && host.accepted==&video);
+            assert(context.memory[0x21ff]==(uint8_t)(cpu.pc>>8) &&
+                context.memory[0x21fe]==(uint8_t)(cpu.pc+3) &&
+                (context.memory[0x21fd]&0x83u)==3u);
+            assert(theron_v1_host_cpu_rti(&live,&bus,&sample));
+            assert(context.cycles==20 && live.pc==(uint16_t)(cpu.pc+3) &&
+                live.sp==0xff && (live.p&0x83u)==3u);
+            continue;
+        }
         TheronV1SceneWaitStep result=theron_v1_scene_vblank_wait_step(
             src,&wait,&clock,&video,&host,&cpu,&hw,&vector);
         assert(context.cycles==5 && cpu.pc==(src->jp?0x452e:0x4534));

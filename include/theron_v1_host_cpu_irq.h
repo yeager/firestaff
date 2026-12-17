@@ -1,6 +1,7 @@
 #ifndef THERON_V1_HOST_CPU_IRQ_H
 #define THERON_V1_HOST_CPU_IRQ_H
 #include "theron_v1_scene_host_irq.h"
+#include "theron_v1_scene_vblank_wait.h"
 
 /* PC, P and SP are the only CPU registers touched. A/X/Y remain owned by
  * the caller. Bus callbacks use the live logical mapping, including stack
@@ -30,4 +31,19 @@ bool theron_v1_host_cpu_irq_enter(TheronV1SceneHostIrq *host,
  * provenance and any subsequent interrupt acceptance. */
 bool theron_v1_host_cpu_rti(TheronV1HostCpuIrq *cpu,
     const TheronV1HostCpuIrqBus *bus,TheronV1CpuIrqSample *last_sample);
+/* Execute one wait instruction and, when VDC IRQ1 wins, its CPU entry.
+ * The same hardware callbacks advance both instructions and entry. The
+ * caller owns PLP, other IRQ vectors and execution from the handler PC. */
+typedef enum {
+    THERON_HOST_WAIT_INVALID=-1,
+    THERON_HOST_WAIT_CONTINUE,
+    THERON_HOST_WAIT_PLP,
+    THERON_HOST_WAIT_IRQ_ENTERED,
+    THERON_HOST_WAIT_OTHER_IRQ
+} TheronV1HostWaitResult;
+TheronV1HostWaitResult theron_v1_host_cpu_wait_step(
+    const TheronV1SceneVblankWaitSource *,TheronV1SceneVblankWait *,
+    const TheronV1SceneClock *,TheronV1VdcDisplayClock *,
+    TheronV1SceneHostIrq *,TheronV1HostCpuIrq *,
+    const TheronV1HostCpuIrqBus *,uint16_t *vector,TheronV1CpuIrqSample *entry_sample);
 #endif

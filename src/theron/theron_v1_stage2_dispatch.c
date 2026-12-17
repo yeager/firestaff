@@ -37,3 +37,25 @@ bool theron_v1_stage2_dispatch(const TheronV1Stage2PollGate *gate,
     *out=result;
     return true;
 }
+
+TheronV1Stage2HandlerRoute theron_v1_stage2_dispatch_id0b(
+    const TheronV1Stage2PollGate *gate, const uint8_t mpr[8],
+    uint8_t *ram, size_t size, bool decimal_mode,
+    TheronV1Stage2BankRead read_bank, void *context, TheronV1Stage2Handler *out)
+{
+    if (!out) return THERON_STAGE2_HANDLER_INVALID;
+    TheronV1Stage2Handler result={0};
+    if (!theron_v1_stage2_dispatch(gate,mpr,ram,size,read_bank,context,
+                                   &result.dispatch))
+        return THERON_STAGE2_HANDLER_INVALID;
+    if (result.dispatch.opcode!=0x0bu) {
+        *out=result;
+        return THERON_STAGE2_HANDLER_OTHER;
+    }
+    if (result.dispatch.target!=0x4259u ||
+        !theron_v1_stage2_id0b_advance(mpr,ram,size,decimal_mode,read_bank,
+                                       context,&result.advance))
+        return THERON_STAGE2_HANDLER_INVALID;
+    *out=result;
+    return THERON_STAGE2_HANDLER_ID0B;
+}

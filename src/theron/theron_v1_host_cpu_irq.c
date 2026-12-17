@@ -50,3 +50,32 @@ bool theron_v1_host_cpu_rti(TheronV1HostCpuIrq *cpu,
     *sample=bus->last_cycle(ctx,cpu->p);
     return true;
 }
+
+TheronV1HostWaitResult theron_v1_host_cpu_wait_step(
+    const TheronV1SceneVblankWaitSource *source,TheronV1SceneVblankWait *wait,
+    const TheronV1SceneClock *clock,TheronV1VdcDisplayClock *video,
+    TheronV1SceneHostIrq *host,TheronV1HostCpuIrq *cpu,
+    const TheronV1HostCpuIrqBus *bus,uint16_t *vector,TheronV1CpuIrqSample *sample)
+{
+    if (!cpu || !bus || !bus->advance || !bus->read || !bus->write ||
+        !bus->last_cycle || !sample || !vector) return THERON_HOST_WAIT_INVALID;
+    TheronV1SceneWaitCpu instruction={cpu->pc,0,cpu->p};
+    /* The wait keeps the sampled timer in A throughout CMP/BEQ. */
+    if (!wait) return THERON_HOST_WAIT_INVALID;
+    instruction.a=wait->first;
+    TheronV1SceneWaitHardware hardware={bus->context,bus->advance,bus->last_cycle};
+    TheronV1SceneWaitStep step=theron_v1_scene_vblank_wait_step(
+        source,wait,clock,video,host,&instruction,&hardware,vector);
+    if (step==THERON_WAIT_STEP_INVALID) return THERON_HOST_WAIT_INVALID;
+    cpu->pc=instruction.pc; cpu->p=instruction.p;
+    if (step==THERON_WAIT_STEP_VDC_IRQ) {
+        /* Entry preconditions follow from successful wait arbitration and
+         * the bus preflight above. */
+        if (!theron_v1_host_cpu_irq_enter(host,cpu,bus,sample))
+            return THERON_HOST_WAIT_INVALID;
+        return THERON_HOST_WAIT_IRQ_ENTERED;
+    }
+    if (step==THERON_WAIT_STEP_OTHER_IRQ) return THERON_HOST_WAIT_OTHER_IRQ;
+    if (step==THERON_WAIT_STEP_PLP) return THERON_HOST_WAIT_PLP;
+    return THERON_HOST_WAIT_CONTINUE;
+}

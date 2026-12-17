@@ -19,4 +19,23 @@ bool theron_v1_stage2_dispatch(const TheronV1Stage2PollGate *gate,
     const uint8_t mpr[8], const uint8_t *work_ram, size_t size,
     TheronV1Stage2BankRead read_bank, void *context,
     TheronV1Stage2Dispatch *out);
+
+typedef enum {
+    THERON_STAGE2_HANDLER_INVALID=-1,
+    THERON_STAGE2_HANDLER_OTHER,
+    THERON_STAGE2_HANDLER_ID0B
+} TheronV1Stage2HandlerRoute;
+typedef struct {
+    TheronV1Stage2Dispatch dispatch;
+    TheronV1Stage2Id0BAdvance advance;
+} TheronV1Stage2Handler;
+
+/* Resolve the live dispatch and execute ID $0B only for its verified
+ * $4259 target. Other entries are returned without modifying RAM.
+ * ID $0B stops at $40CC. Decimal arithmetic is unsupported for its
+ * cursor step. Failure leaves RAM and output unchanged. */
+TheronV1Stage2HandlerRoute theron_v1_stage2_dispatch_id0b(
+    const TheronV1Stage2PollGate *gate, const uint8_t mpr[8],
+    uint8_t *work_ram, size_t size, bool decimal_mode,
+    TheronV1Stage2BankRead read_bank, void *context, TheronV1Stage2Handler *out);
 #endif

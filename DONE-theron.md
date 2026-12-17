@@ -13501,3 +13501,16 @@ native scene or timing parity.
 - Added bounded IRQ1 entry and RTI projections using live mapped bus
   callbacks. See [CPU IRQ](docs/theron-host-cpu-irq.md). The handler and
   stack provenance remain caller-owned.
+
+## 2026-12-17 — direct plane execution
+
+- Added bounded $CBF9 plane execution with live bank mapping and source
+  cursor updates. See [plane execution](docs/theron-scene-plane.md).
+  The direct row renderer remains a separate continuation.
+
+- Connected the verified stage-two $0B dispatch to its indexed store and
+  cursor advance. Other valid handlers remain explicit handoffs.
+
+- Connected the live wait instruction boundary to IRQ1 entry on the
+  same hardware bus. The focused test checks the pushed return PC and
+  status and the subsequent RTI.
