@@ -1,14 +1,22 @@
+## 2026-12-17 — verify native startup through the video clear
+
+- Initialize the observed regional game entry clock and IRQ state. Authentic JP/US timed tests execute the source through the VRAM and palette clear and leave the first unmasked IRQ pending. IRQ acceptance and service remain separate.
+
+## 2026-12-17 — authenticate US native CD audio
+
+- Bind US tracks 13 and 17 to the original CloneCD spans and compare Track 02 against the live drive. The original-media test passed locally and the test target built on trv2. The trv2 media test was skipped because the original US IMG was not present there. Other tracks and subchannel behavior remain open.
+
 ## 2026-12-17 — guard omitted boot VRAM
 
 - Track unavailable VDC words and reject reads, DMA and rendering that would expose them. Suppress incomplete scanout frames until the source clear establishes VRAM. Device and scanout tests pass on trv2.
 
 ## 2026-12-17 — establish the observed game entry ABI
 
-- Initialize the authenticated game bootstrap and the source-observed $4002 CPU state. Track RAM validity across stage handoff and reject unknown reads. JP/US tests verify the initial source instructions. The timed path through the VRAM clear and full launch remain open.
+- Initialize the authenticated game bootstrap and the source-observed $4002 CPU state. Track RAM validity across stage handoff and reject unknown reads. JP/US tests verify the initial source instructions. The timed path now reaches the first pending IRQ after the video clear. Full launch remains open.
 
 ## 2026-12-17 — add bounded native CD-DA playback
 
-- Bind authenticated JP PCM tracks 13 and 17 to the native CD drive and master-clock mixer. Test track-addressed play, pause, loop, end IRQ and fade on trv2. Other tracks, US audio and subchannel remain open.
+- Bind authenticated JP PCM tracks 13 and 17 to the native CD drive and master-clock mixer. Test track-addressed play, pause, loop, end IRQ and fade on trv2. Other tracks and subchannel remain open. US tracks 13 and 17 are bound separately.
 
 ## 2026-12-17 — carry native mouse port through handoff
 
