@@ -968,7 +968,7 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     }
     if (t->startup_call_active) {
         uint16_t pc=t->host->cpu.pc;
-        if (pc==0x4850 || pc==0x483e || pc==0x47e6 || pc==0xe4fb || pc==0x494e || pc==0x4926 || pc==0x45ce || pc==0x42fa) {
+        if (pc==0x4850 || pc==0x483e || pc==0x47e6 || pc==0xe4fb || pc==0x4868 || pc==0x45ce || pc==0x42fa) {
             t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
         TheronV1ColdHostResult hr;

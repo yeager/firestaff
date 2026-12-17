@@ -458,7 +458,19 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
     case 0xe2fc: case 0xe33f: c.p&=(uint8_t)~1u; c.pc++; *cycles=2; break;
-    case 0xcb97: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xcb97: case 0xcb9c:
+        c.a=0; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcb99:
+        if (!call(r,&c,0xcb9b,0xe267)) goto fault;
+        *cycles=7; break;
+    case 0xe267: c.a&=7u; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe269: case 0xe26a: case 0xe26b: case 0xe26c:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xe26d: c.y=c.a; nz(&c,c.y); c.pc++; *cycles=2; break;
+    case 0xe26e: c.a=0x8f; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe270: c.pc=0xe277; *cycles=4; break;
+    case 0xcb9e: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

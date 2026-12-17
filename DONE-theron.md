@@ -1,3 +1,10 @@
+## 2026-12-17 — advance reset and startup return paths
+
+Native reset now executes the $CB97 display call and reaches $CB9E.
+The timed startup owner restores the saved caller state after the second
+button wait and reaches $4868/$4850. Focused JP/US power-on, reset and
+startup tests pass on trv2. Both continuations remain incomplete.
+
 ## 2026-12-17 — complete the reset display subroutine
 
 The reset projection now executes the shared display-register subroutine
