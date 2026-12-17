@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_load.h"
+#include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
@@ -104,13 +105,8 @@ int main(int argc, char **argv)
      * The captured table remains an independent reference for the candidates. */
     head = longword(ram + 0x95248);
     palette = longword(ram + 0x95218) - 0x25c00000u;
-    for (i = 0; i < 82; ++i) {
-        const uint8_t *d = ram + 0x4be44 + (0x14cu + i) * 10u;
-        uint16_t source = (uint16_t)(((unsigned)d[0] << 8) | d[1]);
-        uint16_t blocks = (uint16_t)(((unsigned)d[8] << 8) | d[9]);
-        if (!nexus_v1_scene_vram_release(vram, sizeof(vram), &head, (uint32_t)source * 8u, blocks))
-            return 18;
-    }
+    if (!nexus_v1_scene_texture_bank_release(vram, sizeof(vram), &head,
+            ram + 0x4be44 + 0x14cu * 10u, 82u * 10u, 82)) return 18;
     /* Recover the overwritten header words from retained loader globals. */
     memcpy(header+4, ram+0x49b06, 2);
     memcpy(header+8, ram+0x49b0a, 2);
