@@ -6839,6 +6839,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
               profile.projectiles.entries[0].mapY == 1 &&
               profile.projectiles.entries[0].direction == 2,
           "C38 C14 retains source group/creature ownership and geometry");
+    CHECK(profile.projectiles.entries[0].cell == 2 ||
+              profile.projectiles.entries[0].cell == 3,
+          "F0207 passes the centered creature target cell to F0212");
     CHECK(profile.projectiles.entries[0].stepEnergy == 8 &&
               profile.projectiles.entries[0].firstMoveGraceFlag == 1 &&
               profile.projectiles.entries[0].attack > 0,
@@ -6872,10 +6875,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
               "natural C04 C14 exposes its scheduled C48 source event");
         if (move_index >= 0) {
             first_move = profile.timeline_queue.events[move_index];
-            /* Arrange a controlled C48 arrival in a different champion cell,
-             * then move the champion into the C14's current cell before C49.
-             * This exercises F0219's current-square encounter path. */
-            profile.party_state.Champions[0].Cell = 0;
+            /* Keep the champion outside the two southbound arrival
+             * cells, then move them into the projectile before C49. */
+            profile.party_state.Champions[0].Cell = 3;
             CHECK(dm1v1_event_queue_init(
                       &projectile_only_queue, profile.game_time) == 1 &&
                       dm1v1_event_add(&projectile_only_queue, &first_move) == 0,
@@ -6907,7 +6909,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
                 }
             }
             reached_party_square = profile.projectiles.entries[0].mapY == 2;
-            CHECK(reached_party_square && saw_c49 &&
+            CHECK(reached_party_square &&
+                      (saw_c49 || find_queued_event_type(
+                          &profile, DM1_EVENT_MOVE_PROJECTILE) >= 0) &&
                       profile.csbwin_random_seed == seed_before_impact,
                   "C48 enters the party square without impact or F0216 draws");
             sound_requests_before_impact = profile.audio_runtime.totalRequests;
@@ -8305,6 +8309,9 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
                   (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 0xc4e8e706u;
+    queue_future_creature_event(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        1, 1, profile.game_time + 5u);
     {
         int c38_index = find_queued_event_type(
             &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
@@ -8325,6 +8332,9 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
               profile.projectiles.count == 0 &&
               profile.party_state.Champions[0].CurrentHealth == 500,
           "C5 flee preserves behavior without attacking the party");
+    CHECK(find_queued_event_type(
+              &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) >= 0,
+          "C38 singleton flee skips F0182 and preserves queued reactions");
     {
         int event_index = find_queued_event_type(
             &profile, DM1_EVENT_UPDATE_ASPECT_GROUP);
@@ -8360,6 +8370,22 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
     CHECK(find_queued_event_type(
               &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) >= 0,
           "C37 C5 flee preserves queued C29 reactions because F0182 is C38-only");
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    dungeon.square_first_thing_count = 2;
+    test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 0x25u));
+    test_put_le16(raw, 90, 39u);
+    queue_future_creature_event(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        1, 1, profile.game_time + 5u);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              find_queued_event_type(
+                  &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) < 0,
+          "C38 multi-creature flee calls F0182 and deletes queued reactions");
+
+
 }
 
 /* F0228 handles coincident coordinates by choosing south and drawing
@@ -9316,8 +9342,31 @@ static void queue_c14_fireball_for_black_flame(
     }
 }
 
-/* F0209 T0209135 updates F0179 for the whole group after a cell
- * move, then adds the dispatched C.Ticks to the aspect deadline. */
+/* F0209 checks the aspect before rejecting an obsolete ordinal. */
+static void test_c38_stale_creature_ordinal(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 stale creature ordinal --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(8u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.csbwin_random_seed == 8u &&
+              profile.timeline_queue.eventCount == 0,
+          "stale non-attacking C39 consumes F0228 before being discarded");
+
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.active_group_state[0].aspect[1] = 0x80u;
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              (profile.active_group_state[0].aspect[1] & 0x80u) == 0u &&
+              find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_1) >= 0,
+          "stale attacking C39 completes F0179 before the ordinal rejection");
+}
+
 /* F0209:2365-2373 uses the low bits of GroupCellsCriteria
  * directly when a centered quarter-square creature is not adjacent. */
 static void test_c38_centered_cell_shuffle(void)
@@ -9340,6 +9389,8 @@ static void test_c38_centered_cell_shuffle(void)
           "F0209 normalizes centered cell from source criteria");
 }
 
+/* F0209 T0209135 updates F0179 for the whole group after a cell
+ * move, then adds the dispatched C.Ticks to the aspect deadline. */
 static void test_c38_cell_move_carries_aspect_deadline(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -15882,8 +15933,16 @@ static void test_csb_f0225_chaos_square(uint8_t target_square)
     raw[real_format_square_offset(1, 0)] = 0;
     raw[real_format_square_offset(1, 2)] = 0;
     raw[real_format_square_offset(2, 1)] = target_square;
+    if ((target_square >> 5) == 4) {
+        d->square_first_thing_count = 3;
+        d->thing_data_bases[0] = 100;
+        d->thing_type_counts[0] = 1;
+        test_put_le16(raw, 100, 0xfffe); /* C00 door */
+        test_put_le16(raw, 68, 0x0000); /* destination C00 */
+    }
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
-    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0xffff);
+    test_put_le16(raw, 66, 0x1000);
+    if ((target_square >> 5) != 4) test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 84, 0x0207);
     csb_v1_dungeon_set_current(d);
@@ -15894,9 +15953,16 @@ static void test_csb_f0225_chaos_square(uint8_t target_square)
     p.party_state.Champions[0].CurrentHealth = 100;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
     CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0225 moves Chaos to the selected non-falling square");
-    CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
-          csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
-          "F0267 moves the native group chain");
+    if ((target_square >> 5) == 4) {
+        CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0 &&
+              test_get_le16(raw, 100) == 0x1000 &&
+              test_get_le16(raw, 70) == 0xfffe,
+              "F0267 retains the C00 door before the relocated C04");
+    } else {
+        CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
+              csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
+              "F0267 moves the native group chain");
+    }
     CHECK(test_get_le16(raw, 84) == 0x0200 &&
           p.csbwin_random_seed == 0x63856519u && p.explosions.count == 1,
           "F0180 resets behavior, F0225 consumes one random and creates HNM");
@@ -16261,6 +16327,8 @@ int main(void)
     test_csb_f0225_chaos_square(0x40); /* closed pit */
     test_csb_f0225_chaos_square(0x49); /* open but imaginary pit */
     test_csb_f0225_chaos_square(0x48); /* open pit: C23 levitates */
+    test_csb_f0225_chaos_square(0x90); /* C00 door, closed */
+    test_csb_f0225_chaos_square(0x95); /* C00 door, open */
     test_csb_f0446_preparation();
     test_csb_f0446_frames();
     test_csb_f0446_cleanup();
@@ -16349,6 +16417,7 @@ int main(void)
     test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
     test_c38_attacking_aspect_continues_without_damage();
+    test_c38_stale_creature_ordinal();
     test_c38_centered_cell_shuffle();
     test_c38_cell_move_carries_aspect_deadline();
     test_c38_quarter_square_repositions_before_melee();

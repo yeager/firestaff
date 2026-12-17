@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore Atari CSB formation icons and acting-hand frames; correct CSB creature projectile targeting and movement branches, including empty door tiles.
+
 - Correct CSB centered creature movement and allow Fuse to move levitating Chaos across empty open pits.
 
 - Preserve CSB creature turn deadlines and allow Fuse relocation to empty closed or imaginary pits.

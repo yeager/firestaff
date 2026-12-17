@@ -8306,8 +8306,9 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
 
     /* ReDMCSB GROUP.C F0209:2335-2340 calls F0182 only for C38-C41 before a
      * fleeing creature resumes T0209094. The C37 group-behavior route enters
-     * T0209094 directly and must leave queued C29-C41 reactions intact. */
-    if (creature_count > 0 &&
+     * T0209094 directly and must leave queued C29-C41 reactions intact.
+     * The source Count is N-1, so a singleton also skips F0182. */
+    if (creature_count > 1 &&
         record->eventType >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
         record->eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         csb_v1_runtime_delete_group_events_at_square(
@@ -14427,7 +14428,8 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     const uint8_t *group_record,
     int creature_index,
     int creature_count,
-    int primary_direction)
+    int primary_direction,
+    int target_cell)
 {
     const struct CreatureBehaviorProfile_Compat *creature;
     struct ProjectileCreateInput_Compat input;
@@ -14494,8 +14496,9 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     input.mapIndex = record->mapIndex;
     input.mapX = record->mapX;
     input.mapY = record->mapY;
-    input.cell = (group_record[3] == 0xffu) ? 0 :
-        ((group_record[3] >> (creature_index * 2)) & 3);
+    /* GROUP.C F0207 passes its computed champion target cell to
+     * F0212, including the centered-creature random target. */
+    input.cell = target_cell & 3;
     input.direction = primary_direction & 3;
     input.kineticEnergy = (creature->baseAttack >> 2) + 1;
     input.kineticEnergy += csb_v1_runtime_main_random_mod(
@@ -14587,7 +14590,6 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 return;
             }
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
-            if (creature_index >= creature_count) return;
             {
                 CSB_V1_RuntimeActiveGroupState *active_group =
                     csb_v1_runtime_active_group_state_for_thing(
@@ -14641,7 +14643,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                 active_group,
                                 (uint16_t)thing,
                                 thing_record,
-                                creature_count,
+                                /* F0209 checks IS_ATTACKING before
+                                 * rejecting a stale creature ordinal. F0179
+                                 * operates on that aspect slot directly. */
+                                creature_index >= creature_count
+                                    ? creature_index + 1 : creature_count,
                                 creature_index,
                                 &source_info,
                                 0);
@@ -14665,6 +14671,9 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         return;
                     }
                 }
+                /* GROUP.C F0209:2350 rejects stale non-attacking
+                 * ordinals only after F0228 and the attack-aspect check. */
+                if (creature_index >= creature_count) return;
                 {
                     struct DM1CreatureInfo_Compat source_info;
                     int has_side_attack = 0;
@@ -14996,7 +15005,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 int projectile_result =
                     csb_v1_runtime_try_launch_creature_projectile(
                         profile, record, (uint16_t)thing, thing_record,
-                        creature_index, creature_count, primary_direction);
+                        creature_index, creature_count, primary_direction,
+                        target_cell);
                 if (projectile_result >= 0) {
                     csb_v1_runtime_request_creature_projectile_sound(
                         profile, (int)thing_record[4], record->mapX, record->mapY);
@@ -41466,6 +41476,38 @@ const char *csb_v1_runtime_source_evidence(void)
  * and the synchronous F0446 endgame require separate native ownership.
  * Return -1 before publishing anything for an unsupported route, -2 when
  * F0446 is required, 0 for invalid input, and 1 for a completed action. */
+/* F0266 checks the source square for projectile impacts before F0267
+ * moves a group. Keep that unresolved path outside the bounded door route. */
+static int csb_v1_runtime_f0225_source_has_projectile(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    for (int guard = 0; guard < 128; ++guard) {
+        const uint8_t *record;
+        int type, size;
+        if (thing < 0 || thing == THING_ENDOFLIST || thing == THING_NONE) return 0;
+        record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2 || type == THING_TYPE_PROJECTILE) return 1;
+        thing = csb_v1_runtime_read_u16(record);
+    }
+    return 1;
+}
+
+/* F0223 admits door squares without checking the door state. F0267
+ * checks projectile impacts and then links the group through F0276.
+ * Restrict this route to an authenticated C00 alone on the destination. */
+static int csb_v1_runtime_f0225_plain_door(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    int type, size;
+    const uint8_t *record;
+    if (thing < 0 || thing == THING_ENDOFLIST || thing == THING_NONE) return 0;
+    record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
+    return record && type == CSB_THING_TYPE_DOOR && size >= 2 &&
+        csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
+}
+
 int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
 {
     static const int dx[4] = {-1, 1, 0, 0};
@@ -41554,7 +41596,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         int ordinary = square_type == 1 ||
             (square_type == 2 && chaos &&
              (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION));
-        if (!ordinary || (square & 0x10) ||
+        int plain_door = square_type == 4 && (square & 0x10) &&
+            csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny) &&
+            !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
+        if ((!ordinary && !plain_door) || (ordinary && (square & 0x10)) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {
             free(preview);

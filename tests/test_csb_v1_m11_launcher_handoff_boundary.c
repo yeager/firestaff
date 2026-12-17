@@ -7627,6 +7627,65 @@ static void expect_atari_native_inventory_borders(M11_GameViewState *view)
     view->v1MouthAnimationFrameCount = old_animation;
 }
 
+/* CHAMDRAW.C F0291:643-655 uses G0506 for the action-hand
+ * frame, including a champion whose inventory is closed. */
+static void expect_atari_native_acting_status_hand(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    const M11_AssetSlot *acting, *normal;
+    DM1_V1_ChampionStatusRectPc34 rect;
+    unsigned char *frame = malloc(320u * 200u);
+    CSB_V1_Champion saved;
+    unsigned int old_acting_view;
+    int old_acting, old_inventory;
+    unsigned int bad = 0, distinct = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !frame ||
+        !dm1_v1_champion_status_hand_slot_box_rect_pc34(0, 1, &rect)) {
+        expect_true(0, "Atari F0291 acting-hand fixture has a native party");
+        free(frame);
+        return;
+    }
+    saved = profile->runtime.party_state.Champions[0];
+    old_acting = profile->runtime.acting_champion_ordinal;
+    old_acting_view = view->actingChampionOrdinal;
+    old_inventory = view->inventoryPanelActive;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Wounds = 0;
+    profile->runtime.party_state.Champions[0].Slots[1] = THING_NONE;
+    profile->runtime.acting_champion_ordinal = 1;
+    view->actingChampionOrdinal = 0;
+    view->inventoryPanelActive = 0;
+    memset(frame, 0xff, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    acting = M11_AssetLoader_Load(&view->assetLoader, 35u);
+    normal = M11_AssetLoader_Load(&view->assetLoader, 33u);
+    if (!acting || !normal || !acting->pixels || !normal->pixels ||
+        acting->width != 32u || normal->width != 32u ||
+        acting->height != 18u || normal->height != 18u) ++bad;
+    else for (int y = 0; y < 18; ++y)
+        for (int x = 0; x < 18; ++x) {
+            unsigned char a = acting->pixels[y * 32 + x];
+            unsigned char n = normal->pixels[y * 32 + x];
+            if (x != 0 && x != 17 && y != 0 && y != 17) continue;
+            if (a == 12u) continue;
+            if (a != n) ++distinct;
+            if (rect.x + x < 0 || rect.x + x >= 320 ||
+                rect.y + y < 0 || rect.y + y >= 200) { ++bad; continue; }
+            bad += frame[(rect.y + y) * 320 + rect.x + x] != a;
+        }
+    profile->runtime.party_state.Champions[0] = saved;
+    profile->runtime.acting_champion_ordinal = old_acting;
+    view->actingChampionOrdinal = old_acting_view;
+    view->inventoryPanelActive = old_inventory;
+    free(frame);
+    if (bad || !distinct) fprintf(stderr, "Atari F0291 mismatch: bad=%u distinct=%u acting=%ux%u normal=%ux%u\n",
+        bad, distinct, acting ? acting->width : 0u, acting ? acting->height : 0u,
+        normal ? normal->width : 0u, normal ? normal->height : 0u);
+    expect_true(distinct > 0 && bad == 0,
+        "Atari F0291 draws the native acting-hand frame on the status box");
+}
+
 /* CHAMDRAW.C F0291/F0355 use the inventory champion, not the
  * leader. Keep their distinct owners in this controlled native-party fixture
  * and compare the selected slots with the original Atari graphics. */
@@ -7808,6 +7867,79 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
 
 /* PANEL.C F0342/F0339: source arrow/eye is transparent C08 at
  * G0033, independently of the C202/C203 eye button. */
+static void expect_atari_native_formation(M11_GameViewState *view)
+{
+    unsigned char *frame = malloc(320u * 200u);
+    if (!view || !frame) {
+        expect_true(0, "Atari formation has a framebuffer");
+        free(frame);
+        return;
+    }
+    {
+        CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)view->csbBootProfile;
+        if (boot && boot->runtime.party_state_valid &&
+            (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            boot->runtime.party_state.ChampionCount > 0) {
+            CSB_V1_Champion saved = boot->runtime.party_state.Champions[0];
+            int old_count = boot->runtime.party_state.ChampionCount;
+            int old_dir = boot->runtime.party_state.PartyDirection;
+            int old_runtime_dir = boot->runtime.party_dir;
+            unsigned int old_held = view->csbAtariStHeldChampionIconOrdinal;
+            DM1_V1_LayoutZoneRectPc34 first, second;
+            unsigned char *atlas = NULL;
+            int atlas_width = 0, atlas_height = 0;
+            CSB_V1_StartupGraphicDecodeReceipt_PC34 atlas_receipt;
+            unsigned int bad = 0;
+            unsigned int first_bad = 0, icon_bad = 0, held_bad = 0;
+            boot->runtime.party_state.ChampionCount = 1;
+            boot->runtime.party_state.PartyDirection = 0;
+            boot->runtime.party_dir = 0;
+            boot->runtime.party_state.Champions[0].Cell = 1;
+            boot->runtime.party_state.Champions[0].Direction = 2;
+            boot->runtime.party_state.Champions[0].CurrentHealth = 100;
+            view->csbAtariStHeldChampionIconOrdinal = 0;
+            memset(frame, 0xff, 320u * 200u);
+            M11_GameView_Draw(view, frame, 320, 200);
+            memset(&atlas_receipt, 0, sizeof(atlas_receipt));
+            if (!csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                    boot->graphics_path, 28u, &atlas, &atlas_width, &atlas_height,
+                    &atlas_receipt) || !atlas_receipt.valid || !atlas ||
+                atlas_width != 80 || atlas_height != 14 ||
+                !dm1_v1_champion_icon_rect_pc34(0, &first) ||
+                !dm1_v1_champion_icon_rect_pc34(1, &second)) ++bad;
+            else {
+                memset(frame, 0xff, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                if (!frame_rect_is_color(frame, first.x, first.y, first.w, first.h, 0u))
+                    ++first_bad;
+                for (int y = 0; y < 14; ++y)
+                    for (int x = 0; x < 19; ++x) {
+                        unsigned char c = atlas[y * atlas_width + 38 + x];
+                        if (c == 12u) c = 7u;
+                        if (frame[(second.y + y) * 320 + second.x + x] != c) ++icon_bad;
+                    }
+                view->csbAtariStHeldChampionIconOrdinal = 2;
+                M11_GameView_Draw(view, frame, 320, 200);
+                if (!frame_rect_is_color(frame, second.x, second.y, second.w, second.h, 0u))
+                    ++held_bad;
+            }
+            bad += first_bad + icon_bad + held_bad;
+            if (bad) fprintf(stderr, "Atari formation mismatch: setup=%u first=%u icon=%u held=%u atlas=%p size=%dx%d valid=%d\n",
+                             bad - first_bad - icon_bad - held_bad, first_bad, icon_bad, held_bad,
+                             (void *)atlas, atlas_width, atlas_height, atlas_receipt.valid);
+            boot->runtime.party_state.Champions[0] = saved;
+            boot->runtime.party_state.ChampionCount = old_count;
+            boot->runtime.party_state.PartyDirection = old_dir;
+            boot->runtime.party_dir = old_runtime_dir;
+            view->csbAtariStHeldChampionIconOrdinal = old_held;
+            free(atlas);
+            expect_true(bad == 0, "Atari F0292 places C028 by relative cell and suppresses the held icon");
+        }
+    }
+    free(frame);
+}
+
 static void expect_atari_native_object_indicator(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -9002,9 +9134,11 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_first_mirror_from_fresh_start(&view);
             expect_atari_native_door_ornament(&view);
             expect_atari_native_food_panel(&view);
+            expect_atari_native_formation(&view);
             expect_atari_native_object_indicator(&view);
             expect_atari_native_spell_strip(&view);
             expect_atari_native_invisible_portrait(&view);
+            expect_atari_native_acting_status_hand(&view);
             expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);
             expect_atari_native_inventory_load(&view);

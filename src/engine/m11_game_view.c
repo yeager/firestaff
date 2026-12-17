@@ -10457,6 +10457,13 @@ static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
             &((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
         int index;
         if (runtime->party_state_valid) {
+            /* CHAMDRAW.C F0291:643-655 reads G0506 for C035.
+             * The native CSB acting ordinal can change before the shared
+             * M11 action UI has mirrored it. Use the same receipt owner as
+             * the champion and hand-slot data for the Atari HUD pass. */
+            if (state->csbAtariStRuntimeHandoffComplete)
+                out_state->actingChampionOrdinal =
+                    (unsigned int)runtime->acting_champion_ordinal;
             out_state->world.magic.partyShieldDefense =
                 runtime->party_state.ShieldDefense;
             out_state->world.magic.fireShieldDefense =
@@ -86605,6 +86612,8 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
                                         int framebufferWidth,
                                         int framebufferHeight) {
     int slot;
+    int use_formation;
+    unsigned int held_icon;
     const M11_AssetSlot* iconStrip = NULL;
     if (!state || !framebuffer) {
         return;
@@ -86686,7 +86695,11 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
 
     /* CHAMDRAW.C F0622 requires C028's four 19x14 frames. CSB's selected
      * GRAPHICS.DAT must supply that full strip before its icon zones exist. */
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+    int csbAtariIconStrip = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbAtariStRuntimeHandoffComplete && iconStrip &&
+        iconStrip->loaded && iconStrip->pixels &&
+        iconStrip->width == 80 && iconStrip->height == 14;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && !csbAtariIconStrip &&
         (!iconStrip || !iconStrip->loaded || !iconStrip->pixels ||
          iconStrip->width != 4 * 19 || iconStrip->height != 14)) {
         for (slot = 0; slot < CHAMPION_MAX_PARTY; ++slot) {
@@ -86703,7 +86716,7 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
     /* F0622 first fills the temporary 19x14 bitmap, then overlays C028.
      * Without the verified original strip, that fill alone is a fabricated
      * party marker, so the complete icon route stays unavailable. */
-    if (!iconStrip ||
+    if (!iconStrip || (!csbAtariIconStrip &&
         !DM1_ChampionPanel_AssetSurfaceAccepted(
             dm1_v1_graphic_champion_icons_pc34(),
             DM1_GFX_CHAMPION_ICONS,
@@ -86712,9 +86725,19 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
             iconStrip->width,
             iconStrip->height,
             DM1_CHAMPION_ICON_WIDTH * 4,
-            DM1_CHAMPION_ICON_HEIGHT)) {
+            DM1_CHAMPION_ICON_HEIGHT))) {
         return;
     }
+
+    /* CHAMDRAW.C F0292:1018-1028 uses the champion's relative Cell
+     * for the destination and suppresses the held icon. Atari CSB
+     * owns its F0070 cursor ordinal separately from DM1. */
+    use_formation = m11_dm1_formation_enabled(state) ||
+        (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+         state->csbAtariStRuntimeHandoffComplete);
+    held_icon = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+        ? state->csbAtariStHeldChampionIconOrdinal
+        : state->dm1HeldChampionIconOrdinal;
 
     /* ReDMCSB CHAMDRAW.C F0288 clears C113..C116, fills a 19x14
      * temporary bitmap with G0046_auc_Graphic562_ChampionColor[slot],
@@ -86722,7 +86745,7 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
      * blits the result to the clipped champion-icon zones.  This restores
      * the visible top-right party-position icons that the V1 status-box
      * pass exposed as hit zones but did not yet draw. */
-    if (m11_dm1_formation_enabled(state)) for (int icon = 0; icon < 4; ++icon) {
+    if (use_formation) for (int icon = 0; icon < 4; ++icon) {
         DM1_V1_LayoutZoneRectPc34 rect;
         if (dm1_v1_champion_icon_rect_pc34(icon, &rect))
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -86734,11 +86757,11 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
         if (!dm1_v1_champion_icon_rect_pc34(slot, &rect)) {
             continue;
         }
-        if (m11_dm1_formation_enabled(state)) {
+        if (use_formation) {
             if (slot >= state->world.party.championCount || !state->world.party.champions[slot].present ||
                 !state->world.party.champions[slot].hp.current) continue;
             int icon = (state->world.party.champions[slot].cell + 4 - state->world.party.direction) & 3;
-            if (state->dm1HeldChampionIconOrdinal == (unsigned int)icon + 1u) continue;
+            if (held_icon == (unsigned int)icon + 1u) continue;
             if (!dm1_v1_champion_icon_rect_pc34(icon, &rect)) continue;
         }
         x = rect.x;
@@ -86765,7 +86788,9 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
             }
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           x, y, w, h, (unsigned char)iconModel.fillColor);
-            if (iconStrip->width == iconModel.width * 4 &&
+            /* F0622 indexes packed 19-pixel frames even on Atari's
+             * 80-pixel aligned native bitmap. */
+            if ((iconStrip->width == iconModel.width * 4 || csbAtariIconStrip) &&
                 iconStrip->height == iconModel.height &&
                 iconModel.sourceX >= 0 &&
                 iconModel.sourceX + iconModel.width <= iconStrip->width) {

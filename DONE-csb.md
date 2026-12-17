@@ -1,3 +1,14 @@
+## Atari formation and CSB creature movement (2026-12-17)
+
+Atari C028 retains its 80-pixel storage width while F0622 reads packed
+19-pixel frames. F0292 now places icons by relative cell and respects the
+native held-icon ordinal. F0291 reads the native acting ordinal for C035.
+F0209 retains the projectile target cell and skips F0182 for a singleton;
+its stale-group path preserves the source ordering of RNG and attack state.
+F0225 also admits an isolated levitating group to an empty door tile;
+F0267/F0276 preserve the source tile linkage. Collision impacts, sensors
+and teleporters remain separate paths.
+
 ## CSB centered creature movement and levitating Fuse (2026-12-17)
 
 F0209 C38 cell changes retain group aspect deadlines, including after
