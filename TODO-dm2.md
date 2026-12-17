@@ -204,14 +204,21 @@ changing that material's palette branch. Keep HUD and scene palette ownership
 separate; do not replace the shared interface palette globally.
 SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
 the expanded detail pane draws current/max HP, stamina and mana in rects
-`0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`). Firestaff binds the selected
-hero index, but that alone does not establish the source inventory/detail-pane
-visibility transition needed by the production M11 renderer. The source query
-for rectangle 549 currently resolves to `(104,222,45,25)`, while the loaded
-`INTERFACE_CHARSHEET/0/0` image is 224x136; the generic image-blit query does
-not yield a valid crop for that route. Keep the detail pane open until its
-source rectangle/draw semantics and live visibility state are resolved. Do
-not draw these values into the compact HUD.
+`0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`); source text is current/max and
+stamina is divided by ten. The live DOS RAW4 profile expands those three text
+rectangles to `(3,4,95,115)`, `(3,4,95,123)`, and `(3,4,95,131)` under the
+same `INTERFACE_GENERAL/0` RAW4 hash `67fa6c8c`. A diagnostic
+`QUERY_BLIT_RECT` for a 30x7 string returns `(66,109,30,7)`, `(66,117,30,7)`,
+and `(66,125,30,7)` respectively; 30x7 is only a probe size, not yet the
+measured source font metric for the formatted value. M11 already carries
+source `v1e0976` into `status_hero_index` and uses it to select the status-panel
+image state, but it does not draw the three source local-text rows in the
+production DOS HUD. Rectangle 549 `(104,222,45,25)` is an image-blit query
+outside the `224x136` `INTERFACE_CHARSHEET/0/0` image and is not the placement
+owner for `DM2_DRAW_LOCAL_TEXT`; do not crop that image or put the values into
+the compact HUD. Next bind authentic string metrics/font bytes and render the
+three rows only for the selected source status pane, then verify a same-state
+DOS capture against the original.
 
 2026-12-16 H2313 DOS capture retry: two additional DOSBox-X attempts against
 the local English retail archive were rejected by the raw-frame health gate.
