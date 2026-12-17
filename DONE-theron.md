@@ -1,3 +1,12 @@
+## 2026-12-17 — bind native power-on and complete the second startup wait
+
+The stable power-on owner connects the reset CPU, video, audio, physical
+pad and authenticated CD drive at a shared clock epoch. JP and US tests
+reach the reset display-setup boundary. The timed startup path now also
+handles the second button-release wait through $494E/$4926. Focused
+original-media tests pass on trv2. Reset continuation and playable native
+execution remain open.
+
 ## 2026-12-17 — connect timed reset and native stage-two ownership
 
 The native reset now projects VDC geometry and the System Card pad setup.

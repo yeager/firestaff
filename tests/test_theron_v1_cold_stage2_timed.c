@@ -234,7 +234,19 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4923 : 0x494b));
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x2228,&v) && v==1);
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x222c,&v) && v==1);
-        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
+        /* The second wait repeats while held, and returns on release. */
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<800 && host->cpu.pc!=(region==0xbc ? 0x4b3b : 0x4ba0) &&
+            r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4b3b : 0x4ba0));
+        pad.held=0;
+        r=THERON_STAGE2_TIMED_STEP;
+        for (unsigned j=0;j<800 && host->cpu.pc!=(region==0xbc ? 0x4926 : 0x494e) &&
+            r==THERON_STAGE2_TIMED_STEP;j++)
+            r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
+        assert(r==THERON_STAGE2_TIMED_STEP && host->cpu.pc==(region==0xbc ? 0x4926 : 0x494e));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2228,&v) && v==0);
         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20f8,1));
         host->cpu.pc=0x47d1; host->cpu.sp=0xf7; r=THERON_STAGE2_TIMED_STEP;
         for (unsigned j=0;j<24 && host->cpu.pc!=0x47dc && r==THERON_STAGE2_TIMED_STEP;j++)
