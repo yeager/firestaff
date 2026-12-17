@@ -1,3 +1,9 @@
+## 2026-12-17 — own the IRQ mask
+
+The power-on owner now tracks the HuC6280 interrupt mask and exposes live
+status through the register mirrors. JP/US tests verify mask writes,
+status reads and timer acknowledgement on trv2.
+
 ## 2026-12-17 — route live power-on IRQ sources
 
 The power-on owner routes the optional timer and samples the live timer,

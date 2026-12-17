@@ -35,3 +35,7 @@ The power-on owner can attach the timer before execution and routes its
 registers and acknowledgement. IRQ arbitration samples live timer, VDC and
 CD lines with the controller mask. Handler completion and reset resumption
 remain separate operations.
+
+The power-on owner tracks the interrupt mask at the HuC6280 register
+mirrors. Status reads combine the live device lines, and timer acknowledgement
+clears only the timer latch. IRQ sampling does not read the hardware registers.

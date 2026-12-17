@@ -6,7 +6,7 @@
 
 /* Stable-address owner. Hardware, media, CD and raw storage remain borrowed.
  * The caller initializes hardware at power-on and binds the authenticated CD
- * at epoch zero. The raw callbacks own remaining devices including IRQs. */
+ * at epoch zero. The raw callbacks own remaining I/O devices. */
 typedef struct {
     TheronV1SceneColdBusStorage raw;
     TheronV1SceneColdMappedBus bus;
@@ -16,6 +16,7 @@ typedef struct {
     TheronV1HostLineClock line;
     TheronV1HostAudioClockBridge audio;
     TheronV1NativeResetTimed reset;
+    uint8_t irq_disable_mask;
     bool bound,handed_off;
 } TheronV1NativePowerOn;
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
@@ -23,9 +24,8 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
     TheronV1VdcDisplayClock *,TheronV1VcePalettePorts *,uint8_t *,
     TheronV1AdpcmSchedule *,TheronV1HostScanCallback,void *);
 /* Sample the live IRQ controller and device lines at a CPU sampling boundary.
- * previous_p is the CPU's status latch for that boundary. The raw controller
- * owns timer status and mask registers $1402/$1403. Reading them must be
- * non-acknowledging. */
+ * previous_p is the CPU's status latch for that boundary. The owner tracks
+ * the IRQ mask and samples the live device lines. */
 bool theron_v1_native_power_on_irq_sample(TheronV1NativePowerOn *,
     uint8_t previous_p,TheronV1CpuIrqSample *);
 /* Attach a borrowed timer before advancing the power-on clock. */

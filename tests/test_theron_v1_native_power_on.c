@@ -86,16 +86,23 @@ int main(int argc,char **argv)
             assert(timer.load==0x35);
             display.irq_asserted=true;
             timer.irq_pending=true;
+            uint8_t status;
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1403,&status) && (status&7u)==6u);
+            assert(theron_v1_huc_timer_pending(&timer));
             assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_HANDLER);
             assert(vector==0xfffa && owner->reset.reset.irq_window);
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1403,0));
             assert(!theron_v1_huc_timer_pending(&timer));
             assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_HANDLER);
             assert(vector==0xfff8 && owner->reset.reset.irq_window && owner->cpu.pc==0xcb27);
-            irq_mask=2;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1402,2));
+            uint8_t mask;
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1406,&mask) && mask==2);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1407,0));
             assert(theron_v1_native_power_on_irq_resume(owner,owner->cpu.p,&vector)==THERON_POWER_IRQ_RESUMED);
             assert(vector==0 && !owner->reset.reset.irq_window);
-            display.irq_asserted=false; irq_mask=0;
+            display.irq_asserted=false;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1402,0));
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
