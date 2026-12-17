@@ -70960,6 +70960,46 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_recovery.py")
     set_tests_properties(theron_syscard_cd_recovery_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_cold_cd tests/test_theron_v1_native_cold_cd.c)
+    target_link_libraries(test_theron_v1_native_cold_cd PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_cold_cd PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_cold_cd PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_cold_cd COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind host --test "$<TARGET_FILE:test_theron_v1_native_cold_cd>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_native_cold_cd PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_launch tests/test_theron_v1_native_launch.c)
+    target_link_libraries(test_theron_v1_native_launch PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_launch PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_launch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_launch COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+        --kind launch --test "$<TARGET_FILE:test_theron_v1_native_launch>"
+        --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+    set_tests_properties(theron_v1_native_launch PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_reset tests/test_theron_v1_native_reset.c)
+    target_link_libraries(test_theron_v1_native_reset PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_reset PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_reset PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_reset COMMAND test_theron_v1_native_reset)
+    add_test(NAME theron_v1_native_reset_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/theron/verify_native_reset_source.py")
+    set_tests_properties(theron_v1_native_reset_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    set_tests_properties(theron_v1_native_reset PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_cd_drive tests/test_theron_v1_cd_drive.c)
     target_link_libraries(test_theron_v1_cd_drive PRIVATE firestaff_theron)
     if(MSVC)

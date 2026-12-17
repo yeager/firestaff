@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--test", required=True, type=Path)
     parser.add_argument("--scratch", required=True, type=Path)
+    parser.add_argument("--kind", choices=("drive", "host", "launch"), default="drive")
     args = parser.parse_args()
     cue = Path(os.environ.get("FIRESTAFF_THERON_JP_CUE", ""))
     track = Path(os.environ.get("FIRESTAFF_THERON_TRACK02_JP_RAW", ""))
@@ -71,7 +72,14 @@ def main():
         for row in rows:
             toc.write("%d %d %d\n" % row)
         toc.flush()
-        return subprocess.run([str(args.test), str(track), track_md5, toc.name, str(track19)]).returncode
+        command = [str(args.test), str(track), track_md5]
+        if args.kind == "launch":
+            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", toc.name]
+        else:
+            command.append(toc.name)
+            if args.kind == "drive":
+                command.append(str(track19))
+        return subprocess.run(command).returncode
 
 if __name__ == "__main__":
     raise SystemExit(main())

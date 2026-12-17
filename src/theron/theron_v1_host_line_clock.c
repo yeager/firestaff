@@ -21,6 +21,14 @@ bool theron_v1_host_line_clock_bind(TheronV1HostLineClock *owner,
     return true;
 }
 
+bool theron_v1_host_line_clock_attach_cd(TheronV1HostLineClock *o,TheronV1CdDrive *cd)
+{
+    if (!o || !o->bound || o->busy || o->faulted || o->between_frames ||
+        o->cd || !cd || !cd->bound || cd->unsupported ||
+        cd->now!=o->master.elapsed_master) return false;
+    o->cd=cd; return true;
+}
+
 bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *o,
     uint64_t ticks,uint64_t budget)
 {
@@ -29,7 +37,12 @@ bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *o,
         o->display->scan.line_started || o->display->vblank_phase ||
         !o->vce_control || !o->callback || !o->master.initialized ||
         o->master.advancing || o->master.phase>=THERON_MASTER_TICKS_PER_LINE ||
-        ticks>UINT64_MAX-o->master.elapsed_master) return false;
+        ticks>UINT64_MAX-o->master.elapsed_master ||
+        (o->cd && (!o->cd->bound || o->cd->unsupported ||
+          o->cd->now!=o->master.elapsed_master ||
+          ticks>UINT64_MAX-o->cd->now ||
+          (o->cd->sector_pending && UINT64_MAX-o->cd->now-ticks <
+           UINT64_C(2048)*UINT64_C(236250000)/(UINT64_C(11)*126000u))))) return false;
     uint64_t lines=ticks/THERON_MASTER_TICKS_PER_LINE;
     unsigned tail=(unsigned)(ticks%THERON_MASTER_TICKS_PER_LINE)+o->master.phase;
     if (tail>=THERON_MASTER_TICKS_PER_LINE) ++lines;
@@ -49,6 +62,12 @@ TheronV1HostLineClockResult theron_v1_host_line_clock_advance(
     while (left) {
         uint64_t distance=THERON_MASTER_TICKS_PER_LINE-o->master.phase;
         uint64_t part=left<distance ? left : distance;
+        /* Deliver CD events through this boundary before any scan callback
+         * can observe the device. CPU accesses occur at the caller's
+         * instruction boundary, as in the existing clock contract. */
+        if (o->cd && !theron_v1_cd_drive_advance(o->cd,part)) {
+            o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
+        }
         if (!theron_v1_master_scan_advance(&o->master,part,1,boundary_marker,NULL)) {
             o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
         }

@@ -2,6 +2,7 @@
 #define THERON_V1_HOST_LINE_CLOCK_H
 
 #include "theron_v1_master_scan_clock.h"
+#include "theron_v1_cd_drive.h"
 #include "theron_v1_host_scan_frame.h"
 
 /* Treat this owner as noncopyable while bound. The display, control byte
@@ -13,6 +14,7 @@ typedef struct {
     TheronV1HostScanCallback callback;
     void *context;
     bool bound, busy, faulted, between_frames;
+    TheronV1CdDrive *cd;
 } TheronV1HostLineClock;
 
 typedef enum {
@@ -28,6 +30,10 @@ bool theron_v1_host_line_clock_bind(TheronV1HostLineClock *owner,
     TheronV1VdcDisplayClock *display,const uint8_t *vce_control,
     uint16_t phase,uint64_t completed_lines,TheronV1HostScanCallback callback,
     void *context);
+
+/* Attach a live CD bus at the same master epoch. The drive is borrowed
+ * and must not be advanced independently while attached. */
+bool theron_v1_host_line_clock_attach_cd(TheronV1HostLineClock *,TheronV1CdDrive *);
 
 /* Pure preflight for an advance, including budget and counter bounds. */
 bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *owner,

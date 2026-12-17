@@ -1,7 +1,10 @@
 #ifndef THERON_V1_NATIVE_COLD_RUNTIME_H
 #define THERON_V1_NATIVE_COLD_RUNTIME_H
 
+#include "theron_v1_host_line_clock.h"
+#include "theron_v1_cd_drive.h"
 #include "theron_v1_cold_start_controller.h"
+#include "theron_v1_scene_host_irq.h"
 #include "theron_v1_scene_physical_video_io.h"
 #include "theron_v1_incremental_scanout.h"
 
@@ -22,7 +25,21 @@ typedef struct {
     TheronV1HostScanCallback scan_callback;
     void *scan_context;
     bool bound;
+    /* Optional live CD owner. These fields are borrowed and stable. */
+    TheronV1CdDrive *cd;
+    TheronColdBusReadOther cd_read_fallback;
+    TheronColdBusWriteOther cd_write_fallback;
+    void *cd_fallback_context;
 } TheronV1NativeColdRuntime;
+
+/* Attach a bound CD drive after runtime bind at the same master epoch.
+ * The drive and its media must outlive the runtime. No device is reset. */
+bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *,
+    TheronV1CdDrive *);
+/* Add the live CD level to the CPU's supplied IRQ sample. The CPU owner
+ * arbitrates the returned sample and executes the IRQ2 handler. */
+TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(
+    const TheronV1NativeColdRuntime *,TheronV1CpuIrqSample);
 
 /* Call at the alternate $40FA boundary with live CPU/MPR state,
  * horizontal phase, hardware owners and fallback CD I/O. The caller

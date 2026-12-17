@@ -113,3 +113,56 @@ bool theron_v1_native_cold_runtime_next_frame(TheronV1NativeColdRuntime *r)
     return r && r->bound && !r->scanout.active &&
         theron_v1_cold_start_next_frame(&r->startup);
 }
+
+static bool cd_read(void *context,uint32_t physical,uint8_t *value)
+{
+    TheronV1NativeColdRuntime *r=context;
+    if (!r || !r->cd || !value) return false;
+    if (physical==0x1ff803u) {
+        uint8_t other,cd;
+        /* The fallback supplies independently owned ADPCM/CDDA/subchannel
+         * status. A failed read must not manufacture those bits. */
+        if (!r->cd_read_fallback ||
+            !r->cd_read_fallback(r->cd_fallback_context,physical,&other) ||
+            !theron_v1_cd_drive_read(r->cd,physical,&cd)) return false;
+        *value=(uint8_t)((other&~0x62u)|(cd&0x62u));
+        return true;
+    }
+    if (physical==0x1ff800u || physical==0x1ff801u ||
+        physical==0x1ff802u || physical==0x1ff804u || physical==0x1ff808u)
+        return theron_v1_cd_drive_read(r->cd,physical,value);
+    return r->cd_read_fallback &&
+        r->cd_read_fallback(r->cd_fallback_context,physical,value);
+}
+static bool cd_write(void *context,uint32_t physical,uint8_t value)
+{
+    TheronV1NativeColdRuntime *r=context;
+    if (!r || !r->cd) return false;
+    if (physical==0x1ff800u || physical==0x1ff801u ||
+        physical==0x1ff802u || physical==0x1ff804u)
+        return theron_v1_cd_drive_write(r->cd,physical,value);
+    return r->cd_write_fallback &&
+        r->cd_write_fallback(r->cd_fallback_context,physical,value);
+}
+bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *r,
+    TheronV1CdDrive *cd)
+{
+    if (!r || !r->bound || r->cd || r->video.cold!=&r->host.bus ||
+        r->line.busy || r->audio.busy || r->startup.busy ||
+        !theron_v1_host_line_clock_attach_cd(&r->line,cd)) return false;
+    r->cd=cd;
+    r->cd_read_fallback=r->video.read_fallback;
+    r->cd_write_fallback=r->video.write_fallback;
+    r->cd_fallback_context=r->video.fallback_context;
+    r->video.read_fallback=cd_read;
+    r->video.write_fallback=cd_write;
+    r->video.fallback_context=r;
+    return true;
+}
+TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(
+    const TheronV1NativeColdRuntime *r,TheronV1CpuIrqSample sample)
+{
+    if (r && r->bound && theron_v1_cd_drive_irq_pending(r->cd))
+        sample.pending|=1u;
+    return sample;
+}

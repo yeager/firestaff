@@ -13719,3 +13719,6 @@ native scene or timing parity.
 
 - Added a bounded [native CD drive](docs/theron-native-cd-drive.md) with timed READ(6), directory and ready commands, authenticated Track 02/19 media, and real JP CUE-based testing. Host routing and full boot remain open.
 - Timed regional startup continues through the source-backed graphics dispatch and returns through the live stack or stops at the next hardware boundary.
+
+- The [native CD host](docs/theron-native-cold-cd-host.md) routes live CD I/O, advances the drive on the shared line clock and exposes IRQ2 sampling. The [launch handoff](docs/theron-native-launch.md) binds authenticated media to a live $40FA machine state.
+- Source-backed reset execution now reaches $CB22, including the RAM clear transfers. The full reset-to-game boot remains open. Regional startup graphics polling and pointer dispatch continue through the next hardware boundary.
