@@ -1,4 +1,5 @@
 #include "nexus_v1_dgn_texture_decode.h"
+#include "nexus_v1_scene_face_texture.h"
 #include "asset_find_by_hash.h"
 
 #include <stdio.h>
@@ -85,8 +86,10 @@ int main(void)
     FILE *f;
     long size;
     uint8_t *data;
-    uint8_t *pixels;
+    uint8_t *pixels, *packed;
     uint16_t palette[16];
+    uint8_t packed_palette[32];
+    int packed_indexed = 0, packed_direct = 0, invalid_texel_checked = 0;
     Nexus_V1_DgnTextureDecodeReceipt r;
     int rc, level_index, image_id, decoded = 0, indexed4 = 0, direct555 = 0;
     int bounds_checked = 0, odd_rows_checked = 0;
@@ -102,7 +105,8 @@ int main(void)
     }
     if (!dir || !dir[0]) { puts("SKIP: FIRESTAFF_NEXUS_DATA_DIR is not set"); return 77; }
     pixels = (uint8_t *)malloc(pixel_capacity);
-    if (!pixels) return 1;
+    packed = (uint8_t *)malloc(pixel_capacity);
+    if (!pixels || !packed) { free(packed); free(pixels); return 1; }
 
     for (level_index = 0; level_index < 16; ++level_index) {
         uint32_t structure2_offset;
@@ -110,12 +114,12 @@ int main(void)
         int texture_count = 0;
         if (snprintf(path, sizeof(path), "%s/LEV%02d.DGN", dir, level_index)
                 >= (int)sizeof(path)) {
-            free(pixels); return 1;
+            free(packed); free(pixels); return 1;
         }
         f = fopen(path, "rb");
         if (!f || fseek(f, 0, SEEK_END) != 0) {
             if (f) fclose(f);
-            free(pixels);
+            free(packed); free(pixels);
             if (level_index == 0) {
                 puts("SKIP: verified Nexus LEV corpus is not staged");
                 return 77;
@@ -127,17 +131,17 @@ int main(void)
         rewind(f);
         data = (uint8_t *)malloc((size_t)size);
         if (!data || fread(data, 1, (size_t)size, f) != (size_t)size) {
-            free(data); fclose(f); free(pixels); return 1;
+            free(data); fclose(f); free(packed); free(pixels); return 1;
         }
         fclose(f);
         if (!asset_file_matches_md5(path, expected_dgn_md5(level_index))) {
             fprintf(stderr, "FAIL: LEV%02d.DGN is not the verified retail source\n",
                     level_index);
-            free(data); free(pixels); return 1;
+            free(data); free(packed); free(pixels); return 1;
         }
         if (size < 0x20) {
             fprintf(stderr, "FAIL: LEV%02d.DGN header is truncated\n", level_index);
-            free(data); free(pixels); return 1;
+            free(data); free(packed); free(pixels); return 1;
         }
         structure2_offset = (uint32_t)read_be16(data + 0x14) * DGN_BLOCK_SIZE;
         structure2_useful = read_be32(data + 0x18);
@@ -150,7 +154,7 @@ int main(void)
         }
         if (texture_count <= 0) {
             fprintf(stderr, "FAIL: LEV%02d.DGN has no parsed Structure2 descriptors\n", level_index);
-            free(data); free(pixels); return 1;
+            free(data); free(packed); free(pixels); return 1;
         }
         for (image_id = 0; image_id < texture_count; ++image_id) {
             const uint8_t *descriptor =
@@ -171,16 +175,60 @@ int main(void)
                         read_be16(descriptor + 8), r.encoding,
                         read_be16(descriptor + 2), r.source_verified,
                         r.decoded);
-                free(data); free(pixels); return 1;
+                free(data); free(packed); free(pixels); return 1;
             }
             if (!bounds_checked) {
                 if (!check_descriptor_bounds(data, (int)size,
                         data + structure2_offset + (uint32_t)image_id * 20U,
                         pixels, (int)pixel_capacity)) {
                     fprintf(stderr, "FAIL: malformed descriptor accepted\n");
-                    free(data); free(pixels); return 1;
+                    free(data); free(packed); free(pixels); return 1;
                 }
                 bounds_checked = 1;
+            }
+            if (r.width && r.width <= 504 && !(r.width & 7U) &&
+                r.height && r.height <= 255) {
+                Nexus_V1_SceneFaceTextureReceipt source;
+                Nexus_V1_SceneFaceTexturePackReceipt result;
+                size_t pixel_bytes = (size_t)r.width * r.height *
+                                     (r.direct_color_555 ? 2U : 1U);
+                memset(&source, 0, sizeof(source));
+                source.source_hash_verified = 1; /* MD5 checked above. */
+                source.texture = r;
+                source.texture.source_verified = 1;
+                packed[0] = 0x55;
+                if (nexus_v1_scene_face_texture_pack(&source, pixels, pixel_bytes,
+                        palette, 16, packed, 0, packed_palette, 32, &result) ||
+                    result.valid || packed[0] != 0x55 ||
+                    !nexus_v1_scene_face_texture_pack(&source, pixels, pixel_bytes,
+                        palette, 16, packed, pixel_capacity, packed_palette, 32,
+                        &result) || !result.valid ||
+                    result.image_bytes != r.image_bytes ||
+                    memcmp(packed, data + structure2_offset + r.image_offset,
+                           result.image_bytes) != 0 ||
+                    (r.indexed4 && (result.palette_bytes != 32 ||
+                     memcmp(packed_palette, data + structure2_offset + r.palette_offset,
+                            32) != 0)) ||
+                    (r.direct_color_555 && result.palette_bytes != 0)) {
+                    fprintf(stderr, "FAIL: VDP1 texture packing LEV%02d image=%d\n",
+                            level_index, image_id);
+                    free(data); free(packed); free(pixels); return 1;
+                }
+                if (r.indexed4 && !invalid_texel_checked) {
+                    uint8_t saved_pixel = pixels[0];
+                    pixels[0] = 16;
+                    packed[0] = 0x55;
+                    if (nexus_v1_scene_face_texture_pack(&source, pixels, pixel_bytes,
+                            palette, 16, packed, pixel_capacity, packed_palette, 32,
+                            &result) || result.valid || packed[0] != 0x55) {
+                        fprintf(stderr, "FAIL: invalid indexed texel accepted\n");
+                        free(data); free(packed); free(pixels); return 1;
+                    }
+                    pixels[0] = saved_pixel;
+                    invalid_texel_checked = 1;
+                }
+                if (r.indexed4) ++packed_indexed;
+                if (r.direct_color_555) ++packed_direct;
             }
             if (r.indexed4 && !odd_rows_checked && r.width >= 2 &&
                 !(r.width & 1U) && r.height > 1) {
@@ -188,7 +236,7 @@ int main(void)
                         data + structure2_offset + (uint32_t)image_id * 20U,
                         pixels, (int)pixel_capacity)) {
                     fprintf(stderr, "FAIL: indexed row span mismatch\n");
-                    free(data); free(pixels); return 1;
+                    free(data); free(packed); free(pixels); return 1;
                 }
                 odd_rows_checked = 1;
             }
@@ -196,7 +244,7 @@ int main(void)
                 if (!r.palette_decoded || r.palette_entries != 16) {
                     fprintf(stderr, "FAIL: LEV%02d image=%d missing indexed palette\n",
                             level_index, image_id);
-                    free(data); free(pixels); return 1;
+                    free(data); free(packed); free(pixels); return 1;
                 }
                 for (rc = 0; rc < 16; ++rc) {
                     if (palette[rc] != 0U) ++nonzero_palette_words;
@@ -218,15 +266,16 @@ int main(void)
         }
         free(data);
     }
+    free(packed);
     free(pixels);
-    if (!bounds_checked || !odd_rows_checked || decoded != 1678 || indexed4 != 1553 || direct555 != 125 ||
+    if (!invalid_texel_checked || !packed_indexed || !packed_direct || !bounds_checked || !odd_rows_checked || decoded != 1678 || indexed4 != 1553 || direct555 != 125 ||
         nonzero_pixels == 0U || nonzero_palette_words == 0U) {
         fprintf(stderr, "FAIL: real texture census decoded=%d indexed4=%d direct555=%d nonzero_pixels=%zu nonzero_palette_words=%zu\n",
                 decoded, indexed4, direct555, nonzero_pixels,
                 nonzero_palette_words);
         return 1;
     }
-    printf("test_nexus_v1_dgn_texture_decode: PASS levels=16 textures=%d indexed4=%d direct555=%d\n",
-           decoded, indexed4, direct555);
+    printf("test_nexus_v1_dgn_texture_decode: PASS levels=16 textures=%d indexed4=%d direct555=%d packed_indexed=%d packed_direct=%d\n",
+           decoded, indexed4, direct555, packed_indexed, packed_direct);
     return 0;
 }
