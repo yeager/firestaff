@@ -422,5 +422,5 @@ The $4C16 setup and $48FC palette upload now return through $4259 on JP and US.
 CD_PLAY now executes the first D8 command and returns to $EE43 with live
 clocking. The second command and final completion remain unsupported.
 
-The main initializer also executes the regional palette upload and VCE
+The main initializer also executes the regional palette upload and mapped RAM
 writer through the next $D57F far-call boundary.
