@@ -1119,7 +1119,154 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xf0a7: c.p&=(uint8_t)~1u; c.pc++; *cycles=2; break;
     case 0xc8e9: c.pc=(c.p&1u) ? 0xc8ed : 0xc8eb; *cycles=(c.p&1u) ? 4 : 2; break;
     case 0xc8eb: c.a=0; c.pc++; *cycles=2; break; /* CLA preserves P */
-    case 0xc922: case 0xc950: case 0xc96a: case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xe118:
+    /* $E118 invokes the two live CD directory queries before the menu
+     * selection. $EFF1 saves the caller's zero page while the drive owns it. */
+    case 0xe118:
+        if (!call(r,&c,0xe11a,0xf0a9)) goto fault;
+        *cycles=7; break;
+    case 0xf0a9: case 0xf0c8: case 0xf0ca: case 0xf0ce:
+        if (c.pc==0xf0a9 || c.pc==0xf0c8) {
+            if (!theron_v1_scene_cold_bus_write(r->bus,0x20f8,c.pc==0xf0a9 ? 0 : 1)) goto fault;
+            c.pc+=2; *cycles=4;
+        } else {
+            c.a=c.pc==0xf0ca ? 0x56 : 0x22; nz(&c,c.a); c.pc+=2; *cycles=2;
+        }
+        break;
+    case 0xf0ab: case 0xf0af:
+        c.a=c.pc==0xf0ab ? 0x56 : 0x22; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xf0ad: case 0xf0b1: case 0xf0cc: case 0xf0d0:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            (c.pc==0xf0ad || c.pc==0xf0cc) ? 0x20fa : 0x20fb,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xf0b3: case 0xf0d2:
+        if (!call(r,&c,(uint16_t)(c.pc+2u),0xeff1)) goto fault;
+        *cycles=7; break;
+    case 0xf0b6: case 0xf0d5: compare(&c,c.a,0); c.pc+=2; *cycles=2; break;
+    case 0xf0b8: case 0xf0d7:
+        c.pc=(c.p&2u) ? c.pc+2u : 0xf0ed; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xf0ba: case 0xf0bd: case 0xf0c0: case 0xf0c3:
+    case 0xf0da: case 0xf0dd: case 0xf0e0: case 0xf0e3: case 0xf0e6: case 0xf0e9: {
+        uint16_t pc=c.pc;
+        uint16_t src=pc==0xf0ba || pc==0xf0da ? 0x2256 :
+            pc==0xf0c0 || pc==0xf0e0 ? 0x2257 : 0x2258;
+        uint16_t dst=pc==0xf0bd ? 0x226a : pc==0xf0c3 ? 0x226b :
+            pc==0xf0dd ? 0x226c : pc==0xf0e3 ? 0x226d : 0x226e;
+        if (pc==0xf0ba || pc==0xf0c0 || pc==0xf0da || pc==0xf0e0 || pc==0xf0e6) {
+            if (!theron_v1_scene_cold_bus_read(r->bus,src,&c.a)) goto fault;
+            nz(&c,c.a); c.pc+=3; *cycles=5;
+        } else {
+            if (!theron_v1_scene_cold_bus_write(r->bus,dst,c.a)) goto fault;
+            c.pc+=3; *cycles=5;
+        }
+        break;
+    }
+    case 0xf0d9: if (!push(r,&c,c.a)) goto fault; c.pc++; *cycles=3; break;
+    case 0xf0ec: case 0xf01d:
+        if (!pop(r,&c,&c.a)) goto fault;
+        nz(&c,c.a); c.pc++; *cycles=4; break;
+    case 0xf0ed: case 0xf02c: case 0xf317: case 0xf326: case 0xea78:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xeff1: case 0xeff4: case 0xf006: case 0xf01a:
+        if (!call(r,&c,(uint16_t)(c.pc+2u),c.pc==0xeff1 ? 0xf309 :
+            c.pc==0xeff4 ? 0xf0ee : c.pc==0xf006 ? 0xe900 : 0xf318)) goto fault;
+        *cycles=7; break;
+    case 0xeff7: c.a=0xde; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xeffc: case 0xf001:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xeffc ? 0x20f8 : 0x20f9,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=2; *cycles=4; break;
+    case 0xeff9: case 0xeffe: case 0xf003:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            c.pc==0xeff9 ? 0x224c : c.pc==0xeffe ? 0x224d : 0x224e,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf009: compare(&c,c.a,0xc8); c.pc+=2; *cycles=2; break;
+    case 0xf00b: c.pc=(c.p&2u) ? 0xf00d : 0xf016; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xf00d: c.a=4; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xf00f: case 0xf011:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xf00f ? 0x20f8 : 0x20f9,
+            c.pc==0xf00f ? c.a : 0)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xf013: case 0xf016:
+        if (!call(r,&c,(uint16_t)(c.pc+2u),c.pc==0xf013 ? 0xea3b : 0xe9c5)) goto fault;
+        *cycles=7; break;
+    case 0xf019: if (!push(r,&c,c.a)) goto fault; c.pc++; *cycles=3; break;
+    case 0xf01e: compare(&c,c.a,0); c.pc+=2; *cycles=2; break;
+    case 0xf020: c.pc=(c.p&2u) ? 0xf02c : 0xf022; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xf309: case 0xf318:
+        if (!push(r,&c,c.x)) goto fault;
+        c.pc++; *cycles=3; break;
+    case 0xf30a: case 0xf319:
+        if (!push(r,&c,c.a)) goto fault;
+        c.pc++; *cycles=3; break;
+    case 0xf30b: case 0xf31a: c.x=7; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xf30d: case 0xf31c:
+        if (!theron_v1_scene_cold_bus_read(r->bus,
+            (uint16_t)((c.pc==0xf30d ? 0x20f8 : 0x2260)+c.x),&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=c.pc==0xf30d ? 2 : 3; *cycles=5; break;
+    case 0xf30f: case 0xf31f:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            (uint16_t)((c.pc==0xf30f ? 0x2260 : 0x20f8)+c.x),c.a)) goto fault;
+        c.pc+=c.pc==0xf30f ? 3 : 2; *cycles=5; break;
+    case 0xf312: case 0xf321: --c.x; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xf313: case 0xf322:
+        c.pc=(c.p&0x80u) ? c.pc+2u : c.pc==0xf313 ? 0xf30d : 0xf31c;
+        *cycles=(c.p&0x80u) ? 2 : 4; break;
+    case 0xf315: case 0xf316: case 0xf324: case 0xf325:
+        if (!pop(r,&c,(c.pc==0xf315 || c.pc==0xf324) ? &c.a : &c.x)) goto fault;
+        if (c.pc==0xf315 || c.pc==0xf324) nz(&c,c.a); else nz(&c,c.x);
+        c.pc++; *cycles=4; break;
+    case 0xf0c6: c.a=1; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    /* $EA3B receives the directory data phase through the live CD port. */
+    case 0xea3b: case 0xea67:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1800,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xea3e: case 0xea6a: c.a&=0xf8; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xea40: case 0xea6c:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xea43: compare(&c,c.a,0xc8); c.pc+=2; *cycles=2; break;
+    case 0xea45: c.pc=(c.p&2u) ? 0xea4d : 0xea47; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xea47: compare(&c,c.a,0xd8); c.pc+=2; *cycles=2; break;
+    case 0xea49: c.pc=(c.p&2u) ? 0xea67 : 0xea4b; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xea4b: c.pc=0xea3b; *cycles=4; break;
+    case 0xea4d:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1801,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xea50: {
+        uint8_t low,high;
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x20fa,&low) ||
+            !theron_v1_scene_cold_bus_read(r->bus,0x20fb,&high) ||
+            !theron_v1_scene_cold_bus_write(r->bus,(uint16_t)(low|((uint16_t)high<<8)),c.a)) goto fault;
+        c.pc+=2; *cycles=7; break;
+    }
+    case 0xea52:
+        if (!call(r,&c,0xea53,0xea27)) goto fault;
+        *cycles=8; break;
+    case 0xea54: case 0xea58: case 0xea5e: {
+        uint16_t pc=c.pc, addr=pc==0xea54 ? 0x20fa : pc==0xea58 ? 0x20fb : 0x20f9;
+        if (!theron_v1_scene_cold_bus_read(r->bus,addr,&lo)) goto fault;
+        if (pc==0xea5e) --lo; else ++lo;
+        if (!theron_v1_scene_cold_bus_write(r->bus,addr,lo)) goto fault;
+        nz(&c,lo); c.pc+=2; *cycles=6; break;
+    }
+    case 0xea56: c.pc=(c.p&2u) ? 0xea58 : 0xea5a; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xea5a: case 0xea63:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xea5a ? 0x20f8 : 0x20f9,&lo)) goto fault;
+        if (c.pc==0xea5a) c.a=lo; else c.a|=lo;
+        nz(&c,c.a); c.pc+=2; *cycles=4; break;
+    case 0xea5c: c.pc=(c.p&2u) ? 0xea5e : 0xea60; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xea60: --c.a; nz(&c,c.a); c.pc++; *cycles=2; break;
+    case 0xea61:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20f8,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xea65: c.pc=(c.p&2u) ? 0xea67 : 0xea3b; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xea6f: c.a&=0xb8; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xea71: compare(&c,c.a,0x88); c.pc+=2; *cycles=2; break;
+    case 0xea73:
+        if (!(c.p&2u)) { c.pc=0xea78; *cycles=4; }
+        else { c.pc=0xeb5e; *cycles=4; } /* external error recovery */
+        break;
+    case 0xc922: case 0xc950: case 0xc96a: case 0xf0a2: case 0xc8ed: case 0xe10f: case 0xe11b: case 0xf022:
         return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }

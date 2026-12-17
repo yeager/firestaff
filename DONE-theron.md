@@ -14219,3 +14219,8 @@ the live caller stack. Debug build and JP/US timed scene tests pass on trv2.
 
 Loaded startup now repeats the source item service with live saved indices.
 JP/US keyboard and mouse boot-bridge tests pass in Debug on trv2.
+
+Cold startup now follows the live directory response through $E11B.
+The CD drive models simple directory responses without a premature IRQ.
+Loaded startup executes the nested item loop and VDC address call.
+Debug and JP/US boot, power and CD drive tests pass on trv2.

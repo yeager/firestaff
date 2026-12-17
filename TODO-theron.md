@@ -3402,3 +3402,5 @@ Continue the timed projection after the divide return and verify the
 remaining tile-family dispatch against the original code.
 
 Continue the nested loaded-item iteration after its source dispatch.
+
+Continue the cold source at $E11B and the loaded VDC address service.

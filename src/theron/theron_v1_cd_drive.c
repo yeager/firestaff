@@ -137,7 +137,10 @@ static bool settle(TheronV1CdDrive *d)
             d->irq_flags&=(uint8_t)~0x40u;
             if (!d->sectors_left && !d->sector_pending) {
                 d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
-                d->irq_flags|=0x20u;
+                /* GET DIRECTORY is a simple data-in response. The
+                 * reference raises transfer-done for sector reads, while
+                 * DoSimpleDataIn proceeds directly to status/message. */
+                if (d->command[0]==0x08u) d->irq_flags|=0x20u;
             }
         }
         return true;

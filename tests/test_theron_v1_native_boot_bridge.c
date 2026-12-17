@@ -230,7 +230,7 @@ int main(int argc,char **argv)
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
     assert(checkpoint_seen && ram_call_seen && stage->runtime.host.bus.mpr[2]==0x80);
-    assert(stage->runtime.host.cpu.sp==0xe8 && (stage->runtime.host.cpu.p&4u) &&
+    assert(stage->runtime.host.cpu.sp==0xe5 && (stage->runtime.host.cpu.p&4u) &&
         ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
     assert(helper_seen && vce.address==0x100);
     for (unsigned i=0;i<32;i++) {
@@ -267,15 +267,17 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
     uint16_t handler=(uint16_t)(jlo|((uint16_t)jhi<<8));
-    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x547d : 0x5403));
+    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x5498 : 0x541e));
     uint8_t count, saved_x;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fb8,&count));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8e,&saved_x));
     uint8_t loop_x;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8d,&loop_x));
     uint16_t loop_ret=jp ? 0x546b : 0x53f1;
-    assert(stage->runtime.host.cpu.x==loop_x && stage->runtime.host.cpu.y==saved_x &&
-        ram[0x1eb]==loop_x && ram[0x1ec]==saved_x &&
+    uint16_t inner_ret=jp ? 0x5482 : 0x5408;
+    assert(stage->runtime.host.cpu.x==loop_x && stage->runtime.host.cpu.y==0 &&
+        ram[0x1e8]==loop_x && ram[0x1eb]==loop_x && ram[0x1ec]==saved_x &&
+        ram[0x1e6]==(uint8_t)inner_ret && ram[0x1e7]==(uint8_t)(inner_ret>>8) &&
         ram[0x1e9]==(uint8_t)loop_ret && ram[0x1ea]==(uint8_t)(loop_ret>>8));
     uint8_t add, scaled;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8b,&add));
@@ -322,7 +324,7 @@ int main(int argc,char **argv)
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached the nested item iteration after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached the nested VDC address service after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
