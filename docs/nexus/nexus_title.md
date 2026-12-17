@@ -927,3 +927,10 @@ This verifies source record selection and menu input, including the host
 handoff tests. The dungeon viewport and HUD still require their own
 source-owned composition evidence, and configuration persistence and effects
 remain separate work.
+
+The standalone Configuration verifier compiles the production renderer with
+its title-layout and NBG0 source dependencies. The Japanese comparison matched
+12,518 of 12,518 visible text pixels in the retained Ymir screenshot. The
+English capture checks also passed. These checks cover the foreground and
+indexed renderer output, with scene background and marker timing remaining
+separate verification work.

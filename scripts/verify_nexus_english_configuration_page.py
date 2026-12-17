@@ -15,6 +15,7 @@ import hashlib
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -251,10 +252,14 @@ def verify_production_renderer(root: Path, title: bytes, title_path: Path,
         output = Path(tmp) / "renderer.bin"
         compile_command = [
             cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+            "-ffunction-sections", "-fdata-sections",
+            "-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections",
             "-I", str(root / "include"),
             str(root / "scripts" / "probe_nexus_english_configuration_renderer.c"),
             str(root / "src/nexus/nexus_v1_retail_title_menu_renderer.c"),
             str(root / "src/nexus/nexus_v1_retail_title_menu.c"),
+            str(root / "src/nexus/nexus_v1_title_menu_layout.c"),
+            str(root / "src/nexus/nexus_v1_title_nbg0_source.c"),
             "-o", str(binary),
         ]
         subprocess.run(compile_command, check=True, cwd=root)
