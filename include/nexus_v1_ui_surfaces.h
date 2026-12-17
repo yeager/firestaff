@@ -193,6 +193,11 @@ const uint8_t *nexus_ui_stabg_panel_pixels(const Nexus_UI_Manager *mgr,
 int nexus_ui_stabg_composite_panel_rgba(const Nexus_UI_Manager *mgr,
     int map_index, uint8_t *rgba, size_t capacity, size_t width, size_t height,
     size_t x, size_t y);
+/* Composite up to four explicitly selected maps at the verified NBG2 panel
+ * positions. The caller supplies the map for each occupied party slot. */
+int nexus_ui_stabg_composite_slots_rgba(const Nexus_UI_Manager *mgr,
+    const int *map_indices, size_t slot_count, uint8_t *rgba, size_t capacity,
+    size_t width, size_t height);
 
 int nexus_ui_stabg_decode_first_map(const uint8_t *data,
                                     int data_size,

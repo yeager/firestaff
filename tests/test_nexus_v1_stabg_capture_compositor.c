@@ -151,6 +151,36 @@ static int test_retail_maps(void)
                 }
             }
             if (rgba[0] != 0x5a) ok = 0;
+            if (ok) {
+                const int maps[4] = {1, 6, 7, 8};
+                const int invalid[4] = {1, 6, 7, 9};
+                size_t slot;
+                memset(rgba, 0x5a, sizeof(rgba));
+                ok = !nexus_ui_stabg_composite_slots_rgba(&manager, invalid, 4,
+                        rgba, sizeof(rgba), 320U, 224U) &&
+                     !nexus_ui_stabg_composite_slots_rgba(&manager, maps, 4,
+                        rgba, sizeof(rgba), 263U, 224U) && rgba[32] == 0x5a &&
+                     nexus_ui_stabg_composite_slots_rgba(&manager, maps, 4,
+                        rgba, sizeof(rgba), 320U, 224U);
+                for (slot = 0; ok && slot < 4U; ++slot) {
+                    const uint8_t *panel = nexus_ui_stabg_panel_pixels(&manager, maps[slot]);
+                    for (row = 0; ok && row < 48U; ++row) {
+                        for (col = 0; ok && col < 64U; ++col) {
+                            uint8_t index = panel[row * 64U + col];
+                            const uint8_t *dst = rgba +
+                                (row * 320U + 8U + slot * 64U + col) * 4U;
+                            uint16_t color = (uint16_t)source[palette_offset + index * 2U] |
+                                ((uint16_t)source[palette_offset + index * 2U + 1U] << 8U);
+                            ok = index ? dst[0] == ((color & 31U) << 3U) &&
+                                dst[1] == (((color >> 5U) & 31U) << 3U) &&
+                                dst[2] == (((color >> 10U) & 31U) << 3U) && dst[3] == 255U :
+                                dst[0] == 0x5a && dst[1] == 0x5a &&
+                                dst[2] == 0x5a && dst[3] == 0x5a;
+                        }
+                    }
+                }
+                if (rgba[0] != 0x5a || rgba[(48U * 320U + 8U) * 4U] != 0x5a) ok = 0;
+            }
         }
         nexus_ui_surface_free(&manager, NEXUS_SURFACE_STABG);
         if (nexus_ui_stabg_panel_pixels(&manager, 1)) ok = 0;

@@ -854,6 +854,24 @@ int nexus_ui_stabg_composite_panel_rgba(const Nexus_UI_Manager *mgr,
     return 1;
 }
 
+int nexus_ui_stabg_composite_slots_rgba(const Nexus_UI_Manager *mgr,
+    const int *map_indices, size_t slot_count, uint8_t *rgba, size_t capacity,
+    size_t width, size_t height)
+{
+    size_t slot;
+    if (!mgr || !map_indices || !rgba || slot_count == 0 || slot_count > 4U ||
+        width < 8U + slot_count * 64U || height < 48U ||
+        width > SIZE_MAX / height || width * height > capacity / 4U ||
+        !mgr->surfaces[NEXUS_SURFACE_STABG].source_palette_loaded) return 0;
+    /* Validate the entire selection before modifying the destination. */
+    for (slot = 0; slot < slot_count; ++slot)
+        if (!nexus_ui_stabg_panel_pixels(mgr, map_indices[slot])) return 0;
+    for (slot = 0; slot < slot_count; ++slot)
+        if (!nexus_ui_stabg_composite_panel_rgba(mgr, map_indices[slot], rgba,
+                capacity, width, height, 8U + slot * 64U, 0)) return 0;
+    return 1;
+}
+
 /* STABG.BIN has verified source identity, STMP framing, and a DMWeb-derived
  * first-map pixel decode. Materialize only that bounded source surface; the
  * separate Saturn VDP placement/runtime binding remains unavailable. */

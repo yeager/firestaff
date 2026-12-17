@@ -2582,3 +2582,9 @@ The cache is restricted to the catalogued retail STABG byte fingerprint.
 `nexus_ui_stabg_composite_panel_rgba` draws a selected map at an explicit
 position using its source palette and transparent index zero. It checks the
 destination bounds before writing. The helper does not select live HUD state.
+`nexus_ui_stabg_composite_slots_rgba` draws one to four caller-selected maps at
+the captured NBG2 panel positions, starting at pixel (8,0) with a 64-pixel
+stride. It validates every map and the destination before drawing. The retail
+test checks the four-panel selection against source palette values and checks
+that invalid selections leave the destination untouched. The live mapping
+from champion state to panel variants remains unverified.
