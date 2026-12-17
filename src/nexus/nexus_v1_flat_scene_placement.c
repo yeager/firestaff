@@ -24,6 +24,13 @@ static int32_t signed_word32(const uint8_t *p)
     return -1 - (int32_t)(UINT32_MAX - value);
 }
 
+static int32_t grid_height(const uint8_t *cell)
+{
+    int32_t value = (int32_t)(word16(cell + 2) & 0x3ffu);
+    if (value & 0x200) value -= 0x400;
+    return value * 4096;
+}
+
 int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
                                    unsigned x, unsigned z,
                                    Nexus_V1_FlatScenePlacement *output)
@@ -32,7 +39,6 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     uint32_t block, blocks, useful, count, model_offset, grid_offset, index;
     int32_t elevation = 0;
     uint64_t start;
-    unsigned dx, dz;
     Nexus_V1_FlatScenePlacement placement;
     if (!dgn || !output || x >= 63 || z >= 63) return 0;
     header = span(dgn, size, 0, 0x14);
@@ -53,17 +59,15 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
         (uint64_t)64 * 64 * 8 > useful - grid_offset)
         return 0;
     grid = structure + grid_offset;
-    for (dz = 0; dz < 2; ++dz) {
-        for (dx = 0; dx < 2; ++dx) {
-            const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
-            int32_t sample = (int32_t)(word16(cell + 2) & 0x3ffu);
-            if (sample & 0x200) sample -= 0x400;
-            if (!dx && !dz) elevation = sample * 4096;
-            if (sample * 4096 != elevation || (cell[1] & 0x30)) return 0;
-        }
-    }
     {
         const uint8_t *cell = grid + 8 * (z * 64 + x);
+        /* 0601300e..06013024 averages the four generated vertex heights.
+         * A directional step supplies two vertices from the adjacent cell. */
+        elevation = grid_height(cell);
+        if (cell[1] & 0x20u) {
+            const uint8_t *adjacent = cell + ((cell[1] & 0x10u) ? 512u : 8u);
+            elevation = (elevation + grid_height(adjacent)) / 2;
+        }
         if (!(cell[4] & 0x80)) return 0;
         placement.grid_rotation = cell[0] >> 6;
         index = (((uint32_t)cell[5] << 4) | (cell[6] >> 4)) & 0xfff;

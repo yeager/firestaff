@@ -115,6 +115,19 @@ def main():
         model_y = struct.unpack_from(">i", elevated, model + 24 * placement.structure1a_index + 8)[0]
         if placement.position[1] != model_y + 0x10000:
             raise ValueError("Elevated placement has incorrect height")
+        if not place(elevated, len(elevated), 18, 6, C.byref(placement)):
+            raise ValueError("Flat cell beside a height change rejected")
+        model_y = struct.unpack_from(">i", elevated, model + 24 * placement.structure1a_index + 8)[0]
+        if placement.position[1] != model_y + 0x10000:
+            raise ValueError("Flat cell used the adjacent height")
+        # Exercise the directional averaging branch with a modified copy
+        # of the retail cell and its real adjacent height.
+        changed = bytearray(elevated)
+        grid01 = structure + struct.unpack_from(">I", elevated, structure + 20)[0]
+        changed[grid01 + 8 * (6 * 64 + 18) + 1] |= 0x20
+        if not place(bytes(changed), len(changed), 18, 6, C.byref(placement)) or (
+                placement.position[1] != model_y + 0x8000):
+            raise ValueError("Directional placement height was not averaged")
         cell_vertices = lib.nexus_v1_grid_cell_vertices
         cell_vertices.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32,
                                   C.POINTER(Vertex)]

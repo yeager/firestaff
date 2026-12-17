@@ -57,9 +57,9 @@ Structure1A and its Structure3 index. The SH2 stores at
 `0x06012ff8` through `0x06013032` establish the translation calculation
 using the grid stride, cell-center offset and signed source offsets.
 The decoder retains the source angle words and grid rotation. It accepts
-Structure1A kind 0 and four equal-height flat corners. The node translation
-adds the elevation to the model's Y offset, following the four-corner
-average at `0601300e..06013024`.
+Structure1A kind 0. The node translation adds the four-corner average
+to the model's Y offset, following `0601300e..06013024`. The source
+cell's directional step determines the corner heights.
 
 Twenty-five captured title nodes match the decoded source index, position
 and angles. The observed grid rotations include all four values. The
