@@ -1,4 +1,5 @@
 #include "theron_v1_scene_object_pipeline.h"
+#include "theron_v1_scene_object_render.h"
 #include "theron_v1_track02.h"
 #include "../src/theron/theron_v1_scene_media_internal.h"
 
@@ -11,7 +12,7 @@
 #include <string.h>
 
 typedef struct {
-    uint8_t mem[65536], banks[2];
+    uint8_t mem[65536], banks[2], mpr5;
     unsigned maps;
 } Fixture;
 
@@ -24,6 +25,51 @@ static void map(void *ctx,unsigned n,uint8_t bank)
     f->banks[f->maps++]=bank;
 }
 
+static void map5(void *ctx,uint8_t bank) { ((Fixture *)ctx)->mpr5=bank; }
+
+static void initialize(Fixture *f)
+{
+    f->mem[0xc39e]=0xf3; f->mem[0xc39f]=0x1d; f->mem[0xc3a0]=0x41;
+    f->mem[0xc3a1]=0x62; f->mem[0xc3a2]=0x20; f->mem[0xc3a3]=0x20;
+    f->mem[0x2001]=0x34; f->mem[0x2002]=0x12;
+    f->mem[0x5001]=0; f->mem[0x5002]=0x60;
+    f->mem[0x5003]=0x12; f->mem[0x5004]=0;
+    f->mem[0x6000]=4; f->mem[0x6001]=10; f->mem[0x6002]=30;
+    f->mem[0x6003]=10; f->mem[0x6004]=30; f->mem[0x6005]=3;
+    f->mem[0x271e]=255;
+}
+
+static void render_exercise(const TheronV1SceneObjectRenderSource *s)
+{
+    Fixture f={0}; initialize(&f); f.mpr5=0x70;
+    TheronV1BitmapBlockBus bus={.context=&f,.read=rd,.write=wr,.map_mpr5=map5};
+    TheronV1SceneObjectRender state={0};
+    uint16_t pc=0;
+    assert(theron_v1_scene_object_render_begin(s,&bus,map,0x5000,f.mpr5,true,
+        &state,&pc)==THERON_OBJECT_RENDER_INVALID);
+    assert(!state.object.pending && !f.maps);
+    assert(theron_v1_scene_object_render_begin(s,&bus,map,0x5000,f.mpr5,false,
+        &state,&pc)==THERON_OBJECT_RENDER_TILE);
+    assert(state.object.awaiting_draw && state.bitmap.active);
+    /* Instruction-derived empty tile and one-row fixture. */
+    f.mem[0x2020]=0x40; f.mem[0x20a0]=0; f.mem[0x20a1]=0x60;
+    f.mem[0x6040]=0; f.mem[0x2092]=0; f.mem[0x2024]=0;
+    f.mem[0x2021]=0; f.mem[0x2022]=1; f.mem[0x2094]=0;
+    f.mem[0x2095]=0; f.mem[0x2096]=0x10;
+    f.mem[0x20c4]=1; f.mem[0x208e]=1; f.mem[0x2097]=0;
+    Theron_V1_VdcDevice vdc;
+    theron_v1_vdc_device_init(&vdc);
+    assert(theron_v1_scene_object_render_tile(s,&vdc,&bus,map,false,&state)==
+        THERON_OBJECT_RENDER_ROW_CALL);
+    assert(theron_v1_scene_object_render_tile(s,&vdc,&bus,map,false,&state)==
+        THERON_OBJECT_RENDER_INVALID);
+    /* The source row callback is caller-owned. */
+    f.mpr5=0x83;
+    assert(theron_v1_scene_object_render_row_resume(s,&bus,false,&state,&pc)==
+        THERON_OBJECT_RENDER_RETURN);
+    assert(f.mpr5==0x70 && pc==0x5008 && !state.object.pending);
+}
+
 static void exercise(const TheronV1SceneObjectPipelineSource *s)
 {
     Fixture f={0};
@@ -31,14 +77,7 @@ static void exercise(const TheronV1SceneObjectPipelineSource *s)
     TheronV1SceneObjectDraw state={0};
     uint8_t mpr=0x70;
     uint16_t pc=0;
-    f.mem[0xc39e]=0xf3; f.mem[0xc39f]=0x1d; f.mem[0xc3a0]=0x41;
-    f.mem[0xc3a1]=0x62; f.mem[0xc3a2]=0x20; f.mem[0xc3a3]=0x20;
-    f.mem[0x2001]=0x34; f.mem[0x2002]=0x12;
-    f.mem[0x5001]=0; f.mem[0x5002]=0x60;
-    f.mem[0x5003]=0x12; f.mem[0x5004]=0;
-    f.mem[0x6000]=4; f.mem[0x6001]=10; f.mem[0x6002]=30;
-    f.mem[0x6003]=10; f.mem[0x6004]=30; f.mem[0x6005]=3;
-    f.mem[0x271e]=255;
+    initialize(&f);
     assert(theron_v1_scene_object_pipeline_begin(s,&bus,map,0x5000,true,
         &state,&mpr,&pc)==THERON_OBJECT_DRAW_INVALID);
     assert(!state.pending && !f.maps && f.mem[0x2001]==0x34);
@@ -179,6 +218,9 @@ int main(int argc,char **argv)
         assert(!theron_v1_scene_object_pipeline_read(data,(size_t)n,ids[i],&s));
         assert(!memcmp(&s,&save,sizeof s));
         data[0]^=1;
+        TheronV1SceneObjectRenderSource render;
+        assert(theron_v1_scene_object_render_read(data,(size_t)n,ids[i],&render));
+        render_exercise(&render);
         exercise(&s);
         if (with_trace) trace(&s,data,(size_t)n,ids[i]);
         free(data); ++count;
