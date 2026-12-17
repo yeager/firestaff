@@ -193,12 +193,19 @@ static const BootInstruction boot_return_code[]={
     {0x32d7,0x53,0x40,0x18},
     {0x32d9,0x18,0x60,0x38},
     {0x32da,0x60,0x38,0x60},
+    {0x32db,0x38,0x60,0x00},
+    {0x32dc,0x60,0x00,0x00},
     {0x32dd,0x20,0x06,0x32},
     {0x32e0,0xad,0x7a,0x30},
     {0x32e3,0x0a,0x0a,0xa8},
     {0x32e4,0x0a,0xa8,0x60},
     {0x32e5,0xa8,0x60,0x44},
     {0x32e6,0x60,0x44,0xb2},
+    {0x32e7,0x44,0xb2,0xb0},
+    {0x32e9,0xb0,0xf0,0x00},
+    {0x32eb,0xad,0x01,0x30},
+    {0x32ee,0x8d,0xcc,0x37},
+    {0x32f1,0x20,0xd8,0x37},
     {0x40bc,0x9c,0xc1,0x4e},
     {0x40bf,0xa9,0x02,0x20},
     {0x40c1,0x20,0x5e,0x4f},
@@ -379,7 +386,14 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         case 0x3205: ret=0x32a0; break;
         case 0x320e: ret=0x32df; break;
         case 0x32e6: ret=0x32a9; break;
-        case 0x32da: ret=0x3141; break;
+        case 0x32da: case 0x32dc: {
+            uint8_t sl,sh;
+            BREQ(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&sl) &&
+                rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&sh));
+            ret=(uint16_t)(sl|((uint16_t)sh<<8));
+            BREQ(ret==0x3141 || ret==0x32e8);
+            break;
+        }
         case 0x36fb: ret=0x3141; break;
         case 0x4c0c: ret=0x4986; break;
         case 0x4f65: {
@@ -437,9 +451,10 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         nz(&c,c.a); ++c.pc; n=2; break;
     case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
     case 0x7c:
-        BREQ((c.x==4 || c.x==0x12) && rd(b,(uint16_t)(addr+c.x),&lo) &&
+        BREQ((c.x==4 || c.x==6 || c.x==0x12) && rd(b,(uint16_t)(addr+c.x),&lo) &&
             rd(b,(uint16_t)(addr+c.x+1u),&hi));
-        BREQ(c.x==4 ? (lo==0x9b && hi==0x32) : (lo==0xcc && hi==0x36));
+        BREQ(c.x==4 ? (lo==0x9b && hi==0x32) :
+            c.x==6 ? (lo==0xe7 && hi==0x32) : (lo==0xcc && hi==0x36));
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7; break;
     case 0xb1: {
         uint8_t h;
@@ -452,9 +467,11 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         if (c.pc>=0x4bb0u && c.pc<=0x4c0cu) {
             bool take=(c.p&2u)!=0;
             c.pc=(uint16_t)(c.pc+2+(take ? (int8_t)lo : 0)); n=take ? 4 : 2;
-        } else if (c.p&2u) {
-            BREQ(c.pc!=0x32a3); c.pc=0x32d9; n=4;
-        } else { c.pc+=2; n=2; } break;
+        } else {
+            bool take=(c.p&2u)!=0;
+            c.pc=(uint16_t)(c.pc+2+(take ? (int8_t)lo : 0));
+            n=take ? 4 : 2;
+        } break;
     case 0xc8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x6d:
         BREQ(rd(b,addr,&v)); adc(&c,v); c.pc+=3; n=5; break;
@@ -464,9 +481,18 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         c.p=(uint8_t)((c.p&~1u)|(c.a>=lo ? 1u : 0u));
         nz(&c,r); c.pc+=2; n=2; break;
     }
-    case 0xb0:
-        /* Carry-set path writes a different result, not yet owned. */
-        BREQ(!(c.p&1u)); c.pc+=2; n=2; break;
+    case 0x38: c.p|=1u; ++c.pc; n=2; break;
+    case 0xb0: {
+        /* $32E9 branches to the common carry-set return. */
+        if (c.pc==0x32e9) {
+            bool take=(c.p&1u)!=0;
+            c.pc=(uint16_t)(c.pc+2+(take ? (int8_t)lo : 0));
+            n=take ? 4 : 2;
+        } else {
+            BREQ(!(c.p&1u)); c.pc+=2; n=2;
+        }
+        break;
+    }
     default: return false;
     }
     *cpu=c; *cycles=n; return true;

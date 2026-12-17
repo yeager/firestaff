@@ -194,6 +194,7 @@ M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode);
 M12_MenuInput M11_NexusMovementPadInputAt(
     int x, int y, int x1, int y1, int x2, int y2);
 M12_MenuInput M11_TheronNavigationInputFromKeycode(int keycode);
+uint8_t M11_TheronNativeControlBitFromScancode(int scancode);
 M12_MenuInput M11_TheronGameplayInputFromScancode(int scancode);
 M12_MenuInput M11_TheronHeldMotionInputFromScancode(int scancode,
                                                     int buttonIIHeld);

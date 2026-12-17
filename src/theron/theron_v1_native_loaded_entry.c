@@ -4865,7 +4865,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_boot_return_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && cpu->pc>=0x37d8u && cpu->pc<=0x3835u &&
-        (dir_frame(b,cpu->sp,0,0x36d4) || dir_frame(b,cpu->sp,2,0x36d4)))
+        (dir_frame(b,cpu->sp,0,0x36d4) || dir_frame(b,cpu->sp,2,0x36d4) ||
+         dir_frame(b,cpu->sp,0,0x32f3) || dir_frame(b,cpu->sp,2,0x32f3)))
         return theron_v1_native_transfer_37d8_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (cpu->pc>=0x3836 && cpu->pc<=0x3854) {

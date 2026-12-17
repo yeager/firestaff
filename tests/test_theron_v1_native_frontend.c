@@ -58,6 +58,7 @@ int main(int argc,char **argv)
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
+        bool command=false, indexed=false, stage_service=false, stage_transfer=false, stage_return=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -91,7 +92,12 @@ int main(int argc,char **argv)
             if (graphics && pc==0x4ce3u) work=true;
             if (work && pc==0x4973u) next_stage=true;
             if (next_stage && pc==0x4991u) flags_done=true;
-            if (flags_done && pc==0x40fdu) { flags_advance=true; break; }
+            if (flags_done && pc==0x40fdu) flags_advance=true;
+            if (flags_advance && pc==0x49d3u) command=true;
+            if (command && pc==0x313fu) indexed=true;
+            if (indexed && pc==0x32e7u) stage_service=true;
+            if (stage_service && pc==0x37d8u) stage_transfer=true;
+            if (stage_transfer && pc==0x32f4u) { stage_return=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -117,7 +123,8 @@ int main(int argc,char **argv)
             assert(cd[bank+(0x0ec3u)]==cd[bank+0x0431u]);
             assert(cd[bank+(0x0ec4u)]==cd[bank+0x0432u]);
         }
-        else assert(frames && selected && cleared && trampoline && graphics && work && next_stage && flags_done && flags_advance);
+        else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
+            flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

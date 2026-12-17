@@ -1,4 +1,5 @@
 #include "main_loop_m11.h"
+#include "theron_v1_host_pad_adapter.h"
 
 #include <string.h>
 
@@ -318,6 +319,15 @@ M12_MenuInput M11_TheronNavigationInputFromKeycode(int keycode)
         case SDLK_RIGHT: return M12_MENU_INPUT_RIGHT;
         case SDLK_KP_6: return M12_MENU_INPUT_RIGHT;
         default: return M12_MENU_INPUT_NONE;
+    }
+}
+
+uint8_t M11_TheronNativeControlBitFromScancode(int scancode)
+{
+    switch ((SDL_Scancode)scancode) {
+        case SDL_SCANCODE_R: return THERON_PAD_RUN;
+        case SDL_SCANCODE_TAB: return THERON_PAD_SELECT;
+        default: return 0;
     }
 }
 

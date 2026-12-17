@@ -336,3 +336,7 @@ The held-Run path now owns the $49D3/$4BD2 flag reader and the associated
 nested stage calls. Focused source tests cover their live stack layouts.
 The next observed held-Run dispatch selects $32E7. The live idle test
 also follows the initial return through $4F65 to the next descriptor call.
+
+The native desktop keyboard exposes physical Run on R and Select on Tab.
+Hold R for several seconds during startup. Z supplies Button I and X
+supplies Button II. The native pointer uses the source cursor route.

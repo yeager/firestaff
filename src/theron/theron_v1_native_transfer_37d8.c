@@ -47,17 +47,21 @@ bool theron_v1_native_transfer_37d8_step(TheronV1SceneColdMappedBus *b,
 {
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
-        b->mpr[3]!=0x81 || b->mpr[7]!=0 || cpu->pc<0x37d8 || cpu->pc>0x3835)
+        b->mpr[7]!=0 || cpu->pc<0x37d8 || cpu->pc>0x3835)
         return false;
     uint16_t pc=cpu->pc;
     bool sub=pc>=0x3806;
+    bool stage_call=b->mpr[3]==0x68 &&
+        frame(b,cpu->sp,sub ? 2u : 0u,0xf3,0x32);
     if ((sub && !frame(b,cpu->sp,0,0xda,0x37)) ||
-        !frame(b,cpu->sp,sub ? 2u : 0u,0xd4,0x36) ||
+        (!stage_call && (b->mpr[3]!=0x81 ||
+            !frame(b,cpu->sp,sub ? 2u : 0u,0xd4,0x36))) ||
         !frame(b,cpu->sp,sub ? 4u : 2u,0x41,0x31)) return false;
-    /* The loaded helper is immutable during this call. */
+    /* Both callers execute the same RAM transfer routine. */
     uint8_t v;
-    if (!rd(b,0x36d2,&v) || v!=0x20 || !rd(b,0x36d3,&v) || v!=0xd8 ||
-        !rd(b,0x36d4,&v) || v!=0x37) return false;
+    uint16_t call=stage_call ? 0x32f1 : 0x36d2;
+    if (!rd(b,call,&v) || v!=0x20 || !rd(b,call+1u,&v) || v!=0xd8 ||
+        !rd(b,call+2u,&v) || v!=0x37) return false;
     for (unsigned i=0;i<sizeof code;i++)
         if (!rd(b,(uint16_t)(0x37d8u+i),&v) || v!=code[i]) return false;
     TheronV1ColdCpu c=*cpu;

@@ -13171,6 +13171,16 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         port->mouse_clock ? theron_v1_host_mouse_button_add :
             theron_v1_host_physical_pad_add;
     for (int sc=0;sc<count;++sc) if (keys[sc]) {
+        /* The native bridge exists before the game samples Run. Keep
+         * dedicated physical Run and Select keys available throughout
+         * startup and play, including while Return is used for Button I. */
+        if (view->theronNativeFrontend) {
+            uint8_t bit=M11_TheronNativeControlBitFromScancode(sc);
+            if (bit) {
+                held|=bit;
+                continue;
+            }
+        }
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
         /* In the native pad route Return/Space are Button I once the game
          * owns the port. Title Run retains its separate source bit. */

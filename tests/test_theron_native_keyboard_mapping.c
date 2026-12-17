@@ -1,4 +1,5 @@
 #include "main_loop_m11.h"
+#include "theron_v1_host_pad_adapter.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -44,6 +45,10 @@ int main(void)
           M12_MENU_INPUT_ACTION);
     CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_X) ==
           M12_MENU_INPUT_BACK);
+
+    CHECK(M11_TheronNativeControlBitFromScancode(SDL_SCANCODE_R) == THERON_PAD_RUN);
+    CHECK(M11_TheronNativeControlBitFromScancode(SDL_SCANCODE_TAB) == THERON_PAD_SELECT);
+    CHECK(M11_TheronNativeControlBitFromScancode(SDL_SCANCODE_Z) == 0);
 
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_UP) ==
           M12_MENU_INPUT_UP);
