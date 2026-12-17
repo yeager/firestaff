@@ -29,3 +29,7 @@ assert at(0xe866,9)==bytes.fromhex("60 6c 0a 22 6c 08 22 6c 02")
 assert at(0xe867,9)==bytes.fromhex("6c 0a 22 6c 08 22 6c 02 22")
 
 assert at(0xe88d, 0x13) == bytes.fromhex("df f5 24 03 07 73 0c 22 02 00 02 00 03 08 73 10 22 02 00")
+
+# Palette setup entries executed by the native IRQ1 continuation.
+assert hashlib.sha256(at(0xe515,0x64)).hexdigest()=="fb1700e2857891d85e09b41eddc496c19d31f615d95df71af779543144b92d31"
+assert hashlib.sha256(at(0xe579,0x61)).hexdigest()=="41f2df0b670f7ae450330513c201bbf0699ba5b69e83e87ca966906daab5ccf8"
