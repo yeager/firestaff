@@ -43,6 +43,14 @@ typedef struct {
     int16_t remaining;
 } Nexus_V1_SaturnTurnState;
 
+/* Execute the speed accumulator routine at SH-2 0x06010074.
+ * The signed 16.16 accumulator is squared and its high word becomes
+ * speed, limited by the source comparison to 288. The accumulator is
+ * advanced by increment only on the source store path. Return 1 for
+ * that store, 0 for the limit path, and -1 for invalid pointers. */
+int nexus_v1_saturn_turn_speed(int32_t *accumulator, int32_t increment,
+                               int16_t *speed);
+
 /* Initialize the turn branch at SH-2 0x06019058..0x060190c0.
  * direction_bit is the low input-selector byte (0 or 1 for the
  * observed left and right branches). Speed and scale are the signed

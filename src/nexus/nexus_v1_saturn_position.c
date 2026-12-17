@@ -130,6 +130,26 @@ static int16_t signed_half(uint16_t word)
     return word < 0x8000u ? (int16_t)word : (int16_t)((int32_t)word - 65536);
 }
 
+int nexus_v1_saturn_turn_speed(int32_t *accumulator, int32_t increment,
+                               int16_t *speed)
+{
+    uint32_t squared, next;
+    int16_t high;
+    if (!accumulator || !speed) return -1;
+    /* 060873b4..060873c0 returns bits 16..47 of the signed product. */
+    squared = (uint32_t)(((int64_t)*accumulator * *accumulator) >> 16);
+    high = signed_half((uint16_t)(squared >> 16));
+    if (high > 288) {
+        *speed = 288;
+        return 0;
+    }
+    next = (uint32_t)*accumulator + (uint32_t)increment;
+    *accumulator = next <= INT32_MAX ? (int32_t)next :
+        (int32_t)((int64_t)next - INT64_C(4294967296));
+    *speed = high;
+    return 1;
+}
+
 int nexus_v1_saturn_turn_begin(Nexus_V1_SaturnTurnState *state,
     int16_t speed, int16_t scale, unsigned direction_bit, int16_t *rate)
 {

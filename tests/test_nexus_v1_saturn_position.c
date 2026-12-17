@@ -56,6 +56,16 @@ int main(void)
         CHECK(turn.angle == 0x8064 && turn.remaining == -100 && rate == -100);
         CHECK(nexus_v1_saturn_turn_step(&turn, rate, 1));
         CHECK(turn.angle == 0x8000 && turn.remaining == 0);
+        {
+            /* Captured held-input accumulator stores at frames 1307 and 1308. */
+            int32_t accumulator = 0x0a0000;
+            int16_t speed = 0;
+            CHECK(nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) == 1);
+            CHECK(accumulator == 0x0a3000 && speed == 100);
+            CHECK(nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) == 1);
+            CHECK(accumulator == 0x0a6000 && speed == 103);
+            CHECK(nexus_v1_saturn_turn_speed(NULL, 0, &speed) == -1);
+        }
         CHECK(!nexus_v1_saturn_turn_begin(&turn, 100, 1, 2, &rate));
         CHECK(!nexus_v1_saturn_turn_step(NULL, 100, 1));
     }
