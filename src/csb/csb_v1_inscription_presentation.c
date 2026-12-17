@@ -156,7 +156,9 @@ int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
         else if (length >= 2u && text[length - 2u] == '\n' && visual > 1u)
             --visual;
     }
-    baseline = anchor_y - (int)((17u * visual - 2u) >> 1) + 16;
+    /* F0341 F31J: -(((17 * lines) - G2341 - 1) >> 1) + 16;
+     * G2341 is zero. Keep the odd-line rounding from the source. */
+    baseline = anchor_y - (int)((17u * visual - 1u) >> 1) + 16;
     while (start < length) {
         size_t end = start;
         if (count >= capacity) return 0;
@@ -1304,9 +1306,9 @@ static int media720_f0635_floorpit_or_stairs_origin(
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
         (zone_index != 800 && zone_index != 801 &&
-         !(zone_index >= 805 && zone_index <= 810) &&
+         !(zone_index >= 805 && zone_index <= 812) &&
          zone_index != 813 && zone_index != 814 &&
-         !(zone_index >= 818 && zone_index <= 823) &&
+         !(zone_index >= 818 && zone_index <= 825) &&
          zone_index != 850 && zone_index != 851 &&
          zone_index != 852 && zone_index != 853 && zone_index != 854 &&
          zone_index != 855 && zone_index != 856 && zone_index != 857 &&
@@ -1324,12 +1326,12 @@ static int media720_f0635_floorpit_or_stairs_origin(
         pit_zone.parent != 4u ||
         ((zone_index == 805 || zone_index == 808 ||
           zone_index == 818 || zone_index == 821 ||
-          zone_index == 800 || zone_index == 813 ||
+          zone_index == 800 || zone_index == 813 || zone_index == 811 || zone_index == 824 ||
           zone_index == 850 || zone_index == 852 || zone_index == 855 ||
           zone_index == 858 || zone_index == 861 || zone_index == 864 || zone_index == 867 || zone_index == 870) && pit_zone.type != 11u) ||
         ((zone_index == 807 || zone_index == 810 ||
           zone_index == 820 || zone_index == 823 ||
-          zone_index == 801 || zone_index == 814 ||
+          zone_index == 801 || zone_index == 814 || zone_index == 812 || zone_index == 825 ||
           zone_index == 851 || zone_index == 854 || zone_index == 857 ||
           zone_index == 860 || zone_index == 863 || zone_index == 866 || zone_index == 869 || zone_index == 872) && pit_zone.type != 12u) ||
         ((zone_index == 806 || zone_index == 809 ||
@@ -1386,8 +1388,8 @@ int csb_v1_media720_f0635_stairs_front_d12_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    if (!((zone_index >= 805 && zone_index <= 810) ||
-          (zone_index >= 818 && zone_index <= 823))) return 0;
+    if (!((zone_index >= 805 && zone_index <= 812) ||
+          (zone_index >= 818 && zone_index <= 825))) return 0;
     return media720_f0635_floorpit_or_stairs_origin(
         layout, size, big_endian, zone_index, bitmap_width, bitmap_height,
         out_x, out_y);
@@ -1946,4 +1948,39 @@ int csb_v1_inscription_presentation_plan(
         default:
             return 0;
     }
+}
+
+/* F0336 visits POISONED, BROKEN and CURSED in ascending mask order.
+ * F31J uses the source Shift-JIS strings and ASCII separators. */
+int csb_v1_f31j_object_attributes(int kind, unsigned flags,
+                                     uint8_t *out, size_t capacity)
+{
+    static const char *const labels[] = {
+        "\x97\x4c\x93\xc5", "\x94\x6a\x91\xb9", "\x8e\xf4\x82\xed\x82\xea\x82\xbd",
+        "\x90\x48\x97\x70"
+    };
+    unsigned present[3], count = 0u;
+    size_t n = 0u;
+    if (!out || !capacity) return 0;
+    out[0] = 0;
+    if (kind < 0) {
+        if (flags & 1u) present[count++] = 3u;
+    } else {
+        if (kind == 1 && (flags & 0x0200u)) present[count++] = 0u;
+        if (flags & 0x4000u) present[count++] = 1u;
+        if (flags & 0x0100u) present[count++] = 2u;
+    }
+    if (!count) return 1;
+    if (capacity < 3u) return 0;
+    out[n++] = '(';
+    for (unsigned i = 0; i < count; ++i) {
+        size_t len = strlen(labels[present[i]]);
+        size_t sep = i == 0 ? 0u : (count - i >= 2u ? 2u : 1u);
+        if (n + sep + len + 2u > capacity) { out[0] = 0; return 0; }
+        if (sep == 2u) out[n++] = ',';
+        if (sep) out[n++] = ' ';
+        memcpy(out + n, labels[present[i]], len); n += len;
+    }
+    out[n++] = ')'; out[n] = 0;
+    return 1;
 }

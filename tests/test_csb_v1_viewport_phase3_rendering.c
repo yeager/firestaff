@@ -1429,6 +1429,80 @@ static void test_native_d0_side_ceiling_pits(void)
     check_int("ceiling.wall_skips_left", calls, 2);
 }
 
+static int test_d0c_stairs_graphic(void *user, int index,
+                                   const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[32 * 2];
+    (void)user;
+    if (index != 112 && index != 119) return 0;
+    memset(bitmap, 10, sizeof(bitmap));
+    bitmap[0] = 5;
+    bitmap[31] = 6;
+    *pixels = bitmap;
+    *width = 32;
+    *height = 2;
+    return 1;
+}
+
+static int test_d0c_stairs_geometry(void *user, int graphic, int zone,
+                                    int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (width != 32 || height != 2 ||
+        !((graphic == 112 && (zone == 811 || zone == 812)) ||
+          (graphic == 119 && (zone == 824 || zone == 825)))) return 0;
+    *calls |= (zone == 811 || zone == 824) ? 1 : 2;
+    *x = (zone == 811 || zone == 824) ? 0 : 192;
+    *y = graphic == 112 ? 58 : 76;
+    return 1;
+}
+
+static void test_native_d0c_stairs(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], stairs[49], screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(stairs, 0, sizeof(stairs));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0c_stairs_graphic;
+    cfg.floor_pit_geometry_callback = test_d0c_stairs_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    cfg.dungeon_stairs_up_grid = stairs;
+    aspects[3 * 7 + 3] = 19;
+    stairs[3 * 7 + 3] = 1;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d0c.up.geometry", calls, 3);
+    check_int("stairs.d0c.up.left", screen[58 * 320], 5);
+    check_int("stairs.d0c.up.right_flipped", screen[58 * 320 + 192], 6);
+    calls = 0;
+    stairs[3 * 7 + 3] = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("stairs.d0c.down.geometry", calls, 3);
+    check_int("stairs.d0c.down.left", screen[76 * 320], 5);
+    check_int("stairs.d0c.down.right_flipped", screen[76 * 320 + 192], 6);
+}
+
 static void test_native_d0c_ceiling_pit(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -1483,6 +1557,79 @@ static void test_native_d0c_ceiling_pit(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d0c.pit_with_things_excluded", calls, 0);
+    /* F0127 draws the ceiling for both stair orientations. F0172
+     * selects front when bit 3 differs from the facing parity. */
+    raw[3 * 7 + 3] = 0x68;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.front_stairs.geometry", calls, 1);
+    check_int("ceiling.d0c.front_stairs.pixel", screen[27], 7);
+    raw[3 * 7 + 3] = 0x60;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.side_stairs.geometry", calls, 1);
+    raw[3 * 7 + 3] = 0x78;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.stairs_with_things_excluded", calls, 0);
+}
+
+static void test_native_d0c_door_ceiling(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[400] = {0}, grid[49], screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[0] = 1;
+    dungeon.thing_data_bases[0] = 200;
+    raw[200] = 0xfe; raw[201] = 0xff;
+    raw[240 + 3 * 7 + 3] = 0x90; /* C16 door, door-only list */
+    raw[289 + 3 * 7 + 3] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_ceiling_pit_graphic;
+    cfg.floor_pit_geometry_callback = test_ceiling_pit_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.door_only.geometry", calls, 1);
+    check_int("ceiling.d0c.door_only.pixel", screen[27], 7);
+    raw[200] = 0; raw[201] = 4; /* another thing follows the door */
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.door_with_objects_excluded", calls, 0);
+    raw[200] = 0xfe; raw[201] = 0xff;
+    raw[240 + 3 * 7 + 3] = 0x98; /* C17 front door */
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.front_door.geometry", calls, 1);
+    check_int("ceiling.d0c.front_door.pixel", screen[27], 7);
+    raw[200] = 0; raw[201] = 4;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.front_door_with_objects_excluded", calls, 0);
 }
 
 static int test_side_teleporter_then_object(
@@ -5650,7 +5797,9 @@ int main(void)
     test_native_d2c_ceiling_pit();
     test_native_d1c_ceiling_pit();
     test_native_d0_side_ceiling_pits();
+    test_native_d0c_stairs();
     test_native_d0c_ceiling_pit();
+    test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_side_teleporter_before_party_object();
     test_native_d0c_teleporter_after_things();

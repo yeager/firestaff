@@ -1,3 +1,35 @@
+## CSB F31J scroll controls (2026-12-17)
+
+Correct odd line centering and Japanese glyph alignment. The F0952 separator skips one character rather than the rest of the line.
+
+## CSB front door ceiling (2026-12-17)
+
+D0C also draws C17 ceiling over a sole verified front door. Extra things still prevent the bounded ceiling pass.
+
+## CSB native damage sound and side door ceiling (2026-12-17)
+
+F0230 requests the location-specific damage sound one tick after a positive hit. D0C side doors retain the native ceiling strip only when the verified door is the sole thing on the square.
+
+## CSB F31J consumable descriptions (2026-12-17)
+
+F0342 uses the F0336 Japanese consumable attribute for eligible potion and junk records, while keeping compass and bone descriptions on their own paths.
+
+## CSB F31J equipment descriptions (2026-12-17)
+
+F0342 displays native weapon and armour names, optional suffixes, burned torch labels, F0336 attributes and weight in source order. The suffix table now covers all M564 entries.
+
+## CSB native creature visibility and stair ceilings (2026-12-17)
+
+MEDIA720 creature attacks prioritize invisibility, night vision and the dungeon palette as in F0230. D0C stair ceilings retain the native C069 strip when no intervening objects require another path.
+
+## CSB F31J compass and D0C stairs (2026-12-17)
+
+F31J compass text follows the native primary name, optional suffix and Japanese direction before weight. D0C stairs use the native left bitmap and its mirrored right half with C696 placement.
+
+## CSB native map difficulty in creature attacks (2026-12-17)
+
+Creature attacks now use the current map's doubled difficulty for the native F0230 dexterity calculation. The C38 regression selects a seed whose result differs at zero difficulty and checks the resulting PARRY experience.
+
 ## CSB native melee, D2 ceiling and F31 object presentation (2026-12-17)
 
 F0230 now awards PARRY before F0311, consumes the native dexterity draws

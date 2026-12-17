@@ -3012,7 +3012,9 @@ static int expected_c38_native_combat_damage(
     int *out_wounds,
     int *out_poison,
     int *out_luck,
-    int source_dexterity)
+    int source_dexterity,
+    int doubled_map_difficulty,
+    int creature_difficulty)
 {
     const struct CreatureBehaviorProfile_Compat *profile;
     struct CombatantCreatureSnapshot_Compat attacker;
@@ -3040,6 +3042,8 @@ static int expected_c38_native_combat_damage(
     attacker.woundProbabilities = profile->woundProbabilities;
     attacker.properties = profile->properties;
     attacker.creatureIndex = creature_index;
+    attacker.doubledMapDifficulty = doubled_map_difficulty;
+    attacker.creatureDifficulty = creature_difficulty;
 
     memset(&defender, 0, sizeof(defender));
     defender.championIndex = champion_index;
@@ -3986,7 +3990,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         0,
         &expected_c38_wounds,
         &expected_c38_poison,
-        NULL, 0);
+        NULL, 0, 0, 0);
     c38_audio_requests_before = profile.audio_runtime.totalRequests;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "next tick dispatches the bounded C38 attack event");
@@ -6406,7 +6410,7 @@ static void test_c38_poison_followup_and_c75_tick(void)
     raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
     test_put_le16(raw, 68, (uint16_t)(4u << 10));
     test_put_le16(raw, 82, 0xfffeu);
-    raw[86] = 13u;       /* C13 Couatl: poisonAttack=100 */
+    raw[86] = 15u;       /* C15 Magenta Worm: poisonAttack=35 */
     raw[87] = 0xffu;
     test_put_le16(raw, 88, 39u);
     test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
@@ -6433,7 +6437,10 @@ static void test_c38_poison_followup_and_c75_tick(void)
         profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 30;
     }
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
-    profile.party_state.Champions[0].Skills[7] = 16;
+    dungeon.map_difficulty[0] = 7;
+    profile.dungeon_view_palette_index = 5;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 110;
+    profile.party_state.Champions[0].Skills[7] = 1;
     profile.party_state.Champions[0].SkillExperienceValid = 1;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 123u;
@@ -6451,12 +6458,16 @@ static void test_c38_poison_followup_and_c75_tick(void)
             (uint32_t)i,
             1,
             1,
-            13,
+            15,
             0,
             &expected_wounds,
             &expected_poison,
-            &expected_luck, 1);
-        if (expected_damage > 0 && expected_poison > 1 && expected_luck != 30) {
+            &expected_luck, 1, 14, 10);
+        int visible_damage = expected_c38_native_combat_damage(
+            &profile.party_state.Champions[0], 0, (uint32_t)i, 1, 1, 15, 0,
+            NULL, NULL, NULL, 1, 14, 0);
+        if (expected_damage > 0 && expected_poison > 1 && expected_luck != 30 &&
+            visible_damage == 0) {
             poison_c38_time = (uint32_t)i;
             break;
         }
@@ -6486,8 +6497,8 @@ static void test_c38_poison_followup_and_c75_tick(void)
                   DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
           "poison C38 dispatch remains a creature-AI event");
     {
-        const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(13);
-        unsigned experience = creature ? ((creature->properties >> 8) & 15u) * 2u : 0u;
+        const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(15);
+        unsigned experience = creature ? ((creature->properties >> 8) & 15u) * 2u * 7u : 0u;
         CHECK(experience > 0 &&
               profile.party_state.Champions[0].SkillExperience[7] == experience &&
               profile.party_state.Champions[0].SkillExperience[0] == experience,
@@ -6503,6 +6514,16 @@ static void test_c38_poison_followup_and_c75_tick(void)
               (uint16_t)expected_poison &&
               profile.party_state.Champions[0].PoisonEventCount == 1u,
           "poison C38 stores poison dose and one pending C75 event");
+    {
+        int sound_index = find_queued_event_type(&profile, DM1_EVENT_PLAY_SOUND);
+        CHECK(sound_index >= 0 &&
+                  profile.timeline_queue.events[sound_index].c_effect == 9u &&
+                  profile.timeline_queue.events[sound_index].b_mapX == 1u &&
+                  profile.timeline_queue.events[sound_index].b_mapY == 2u &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[sound_index].map_time) ==
+                      poison_c38_time + 1u,
+              "F0230 queues champion zero damage sound at the party one tick later");
+    }
     poison_event_index = find_queued_event_type(
         &profile,
         DM1_EVENT_POISON_CHAMPION);

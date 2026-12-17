@@ -1,4 +1,12 @@
 # Unreleased development notes
+- Correct CSB F31J scroll centering and control characters.
+- Correct CSB D0C front door ceiling composition.
+- Restore CSB creature damage sounds and D0C side door ceiling composition.
+- Restore CSB F31J consumable descriptions.
+- Restore CSB F31J equipment descriptions and native attribute order.
+- Correct CSB creature visibility modifiers and D0C stair ceiling rendering.
+- Correct CSB F31J compass text and native D0C front stair placement.
+- Apply CSB map difficulty to native creature attack dexterity and PARRY experience.
 
 - Correct CSB melee PARRY, dexterity and Luck ordering.
 - Draw CSB D2 ceiling pits and restore F31E ordinary junk and compass descriptions.

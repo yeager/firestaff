@@ -926,8 +926,32 @@ int main(void)
         check(csb_v1_f31j_scroll_lines(trailing, sizeof(trailing), 87, lines, 4u, &count) &&
               count == 3u && lines[0].baseline_y == 87,
               "F31J F0341 excludes the final blank line from centering");
+        {
+            const uint8_t one[] = {0x82,0xa0,'|',0x82,0xa2,0};
+            const uint8_t three[] = {0x82,0xa0,'\n',0x82,0xa2,'\n','A',0};
+            check(csb_v1_f31j_scroll_lines(one, sizeof(one), 87, lines, 4u, &count) &&
+                  count == 1u && lines[0].japanese && lines[0].baseline_y == 95,
+                  "F31J F0341 centers a single line with source rounding");
+            check(csb_v1_f31j_scroll_lines(three, sizeof(three), 87, lines, 4u, &count) &&
+                  count == 3u && lines[0].baseline_y == 78 &&
+                  lines[2].baseline_y == 112,
+                  "F31J F0341 centers three lines with source rounding");
+        }
         check(!csb_v1_f31j_scroll_lines(rows, sizeof(rows) - 1u, 87, lines, 4u, &count),
               "F31J scroll layout rejects unterminated input");
+    }
+    {
+        uint8_t out[64];
+        static const uint8_t all[] = {
+            '(',0x97,0x4c,0x93,0xc5,',',' ',0x94,0x6a,0x91,0xb9,' ',
+            0x8e,0xf4,0x82,0xed,0x82,0xea,0x82,0xbd,')',0
+        };
+        check(csb_v1_f31j_object_attributes(1, 0x4300u, out, sizeof(out)) &&
+              !memcmp(out, all, sizeof(all)), "F31J F0336 weapon attribute order");
+        check(csb_v1_f31j_object_attributes(0, 0x0200u, out, sizeof(out)) &&
+              out[0] == 0, "F31J F0336 armour ignores poison");
+        check(!csb_v1_f31j_object_attributes(1, 0x4300u, out, 4u) &&
+              out[0] == 0, "F31J F0336 rejects short buffer");
     }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");

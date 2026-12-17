@@ -15285,6 +15285,32 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     &defender)) {
                 return;
             }
+            /* F0230 uses G0269.CurrentMap.C.Difficulty << 1 in
+             * the dexterity hit threshold. */
+            if (profile->dungeon_handle && profile->current_level >= 0 &&
+                profile->current_level < profile->dungeon_handle->level_count)
+                attacker.doubledMapDifficulty =
+                    profile->dungeon_handle->map_difficulty[profile->current_level] << 1;
+            /* PROJEXPL.C F0230 MEDIA720: invisibility takes
+             * precedence over night vision and the dungeon palette. */
+            switch (profile->variant_id) {
+            case CSB_V1_VARIANT_REFERENCE_I34_EN:
+            case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+            case CSB_V1_VARIANT_AMIGA31_EN:
+            case CSB_V1_VARIANT_AMIGA31_MULTI:
+            case CSB_V1_VARIANT_AMIGA35_EN:
+            case CSB_V1_VARIANT_AMIGA35_MULTI:
+            case CSB_V1_VARIANT_FMTOWNS_EN:
+            case CSB_V1_VARIANT_FMTOWNS_JA:
+                if (profile->csbwin_character_tail_invisible &&
+                    !(attacker.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE))
+                    attacker.creatureDifficulty = 16;
+                else if (!(attacker.attributes & CREATURE_ATTR_MASK_NIGHT_VISION))
+                    attacker.creatureDifficulty = profile->dungeon_view_palette_index << 1;
+                break;
+            default:
+                break;
+            }
             (void)F0730_COMBAT_RngInit_Compat(
                 &rng,
                 csb_v1_runtime_creature_attack_seed(
@@ -15374,6 +15400,33 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     creature_count,
                     creature_index, 1);
                 return;
+            }
+            /* PROJEXPL.C F0230:1403-1407 requests the champion-specific
+             * damage sound one tick later on a positive F0321 result.
+             * The delay lets F0207's attack sound play first. */
+            switch (profile->variant_id) {
+            case CSB_V1_VARIANT_ST20_EN:
+            case CSB_V1_VARIANT_ST21_EN:
+            case CSB_V1_VARIANT_ST_F20E:
+            case CSB_V1_VARIANT_ST_F20J:
+            case CSB_V1_VARIANT_AMIGA31_EN:
+            case CSB_V1_VARIANT_AMIGA31_MULTI:
+            case CSB_V1_VARIANT_AMIGA35_EN:
+            case CSB_V1_VARIANT_AMIGA35_MULTI:
+            case CSB_V1_VARIANT_FMTOWNS_EN:
+            case CSB_V1_VARIANT_FMTOWNS_JA:
+            {
+                CsbV1AudioRequest sound;
+                memset(&sound, 0, sizeof(sound));
+                sound.soundIndex = (int16_t)(9 + champion_index); /* C09..C12 */
+                sound.mapX = (int16_t)profile->party_x;
+                sound.mapY = (int16_t)profile->party_y;
+                sound.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+                (void)csb_v1_runtime_request_source_sound(profile, &sound);
+                break;
+            }
+            default:
+                break;
             }
             /* F0321 accumulates the hit and wounds until F0320 after the
              * timeline pass. F0322 can therefore schedule poison even when
@@ -24256,25 +24309,36 @@ int csb_v1_runtime_load_object_names_m564_f31j(
     int name_index;
     if (!profile || !bytes || byte_count == 0u) return 0;
     memset(profile->object_names, 0, sizeof(profile->object_names));
+    memset(profile->f31j_object_suffix, 0, sizeof(profile->f31j_object_suffix));
     profile->object_name_table_valid = 0;
+    profile->f31j_object_names_have_suffix = 1;
+    profile->f31j_object_suffix_complete = 1;
     for (name_index = 0; name_index < CSB_V1_OBJECT_NAME_COUNT; ++name_index) {
-        size_t written = 0u;
-        int display_ended = 0;
-        int terminated = 0;
+        size_t written = 0u, suffix_written = 0u;
+        int display_ended = 0, terminated = 0;
         while (offset < byte_count) {
             unsigned char c = bytes[offset++];
             if (c == 0u) { terminated = 1; break; }
             if (c == 1u) { display_ended = 1; continue; }
-            if (!display_ended &&
-                written < (size_t)CSB_V1_OBJECT_NAME_MAX_CHARS) {
-                profile->object_names[name_index][written++] = (char)c;
+            if (!display_ended) {
+                if (written < (size_t)CSB_V1_OBJECT_NAME_MAX_CHARS)
+                    profile->object_names[name_index][written++] = (char)c;
+            } else {
+                if (suffix_written < (size_t)CSB_V1_OBJECT_NAME_MAX_CHARS)
+                    profile->f31j_object_suffix[name_index][suffix_written++] = (char)c;
+                else
+                    profile->f31j_object_suffix_complete = 0;
             }
         }
         profile->object_names[name_index][written] = '\0';
         if (!terminated) {
             memset(profile->object_names, 0, sizeof(profile->object_names));
+            memset(profile->f31j_object_suffix, 0, sizeof(profile->f31j_object_suffix));
+            profile->f31j_object_names_have_suffix = 0;
+            profile->f31j_object_suffix_complete = 0;
             return 0;
         }
+        if (!display_ended) profile->f31j_object_names_have_suffix = 0;
     }
     profile->object_name_table_valid = 1;
     return 1;

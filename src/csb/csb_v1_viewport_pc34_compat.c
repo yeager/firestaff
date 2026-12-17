@@ -4205,13 +4205,27 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    /* F0127 calls F0112 after its switch, including the pit branch
-     * (DUNVIEW.C:8274-8294). An empty pit has no F0115 occluders.
-     * Other cases require the per-square compositor. */
+    /* F0127 calls F0112 after its switch, including the stair, pit
+     * and side-door frame branches (DUNVIEW.C:8185-8294). C17 has
+     * no D0C frame branch, but still reaches F0112. A door-only list
+     * has no F0115 sprite to occlude. Other lists require the
+     * per-square compositor. */
     raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
-    if (raw < 0 || (raw & 0x10) ||
-        (((raw >> 5) & 7) != 1 &&
-         !(((raw >> 5) & 7) == 2 && (raw & 0x08)))) return;
+    if (raw < 0) return;
+    if (((raw >> 5) & 7) == 4) {
+        int thing = csb_v1_dungeon_get_first_thing(
+            dungeon, runtime->current_level, x, y);
+        int type, size;
+        if (!(raw & 0x10) || thing < 0 ||
+            !csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
+                                              &type, NULL, &size) ||
+            type != 0 || size < 4 ||
+            csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon,
+                                                     (uint16_t)thing) != 0xfffeu)
+            return;
+    } else if ((raw & 0x10) ||
+               (((raw >> 5) & 7) != 1 && ((raw >> 5) & 7) != 3 &&
+                !(((raw >> 5) & 7) == 2 && (raw & 0x08)))) return;
     for (int side = -1; side <= 1; side += 2) {
         int sx, sy;
         csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);

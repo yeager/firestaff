@@ -866,6 +866,12 @@ typedef struct {
     /* F0046 assigns each C015 row its own expiry. Keep this at the
      * end of the runtime profile so existing field offsets are stable. */
     uint32_t csb_party_text_row_game_times[4];
+    /* OBJECT.C F0031: G2230 is true only when every F31J M564
+     * entry has a secondary name. PANEL.C F0342 uses the optional secondary
+     * name for each object. */
+    int f31j_object_names_have_suffix;
+    int f31j_object_suffix_complete;
+    char f31j_object_suffix[CSB_V1_OBJECT_NAME_COUNT][CSB_V1_OBJECT_NAME_MAX_CHARS + 1];
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns

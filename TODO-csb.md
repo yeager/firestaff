@@ -1,3 +1,15 @@
+## CSB F31J equipment raster
+
+Compare equipment descriptions with matching original ROM captures; the source checks do not establish pixel parity.
+
+## CSB visibility and stair ceiling captures
+
+Compare native stair ceilings and creature visibility against matching original captures; the source checks cover bounded cases.
+
+## CSB F31J and D0C raster verification
+
+Compare compass text and front stairs with matching original captures. The source and synthetic placement checks do not establish pixel parity.
+
 ## CSB D2 ceiling and F31E object follow-up
 
 Extend ceiling pit composition to corridors with objects and dynamic fields.

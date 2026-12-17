@@ -11707,15 +11707,14 @@ static void m11_draw_csb_fmtowns_japanese_scroll(
         int y = vy + line->baseline_y;
         if (!line->length) continue;
         if (line->japanese) {
-            /* F0952's ROM glyphs are 16px high, with top at baseline-14.
-             * The label helper accepts at most 63 bytes. A literal '|'
-             * is not a supported glyph in that helper. */
+            /* F0952 skips ESC and '|', and F0644 places its 16px
+             * glyphs at baseline - 15 for F31J (G2341 = 0). */
             unsigned char bounded[64];
-            if (line->length >= sizeof(bounded) || memchr(row, '|', line->length)) continue;
+            if (line->length >= sizeof(bounded)) continue;
             memcpy(bounded, row, line->length);
             bounded[line->length] = 0u;
             (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
-                vx + anchor_x, y - 14, bounded, 1, 0u, 15u);
+                vx + anchor_x, y - 15, bounded, 1, 0u, 15u);
         } else if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
                    M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695u) {
             int x = vx + anchor_x - ((6 * (int)line->length - 1) >> 1);
@@ -12093,6 +12092,192 @@ static void m11_draw_csb_fmtowns_japanese_champion_bones(
     (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
     (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
         vx + tx, vy + 98, weight_text, 13u, 12u);
+}
+
+/* PANEL.C F0342:1153-1211,1295-1320. F31J prints the M564
+ * primary name, the optional secondary name (G2230), then the Japanese
+ * direction and weight. F0031 sets G2230 only if every name has a suffix. */
+static void m11_draw_csb_fmtowns_japanese_compass(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    static const unsigned char directions[4][3] = {
+        {0x96, 0x6b, 0}, {0x93, 0x8c, 0},
+        {0x93, 0xec, 0}, {0x90, 0xbc, 0}
+    };
+    const CSB_V1_BootProfile *bp;
+    const unsigned char *name, *suffix;
+    uint16_t thing;
+    int icon, weight, text_width = 0, text_height, nx, ny, tx, ty, vx, vy, baseline;
+    int japanese;
+    char weight_text[32];
+    size_t len;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ObjectDescriptionPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !bp->runtime.object_name_table_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34 ||
+        !m11_csb_bind_fmtowns_font_rom()) return;
+    thing = state->v1ObjectDescriptionThing;
+    if (THING_GET_TYPE(thing) != THING_TYPE_JUNK ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing) return;
+    icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
+    if (icon < 0 || icon > 3) return;
+    name = (const unsigned char *)bp->runtime.object_names[icon];
+    suffix = (const unsigned char *)bp->runtime.f31j_object_suffix[icon];
+    len = strlen((const char *)name);
+    if (!len || (bp->runtime.f31j_object_names_have_suffix &&
+                  !bp->runtime.f31j_object_suffix_complete)) return;
+    japanese = csb_v1_f31j_f0818_is_japanese(name, len + 1u);
+    if (japanese) {
+        for (size_t i = 0; i < len; ++i) {
+            unsigned c = name[i];
+            if (c == 0x1b || c == 0x7c) continue;
+            if ((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc)) {
+                if (++i >= len) return;
+                text_width += 16;
+            } else text_width += 8;
+        }
+        text_height = 16;
+    } else {
+        text_width = (int)len * 6 - 1;
+        text_height = 5;
+    }
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+    if (text_width <= 0 || weight < 0 || weight > 65535 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          506u, text_width, text_height, &nx, &ny) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          556u, 1, 1, &tx, &ty)) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    if (japanese) {
+        if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+                vx + nx, vy + ny, name, 0, 13u, 12u)) return;
+    } else {
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+            vx + nx, vy + ny + 5, (const char *)name, 13u, 12u);
+    }
+    baseline = bp->runtime.f31j_object_names_have_suffix ? 87 : 98;
+    if (bp->runtime.f31j_object_names_have_suffix) {
+        size_t n = strlen((const char *)suffix);
+        if (n && csb_v1_f31j_f0818_is_japanese(suffix, n + 1u))
+            (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+                vx + tx, vy + baseline - 15, suffix, 0, 13u, 12u);
+        else if (n)
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+                vx + tx, vy + baseline, (const char *)suffix, 13u, 12u);
+        baseline += 17;
+    }
+    (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+        vx + tx, vy + baseline - 15, directions[icon], 0, 13u, 12u);
+    baseline += 17;
+    (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + tx, vy + baseline, weight_text, 13u, 12u);
+}
+
+/* PANEL.C F0342:1153-1211,1230-1274,1450-1466. F31J
+ * items use M564's optional second name, then the F0336 attributes.
+ * F31J potions and junk use the CONSUMABLE allowed-slot bit, with no
+ * F31E potion-power prefix or waterskin-state description.
+ * F0335 advances by 17 pixels for each line, including ASCII weight. */
+static void m11_draw_csb_fmtowns_japanese_item_description(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    static const unsigned char burnt[] = {0x94,0x52,0x82,0xa6,0x90,0x73,0x82,0xab,0x82,0xbd,0};
+    const CSB_V1_BootProfile *bp;
+    const unsigned char *name, *suffix, *record;
+    uint8_t attributes[64];
+    uint16_t thing;
+    unsigned flags;
+    int type, icon, size = 0, tw = 0, th, nx, ny, tx, ty, vx, vy, baseline, weight;
+    int japanese, burnt_out;
+    size_t len;
+    char weight_text[32];
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ObjectDescriptionPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !bp->runtime.object_name_table_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34 ||
+        !m11_csb_bind_fmtowns_font_rom()) return;
+    thing = state->v1ObjectDescriptionThing;
+    type = THING_GET_TYPE(thing);
+    if ((type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
+         type != THING_TYPE_JUNK && type != THING_TYPE_POTION) ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing) return;
+    icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return;
+    record = csb_v1_dungeon_get_thing_record(bp->runtime.dungeon_handle, thing,
+                                             NULL, NULL, &size);
+    if (!record || size < 4) return;
+    flags = (unsigned)record[2] | ((unsigned)record[3] << 8);
+    burnt_out = type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 && (flags & 0x3c00u) == 0;
+    if (type == THING_TYPE_JUNK && (icon <= 3 || icon == 147)) return;
+    if (type == THING_TYPE_JUNK || type == THING_TYPE_POTION) {
+        unsigned allowed = csb_v1_runtime_object_allowed_slots(&bp->runtime, thing);
+        if (!csb_v1_f31j_object_attributes(-1, allowed, attributes, sizeof(attributes)))
+            return;
+    } else if (!csb_v1_f31j_object_attributes(type == THING_TYPE_WEAPON, flags,
+                                              attributes, sizeof(attributes))) return;
+    name = (const unsigned char *)bp->runtime.object_names[icon];
+    len = strlen((const char *)name);
+    if (!len || (bp->runtime.f31j_object_names_have_suffix &&
+                  !bp->runtime.f31j_object_suffix_complete)) return;
+    japanese = csb_v1_f31j_f0818_is_japanese(name, len + 1u);
+    if (japanese) {
+        for (size_t i = 0; i < len; ++i) {
+            unsigned c = name[i];
+            if (c == 0x1b || c == 0x7c) continue;
+            if ((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc)) {
+                if (++i >= len) return;
+                tw += 16;
+            } else tw += 8;
+        }
+        th = 16;
+    } else { tw = (int)len * 6 - 1; th = 5; }
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+    if (tw <= 0 || weight < 0 || weight > 65535 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          506u, tw, th, &nx, &ny) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          556u, 1, 1, &tx, &ty)) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    if (japanese) {
+        if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+                vx + nx, vy + ny, name, 0, 13u, 12u)) return;
+    } else {
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+            vx + nx, vy + ny + 5, (const char *)name, 13u, 12u);
+    }
+    baseline = bp->runtime.f31j_object_names_have_suffix ? 87 : 98;
+    if (bp->runtime.f31j_object_names_have_suffix) {
+        size_t n;
+        suffix = (const unsigned char *)bp->runtime.f31j_object_suffix[icon];
+        n = strlen((const char *)suffix);
+        if (n && csb_v1_f31j_f0818_is_japanese(suffix, n + 1u))
+            (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+                vx + tx, vy + baseline - 15, suffix, 0, 13u, 12u);
+        else if (n)
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+                vx + tx, vy + baseline, (const char *)suffix, 13u, 12u);
+        baseline += 17;
+    }
+    if (burnt_out) {
+        (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+            vx + tx, vy + baseline - 15, burnt, 0, 13u, 12u);
+        baseline += 17;
+    }
+    if (attributes[0]) {
+        (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+            vx + tx, vy + baseline - 15, attributes, 0, 13u, 12u);
+        baseline += 17;
+    }
+    (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + tx, vy + baseline, weight_text, 13u, 12u);
 }
 
 /* PANEL.C F0342/F0335/F0336: examined consumables replace
@@ -12490,6 +12675,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_japanese_item_description(state, framebuffer,
+                                                 framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_japanese_compass(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_japanese_champion_bones(state, framebuffer,
                                                        framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_item_description(state, framebuffer,
@@ -13171,6 +13360,19 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
+    if (zone_index == 811 || zone_index == 812 ||
+        zone_index == 824 || zone_index == 825) {
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int level = profile->runtime.current_level;
+        int wall_set, down = zone_index >= 824;
+        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+        wall_set = dungeon->map_wall_set[level];
+        if (wall_set < 0 || wall_set >= 4 ||
+            graphic_index != 108 + wall_set * 40 + (down ? 11 : 4)) return 0;
+        return csb_v1_media720_f0635_stairs_front_d12_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    }
     if ((zone_index >= 805 && zone_index <= 810) ||
         (zone_index >= 818 && zone_index <= 823)) {
         static const int offsets[6] = { 2, 3, 2, 4, 5, 4 };

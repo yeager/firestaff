@@ -354,4 +354,9 @@ int csb_v1_unreadable_inscription_shift(
     int view_wall_index, int line_count, int raster_width,
     int *out_shift_x, int *out_shift_y);
 
+/* PANEL.C F0336 F31J attributes in source bit order.
+ * kind: 1 = weapon, 0 = armour, -1 = consumable (flags bit 0). */
+int csb_v1_f31j_object_attributes(int kind, unsigned flags,
+                                     uint8_t *out, size_t capacity);
+
 #endif

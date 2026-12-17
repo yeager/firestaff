@@ -2666,6 +2666,23 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 state, d0c_x, d0c_y);
             d0c_element = state->dungeon_aspect_grid ? d0c_cell :
                 dm1_viewport_3d_classify_grid_cell(d0c_cell);
+            /* F0127 DUNVIEW.C:8241-8271 draws the left native stair
+             * bitmap twice, flipping the right half. C696 owns placement. */
+            if (d0c_element == DM1_VP_ELEMENT_STAIRS_FRONT &&
+                state->media720_stairs_base > 0 &&
+                state->dungeon_stairs_up_grid &&
+                d0c_x >= 0 && d0c_x < state->dungeon_width &&
+                d0c_y >= 0 && d0c_y < state->dungeon_height) {
+                size_t cell = (size_t)d0c_y * (size_t)state->dungeon_width + d0c_x;
+                int left = state->dungeon_stairs_up_grid[cell] ? 811 : 824;
+                int graphic = state->media720_stairs_base + (left == 811 ? 4 : 11);
+                if (graphic > 0) {
+                    (void)dm1_viewport_3d_draw_native_zone_graphic(
+                        state, step->square, graphic, 0, left);
+                    (void)dm1_viewport_3d_draw_native_zone_graphic(
+                        state, step->square, graphic, 1, left + 1);
+                }
+            }
             if (d0c_element == DM1_VP_ELEMENT_PIT)
                 (void)dm1_viewport_3d_draw_floor_pit_zone(
                     state, step->square, d0c_x, d0c_y, 57, 63, 0, 862);
@@ -4308,6 +4325,11 @@ static int dm1_viewport_3d_media720_stairs_graphic(
     static const int offsets[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
     int down = zone >= 813;
     int ordinal = zone - (down ? 813 : 800);
+    /* F0127 uses the same left bitmap for both halves of D0C. */
+    if (state && state->media720_stairs_base > 0) {
+        if (zone == 811 || zone == 812) return state->media720_stairs_base + 4;
+        if (zone == 824 || zone == 825) return state->media720_stairs_base + 11;
+    }
     if (!state || state->media720_stairs_base <= 0 ||
         ordinal < 0 || ordinal >= 11) return 0;
     return state->media720_stairs_base + (down ? 7 : 0) + offsets[ordinal];

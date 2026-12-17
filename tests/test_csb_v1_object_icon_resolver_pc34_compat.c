@@ -394,6 +394,43 @@ int main(void)
         check_str("fallback after rejected M564 table", name, "DAGGER");
     }
 
+    {
+        uint8_t names[CSB_V1_OBJECT_NAME_COUNT * 4];
+        size_t used = 0u;
+        for (int i = 0; i < CSB_V1_OBJECT_NAME_COUNT; ++i) {
+            names[used++] = 'N';
+            names[used++] = 1u;
+            names[used++] = (uint8_t)('A' + i % 4);
+            names[used++] = 0u;
+        }
+        check_int("F31J M564 secondary names load",
+            csb_v1_runtime_load_object_names_m564_f31j(&profile, names, used), 1);
+        check_int("F31J G2230 requires every separator",
+            profile.f31j_object_names_have_suffix, 1);
+        check_int("F31J compass suffixes complete",
+            profile.f31j_object_suffix_complete, 1);
+        for (int i = 0; i < 4; ++i) {
+            char expected[2] = {(char)('A' + i), 0};
+            check_str("F31J compass secondary name",
+                      profile.f31j_object_suffix[i], expected);
+            check_str("F31J primary name remains separate", profile.object_names[i], "N");
+        }
+        check_str("F31J equipment suffix retained beyond compasses",
+                  profile.f31j_object_suffix[CSB_V1_OBJECT_NAME_COUNT - 1],
+                  ((CSB_V1_OBJECT_NAME_COUNT - 1) % 4 == 0) ? "A" :
+                  ((CSB_V1_OBJECT_NAME_COUNT - 1) % 4 == 1) ? "B" :
+                  ((CSB_V1_OBJECT_NAME_COUNT - 1) % 4 == 2) ? "C" : "D");
+        names[used - 3u] = 0u;
+        check_int("F31J missing final separator still loads",
+            csb_v1_runtime_load_object_names_m564_f31j(&profile, names, used - 2u), 1);
+        check_int("F31J missing separator clears G2230",
+            profile.f31j_object_names_have_suffix, 0);
+        check_int("F31J truncated table rejects",
+            csb_v1_runtime_load_object_names_m564_f31j(&profile, names, used - 3u), 0);
+        check_int("F31J rejected table clears G2230",
+            profile.f31j_object_names_have_suffix, 0);
+    }
+
     test_f0337_partial_torch_order();
     test_f0338_held_torch_decay();
     if (g_failures != 0) return 1;
