@@ -32,7 +32,11 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
         !theron_v1_native_cold_runtime_attach_pad(runtime)) {
         *out=(TheronV1NativeColdStage2){0}; return false;
     }
+    /* Keep the runtime's I/O fallback while transferring peripheral latches. */
     runtime->pad.held=pad->held; runtime->pad.select=pad->select;
+    runtime->pad.mouse=pad->mouse;
+    runtime->pad.mouse_clock=pad->mouse_clock;
+    runtime->pad.mouse_clock_context=pad->mouse_clock_context;
     old->bound=false;
     clock->faulted=true;
     return true;

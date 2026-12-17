@@ -6,6 +6,8 @@ static bool read_other(void *ctx,uint32_t a,uint8_t *v)
 { if (a!=0x1fe000u) return false; *v=*(uint8_t *)ctx; return true; }
 static bool write_other(void *ctx,uint32_t a,uint8_t v)
 { if (a!=0x1fe000u) return false; *(uint8_t *)ctx=v; return true; }
+static uint64_t mouse_time(void *context)
+{ return *(uint64_t *)context; }
 int main(void)
 {
     uint8_t other=0,v=0;
@@ -37,5 +39,19 @@ int main(void)
     assert(theron_v1_scene_cold_bus_read(&bus,0x1000,&v) && v==0x3e);
     assert(theron_v1_scene_cold_bus_write(&bus,0,0x42));
     assert(theron_v1_scene_cold_bus_read(&bus,0,&v) && v==0x42);
+    /* The serial mouse uses the same physical port and preserves its
+     * packet across reads. A reversed clock must not alter its latches. */
+    uint64_t time=30001;
+    assert(!theron_v1_scene_physical_pad_mouse_update(&p,1,1,0));
+    assert(theron_v1_scene_physical_pad_enable_mouse(&p,mouse_time,&time));
+    assert(!theron_v1_scene_physical_pad_enable_mouse(&p,mouse_time,&time));
+    assert(theron_v1_scene_physical_pad_mouse_update(&p,20,-35,0x0a));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+    assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x35);
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x3e);
+    --time;
+    assert(!theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+    assert(p.select==3 && p.mouse.clr);
     return 0;
 }

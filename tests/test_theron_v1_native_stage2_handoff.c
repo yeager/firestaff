@@ -20,6 +20,8 @@ static uint8_t *load(const char *path,size_t *size)
     assert(fread(p,1,(size_t)n,f)==(size_t)n); fclose(f);
     *size=(size_t)n; return p;
 }
+static uint64_t mouse_time(void *context)
+{ return *(uint64_t *)context; }
 int main(int argc,char **argv)
 {
     /* Raw authentic Track 02, its pinned MD5, Track 19, its pinned MD5,
@@ -87,6 +89,10 @@ int main(int argc,char **argv)
     TheronV1NativeColdStage2 *out=calloc(1,sizeof *out); assert(out);
     cpu.pc=0x4001;
     TheronV1ScenePhysicalPad pad={.held=0x91,.select=1};
+    uint64_t mouse_tick=30001;
+    assert(theron_v1_scene_physical_pad_enable_mouse(&pad,mouse_time,&mouse_tick));
+    assert(theron_v1_scene_physical_pad_mouse_update(&pad,20,-35,0x0a));
+    assert(theron_v1_scene_physical_pad_write(&pad,0x1ff000u,3));
     assert(!theron_v1_native_stage2_handoff(out,p,&bus,&cpu,&storage,&pad,&clock,&vce,&control,speed,NULL,THERON_CPU_CLOCK_HIGH));
     assert(line.bound && !clock.faulted);
     cpu.pc=0x4002;
@@ -94,7 +100,10 @@ int main(int argc,char **argv)
     assert(!line.bound && clock.faulted && out->runtime.line.master.elapsed_master==900);
     assert(out->runtime.line.cd==&drive && out->runtime.host.bus.backup_enabled);
     assert(out->runtime.line.timer==&timer && out->runtime.line.adpcm_dma==&dma);
-    assert(out->runtime.pad_attached && out->runtime.pad.held==0x91 && out->runtime.pad.select==1);
+    assert(out->runtime.pad_attached && out->runtime.pad.held==0x91 && out->runtime.pad.select==3);
+    uint8_t mouse_value=0;
+    assert(theron_v1_scene_physical_pad_read(&out->runtime.pad,0x1ff000u,&mouse_value));
+    assert(mouse_value==0x3e && out->runtime.pad.mouse_clock_context==&mouse_tick);
     assert(out->runtime.host.cpu.pc==0x4002 && out->runtime.audio.audio==&audio);
     assert(theron_v1_host_audio_clock_advance(&out->runtime.audio,300,1,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
     assert(drive.now==1200);

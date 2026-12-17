@@ -50,6 +50,9 @@ Theron_V1_AdpcmDevice *theron_v1_native_power_on_adpcm_device(TheronV1NativePowe
 /* Borrow the live physical pad for host sampling. Publish held buttons before
  * executing CPU steps. The port remains owned by the power-on machine. */
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *);
+/* Select the PCE mouse on port 1. Its clock follows the live master
+ * through stage-two handoff. Standard pad remains the default. */
+bool theron_v1_native_power_on_enable_mouse(TheronV1NativePowerOn *);
 /* Sample the live IRQ controller and device lines at a CPU sampling boundary.
  * previous_p is the CPU's status latch for that boundary. The owner tracks
  * the IRQ mask and samples the live device lines. */

@@ -1,18 +1,30 @@
 #ifndef THERON_V1_SCENE_PHYSICAL_PAD_H
 #define THERON_V1_SCENE_PHYSICAL_PAD_H
 #include "theron_v1_scene_cold_mapped_bus.h"
+#include "theron_v1_pce_mouse_port.h"
 
 /* One standard two-button pad. Bits 0–7 are I, II, Select, Run,
  * Up, Right, Down, Left. The host may update held between CPU steps.
  * Unhandled physical accesses are passed to the optional fallback. */
+typedef uint64_t (*TheronV1PadClock)(void *);
 typedef struct {
     uint8_t held, select;
     TheronColdBusReadOther read_fallback;
     TheronColdBusWriteOther write_fallback;
     void *fallback_context;
+    TheronV1PceMousePort mouse;
+    TheronV1PadClock mouse_clock;
+    void *mouse_clock_context;
 } TheronV1ScenePhysicalPad;
 void theron_v1_scene_physical_pad_bind(TheronV1ScenePhysicalPad *,uint8_t held,
     TheronColdBusReadOther,TheronColdBusWriteOther,void *context);
+/* Opt in to a PCE mouse on port 1. The clock supplies monotonic PCE
+ * clock units. Its context must survive any machine handoff. Standard pad
+ * input remains the default. Mouse selection is a host configuration. */
+bool theron_v1_scene_physical_pad_enable_mouse(TheronV1ScenePhysicalPad *,
+    TheronV1PadClock,void *);
+bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *,
+    int16_t dx,int16_t dy,uint8_t buttons);
 bool theron_v1_scene_physical_pad_read(void *,uint32_t physical,uint8_t *);
 bool theron_v1_scene_physical_pad_write(void *,uint32_t physical,uint8_t);
 #endif
