@@ -69,10 +69,15 @@ int nexus_v1_title_frame(int frame,
         frame = 0;
     }
 
-    reveal_h = NEXUS_V1_TITLE_INITIAL_REVEAL_H +
-               frame * NEXUS_V1_TITLE_REVEAL_PIXELS_PER_FRAME;
-    if (reveal_h > framebuffer_height) {
+    /* Clamp before multiplying so a long-running title screen cannot
+     * overflow the frame counter's reveal calculation. */
+    if (framebuffer_height <= NEXUS_V1_TITLE_INITIAL_REVEAL_H ||
+        frame > (framebuffer_height - NEXUS_V1_TITLE_INITIAL_REVEAL_H) /
+                    NEXUS_V1_TITLE_REVEAL_PIXELS_PER_FRAME) {
         reveal_h = framebuffer_height;
+    } else {
+        reveal_h = NEXUS_V1_TITLE_INITIAL_REVEAL_H +
+                   frame * NEXUS_V1_TITLE_REVEAL_PIXELS_PER_FRAME;
     }
 
     out_frame->reveal_h = reveal_h;

@@ -2,6 +2,7 @@
 #include "nexus_v1_title_sequence.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
 static int failures;
@@ -262,6 +263,21 @@ int main(void)
 {
     Nexus_V1_StartupPresentationAnimationPackageGateReceipt title_package;
     Nexus_V1_StartupPresentationAnimationPackageGateInput title_package_input;
+    Nexus_V1_TitleFrame long_title;
+    Nexus_V1_BootFrame long_boot;
+
+    expect(nexus_v1_title_frame(INT_MAX, 224, &long_title) &&
+               long_title.reveal_h == 224 && long_title.reveal_y0 == 0 &&
+               long_title.reveal_y1 == 224 && long_title.start_ready,
+           "long-running title remains fully revealed");
+    expect(nexus_v1_title_frame(INT_MAX, INT_MAX, &long_title) &&
+               long_title.reveal_h == INT_MAX && long_title.reveal_y1 == INT_MAX,
+           "large title dimensions saturate safely");
+    expect(nexus_v1_title_frame(0, 40, &long_title) && long_title.reveal_h == 40,
+           "short framebuffer clips the initial reveal");
+    expect(nexus_v1_boot_frame(INT_MAX, 224, &long_boot) &&
+               long_boot.start_ready && long_boot.title.reveal_h == 224,
+           "long-running boot remains ready");
 
     check_receipt(1,
                   0,
