@@ -14101,3 +14101,7 @@ the live nested stack. Paired boot tests verify the boundary.
 The loaded CD handshake now executes $EA27/$EA35 and resumes after $E988.
 The native scene draw prefix executes the source branches to $C2EB or
 returns through the original rejection path.
+
+The loaded CD handshake resumes through the status probe to $E97A.
+The scene clip finish owner executes the nested coordinate operations
+through the live reject or draw return. JP/US source tests cover 2048 cases.
