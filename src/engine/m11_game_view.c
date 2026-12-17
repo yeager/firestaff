@@ -92793,82 +92793,86 @@ static int m11_draw_dm2_source_inventory_status(
     for (int label = 0; label < 3; ++label) {
         uint8_t *pixels = NULL;
         int width = 0, height = 0;
+        int16_t source_x = 0, source_y = 0;
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
-        DM2_V1_BootExpandedRectReceipt rect;
+        DM2_V1_InterfaceRect rect;
         if (label == 2 && hero.poison == 0) continue;
         if (!dm2_v1_query_gdat_summary_image_receipt(
                 loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
                 label_fields[label], &summary) || !summary.accepted ||
-            summary.colors != 16u) continue;
+            summary.colors != 16u ||
+            (summary.metadata.bits_per_pixel != 4u &&
+             summary.metadata.bits_per_pixel != 8u)) continue;
         pixels = dm2_v1_asset_load_image_field(
             loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
             label_fields[label], &width, &height, &format);
         memset(&rect, 0, sizeof(rect));
         if (!pixels || width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
-            !dm2_v1_boot_query_expanded_rect_receipt(
-                profile, label_rects[label], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
-            rect.rect.h <= 0 || rect.rect.w > width || rect.rect.h > height ||
-            rect.rect.x + rect.rect.w > framebuffer_width ||
-            rect.rect.y + rect.rect.h > framebuffer_height) {
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+             format != DM2_IMG_FMT_IMG9) ||
+            !dm2_v1_boot_query_blit_rect_details(
+                profile, label_rects[label], width, height, &rect,
+                &source_x, &source_y) ||
+            rect.x < 0 || rect.y < 0 || rect.w <= 0 ||
+            rect.h <= 0 || source_x < 0 || source_y < 0 ||
+            source_x + rect.w > width || source_y + rect.h > height ||
+            rect.x + rect.w > framebuffer_width ||
+            rect.y + rect.h > framebuffer_height) {
             dm2_v1_asset_free_pixels(pixels);
             continue;
         }
-        for (int y = 0; y < rect.rect.h; ++y) {
-            for (int x = 0; x < rect.rect.w; ++x) {
-                uint8_t index = pixels[(size_t)y * (size_t)width + (size_t)x];
-                if (index != 0x0cu && index < 16u)
-                    framebuffer[(size_t)(rect.rect.y + y) *
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t index = pixels[(size_t)(source_y + y) *
+                                       (size_t)width +
+                                       (size_t)(source_x + x)];
+                if (index != 0x0cu &&
+                    (summary.metadata.bits_per_pixel == 8u || index < 16u))
+                    framebuffer[(size_t)(rect.y + y) *
                                 (size_t)framebuffer_width +
-                                (size_t)(rect.rect.x + x)] =
-                        summary.palette16[index];
+                                (size_t)(rect.x + x)] =
+                        summary.metadata.bits_per_pixel == 8u
+                            ? index : summary.palette16[index];
             }
         }
         dm2_v1_asset_free_pixels(pixels);
     }
 
     for (int bar = 0; bar < 2; ++bar) {
-        DM2_V1_BootExpandedRectReceipt rect;
+        DM2_V1_InterfaceRect rect;
         DM2_V1_SkprojectDrawPowerStatBarReceipt bar_plan;
         int16_t value = bar == 0 ? hero.food : hero.water;
         int16_t color = bar == 0 ? 5 : 14;
         const int16_t min_value = -1024;
         const int16_t max_value = 0x0800;
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, bar_rects[bar], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
-            rect.rect.h <= 0 || rect.rect.x + rect.rect.w > framebuffer_width ||
-            rect.rect.y + rect.rect.h > framebuffer_height ||
+        int32_t ratio = ((int32_t)value - min_value) * 10000 /
+                        ((int32_t)max_value - min_value);
+        if (ratio <= 0) continue;
+        if (ratio > 10000) ratio = 10000;
+        if (!dm2_v1_boot_query_scale_rect(
+                profile, bar_rects[bar], ratio, 10000, &rect) ||
+            rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
+            rect.x + rect.w > framebuffer_width ||
+            rect.y + rect.h > framebuffer_height ||
             !dm2_v1_skproject_draw_power_stat_bar(
                 value, bar_rects[bar], (uint16_t)color, min_value,
                 0, 1, &bar_plan) || !bar_plan.valid) continue;
-        int32_t ratio = ((int32_t)value - min_value) * 10000 /
-                        ((int32_t)max_value - min_value);
-        int scaled_width;
-        int scaled_height;
-        if (ratio <= 0) continue;
-        if (ratio > 10000) ratio = 10000;
-        scaled_width = (rect.rect.w * ratio) / 10000;
-        scaled_height = (rect.rect.h * ratio) / 10000;
-        if (scaled_width == 0) scaled_width = 1;
-        if (scaled_height == 0) scaled_height = 1;
         uint8_t background = survey->palette16[0];
         uint8_t foreground = survey->palette16[bar_plan.selected_color & 15u];
-        /* SCALE_RECT scales both axes. With extra_color=0, source draws a
-         * black copy of that scaled bar at the two-pixel GUI border offset,
-         * then the colored bar at the unshifted source rectangle. */
-        for (int y = 0; y < scaled_height; ++y) {
-            for (int x = 0; x < scaled_width; ++x) {
-                int bg_x = rect.rect.x + x + 2;
-                int bg_y = rect.rect.y + y + 2;
+        /* Food bars scale horizontally and keep their full height. With
+         * extra_color=0, source draws a black copy at the two-pixel GUI
+         * border offset, then the colored bar at the unshifted rectangle. */
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                int bg_x = rect.x + x + 2;
+                int bg_y = rect.y + y + 2;
                 if (bg_x >= 0 && bg_x < framebuffer_width &&
                     bg_y >= 0 && bg_y < framebuffer_height)
                     framebuffer[(size_t)bg_y * (size_t)framebuffer_width +
                                 (size_t)bg_x] = background;
-                framebuffer[(size_t)(rect.rect.y + y) *
+                framebuffer[(size_t)(rect.y + y) *
                             (size_t)framebuffer_width +
-                            (size_t)(rect.rect.x + x)] = foreground;
+                            (size_t)(rect.x + x)] = foreground;
             }
         }
     }

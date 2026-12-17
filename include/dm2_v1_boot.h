@@ -2510,6 +2510,11 @@ int dm2_v1_boot_query_blit_rect_details(
     const DM2_V1_BootProfile *profile, uint16_t rect_id,
     int source_width, int source_height, DM2_V1_InterfaceRect *out_rect,
     int16_t *out_source_x, int16_t *out_source_y);
+/* Exact PC/Towns DM2_SCALE_RECT subset for a 0..10000 horizontal/vertical
+ * scale. Resolves the nested RAW4 rectangle dimensions and final blit anchor. */
+int dm2_v1_boot_query_scale_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id,
+    int scale_w, int scale_h, DM2_V1_InterfaceRect *out_rect);
 /* TEMP_PICST's bounded QUERY_BLIT_RECT subset: applies query2=0, scaled
  * source dimensions, and rect|0x8000 anchor offsets from SKProject. */
 int dm2_v1_boot_query_temp_picst_rect(

@@ -1576,6 +1576,218 @@ done:
     return ok;
 }
 
+static int dos_inventory_status_pixels_check(
+    const DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader,
+    const uint8_t *framebuffer,
+    uint8_t *overlay_mask,
+    const uint8_t *prior_framebuffer,
+    const uint8_t *panel_pixels,
+    int panel_width,
+    const DM2_V1_GdatRaw4BlitPlacement *panel_placement,
+    const DM2_V1_InventoryPanelSurveyFrameReceipt *panel_frame)
+{
+    static const uint16_t fields[3] = {6u, 7u, 8u};
+    static const uint16_t rects[3] = {0x1f4u, 0x1f5u, 0x1f6u};
+    static const uint16_t bar_rects[2] = {0x1f0u, 0x1f1u};
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InventoryPanelSurveyFrameReceipt survey;
+    DM2_V1_SkprojectDrawFoodWaterPoisonPanelReceipt panel;
+    int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    int exact_labels = 1;
+    int exact_bars = 1;
+
+    memset(&survey, 0, sizeof(survey));
+    if (!profile || !loader || !framebuffer || !overlay_mask ||
+        !prior_framebuffer || !panel_pixels || panel_width <= 0 ||
+        !panel_placement || !panel_frame || !panel_frame->valid ||
+        champion < 0 || champion >= 4 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &hero) ||
+        !dm2_v1_inventory_panel_survey_frame_receipt(loader, &survey) ||
+        !survey.valid ||
+        !dm2_v1_skproject_draw_food_water_poison_panel(
+            hero.food, hero.water, hero.poison, &panel) || !panel.valid) {
+        fprintf(stderr, "inventory status precondition failed: champion=%d profile=%p loader=%p\n",
+                champion, (const void *)profile, (const void *)loader);
+        return 0;
+    }
+
+    for (int label = 0; label < 3; ++label) {
+        DM2_V1_QueryGdatSummaryImageReceipt image;
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *pixels = NULL;
+        int16_t source_x = 0, source_y = 0;
+        int width = 0, height = 0;
+        if (label == 2 && hero.poison == 0) continue;
+        memset(&image, 0, sizeof(image));
+        memset(&rect, 0, sizeof(rect));
+        if (!dm2_v1_query_gdat_summary_image_receipt(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                fields[label], &image) || !image.accepted ||
+            image.colors != 16u ||
+            !(pixels = dm2_v1_asset_load_image_field(
+                  loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                  fields[label], &width, &height, &format)) ||
+            !dm2_v1_boot_query_blit_rect_details(
+                profile, rects[label], width, height, &rect,
+                &source_x, &source_y)) {
+            fprintf(stderr, "inventory status label %d material unavailable\n", label);
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+             format != DM2_IMG_FMT_IMG9) ||
+            (image.metadata.bits_per_pixel != 4u &&
+             image.metadata.bits_per_pixel != 8u) ||
+            source_x < 0 || source_y < 0 || source_x + rect.w > width ||
+            source_y + rect.h > height || rect.x < 0 || rect.y < 0 ||
+            rect.w <= 0 || rect.h <= 0 || rect.x + rect.w > M11_FB_WIDTH ||
+            rect.y + rect.h > M11_FB_HEIGHT) {
+            fprintf(stderr,
+                    "inventory status label %d geometry invalid: image=%dx%d rect=%d,%d %dx%d src=%d,%d format=%d\n",
+                    label, width, height, rect.x, rect.y,
+                    rect.w, rect.h, source_x, source_y, (int)format);
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (size_t i = 0u; i < (size_t)width * (size_t)height; ++i) {
+            if (image.metadata.bits_per_pixel == 4u && pixels[i] >= 16u) {
+                fprintf(stderr,
+                        "inventory status label %d index exceeds local palette: %u\n",
+                        label, pixels[i]);
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+        }
+        for (int y = 0; y < rect.h; ++y)
+            memset(overlay_mask + (size_t)(rect.y + y) * M11_FB_WIDTH +
+                       (size_t)rect.x,
+                   1, (size_t)rect.w);
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t index = pixels[(size_t)(source_y + y) *
+                                       (size_t)width +
+                                       (size_t)(source_x + x)];
+                const uint8_t expected = image.metadata.bits_per_pixel == 8u
+                    ? index : image.palette16[index];
+                if (index != 0x0cu &&
+                    framebuffer[(size_t)(rect.y + y) * M11_FB_WIDTH +
+                                (size_t)(rect.x + x)] !=
+                        expected) {
+                    exact_labels = 0;
+                    fprintf(stderr,
+                            "label %d mismatch at %d,%d: got=%u expected=%u index=%u\n",
+                            label, rect.x + x, rect.y + y,
+                            framebuffer[(size_t)(rect.y + y) * M11_FB_WIDTH +
+                                        (size_t)(rect.x + x)],
+                            expected, index);
+                    y = rect.h;
+                    break;
+                }
+                if (index == 0x0cu) {
+                    const int screen_x = rect.x + x;
+                    const int screen_y = rect.y + y;
+                    const size_t screen_offset =
+                        (size_t)screen_y * M11_FB_WIDTH + (size_t)screen_x;
+                    uint8_t expected_underlay = prior_framebuffer[screen_offset];
+                    if (screen_x >= panel_placement->destination.x &&
+                        screen_y >= panel_placement->destination.y &&
+                        screen_x < panel_placement->destination.x +
+                                   panel_placement->destination.w &&
+                        screen_y < panel_placement->destination.y +
+                                   panel_placement->destination.h) {
+                        int source_x = panel_placement->source_x + screen_x -
+                                       panel_placement->destination.x;
+                        int source_y = panel_placement->source_y + screen_y -
+                                       panel_placement->destination.y;
+                        uint8_t source_index = panel_pixels[
+                            (size_t)source_y * (size_t)panel_width +
+                            (size_t)source_x];
+                        expected_underlay =
+                            panel_frame->palette16[source_index & 0x0fu];
+                    }
+                    if (framebuffer[screen_offset] != expected_underlay) {
+                        exact_labels = 0;
+                        fprintf(stderr,
+                                "label %d transparent underlay mismatch at %d,%d: got=%u expected=%u\n",
+                                label, screen_x, screen_y,
+                                framebuffer[screen_offset], expected_underlay);
+                    }
+                }
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+
+    for (int bar = 0; bar < 2; ++bar) {
+        const int16_t value = bar == 0 ? hero.food : hero.water;
+        const int16_t color = bar == 0 ? 5 : 14;
+        DM2_V1_InterfaceRect rect;
+        DM2_V1_SkprojectDrawPowerStatBarReceipt plan;
+        int32_t ratio = ((int32_t)value + 1024) * 10000 / 3072;
+        memset(&rect, 0, sizeof(rect));
+        memset(&plan, 0, sizeof(plan));
+        if (ratio > 10000) ratio = 10000;
+        if ((ratio > 0 && !dm2_v1_boot_query_scale_rect(
+                profile, bar_rects[bar], ratio, 10000, &rect)) ||
+            !dm2_v1_skproject_draw_power_stat_bar(
+                value, bar_rects[bar], (uint16_t)color, -1024, 0, 1,
+                &plan) || !plan.valid) {
+            fprintf(stderr, "inventory status bar %d material unavailable\n", bar);
+            return 0;
+        }
+        if (ratio <= 0) continue;
+        if (rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
+            rect.x + rect.w > M11_FB_WIDTH || rect.y + rect.h > M11_FB_HEIGHT)
+            return 0;
+        const uint8_t foreground = survey.palette16[plan.selected_color & 15u];
+        const uint8_t background = survey.palette16[0];
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                const int bg_x = rect.x + x + 2;
+                const int bg_y = rect.y + y + 2;
+                if (bg_x >= 0 && bg_x < M11_FB_WIDTH &&
+                    bg_y >= 0 && bg_y < M11_FB_HEIGHT) {
+                    overlay_mask[(size_t)bg_y * M11_FB_WIDTH +
+                                 (size_t)bg_x] = 1u;
+                    if ((bg_x < rect.x || bg_x >= rect.x + rect.w ||
+                         bg_y < rect.y || bg_y >= rect.y + rect.h) &&
+                        framebuffer[(size_t)bg_y * M11_FB_WIDTH +
+                                    (size_t)bg_x] != background) {
+                        exact_bars = 0;
+                        fprintf(stderr,
+                                "bar %d border mismatch at %d,%d: got=%u expected=%u\n",
+                                bar, bg_x, bg_y,
+                                framebuffer[(size_t)bg_y * M11_FB_WIDTH +
+                                            (size_t)bg_x], background);
+                    }
+                }
+            }
+        }
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                size_t offset = (size_t)(rect.y + y) * M11_FB_WIDTH +
+                                (size_t)(rect.x + x);
+                overlay_mask[offset] = 1u;
+                if (offset >= M11_FB_WIDTH * M11_FB_HEIGHT ||
+                    framebuffer[offset] != foreground) {
+                    exact_bars = 0;
+                    fprintf(stderr,
+                            "bar %d mismatch at %d,%d: got=%u expected=%u\n",
+                            bar, rect.x + x, rect.y + y,
+                            offset < M11_FB_WIDTH * M11_FB_HEIGHT
+                                ? framebuffer[offset] : 255u,
+                            foreground);
+                    y = rect.h;
+                    break;
+                }
+            }
+        }
+    }
+    return exact_labels && exact_bars;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1934,10 +2146,14 @@ int main(int argc, char **argv)
         int height = 0;
         int exact_pixels = 1;
         DM2_DosFoodFloorScan floor_scan;
+        uint8_t *inventory_overlay_mask =
+            (uint8_t *)calloc(1u, sizeof(framebuffer));
+        uint8_t *prior_inventory_frame =
+            (uint8_t *)malloc(sizeof(framebuffer));
 
         memset(&frame, 0, sizeof(frame));
         memset(&placement, 0, sizeof(placement));
-        if (!loader ||
+        if (!loader || !inventory_overlay_mask || !prior_inventory_frame ||
             !dm2_v1_inventory_panel_survey_frame_receipt(loader, &frame) ||
             !frame.valid ||
             !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
@@ -1947,10 +2163,22 @@ int main(int argc, char **argv)
                   loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
                   &width, &height, &format)) ||
             width != frame.decoded_width || height != frame.decoded_height ||
-            format != frame.format ||
-            M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            format != frame.format) {
+            dm2_v1_asset_free_pixels(pixels);
+            free(inventory_overlay_mask);
+            free(prior_inventory_frame);
+            fputs("FAIL: DM2 DOS source CHARSHEET inventory frame did not open\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        memcpy(prior_inventory_frame, framebuffer, sizeof(framebuffer));
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
                 M11_GAME_INPUT_REDRAW || !view.inventoryPanelActive) {
             dm2_v1_asset_free_pixels(pixels);
+            free(inventory_overlay_mask);
+            free(prior_inventory_frame);
             fputs("FAIL: DM2 DOS source CHARSHEET inventory frame did not open\n",
                   stderr);
             M11_GameView_Shutdown(&view);
@@ -1958,6 +2186,18 @@ int main(int argc, char **argv)
         }
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dos_inventory_status_pixels_check(
+                profile, loader, framebuffer, inventory_overlay_mask,
+                prior_inventory_frame, pixels, width, &placement, &frame)) {
+            fputs("FAIL: DM2 DOS food/water labels or bars differ from live GDAT/RAW4 state\n",
+                  stderr);
+            dm2_v1_asset_free_pixels(pixels);
+            free(inventory_overlay_mask);
+            free(prior_inventory_frame);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: DM2 DOS food/water labels, transparent underlay, and scaled bars match live GDAT/RAW4");
         for (int row = 0; exact_pixels && row < placement.destination.h; ++row) {
             for (int column = 0; column < placement.destination.w; ++column) {
                 const uint8_t index = pixels[
@@ -1967,14 +2207,20 @@ int main(int argc, char **argv)
                 const size_t offset =
                     (size_t)(placement.destination.y + row) * M11_FB_WIDTH +
                     (size_t)(placement.destination.x + column);
-                if (offset >= sizeof(framebuffer) ||
-                    framebuffer[offset] != expected) {
+                if (offset >= sizeof(framebuffer)) {
+                    exact_pixels = 0;
+                    break;
+                }
+                if (inventory_overlay_mask[offset]) continue;
+                if (framebuffer[offset] != expected) {
                     exact_pixels = 0;
                     break;
                 }
             }
         }
         dm2_v1_asset_free_pixels(pixels);
+        free(inventory_overlay_mask);
+        free(prior_inventory_frame);
         if (!exact_pixels ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
                 M11_GAME_INPUT_REDRAW || view.inventoryPanelActive) {

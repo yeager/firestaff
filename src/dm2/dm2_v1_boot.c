@@ -11228,6 +11228,44 @@ int dm2_v1_boot_query_blit_rect_for_dimensions(
         profile, rect_id, source_width, source_height, out_rect, NULL, NULL);
 }
 
+int dm2_v1_boot_query_scale_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id,
+    int scale_w, int scale_h, DM2_V1_InterfaceRect *out_rect)
+{
+    const DM2_V1_BootGraphicsDat *gfx;
+    const uint8_t *raw;
+    size_t raw_size = 0u;
+    DM2_V1_InterfaceRect current, marker;
+    int width, height;
+
+    if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
+    if (!profile || !profile->graphics_dat || !out_rect || rect_id == 0u ||
+        scale_w < 0 || scale_w > 10000 || scale_h < 0 || scale_h > 10000)
+        return 0;
+    gfx = (const DM2_V1_BootGraphicsDat *)profile->graphics_dat;
+    raw = dm2_v1_asset_load_typed_sized(
+        &gfx->loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_size);
+    if (!raw || raw_size < 4u ||
+        !dm2_v1_boot_query_compressed_rect(raw, raw_size, rect_id, &current) ||
+        current.y == 0 ||
+        !dm2_v1_boot_query_compressed_rect(
+            raw, raw_size, (uint16_t)current.y, &marker) || marker.x != 9 ||
+        marker.w <= 0 || marker.h <= 0)
+        return 0;
+
+    /* SKProject SCALE_RECT follows root.y to a RECT_9 marker and scales that
+     * marker's dimensions before QUERY_BLIT_RECT resolves the root anchor. */
+    width = scale_w == 10000 ? marker.w : marker.w * scale_w / 10000;
+    height = scale_h == 10000 ? marker.h : marker.h * scale_h / 10000;
+    if (width == 0 && scale_w != 0) width = 1;
+    if (height == 0 && scale_h != 0) height = 1;
+    if (width <= 0 || height <= 0) return 0;
+    return dm2_v1_boot_query_blit_image_rect(
+        raw, raw_size, rect_id, -1, width, height,
+        out_rect, NULL, NULL, NULL);
+}
+
 int dm2_v1_boot_query_blit_rect_details(
     const DM2_V1_BootProfile *profile, uint16_t rect_id,
     int source_width, int source_height, DM2_V1_InterfaceRect *out_rect,
