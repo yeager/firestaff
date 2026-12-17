@@ -3010,7 +3010,9 @@ static int expected_c38_native_combat_damage(
     int creature_type,
     int creature_index,
     int *out_wounds,
-    int *out_poison)
+    int *out_poison,
+    int *out_luck,
+    int source_dexterity)
 {
     const struct CreatureBehaviorProfile_Compat *profile;
     struct CombatantCreatureSnapshot_Compat attacker;
@@ -3077,11 +3079,27 @@ static int expected_c38_native_combat_damage(
     native.party_state_valid = 1;
     native.party_state.ChampionCount = 1;
     native.party_state.Champions[0] = *champion;
+    if (source_dexterity && attacker.dexterity != 255) {
+        /* CHAMPION.C F0311: A35 evaluates the lower bound first.
+         * Compute the source expression independently of the CSB helper. */
+        int dex = champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] +
+                  F0732_COMBAT_RngRandom_Compat(&rng, 8);
+        unsigned max_load = csb_v1_runtime_champion_maximum_load_pc34_compat(&native, 0);
+        dex -= (int)(((long)(dex >> 1) * champion->Load) / max_load);
+        if (dex < 2) dex = 2;
+        int lower = 1 + F0732_COMBAT_RngRandom_Compat(&rng, 8);
+        int upper = 100 - F0732_COMBAT_RngRandom_Compat(&rng, 8);
+        dex >>= 1;
+        if (dex < lower) dex = lower;
+        if (dex > upper) dex = upper;
+        defender.dexterity = dex;
+    }
     if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
             &attacker, &defender, &rng, &result,
             test_c38_resolve_native_damage, &native, &postlude)) {
         return -1;
     }
+    if (out_luck) *out_luck = defender.statisticLuck;
     if (out_wounds) *out_wounds = result.woundMaskAdded;
     if (out_poison) *out_poison = postlude.poisonTriggered ? attacker.poisonAttack : 0;
     return (result.outcome == COMBAT_OUTCOME_HIT_DAMAGE &&
@@ -3967,7 +3985,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         9,
         0,
         &expected_c38_wounds,
-        &expected_c38_poison);
+        &expected_c38_poison,
+        NULL, 0);
     c38_audio_requests_before = profile.audio_runtime.totalRequests;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "next tick dispatches the bounded C38 attack event");
@@ -6372,6 +6391,7 @@ static void test_c38_poison_followup_and_c75_tick(void)
     int expected_damage;
     int expected_wounds;
     int expected_poison;
+    int expected_luck = 30;
     int poison_event_index;
     int poison_damage;
     uint32_t poison_c38_time;
@@ -6412,13 +6432,19 @@ static void test_c38_poison_followup_and_c75_tick(void)
         profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_CUR] = 30;
         profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 30;
     }
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
     profile.party_state.Champions[0].Skills[7] = 16;
+    profile.party_state.Champions[0].SkillExperienceValid = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 123u;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 50;
 
     poison_c38_time = 0;
     expected_damage = -1;
     expected_wounds = 0;
     expected_poison = 0;
-    for (i = 0; i < 256; ++i) {
+    for (i = 200; i < 456; ++i) {
         expected_damage = expected_c38_native_combat_damage(
             &profile.party_state.Champions[0],
             0,
@@ -6428,8 +6454,9 @@ static void test_c38_poison_followup_and_c75_tick(void)
             13,
             0,
             &expected_wounds,
-            &expected_poison);
-        if (expected_damage > 0 && expected_poison > 1) {
+            &expected_poison,
+            &expected_luck, 1);
+        if (expected_damage > 0 && expected_poison > 1 && expected_luck != 30) {
             poison_c38_time = (uint32_t)i;
             break;
         }
@@ -6458,6 +6485,17 @@ static void test_c38_poison_followup_and_c75_tick(void)
               dispatch.records[0].eventType ==
                   DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
           "poison C38 dispatch remains a creature-AI event");
+    {
+        const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(13);
+        unsigned experience = creature ? ((creature->properties >> 8) & 15u) * 2u : 0u;
+        CHECK(experience > 0 &&
+              profile.party_state.Champions[0].SkillExperience[7] == experience &&
+              profile.party_state.Champions[0].SkillExperience[0] == experience,
+              "F0230 awards recent PARRY experience before the hit gate");
+    }
+    CHECK(profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] ==
+              expected_luck,
+          "F0230 writes F0308's changed Luck to the native champion");
     CHECK(profile.party_state.Champions[0].CurrentHealth ==
               500 - expected_damage - poison_damage,
           "F0320 applies the queued C38 and F0322 poison damage together");

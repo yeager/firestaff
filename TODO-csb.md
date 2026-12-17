@@ -1,3 +1,9 @@
+## CSB D2 ceiling and F31E object follow-up
+
+Extend ceiling pit composition to corridors with objects and dynamic fields.
+Compare the F31E ordinary junk and compass descriptions with original frames.
+The source fixtures do not establish full visual parity.
+
 ## D1 ceiling composition follow-up
 
 Extend the bounded D1 ceiling pass to corridors with objects and fields,

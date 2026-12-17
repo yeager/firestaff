@@ -1622,6 +1622,148 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
     }
 }
 
+/* F0342 ordinary junk uses C506 for the source name and F0335
+ * for weight. Compasses, waterskins, bones and food have other lines. */
+static void check_f31_english_plain_junk(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_DungeonData *d;
+    uint16_t thing = THING_NONE;
+    int icon = -1, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 plain junk resolves native dungeon and eye");
+        return;
+    }
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        int size = 0, k = csb_v1_runtime_object_icon_index(&bp->runtime, candidate);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
+        if (!r || size < 4 || k < 4 || (k >= 8 && k <= 9) ||
+            k == 147 || k >= CSB_V1_OBJECT_NAME_COUNT ||
+            (csb_v1_runtime_object_allowed_slots(&bp->runtime, candidate) & 1u) ||
+            !bp->runtime.object_names[k][0] ||
+            strlen(bp->runtime.object_names[k]) > 18u) continue;
+        thing = candidate; icon = k; break;
+    }
+    CHECK(thing != THING_NONE, "F31 original dungeon contains ordinary junk");
+    if (thing == THING_NONE) return;
+    {
+        unsigned char frame[320 * 200];
+        const char *name = bp->runtime.object_names[icon];
+        int weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+        char text[32];
+        int wrong = 0, pixels = 0;
+        snprintf(text, sizeof(text), "WEIGHS %d.%d KG.", weight / 10, weight % 10);
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 plain junk fixture sets native hand");
+        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                  vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                  view->v1ObjectDescriptionThing == thing,
+              "F31 C071 inspects native ordinary junk");
+        memset(frame, 0, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int line = 0; line < 2; ++line) {
+            const char *str = line ? text : name;
+            int x = line ? 108 : 134, y = line ? 55 : 66;
+            for (int c = 0; str[c]; ++c)
+                for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        int expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)str[c] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                        ++pixels;
+                        if (frame[(vy + y + row) * 320 + vx + x + 6*c + col] != expected)
+                            ++wrong;
+                    }
+        }
+        CHECK(pixels > 0 && !wrong, "F31 ordinary junk uses native name and weight");
+        (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+            vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
+/* F0342:1302-1320 reports the party direction for a compass,
+ * then F0335 appends weight. Exercise all four native icon directions. */
+static void check_f31_english_compass(M11_GameViewState *view)
+{
+    static const char *const directions[4] = {
+        "PARTY FACING NORTH", "PARTY FACING EAST",
+        "PARTY FACING SOUTH", "PARTY FACING WEST"
+    };
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_DungeonData *d;
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int vx, vy, saved_dir;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) return;
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        int size = 0;
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
+        if (r && size >= 4) { thing = candidate; record = (uint8_t *)r; break; }
+    }
+    CHECK(record && thing != THING_NONE, "F31 compass fixture has native junk");
+    if (!record) return;
+    {
+        const uint8_t lo = record[2];
+        unsigned char frame[320 * 200];
+        saved_dir = bp->runtime.party_dir;
+        record[2] = (uint8_t)(lo & 0x80u); /* JUNK type 0 is the compass. */
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 compass fixture sets native hand");
+        for (int dir = 0; dir < 4; ++dir) {
+            char weight[32];
+            int wrong = 0, pixels = 0;
+            bp->runtime.party_dir = dir;
+            CHECK(csb_v1_runtime_object_icon_index(&bp->runtime, thing) == dir,
+                  "F31 compass follows native party direction");
+            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                      vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                      view->v1ObjectDescriptionThing == thing,
+                  "F31 C071 inspects the compass");
+            memset(frame, 0, sizeof(frame));
+            f31_draw_source_frame(view, frame, 320, 200);
+            {
+                int w = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+                snprintf(weight, sizeof(weight), "WEIGHS %d.%d KG.", w / 10, w % 10);
+            }
+            for (int line = 0; line < 2; ++line) {
+                const char *str = line ? weight : directions[dir];
+                int y = line ? 62 : 55;
+                for (int c = 0; str[c]; ++c)
+                    for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            int expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)str[c] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                            ++pixels;
+                            if (frame[(vy + y + row) * 320 + vx + 108 + 6*c + col] != expected)
+                                ++wrong;
+                        }
+            }
+            CHECK(pixels > 0 && !wrong, "F31 compass prints facing and weight");
+            (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+                vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        }
+        bp->runtime.party_dir = saved_dir;
+        record[2] = lo;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
 /* F31J forces F0952 for the champion name; check when the user ROM is available. */
 static void check_f31_japanese_champion_bones(M11_GameViewState *view)
 {
@@ -7235,6 +7377,8 @@ int main(void)
             check_f31_english_equipment_description(&view, THING_TYPE_ARMOUR);
             check_f31_english_burnt_torch(&view);
             check_f31_english_champion_bones(&view);
+            check_f31_english_plain_junk(&view);
+            check_f31_english_compass(&view);
             check_f31_japanese_champion_bones(&view);
             /* Inventory/eye presentation can refresh the native load. Measure
              * it at the pickup boundary, after those source operations. */

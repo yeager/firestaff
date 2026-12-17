@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB melee PARRY, dexterity and Luck ordering.
+- Draw CSB D2 ceiling pits and restore F31E ordinary junk and compass descriptions.
+
 - Restore F31J champion bone name and weight presentation.
 
 - Preserve zero CSB vitality when resolving wall actions.

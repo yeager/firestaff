@@ -11945,8 +11945,13 @@ static void m11_draw_csb_fmtowns_english_item_description(
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing ||
         !bp->runtime.object_name_table_valid) return;
     icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
-    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
-        (type == THING_TYPE_JUNK && icon != 147)) return;
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return;
+    /* F0342:1295-1413 gives waterskins and consumables separate
+     * description lines. Compasses add their facing below. */
+    if (type == THING_TYPE_JUNK && icon != 147 &&
+        ((icon >= 8 && icon <= 9) ||
+         (icon > 3 && (csb_v1_runtime_object_allowed_slots(&bp->runtime, thing) & 1u))))
+        return;
     record = csb_v1_dungeon_get_thing_record(bp->runtime.dungeon_handle, thing,
                                              NULL, NULL, &size);
     if (!record || size < 4) return;
@@ -11956,7 +11961,7 @@ static void m11_draw_csb_fmtowns_english_item_description(
     if (type != THING_TYPE_JUNK && (flags & 0x4000u)) attributes[count++] = "BROKEN";
     if (type != THING_TYPE_JUNK && (flags & 0x0100u)) attributes[count++] = "CURSED";
     name = bp->runtime.object_names[icon];
-    if (type == THING_TYPE_JUNK) {
+    if (type == THING_TYPE_JUNK && icon == 147) {
         /* PANEL.C F0342:1159-1162: the bones' two-bit ChargeCount
          * indexes M516_CHAMPIONS, not the current inventory champion. */
         unsigned index = (flags >> 14) & 3u;
@@ -11997,6 +12002,16 @@ static void m11_draw_csb_fmtowns_english_item_description(
     (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
         vx + nx, vy + ny + 5, name, 13u, 12u);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, vx + ix, vy + iy, 0);
+    if (type == THING_TYPE_JUNK && icon >= 0 && icon <= 3) {
+        static const char *const facing[4] = {
+            "PARTY FACING NORTH", "PARTY FACING EAST",
+            "PARTY FACING SOUTH", "PARTY FACING WEST"
+        };
+        /* PANEL.C F0342:1302-1320 uses F0033's direction-adjusted
+         * icon, not the viewed champion's facing. */
+        rows += m11_csb_fmtowns_english_description_lines(state, fb, width, height,
+            vx + tx, vy + ty, facing[icon]);
+    }
     if (burnt_out)
         rows += m11_csb_fmtowns_english_description_lines(state, fb, width, height,
             vx + tx, vy + ty, "(BURNT OUT)");
@@ -13222,6 +13237,8 @@ static int m11_csb_amiga_floor_pit_geometry(
      * C850..C863. The zone depends on depth, side and visibility; rejecting
      * every index except C049 drops the ordinary D3..D0 floor pits. */
     const int valid_pair =
+        (graphic_index == 64 && (zone_index == 864 || zone_index == 866)) ||
+        (graphic_index == 65 && zone_index == 865) ||
         (graphic_index == 66 && (zone_index == 867 || zone_index == 869)) ||
         (graphic_index == 67 && zone_index == 868) ||
         (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
@@ -13264,7 +13281,9 @@ static int m11_csb_amiga_floor_pit_geometry(
         loader->csbAmigaData + layout_item.dataOffset,
         layout_item.decompressedByteCount, zone_index,
         bitmap_width, bitmap_height, out_x, out_y)) return 0;
-    if ((graphic_index == 66 && (zone_index == 867 || zone_index == 869)) ||
+    if ((graphic_index == 64 && (zone_index == 864 || zone_index == 866)) ||
+        (graphic_index == 65 && zone_index == 865) ||
+        (graphic_index == 66 && (zone_index == 867 || zone_index == 869)) ||
         (graphic_index == 67 && zone_index == 868) ||
         (graphic_index == 68 && (zone_index == 870 || zone_index == 872)) ||
         (graphic_index == 69 && zone_index == 871)) return 1;

@@ -1,3 +1,14 @@
+## CSB native melee, D2 ceiling and F31 object presentation (2026-12-17)
+
+F0230 now awards PARRY before F0311, consumes the native dexterity draws
+before the hit gate, and writes back F0308 Luck on both hit and miss.
+Focused combat fixtures verify the source order and state changes.
+
+Empty Amiga and FM Towns D2 corridors draw the native ceiling pit graphics
+at the center and side anchors. F31E ordinary junk and compass descriptions
+use their source text and weight positions. Original framebuffer comparison
+remains open; the media-dependent handoff test is skipped on trv2.
+
 ## F31J champion bone presentation (2026-12-17)
 
 F31J bone inspection uses the selected champion's native name and the

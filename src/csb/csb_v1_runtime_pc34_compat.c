@@ -15300,10 +15300,37 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     profile, champion_index, &defender
                 };
                 DM1CreatureMeleePostlude_Compat postlude;
+                int original_luck = defender.statisticLuck;
+                /* PROJEXPL.C F0230 awards PARRY before F0311, even on a
+                 * miss. F0304 may consume RNG on a level-up. */
+                if (profile->party_state.Champions[champion_index].SkillExperienceValid &&
+                    profile->csbwin_random_seed_valid) {
+                    int experience = (attacker.properties >> 8) & 0x0f;
+                    profile->csbwin_random_seed = rng.seed;
+                    (void)csb_v1_runtime_add_skill_experience_pc34(
+                        profile, champion_index, 7, experience);
+                    rng.seed = profile->csbwin_random_seed;
+                }
+                /* F0230 calls F0311 before the hit gate, except when
+                 * resting or facing a dexterity-255 creature. Its three
+                 * source-ordered draws belong to this attack, not a
+                 * read-only champion snapshot. */
+                if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
+                    !profile->csbwin_party_sleeping && attacker.dexterity != 255) {
+                    defender.dexterity = csb_v1_runtime_champion_dexterity_pc34_compat(
+                        profile, champion_index, &rng);
+                }
                 if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
                         &attacker, &defender, &rng, &combat,
                         csb_v1_runtime_resolve_native_f0321_pc34,
                         &ctx, &postlude)) return;
+                /* F0308 may change Luck even when the champion evades.
+                 * The melee snapshot is mutable, so publish that source
+                 * statistic before handling either the hit or the miss. */
+                if (defender.statisticLuck != original_luck)
+                    profile->party_state.Champions[champion_index].Statistics[
+                        CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] =
+                        (uint8_t)defender.statisticLuck;
                 if (postlude.poisonTriggered)
                     combat.poisonAttackPending = attacker.poisonAttack;
             }
