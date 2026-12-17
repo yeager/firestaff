@@ -240,3 +240,24 @@ python3 scripts/verify_nexus_ymir_scene_texture_context.py \
   --dumps /path/to/command/dumps --library ./context.so \
   --frame 1605 --require-matches 138
 ```
+
+## Face material control
+
+`nexus_v1_scene_face_material` reproduces the node override and face
+material branches at SH-2 `0x0608f1e4..0x0608f27c`. It returns the
+material control, projection mode, PMOD and palette values. The remap
+branch reads 16-byte entries from the table at `0x060747a8`.
+When the original writes back to the face, the result records the two
+replacement words. The caller decides when to apply them.
+
+The frame-1605 command capture matched all 138 material controls and
+associated state values. All 138 used the direct face path. Unit tests
+cover the override and remap branches using constructed inputs.
+Those branches still need authentic capture coverage.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_face_material.c -o material.so
+python3 scripts/verify_nexus_ymir_scene_face_material.py \
+  --dumps /path/to/command/dumps --library ./material.so \
+  --frame 1605 --require-matches 138
+```
