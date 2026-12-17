@@ -1,3 +1,9 @@
+## 2026-12-17 — advance loaded entry and native input
+
+- Verify the source-loaded $4000 entry through the first $8000 call in paired JP/US timed CD tests.
+- Connect the timed raster palette and physical pad continuations to the native IRQ owner. Exercise the pad reset and gate paths with live input state.
+- Correct the absolute-load timing against the pinned HuC6280 reference. The display call and MPR helper have bounded source tests. Subsequent display services and full playable launch remain open.
+
 ## 2026-12-17 — advance native CD startup and raster IRQs
 
 - Coordinate source-timed Backup RAM and CD service prefixes with live IRQ1 handling. The paired startup tests reach the next game boundary at $40D0 and compare transferred sectors with authenticated media.
