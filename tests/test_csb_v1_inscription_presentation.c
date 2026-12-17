@@ -290,6 +290,43 @@ static void test_f31_fountain_receipt(void)
 
 int main(void)
 {
+    {
+        /* Native A31/A35 C696 C150..C206 bar hierarchy. */
+        unsigned char layout[8 + 57 * 8] = {0};
+        unsigned char *r = layout + 8;
+        int x, y, w, h, filled;
+        put16_be(layout, 0xfc0d); put16_be(layout + 2, 1);
+        put16_be(layout + 4, 150); put16_be(layout + 6, 206);
+        #define BAR_REC(id,t,p,a,b) do { \
+            unsigned char *q = r + ((id) - 150) * 8; \
+            put16_be(q,t); put16_be(q+2,p); put16_be(q+4,a); put16_be(q+6,b); \
+        } while (0)
+        BAR_REC(150,9,0,67,29);
+        BAR_REC(154,1,150,207,0);
+        BAR_REC(186,9,154,24,29);
+        BAR_REC(190,1,186,43,0);
+        BAR_REC(194,9,190,4,25);
+        BAR_REC(198,7,194,5,26);
+        BAR_REC(202,7,194,12,26);
+        BAR_REC(206,7,194,19,26);
+        #undef BAR_REC
+        check(csb_v1_media720_f0287_bar(layout, sizeof(layout), 1,
+                  3, 0, 50, 100, &x, &y, &w, &h, &filled) &&
+              x == 253 && y == 2 && w == 4 && h == 25 && filled == 12,
+              "F0287 resolves native bottom-centered half bar");
+        check(csb_v1_media720_f0287_bar(layout, sizeof(layout), 1,
+                  3, 1, 1, 1000, &x, &y, &w, &h, &filled) &&
+              x == 260 && filled == 1, "F0287 minimum nonzero bar");
+        check(csb_v1_media720_f0287_bar(layout, sizeof(layout), 1,
+                  3, 2, 0, 100, &x, &y, &w, &h, &filled) &&
+              x == 267 && filled == 0, "F0287 empty bar");
+        check(csb_v1_media720_f0287_bar(layout, sizeof(layout), 1,
+                  3, 2, 101, 100, &x, &y, &w, &h, &filled) &&
+              filled == 25, "F0287 over maximum is full");
+        check(!csb_v1_media720_f0287_bar(layout, sizeof(layout) - 1, 1,
+                  3, 2, 1, 100, &x, &y, &w, &h, &filled),
+              "F0287 rejects truncated layout");
+    }
     test_f31_front_pile_zones();
     test_f31_fountain_receipt();
     test_f31j_egb_inscription();

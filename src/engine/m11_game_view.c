@@ -13371,6 +13371,35 @@ void m11_csb_draw_amiga_inventory_status_portrait(
         profile->runtime.csbwin_character_tail_invisible != 0u);
 }
 
+/* CHAMDRAW.C F0287 redraws three bottom-up bars in C195..C206.
+ * C017 and the dungeon viewport do not contain these screen-space zones. */
+void m11_csb_draw_amiga_champion_bars(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    static const uint8_t colors[4] = {7u, 11u, 8u, 14u}; /* DATA.C G0046 */
+    const uint8_t *layout;
+    size_t size;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !(layout = state->csbAmigaLayout696) ||
+        !(size = state->csbAmigaLayout696Size) ||
+        !profile->runtime.party_state_valid) return;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i) {
+        const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
+        const int current[3] = {champ->CurrentHealth, champ->CurrentStamina, champ->CurrentMana};
+        const int maximum[3] = {champ->MaximumHealth, champ->MaximumStamina, champ->MaximumMana};
+        if (!champ->CurrentHealth) continue;
+        for (int bar = 0; bar < 3; ++bar) {
+            int x, y, w, h, filled;
+            if (!csb_v1_media720_f0287_bar(layout, size, 1, i, bar,
+                    current[bar], maximum[bar], &x, &y, &w, &h, &filled)) continue;
+            m11_fill_rect(fb, width, height, x, y, w, h - filled, 12u);
+            if (filled) m11_fill_rect(fb, width, height, x, y + h - filled,
+                                      w, filled, colors[i]);
+        }
+    }
+}
+
 /* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
  * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
  * C151+n, a 43x7 name box, and an x=1 text origin. */
@@ -13839,6 +13868,8 @@ static int m11_csb_present_amiga_runtime_surface(
         !m11_csb_blit_amiga_action_movement_arrows(
             M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),
             framebuffer, framebuffer_width, framebuffer_height)) goto done;
+    m11_csb_draw_amiga_champion_bars(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_inventory_status_portrait(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_status_names(

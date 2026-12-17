@@ -773,6 +773,48 @@ int csb_v1_media720_f0345_food_water_layout(
     return 1;
 }
 
+int csb_v1_media720_f0287_bar(const uint8_t *layout, size_t size, int be,
+    int champion, int bar, int current, int maximum,
+    int *x, int *y, int *width, int *height, int *colored_height)
+{
+    CSB_V1_LayoutRecordView base, status, area_size, area, bar_size, zone;
+    int bx, by, filled;
+    if (!x || !y || !width || !height || !colored_height ||
+        champion < 0 || champion >= 4 || bar < 0 || bar >= 3 ||
+        !layout_record(layout, size, be, 150u, &base) ||
+        base.type != 9u || base.parent != 0u ||
+        base.data1 != 67 || base.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(151 + champion), &status) ||
+        status.type != 1u || status.parent != 150u ||
+        !layout_record(layout, size, be, (uint16_t)(183 + champion), &area_size) ||
+        area_size.type != 9u || area_size.parent != 151u + champion ||
+        area_size.data1 != 24 || area_size.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(187 + champion), &area) ||
+        area.type != 1u || area.parent != 183u + champion ||
+        !layout_record(layout, size, be, (uint16_t)(191 + champion), &bar_size) ||
+        bar_size.type != 9u || bar_size.parent != 187u + champion ||
+        bar_size.data1 != 4 || bar_size.data2 != 25 ||
+        !layout_record(layout, size, be, (uint16_t)(195 + champion + 4 * bar), &zone) ||
+        zone.type != 7u || zone.parent != 191u + champion) return 0;
+    /* F0635 type 7 anchors the bitmap bottom center to the parent. */
+    bx = status.data1 + area.data1 + zone.data1 - ((bar_size.data1 + 1) >> 1);
+    by = status.data2 + area.data2 + zone.data2 - (bar_size.data2 - 1);
+    if (bx < 0 || by < 0 || bx + bar_size.data1 > 320 ||
+        by + bar_size.data2 > 200) return 0;
+    filled = 0;
+    if (current != 0) {
+        if (current >= maximum) filled = bar_size.data2;
+        else {
+            /* F0287 uses integer division and a minimum of one pixel. */
+            filled = maximum > 0 ? (int)((long long)bar_size.data2 * current / maximum) : 1;
+            if (filled < 1) filled = 1;
+        }
+    }
+    *x = bx; *y = by; *width = bar_size.data1;
+    *height = bar_size.data2; *colored_height = filled;
+    return 1;
+}
+
 int csb_v1_media720_f0292_status_name_origin(
     const uint8_t *layout, size_t size, int be, int champion_index,
     int *out_x, int *out_y)

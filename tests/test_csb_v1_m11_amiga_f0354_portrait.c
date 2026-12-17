@@ -15,6 +15,13 @@ void m11_csb_draw_amiga_inventory_status_portrait(
 int m11_csb_blit_amiga_action_movement_arrows(
     const M11_AssetSlot *, unsigned char *, int, int);
 
+void m11_csb_draw_amiga_champion_bars(
+    const M11_GameViewState *, const CSB_V1_BootProfile *,
+    unsigned char *, int, int);
+
+static void put16_be(unsigned char *p, unsigned int v)
+{ p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
+
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 int main(void)
@@ -73,6 +80,42 @@ int main(void)
         CHECK(frame[124 * 320 + 233] == 0xEE);
         arrows.width = 87;
         CHECK(!m11_csb_blit_amiga_action_movement_arrows(&arrows, frame, 319, 200));
+    }
+    {
+        unsigned char layout[8 + 57 * 8] = {0};
+        unsigned char *r = layout + 8;
+        put16_be(layout, 0xfc0d); put16_be(layout + 2, 1);
+        put16_be(layout + 4, 150); put16_be(layout + 6, 206);
+#define BAR_REC(id,t,p,a,b) do { \
+            unsigned char *q = r + ((id) - 150) * 8; \
+            put16_be(q,t); put16_be(q+2,p); put16_be(q+4,a); put16_be(q+6,b); \
+        } while (0)
+        BAR_REC(150,9,0,67,29);
+        for (int i = 0; i < 4; ++i) {
+            BAR_REC(151+i,1,150,69*i,0);
+            BAR_REC(183+i,9,151+i,24,29);
+            BAR_REC(187+i,1,183+i,43,0);
+            BAR_REC(191+i,9,187+i,4,25);
+            for (int j = 0; j < 3; ++j)
+                BAR_REC(195+i+4*j,7,191+i,5+7*j,26);
+        }
+#undef BAR_REC
+        view->csbAmigaLayout696 = layout;
+        view->csbAmigaLayout696Size = sizeof(layout);
+        profile->runtime.party_state.ChampionCount = 4;
+        for (int i = 0; i < 4; ++i) {
+            CSB_V1_Champion *c = &profile->runtime.party_state.Champions[i];
+            c->CurrentHealth = 50; c->MaximumHealth = 100;
+            c->CurrentStamina = 0; c->MaximumStamina = 100;
+            c->CurrentMana = 100; c->MaximumMana = 100;
+        }
+        memset(frame, 0xEE, sizeof(frame));
+        m11_csb_draw_amiga_champion_bars(view, profile, frame, 320, 200);
+        CHECK(frame[2 * 320 + 46] == 12 && frame[15 * 320 + 46] == 7);
+        CHECK(frame[2 * 320 + 53] == 12 && frame[26 * 320 + 53] == 12);
+        CHECK(frame[2 * 320 + 60] == 7 && frame[26 * 320 + 60] == 7);
+        CHECK(frame[15 * 320 + 115] == 11 && frame[15 * 320 + 184] == 8);
+        CHECK(frame[15 * 320 + 253] == 14 && frame[1 * 320 + 46] == 0xEE);
     }
     free(profile);
     free(view);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore native Amiga CSB champion health, stamina and mana bars.
+
 - Restore native Amiga movement controls alongside the CSB action panel.
 
 - Filter Atari CSB action choices by native skill and hand charge requirements.

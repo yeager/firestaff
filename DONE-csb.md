@@ -1,3 +1,9 @@
+## Amiga champion status bars (2026-12-17)
+
+F0287 now resolves the native C195 to C206 bar zones from C696 and draws
+health, stamina and mana from the native party. Synthetic layout and raster
+tests cover placement, fill and bounds. Matched original frames remain open.
+
 ## Atari action eligibility (2026-12-17)
 
 The Atari action panel and click routes now share the F0383 compacted
