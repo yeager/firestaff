@@ -1291,6 +1291,123 @@ int main(int argc, char **argv)
                                                     memcmp(&live_window, &expected_window, sizeof(live_window)))
                                                     return 103;
                                             }
+                                            {
+                                                const char *root = getenv("FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR");
+                                                if (root && *root) {
+                                                    char path[4096];
+                                                    uint8_t *captured_ram, *captured_vram;
+                                                    uint8_t *display_parts[3];
+                                                    const char *display_names[3] = {
+                                                        "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"
+                                                    };
+                                                    const int display_sizes[3] = {0x80000, 0x1000, 512};
+                                                    Nexus_V1_Vdp2SceneInput saved_display = game_display;
+                                                    const Nexus_V1_SceneShadeState shade = {0x80000, 0x1814};
+                                                    int32_t captured_direction[3];
+                                                    Nexus_V1_SceneCamera captured_camera;
+                                                    int ram_bytes, vram_bytes, written, part;
+                                                    size_t first;
+                                                    written = snprintf(path, sizeof(path), "%s/wram-hi.bin", root);
+                                                    if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                        !(captured_ram = load(path, &ram_bytes)) ||
+                                                        ram_bytes != 1048576) return 108;
+                                                    written = snprintf(path, sizeof(path), "%s/vdp1-vram.bin", root);
+                                                    if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                        !(captured_vram = load(path, &vram_bytes)) ||
+                                                        vram_bytes != 0x80000) return 109;
+                                                    first = (size_t)(captured_ram[0x49b0a] << 8 |
+                                                                     captured_ram[0x49b0b]);
+                                                    if (first != level_bases.material_base ||
+                                                        !nexus_v1_scene_camera_decode(captured_ram + 0x9707c,
+                                                            (size_t)ram_bytes - 0x9707c, &captured_camera))
+                                                        return 110;
+                                                    memcpy(level_vram, captured_vram, sizeof(level_vram));
+                                                    if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1,
+                                                            shade.table_base, level_vram, sizeof(level_vram)) ||
+                                                        memcmp(level_vram + (size_t)shade.table_base * 8u,
+                                                            captured_vram + (size_t)shade.table_base * 8u, 256))
+                                                        return 116;
+                                                    for (byte = 0; byte < sizeof(level_vram); byte += 2) {
+                                                        level_vram_le[byte] = level_vram[byte + 1];
+                                                        level_vram_le[byte + 1] = level_vram[byte];
+                                                    }
+                                                    level_bank.descriptors = captured_ram + 0x4be44 + first * 10u;
+                                                    level_candidates.bank.descriptors = level_bank.descriptors;
+                                                    level_candidates.remap = captured_ram + 0x747a8;
+                                                    level_candidates.remap_size = (size_t)ram_bytes - 0x747a8;
+                                                    for (part = 0; part < 3; ++part)
+                                                        captured_direction[part] = (int32_t)longword(
+                                                            captured_ram + 0x97070 + (size_t)part * 4u);
+                                                    game_scene.direction = captured_direction;
+                                                    game_scene.shading = &shade;
+                                                    game_scene.near_depth = (int32_t)longword(captured_ram + 0x96880);
+                                                    game_scene.depth_shift = (int32_t)longword(captured_ram + 0x96884);
+                                                    for (part = 0; part < 3; ++part) {
+                                                        written = snprintf(path, sizeof(path), "%s/%s", root,
+                                                                           display_names[part]);
+                                                        if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                            !(display_parts[part] = load(path, &vram_bytes)) ||
+                                                            vram_bytes != display_sizes[part]) return 112;
+                                                    }
+                                                    game_display.vram = display_parts[0];
+                                                    game_display.vram_size = (size_t)display_sizes[0];
+                                                    game_display.cram = display_parts[1];
+                                                    game_display.cram_size = (size_t)display_sizes[1];
+                                                    game_display.registers = display_parts[2];
+                                                    game_display.registers_size = (size_t)display_sizes[2];
+                                                    /* Bind the captured LEV01 display state. The scene
+                                                     * still omits dynamic objects and HUD. */
+                                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                        !nexus_v1_game_scene_render(&pipeline_frame, &game_scene,
+                                                            &work, &game, 1, 5, 0xe666, captured_camera.angles,
+                                                            &captured_camera, 0, 0, dm, (size_t)dm_size,
+                                                            parent, parent, live_nodes, 128, &live_camera,
+                                                            &live_window, &gameplay) ||
+                                                        !gameplay.composition.valid || !gameplay.draws.commands ||
+                                                        memcmp(live_camera.origin_translation,
+                                                               captured_camera.origin_translation,
+                                                               sizeof(captured_camera.origin_translation)))
+                                                        return 111;
+                                                    if (!dump_queue(getenv("FIRESTAFF_NEXUS_NEW_GAME_QUEUE_CSV"),
+                                                                    &queue, &shade)) return 115;
+                                                    {
+                                                        uint8_t *fbs;
+                                                        size_t bank_index, pixel;
+                                                        written = snprintf(path, sizeof(path), "%s/vdp1-fbs.bin", root);
+                                                        if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                            !(fbs = load(path, &vram_bytes)) ||
+                                                            vram_bytes != 0x80000) return 113;
+                                                        for (bank_index = 0; bank_index < 2; ++bank_index) {
+                                                            size_t equal = 0, native_only = 0, captured_only = 0;
+                                                            size_t different = 0;
+                                                            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                                                                size_t off = bank_index * 0x40000u +
+                                                                    ((pixel / NEXUS_FB_W) * 512u +
+                                                                     pixel % NEXUS_FB_W) * 2u;
+                                                                uint16_t actual = (uint16_t)(fbs[off] << 8 | fbs[off + 1]);
+                                                                uint16_t native = raster_b.words[pixel];
+                                                                equal += native && native == actual;
+                                                                native_only += native && !actual;
+                                                                captured_only += actual && !native;
+                                                                different += native && actual && native != actual;
+                                                            }
+                                                            printf("LEV01 VDP1 bank %zu: %zu equal nonzero, "
+                                                                   "%zu native only, %zu captured only, "
+                                                                   "%zu different nonzero\n",
+                                                                   bank_index, equal, native_only, captured_only, different);
+                                                            if (bank_index == 0 && (equal < 63000 || native_only))
+                                                                return 114;
+                                                        }
+                                                        free(fbs);
+                                                    }
+                                                    game_display = saved_display;
+                                                    for (part = 0; part < 3; ++part) free(display_parts[part]);
+                                                    free(captured_vram);
+                                                    free(captured_ram);
+                                                    puts("Retail LEV01 scene rendered with captured texture bank");
+                                                }
+                                            }
                                             free(level_data);
                                         }
                                     }

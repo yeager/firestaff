@@ -56,7 +56,20 @@ def main():
             raise ValueError("New Game capture requires FIRESTAFF_NEXUS_GRID_LEVEL01")
         verifier = Path(__file__).resolve().parents[1] / "scripts" / "verify_nexus_new_game_texture_bank.py"
         subprocess.run([sys.executable, "-B", str(verifier), new_game, level01], check=True)
+        display_hashes = {
+            "vdp1-fbs.bin": "d38b9b7128ef22e78346696f83fd1a7ae4c92ecfcba73aed95786d5125af9e90",
+            "vdp1-command-trace.csv": "6108792b8ab554a6e1e0ee6a62ccfbc665e917be22c68cb4c1f5b4b0263b99e9",
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "3af75bcaa5ef07abadb7f2365df929f71dcfe58cd43c66cb036ad84ef2b48517",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in display_hashes.items():
+            path = Path(new_game) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected SHA-256: {path}")
     gameplay_root = os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR")
+    if new_game and not gameplay_root:
+        raise ValueError("New Game scene test requires the frame-300 pipeline fixture")
     if gameplay_root:
         from test_nexus_v1_vdp2_scene_gameplay_real import FILES
         for name, expected in FILES[:4]:
@@ -64,23 +77,36 @@ def main():
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256: {path}")
     trace = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE")
-    if not trace:
+    if not trace and not new_game:
         return subprocess.run([sys.argv[1], *map(str, paths)], check=False).returncode
-    if hashlib.sha256(Path(trace).read_bytes()).hexdigest() != (
+    if trace and hashlib.sha256(Path(trace).read_bytes()).hexdigest() != (
             "f43664064a4f7aeea7aee9f1d1b3752e1636760f1d92a1b8f12107c995742362"):
         raise ValueError(f"Unexpected SHA-256: {trace}")
     # Keep temporary evidence inside the build directory.
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
         queue = str(Path(directory) / "queue.csv")
         env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
+        game_queue = str(Path(directory) / "new-game-queue.csv")
+        if new_game:
+            env["FIRESTAFF_NEXUS_NEW_GAME_QUEUE_CSV"] = game_queue
         result = subprocess.run([sys.argv[1], *map(str, paths)], env=env, check=False)
         if result.returncode:
             return result.returncode
         comparison = Path(__file__).resolve().parents[1] / "scripts" / "compare_nexus_scene_queue_trace.py"
-        return subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
-                               "--frame", "8037", "--require-matches", "132",
-                               "--require-shading", "132", "--require-packet", "132"],
-                              check=False).returncode
+        if trace:
+            result = subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
+                                     "--frame", "8037", "--require-matches", "132",
+                                     "--require-shading", "132", "--require-packet", "132"],
+                                    check=False)
+            if result.returncode:
+                return result.returncode
+        if new_game:
+            return subprocess.run([sys.executable, "-B", str(comparison), game_queue,
+                                   str(Path(new_game) / "vdp1-command-trace.csv"),
+                                   "--frame", "1605", "--require-matches", "132",
+                                   "--require-ordered", "129", "--require-shading", "132",
+                                   "--require-packet", "132"], check=False).returncode
+        return 0
 
 
 if __name__ == "__main__":

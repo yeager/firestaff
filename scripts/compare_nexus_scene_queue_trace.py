@@ -11,6 +11,7 @@ def main():
     parser.add_argument("trace")
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--require-matches", type=int, default=0)
+    parser.add_argument("--require-ordered", type=int, default=0)
     parser.add_argument("--require-shading", type=int, default=0)
     parser.add_argument("--require-packet", type=int, default=0,
                         help="require matching geometry, shading and VDP1 packet fields")
@@ -85,7 +86,8 @@ def main():
                     candidate, row = min(related, key=distance)
                     print(f"  Nearest source: node={row['node']} face={row['face']} "
                           f"corners={candidate[2:]} distance={distance((candidate, row))}")
-    return 0 if (matches >= args.require_matches and shading >= args.require_shading
+    return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
+                 and shading >= args.require_shading
                  and packets >= args.require_packet) else 1
 
 

@@ -554,6 +554,18 @@ with the captured camera block. At the LEV01 start cell the grid height is
 zero and the observed camera offset is `0xe666`. This checks the captured
 start pose. The offset policy for other elevations remains unverified.
 
+The same optional test binds the captured LEV01 texture bank, material remap,
+light direction, Gouraud tables and VDP2 state. It compares the source queue
+with the New Game frame-1605 command trace. All 132 generated textured packets
+match the capture, including Gouraud addresses. The capture contains 138
+textured commands and the source queue has 129 ordered matches. The six
+capture-only commands are identified as ceiling textures in the retained
+static-surface audit. The current native VDP1 surface has 63,153 equal nonzero
+words, 7,373 differing nonzero words and 1,154 capture-only words. No native-only
+words occur in this test. The regression checks a minimum of 63,000 equal
+words and compares the generated packets. Ceiling generation, command order,
+HUD and dynamic objects remain open. Full display parity is unverified.
+
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
 The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and
