@@ -13,10 +13,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+static unsigned psg_balance_writes;
+static uint8_t psg_balance;
 static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
-{ (void)c; (void)v; return a>=0x1fe800u && a<0x1ff000u; }
+{ (void)c; if (a==0x1fe801u) { ++psg_balance_writes; psg_balance=v; }
+  return a>=0x1fe800u && a<0x1ff000u; }
 static bool sample_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
 {
     TheronV1SceneColdMappedBus *bus=context;
@@ -44,6 +47,8 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
 {
     TheronV1SceneColdHost *h=t->host;
     uint8_t previous=h->cpu.p;
+    unsigned balance_before=psg_balance_writes;
+    bool irq_setup_done=false;
     for (unsigned i=0;i<32;i++) {
         TheronV1CpuIrqSample sample;
         assert(sample_irq(&h->bus,previous,&sample));
@@ -75,10 +80,18 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
         }
         if (r==THERON_LOADED_ENTRY_RETURN) {
             uint8_t cr,mask;
-            assert(h->cpu.pc==0x8003 && h->cpu.sp==0xfc);
+            assert(irq_setup_done && h->cpu.pc==0x8006 && h->cpu.sp==0xfc);
+            assert(psg_balance_writes==balance_before+1 && psg_balance==0);
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f3,&cr) && !(cr&0xc0));
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f5,&mask) && !mask);
             return;
+        }
+        if (h->cpu.pc==0x8003) {
+            uint8_t cr,mask;
+            assert(h->cpu.sp==0xfc);
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f3,&cr) && !(cr&0xc0));
+            assert(theron_v1_scene_cold_bus_read(&h->bus,0x20f5,&mask) && !mask);
+            irq_setup_done=true;
         }
     }
     assert(!"loaded entry did not reach JSR");
