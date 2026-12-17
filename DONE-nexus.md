@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Grid geometry and camera handoff
+
+- The flat-grid generator matches 484 vertices and 121 faces in the title capture. The camera handoff matches three authentic snapshots. The VRAM pool initializer accepts the captured configuration.
+
 ## 2026-12-17 — Source graph projection
 
 - The source graph projection route matches captured-bound camera coordinates, screen words, masks and face flags for 59 retail nodes. Built-in grid geometry is separate.

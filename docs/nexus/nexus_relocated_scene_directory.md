@@ -204,3 +204,25 @@ The real-data test compares camera coordinates, screen words, projection masks
 and face flags for all 59 retail nodes with the captured-bound projection
 route. It uses the same caller-supplied projection state in both paths.
 Run `nexus_title_scene_project_real` with the title camera evidence variables.
+
+## Flat grid geometry and camera handoff
+
+The flat-grid generator emits four source-ordered vertices and a face normal
+per cell. Its frame-8037 comparison matches 484 vertices and 121 face
+indices and normals. Material flags, non-flat terrain and the ceiling path
+remain separate. The generator rejects non-flat corners.
+
+The free-list initializer accepts the runtime configuration at SH-2
+`0x06083476..0x06083494`. The captured base and block count initialize the
+same free-list head. The caller must supply the live configuration.
+
+The camera handoff follows `0x06010d00`: it copies the entity position and
+angles, applies the configuration height and signed vertical step scaled by
+eight, and preserves the separately retained first camera translation.
+Three authenticated snapshots verify the handoff. The source step is the
+signed word at offset 6 of the structure referenced by `0x06064568`.
+Live entity and configuration ownership remain the caller's responsibility.
+
+Run `nexus_live_scene_pose_real` with the title camera evidence variables
+and `FIRESTAFF_NEXUS_TITLE_CAMERA_CONTROL_BUNDLE` and
+`FIRESTAFF_NEXUS_TITLE_CAMERA_UP_BUNDLE`.
