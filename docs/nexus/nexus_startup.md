@@ -2663,3 +2663,13 @@ X/Z calculation. The height is supplied separately. The paired Up test
 resolves the record pointer in captured WRAM and checks the resulting X/Z
 against the captured camera origin. The movement producer and height owner
 remain to be connected to the live game.
+
+For a further diagnostic, pass `--vdp1-words <native.words>` to the
+gameplay frame verifier. Set `FIRESTAFF_NEXUS_NEW_GAME_WORDS` or
+`FIRESTAFF_NEXUS_MOVED_WORDS` to obtain the corresponding word dump.
+The verifier compares direct RGB555 words over black with the retained
+screenshot. New Game has 58,649 direct and 13,031 transparent pixels;
+the paired Up frame has 57,005 direct and 14,675 transparent pixels.
+Both match all screenshot subpixels with zero mismatches. Transparent
+pixels match black in these captures. Other display states still require
+independent VDP2 priority and layer verification.
