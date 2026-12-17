@@ -90,7 +90,7 @@ typedef struct {
     const TheronV1SceneColdShadowsSource *shadow_source;
     TheronV1SceneColdShadows shadows;
     uint8_t flags[6],mode;
-    uint8_t cold_fill[2]; /* $3985/$3986 from authenticated Track 02 bytes. */
+    uint8_t cold_fill[2]; /* $3985/$3986 from the cold-loaded Track 02 sector. */
 } Context;
 typedef struct Bank { uint8_t bytes[2][8192]; } Bank;
 static bool bank_view(void *opaque, uint8_t bank, TheronV1SceneGroundBank *out)
@@ -206,7 +206,7 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
         .stage0_bounds=bounds};
     /* $3810 TAI $3985,$2702,$10FE writes $292B from
      * $3986, then $292C from $3985 and $292D from $3986.
-     * The authenticated source bytes supply the pair. The old
+     * The cold-loaded sector supplies the source pair. The old
      * destination is independently checked against the capture. */
     post.old_292b[0]=c->cold_fill[1];
     post.old_292b[1]=c->cold_fill[0];
@@ -297,9 +297,10 @@ int main(int argc,char **argv)
     theron_v1_world_init(world);
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world,raw,
         (size_t)len,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
-    /* The private cold trace joins the loaded $3810 TAI and
-     * $3985/$3986 to the later RAM transfer. Check the matching
-     * authenticated Track 02 bytes independently of the capture. */
+    /* The private cold CD-port trace reads Track 02 INDEX 01 + 2
+     * through BIOS $EA99. The first 512 destination bytes at $3800
+     * match this sector, including the $3810 TAI and $3985/$3986.
+     * This load is separate from the stage-two dynamic record. */
     /* Verify the first-stage branch and its far-call operand. */
     static const uint8_t expected_first_stage[]={
         0xe6,0xda,0xa5,0xda,0xc9,0x01,0xd0,0x08,0x82,0x20,0xdd,0x45,0x02,0xaf
@@ -308,12 +309,15 @@ int main(int argc,char **argv)
     assert(scene_media_copy_user(raw,(size_t)len,md5,
         0x81800u+2u*8192u+0xc00u,first_stage_code,sizeof first_stage_code));
     assert(!memcmp(first_stage_code,expected_first_stage,sizeof first_stage_code));
+    /* Coordinates use the raw JP INDEX 01 sector origin. The media
+     * adapter adjusts that origin for the corresponding ISO. */
+    const size_t cold_sector_user=(224u+2u)*2048u;
     uint8_t loaded_tai[7],loaded_fill[2];
     static const uint8_t expected_tai[]={0xf3,0x85,0x39,0x02,0x27,0xfe,0x10};
-    assert(scene_media_copy_user(raw,(size_t)len,md5,0x71010u,
+    assert(scene_media_copy_user(raw,(size_t)len,md5,cold_sector_user+0x10u,
         loaded_tai,sizeof loaded_tai));
     assert(!memcmp(loaded_tai,expected_tai,sizeof loaded_tai));
-    assert(scene_media_copy_user(raw,(size_t)len,md5,0x71185u,
+    assert(scene_media_copy_user(raw,(size_t)len,md5,cold_sector_user+0x185u,
         loaded_fill,sizeof loaded_fill));
     free(raw);
     theron_v1_vdc_device_init(&vdc);
