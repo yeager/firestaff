@@ -2358,3 +2358,34 @@ outside this join. Reproduce it with
 /path/to/load-screen.png` against the authenticated Japanese retail data and
 complete trace bundle. The analyzer output is retained as
 `nbg0-palette-screenshot-join.txt` in the external evidence directory.
+
+## Source-backed scene projection and depth ordering
+
+The Nexus scene helpers load Structure2 images and CLUTs from the verified
+DGN, using the palette and material bases from the caller's resource header.
+The loader updates the caller's free list on success and leaves its outputs
+unchanged on failure. The original LEV00 header was overwritten in the captured session.
+The regression reconstructs its two base words from retained loader globals,
+then checks all 82 descriptors, 80 palettes, image bytes, and the final
+allocator head against captured VRAM and WRAM. The header producer and the
+initial free-list configuration remain to be established.
+
+The projected-face depth helper gathers the four camera Z words and applies
+the SH-2 visibility, depth selection and bucket rules. Negative camera depths
+are admitted and nonnegative maximum depth is rejected. Bucket insertion
+retains source order within each bucket. The retail title projection test
+queues 469 textured faces with explicit test sort state. This does not
+establish live scene sort state or authorize a complete frame.
+
+The `nexus_scene_depth_selection_real` test compares 138 SH-2 selections
+and bucket addresses across matching Ymir captures. Set
+`FIRESTAFF_NEXUS_DEPTH_SELECTED_BUNDLE` to the dump directory for PC
+`0x0608f304`, `FIRESTAFF_NEXUS_DEPTH_BOUNDS_BUNDLE` to the dump directory
+for PC `0x0608f1e4`, and `FIRESTAFF_NEXUS_FACE_SELECTION_BUNDLE` to the
+`0x0608f364` dump directory. The test checks the capture hashes. Run
+`ctest -R nexus_scene_depth_selection_real --output-on-failure -V` from
+the configured build directory. It skips when the evidence is not configured.
+
+The live viewport still requires ownership of the complete scene state,
+ordered VDP1 submission, and same-frame VDP2 composition. Source-backed
+projection and capture comparisons alone do not establish gameplay parity.
