@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_DEPTH_BUCKET_H
 #include <stdint.h>
 #include <stddef.h>
+#include "nexus_v1_dungeon.h"
 /* SH-2 0608f16c..0608f35e. The four signed camera depths are
  * 16.16 words. visibility is the 0608ef92 packed flag. mode is the
  * explicit batch override at state+40, face_flags is source face+8.
@@ -10,6 +11,13 @@
  * Screen clipping and command admission are separate operations. */
 int nexus_v1_scene_depth_bucket(const int32_t depths[4], uint32_t visibility,
     int backfaces_enabled, uint16_t face_flags, uint32_t mode,
+    int32_t near_depth, int32_t shift, uint32_t bucket_count, uint32_t *bucket);
+/* Gather the four entry-local camera Z words in source face order.
+ * The camera workspace must retain the original SH-2 partial writes.
+ * Returns zero for invalid indices or a culled face, leaving bucket unchanged. */
+int nexus_v1_scene_face_depth_bucket(const Nexus_V1_DgnStructure3Face *face,
+    const Nexus_V1_DgnStructure3Vector *camera, size_t vertex_count,
+    uint32_t visibility, int backfaces_enabled, uint32_t mode,
     int32_t near_depth, int32_t shift, uint32_t bucket_count, uint32_t *bucket);
 /* Append a command index to a bucket, matching 0608f328..0608f35e.
  * heads/tails use signed 16-bit indices and -1 for an empty head.

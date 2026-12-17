@@ -43,6 +43,23 @@ int nexus_v1_scene_depth_bucket(const int32_t depths[4], uint32_t visibility,
     *bucket=result;
     return 1;
 }
+int nexus_v1_scene_face_depth_bucket(const Nexus_V1_DgnStructure3Face *face,
+    const Nexus_V1_DgnStructure3Vector *camera, size_t vertex_count,
+    uint32_t visibility, int backfaces_enabled, uint32_t mode,
+    int32_t near_depth, int32_t shift, uint32_t count, uint32_t *bucket)
+{
+    int32_t depths[4];
+    unsigned i;
+    if (!face || !camera) return 0;
+    for (i=0;i<4;++i) {
+        size_t index=face->vertex_indexes[i];
+        if (index>=vertex_count) return 0;
+        depths[i]=camera[index].z;
+    }
+    return nexus_v1_scene_depth_bucket(depths,visibility,backfaces_enabled,
+        (uint16_t)(((uint16_t)face->flags<<8)|face->raw_byte_9),mode,
+        near_depth,shift,count,bucket);
+}
 int nexus_v1_scene_bucket_append(int16_t *heads, int16_t *tails,
     size_t buckets, int16_t *links, size_t commands, uint32_t bucket, uint32_t command)
 {

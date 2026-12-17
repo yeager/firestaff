@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_load.h"
+#include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include <stdio.h>
@@ -59,7 +60,8 @@ int main(int argc, char **argv)
     Nexus_V1_LoaderBases bases;
     Nexus_V1_SceneCandidateState reference_state = {0};
     Nexus_V1_SceneBankCandidateState bank_state = {0};
-    size_t candidate_total = 0;
+    size_t candidate_total = 0, queued = 0;
+    int16_t bucket_heads[512], bucket_tails[512], links[8192];
     static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b;
     static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
     int raster_verified = 0, indexed_verified = 0, direct_verified = 0;
@@ -143,6 +145,9 @@ int main(int argc, char **argv)
     bank_state.bank.count = 82;
     count = 61;
     bind_workspace(&a, &ba); bind_workspace(&b, &bb);
+    memset(bucket_heads, 0xff, sizeof(bucket_heads));
+    memset(bucket_tails, 0xff, sizeof(bucket_tails));
+    memset(links, 0xff, sizeof(links));
     if (nexus_v1_title_scene_project_node(&nodes[0], parent, dm, (size_t)dm_size,
             &level, dgn, dgn_size, direction, -0x140000, -0x1999,
             -0x3e800, -0x3e800, 256, 256, &ba, &ra)) return 4;
@@ -202,6 +207,19 @@ int main(int argc, char **argv)
                      x->texture.words.colour != y->texture.words.colour ||
                      x->texture.words.source != y->texture.words.source ||
                      x->texture.words.size != y->texture.words.size)) return 16;
+                if (x->path == NEXUS_V1_FACE_TEXTURED) {
+                    uint32_t bucket;
+                    /* Exercise the source projection and SH-2 bucket insertion
+                     * with explicit test sort state. This is not a live frame. */
+                    if (nexus_v1_scene_face_depth_bucket(&ba.faces[j], ba.camera,
+                            (size_t)ra.vertex_count, ba.flags[j], 0, 0,
+                            -0x140000, 10, 512, &bucket)) {
+                        if (queued >= 8192 || !nexus_v1_scene_bucket_append(bucket_heads,
+                                bucket_tails, 512, links, 8192, bucket, (uint32_t)queued))
+                            return 23;
+                        ++queued;
+                    }
+                }
                 if (raster_verified < 8 && x->path == NEXUS_V1_FACE_TEXTURED &&
                     !(ba.faces[j].fill_selector & 0xff00u)) {
                     Nexus_V1_SceneVdp1RasterState rs = {0};
@@ -252,6 +270,7 @@ int main(int argc, char **argv)
     }
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
-    printf("Raster comparisons: %d indexed, %d direct\n", indexed_verified, direct_verified);
-    return projected == 59 && raster_verified >= 8 && indexed_verified >= 4 ? 0 : 9;
+    printf("Raster comparisons: %d indexed, %d direct; %zu depth-queued faces\n",
+           indexed_verified, direct_verified, queued);
+    return projected == 59 && raster_verified >= 8 && indexed_verified >= 4 && queued > 0 ? 0 : 9;
 }
