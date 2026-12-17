@@ -1,3 +1,14 @@
+## Native attack continuation and portrait ownership (2026-12-17)
+
+ReDMCSB GROUP.C F0209 now retains the next creature event when F0207
+finds no attack target, using F0179 with the nonattacking aspect. Atari
+F0354 uses the retained champion portrait bitmap when available. Amiga
+C009 spell controls remain visible while the inventory is open. The
+original-media handoff checks cover the Amiga transition and the Atari
+portrait test checks its retained pixels. The original Atari chest check
+now includes F0339’s indicator after C025; all tested pixels match. Full
+interactive parity remains open.
+
 ## Source-owned sight and inventory input (2026-12-17)
 
 ReDMCSB GROUP.C F0200/F0209 checks the acting creature before testing

@@ -5860,23 +5860,16 @@ static int m11_csb_csbwin_hud_source_resolver(
     return 1;
 }
 
-/* ReDMCSB PANEL.C F0354 copies M516_CHAMPIONS[].Portrait opaquely to the
- * champion status box at x=ordinal*69+7, y=0 (32x29 pixels). The live Atari
- * runtime retains that portrait as its C026 atlas index, so use the admitted
- * GRAPHICS.DAT crop which supplied the original champion portrait. */
+/* ReDMCSB PANEL.C F0354 copies M516_CHAMPIONS[index].Portrait opaquely
+ * to C175 (32x29). The party mirror's packed bitmap retains those pixels.
+ * A party ordinal is not a C026 portrait ordinal. */
 static int m11_csb_draw_atari_st_inventory_champion_portrait(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *framebuffer)
 {
-    const M11_AssetSlot *portraits;
-    const uint8_t *portrait_pixels = NULL;
     const struct ChampionState_Compat *champion;
-    int portrait_width = 0;
-    int portrait_height = 0;
     int champion_index;
-    int portrait_index;
-    int src_x;
-    int src_y;
+    int left;
 
     if (!state || !profile || state->csbBootProfile != profile || !framebuffer ||
         !state->inventoryPanelActive) {
@@ -5888,29 +5881,42 @@ static int m11_csb_draw_atari_st_inventory_champion_portrait(
         return 0;
     }
     champion = &state->world.party.champions[champion_index];
-    portrait_index = champion->portraitIndex;
-    if (!champion->present || champion->hp.current == 0u ||
-        portrait_index < 0 || portrait_index >= 24) {
-        return 0;
+    if (!champion->present || champion->hp.current == 0u) return 0;
+    left = champion_index * 69 + 7;
+    if (champion->portraitBitmapValid) {
+        for (int y = 0; y < CHAMPION_PORTRAIT_BITMAP_HEIGHT; ++y) {
+            const unsigned char *src = champion->portraitBitmap +
+                y * (CHAMPION_PORTRAIT_BITMAP_WIDTH / 2);
+            unsigned char *dst = framebuffer + y * 320 + left;
+            for (int x = 0; x < CHAMPION_PORTRAIT_BITMAP_WIDTH; x += 2) {
+                unsigned char pair = src[x / 2];
+                dst[x] = (unsigned char)(pair >> 4);
+                dst[x + 1] = (unsigned char)(pair & 15u);
+            }
+        }
+    } else {
+        /* Legacy states without a retained bitmap have only the atlas
+         * fallback. Do not replace a retained native portrait with it. */
+        const M11_AssetSlot *portraits;
+        const uint8_t *portrait_pixels = NULL;
+        int portrait_width = 0, portrait_height = 0;
+        int portrait_index = champion->portraitIndex;
+        int src_x, src_y;
+        if (portrait_index < 0 || portrait_index >= 24 ||
+            !m11_csb_csbwin_hud_source_resolver(
+                state, 26u, &portrait_pixels, &portrait_width,
+                &portrait_height)) return 0;
+        portraits = M11_AssetLoader_Load(&state->assetLoader, 26u);
+        src_x = (portrait_index & 7) * 32;
+        src_y = (portrait_index >> 3) * 29;
+        if (!portraits || !portraits->loaded || !portraits->pixels ||
+            portraits->pixels != portrait_pixels || portrait_width < 256 ||
+            portrait_height < 87 || portraits->width < 256u ||
+            portraits->height < 87u || src_x + 32 > portrait_width ||
+            src_y + 29 > portrait_height) return 0;
+        M11_AssetLoader_BlitRegion(portraits, src_x, src_y, 32, 29,
+                                   framebuffer, 320, 200, left, 0, -1);
     }
-    if (!m11_csb_csbwin_hud_source_resolver(
-            state, 26u, &portrait_pixels, &portrait_width,
-            &portrait_height)) {
-        return 0;
-    }
-    portraits = M11_AssetLoader_Load(&state->assetLoader, 26u);
-    src_x = (portrait_index & 7) * 32;
-    src_y = (portrait_index >> 3) * 29;
-    if (!portraits || !portraits->loaded || !portraits->pixels ||
-        portraits->pixels != portrait_pixels || portrait_width < 256 ||
-        portrait_height < 87 || portraits->width < 256u ||
-        portraits->height < 87u || src_x + 32 > portrait_width ||
-        src_y + 29 > portrait_height) {
-        return 0;
-    }
-    M11_AssetLoader_BlitRegion(portraits, src_x, src_y, 32, 29,
-                               framebuffer, 320, 200,
-                               champion_index * 69 + 7, 0, -1);
     /* PANEL.C F0354 hatches C175 after the opaque portrait when
      * Event71Count_Invisibility is nonzero. Atari GRF1.C F1032 uses
      * G3209_ (AA AA / 55 55) anchored to the screen. */
@@ -13498,7 +13504,9 @@ static int m11_csb_present_amiga_runtime_surface(
     }
     /* F0394 clears G0000 and places C009 in C013 at (233,50).
      * The controls and glyphs are a separate F0393/F0397/F0398 pass. */
-    if (state->spellPanelOpen && !state->inventoryPanelActive &&
+    /* C013's spell area lies outside C003 on Amiga. F0355 changes
+     * only the viewport and secondary input list; C009 remains visible. */
+    if (state->spellPanelOpen &&
         !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
         spell_surface = M11_AssetLoader_Load(
@@ -86019,11 +86027,12 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
                m11_inventory_champion_index(state) == championIndex;
     state->mapOverlayActive = 0;
     /* ReDMCSB PANEL.C F0355:2363,2445 changes G0423 and the secondary
-     * inventory input list, not G0514 or its paid Symbols. Keep the
-     * primary spell controls live across DM1 inventory open/switch/close. */
+     * inventory input list, not G0514 or its paid Symbols. CASTER.C
+     * F0394:75-98 owns C013 independently of C003 on Amiga and F31. */
     if (!m11_is_dm1_source_kind(state->sourceKind) &&
-        !(m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)))
+        !(m11_source_is_csb(state) &&
+          (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+           m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))
         state->spellPanelOpen = 0;
     if (m11_is_dm1_source_kind(state->sourceKind) ||
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {

@@ -8880,6 +8880,31 @@ static void test_csb_f0205_opposite_turn_shared_rng(void)
     }
 }
 
+static void test_c38_no_champion_schedules_next_behavior(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    raw[86] = 17u; /* Giant Wasp, adjacent and facing the party. */
+    profile.party_state.Champions[0].CurrentHealth = 0;
+    profile.csbwin_last_monster_attack_time = UINT32_MAX;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 no-target fixture dispatches");
+    CHECK(profile.csbwin_last_monster_attack_time == 41u,
+          "F0207 is entered before the missing target is detected");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
+              !(profile.active_group_state[0].aspect[0] & 0x80u),
+          "F0207 without a target uses F0179(false)");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+          "F0209 schedules a continuation even when F0207 finds no champion");
+}
+
 static void test_c38_attacking_aspect_continues_without_damage(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -16068,6 +16093,7 @@ int main(void)
     test_c38_source_projectile_random_branches();
     test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();
+    test_c38_no_champion_schedules_next_behavior();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
     test_c38_invisibility_media_sight();

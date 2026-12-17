@@ -3346,6 +3346,44 @@ static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
                 label);
     expect_true(M11_GameView_ToggleInventoryPanel(view) == 0,
                 "Amiga inventory command restores C013 source surface");
+
+
+}
+
+/* Test the spell/inventory transition after a live party has been
+ * admitted, not during the initial empty-party entrance. */
+static void expect_amiga_spell_inventory_transition(M11_GameViewState *view)
+{
+    /* CASTER.C F0394 draws C009 in screen-relative C013, outside C003.
+     * PANEL.C F0355 must leave that independently selected caster visible
+     * across both inventory transitions. Compare the actual rendered page. */
+    {
+        unsigned char spell_before[320 * 200], spell_after[320 * 200];
+        int caster, mismatch = 0;
+        if (!M11_GameView_OpenSpellPanel(view)) {
+            expect_true(0, "Amiga C013 spell area opens before inventory");
+            return;
+        }
+        caster = view->dm1SpellCasting.magicCasterIndex;
+        M11_GameView_Draw(view, spell_before, 320, 200);
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->spellPanelOpen &&
+                    view->dm1SpellCasting.magicCasterIndex == caster,
+                    "Amiga C007 retains the selected C013 spell area");
+        M11_GameView_Draw(view, spell_after, 320, 200);
+        for (int y = 42; y <= 74; ++y)
+            for (int x = 224; x < 320; ++x)
+                /* The dungeon frame carries scanline palette-bank bits.
+                 * Compare native four-bit C013 pixels across the transition. */
+                mismatch += (spell_before[y * 320 + x] & 15u) !=
+                            (spell_after[y * 320 + x] & 15u);
+        expect_true(mismatch == 0, "Amiga C009 remains visible alongside C017");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(!view->inventoryPanelActive && view->spellPanelOpen &&
+                    view->dm1SpellCasting.magicCasterIndex == caster,
+                    "Amiga C011 retains the selected C013 spell area");
+        (void)M11_GameView_CloseSpellPanel(view);
+    }
 }
 
 /* G0449 searches C507..C536 before C081 delegates to F0378/G0456.
@@ -9315,6 +9353,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_fuse_no_chaos(&view);
     expect_amiga_native_f0446_sequence(&view);
     expect_amiga_native_heal_skill(&view);
+    expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
@@ -9592,6 +9631,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_native_spell_families(&view, "A35M");
     expect_amiga_native_fuse_no_chaos(&view);
     expect_amiga_native_heal_skill(&view);
+    expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
@@ -9728,6 +9768,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_f0410_failure_feedback(&view);
     expect_amiga_f0412_potion_dispatch(&view);
     expect_amiga_f0399_rune_mana(&view);
+    expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");
@@ -9846,6 +9887,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_native_live_mirror_and_command_handoff(
         &view, "A31E direct APPB handoff reaches a live native C127 mirror");
     expect_amiga_f0399_rune_mana(&view);
+    expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31E C545 pointer opens the source food/water panel");

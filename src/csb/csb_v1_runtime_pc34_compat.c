@@ -6241,7 +6241,8 @@ static void csb_v1_runtime_schedule_c38_after_attack(
     uint16_t group_thing,
     uint8_t *group_record,
     int creature_count,
-    int creature_index)
+    int creature_index,
+    int is_attacking)
 {
     CSB_V1_RuntimeActiveGroupState *active_group;
     struct DM1CreatureInfo_Compat creature_info;
@@ -6281,7 +6282,7 @@ static void csb_v1_runtime_schedule_c38_after_attack(
         creature_count,
         creature_index,
         &creature_info,
-        1);
+        is_attacking);
     behavior_delay =
         (uint32_t)(creature_info.animationTicks & 0x0f) +
         (uint32_t)csb_v1_runtime_main_random1(profile);
@@ -14841,7 +14842,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         profile, (int)thing_record[4], record->mapX, record->mapY);
                     csb_v1_runtime_schedule_c38_after_attack(
                         profile, record, (uint16_t)thing, thing_record,
-                        creature_count, creature_index);
+                        creature_count, creature_index, 1);
                     return;
                 }
             }
@@ -14861,7 +14862,15 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
              * party is no longer in one of F0229's ordered attack cells.
              * Do not turn that missed target into an attack on an arbitrary
              * living champion. */
-            if (champion_index < 0) return;
+            if (champion_index < 0) {
+                /* GROUP.C F0207 returns false without a target. F0209:2415-2422
+                 * still updates F0179(false) and schedules the next C38/C33;
+                 * dropping the event here permanently stops the creature. */
+                csb_v1_runtime_schedule_c38_after_attack(
+                    profile, record, (uint16_t)thing, thing_record,
+                    creature_count, creature_index, 0);
+                return;
+            }
             csb_v1_runtime_request_creature_attack_sound(
                 profile,
                 (int)thing_record[4],
@@ -14882,7 +14891,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     (uint16_t)thing,
                     thing_record,
                     creature_count,
-                    creature_index);
+                    creature_index, 1);
                 return;
             }
             memset(&combat, 0, sizeof(combat));
@@ -14959,7 +14968,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     (uint16_t)thing,
                     thing_record,
                     creature_count,
-                    creature_index);
+                    creature_index, 1);
                 return;
             }
             /* F0321 accumulates the hit and wounds until F0320 after the
@@ -14982,7 +14991,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 (uint16_t)thing,
                 thing_record,
                 creature_count,
-                creature_index);
+                creature_index, 1);
             return;
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);

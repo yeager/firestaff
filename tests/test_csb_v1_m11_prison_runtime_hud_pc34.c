@@ -283,13 +283,8 @@ static int check_atari_st_inventory_champion_portrait(
     const unsigned char *framebuffer)
 {
     unsigned char *portraits = NULL;
-    int width = 0;
-    int height = 0;
-    int champion_index;
-    int portrait_index;
-    int source_x;
-    int source_y;
-    int y;
+    int width = 0, height = 0, champion_index, y, x;
+    const struct ChampionState_Compat *champion;
     CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
 
     memset(&receipt, 0, sizeof(receipt));
@@ -298,21 +293,32 @@ static int check_atari_st_inventory_champion_portrait(
     champion_index = view->world.party.activeChampionIndex;
     if (champion_index < 0 || champion_index >= view->world.party.championCount ||
         champion_index >= CHAMPION_MAX_PARTY) return 0;
-    portrait_index = view->world.party.champions[champion_index].portraitIndex;
-    if (!view->world.party.champions[champion_index].present ||
-        view->world.party.champions[champion_index].hp.current == 0u ||
-        portrait_index < 0 || portrait_index >= 24 ||
+    champion = &view->world.party.champions[champion_index];
+    if (!champion->present || champion->hp.current == 0u) return 0;
+    if (champion->portraitBitmapValid) {
+        /* F0354 copies the champion's 32x29 bitmap, including color zero. */
+        for (y = 0; y < 29; ++y) {
+            for (x = 0; x < 32; ++x) {
+                unsigned char pair = champion->portraitBitmap[y * 16 + x / 2];
+                unsigned char color = (unsigned char)((x & 1) ? pair & 15u : pair >> 4);
+                if (framebuffer[y * 320 + champion_index * 69 + 7 + x] != color)
+                    return 0;
+            }
+        }
+        return 1;
+    }
+    /* Legacy fallback for states without a retained portrait. */
+    if (champion->portraitIndex < 0 || champion->portraitIndex >= 24 ||
         !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
             graphics_path, 26u, &portraits, &width, &height, &receipt) ||
         !receipt.valid || width < 256 || height < 87) {
         free(portraits);
         return 0;
     }
-    source_x = (portrait_index & 7) * 32;
-    source_y = (portrait_index >> 3) * 29;
     for (y = 0; y < 29; ++y) {
         const unsigned char *expected = portraits +
-            (size_t)(source_y + y) * (size_t)width + (size_t)source_x;
+            (size_t)((champion->portraitIndex >> 3) * 29 + y) * (size_t)width +
+            (size_t)((champion->portraitIndex & 7) * 32);
         const unsigned char *actual = framebuffer +
             (size_t)y * 320u + (size_t)(champion_index * 69 + 7);
         if (memcmp(expected, actual, 32u) != 0) {
@@ -322,6 +328,50 @@ static int check_atari_st_inventory_champion_portrait(
     }
     free(portraits);
     return 1;
+}
+
+/* Exercise F0354 with authentic C026 pixels from a different portrait than
+ * the party slot. A loaded/custom portrait need not match the slot ordinal. */
+static int check_atari_st_inventory_portrait_owner(
+    const char *graphics_path, M11_GameViewState *view)
+{
+    unsigned char *portraits = NULL;
+    unsigned char frame[320 * 200];
+    struct ChampionState_Compat saved, *champion;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
+    int width = 0, height = 0, index, different = 0, ok;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!graphics_path || !view || !view->inventoryPanelActive) return 0;
+    index = view->world.party.activeChampionIndex;
+    if (index < 0 || index >= view->world.party.championCount ||
+        index >= CHAMPION_MAX_PARTY ||
+        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            graphics_path, 26u, &portraits, &width, &height, &receipt) ||
+        !receipt.valid || width < 256 || height < 87) {
+        free(portraits);
+        return 0;
+    }
+    champion = &view->world.party.champions[index];
+    saved = *champion;
+    champion->portraitIndex = 0;
+    champion->portraitBitmapValid = 1;
+    for (int y = 0; y < 29; ++y) {
+        for (int x = 0; x < 32; x += 2) {
+            unsigned char a = portraits[y * width + 32 + x] & 15u;
+            unsigned char b = portraits[y * width + 32 + x + 1] & 15u;
+            champion->portraitBitmap[y * 16 + x / 2] =
+                (unsigned char)((a << 4) | b);
+            if (a != portraits[y * width + x] ||
+                b != portraits[y * width + x + 1]) different = 1;
+        }
+    }
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(view, frame, 320, 200);
+    ok = different && check_atari_st_inventory_champion_portrait(
+        graphics_path, view, frame);
+    *champion = saved;
+    free(portraits);
+    return ok;
 }
 
 static int check_atari_st_runtime_palette(
@@ -1684,7 +1734,9 @@ int main(void)
                       "real Atari F0292 draws the inventory champion name and title in C017");
                 CHECK(check_atari_st_inventory_champion_portrait(
                           profile->graphics_path, &view, base_frame),
-                      "real Atari F0354 draws the selected C026 portrait in its C232 status box");
+                      "real Atari F0354 draws the selected portrait in its C232 status box");
+                CHECK(check_atari_st_inventory_portrait_owner(profile->graphics_path, &view),
+                      "Atari F0354 uses the champion bitmap rather than the party-slot C026 crop");
                 view.v1MouthAnimationFrameCount = 4;
                 view.v1MouthVisualIconIndex = 206;
                 memset(mouth_frame, 0, sizeof(mouth_frame));
@@ -1961,6 +2013,28 @@ int main(void)
                                                 memcpy(expectedPanel + (top[iconSlot] - 33 + iy) * 224 + left[iconSlot],
                                                        atlas + (ay + iy) * aw + ax, 16);
                                         free(atlas);
+                                    }
+                                    /* PANEL.C F0342 calls F0339 after F0333:
+                                     * the action-hand chest paints C018/C019
+                                     * over C025 with color 8 transparent. */
+                                    {
+                                        unsigned char *arrow = NULL;
+                                        int aw = 0, ah = 0;
+                                        CSB_V1_StartupGraphicDecodeReceipt_PC34 arrowReceipt;
+                                        memset(&arrowReceipt, 0, sizeof(arrowReceipt));
+                                        CHECK(csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                                                  profile->graphics_path, view.v1EyePressActive ? 19u : 18u,
+                                                  &arrow, &aw, &ah, &arrowReceipt) &&
+                                                  arrowReceipt.valid && aw == 16 && ah == 9,
+                                              "Atari chest exposes original C018 arrow");
+                                        if (arrow && aw == 16 && ah == 9) {
+                                            for (int ay = 0; ay < ah; ++ay) for (int ax = 0; ax < aw; ++ax) {
+                                                unsigned char pixel = arrow[ay * aw + ax];
+                                                if (pixel != 8u)
+                                                    expectedPanel[(57 + ay) * 224 + 83 + ax] = pixel;
+                                            }
+                                        }
+                                        free(arrow);
                                     }
                                     /* beforeChest already contains the native F0290
                                      * text. F0333 overlays C025 after that text. */
