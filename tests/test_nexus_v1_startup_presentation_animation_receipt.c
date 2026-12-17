@@ -6,6 +6,7 @@
 #include <string.h>
 
 static int failures;
+static int save_hit_calls;
 
 void nexus_v1_save_init(Nexus_V1_SaveManager *mgr, const char *save_dir)
 {
@@ -69,6 +70,7 @@ int nexus_v1_startup_save_hit(int row_count,
                               int y,
                               Nexus_V1_StartupHit *out_hit)
 {
+    ++save_hit_calls;
     (void)row_count;
     (void)x;
     (void)y;
@@ -266,6 +268,8 @@ int main(void)
     Nexus_V1_TitleFrame long_title;
     Nexus_V1_BootFrame long_boot;
     Nexus_V1_StartupMenu menu = {0};
+    Nexus_V1_StartupMenuSnapshot snapshot;
+    Nexus_V1_StartupAction action;
     char save_path[64];
 
     expect(nexus_v1_title_frame(INT_MAX, 224, &long_title) &&
@@ -293,6 +297,15 @@ int main(void)
                !nexus_v1_startup_menu_selected_path(&menu, save_path, 4U) &&
                save_path[0] == '\0',
            "save selection rejects truncated paths");
+    save_hit_calls = 0;
+    (void)nexus_v1_startup_menu_handle_pointer_from_facts(
+        &snapshot, ".", 1U, 0, INT_MAX, 0, 0, &action);
+    (void)nexus_v1_startup_menu_handle_pointer_from_facts(
+        &snapshot, ".", 1U, 0, 1, 0, 0, &action);
+    expect(save_hit_calls == 0, "stale save row counts never reach hit testing");
+    (void)nexus_v1_startup_menu_handle_pointer_from_facts(
+        &snapshot, ".", 1U, 0, 2, 0, 0, &action);
+    expect(save_hit_calls == 1, "matching save row count reaches hit testing");
 
     check_receipt(1,
                   0,

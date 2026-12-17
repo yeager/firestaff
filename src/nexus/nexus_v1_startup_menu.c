@@ -1105,7 +1105,11 @@ int nexus_v1_startup_menu_handle_pointer_from_facts(
 {
     Nexus_V1_StartupHit hit;
 
-    if (!nexus_v1_startup_save_hit(row_count, x, y, &hit)) {
+    /* The visible rows come from the slot mask plus New Game. Reject stale
+     * host counts before hit testing or computing panel coordinates. */
+    if (!snapshot || row_count != nexus_v1_startup_row_count(
+            nexus_v1_startup_slot_mask_clamp(slot_mask)) ||
+        !nexus_v1_startup_save_hit(row_count, x, y, &hit)) {
         nexus_v1_startup_action_clear(out_action);
         return 0;
     }
