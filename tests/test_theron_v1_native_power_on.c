@@ -17,6 +17,25 @@ static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; last_write_address=a; last_write_value=v; return true; }
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
+/* Advance only the hardware clock in bounded batches. Drain audio debt
+ * and acknowledge display frames at their explicit boundaries. */
+static void advance_hardware(TheronV1NativePowerOn *o,uint64_t target)
+{
+    while (o->line.master.elapsed_master<target) {
+        uint64_t ticks=target-o->line.master.elapsed_master;
+        if (ticks>10000u) ticks=10000u;
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            &o->audio,ticks,200,&used);
+        assert(r==THERON_V1_CLOCK_BRIDGE_ADVANCED || r==THERON_V1_CLOCK_BRIDGE_FRAME);
+        assert(used);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
+        while (o->audio.audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(o->audio.audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        if (r==THERON_V1_CLOCK_BRIDGE_FRAME)
+            assert(theron_v1_host_audio_clock_next_frame(&o->audio));
+    }
+}
 static uint8_t *load(const char *path,size_t *size)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -300,15 +319,61 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x45));
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0x45);
             assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x20));
-            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x02));
-            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180d,&value) && value==0x45);
-            /* No fabricated DMA byte when a real CD transfer is due. */
-            drive.phase=THERON_CD_DATA_IN; drive.req=true; drive.ack=false;
-            uint64_t used=99;
-            assert(theron_v1_host_audio_clock_advance(&owner->audio,1,200,&used)==
-                THERON_V1_CLOCK_BRIDGE_ADPCM_BOUNDARY && !used);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x02));
+            assert(!theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x22));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x34));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1809,0x12));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,3));
+            assert(theron_v1_native_power_on_adpcm_device(owner)==&owner->adpcm_device);
+            /* Read real sector bytes through the CD handshake and DMA them
+             * into the native ADPCM RAM. */
+            assert(theron_v1_cd_drive_bind_disc(&drive,m2,m19,&toc));
+            drive.now=owner->line.master.elapsed_master;
+            uint32_t lba=toc.tracks[1].start_lba;
+            uint8_t cmd[]={8,(uint8_t)(lba>>16),(uint8_t)(lba>>8),(uint8_t)lba,1,0};
+            assert(theron_v1_cd_drive_write(&drive,0x1ff801,0x81));
+            assert(theron_v1_cd_drive_write(&drive,0x1ff800,0));
+            for (unsigned j=0;j<sizeof cmd;j++) {
+                assert(theron_v1_cd_drive_write(&drive,0x1ff801,cmd[j]));
+                assert(theron_v1_cd_drive_write(&drive,0x1ff802,0xe0));
+                assert(theron_v1_cd_drive_write(&drive,0x1ff802,0x60));
+            }
+            assert(drive.sector_pending);
+            advance_hardware(owner,drive.sector_due);
+            assert(owner->adpcm_bus.write_pending && drive.ack);
+            uint64_t due=owner->adpcm_bus.write_due;
+            assert(due>drive.now && due==drive.ack_due);
+            advance_hardware(owner,due-1u);
+            uint8_t bytes[2],sector[2048];
+            assert(!theron_v1_adpcm_read(&owner->adpcm_device,0x1234,bytes,1));
+            advance_hardware(owner,due);
+            assert(owner->adpcm_bus.write_pending && drive.ack);
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180b,0));
-            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180b,&value) && value==0);
+            advance_hardware(owner,owner->adpcm_bus.write_due);
+            assert(theron_v1_adpcm_read(&owner->adpcm_device,0x1234,bytes,2));
+            assert(theron_v1_cd_media_read_sector(m2,0,sector));
+            assert(bytes[0]==sector[0] && bytes[1]==sector[1]);
+            assert(!owner->adpcm_bus.write_pending && !drive.ack && drive.req);
+            assert(owner->adpcm_bus.half);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1802,4));
+            TheronV1CpuIrqSample sample;
+            assert(theron_v1_native_power_on_irq_sample(owner,owner->cpu.p,&sample) && (sample.pending&1));
+            /* CPU reads return the previous latch and complete after the
+             * same RAM latency. */
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x0c));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180a,&value) && value==0);
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180c,&value) && (value&0x80));
+            advance_hardware(owner,owner->adpcm_bus.read_due);
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x180a,&value) && value==sector[0]);
+            advance_hardware(owner,owner->adpcm_bus.read_due);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180a,sector[1]));
+            uint64_t write_due=owner->adpcm_bus.write_due;
+            advance_hardware(owner,write_due);
+            assert(theron_v1_adpcm_read(&owner->adpcm_device,0x1236,bytes,1) && bytes[0]==sector[1]);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180b,2));
+            advance_hardware(owner,drive.now+120000u);
+            assert(drive.phase==THERON_CD_STATUS && !(owner->adpcm_dma&3u));
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
@@ -410,7 +475,7 @@ int main(int argc,char **argv)
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
             /* $1808 reads CD data but writes belong to the ADPCM device. */
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x53));
-            assert(last_write_address==0x1ff808u && last_write_value==0x53);
+            assert(owner->adpcm_bus.latch==0x53u);
             owner->reset.reset.irq_window=true;
             owner->reset.reset.irq_pc=0xcb27;
             owner->cpu.pc=0xe8df; owner->cpu.sp=0xf0;

@@ -19,9 +19,10 @@ typedef struct {
     TheronV1NativeResetTimed reset;
     TheronV1IncrementalScanout scanout;
     uint8_t irq_disable_mask;
-    /* ADPCM register control latches; unsupported transfer edges stop at
-     * the bus boundary. The audio schedule owns any active decoder. */
-    uint8_t adpcm_control,adpcm_dma;
+    /* Native ADPCM RAM and timed CD transfer owner. */
+    uint8_t adpcm_dma;
+    TheronV1AdpcmDma adpcm_bus;
+    Theron_V1_AdpcmDevice adpcm_device;
     bool bound,handed_off;
 } TheronV1NativePowerOn;
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
@@ -35,6 +36,9 @@ bool theron_v1_native_power_on_scanout_begin(TheronV1NativePowerOn *,
     const TheronV1HostScanout *);
 bool theron_v1_native_power_on_scanout_finish(TheronV1NativePowerOn *);
 bool theron_v1_native_power_on_scanout_abort(TheronV1NativePowerOn *);
+/* Borrow the native ADPCM RAM/decoder for System Card playback dispatch.
+ * Keep the power-on owner at a stable address. */
+Theron_V1_AdpcmDevice *theron_v1_native_power_on_adpcm_device(TheronV1NativePowerOn *);
 /* Borrow the live physical pad for host sampling. Publish held buttons before
  * executing CPU steps. The port remains owned by the power-on machine. */
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *);

@@ -19,10 +19,6 @@ TheronV1HostAudioClockResult theron_v1_host_audio_clock_advance(
     if (!b || !b->line || !b->audio || b->busy || b->faulted ||
         b->line->busy || b->line->faulted)
         return THERON_V1_CLOCK_BRIDGE_INVALID;
-    if (ticks && b->adpcm_dma && (*b->adpcm_dma&3u) && b->line->cd &&
-        b->line->cd->phase==THERON_CD_DATA_IN && b->line->cd->req &&
-        !b->line->cd->ack)
-        return THERON_V1_CLOCK_BRIDGE_ADPCM_BOUNDARY;
     TheronV1AdpcmSchedule probe=*b->audio;
     switch (theron_v1_adpcm_schedule_advance(&probe,ticks)) {
     case THERON_V1_ADPCM_ADVANCE_OK: break;

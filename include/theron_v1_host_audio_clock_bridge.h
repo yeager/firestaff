@@ -10,9 +10,6 @@ typedef struct {
     TheronV1HostLineClock *line;
     TheronV1AdpcmSchedule *audio;
     bool busy, faulted;
-    /* Optional borrowed $180B latch. A pending CD DMA transfer requires
-     * a timed ADPCM bus owner, which this bridge does not yet execute. */
-    const uint8_t *adpcm_dma;
 } TheronV1HostAudioClockBridge;
 
 typedef enum {
@@ -20,7 +17,6 @@ typedef enum {
     THERON_V1_CLOCK_BRIDGE_FAILED=-2,
     THERON_V1_CLOCK_BRIDGE_BACKPRESSURE=-3,
     THERON_V1_CLOCK_BRIDGE_OVERFLOW=-4,
-    THERON_V1_CLOCK_BRIDGE_ADPCM_BOUNDARY=-5,
     THERON_V1_CLOCK_BRIDGE_ADVANCED=0,
     THERON_V1_CLOCK_BRIDGE_FRAME=1
 } TheronV1HostAudioClockResult;

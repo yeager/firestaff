@@ -45,10 +45,14 @@ The native power-on bus owns $180B and the supported idle, stop and reset
 operations of $180D. The System Card 3 bytes at $F37F and $E84E exercise
 these registers. The pinned [ares PCE I/O implementation](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/io.cpp)
 defines the register readback and DMA latch, and [the control implementation](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/adpcm.cpp)
-defines reset and control edges. The existing audio schedule owns the
-borrowed logical decoder when a BIOS playback is active.
+defines reset and control edges. The native power-on owner holds the
+logical decoder and exposes it for audio scheduling.
 
-Address and length latch edges and playback start are rejected. A pending
-CD data request with DMA enabled stops clock advancement at an explicit
-ADPCM boundary. Timed RAM transfers, DMA service, playback start through
-registers and ADPCM interrupt status remain unimplemented.
+The native bus implements address and length latch edges, timed RAM
+reads and writes, and CD-to-RAM DMA. Ares estimates 20 PCD clocks for RAM
+and SCSI ACK latency. Its 9,216,900 Hz PCD clock is mapped to the project
+master clock using a rational phase. The clock splits at CD and RAM events,
+settles ACK before committing the write, and then accepts the next byte.
+Unwritten RAM reads fail closed. Playback start through the register remains
+unsupported until the decoder clock is owned by the native bus. The
+half-reached interrupt follows the reference's RAM operations.

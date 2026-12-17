@@ -3,6 +3,7 @@
 
 #include "theron_v1_master_scan_clock.h"
 #include "theron_v1_cd_drive.h"
+#include "theron_v1_adpcm_dma.h"
 #include "theron_v1_huc_timer.h"
 #include "theron_v1_host_scan_frame.h"
 
@@ -17,6 +18,7 @@ typedef struct {
     bool bound, busy, faulted, between_frames;
     TheronV1CdDrive *cd;
     TheronV1HucTimer *timer;
+    TheronV1AdpcmDma *adpcm_dma;
 } TheronV1HostLineClock;
 
 typedef enum {
@@ -40,6 +42,9 @@ bool theron_v1_host_line_clock_attach_cd(TheronV1HostLineClock *,TheronV1CdDrive
 /* Attach a live timer at the current clock epoch. The timer is borrowed and
  * must only be advanced by this clock while attached. */
 bool theron_v1_host_line_clock_attach_timer(TheronV1HostLineClock *,TheronV1HucTimer *);
+
+/* Attach a borrowed ADPCM bus at the common CD/master epoch. */
+bool theron_v1_host_line_clock_attach_adpcm_dma(TheronV1HostLineClock *,TheronV1AdpcmDma *);
 
 /* Pure preflight for an advance, including budget and counter bounds. */
 bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *owner,

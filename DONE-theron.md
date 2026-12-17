@@ -1,3 +1,7 @@
+## 2026-12-17 — time native CD to ADPCM transfers
+
+- Own ADPCM RAM, address latches, delayed accesses and CD DMA on the shared master clock. Test complete sector transfers and IRQ state on trv2. Timing uses the pinned Ares estimate. Register-triggered playback remains open.
+
 ## 2026-12-17 — restore native IRQ after palette transfer
 
 - Resume reset after the live palette transfer and IRQ epilogue. Authentic JP/US cold tests reach $CCBD, and the pinned capture comparison passes on trv2.

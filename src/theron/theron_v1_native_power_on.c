@@ -5,7 +5,9 @@ static uint8_t live_irq_status(const TheronV1NativePowerOn *o,uint8_t fallback)
     uint8_t status=fallback&4u;
     if (o->line.timer) status=theron_v1_huc_timer_pending(o->line.timer) ? 4u : 0u;
     if (o->line.display && o->line.display->irq_asserted) status|=2u;
-    if (o->line.cd && theron_v1_cd_drive_irq_pending(o->line.cd)) status|=1u;
+    if (o->line.cd && (theron_v1_cd_drive_irq_pending(o->line.cd) ||
+        (o->adpcm_bus.half && (o->line.cd->port2&4u)) ||
+        (o->adpcm_bus.end && (o->line.cd->port2&8u)))) status|=1u;
     return status;
 }
 static bool irq_register(uint32_t a)
@@ -30,17 +32,17 @@ static bool read_io(void *context,uint32_t a,uint8_t *v)
     /* Pinned reference: ares PCE pcd/io.cpp and adpcm.cpp at
      * 43af5c298b70815aa23b165f344c38a8f37b7d97. */
     if (a==0x1ff80bu) { *v=o->adpcm_dma; return true; }
-    if (a==0x1ff80du) {
-        const Theron_V1_AdpcmDevice *d=o->audio.audio->host.device;
-        *v=(uint8_t)(o->adpcm_control|((d && d->busy) ? 0x20u : 0u));
-        return true;
-    }
+    if (a==0x1ff80au || a==0x1ff80cu || a==0x1ff80du)
+        return theron_v1_adpcm_dma_read(&o->adpcm_bus,(uint8_t)a,
+            o->line.master.elapsed_master,v);
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_read(&o->pad,a,v);
     if (a==0x1ff803u) {
         uint8_t other,cd;
         if (!o->raw.read_other(o->raw.other_context,a,&other) ||
             !theron_v1_cd_drive_read(o->line.cd,a,&cd)) return false;
-        *v=(uint8_t)((other&~0x62u)|(cd&0x62u)); return true;
+        *v=(uint8_t)((other&~0x6eu)|(cd&0x62u)|
+            (o->adpcm_bus.half ? 4u : 0u)|(o->adpcm_bus.end ? 8u : 0u));
+        return true;
     }
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
         a==0x1ff804u || a==0x1ff808u) return theron_v1_cd_drive_read(o->line.cd,a,v);
@@ -56,24 +58,13 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
         if (o->line.timer) { theron_v1_huc_timer_ack(o->line.timer); return true; }
     }
     if (a==0x1ff80bu) { o->adpcm_dma=v; return true; }
-    if (a==0x1ff80du) {
-        TheronV1AdpcmHost *host=&o->audio.audio->host;
-        Theron_V1_AdpcmDevice *d=host->device;
-        if (v&0x80u) {
-            if (d) theron_v1_adpcm_stop(d);
-            theron_v1_adpcm_host_reset(host);
-            o->adpcm_control=0;
-            return true;
-        }
-        /* Address/length latch edges and playback start need the timed
-         * ADPCM bus. Reject before changing any state. */
-        if (v&0x3au) return false;
-        if (d && d->busy) {
-            theron_v1_adpcm_stop(d);
-            theron_v1_adpcm_host_reset(host);
-        }
-        o->adpcm_control=v&0x45u;
-        return true;
+    if (a==0x1ff808u || a==0x1ff809u || a==0x1ff80au || a==0x1ff80du) {
+        bool ok=theron_v1_adpcm_dma_write(&o->adpcm_bus,(uint8_t)a,
+            o->line.master.elapsed_master,v);
+        if (ok && a==0x1ff80du && !o->adpcm_device.busy &&
+            o->audio.audio->host.device==&o->adpcm_device)
+            theron_v1_adpcm_host_reset(&o->audio.audio->host);
+        return ok;
     }
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_write(&o->pad,a,v);
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
@@ -99,7 +90,9 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
         !theron_v1_host_line_clock_bind(&o->line,display,control,0,0,scan,context) ||
         !theron_v1_host_line_clock_attach_cd(&o->line,cd) ||
         !theron_v1_host_audio_clock_bind(&o->audio,&o->line,audio)) return false;
-    o->audio.adpcm_dma=&o->adpcm_dma;
+    theron_v1_adpcm_init(&o->adpcm_device);
+    if (!theron_v1_adpcm_dma_bind(&o->adpcm_bus,&o->adpcm_device,&o->adpcm_dma) ||
+        !theron_v1_host_line_clock_attach_adpcm_dma(&o->line,&o->adpcm_bus)) return false;
     theron_v1_scene_physical_pad_bind(&o->pad,0,NULL,NULL,NULL);
     if (!theron_v1_native_reset_timed_bind(&o->reset,&o->bus,&o->cpu,&o->audio,
         THERON_CPU_CLOCK_LOW)) return false;
@@ -147,6 +140,11 @@ bool theron_v1_native_power_on_scanout_abort(TheronV1NativePowerOn *o)
     if (!theron_v1_incremental_scanout_abort(&o->scanout)) return false;
     restore_power_scan_callback(o,callback,context);
     return true;
+}
+
+Theron_V1_AdpcmDevice *theron_v1_native_power_on_adpcm_device(TheronV1NativePowerOn *o)
+{
+    return o && o->bound ? &o->adpcm_device : NULL;
 }
 
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *o)

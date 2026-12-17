@@ -38,6 +38,14 @@ bool theron_v1_host_line_clock_attach_timer(TheronV1HostLineClock *o,TheronV1Huc
     return true;
 }
 
+bool theron_v1_host_line_clock_attach_adpcm_dma(TheronV1HostLineClock *o,TheronV1AdpcmDma *d)
+{
+    if (!o || !o->bound || o->busy || o->faulted || o->between_frames ||
+        o->adpcm_dma || !o->cd || !d || !d->bound ||
+        o->cd->now!=o->master.elapsed_master) return false;
+    o->adpcm_dma=d; return true;
+}
+
 bool theron_v1_host_line_clock_can_advance(const TheronV1HostLineClock *o,
     uint64_t ticks,uint64_t budget)
 {
@@ -73,10 +81,25 @@ TheronV1HostLineClockResult theron_v1_host_line_clock_advance(
     while (left) {
         uint64_t distance=THERON_MASTER_TICKS_PER_LINE-o->master.phase;
         uint64_t part=left<distance ? left : distance;
+        if (o->adpcm_dma) {
+            uint64_t now=o->master.elapsed_master;
+            if (!theron_v1_cd_drive_advance(o->cd,0) ||
+                !theron_v1_adpcm_dma_sync(o->adpcm_dma,o->cd,now)) {
+                o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
+            }
+            uint64_t next=theron_v1_adpcm_dma_next_event(o->adpcm_dma);
+            if (o->cd->sector_pending && o->cd->sector_due<next) next=o->cd->sector_due;
+            if (o->cd->ack_pending && o->cd->ack_due<next) next=o->cd->ack_due;
+            if (next>now && next-now<part) part=next-now;
+        }
         /* Deliver CD events through this boundary before any scan callback
          * can observe the device. CPU accesses occur at the caller's
          * instruction boundary, as in the existing clock contract. */
         if (o->cd && !theron_v1_cd_drive_advance(o->cd,part)) {
+            o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
+        }
+        if (o->adpcm_dma &&
+            !theron_v1_adpcm_dma_sync(o->adpcm_dma,o->cd,o->master.elapsed_master+part)) {
             o->faulted=true; o->busy=false; return THERON_HOST_LINE_CLOCK_FAILED;
         }
         if (o->timer && !theron_v1_huc_timer_advance(o->timer,part)) {
