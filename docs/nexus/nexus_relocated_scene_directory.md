@@ -335,3 +335,9 @@ The caller supplies the source-owned entity and configuration values.
 The real-data test reconstructs the captured camera origin and compares all
 61 transforms with the explicit-window route. It also checks rejection of
 an out-of-range position. Binding the live entity owner remains open.
+
+Plain ground selectors can be mapped back to their Structure2 source index for
+the source-verified VDP1 raster path. The adapter checks the candidate's
+descriptor index and rejects special selectors. The real-data title test
+renders a ground face against the loaded texture bank. This verifies a face
+handoff, with explicit raster state, and leaves frame submission open.

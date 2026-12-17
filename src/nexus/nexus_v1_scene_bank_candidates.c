@@ -109,3 +109,21 @@ int nexus_v1_scene_ground_bank_candidates(const Nexus_V1_FlatGridProjection *rec
     return candidates(receipt->face_count, receipt->vertex_count, p, &ground,
                       output, capacity, count, 1);
 }
+
+int nexus_v1_scene_ground_texture_face(const Nexus_V1_DgnStructure3Face *face,
+    const Nexus_V1_SceneFaceCandidate *candidate, uint16_t base,
+    Nexus_V1_DgnStructure3Face *source_face)
+{
+    Nexus_V1_DgnStructure3Face result;
+    unsigned slot;
+    if (!face || !candidate || !source_face || !(face->flags & 0x40u) ||
+        candidate->path != NEXUS_V1_FACE_TEXTURED ||
+        (face->fill_selector & 0xc800u) || face->fill_selector < base) return 0;
+    slot = (unsigned)face->fill_selector - base;
+    if (slot >= 32u || (unsigned)base + slot > 0x7ffu ||
+        candidate->texture.descriptor_index != (unsigned)base + slot) return 0;
+    result = *face;
+    result.fill_selector = (uint16_t)slot;
+    *source_face = result;
+    return 1;
+}

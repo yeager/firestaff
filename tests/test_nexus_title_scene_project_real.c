@@ -227,6 +227,32 @@ int main(int argc, char **argv)
                       x->texture.words.size != y->texture.words.size))) return 27;
             }
             if (!textured || !skipped) return 29;
+            {
+                size_t rasterized = 0;
+                Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
+                    bases.material_base, palette, vram, sizeof(vram)};
+                Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
+                Nexus_V1_SceneVdp1RasterState rs = {0};
+                Nexus_V1_SceneVdp1PacketState ps = {0};
+                rs.state_verified = rs.source_palette_active = rs.single_density = 1;
+                rs.local_x = 160; rs.local_y = 112;
+                rs.sys_clip_h = rs.user_clip_x1 = 319;
+                rs.sys_clip_v = rs.user_clip_y1 = 223;
+                rs.user_clip_verified = rs.even_odd_verified = rs.vram_verified = 1;
+                rs.vram_le = vram_le; rs.vram_size = sizeof(vram_le);
+                memset(&raster_a, 0, sizeof(raster_a));
+                memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+                for (j = 0; j < na && !rasterized; ++j) {
+                    Nexus_V1_DgnStructure3Face source_face;
+                    Nexus_V1_SceneVdp1RasterReceipt rr;
+                    if (nexus_v1_scene_ground_texture_face(&ba.faces[j], &bank_candidates[j],
+                            selector, &source_face) &&
+                        nexus_v1_scene_vdp1_rasterize_bank_words(&raster_a, dgn, dgn_size, 1,
+                            &source_face, &bank_candidates[j].texture, &bank, &ps, &rs, &ws, &rr) &&
+                        rr.pixels_written) ++rasterized;
+                }
+                if (!rasterized) return 35;
+            }
             na = 123;
             if (nexus_v1_scene_ground_bank_candidates(&ga, &ba, &bank_state,
                     bank_candidates, ga.face_count - 1, &na) || na != 123) return 30;

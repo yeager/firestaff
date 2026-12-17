@@ -35,4 +35,10 @@ int nexus_v1_scene_ground_bank_candidates(const Nexus_V1_FlatGridProjection *rec
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *state,
     Nexus_V1_SceneFaceCandidate *output, size_t capacity, size_t *count);
+/* Resolve a plain ground selector to its DGN Structure2 source index for
+ * texture decoding. The candidate must refer to the same loaded bank.
+ * Animated and special selectors are unsupported. */
+int nexus_v1_scene_ground_texture_face(const Nexus_V1_DgnStructure3Face *face,
+    const Nexus_V1_SceneFaceCandidate *candidate, uint16_t selector_base,
+    Nexus_V1_DgnStructure3Face *source_face);
 #endif
