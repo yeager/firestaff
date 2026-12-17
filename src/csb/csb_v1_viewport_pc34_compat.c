@@ -4630,6 +4630,49 @@ static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
  * D0R and D0C before F0115. F0112:4360-4470 tests the corresponding
  * upper-map open pit. MEDIA720 uses C068/C870, flipped C068/C872,
  * and C069/C871 respectively, with C10 transparency. C696 owns placement. */
+/* F0125/F0126 call F0112 before F0113. Admit a single side
+ * teleporter with an open ceiling pit only when all D0 squares are
+ * otherwise empty and no other ceiling pit can overlap the deferred field. */
+static int csb_v1_viewport_single_d0_teleporter_ceiling(
+    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    int selected = 0, pits = 0;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
+        cfg->post_teleport_projectile_handoff_count) return 0;
+    if (cfg->runtime_projectiles)
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return 0;
+    if (cfg->runtime_explosions)
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            if (cfg->runtime_explosions->entries[i].reserved0 &&
+                cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
+    for (int side = -1; side <= 1; ++side) {
+        int sx, sy, above, raw;
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0 || (raw & 0x10)) return 0;
+        if (((raw >> 5) & 7) == 5 && side && (raw & 0x0c) == 0x0c) {
+            if (selected) return 0;
+            selected = side;
+        } else if (((raw >> 5) & 7) != 1) return 0;
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            dungeon, runtime->current_level, -1, &sx, &sy);
+        if (above >= 0) {
+            raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
+            if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) {
+                if (pits) return 0;
+                pits = side + 2;
+            }
+        }
+    }
+    return selected && pits == selected + 2;
+}
+
 static void csb_v1_viewport_draw_native_d0_ceiling_pits(
     CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
 {
@@ -4697,7 +4740,8 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         /* F0172 converts closed/invisible teleporters to corridors.
          * Visible fields require separate ordering. */
         if (raw < 0 || (raw & 0x10) ||
-            (((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)) return;
+            (((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c &&
+             !csb_v1_viewport_single_d0_teleporter_ceiling(cfg, dir, x, y))) return;
     }
     if (cfg->runtime_explosions) {
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
@@ -4800,7 +4844,8 @@ static int csb_v1_viewport_native_side_teleporters(
             dungeon, runtime->current_level, -1, &above_x, &above_y);
         if (above >= 0) {
             raw = csb_v1_dungeon_get_raw_square(dungeon, above, above_x, above_y);
-            if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) return 0;
+            if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08) &&
+                !csb_v1_viewport_single_d0_teleporter_ceiling(cfg, dir, x, y)) return 0;
         }
     }
     if (!teleporters[0] && !teleporters[1]) return 0;

@@ -25107,17 +25107,38 @@ int csb_v1_runtime_f0274_is_object_in_party_possession_pc34(
         dungeon, csb_v1_runtime_export_leader_hand_thing(profile), object_type);
 }
 
-static int csb_v1_runtime_f0276_pc34_version_checker_passes(
-    int sensor_data)
+static int csb_v1_runtime_f0276_version_checker_passes(
+    const CSB_V1_RuntimeProfile *profile, int sensor_data)
 {
-    /* ReDMCSB MOVESENS.C F0276 C009 performs this PC34-only comparison
-     * directly against its compiled engine value.  It is not a caller- or
-     * save-provided version field: retaining it here prevents a restored
-     * profile from selecting a substitute engine mode. */
-    enum { CSB_V1_F0276_PC34_VERSION_CHECKER_MAX = 34 };
-
-    return sensor_data >= 0 &&
-        sensor_data <= CSB_V1_F0276_PC34_VERSION_CHECKER_MAX;
+    /* MOVESENS.C F0276 C009 compares against the compiled edition.
+     * The sensor is not used in the original dungeons. The legacy F20
+     * enum names identify the F20E/F20J editions for this comparison. */
+    int version;
+    if (!profile || sensor_data < 0) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST_F20E:
+    case CSB_V1_VARIANT_ST_F20J:
+        version = 20;
+        break;
+    case CSB_V1_VARIANT_ST21_EN:
+        version = 21;
+        break;
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+        version = 31;
+        break;
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        version = 35;
+        break;
+    default:
+        version = 34;
+        break;
+    }
+    return sensor_data <= version;
 }
 
 static void csb_v1_runtime_process_party_floor_sensors_at_level(
@@ -25321,7 +25342,8 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                 thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
                 continue;
             }
-            trigger = csb_v1_runtime_f0276_pc34_version_checker_passes(sensor_data) &&
+            trigger = csb_v1_runtime_f0276_version_checker_passes(
+                profile, sensor_data) &&
                 csb_v1_runtime_save_clock_is_current(profile);
             break;
         default:

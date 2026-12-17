@@ -3004,3 +3004,12 @@ and overlapping long sounds remain unverified.
 The D0 mixed-field pass now handles a left teleporter and right fluxcage
 in F0125/F0126 order. A targeted rendering test checks both fields, pixel
 output and random-state ordering. Matched original frames remain open.
+
+CSB F0276 C009 version sensors now compare against the compiled edition
+version. A movement fixture checks the boundary across editions. ReDMCSB
+notes that original dungeons do not use this sensor.
+
+The bounded D0 side-teleporter pass now composes an open ceiling pit on
+the same side before the teleporter, matching F0125/F0126. Tests cover
+both sides, graphics, geometry and RNG order. Other mixed effects and
+matched original frames remain open.

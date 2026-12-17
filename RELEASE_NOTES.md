@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct D0 ceiling and side-teleporter composition for CSB.
+
+- Correct CSB version-sensor thresholds for each edition.
+
 - Correct CSB D0 mixed teleporter and fluxcage rendering order.
 
 - Correct CSB FM Towns entrance rattle timing and PCM handoff wait.

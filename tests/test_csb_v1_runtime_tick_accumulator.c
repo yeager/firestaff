@@ -16008,6 +16008,65 @@ static void test_csb_stairs_sensor_source_versions(void)
     }
 }
 
+/* MOVESENS.C F0276 C009: the comparison is compiled per edition.
+ * ReDMCSB notes this sensor is absent from original dungeons. */
+static void test_floor_version_checker_edition_thresholds(void)
+{
+    static const struct {
+        CSB_V1_VariantId variant;
+        int maximum;
+    } cases[] = {
+        { CSB_V1_VARIANT_ST20_EN, 20 },
+        { CSB_V1_VARIANT_ST21_EN, 21 },
+        { CSB_V1_VARIANT_ST_F20E, 20 },
+        { CSB_V1_VARIANT_ST_F20J, 20 },
+        { CSB_V1_VARIANT_REFERENCE_I34_EN, 34 },
+        { CSB_V1_VARIANT_AMIGA31_EN, 31 },
+        { CSB_V1_VARIANT_AMIGA35_EN, 35 },
+        { CSB_V1_VARIANT_FMTOWNS_EN, 31 },
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int offset;
+        for (offset = 0; offset <= 1; ++offset) {
+            CSB_V1_RuntimeProfile profile;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_PartyState party;
+            struct Dm1V1InputCommandQueuePc34Compat queue;
+            CSB_V1_InputCommandRuntimeResult result;
+            uint8_t raw[128];
+            make_real_format_sensor_dungeon(
+                &dungeon, raw, sizeof(raw), 1, 1, (uint8_t)(1u << 5),
+                9u, (uint16_t)(DM1_EFFECT_SET << 3),
+                make_sensor_target(2, 0, 0));
+            test_put_le16(raw, 70, (uint16_t)(((cases[i].maximum + offset) << 7) | 9u));
+            raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+            csb_v1_runtime_init(&profile, NULL);
+            profile.variant_id = cases[i].variant;
+            profile.dungeon_handle = &dungeon;
+            seed_two_champion_party(&party);
+            party.ChampionCount = 1;
+            party.PartyMapX = 1;
+            party.PartyMapY = 2;
+            party.PartyDirection = CSB_V1_DIR_NORTH;
+            CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+                  "version checker imports party");
+            profile.party_x = 1;
+            profile.party_y = 2;
+            profile.party_dir = CSB_V1_DIR_NORTH;
+            DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+            CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                      &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1,
+                  "version checker queues forward");
+            CHECK(csb_v1_runtime_process_input_queue(
+                      &profile, &queue, 0, 0, 0, &result) == 1,
+                  "version checker processes forward");
+            CHECK(result.sensor_trigger_count == (offset == 0 ? 1 : 0),
+                  "C009 compares against its compiled edition version");
+        }
+    }
+}
+
 static void test_input_floor_sensor_leave_before_enter(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -20065,6 +20124,7 @@ int main(void)
     test_csb_blocked_input_variant_policy();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_csb_stairs_sensor_source_versions();
+    test_floor_version_checker_edition_thresholds();
     test_input_floor_sensor_leave_before_enter();
     test_input_turn_nondirectional_hold_sensor();
     test_input_turn_directional_floor_sensor();
