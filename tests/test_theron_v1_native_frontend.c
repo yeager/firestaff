@@ -1,4 +1,5 @@
 #include "theron_v1_native_frontend.h"
+#include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_cd_toc.h"
 #include "theron_v1_track19_inventory.h"
 #include "theron_v1_track02.h"
@@ -42,6 +43,8 @@ int main(int argc,char **argv)
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
         .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
     };
+    bool run_stage=getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
+    if (run_stage) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
     if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
     else {
@@ -51,6 +54,38 @@ int main(int argc,char **argv)
     TheronV1NativeFrontendConfig invalid=c; invalid.md5_02="invalid";
     assert(!theron_v1_native_frontend_open(&invalid));
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    if (run_stage) {
+        /* Hold Run at the live game handoff. Verify the source dispatch
+         * reaches the tile routine selected by the original JP/US data. */
+        bool selected=false, cleared=false;
+        unsigned frames=0,steps=0;
+        TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
+        while (steps++<5000000u && frames<150 && result==THERON_FRONTEND_STEP) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==0x4910u) selected=true;
+            if (selected && pc==0x40e4u) { cleared=true; break; }
+            result=theron_v1_native_frontend_step(s,200);
+            if (result==THERON_FRONTEND_AUDIO) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                assert(theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX));
+                result=THERON_FRONTEND_STEP;
+            } else if (result==THERON_FRONTEND_FRAME) {
+                ++frames;
+                uint8_t held=theron_v1_native_frontend_game_started(s) ? THERON_PAD_RUN : 0;
+                assert(theron_v1_native_frontend_pad(s,held,true));
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+                assert(theron_v1_native_frontend_next_frame(s));
+                result=THERON_FRONTEND_STEP;
+            }
+        }
+        fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
+            frames,theron_v1_native_frontend_pc(s),result);
+        assert(frames && selected && cleared);
+        theron_v1_native_frontend_close(s);
+        free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+        return 0;
+    }
     assert(theron_v1_native_frontend_pad(s,0,true));
     assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
     unsigned frames=0,game_frames=0,ready_frames=0,steps=0;

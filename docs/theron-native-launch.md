@@ -275,3 +275,22 @@ The live frontend test remains the integration check for the complete
 sequence. Reaching an individual source routine does not establish dungeon
 rendering or interactive gameplay. Unsupported branches stop at their
 current CPU address.
+
+## Held Run startup
+
+The native frontend regression holds the physical Run button from the live
+handoff and checks the original JP and US dispatch paths through $4214 and
+the selected $4916 stage. The stage dispatch table includes entries that
+overlap executable code. The tests read the original mapped bytes and retain
+the live stack and work RAM.
+
+The separate frontend frame test checks frame publication and audio. A published
+frame can still be blank during startup. The held-Run test establishes the
+selected startup path, while dungeon rendering and interactive parity remain
+under development.
+
+The game RAM interrupt now also owns the $5120 descriptor setup, $519F
+dispatch, $5163/$517A record processing and the $555E record builder.
+The $533D command decoder and $53A8 command handler retain their live
+caller frames. Other computed command handlers require their own source
+owners.

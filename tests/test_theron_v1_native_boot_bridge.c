@@ -645,6 +645,29 @@ int main(int argc,char **argv)
             uint8_t op;
             assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x40d9u+i),&op) && op==0xea);
         }
+        /* Exercise the tile stage against the live stream and work RAM
+         * at this root-stack checkpoint. The full interactive run selects
+         * $4916 instead. */
+        TheronV1ColdCpu tile=*cpu;
+        tile.pc=0x4214; tile.y=0; tile.sp=0xff;
+        uint8_t parameter,work;
+        uint16_t tile_stream=(uint16_t)(ram[0x1c]|((uint16_t)ram[0x1d]<<8));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(tile_stream+1u),&parameter));
+        assert(theron_v1_scene_cold_bus_read(bus,0x3008,&work));
+        for (unsigned n=0;n<20 && tile.pc!=0x4f5e;n++) {
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,&tile,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"tile test rejected %04x sp=%02x p=%02x\n",tile.pc,tile.sp,tile.p); abort();
+            }
+            assert(cycles);
+        }
+        uint8_t a,bv,cval;
+        assert(tile.pc==0x4f5e && tile.sp==0xfb && tile.a==2);
+        assert(theron_v1_scene_cold_bus_read(bus,0x4ec1,&a) && a==parameter);
+        assert(theron_v1_scene_cold_bus_read(bus,0x4d7b,&bv) && bv==parameter);
+        assert(theron_v1_scene_cold_bus_read(bus,0x3009,&cval) &&
+            cval==(uint8_t)(4u*parameter+work));
+        puts("PASS: authentic tile-stage parameter and transfer call");
         puts("PASS: authentic stage install and live joy retry jump");
         puts("PASS: authentic stage call trampoline");
         puts("PASS: authentic stage one branches and next dispatch");

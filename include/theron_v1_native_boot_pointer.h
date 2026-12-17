@@ -45,4 +45,13 @@ bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_native_stage_restart_owns(uint16_t pc);
 bool theron_v1_native_stage_restart_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* Stage $4214 copies one stream parameter into the tile work area,
+ * executes the shared transfer helper and advances the stream. */
+bool theron_v1_native_stage_tile_owns(uint16_t pc);
+bool theron_v1_native_stage_tile_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+/* Stage $4916 clears the selected work record through $4F11. */
+bool theron_v1_native_stage_work_clear_owns(uint16_t pc);
+bool theron_v1_native_stage_work_clear_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif
