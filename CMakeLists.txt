@@ -72254,3 +72254,14 @@ add_executable(test_nexus_v1_scene_face_gather
 target_include_directories(test_nexus_v1_scene_face_gather PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_face_gather COMMAND test_nexus_v1_scene_face_gather)
 set_tests_properties(nexus_v1_scene_face_gather PROPERTIES LABELS "nexus;projection")
+
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+    add_executable(test_nexus_v1_scene_project_node tests/test_nexus_v1_scene_project_node.c)
+    target_link_libraries(test_nexus_v1_scene_project_node PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_scene_project_node COMMAND test_nexus_v1_scene_project_node)
+    set_tests_properties(nexus_v1_scene_project_node PROPERTIES LABELS "nexus;projection")
+
+    add_executable(nexus_v1_scene_project_node_retail_probe
+        tests/test_nexus_v1_scene_project_node_retail_probe.c)
+    target_link_libraries(nexus_v1_scene_project_node_retail_probe PRIVATE firestaff_nexus)
+endif()

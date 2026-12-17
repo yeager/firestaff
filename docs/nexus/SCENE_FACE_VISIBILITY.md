@@ -129,3 +129,26 @@ python3 scripts/verify_nexus_ymir_scene_face_gather.py \
   --lookups /path/to/lookup/dumps --end /path/to/end/dumps \
   --library ./gather.so --frame 1605 --require-matches 137
 ```
+
+## Scene node binding
+
+`nexus_v1_scene_project_node` connects a camera-space scene transform to
+a uniquely matching Structure3 entry in the supplied level. It checks
+the captured node's mesh pointer, compares geometry, extracts the source
+entry and compares its normals with the captured mesh. It then projects
+the mesh using the caller's workspace and projection parameters.
+The supplied level and transform must belong to the same source context.
+This operation leaves material and draw admission to the caller.
+
+The retail probe exercises the native binding and projection using a
+hash-verified DGN. With the Japanese frame 1605 scene capture and
+`LEV01.DGN`, 15 of 18 nodes bound uniquely and projected 310 faces.
+The probe uses a zero direction for the face flag calculation, so its
+counts establish geometry binding and projection only. The separate
+face visibility comparison verifies flags against captured inputs.
+
+Build the `nexus_v1_scene_project_node_retail_probe` target and run
+`scripts/verify_nexus_ymir_scene_project_node.py` with the scene capture,
+DM.BIN, DGN, repository, scene helper shared library and probe executable.
+The script verifies the DGN hash against the repository manifest before
+passing the captured scene transforms to the probe.
