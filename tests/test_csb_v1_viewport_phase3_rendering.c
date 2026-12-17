@@ -1039,6 +1039,75 @@ static int test_side_teleporter_provider(void *user, int index,
     return 1;
 }
 
+static int test_ceiling_pit_graphic(void *user, int index,
+                                    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[170 * 4];
+    (void)user;
+    if (index != 69) return 0;
+    memset(bitmap, 7, sizeof(bitmap));
+    bitmap[1] = 10;
+    *pixels = bitmap;
+    *width = 170;
+    *height = 4;
+    return 1;
+}
+
+static int test_ceiling_pit_geometry(void *user, int graphic, int zone,
+                                     int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (graphic != 69 || zone != 871 || width != 170 || height != 4) return 0;
+    ++*calls;
+    *x = 27;
+    *y = 0;
+    return 1;
+}
+
+static void test_native_d0c_ceiling_pit(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], screen[320 * 200], closed_pixel;
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_ceiling_pit_graphic;
+    cfg.floor_pit_geometry_callback = test_ceiling_pit_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    raw[49 + 3 * 7 + 3] = 0x48;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.geometry", calls, 1);
+    check_int("ceiling.d0c.native_pixel", screen[27], 7);
+    closed_pixel = screen[28];
+    check_true("ceiling.d0c.transparent", closed_pixel != 10);
+    raw[49 + 3 * 7 + 3] = 0x40;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0c.closed_no_geometry", calls, 1);
+}
+
 static int test_side_teleporter_then_object(
     void *user, const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit,
     uint8_t *screen, int stride)
@@ -5199,6 +5268,7 @@ int main(void)
     test_null_framebuffer_render_is_noop();
     test_native_party_fluxcage_field();
     test_native_d0_side_fluxcage_fields();
+    test_native_d0c_ceiling_pit();
     test_native_empty_d0_side_teleporters();
     test_native_d0_side_teleporter_before_party_object();
     test_native_d0c_teleporter_after_things();

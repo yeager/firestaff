@@ -1,3 +1,8 @@
+## Native D0C ceiling pit follow-up
+
+Extend source ordering to party squares with objects and fields, then compare
+the original raster for each supported edition.
+
 ## Native CSB presentation and state follow-up
 
 Compare the D0 mixed fields and F31J scroll raster against matching original

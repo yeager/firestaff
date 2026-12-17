@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw CSB native D0C ceiling pits in empty party corridors.
+
 - Correct CSB D0 field ordering, F31 scroll and spell presentation, and native
   skill, statistic and dead-target behavior.
 

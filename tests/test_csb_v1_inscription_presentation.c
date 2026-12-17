@@ -464,6 +464,21 @@ int main(void)
           x[0] == 112 && x[1] == 112 && x[2] == 112 && x[3] == 112 &&
           y[0] == 48 && y[1] == 59 && y[2] == 73 && y[3] == 85,
           "MEDIA720 F0639 ranges publish C1000..C1003 center anchors");
+    for (int be = 0; be <= 1; ++be) {
+        unsigned char ceiling_layout[36] = {0};
+        void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
+        put(ceiling_layout, 0xfc0d); put(ceiling_layout + 2, 2);
+        put(ceiling_layout + 4, 3); put(ceiling_layout + 6, 4);
+        put(ceiling_layout + 8, 871); put(ceiling_layout + 10, 871);
+        put(ceiling_layout + 12, 9); put(ceiling_layout + 16, 224);
+        put(ceiling_layout + 18, 136);
+        put(ceiling_layout + 20, 1); put(ceiling_layout + 22, 3);
+        put(ceiling_layout + 28, 15); put(ceiling_layout + 30, 4);
+        check(csb_v1_media720_f0635_floorpit_origin(
+                  ceiling_layout, sizeof(ceiling_layout), be, 871, 170, 4,
+                  &pit_x, &pit_y) && pit_x == 27 && pit_y == 0,
+              "F0112 C871 centers native D0C ceiling pit");
+    }
     make_floorpit_layout(pit_layout, 0);
     make_floorpit_layout(pit_layout_be, 1);
     check(csb_v1_media720_f0635_floorpit_origin(

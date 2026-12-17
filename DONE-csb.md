@@ -1,3 +1,11 @@
+## Native D0C ceiling pit (2026-12-17)
+
+Empty Amiga and FM Towns party corridors now draw the source C069 ceiling
+pit at the C871 anchor when the square above contains an open pit. The
+bounded path defers cases with intervening objects or effects. Source
+fixtures and the production build pass on trv2; full original frame
+comparisons remain open.
+
 ## Native CSB rendering and state corrections (2026-12-17)
 
 D0 side fields now follow the native teleporter, flux and object ordering.

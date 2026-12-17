@@ -13022,6 +13022,7 @@ static int m11_csb_amiga_floor_pit_geometry(
      * C850..C863. The zone depends on depth, side and visibility; rejecting
      * every index except C049 drops the ordinary D3..D0 floor pits. */
     const int valid_pair =
+        (graphic_index == 69 && zone_index == 871) ||
         (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
         (graphic_index == 50 && (zone_index == 852 || zone_index == 854)) ||
         (graphic_index == 51 && zone_index == 853) ||
@@ -13060,6 +13061,7 @@ static int m11_csb_amiga_floor_pit_geometry(
         loader->csbAmigaData + layout_item.dataOffset,
         layout_item.decompressedByteCount, zone_index,
         bitmap_width, bitmap_height, out_x, out_y)) return 0;
+    if (graphic_index == 69 && zone_index == 871) return 1;
     {
         const unsigned int bit = (unsigned int)(graphic_index - 49) * 14u +
                                  (unsigned int)(zone_index - 850);
