@@ -872,6 +872,75 @@ int nexus_ui_stabg_composite_slots_rgba(const Nexus_UI_Manager *mgr,
     return 1;
 }
 
+int nexus_ui_stabg_party_panel_maps(size_t slot_count, int leader_slot,
+    int *out_maps, size_t map_capacity)
+{
+    size_t slot;
+    if (!out_maps || slot_count == 0 || slot_count > 4U ||
+        map_capacity < slot_count || leader_slot < 0 ||
+        (size_t)leader_slot >= slot_count) return 0;
+    for (slot = 0; slot < slot_count; ++slot)
+        out_maps[slot] = (int)slot + ((int)slot == leader_slot ? 1 : 5);
+    return 1;
+}
+
+int nexus_ui_stabg_composite_slots_indexed(const Nexus_UI_Manager *mgr,
+    const int *map_indices, size_t slot_count, uint8_t *pixels, size_t capacity,
+    size_t width, size_t height, uint8_t palette_rgb8[256][3])
+{
+    uint8_t palette[256][3], occupied[256] = {0};
+    int mapping[256];
+    const uint8_t *panels[4];
+    const Nexus_UI_Surface *surface;
+    size_t slot, i, row, col;
+    if (!mgr || !map_indices || !pixels || !palette_rgb8 || slot_count == 0 ||
+        slot_count > 4U || width < 8U + slot_count * 64U || height < 48U ||
+        width > SIZE_MAX / height || width * height > capacity) return 0;
+    surface = &mgr->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded) return 0;
+    for (slot = 0; slot < slot_count; ++slot) {
+        panels[slot] = nexus_ui_stabg_panel_pixels(mgr, map_indices[slot]);
+        if (!panels[slot]) return 0;
+    }
+    memcpy(palette, palette_rgb8, sizeof(palette));
+    for (i = 0; i < width * height; ++i) occupied[pixels[i]] = 1;
+    for (i = 0; i < 256U; ++i) mapping[i] = -1;
+    /* Reserve matching colours before reusing unused host palette entries.
+     * The destination remains untouched until every source colour fits. */
+    for (slot = 0; slot < slot_count; ++slot) {
+        for (i = 0; i < 64U * 48U; ++i) {
+            unsigned index = panels[slot][i];
+            uint16_t color;
+            uint8_t rgb[3];
+            size_t target;
+            if (!index || mapping[index] >= 0) continue;
+            color = surface->source_palette_bgr555[index];
+            rgb[0] = (uint8_t)((color & 31U) << 3U);
+            rgb[1] = (uint8_t)(((color >> 5U) & 31U) << 3U);
+            rgb[2] = (uint8_t)(((color >> 10U) & 31U) << 3U);
+            for (target = 0; target < 256U; ++target)
+                if (memcmp(palette[target], rgb, sizeof(rgb)) == 0) break;
+            if (target == 256U) {
+                for (target = 0; target < 256U && occupied[target]; ++target) {}
+                if (target == 256U) return 0;
+                memcpy(palette[target], rgb, sizeof(rgb));
+            }
+            occupied[target] = 1;
+            mapping[index] = (int)target;
+        }
+    }
+    for (slot = 0; slot < slot_count; ++slot)
+        for (row = 0; row < 48U; ++row)
+            for (col = 0; col < 64U; ++col) {
+                unsigned index = panels[slot][row * 64U + col];
+                if (index)
+                    pixels[row * width + 8U + slot * 64U + col] =
+                        (uint8_t)mapping[index];
+            }
+    memcpy(palette_rgb8, palette, sizeof(palette));
+    return 1;
+}
+
 /* STABG.BIN has verified source identity, STMP framing, and a DMWeb-derived
  * first-map pixel decode. Materialize only that bounded source surface; the
  * separate Saturn VDP placement/runtime binding remains unavailable. */

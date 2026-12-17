@@ -84204,7 +84204,28 @@ static int m11_draw_nexus_dgn_host_plan(
     }
     if (receipt.status == NEXUS_V1_DGN_HOST_ROUTE_READY_RENDERED_MESH) {
         uint8_t rgb8[256][3];
+        const Nexus_V1_ChampionPool *pool = &state->nexusEngine->champions;
+        int maps[NEXUS_MAX_PARTY];
+        int slot, party_ready = pool->party_count > 0 &&
+            pool->party_count <= NEXUS_MAX_PARTY &&
+            pool->champion_count > 0 && pool->champion_count <= NEXUS_MAX_CHAMPIONS;
         nexus_viewport_palette_rgb8(&viewport, rgb8);
+        for (slot = 0; party_ready && slot < pool->party_count; ++slot) {
+            int index = pool->party[slot];
+            if (index < 0 || index >= pool->champion_count ||
+                !pool->champions[index].alive) party_ready = 0;
+        }
+        if (party_ready && framebufferWidth > 0 && framebufferHeight > 0 &&
+            nexus_ui_stabg_party_panel_maps((size_t)pool->party_count,
+                pool->leader_index, maps, NEXUS_MAX_PARTY)) {
+            /* Retail captures show the leader border on the active party slot.
+             * Preserve the viewport palette and leave the frame unchanged if
+             * the combined colours cannot be represented exactly. */
+            (void)nexus_ui_stabg_composite_slots_indexed(&state->nexusEngine->ui,
+                maps, (size_t)pool->party_count, framebuffer,
+                (size_t)framebufferWidth * (size_t)framebufferHeight,
+                (size_t)framebufferWidth, (size_t)framebufferHeight, rgb8);
+        }
         M11_Render_SetIndexedPaletteRgb8(rgb8);
     }
     nexus_v2_hud_runtime_set_direction(state->nexusEngine->game.party_dir);
@@ -84232,7 +84253,7 @@ static int m11_draw_nexus_dgn_host_plan(
                 int mana_pct = c->max_mana > 0
                     ? (c->mana * 100 / c->max_mana) : 0;
                 nexus_v2_hud_runtime_set_champion(ci, hp_pct, sta_pct,
-                    mana_pct, idx == pool->leader_index, false);
+                    mana_pct, ci == pool->leader_index, false);
             }
         }
     }

@@ -2595,3 +2595,15 @@ This searches the captured 64x64 NBG2 name table for exact panel tile and
 palette matches. It rejects layouts outside the verified register configuration.
 Matches identify source maps and positions in that dump. The inspector does not
 infer which gameplay state selected them or authenticate an unpinned capture.
+
+The retained leader-cycle screenshots also identify the panel variants. Run
+`python3 scripts/verify_nexus_stabg_leader_screenshots.py <STABG.BIN> <screenshot-directory>`
+with Pillow installed. The first and fourth slots switch between their gold
+and silver variants when the leader changes. The middle-slot gold variants
+follow the same source map ordering and still need independent capture checks.
+
+The rendered-mesh host route now composites the selected retail panel maps
+when every party member is alive and the exact colours fit the indexed host
+palette. Existing framebuffer colours are preserved. The compositor leaves the
+frame and palette unchanged when space is insufficient. Names, the LEADER
+marker, portraits, inventory and other HUD layers remain separate work.

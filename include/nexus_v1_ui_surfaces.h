@@ -198,6 +198,14 @@ int nexus_ui_stabg_composite_panel_rgba(const Nexus_UI_Manager *mgr,
 int nexus_ui_stabg_composite_slots_rgba(const Nexus_UI_Manager *mgr,
     const int *map_indices, size_t slot_count, uint8_t *rgba, size_t capacity,
     size_t width, size_t height);
+/* Select the retail panel variants by party slot and leader slot. */
+int nexus_ui_stabg_party_panel_maps(size_t slot_count, int leader_slot,
+    int *out_maps, size_t map_capacity);
+/* Composite onto an indexed host frame, preserving every existing pixel's
+ * colour. Returns zero without changes if the combined palette does not fit. */
+int nexus_ui_stabg_composite_slots_indexed(const Nexus_UI_Manager *mgr,
+    const int *map_indices, size_t slot_count, uint8_t *pixels, size_t capacity,
+    size_t width, size_t height, uint8_t palette_rgb8[256][3]);
 
 int nexus_ui_stabg_decode_first_map(const uint8_t *data,
                                     int data_size,

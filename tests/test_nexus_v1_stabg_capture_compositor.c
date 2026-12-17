@@ -181,6 +181,51 @@ static int test_retail_maps(void)
                 }
                 if (rgba[0] != 0x5a || rgba[(48U * 320U + 8U) * 4U] != 0x5a) ok = 0;
             }
+            if (ok) {
+                uint8_t indexed[320U * 224U], saved[320U * 224U];
+                uint8_t palette_rgb[256][3], saved_palette[256][3];
+                int maps[4], leader;
+                size_t slot, p;
+                for (leader = 0; ok && leader < 4; ++leader) {
+                    ok = nexus_ui_stabg_party_panel_maps(4, leader, maps, 4);
+                    for (slot = 0; ok && slot < 4; ++slot)
+                        ok = maps[slot] == (int)slot + ((int)slot == leader ? 1 : 5);
+                    for (p = 0; p < sizeof(indexed); ++p) indexed[p] = (uint8_t)(p & 1U);
+                    for (p = 0; p < 256; ++p) {
+                        palette_rgb[p][0] = 1;
+                        palette_rgb[p][1] = 2;
+                        palette_rgb[p][2] = 3;
+                    }
+                    ok = ok && nexus_ui_stabg_composite_slots_indexed(&manager,
+                        maps, 4, indexed, sizeof(indexed), 320, 224, palette_rgb);
+                    if (indexed[0] != 0 || indexed[1] != 1 ||
+                        palette_rgb[0][0] != 1 || palette_rgb[1][2] != 3) ok = 0;
+                    for (slot = 0; ok && slot < 4; ++slot) {
+                        const uint8_t *panel = nexus_ui_stabg_panel_pixels(&manager, maps[slot]);
+                        for (row = 0; ok && row < 48U; ++row) {
+                            for (col = 0; ok && col < 64U; ++col) {
+                                unsigned index = panel[row * 64U + col];
+                                unsigned target = indexed[row * 320U + 8U + slot * 64U + col];
+                                uint16_t color = (uint16_t)source[palette_offset + index * 2U] |
+                                    ((uint16_t)source[palette_offset + index * 2U + 1U] << 8U);
+                                if (index) ok = palette_rgb[target][0] == ((color & 31U) << 3U) &&
+                                    palette_rgb[target][1] == (((color >> 5U) & 31U) << 3U) &&
+                                    palette_rgb[target][2] == (((color >> 10U) & 31U) << 3U);
+                                else ok = target == ((row * 320U + 8U + slot * 64U + col) & 1U);
+                            }
+                        }
+                    }
+                }
+                for (p = 0; p < sizeof(indexed); ++p) indexed[p] = (uint8_t)p;
+                memset(palette_rgb, 1, sizeof(palette_rgb));
+                memcpy(saved, indexed, sizeof(saved));
+                memcpy(saved_palette, palette_rgb, sizeof(saved_palette));
+                ok = ok && !nexus_ui_stabg_party_panel_maps(4, 4, maps, 4) &&
+                    !nexus_ui_stabg_composite_slots_indexed(&manager, maps, 4,
+                        indexed, sizeof(indexed), 320, 224, palette_rgb) &&
+                    memcmp(saved, indexed, sizeof(saved)) == 0 &&
+                    memcmp(saved_palette, palette_rgb, sizeof(saved_palette)) == 0;
+            }
         }
         nexus_ui_surface_free(&manager, NEXUS_SURFACE_STABG);
         if (nexus_ui_stabg_panel_pixels(&manager, 1)) ok = 0;
