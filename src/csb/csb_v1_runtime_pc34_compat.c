@@ -12386,7 +12386,7 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
             : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
         request.mapX = (int16_t)map_x;
         request.mapY = (int16_t)map_y;
-        request.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+        request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
         (void)csb_v1_runtime_request_source_sound(profile, &request);
     }
     return 1;
@@ -12476,7 +12476,7 @@ static int csb_v1_runtime_drop_group_slot_possessions(
             : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
         request.mapX = (int16_t)map_x;
         request.mapY = (int16_t)map_y;
-        request.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+        request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
         /* ReDMCSB GROUP.C F0188 lines 724-734 requests one thud after the
          * complete Slot chain is moved, choosing C00 if any item was C05. */
         (void)csb_v1_runtime_request_source_sound(profile, &request);

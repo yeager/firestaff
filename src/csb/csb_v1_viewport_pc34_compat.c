@@ -3905,7 +3905,7 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
     const CSB_V1_DungeonData *dungeon;
     const uint8_t *pixels = NULL;
     CSB_V1_ViewportRuntimeThingOverlay overlays[80];
-    int sx, sy, ax, ay, above, raw, width = 0, height = 0;
+    int sx, sy, ax, ay, above, raw, width = 0, height = 0, paired = 0;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
         runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
@@ -3928,10 +3928,17 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
                 if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x1c) != 0x0c)
                     return 0;
             } else {
-                if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)
-                    return 0;
-                if (forward > 2 || side < -1 || side > 1) continue;
-                if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x18)) return 0;
+                /* D2L and D2R field zones are disjoint. The opposite
+                 * empty teleporter can share this pass. */
+                if (target_side && forward == 2 && side == -target_side &&
+                    raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x1c) == 0x0c) {
+                    paired = 1;
+                } else {
+                    if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c)
+                        return 0;
+                    if (forward > 2 || side < -1 || side > 1) continue;
+                    if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x18)) return 0;
+                }
             }
             if (cfg->floor_ornament_ordinal_callback && !(forward == 2 && side == target_side) &&
                 cfg->floor_ornament_ordinal_callback(cfg->floor_ornament_ordinal_user_data,
@@ -3943,7 +3950,11 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
             raw = above < 0 ? -1 : csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
             if (forward == 2 && side == target_side) {
                 if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return 0;
-            } else if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) return 0;
+            } else if (raw >= 0 && ((raw >> 5) & 7) == 2 && (raw & 0x08)) {
+                /* D2L and D2R ceiling zones do not overlap each other's
+                 * fields. Both may be drawn before the paired fields. */
+                if (!(paired && forward == 2 && side == -target_side)) return 0;
+            }
         }
     }
     if (cfg->runtime_projectiles)
@@ -3958,8 +3969,9 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
     if (target_side && (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
             73, &pixels, &width, &height) ||
             !pixels || width <= 0 || height <= 0)) return 0;
-    return cfg->graphic_provider_callback(cfg->graphic_provider_user_data, 76,
-        &pixels, &width, &height) && pixels && width > 0 && height > 0;
+    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data, 76,
+        &pixels, &width, &height) || !pixels || width <= 0 || height <= 0) return 0;
+    return paired ? 2 : 1;
 }
 
 /* Admit a D1 teleporter whose visible dynamic sprites all belong
@@ -4106,7 +4118,13 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     for (int pass = 0; pass < (interleave ? 2 : 1); ++pass) {
         if (interleave && pass == 1) {
             const CSB_V1_RuntimeProfile *runtime = cfg->runtime_profile;
-            if (interleave >= 6) {
+            if (interleave == 9) {
+                /* F0119 completes D2L before F0120 starts D2R. */
+                csb_v1_viewport_draw_native_field_at(cfg, 2, -1,
+                    dm1_v1_field_graphic_index_pc34());
+                csb_v1_viewport_draw_native_field_at(cfg, 2, 1,
+                    dm1_v1_field_graphic_index_pc34());
+            } else if (interleave >= 6) {
                 int side = interleave == 6 ? 0 : interleave == 7 ? -1 : 1;
                 csb_v1_viewport_draw_native_field_at(cfg, 2, side,
                     dm1_v1_field_graphic_index_pc34());
@@ -4443,13 +4461,14 @@ static void csb_v1_viewport_draw_native_d2_side_ceiling_pits(
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
             if (raw < 0 || (raw & 0x10)) return;
             /* F0119/F0120 reach F0112 through the corridor branch.
+             * F0120/F0119 also fall through from open pits to F0112.
              * F0172 DUNGEON.C:2628-2692 normalizes closed pits,
              * open fakewalls and invisible/closed teleporters to corridors.
              * Only the side targets may differ; keep foreground clear. */
             if (((raw >> 5) & 7) != 1) {
                 int type = (raw >> 5) & 7;
                 if (forward != 2 || side == 0 ||
-                    ((type != 2 || (raw & 0x08)) &&
+                    (type != 2 &&
                      (type != 6 || !(raw & 0x04)) &&
                      (type != 5 || ((raw & 0x0c) == 0x0c && !defer_field)))) return;
             }
@@ -4523,12 +4542,13 @@ static void csb_v1_viewport_draw_native_d1_side_ceiling_pits(
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
             if (raw < 0 || (raw & 0x10)) return;
             /* F0122/F0123 reach F0112 through the corridor branch.
+             * F0122/F0123 also fall through from open pits to F0112.
              * F0172 DUNGEON.C:2628-2692 normalizes closed pits,
              * open fakewalls and invisible/closed teleporters to corridors.
              * Keep visible fields and things in the per-square compositor. */
             if (((raw >> 5) & 7) != 1) {
                 int type = (raw >> 5) & 7;
-                if (!forward || ((type != 2 || (raw & 0x08)) &&
+                if (!forward || (type != 2 &&
                     (type != 6 || !(raw & 0x04)) &&
                     (type != 5 || (raw & 0x0c) == 0x0c))) return;
             }
@@ -4604,11 +4624,12 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
             if (raw < 0 || (raw & 0x10)) return;
             /* F0121 reaches F0112 through the corridor branch. F0172
              * DUNGEON.C:2628-2692 normalizes closed pits, open fakewalls
-             * and invisible/closed teleporters to corridors. Only the
+             * and invisible/closed teleporters to corridors. F0121
+             * falls through from open pits to F0112 as well. Only the
              * D2C target may differ; keep foreground rows unobstructed. */
             if (((raw >> 5) & 7) != 1) {
                 int type = (raw >> 5) & 7;
-                if (forward != 2 || ((type != 2 || (raw & 0x08)) &&
+                if (forward != 2 || (type != 2 &&
                     (type != 6 || !(raw & 0x04)) &&
                     (type != 5 || ((raw & 0x0c) == 0x0c && !defer_field)))) return;
             }
@@ -7157,10 +7178,16 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         deferred_field_pass = 5;
     if (!deferred_field_pass && csb_v1_viewport_can_defer_d2_ceiling_field(
             cfg, party_dir, party_x, party_y, 0)) deferred_field_pass = 6;
-    if (!deferred_field_pass && csb_v1_viewport_can_defer_d2_ceiling_field(
-            cfg, party_dir, party_x, party_y, -1)) deferred_field_pass = 7;
-    if (!deferred_field_pass && csb_v1_viewport_can_defer_d2_ceiling_field(
-            cfg, party_dir, party_x, party_y, 1)) deferred_field_pass = 8;
+    if (!deferred_field_pass) {
+        int side_pass = csb_v1_viewport_can_defer_d2_ceiling_field(
+            cfg, party_dir, party_x, party_y, -1);
+        if (side_pass) deferred_field_pass = side_pass == 2 ? 9 : 7;
+        else {
+            side_pass = csb_v1_viewport_can_defer_d2_ceiling_field(
+                cfg, party_dir, party_x, party_y, 1);
+            if (side_pass) deferred_field_pass = side_pass == 2 ? 9 : 8;
+        }
+    }
     /* The existing D1 suppression flag also guards D2C. The admission
      * checks exclude every other visible field before enabling it. */
     vp.csb_defer_d1c_teleporter_field = deferred_field_pass != 0;
@@ -7168,7 +7195,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
     csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y,
-        deferred_field_pass == 7 || deferred_field_pass == 8);
+        deferred_field_pass >= 7);
     csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,
         deferred_field_pass == 6);
     csb_v1_viewport_draw_native_d1_side_ceiling_pits(cfg, party_dir, party_x, party_y);

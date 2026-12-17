@@ -13106,6 +13106,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     }
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
     profile.dungeon_seed = 0xC5B10740u;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
@@ -13247,9 +13248,16 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 group partial kill materializes cursed animated-armour foot plate");
     CHECK((uint16_t)(raw[116] | ((uint16_t)raw[117] << 8)) == 0x010au,
           "C25 group partial kill materializes cursed animated-armour sword");
-    CHECK(profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_METALLIC_THUD &&
-              profile.audio_runtime.totalImmediatePlays == 1u,
-          "C25 fixed animated-armour possessions request F0186 metallic thud immediately");
+    {
+        int sound = find_queued_event_type(&profile, DM1_EVENT_PLAY_SOUND);
+        CHECK(profile.audio_runtime.totalImmediatePlays == 0u &&
+                  sound >= 0 &&
+                  profile.timeline_queue.events[sound].c_effect ==
+                      CSB_V1_SOUND_METALLIC_THUD &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[sound].map_time) ==
+                      profile.game_time,
+              "F0190/F0186 queues the fixed-drop thud one tick later");
+    }
     slot = find_live_explosion_type(&profile, C040_EXPLOSION_SMOKE);
     CHECK(slot >= 0 &&
               profile.explosions.entries[slot].attack == 110 &&
@@ -13306,6 +13314,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     test_put_le16(raw, 106, 27u);
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
     profile.dungeon_seed = 0xC5B10738u;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
@@ -13377,10 +13386,19 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 final group kill leaves the C05 teleporter chain terminated");
     CHECK((uint16_t)(raw[104] | ((uint16_t)raw[105] << 8)) == 0xfffeu,
           "C25 final group kill terminates the dropped carried thing chain");
-    CHECK(profile.audio_runtime.lastPlayedSoundIndex ==
-              CSB_V1_SOUND_METALLIC_THUD &&
-              profile.audio_runtime.totalImmediatePlays == 2u,
-          "C25 final group Slot weapon follows F0186 with an F0188 metallic thud");
+    {
+        int sound_count = 0;
+        for (int j = 0; j < profile.timeline_queue.eventCount; ++j) {
+            int index = profile.timeline_queue.timeline[j];
+            const struct DM1_Event_V1 *event = &profile.timeline_queue.events[index];
+            if (event->type == DM1_EVENT_PLAY_SOUND &&
+                event->c_effect == CSB_V1_SOUND_METALLIC_THUD &&
+                DM1_MAP_TIME_TIME(event->map_time) == profile.game_time)
+                ++sound_count;
+        }
+        CHECK(profile.audio_runtime.totalImmediatePlays == 0u && sound_count == 2,
+              "F0190/F0186 and F0188 queue both drop thuds one tick later");
+    }
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0 &&
               count_queued_event_type(&profile,

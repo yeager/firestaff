@@ -1,5 +1,19 @@
 # Unreleased development notes
 
+- Correct CSB creature-drop sound timing.
+
+- Correct CSB Atari credits keyboard dismissal.
+
+- Correct CSB D1 side ceiling composition over open floor pits.
+
+- Correct CSB D2 ceiling composition over open floor pits.
+
+- Correct CSB Atari animation palette fade timing.
+
+- Correct paired CSB D2 fields with two ceiling pits.
+
+- Correct paired CSB D2 side fields and ceiling-pit ordering.
+
 - Restore CSB Atari title-to-entrance palette transitions.
 
 - Correct CSB D2 side ceiling-pit and teleporter composition.

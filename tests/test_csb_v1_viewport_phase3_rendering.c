@@ -1204,6 +1204,115 @@ static void test_native_d2_side_ceiling_and_field(void)
     }
 }
 
+static void test_native_d2_paired_fields_ceiling(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state, expected;
+    int calls;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2_side_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2_side_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int side = 0; side < 2; ++side) {
+        int col = side ? 4 : 2;
+        memset(raw, 0x20, sizeof(raw));
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        raw[2 * 7 + 1] = raw[4 * 7 + 1] = 0xac;
+        raw[49 + col * 7 + 1] = 0x48;
+        aspects[1 * 7 + 2] = aspects[1 * 7 + 4] = 5;
+        random_state = expected = UINT32_C(12345);
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        for (int i = 0; i < 4; ++i)
+            expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        check_int("ceiling.d2_paired_fields.geometry", calls, side ? 2 : 1);
+        check_int("ceiling.d2_paired_fields.overlap", screen[19 * 320 + (side ? 223 : 0)], 4);
+        check_int("ceiling.d2_paired_fields.pixel", screen[30 * 320 + (side ? 190 : 20)], 4);
+        check_int("ceiling.d2_paired_fields.left", screen[30 * 320 + 20], 4);
+        check_int("ceiling.d2_paired_fields.right", screen[30 * 320 + 190], 4);
+        check_true("ceiling.d2_paired_fields.rng", random_state == expected);
+    }
+}
+
+static void test_native_d2_paired_fields_two_ceilings(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state, expected;
+    int calls;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2_side_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2_side_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    memset(raw, 0x20, sizeof(raw));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    raw[2 * 7 + 1] = raw[4 * 7 + 1] = 0xac;
+    raw[49 + 2 * 7 + 1] = raw[49 + 4 * 7 + 1] = 0x48;
+    aspects[1 * 7 + 2] = aspects[1 * 7 + 4] = 5;
+    random_state = expected = UINT32_C(12345);
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("ceiling.d2_paired_ceilings.geometry", calls, 3);
+    check_int("ceiling.d2_paired_ceilings.left_overlap", screen[19 * 320], 4);
+    check_int("ceiling.d2_paired_ceilings.right_overlap", screen[19 * 320 + 223], 4);
+    check_int("ceiling.d2_paired_ceilings.left", screen[30 * 320 + 20], 4);
+    check_int("ceiling.d2_paired_ceilings.right", screen[30 * 320 + 190], 4);
+    check_true("ceiling.d2_paired_ceilings.rng", random_state == expected);
+}
+
 static void test_native_d2_side_ceiling_pits(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -1245,7 +1354,7 @@ static void test_native_d2_side_ceiling_pits(void)
     check_int("ceiling.d2_right.first_flipped", screen[19 * 320 + 154], 6);
     check_int("ceiling.d2_right.last_flipped", screen[19 * 320 + 223], 5);
     {
-        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        const uint8_t corridors[] = {0x40, 0x48, 0x4c, 0xc4, 0xa8, 0xa0};
         for (size_t i = 0; i < sizeof(corridors); ++i) {
             raw[2 * 7 + 1] = raw[4 * 7 + 1] = corridors[i];
             calls = 0;
@@ -1382,14 +1491,14 @@ static void test_native_d1_side_ceiling_pits(void)
     check_int("ceiling.d1_right.first_flipped", screen[8 * 320 + 172], 6);
     check_int("ceiling.d1_right.last_flipped", screen[8 * 320 + 223], 5);
     {
-        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        const uint8_t corridors[] = {0x40, 0x48, 0x4c, 0xc4, 0xa8, 0xa0};
         for (size_t i = 0; i < sizeof(corridors); ++i) {
             raw[2 * 7 + 2] = raw[4 * 7 + 2] = corridors[i];
             calls = 0;
             csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-            check_int("ceiling.d1_sides.normalized", calls, 3);
-            check_int("ceiling.d1_sides.normalized_left", screen[8 * 320], 5);
-            check_int("ceiling.d1_sides.normalized_right", screen[8 * 320 + 172], 6);
+            check_int("ceiling.d1_sides.pit_or_corridor", calls, 3);
+            check_int("ceiling.d1_sides.pit_or_corridor_left", screen[8 * 320], 5);
+            check_int("ceiling.d1_sides.pit_or_corridor_right", screen[8 * 320 + 172], 6);
         }
         raw[2 * 7 + 2] = 0xc0;
         raw[4 * 7 + 2] = 0xac;
@@ -1528,7 +1637,7 @@ static void test_native_d2c_ceiling_pit(void)
     check_int("ceiling.d2c.closed", calls, 1);
     raw[49 + 3 * 7 + 1] = 0x48;
     {
-        const uint8_t corridors[] = {0x40, 0xc4, 0xa8, 0xa0};
+        const uint8_t corridors[] = {0x40, 0x48, 0x4c, 0xc4, 0xa8, 0xa0};
         for (size_t i = 0; i < sizeof(corridors); ++i) {
             raw[3 * 7 + 1] = corridors[i];
             calls = 0;
@@ -7640,6 +7749,8 @@ int main(void)
     test_native_d0_side_fluxcage_fields();
     test_native_d2_side_ceiling_pits();
     test_native_d2_side_ceiling_and_field();
+    test_native_d2_paired_fields_ceiling();
+    test_native_d2_paired_fields_two_ceilings();
     test_native_amiga_background_parity();
     test_native_d1_side_ceiling_pits();
     test_native_d2c_ceiling_pit();

@@ -44798,6 +44798,29 @@ add_executable(test_nexus_v1_dgn_material_raster
         LABELS "tier2;csb;atari;animation;data_free"
     )
 
+    add_executable(test_csb_atari_animation_fade
+        tests/test_csb_atari_animation_fade.c
+    )
+    target_include_directories(test_csb_atari_animation_fade PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_atari_animation_fade PRIVATE firestaff_m12)
+    add_test(NAME csb_atari_animation_fade COMMAND test_csb_atari_animation_fade)
+    set_tests_properties(csb_atari_animation_fade PROPERTIES
+        LABELS "tier2;csb;atari;animation;data_free"
+    )
+
+    add_executable(test_csb_atari_credits_key tests/test_csb_atari_credits_key.c)
+    target_include_directories(test_csb_atari_credits_key PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/engine
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    add_test(NAME csb_atari_credits_key COMMAND test_csb_atari_credits_key)
+    set_tests_properties(csb_atari_credits_key PROPERTIES
+        LABELS "tier2;csb;atari;startup;data_free"
+    )
+
     add_executable(test_csb_v1_atari_st_animation_assets
         tests/test_csb_v1_atari_st_animation_assets.c
     )

@@ -379,7 +379,7 @@ static int csb_v1_atari_st_animation_trace_loaded(
                 }
                 break;
             case 7u: /* Set palette at the next VBlank */
-            case 8u: /* Atari ANIM.C waits delay + 1 VBlanks, then sets it */
+            case 8u: /* F0436 performs eight Atari VBlank palette steps. */
                 /* The original script refers to P4B1 item IDs here. Its
                  * preceding Load commands decide which memory slot owns that
                  * item; e.g. item 2 is loaded in slot 7 then faded as 2. */
@@ -393,8 +393,7 @@ static int csb_v1_atari_st_animation_trace_loaded(
                     if (out_receipt) {
                         if (instruction->opcode == 8u) {
                             out_receipt->fade_count++;
-                            out_receipt->waited_vbl_count +=
-                                (uint32_t)p[1] + 1u;
+                            out_receipt->waited_vbl_count += 8u;
                         } else {
                             out_receipt->waited_vbl_count++;
                         }
@@ -601,6 +600,8 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
     uint32_t wait_base_vbl = 0u;
     uint16_t active_screen_slot = 0xffffu;
     uint16_t active_palette_item = 0xffffu;
+    uint16_t fade_from_item = 0xffffu;
+    unsigned fade_step = 8u;
     int result = 0;
     uint16_t slot_index;
 
@@ -621,6 +622,7 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
             &instructions[pc++];
         const uint16_t *p = instruction->parameters;
 
+        fade_step = 8u;
         switch (instruction->opcode) {
         case 1u:
         case 2u:
@@ -677,10 +679,13 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
         case 8u:
             if (!csb_v1_atari_st_animation_palette_reference_is_loaded(slots,
                     p[0])) goto done;
-            /* ReDMCSB ANIM.C calls F0436 with the script delay. MEDIA772
-             * (Atari ST animation) waits inclusively then commits the target
-             * palette, rather than using a host interpolation. */
-            vbl_count += (uint32_t)p[1] + 1u;
+            /* S20/S21 F0436 waits eight VBlanks and moves every 3-bit
+             * component one level toward the target on each VBlank. The
+             * extra argument at ANIM.C's call site is unused on Atari. */
+            fade_from_item = active_palette_item;
+            fade_step = target_vbl > vbl_count ? target_vbl - vbl_count : 0u;
+            if (fade_step > 8u) fade_step = 8u;
+            vbl_count += 8u;
             active_palette_item =
                 csb_v1_atari_st_animation_palette_item_for_reference(slots,
                     p[0]);
@@ -811,6 +816,30 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
                     palette_size, out_palette)) {
                 free(palette_bytes);
                 goto done;
+            }
+            if (fade_step < 8u) {
+                uint8_t from[16][3] = {{0}};
+                uint8_t *from_bytes = NULL;
+                size_t from_size = 0u;
+                if (fade_from_item != 0xffffu &&
+                    (!csb_v1_atari_st_animation_read_item(loader, fade_from_item,
+                        &from_bytes, &from_size) ||
+                     !csb_v1_atari_st_animation_decode_p4b1_palette(
+                        from_bytes, from_size, from))) {
+                    free(from_bytes);
+                    free(palette_bytes);
+                    goto done;
+                }
+                free(from_bytes);
+                for (unsigned i = 0u; i < 16u; ++i) {
+                    for (unsigned c = 0u; c < 3u; ++c) {
+                        unsigned a = ((unsigned)from[i][c] * 7u + 127u) / 255u;
+                        unsigned b = ((unsigned)out_palette[i][c] * 7u + 127u) / 255u;
+                        unsigned level = a < b ? a + (b - a < fade_step ? b - a : fade_step)
+                                               : a - (a - b < fade_step ? a - b : fade_step);
+                        out_palette[i][c] = (uint8_t)(level * 255u / 7u);
+                    }
+                }
             }
             memcpy(out_indexed, slots[active_screen_slot].pixels, screen_size);
             free(palette_bytes);

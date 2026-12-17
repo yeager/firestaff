@@ -3075,3 +3075,25 @@ bounded empty scenes. Tests cover both sides and random-state advancement.
 Atari F0439 now fades the final title raster to black before drawing C004
 and fading in the entrance. Tests cover both editions and input suppression
 during the transition. Other title animation fades remain open.
+
+D2 left and right teleporter fields now share the bounded composition pass
+when only one side has a ceiling pit. Tests cover both pit positions and RNG.
+
+Paired D2 fields now also support open ceiling pits on both sides. A
+rendering test checks both overlaps and random-state advancement.
+
+Atari ANIM opcode 8 now uses eight VBlanks and advances each RGB3
+component toward the target. A synthetic decoder test covers every step.
+The initial unknown hardware palette is represented as black.
+
+D2 ceiling rendering now accepts open floor pits in the source corridor
+branch. Tests cover side and center pit variants and flipped graphics.
+
+D1 side ceiling rendering also accepts open floor pits in the source
+branch. Pixel tests cover visible and invisible pits on both sides.
+
+Atari credits now consume any keyboard key before menu key mapping,
+as F0442 requires. Tests cover both editions and repeated keys.
+
+F0190 group deaths now queue F0186/F0188 drop thuds one tick later as
+in the original. A timeline regression covers both drop paths.
