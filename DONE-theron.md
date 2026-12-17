@@ -14274,3 +14274,6 @@ handling. JP and US tests compare all 4096 transferred bytes to the original
 disc and reach $E1A4. The tile reader and loaded item call also advance.
 The Debug native suite passes on trv2, with US CloneCD audio skipped because
 the original CCD/IMG pair is unavailable.
+
+Timed tile scanning now executes the live reference call and resumes with
+the source stack. The paired timed Debug tests pass.
