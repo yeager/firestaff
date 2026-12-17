@@ -20,6 +20,7 @@ static void test(const char *path,const char *md5,bool jp)
     assert(ram && cd);
     size_t base=jp?0x81800u:0x82000u;
     assert(scene_media_copy_user(media,(size_t)len,md5,base+12u*8192u,cd+12u*8192u,8192u));
+    assert(scene_media_copy_user(media,(size_t)len,md5,base+5u*8192u,cd+5u*8192u,8192u));
     free(media);
     memcpy(cd+0x11f,s.main,sizeof s.main);
     memcpy(cd+(s.palette_pc&8191u),s.palette,sizeof s.palette);
@@ -35,20 +36,24 @@ static void test(const char *path,const char *md5,bool jp)
     TheronV1ColdCpu cpu={.pc=0x411f,.sp=0xfd,.x=3,.y=4,.p=4};
     TheronV1NativeMainInit state={0};
     unsigned cycles=0,steps=0;
-    bool child=false,palette=false;
-    for(;steps<150;++steps) {
+    bool child=false,palette=false,upload=false,writer=false,returned_upload=false;
+    for(;steps<20000;++steps) {
         uint16_t pc=cpu.pc;
         TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles);
+        if(r==THERON_MAIN_INIT_INVALID) fprintf(stderr,"invalid pc=%04x sp=%02x m3=%02x m6=%02x step=%u\n",pc,cpu.sp,bus.mpr[3],bus.mpr[6],steps);
         assert(r!=THERON_MAIN_INIT_INVALID && cycles && cycles<=7);
         if(pc==0xd570) { child=true; assert(bus.mpr[6]==0x6f); }
         if(pc==s.palette_pc) palette=true;
+        if(pc==s.upload_pc) { upload=true; assert(bus.mpr[6]==0x6d && bus.mpr[3]==0x74); }
+        if(pc==s.writer_pc) { writer=true; }
+        if(upload && pc==s.wrapper_pc+0x45u) returned_upload=true;
         if(r==THERON_MAIN_INIT_FAR_CHILD) {
-            assert(cpu.pc==(jp?0xdbfc:0xddae) && bus.mpr[6]==0x6d &&
+            assert(cpu.pc==0xd57f && bus.mpr[6]==0x6f &&
                 bus.mpr[3]==0x74 && cpu.sp==0xf8 && ram[0x3e]==3 && ram[0x29]==3);
             break;
         }
     }
-    assert(child && palette);
+    assert(child && palette && upload && writer && returned_upload);
     cpu.pc=0x411f; cpu.sp=0xfd; cpu.p=4; state=(TheronV1NativeMainInit){0};
     bus.mpr[6]=0x6b; ram[0x61]=1;
     bool nested=false;

@@ -16,13 +16,16 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     bool us=!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5);
     if (!jp && !us) return false;
     TheronV1NativeMainInitSource s={.wrapper_pc=jp?0x45dd:0x45e3,
-        .palette_pc=jp?0x4f6e:0x4f73,.mapper_pc=jp?0x44e7:0x44ed};
+        .palette_pc=jp?0x4f6e:0x4f73,.mapper_pc=jp?0x44e7:0x44ed,.upload_pc=jp?0xdbfc:0xddae,
+        .writer_pc=jp?0xdb91:0xdd43};
     size_t base=jp?0x81800u:0x82000u;
     if (!code(t,n,md5,base,0x68,0x411f,s.main,sizeof s.main) ||
         !code(t,n,md5,base,0x68,s.wrapper_pc,s.wrapper,sizeof s.wrapper) ||
         !code(t,n,md5,base,0x6f,0xd570,s.first,sizeof s.first) ||
         !code(t,n,md5,base,0x68,s.palette_pc,s.palette,sizeof s.palette) ||
-        !code(t,n,md5,base,0x68,s.mapper_pc,s.mapper,sizeof s.mapper)) return false;
+        !code(t,n,md5,base,0x68,s.mapper_pc,s.mapper,sizeof s.mapper) ||
+        !code(t,n,md5,base,0x6d,s.upload_pc,s.upload,sizeof s.upload) ||
+        !code(t,n,md5,base,0x6d,s.writer_pc,s.writer,sizeof s.writer)) return false;
     uint8_t expected[]={0xda,0x20,0,0x45,0x70,0xf5,0xfa,0x86,0x3e,0xa9,0xff,
         0x85,0x29,0x20,0,0,0x20,0,0x45,0,0,0x20,0,0x45,0x7f,0xf5,
         0x20,0,0x45,0xcd,0x41,0x60};
@@ -32,6 +35,8 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     static const uint8_t first[]={0x82,0xa5,0x61,0xf0,0x09,0xda,0x8a,0x20,
         0x53,0xce,0xfa,0xe8,0x80,0xf3,0x60};
     if (memcmp(s.main,expected,sizeof expected) || memcmp(s.first,first,sizeof first) ||
+        s.upload[0]!=0xa9 || s.upload[2]!=0x20 || s.upload[0x4a]!=0x60 ||
+        s.writer[0]!=0x5a || s.writer[2]!=0x3a || s.writer[0x34]!=0x60 ||
         s.palette[0]!=0xe4 || s.palette[1]!=0x29 || s.palette[2]!=0xf0 ||
         s.palette[3]!=0x34 || s.palette[6]!=0x20 ||
         s.palette[7]!=(uint8_t)s.mapper_pc || s.palette[8]!=0x44 ||
@@ -116,6 +121,64 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 11: NEED(wr(b,0x2029,c.a)); c.pc+=2; n=4; break;
         case 13: NEED(call(b,&c,s->palette_pc)); n=7; break;
         case 31: NEED(rts(b,&c)); n=7; result=THERON_MAIN_INIT_RETURN; break;
+        default: return THERON_MAIN_INIT_INVALID;
+        }
+    } else if((c.pc>=s->upload_pc && c.pc<s->upload_pc+sizeof s->upload) ||
+              (c.pc>=s->writer_pc && c.pc<s->writer_pc+sizeof s->writer)) {
+        NEED(f.active && b->mpr[6]==0x6d &&
+            match(b,s->upload_pc,s->upload,sizeof s->upload) &&
+            match(b,s->writer_pc,s->writer,sizeof s->writer));
+        bool writer=c.pc>=s->writer_pc && c.pc<s->writer_pc+sizeof s->writer;
+        const uint8_t *bytes=writer?s->writer:s->upload;
+        uint16_t base=writer?s->writer_pc:s->upload_pc;
+        unsigned off=(uint16_t)(c.pc-base);
+        uint8_t op=bytes[off], arg=off+1u<(writer?sizeof s->writer:sizeof s->upload)?bytes[off+1]:0;
+        uint16_t addr=off+2u<(writer?sizeof s->writer:sizeof s->upload)?
+            (uint16_t)(arg|((unsigned)bytes[off+2]<<8)):0;
+        switch(op) {
+        case 0xa9: c.a=arg; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xa2: c.x=arg; nz(&c,c.x); c.pc+=2; n=2; break;
+        case 0xa6: NEED(rd(b,(uint16_t)(0x2000u|arg),&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
+        case 0xbd: case 0xb9:
+            NEED(rd(b,(uint16_t)(addr+(op==0xbd?c.x:c.y)),&c.a));
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0x85: NEED(wr(b,(uint16_t)(0x2000u|arg),c.a)); c.pc+=2; n=4; break;
+        case 0x9d: NEED(wr(b,(uint16_t)(addr+c.x),c.a)); c.pc+=3; n=5; break;
+        case 0xb1: {
+            uint8_t l,h;
+            NEED(rd(b,(uint16_t)(0x2000u|arg),&l) &&
+                rd(b,(uint16_t)(0x2000u|(uint8_t)(arg+1u)),&h) &&
+                rd(b,(uint16_t)(((unsigned)h<<8|l)+c.y),&c.a));
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        }
+        case 0x20:
+            NEED(addr==s->mapper_pc || addr==s->writer_pc);
+            NEED(call(b,&c,addr)); n=7; break;
+        case 0x48: NEED(push(b,&c,c.a)); ++c.pc; n=3; break;
+        case 0x5a: NEED(push(b,&c,c.y)); ++c.pc; n=3; break;
+        case 0xda: NEED(push(b,&c,c.x)); ++c.pc; n=3; break;
+        case 0x7a: NEED(pop(b,&c,&c.y)); nz(&c,c.y); ++c.pc; n=4; break;
+        case 0xfa: NEED(pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
+        case 0x8a: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xa8: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x0a: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+            nz(&c,c.a); ++c.pc; n=2; break;
+        case 0x3a: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xc2: c.y=0; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0xc8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0xe8: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xca: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0x18: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0x69: adc(&c,arg); c.pc+=2; n=2; break;
+        case 0x65: NEED(rd(b,(uint16_t)(0x2000u|arg),&v)); adc(&c,v); c.pc+=2; n=4; break;
+        case 0xc6: NEED(rd(b,(uint16_t)(0x2000u|arg),&v)); --v;
+            NEED(wr(b,(uint16_t)(0x2000u|arg),v)); nz(&c,v); c.pc+=2; n=6; break;
+        case 0xf0: case 0xd0: case 0x30: {
+            bool take=op==0xf0 ? (c.p&2u)!=0 : op==0xd0 ? (c.p&2u)==0 : (c.p&0x80u)!=0;
+            c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)arg:0)); n=take?4:2; break;
+        }
+        case 0x60: NEED(rts(b,&c)); n=7; break;
         default: return THERON_MAIN_INIT_INVALID;
         }
     } else if(c.pc>=s->palette_pc && c.pc<s->palette_pc+sizeof s->palette) {
@@ -208,7 +271,7 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 64: NEED(rd(b,0x20d8,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
         case 66:
             NEED(call(b,&c,f.target)); n=7;
-            if(f.target!=0xd570u) result=THERON_MAIN_INIT_FAR_CHILD;
+            if(f.target!=0xd570u && f.target!=s->upload_pc) result=THERON_MAIN_INIT_FAR_CHILD;
             break;
         case 69: NEED(wr(b,0x20d8,c.a)); c.pc+=2; n=4; break;
         case 71: NEED(pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;

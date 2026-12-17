@@ -1,3 +1,7 @@
+## 2026-12-17 — execute the main palette upload
+
+- Extend the timed main initializer through the regional palette upload and VCE writer to the $D57F far call.
+
 ## 2026-12-17 — execute first CD_PLAY handshake
 
 - Run the live source-timed D8 command and status/message handshake through $EE43. D9 and completion remain open.

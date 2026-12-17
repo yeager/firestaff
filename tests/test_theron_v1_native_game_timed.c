@@ -669,6 +669,7 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x68,init.palette_pc,sizeof init.palette,2);
     project(&host->bus,t2,n2,jp,iso,0x68,init.mapper_pc,sizeof init.mapper,2);
     project(&host->bus,t2,n2,jp,iso,0x6f,0xd570,sizeof init.first,6);
+    project(&host->bus,t2,n2,jp,iso,0x6d,0xc000,8192,6);
     project(&host->bus,t2,n2,jp,iso,0x74,0x6000,8192,3);
     host->bus.mpr[6]=0x6b;
     host->bus.mpr[2]=0x80;
@@ -684,14 +685,10 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
         if (mr==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
             ++main_calls;
-            if (main_calls==1) {
-                assert(host->cpu.pc==(jp?0xdbfc:0xddae) && game.scene_init_active);
-                assert(host->bus.mpr[3]==0x74 && host->bus.mpr[6]==0x6d);
-            }
-            if (main_calls==2) assert(host->cpu.pc==0xd57f && game.scene_init_active);
-            if (main_calls==3) assert(host->cpu.pc==0xc1cd && game.scene_init_active);
-            if (main_calls==4) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
-            if (main_calls==5) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
+            if (main_calls==1) assert(host->cpu.pc==0xd57f && game.scene_init_active);
+            if (main_calls==2) assert(host->cpu.pc==0xc1cd && game.scene_init_active);
+            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
+            if (main_calls==4) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
             assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
             uint64_t paused=timed->audio->line->master.elapsed_master;
             assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
@@ -712,7 +709,7 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         if (host->cpu.pc==0xa097u) { main_reached=true; break; }
     }
-    assert(main_reached && main_calls==5 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    assert(main_reached && main_calls==4 && !game.scene_main_active && host->bus.mpr[5]==0x70);
     /* Restore the independent scene fixture after executing the initializer. */
     memcpy(ram,saved_main_ram,sizeof saved_main_ram);
     host->bus.mpr[3]=0x70;
