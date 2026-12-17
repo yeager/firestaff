@@ -19,6 +19,8 @@
 #include "theron_v1_native_scene_tile_gate.h"
 #include "theron_v1_native_scene_tile_lookup.h"
 #include "theron_v1_native_scene_flag_map.h"
+#include "theron_v1_native_scene_far_call.h"
+#include "theron_v1_native_scene_clip_entry.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -49,11 +51,14 @@ typedef struct {
     TheronV1NativeSceneA000Source scene_a000;
     TheronV1NativeSceneA000ReturnSource scene_return;
     TheronV1NativeSceneFlagMapSource scene_flag_map;
+    TheronV1NativeSceneFarCallSource scene_far;
+    TheronV1NativeSceneClipEntrySource scene_clip;
+    uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
     TheronV1NativeSceneTileGateSource scene_gate;
     TheronV1NativeSceneTileLookupSource scene_lookup;
     unsigned scene_phase;
-    bool scene_chain_enabled,scene_tail_enabled,scene_setup_enabled;
+    bool scene_chain_enabled,scene_tail_enabled,scene_setup_enabled,scene_far_enabled;
     uint64_t joy_remaining;
     bool joy_enabled,joy_active,joy_boundary;
     uint64_t pad_remaining;
@@ -103,6 +108,17 @@ bool theron_v1_native_game_timed_enable_scene_tail(TheronV1NativeGameTimed *,
  * then leaves the $A1D1 far-call instruction pending. */
 bool theron_v1_native_game_timed_enable_scene_setup(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneFlagMapSource *);
+/* Continue $A1D1 through $C1DF and the $C39E/$C200 prefix.
+ * SCENE_CALL at $C240 leaves the mapper JSR unexecuted. The caller
+ * owns the remainder of the descriptor/clip and any $C515 draw.
+ * Resume after their actual RTS using scene_far_resume. */
+bool theron_v1_native_game_timed_enable_scene_far(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneFarCallSource *,const TheronV1NativeSceneClipEntrySource *);
+/* After completing the external descriptor/clip or draw with its live
+ * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
+ * The saved SP is checked. Supply the P preceding the next IRQ sample. */
+bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *,
+    uint8_t previous_p);
 /* Opt in to the authenticated regional raster prefix. The timed owner
  * executes it after the game status branch and stops at its JMP/BSR target.
  * The caller owns all work after that boundary and the eventual RTI. */

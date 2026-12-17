@@ -14087,3 +14087,10 @@ source tests cover 52 descriptor flag and parity combinations.
 The loaded CD read prefix now executes through $EC4E to the $E900 hardware
 service boundary. Paired boot tests check the nested stack and live command
 state.
+
+Timed scene execution now dispatches the far call and clip entry to the
+mapper boundary. The far-call TII preserves live stack writes. Focused
+tests cover the timed dispatch and the source-backed clipping bounds.
+
+Loaded CD hardware probing executes through $E95A with live drive ports
+and nested caller frames. The remaining hardware service is a boundary.

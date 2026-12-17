@@ -180,10 +180,10 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=0xe900 || stage->runtime.host.cpu.sp!=0xf6)
+    if (stage->runtime.host.cpu.pc!=0xe95a || stage->runtime.host.cpu.sp!=0xf6)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(stage->runtime.host.cpu.pc==0xe900 && stage->runtime.host.cpu.sp==0xf6);
+    assert(stage->runtime.host.cpu.pc==0xe95a && stage->runtime.host.cpu.sp==0xf6);
     assert(ram[0xfb]==0x80 && ram[0xf8]==0 && ram[0xfc]==2);
     assert(ram[0x24c]==8 && ram[0x24d]==ram[0xfc] &&
         ram[0x24e]==ram[0xfd] && ram[0x24f]==ram[0xfe]);
@@ -207,7 +207,7 @@ int main(int argc,char **argv)
     assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $E900 after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $E95A after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

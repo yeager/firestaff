@@ -169,7 +169,10 @@ other:
         if (c.p&2u) { c.pc=0xc1f7; n=4; } else { c.pc=0xc1e7; n=2; }
         break;
     case 0xc1e7:
+        /* HuC6280 TII preserves Y/A/X via the live hardware stack. */
+        REQ(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
         for (unsigned i=0;i<4;i++) { REQ(rd(b,(uint16_t)(0x2090u+i),&v)); REQ(wr(b,(uint16_t)(0x2897u+i),v)); }
+        REQ(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
         c.pc+=7; n=41; break;
     case 0xc1ee: c.a=b->mpr[5]; c.pc+=2; n=4; break;
     case 0xc1f0: REQ(push(b,&c,c.a)); ++c.pc; n=3; break;
