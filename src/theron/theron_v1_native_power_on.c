@@ -77,6 +77,49 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
     o->bound=true; return true;
 }
 
+static void restore_power_scan_callback(TheronV1NativePowerOn *o,
+    TheronV1HostScanCallback callback,void *context)
+{
+    o->line.callback=callback;
+    o->line.context=context;
+}
+bool theron_v1_native_power_on_scanout_begin(TheronV1NativePowerOn *o,
+    const TheronV1HostScanout *input)
+{
+    if (!o || !o->bound || o->handed_off || !input || o->scanout.active ||
+        o->line.busy || o->audio.busy || o->reset.busy ||
+        input->vce!=o->video.vce || input->vce_control!=o->video.vce_control)
+        return false;
+    TheronV1HostScanCallback callback=o->line.callback;
+    void *context=o->line.context;
+    o->line.callback=theron_v1_incremental_scanout_event;
+    o->line.context=&o->scanout;
+    if (!theron_v1_incremental_scanout_begin(&o->scanout,input,&o->line,
+            callback,context)) {
+        restore_power_scan_callback(o,callback,context);
+        return false;
+    }
+    return true;
+}
+bool theron_v1_native_power_on_scanout_finish(TheronV1NativePowerOn *o)
+{
+    if (!o || !o->bound || !o->scanout.active) return false;
+    TheronV1HostScanCallback callback=o->scanout.callback;
+    void *context=o->scanout.context;
+    if (!theron_v1_incremental_scanout_finish(&o->scanout)) return false;
+    restore_power_scan_callback(o,callback,context);
+    return true;
+}
+bool theron_v1_native_power_on_scanout_abort(TheronV1NativePowerOn *o)
+{
+    if (!o || !o->bound || !o->scanout.active) return false;
+    TheronV1HostScanCallback callback=o->scanout.callback;
+    void *context=o->scanout.context;
+    if (!theron_v1_incremental_scanout_abort(&o->scanout)) return false;
+    restore_power_scan_callback(o,callback,context);
+    return true;
+}
+
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *o)
 {
     return o && o->bound ? &o->pad : NULL;

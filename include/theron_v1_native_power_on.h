@@ -3,6 +3,7 @@
 #include "theron_v1_native_reset_timed.h"
 #include "theron_v1_native_stage2_handoff.h"
 #include "theron_v1_scene_physical_video_io.h"
+#include "theron_v1_incremental_scanout.h"
 
 /* Stable-address owner. Hardware, media, CD and raw storage remain borrowed.
  * The caller initializes hardware at power-on and binds the authenticated CD
@@ -16,6 +17,7 @@ typedef struct {
     TheronV1HostLineClock line;
     TheronV1HostAudioClockBridge audio;
     TheronV1NativeResetTimed reset;
+    TheronV1IncrementalScanout scanout;
     uint8_t irq_disable_mask;
     bool bound,handed_off;
 } TheronV1NativePowerOn;
@@ -23,6 +25,13 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
     const TheronV1SceneColdBusStorage *,TheronV1CdDrive *,
     TheronV1VdcDisplayClock *,TheronV1VcePalettePorts *,uint8_t *,
     TheronV1AdpcmSchedule *,TheronV1HostScanCallback,void *);
+/* Scan the live VDC/VCE during one power-on frame. Begin at frame origin,
+ * finish after the power machine reports FRAME, then advance to the next
+ * frame. Abort discards staging without rewinding hardware. */
+bool theron_v1_native_power_on_scanout_begin(TheronV1NativePowerOn *,
+    const TheronV1HostScanout *);
+bool theron_v1_native_power_on_scanout_finish(TheronV1NativePowerOn *);
+bool theron_v1_native_power_on_scanout_abort(TheronV1NativePowerOn *);
 /* Borrow the live physical pad for host sampling. Publish held buttons before
  * executing CPU steps. The port remains owned by the power-on machine. */
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *);

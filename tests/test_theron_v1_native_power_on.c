@@ -95,6 +95,37 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==15);
     pad->select=0;
     assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,original_mpr));
+    if (getenv("THERON_TEST_POWER_SCANOUT")) {
+        Theron_V1_Viewport viewport={0};
+        viewport.initialized=1;
+        viewport.fb.data=malloc(1); assert(viewport.fb.data);
+        viewport.fb.w=viewport.fb.h=viewport.fb.stride=1;
+        uint8_t *old_fb=viewport.fb.data;
+        uint16_t bg_y=0;
+        uint32_t pixels[32];
+        TheronV1HostScanout input={.viewport=&viewport,.vce=&vce,.vce_control=&control,
+            .background_y=&bg_y,.staging_rgba=pixels,.stride=16,.capacity=32,
+            .width=16,.height=2};
+        TheronV1NativePowerMachine machine={0};
+        assert(theron_v1_native_power_machine_bind(&machine,owner));
+        assert(theron_v1_native_power_on_scanout_begin(owner,&input));
+        assert(!theron_v1_native_power_on_scanout_begin(owner,&input));
+        assert(!theron_v1_native_power_on_scanout_finish(owner));
+        assert(theron_v1_native_power_on_scanout_abort(owner));
+        assert(owner->line.callback==scan && !owner->line.context);
+        assert(theron_v1_native_power_on_scanout_begin(owner,&input));
+        uint64_t used=0;
+        assert(theron_v1_host_audio_clock_advance(&owner->audio,263u*1365u,300,&used)
+            ==THERON_V1_CLOCK_BRIDGE_FRAME);
+        assert(used && viewport.fb.data==old_fb);
+        assert(!theron_v1_native_power_machine_next_frame(&machine));
+        assert(theron_v1_native_power_on_scanout_finish(owner));
+        assert(viewport.native_vdc_frame_ready && viewport.fb.w==16 && viewport.fb.h==2);
+        assert(owner->line.callback==scan && !owner->line.context);
+        assert(theron_v1_native_power_machine_next_frame(&machine));
+        free(viewport.fb.data); free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+        free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+    }
     if (getenv("THERON_TEST_POWER_COLD")) {
         TheronV1NativePowerMachine machine={0};
         assert(theron_v1_native_power_machine_bind(&machine,owner));

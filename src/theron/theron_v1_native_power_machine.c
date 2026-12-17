@@ -13,7 +13,7 @@ bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *m,
 
 bool theron_v1_native_power_machine_next_frame(TheronV1NativePowerMachine *m)
 {
-    return m && m->bound && !m->boundary &&
+    return m && m->bound && m->owner && !m->boundary && !m->owner->scanout.active &&
         theron_v1_native_reset_timed_next_frame(&m->owner->reset);
 }
 

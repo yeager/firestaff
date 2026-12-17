@@ -82,3 +82,8 @@ the VDC scroll register before transferring its values. IRQ2 acknowledges
 the selected CD service bits and can execute the post-CLI prefix with
 per-instruction interrupt sampling. Nested entry and the remaining CD calls
 remain caller-owned boundaries.
+
+The power-on owner can publish live VDC/VCE scanout through the incremental
+scanout adapter. Begin at frame origin, finish after FRAME and before
+advancing the next frame. Aborting discards staging and preserves hardware
+progress. JP/US hardware tests verify publication and callback restoration.
