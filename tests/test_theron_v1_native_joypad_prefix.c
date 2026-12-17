@@ -71,14 +71,14 @@ static void check(const char *path,const char *md5)
             assert(got==THERON_NATIVE_JOYPAD_POST);
             assert(r->host.cpu.pc==(uint16_t)(base+30u) && r->host.cpu.sp==0xf0);
             assert(ram[0x920]==0 && ram[0x921]==0 && r->host.bus.mpr[6]==0x70);
-            assert(r->line.master.elapsed_master==ticks+28u*3u && probe.samples==samples+8);
+            assert(r->line.master.elapsed_master==ticks+30u*3u && probe.samples==samples+8);
         } else {
             assert(got==THERON_NATIVE_JOYPAD_CALL);
             assert(r->host.cpu.pc==(joy.jp?0xd26b:0xd279) && r->host.cpu.sp==0xee);
             uint16_t ret=(uint16_t)(base+21u);
             assert(ram[0x1f0]==(uint8_t)(ret>>8) && ram[0x1ef]==(uint8_t)ret);
             assert(r->host.bus.mpr[6]==0x80);
-            assert(r->line.master.elapsed_master==ticks+(route==0?58u:64u)*3u);
+            assert(r->line.master.elapsed_master==ticks+(route==0?59u:66u)*3u);
         }
     }
     r->host.cpu=(TheronV1ColdCpu){base,0,0,0,4,0xf0};

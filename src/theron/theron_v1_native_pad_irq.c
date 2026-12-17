@@ -347,7 +347,7 @@ TheronV1NativeJoypadResult theron_v1_native_joypad_prefix_run(
     TheronV1HostCpuIrqBus bus={&state,advance,read_byte,peek_byte,write_byte,last_cycle};
     TheronV1ColdCpu c=r->host.cpu;
     TheronV1SystemIrq1Cpu cpu={{c.pc,c.p,c.sp},c.a,c.x,c.y};
-    restore_finish(&bus,cpu.core.p,4);
+    restore_finish(&bus,cpu.core.p,5);
     cpu.a=read_byte(&state,0x290d); joy_nz(&cpu,cpu.a); cpu.core.pc+=3;
     restore_finish(&bus,cpu.core.p,2);
     cpu.core.p=(uint8_t)((cpu.core.p&~0x83u)|1u|(cpu.a&0x80u)|(cpu.a?0u:2u));
@@ -355,7 +355,7 @@ TheronV1NativeJoypadResult theron_v1_native_joypad_prefix_run(
     bool call=cpu.a!=0;
     restore_finish(&bus,cpu.core.p,call?4:2); cpu.core.pc=call?(uint16_t)(base+14u):(uint16_t)(base+7u);
     if (!call) {
-        restore_finish(&bus,cpu.core.p,4);
+        restore_finish(&bus,cpu.core.p,5);
         cpu.a=read_byte(&state,0x28b8); joy_nz(&cpu,cpu.a); cpu.core.pc+=3;
         restore_finish(&bus,cpu.core.p,2); cpu.a&=15u; joy_nz(&cpu,cpu.a); cpu.core.pc+=2;
         call=cpu.a==0;
