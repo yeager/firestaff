@@ -2312,6 +2312,16 @@ unresolved. The reproducible analyzer reports
 `opaque_menu_surface_source_to_nbg0=verified`; its receipt and Ghidra
 decompilation are in the external trace bundle.
 
+The C adapter `nexus_v1_bpk_load_panel_base` now decodes the hash-pinned
+Japanese archive's entry 60 directly into the 320x224 NBG0 index plane at
+(16,112). It preserves pixels outside the rectangle and follows the retail
+zero-index skip. The real-data test compares the complete 22,800-byte plane
+with the independent PRS3 decoder's fingerprint and checks rejection of a
+modified archive. Set `FIRESTAFF_NEXUS_MENU_BPK_FILE` to the Japanese
+`MENU.BPK` when running `test_nexus_v1_bpk_capture_compositor`. The adapter
+provides the panel base only. Text, animated CRAM, other layers and the live
+Continue transition still require their own source bindings.
+
 ### Load-panel frame-536 CRAM writer identification (2026-10-29)
 
 Ghidra decompilation of Japanese retail `DM.BIN` at `0x06038e30` identifies

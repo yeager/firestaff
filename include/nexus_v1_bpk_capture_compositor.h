@@ -60,6 +60,17 @@ int nexus_v1_bpk_capture_surface(
     const Nexus_V1_BpkCaptureSurfaceInput *input,
     Nexus_V1_BpkCaptureSurfaceReceipt *out_receipt);
 
+/* Japanese retail Load-panel NBG0 base only. The indexed plane is
+ * source-owned by MENU.BPK[60] at (16,112). This does not compose text,
+ * animated CRAM, other layers or authorize a complete panel. The destination
+ * is a 320x224 NBG0 index plane; pixels outside the rectangle are preserved.
+ * Failure leaves the destination unchanged. */
+#define NEXUS_V1_LOAD_NBG0_WIDTH 320U
+#define NEXUS_V1_LOAD_NBG0_HEIGHT 224U
+int nexus_v1_bpk_load_panel_base(
+    const uint8_t *archive, size_t archive_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
 #ifdef __cplusplus
 }
 #endif

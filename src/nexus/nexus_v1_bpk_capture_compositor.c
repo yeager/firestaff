@@ -173,3 +173,45 @@ int nexus_v1_bpk_capture_surface(
     *out_receipt = receipt;
     return 1;
 }
+
+int nexus_v1_bpk_load_panel_base(
+    const uint8_t *archive, size_t archive_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    /* SHA-256 740ab2a864f04b89cddb172ce2560044fcc8c6a7f98ae2fe50461aa8da886636
+     * identifies the Japanese retail archive. FNV is the runtime identity
+     * check used by the source adapters. */
+    const uint64_t expected = UINT64_C(0x1168fc3639471580);
+    uint64_t hash = UINT64_C(14695981039346656037);
+    Nexus_V1_BpkSurfaceEntry surface;
+    uint8_t *pixels;
+    size_t i, written = 0;
+    int y;
+    if (!archive || archive_size != 89060U || !nbg0 ||
+        nbg0_size < NEXUS_V1_LOAD_NBG0_WIDTH * NEXUS_V1_LOAD_NBG0_HEIGHT)
+        return 0;
+    for (i = 0; i < archive_size; ++i) {
+        hash ^= archive[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != expected) return 0;
+    pixels = (uint8_t *)malloc(22800U);
+    if (!pixels) return 0;
+    if (nexus_v1_bpk_archive_decode_surface(archive, archive_size, 60U,
+            pixels, 22800U, &surface, &written) != NEXUS_V1_BPK_DECODE_OK ||
+        surface.width != 228U || surface.height != 100U ||
+        surface.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP ||
+        written != 22800U) {
+        free(pixels);
+        return 0;
+    }
+    for (y = 0; y < 100; ++y) {
+        for (i = 0; i < 228U; ++i) {
+            uint8_t value = pixels[(size_t)y * 228U + i];
+            /* The retail row copier skips index zero. */
+            if (value) nbg0[(size_t)(112 + y) * 320U + 16U + i] = value;
+        }
+    }
+    free(pixels);
+    return 1;
+}
