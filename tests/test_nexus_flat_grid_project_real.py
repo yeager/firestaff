@@ -21,7 +21,15 @@ def main():
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
-    return subprocess.run([sys.argv[1], *map(str, paths)], check=False).returncode
+    args = [sys.argv[1], *map(str, paths)]
+    level01 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL01")
+    if level01:
+        path = Path(level01)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != (
+                "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"):
+            raise ValueError(f"Unexpected LEV01 SHA-256: {path}")
+        args.append(str(path))
+    return subprocess.run(args, check=False).returncode
 
 
 if __name__ == "__main__":

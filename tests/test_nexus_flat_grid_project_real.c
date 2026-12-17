@@ -1,4 +1,5 @@
 #include "nexus_v1_flat_grid_project.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_scene_texture_upload.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,7 +47,7 @@ int main(int argc, char **argv)
     const int32_t matrix[12]={65536,0,0,-0x280000, 0,65536,0,0, 0,0,65536,-0x300000};
     const int32_t direction[3]={0,0,0};
     size_t i;
-    if (argc!=3 || !load(argv[1],ram,sizeof(ram)) || !load(argv[2],dgn,sizeof(dgn))) return 2;
+    if ((argc!=3 && argc!=4) || !load(argv[1],ram,sizeof(ram)) || !load(argv[2],dgn,sizeof(dgn))) return 2;
     if (!nexus_v1_scene_grid_texture_flags(dgn,sizeof(dgn),&texture_flags) ||
         texture_flags.written_mask!=UINT32_MAX || texture_flags.descriptor_count!=82 ||
         texture_flags.allocated_count!=word(ram+0x49b08)) return 8;
@@ -100,6 +101,48 @@ int main(int argc, char **argv)
                 matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,256,256,
                 &buffers,&receipt) || receipt.vertex_count!=123) return 7;
         dgn[cell+3]=old;
+    }
+    if (argc == 4) {
+        static uint8_t level[280576];
+        const unsigned cells[2][2] = {{38,12},{17,11}};
+        size_t start, grid;
+        unsigned cell_index;
+        if (!load(argv[3], level, sizeof(level))) return 9;
+        start=(size_t)word(level+12)*2048u;
+        grid=start+((uint32_t)word(level+start+0x14)<<16)+word(level+start+0x16);
+        for (cell_index=0;cell_index<2;++cell_index) {
+            Nexus_V1_GridVertex vertices[4];
+            Nexus_V1_GridFace face;
+            Nexus_V1_GridMaterial material;
+            unsigned x=cells[cell_index][0], z=cells[cell_index][1], j;
+            const uint8_t *cell=level+grid+8u*(z*64u+x);
+            if (!nexus_v1_grid_geometry(level,sizeof(level),x,z,1,1,vertices,4,&face,1) ||
+                !nexus_v1_grid_material(cell,8,base,texture_flags.flags,&material)) return 10;
+            bind(&a,&buffers);
+            if (!nexus_v1_grid_project(level,sizeof(level),x,z,1,1,base,texture_flags.flags,
+                    matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,256,256,
+                    &buffers,&receipt) || receipt.vertex_count!=4 || receipt.face_count!=1)
+                return 11;
+            for (j=0;j<4;++j) {
+                b.vertices[j].x=vertices[j].x; b.vertices[j].y=vertices[j].y;
+                b.vertices[j].z=vertices[j].z;
+                b.faces[0].vertex_indexes[j]=face.vertex[j];
+            }
+            b.faces[0].flags=(uint8_t)(material.flags>>8);
+            b.faces[0].raw_byte_9=(uint8_t)material.flags;
+            b.faces[0].fill_selector=material.selector; b.faces[0].triangle=0;
+            b.normals[0].x=face.normal[0]; b.normals[0].y=face.normal[1]; b.normals[0].z=face.normal[2];
+            if (memcmp(a.vertices,b.vertices,4*sizeof(a.vertices[0])) ||
+                memcmp(a.faces,b.faces,sizeof(a.faces[0])) ||
+                memcmp(a.normals,b.normals,sizeof(a.normals[0])) ||
+                !nexus_v1_scene_project_geometry(b.vertices,4,b.faces,1,b.normals,1,
+                    matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,256,256,
+                    b.camera,b.screen,b.masks,NV,b.flags,NF) ||
+                memcmp(a.camera,b.camera,4*sizeof(a.camera[0])) ||
+                memcmp(a.screen,b.screen,4*sizeof(a.screen[0])) ||
+                memcmp(a.masks,b.masks,4*sizeof(a.masks[0])) || a.flags[0]!=b.flags[0])
+                return 12;
+        }
     }
     puts("PASS: generated grid geometry, materials and projections match captured inputs");
     return 0;
