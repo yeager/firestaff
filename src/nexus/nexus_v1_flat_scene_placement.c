@@ -97,7 +97,10 @@ int nexus_v1_flat_scene_placement_keyed(const uint8_t *dgn, size_t size,
     }
     placement.grid_rotation = cell[0] >> 6;
     placement.structure1a_index = index;
-    placement.structure3_index = model[0] ? UINT32_MAX : model[1];
+    /* SH-2 0601312a..06013134 indexes the relocated Structure3
+     * pointer directory with byte 1 of the source record. The full word
+     * remains the resource-cache identity at 06012fca. */
+    placement.structure3_index = model[1];
     {
         int64_t position[3] = {
             (int64_t)x * 0x14000 + 0xa000 + signed_word32(model + 4),
@@ -124,7 +127,7 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     Nexus_V1_FlatScenePlacement placement;
     uint16_t key;
     if (!output || !nexus_v1_flat_scene_placement_keyed(dgn, size, x, z,
-            &placement, &key) || (key >> 8)) return 0;
+            &placement, &key)) return 0;
     *output = placement;
     return 1;
 }

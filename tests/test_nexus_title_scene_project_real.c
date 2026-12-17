@@ -197,7 +197,8 @@ int main(int argc, char **argv)
                 uint16_t key = 0;
                 if (!nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 26, 26, &key) ||
                     key != 0x0238 ||
-                    nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 26, 26, &flat))
+                    !nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 26, 26, &flat) ||
+                    flat.structure3_index != 0x38)
                     return 86;
                 key = 0xbeef;
                 if (nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 64, 0, &key) ||
@@ -251,33 +252,47 @@ int main(int argc, char **argv)
             position[0] = xz[0]; position[1] = 0xe666; position[2] = xz[1];
             {
                 uint16_t key = 0;
-                Nexus_V1_FlatScenePlacement unresolved;
+                Nexus_V1_FlatScenePlacement flat;
                 Nexus_V1_TitleSceneNode nodes[16];
                 size_t n = 0, found = 0, j;
                 if (!nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 24, 36, &key) ||
                     key != 0x0122 ||
-                    nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 24, 36,
-                                                  &unresolved) ||
+                    !nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 24, 36,
+                                                   &flat) ||
                     !nexus_v1_flat_scene_placement_keyed(level_data, (size_t)level_size,
-                        24, 36, &unresolved, &key) || key != 0x0122 ||
-                    unresolved.structure3_index != UINT32_MAX ||
+                        24, 36, &flat, &key) || key != 0x0122 ||
+                    flat.structure3_index != 0x22 ||
                     !nexus_v1_title_scene_graph(level_data, (size_t)level_size, 24, 36, 0,
                         nodes, 16, &n)) return 88;
                 for (j = 1; j + 1 < n; ++j)
-                    if (nodes[j].mesh_source == NEXUS_V1_SCENE_UNRESOLVED_RESOURCE &&
-                        nodes[j].mesh_index == key) ++found;
+                    if (nodes[j].mesh_source == NEXUS_V1_SCENE_RETAIL_MESH &&
+                        nodes[j].mesh_index == 0x22 && nodes[j].placement.resource_key == key) ++found;
                 if (found != 1) return 89;
                 {
                     Nexus_V1_TitleSceneTransform transforms[16];
+                    static Nexus_V1_Level resource_level;
+                    static Workspace resource_workspace;
+                    Nexus_V1_SceneNodeProjectionBuffers resource_buffers;
+                    Nexus_V1_DgnStructure3MeshEntryReceipt resource_mesh;
                     size_t transformed_count = 0;
                     if (!nexus_v1_title_scene_transforms(level_data, (size_t)level_size,
                             24, 36, 0, &camera, dm, (size_t)dm_size, parent, parent,
                             transforms, 16, &transformed_count) || transformed_count != n)
                         return 90;
                     for (j = 1; j + 1 < transformed_count; ++j)
-                        if (transforms[j].node.mesh_source == NEXUS_V1_SCENE_UNRESOLVED_RESOURCE &&
-                            transforms[j].node.mesh_index == key) break;
+                        if (transforms[j].node.mesh_source == NEXUS_V1_SCENE_RETAIL_MESH &&
+                            transforms[j].node.mesh_index == 0x22 &&
+                            transforms[j].node.placement.resource_key == key) break;
                     if (j + 1 >= transformed_count) return 91;
+                    if (nexus_v1_level_load(&resource_level, level_data, level_size, 1))
+                        return 92;
+                    bind_workspace(&resource_workspace, &resource_buffers);
+                    if (!nexus_v1_title_scene_project_transformed(&transforms[j],
+                            &resource_level, level_data, level_size, direction,
+                            -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256,
+                            &resource_buffers, &resource_mesh) ||
+                        resource_mesh.entry_index != 0x22 || !resource_mesh.face_count)
+                        return 93;
                 }
             }
             if (!nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,

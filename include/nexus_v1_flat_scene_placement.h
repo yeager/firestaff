@@ -14,13 +14,12 @@ typedef struct {
 
 /* Read the full source resource key for a referenced Structure1A record.
  * The SH-2 resource cache uses the complete word at 06012fca..06012fcc.
- * A key does not establish a resolved Structure3 mesh or draw permission. */
+ * The low byte selects the Structure3 directory entry. */
 int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
     unsigned x, unsigned z, uint16_t *key);
 
-/* Decode a placement and retain its full resource key. For a nonzero
- * high byte, structure3_index is UINT32_MAX until resource binding resolves
- * the key. Both outputs change only on success. */
+/* Decode a placement and retain its full resource-cache key. Both outputs
+ * change only on success. */
 int nexus_v1_flat_scene_placement_keyed(const uint8_t *dgn, size_t size,
     unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output, uint16_t *key);
 

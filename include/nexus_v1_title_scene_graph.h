@@ -15,8 +15,8 @@ typedef enum {
 typedef struct {
     uint32_t mesh_source, mesh_index, first_child, next;
     /* Retail source identity and transform. For built-in nodes only the
-     * position and angles are meaningful. An unresolved resource carries
-     * its complete source key in mesh_index and cannot be projected. */
+     * position and angles are meaningful. Flat placements retain the
+     * complete source key in placement.resource_key. */
     Nexus_V1_ScenePlacement placement;
 } Nexus_V1_TitleSceneNode;
 

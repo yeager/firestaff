@@ -536,17 +536,15 @@ Directional placement elevation clamps the adjacent sample at the grid edge.
 
 Structure1A records can carry a nonzero high byte in their resource key.
 The source passes the full word through the resource-cache path at
-06012fca and 0601690e. The flat placement renderer currently admits only
-the zero-high-byte cases. The source-key reader exposes the full word for
-further analysis without resolving it to a mesh. Retail LEV01 (24,36)
-contains 0122 and LEV11 (26,26) contains 0238. Their real-data tests check
-both keys and the current placement admission boundary. Resolving these
-resource keys and including their instances remains open.
+06012fca and 0601690e. At 0601312a..06013134 it reads byte 1 of the
+source record, indexes the relocated Structure3 pointer directory, and
+stores the selected pointer at offset 24 of the resource descriptor.
+The directory pointer at 06064584 is initialized to the first entry
+of the relocated directory. The high byte remains part of the cache
+identity while the low byte selects the geometry.
 
-
-The keyed placement decoder now preserves the position and rotation of
-nonzero-high-byte entries. Scene graphs retain them as unresolved resources
-with the full key in the mesh index field. Projection and traversal-pool
-construction reject unresolved resources until the cache-to-mesh binding is
-established. The LEV01 test checks that key 0122 survives graph construction
-and transform composition.
+The placement list retains the full key in `resource_key` and uses
+the low byte as the Structure3 index. Retail LEV01 (24,36) has key
+0122 and projects entry 22 hexadecimal. LEV11 (26,26) has key 0238
+and selects entry 38 hexadecimal. The real-data tests check both
+selections and project the LEV01 instance.

@@ -14,12 +14,14 @@ typedef struct {
     uint32_t grid_x, grid_z, grid_rotation;
     int32_t position[3];
     uint16_t angles[3];
+    /* Full Structure1A resource-cache key for flat placements. */
+    uint16_t resource_key;
 } Nexus_V1_ScenePlacement;
 
 /* Enumerate supported flat-ground source placements in the inclusive grid
  * rectangle. The order follows the title's observed row, cell and family
- * order. UINT32_MAX terminates the next-index chain. Flat entries with a
- * nonzero resource-key high byte carry the full key in mesh_index.
+ * order. UINT32_MAX terminates the next-index chain. Flat entries retain
+ * their full resource-cache key in resource_key.
  * This excludes the root and unsupported placement forms. The caller supplies
  * visibility bounds and authenticates the DGN. Query with NULL output and
  * zero capacity. An insufficient output capacity leaves output unchanged. */
