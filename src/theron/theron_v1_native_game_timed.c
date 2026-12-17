@@ -158,11 +158,24 @@ bool theron_v1_native_game_timed_enable_scene_bitmap_chain(TheronV1NativeGameTim
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_tile_planes(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneTilePlanesSource *planes)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_bitmap_chain_enabled ||
+        g->scene_prelude_active || g->scene_phase || !planes ||
+        planes->tag!=UINT32_C(0x54504c31) ||
+        planes->map3_pc!=g->scene_tile_entry.mapper_pc ||
+        planes->map5_pc!=(uint16_t)(planes->map3_pc+0x14u))
+        return false;
+    g->scene_tile_planes=*planes; g->scene_tile_planes_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
         !g->scene_prelude_call || g->irq.entered || g->scene_prelude_remaining ||
-        (g->scene_phase!=13 && g->scene_phase!=14 && g->scene_phase!=20) ||
+        (g->scene_phase!=13 && g->scene_phase!=14 && g->scene_phase!=20 && g->scene_phase!=22) ||
         (g->scene_phase==14 && g->scene_bitmap_chain_enabled) ||
         (g->scene_phase==13 && g->scene_clip_chain_enabled)) return false;
     TheronV1ColdCpu *c=&g->timed->host->cpu;
@@ -861,7 +874,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->scene_chain_enabled && g->scene_phase) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         unsigned max_cycles=g->scene_phase==12 ? 209u : g->scene_phase==8 ? 137u :
-            g->scene_phase==11 ? 41u : 8u;
+            g->scene_phase==11 ? 41u : g->scene_phase==21 ? 65u : 8u;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,max_cycles*ratio,budget)) goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
         if (theron_v1_adpcm_schedule_advance(&probe,max_cycles*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
@@ -1026,7 +1039,19 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_TILE_ENTRY_INVALID) goto fault;
             if (r==THERON_NATIVE_TILE_ENTRY_EMPTY || r==THERON_NATIVE_TILE_ENTRY_PLANES) {
                 if (cpu->pc!=(r==THERON_NATIVE_TILE_ENTRY_EMPTY ? 0xc612u : 0xc64du)) goto fault;
-                g->scene_phase=20; g->scene_prelude_call=true;
+                if (r==THERON_NATIVE_TILE_ENTRY_PLANES && g->scene_tile_planes_enabled)
+                    g->scene_phase=21;
+                else { g->scene_phase=20; g->scene_prelude_call=true; }
+            }
+            break;
+        }
+        case 21: {
+            TheronV1NativeTilePlanesResult r=theron_v1_native_scene_tile_planes_step(
+                &g->scene_tile_planes,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_PLANES_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_PLANES_READY) {
+                if (cpu->pc!=0xc6b2u) goto fault;
+                g->scene_phase=22; g->scene_prelude_call=true;
             }
             break;
         }

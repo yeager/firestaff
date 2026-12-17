@@ -14105,3 +14105,7 @@ The loaded startup now prepares the $DE Track 19 directory command and stops
 at $E900 with the live caller frame. The separate $E009 CD_READ owners remain
 available for their own callers. Earlier descriptions of the loaded $E006
 path as CD_READ were corrected.
+
+The timed bitmap owner now dispatches tile entry and the live tile-plane
+transfers. Paired source tests cover the plane mapper and block moves.
+Empty and plane-tail execution remain explicit boundaries.
