@@ -3358,7 +3358,7 @@ controlled tile pointers; verify the complete scene against live loaded state.
 
 Continue the loaded $E006 service from its live call frame.
 
-Execute the loaded $F104 CD_READ service and complete the live mapper and
-scene far-call path. Verify the complete native boot and gameplay path with
-original media. US boot and CD-DA integration require the original US disc
-layout on the test host.
+Continue the loaded $E900 CD_GET_DIR command through its real return to $81E3.
+Complete live scene rendering and verify the full native boot and gameplay
+path with original media. US boot and CD-DA integration require the original
+US disc layout on the test host.

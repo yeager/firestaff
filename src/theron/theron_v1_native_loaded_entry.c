@@ -292,6 +292,67 @@ static TheronV1LoadedEntryResult startup_wait_call(TheronV1SceneColdMappedBus *b
     *cpu=c;
     return THERON_LOADED_ENTRY_STEP;
 }
+/* System Card 3 CD_GET_DIR ($E006 -> $EB8F) for the loaded
+ * track-address caller. The $EB93 bit-6 branch is clear on this path.
+ * $EFF1 shares the source shadow-save and command-clear helpers with
+ * CD_READ. The caller owns clock and interrupt arbitration. */
+static TheronV1LoadedEntryResult directory_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+        return THERON_LOADED_ENTRY_INVALID;
+    bool helper=c.pc>=0xeff1u;
+    if (helper ? (lo!=0xa8 || hi!=0xeb) : (lo!=0xe2 || hi!=0x81))
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned off=helper ? 2u : 0u;
+    static const uint8_t frames[]={0xe2,0x81,0x11,0x80,0x13,0x40};
+    for (unsigned i=0;i<sizeof frames;i++) {
+        if (!theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(c.sp+off+1u+i)),&v) || v!=frames[i])
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+#define RD(a) theron_v1_scene_cold_bus_read(b,(a),&v)
+#define WR(a,x) theron_v1_scene_cold_bus_write(b,(a),(x))
+#define FAIL_IF(x) do { if (x) return THERON_LOADED_ENTRY_INVALID; } while (0)
+    switch (c.pc) {
+    case 0xe006: c.pc=0xeb8f; n=4; break;
+    case 0xeb8f: FAIL_IF(!RD(0x20fb) || !v || (v&0x40u));
+        c.a=v; nz(&c,v); c.pc=0xeb91; n=4; break;
+    case 0xeb91: c.pc=0xeb93; n=2; break;
+    case 0xeb93: FAIL_IF(!RD(0x20fb) || (v&0x40u)); c.pc=0xeb96; n=6; break;
+    case 0xeb96: case 0xeffc: case 0xf001:
+        FAIL_IF(!RD(c.pc==0xeb96 ? 0x20f8 : c.pc==0xeffc ? 0x20f8 : 0x20f9));
+        c.a=v; nz(&c,v); c.pc+=2; n=4; break;
+    case 0xeb98: case 0xeb9c: case 0xeba0: case 0xeba4:
+        FAIL_IF(!WR(c.pc==0xeb98 ? 0x20f9 : c.pc==0xeb9c ? 0x20f8 :
+            c.pc==0xeba0 ? 0x20fa : 0x20fb,c.a));
+        c.pc+=2; n=4; break;
+    case 0xeb9a: case 0xeb9e: case 0xeba2: case 0xeff7:
+        c.a=c.pc==0xeb9a ? 2u : c.pc==0xeb9e ? 0x56u :
+            c.pc==0xeba2 ? 0x22u : 0xdeu;
+        nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xeba6: case 0xeff1: case 0xeff4: case 0xf006: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        uint16_t dest=c.pc==0xeba6 ? 0xeff1 : c.pc==0xeff1 ? 0xf309 :
+            c.pc==0xeff4 ? 0xf0ee : 0xe900;
+        FAIL_IF(!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret));
+        c.pc=dest; n=7; *cpu=c; *cycles=n;
+        return dest==0xe900 ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+    }
+    case 0xeff9: case 0xeffe: case 0xf003:
+        FAIL_IF(!WR(c.pc==0xeff9 ? 0x224c : c.pc==0xeffe ? 0x224d : 0x224e,c.a));
+        c.pc+=3; n=5; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef RD
+#undef WR
+#undef FAIL_IF
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -346,19 +407,23 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         }
         *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
     }
-    /* $E006 is CD_READ, sharing the source $EC05 initialization with
-     * the CD_EXEC path. The initializer validates the live outer frames. */
-    if (cpu->pc==0xe006u || cpu->pc==0xec05u || cpu->pc==0xec08u ||
-        cpu->pc==0xf309u || cpu->pc==0xf30au || cpu->pc==0xf30bu ||
+    if (cpu->pc==0xe006u || cpu->pc==0xeb8fu || cpu->pc==0xeb91u ||
+        cpu->pc==0xeb93u || cpu->pc==0xeb96u || cpu->pc==0xeb98u ||
+        cpu->pc==0xeb9au || cpu->pc==0xeb9cu || cpu->pc==0xeb9eu ||
+        cpu->pc==0xeba0u || cpu->pc==0xeba2u || cpu->pc==0xeba4u ||
+        cpu->pc==0xeba6u || cpu->pc==0xeff1u || cpu->pc==0xeff4u ||
+        cpu->pc==0xeff7u || cpu->pc==0xeff9u || cpu->pc==0xeffcu ||
+        cpu->pc==0xeffeu || cpu->pc==0xf001u || cpu->pc==0xf003u ||
+        cpu->pc==0xf006u)
+        return directory_step(b,cpu,cycles);
+    if (cpu->pc==0xf309u || cpu->pc==0xf30au || cpu->pc==0xf30bu ||
         cpu->pc==0xf30du || cpu->pc==0xf30fu || cpu->pc==0xf312u ||
         cpu->pc==0xf313u || cpu->pc==0xf315u || cpu->pc==0xf316u ||
-        cpu->pc==0xf317u || cpu->pc==0xec0bu || cpu->pc==0xf0eeu ||
-        cpu->pc==0xf0efu || cpu->pc==0xf0f1u || cpu->pc==0xf0f4u ||
-        cpu->pc==0xf0f5u || cpu->pc==0xf0f7u || cpu->pc==0xf0f8u ||
-        cpu->pc==0xec0eu || cpu->pc==0xec10u || cpu->pc==0xec13u) {
+        cpu->pc==0xf317u || cpu->pc==0xf0eeu || cpu->pc==0xf0efu ||
+        cpu->pc==0xf0f1u || cpu->pc==0xf0f4u || cpu->pc==0xf0f5u ||
+        cpu->pc==0xf0f7u || cpu->pc==0xf0f8u) {
         TheronV1CdInitResult r=theron_v1_syscard_cd_init_step(b,cpu,cycles);
-        if (r==THERON_CD_INIT_INVALID) return THERON_LOADED_ENTRY_INVALID;
-        return r==THERON_CD_INIT_READY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+        return r==THERON_CD_INIT_STEP ? THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     }
     /* The loaded CD_READ reaches the same command preparation as CD_EXEC.
      * The command owner checks all three live game return frames. */

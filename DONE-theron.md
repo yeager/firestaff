@@ -14070,8 +14070,6 @@ mixer before stepping. The bridge owns and closes the audio. The JP boot test
 binds original CUE/PCM media when available. US CloneCD binding requires the
 original CCD/IMG.
 
-Loaded startup now executes the $E006 CD_READ initialization through $F104.
-Paired boot tests check the live command reset, shadow copy and JSR frames.
 The source-backed scene far-call dispatch and clip entry execute through
 descriptor classification to the $C240 mapper call. Paired source tests
 verify the regional instruction streams and live stack effects.
@@ -14080,37 +14078,30 @@ The scene clip mapper now executes the regional bank mapping through $C247.
 Paired tests cover all 256 bank values and the live stack and MPR effects.
 The clip entry JSR uses seven HuC6280 cycles.
 
-Loaded CD_READ now executes through the command setup at $EC1D.
 The clip descriptor owner executes $C247 through the live RTS. Paired
 source tests cover 52 descriptor flag and parity combinations.
 
-The loaded CD read prefix now executes through $EC4E to the $E900 hardware
-service boundary. Paired boot tests check the nested stack and live command
-state.
 
 Timed scene execution now dispatches the far call and clip entry to the
 mapper boundary. The far-call TII preserves live stack writes. Focused
 tests cover the timed dispatch and the source-backed clipping bounds.
 
-Loaded CD hardware probing executes through $E95A with live drive ports
-and nested caller frames. The remaining hardware service is a boundary.
 
-The loaded CD status selection executes to the $E985 handshake call with
-the live nested stack. Paired boot tests verify the boundary.
 
-The loaded CD handshake now executes $EA27/$EA35 and resumes after $E988.
 The native scene draw prefix executes the source branches to $C2EB or
 returns through the original rejection path.
 
-The loaded CD handshake resumes through the status probe to $E97A.
 The scene clip finish owner executes the nested coordinate operations
 through the live reject or draw return. JP/US source tests cover 2048 cases.
 
-The loaded CD command sender now writes the first live command byte and
-returns to the next handshake boundary. Paired boot tests verify the byte
-and observed handshake.
 
 The timed scene chain now executes the mapper, descriptor, clip bounds,
 draw prefix and clip finish with regional return paths. The boot bridge
 enables these source owners. JP/US timed tests cover the distinct draw and
 early-return paths. Bitmap setup and tile entry execute to the plane boundary.
+
+Authentic cold traces establish that $E006 dispatches CD_GET_DIR at $EB8F.
+The loaded startup now prepares the $DE Track 19 directory command and stops
+at $E900 with the live caller frame. The separate $E009 CD_READ owners remain
+available for their own callers. Earlier descriptions of the loaded $E006
+path as CD_READ were corrected.

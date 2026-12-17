@@ -26,6 +26,8 @@
 #include "theron_v1_native_scene_clip_bounds.h"
 #include "theron_v1_native_scene_draw_prefix.h"
 #include "theron_v1_native_scene_clip_finish.h"
+#include "theron_v1_native_scene_bitmap_setup.h"
+#include "theron_v1_native_scene_tile_entry.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -63,7 +65,9 @@ typedef struct {
     TheronV1NativeSceneClipBoundsSource scene_clip_bounds;
     TheronV1NativeSceneDrawPrefixSource scene_draw_prefix;
     TheronV1NativeSceneClipFinishSource scene_clip_finish;
-    bool scene_clip_chain_enabled;
+    TheronV1NativeSceneBitmapSetupSource scene_bitmap_setup;
+    TheronV1NativeSceneTileEntrySource scene_tile_entry;
+    bool scene_clip_chain_enabled,scene_bitmap_chain_enabled;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
     TheronV1NativeSceneTileGateSource scene_gate;
@@ -133,6 +137,11 @@ bool theron_v1_native_game_timed_enable_scene_clip_chain(TheronV1NativeGameTimed
     const TheronV1NativeSceneClipBoundsSource *,
     const TheronV1NativeSceneDrawPrefixSource *,
     const TheronV1NativeSceneClipFinishSource *);
+/* Continue $C515 through $C522 and the tile entry. SCENE_CALL then
+ * exposes the live $C612 empty or $C64D planes boundary. The external
+ * owner must complete the original routine through its RTS before resume. */
+bool theron_v1_native_game_timed_enable_scene_bitmap_chain(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneBitmapSetupSource *,const TheronV1NativeSceneTileEntrySource *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

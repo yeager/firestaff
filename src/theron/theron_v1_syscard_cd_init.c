@@ -33,7 +33,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    return (frame(b,sp,off,0xe2,0x81) && frame(b,sp,off+2u,0x11,0x80) &&
+    return (frame(b,sp,off,0xa8,0xeb) && frame(b,sp,off+2u,0xe2,0x81) &&
+            frame(b,sp,off+4u,0x11,0x80) && frame(b,sp,off+6u,0x13,0x40)) ||
+        (frame(b,sp,off,0xe2,0x81) && frame(b,sp,off+2u,0x11,0x80) &&
             frame(b,sp,off+4u,0x13,0x40)) ||
         (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
@@ -52,10 +54,12 @@ TheronV1CdInitResult theron_v1_syscard_cd_init_step(
     else if (pc>=0xf309u && pc<=0xf317u) {
         unsigned off=pc==0xf309u || pc==0xf317u ? 0u :
             pc==0xf30au || pc==0xf316u ? 1u : 2u;
-        valid=frame(b,cpu->sp,off,0x0a,0xec) && outer(b,cpu->sp,off+2u);
+        valid=(frame(b,cpu->sp,off,0x0a,0xec) || frame(b,cpu->sp,off,0xf3,0xef)) &&
+            outer(b,cpu->sp,off+2u);
     } else if (pc>=0xf0eeu && pc<=0xf0f8u) {
         unsigned off=pc==0xf0eeu || pc==0xf0f8u ? 0u : 1u;
-        valid=frame(b,cpu->sp,off,0x0d,0xec) && outer(b,cpu->sp,off+2u);
+        valid=(frame(b,cpu->sp,off,0x0d,0xec) || frame(b,cpu->sp,off,0xf6,0xef)) &&
+            outer(b,cpu->sp,off+2u);
     } else valid=outer(b,cpu->sp,0);
     if (!valid) return THERON_CD_INIT_INVALID;
     if (pc==0xf104u) {
@@ -66,7 +70,7 @@ TheronV1CdInitResult theron_v1_syscard_cd_init_step(
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch(c.pc) {
-    case 0xe006: case 0xe009: c.pc=0xec05; n=4; break;
+    case 0xe009: c.pc=0xec05; n=4; break;
     case 0xec05:
         if (!wr(b,0x2273,0)) return THERON_CD_INIT_INVALID;
         c.pc=0xec08; n=5; break;
