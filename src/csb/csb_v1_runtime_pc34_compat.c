@@ -13748,7 +13748,6 @@ static int csb_v1_runtime_apply_group_fall_damage(
                 CREATURE_GetProfile_Compat(group_record[4]);
             if (creature && creature->baseDefense == 255) continue;
         }
-        if (damage < 1) damage = 1;
         if (damage >= (int)hp) {
             if (!csb_v1_runtime_pack_dead_group_creature(
                 profile,
@@ -13865,7 +13864,6 @@ static int csb_v1_runtime_apply_explosion_group_action(
                  * Defense=255 in the MEDIA720 CSB editions. */
                 if (creature_profile && creature_profile->baseDefense == 255)
                     continue;
-                if (damage < 1) damage = 1;
                 if (damage >= (int)hp) {
                     if (!csb_v1_runtime_pack_dead_group_creature(
                         profile,

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve zero F0191 damage rolls in CSB group attacks.
+
 - Allow zero damage on the DM1 F0191 low roll.
 
 - Preserve DM2 champion flags during pending leader selection.
