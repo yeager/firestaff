@@ -3056,3 +3056,22 @@ F31 F0377/F0664 now handles undecorated wall knocks and the held closed
 imaginary wall pointer. Original F31 dungeons contain two such walls.
 A public M11 pointer test and a geometry test cover the bounded route.
 Decorated walls remain on the existing ornament path.
+
+Atari F0442 credits and return now use F0436 eight-VBlank RGB3 fades.
+The credits timeout starts after fade-in. Tests cover palette steps and
+input transitions. The initial title-to-entrance fade remains open.
+
+F31 F0115/F0377 floor pickup now expands the first small object zone,
+merges pile bounds and checks cells in source order. Tests cover clipping
+and overlapping cells. Other platform paths remain unchanged.
+
+D2C ceiling pits now compose before the visible teleporter field in bounded
+empty scenes. The regression test checks overlap and random-state advancement.
+Complex scenes remain on the existing path.
+
+D2 side ceiling pits also compose before the visible teleporter field in
+bounded empty scenes. Tests cover both sides and random-state advancement.
+
+Atari F0439 now fades the final title raster to black before drawing C004
+and fading in the entrance. Tests cover both editions and input suppression
+during the transition. Other title animation fades remain open.

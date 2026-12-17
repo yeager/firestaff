@@ -29,6 +29,7 @@ int main(void)
         s->csbState.startup_entrance_opening_active = 0;
         s->csbState.startup_entrance_credits_active = 1;
         (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_ACCEPT);
+        for (int tick = 0; tick < 16; ++tick) (void)M11_GameView_AdvanceIdleTick(s);
         if (s->csbState.startup_entrance_credits_active ||
             s->csbState.startup_entrance_opening_active) ++failures;
     }

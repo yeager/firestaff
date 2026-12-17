@@ -1143,6 +1143,67 @@ static int test_d2_side_ceiling_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+static int test_d2_side_ceiling_field_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    if (index == 64) return test_d2_side_ceiling_graphic(user, index, pixels, width, height);
+    return test_side_teleporter_provider(user, index, pixels, width, height);
+}
+
+static void test_native_d2_side_ceiling_and_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state, expected;
+    int calls;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(grid, 0x20, sizeof(grid));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2_side_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2_side_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int side = 0; side < 2; ++side) {
+        int col = side ? 4 : 2;
+        memset(raw, 0x20, sizeof(raw));
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        raw[col * 7 + 1] = 0xac;
+        raw[49 + col * 7 + 1] = 0x48;
+        aspects[1 * 7 + col] = 5;
+        random_state = expected = UINT32_C(12345);
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        for (int i = 0; i < 2; ++i)
+            expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        check_int("ceiling.d2_side_field.geometry", calls, side ? 2 : 1);
+        check_int("ceiling.d2_side_field.overlap", screen[19 * 320 + (side ? 223 : 0)], 4);
+        check_int("ceiling.d2_side_field.pixel", screen[30 * 320 + (side ? 190 : 20)], 4);
+        check_true("ceiling.d2_side_field.rng", random_state == expected);
+    }
+}
+
 static void test_native_d2_side_ceiling_pits(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -1368,6 +1429,61 @@ static int test_d2c_ceiling_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+
+static int test_d2c_ceiling_field_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    if (index == 65) return test_d2c_ceiling_graphic(user, index, pixels, width, height);
+    return test_teleporter_field_provider(user, index, pixels, width, height);
+}
+
+static void test_native_d2c_ceiling_and_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    raw[3 * 7 + 1] = 0xac;
+    raw[49 + 3 * 7 + 1] = 0x48;
+    aspects[1 * 7 + 3] = 5;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2c_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 2; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("ceiling.d2c_field.geometry", calls, 1);
+    check_int("ceiling.d2c_field.overlap", screen[19 * 320 + 100], 4);
+    check_true("ceiling.d2c_field.rng", random_state == expected);
+}
 
 static void test_native_d2c_ceiling_pit(void)
 {
@@ -7523,9 +7639,11 @@ int main(void)
     test_native_party_fluxcage_field();
     test_native_d0_side_fluxcage_fields();
     test_native_d2_side_ceiling_pits();
+    test_native_d2_side_ceiling_and_field();
     test_native_amiga_background_parity();
     test_native_d1_side_ceiling_pits();
     test_native_d2c_ceiling_pit();
+    test_native_d2c_ceiling_and_field();
     test_shared_door_floor_csb_gate();
     test_native_d2_side_door_floor_ornament();
     test_native_d1_side_door_floor_ornament();

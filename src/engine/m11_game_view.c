@@ -97,6 +97,7 @@ enum {
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
+#include "m11_csb_atari_st_fade.h"
 #include "m11_csb_atari_entrance_viewport.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
@@ -2017,9 +2018,20 @@ static M11_CSBRenderedFloorTarget
 static int s_m11_csb_rendered_floor_target_count;
 static M11_CSBRenderedFloorTarget s_m11_csb_last_object_sprite_receipt;
 
-static int m11_csb_rendered_floor_target_at(int local_x, int local_y)
+static int m11_csb_rendered_floor_target_at(int local_x, int local_y, int fmtowns)
 {
     int i;
+    if (fmtowns) {
+        CSB_V1_F31FloorClickBox boxes[4] = {{0}};
+        for (i = 0; i < s_m11_csb_rendered_floor_target_count; ++i) {
+            const M11_CSBRenderedFloorTarget *target =
+                &s_m11_csb_rendered_floor_targets[i];
+            if (target->valid && target->viewCell >= 0 && target->viewCell < 4)
+                csb_v1_fmtowns_f0115_floor_click_add(&boxes[target->viewCell],
+                    target->x, target->y, target->w, target->h);
+        }
+        return csb_v1_fmtowns_f0377_floor_click_target(boxes, local_x, local_y);
+    }
 
     /* F0115 draws objects in source order. The last matching rectangle is
      * therefore the visible pile top when two source zones overlap. */
@@ -10545,7 +10557,8 @@ static int m11_csb_present_atari_st_credits(
         pixels = decoded;
     }
     for (color = 0; color < 256; ++color) {
-        unsigned int c = palette[color & 15];
+        unsigned int c = m11_csb_atari_st_fade_rgb3(palette[color & 15],
+            state->csbAtariStCreditsFadePhase, state->csbAtariStCreditsFadeStep);
         rgb6[color][0] = (uint8_t)(((c >> 8) & 7u) * 9u);
         rgb6[color][1] = (uint8_t)(((c >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((c & 7u) * 9u);
@@ -10649,7 +10662,12 @@ static int m11_csb_present_atari_st_entrance(
     /* ReDMCSB DATA.C G0020's Atari ST palette is documented beside the
      * shared RGB palette. Its 3-bit hardware channels expand to RGB6. */
     for (color = 0; color < 256; ++color) {
-        const uint16_t source = atari_entrance_palette_rgb3[color & 15];
+        const uint16_t source = m11_csb_atari_st_fade_rgb3(
+            atari_entrance_palette_rgb3[color & 15],
+            state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN
+                ? M11_CSB_ST_FADE_IN : state->csbAtariStCreditsFadePhase,
+            state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN
+                ? state->csbAtariStTitleEntranceFadeStep : state->csbAtariStCreditsFadeStep);
         rgb6[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
         rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
@@ -15781,6 +15799,16 @@ static int m11_csb_complete_atari_st_runtime_handoff(M11_GameViewState *state)
         !profile->runtime.dungeon_handle) {
         return 0;
     }
+    /* ENTRANCE.C F0439 first fades the still-visible ANIM page to
+     * G0345 black, then draws C004 and fades to G0020. F0436 uses
+     * eight VBlanks on S20/S21. Keep the title owner through fade-out. */
+    if (state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE) {
+        state->csbAtariStTitleEntranceFadePhase = M11_CSB_ST_FADE_OUT;
+        state->csbAtariStTitleEntranceFadeStep = 0;
+        return 1;
+    }
+    if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_IN)
+        return 0;
     /* ReDMCSB STARTUP2.C enters F0441 after ANIM.C returns from FTLCODE.
      * Keep the Atari startup owner active while the original entrance page
      * waits for the player's C200/Enter Dungeon command. */
@@ -20967,23 +20995,40 @@ static int m11_csb_present_atari_st_startup(M11_GameViewState *state,
         !state->csbAtariStAnimationSession) {
         return 0;
     }
+    /* Freeze the final ANIM raster and palette while F0439 fades it. */
+    const uint32_t presentation_vbl =
+        state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_OUT
+            ? state->csbAtariStAnimationEndVbl : state->csbAtariStAnimationVbl;
     if (!state->csbAtariStAnimationFrameBound ||
-        state->csbAtariStAnimationFrameVbl != state->csbAtariStAnimationVbl) {
+        state->csbAtariStAnimationFrameVbl != presentation_vbl) {
         if (!csb_v1_atari_st_animation_session_decode_frame_at_vbl_indexed(
                 state->csbAtariStAnimationSession,
-                state->csbAtariStAnimationVbl,
+                presentation_vbl,
                 state->csbAtariStAnimationPixels,
                 state->csbAtariStAnimationPalette)) {
             return 0;
         }
-        state->csbAtariStAnimationFrameVbl = state->csbAtariStAnimationVbl;
+        state->csbAtariStAnimationFrameVbl = presentation_vbl;
         state->csbAtariStAnimationFrameBound = 1;
     }
     for (color = 0; color < 256; ++color) {
         const uint8_t *rgb = state->csbAtariStAnimationPalette[color & 15];
-        rgb6[color][0] = (uint8_t)(rgb[0] >> 2);
-        rgb6[color][1] = (uint8_t)(rgb[1] >> 2);
-        rgb6[color][2] = (uint8_t)(rgb[2] >> 2);
+        if (state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_OUT) {
+            /* The P4B1 decoder expands 3-bit channels to RGB888.
+             * Recover the hardware levels before applying F0436. */
+            uint16_t source = (uint16_t)((((rgb[0] * 7u + 127u) / 255u) << 8) |
+                (((rgb[1] * 7u + 127u) / 255u) << 4) |
+                ((rgb[2] * 7u + 127u) / 255u));
+            source = m11_csb_atari_st_fade_rgb3(source, M11_CSB_ST_FADE_OUT,
+                state->csbAtariStTitleEntranceFadeStep);
+            rgb6[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
+            rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
+            rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
+        } else {
+            rgb6[color][0] = (uint8_t)(rgb[0] >> 2);
+            rgb6[color][1] = (uint8_t)(rgb[1] >> 2);
+            rgb6[color][2] = (uint8_t)(rgb[2] >> 2);
+        }
     }
     if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) {
         return 0;
@@ -44084,6 +44129,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_title_active &&
             !state->csbStartupRuntimeAssetSession) {
+            if (state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_OUT) {
+                if (++state->csbAtariStTitleEntranceFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
+                    state->csbAtariStTitleEntranceFadeStep = 0;
+                    state->csbAtariStTitleEntranceFadePhase = M11_CSB_ST_FADE_IN;
+                    (void)m11_csb_complete_atari_st_runtime_handoff(state);
+                }
+                return M11_GAME_INPUT_REDRAW;
+            }
             state->csbAtariStAnimationClockStarted = 1;
             m11_csb_play_due_atari_st_animation_sounds(state);
             (void)m11_csb_complete_atari_st_runtime_handoff(state);
@@ -44092,10 +44145,36 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN) {
+                if (++state->csbAtariStTitleEntranceFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
+                    state->csbAtariStTitleEntranceFadeStep = 0;
+                    state->csbAtariStTitleEntranceFadePhase = M11_CSB_ST_FADE_NONE;
+                }
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE) {
+                if (++state->csbAtariStCreditsFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
+                    state->csbAtariStCreditsFadeStep = 0;
+                    if (state->csbAtariStCreditsFadePhase == M11_CSB_ST_FADE_OUT) {
+                        /* The new C005/C004 page is drawn behind the black
+                         * curtain, before F0436 fades to its palette. */
+                        state->csbState.startup_entrance_credits_active =
+                            !state->csbState.startup_entrance_credits_active;
+                        state->csbState.startup_entrance_credits_remaining_ticks =
+                            state->csbState.startup_entrance_credits_active ? 1800 : 0;
+                        state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_IN;
+                    } else {
+                        state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+                    }
+                }
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (state->csbState.startup_entrance_credits_active) {
                 if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
-                    --state->csbState.startup_entrance_credits_remaining_ticks == 0)
-                    state->csbState.startup_entrance_credits_active = 0;
+                    --state->csbState.startup_entrance_credits_remaining_ticks == 0) {
+                    state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                    state->csbAtariStCreditsFadeStep = 0;
+                }
                 return M11_GAME_INPUT_REDRAW;
             }
             if (state->csbState.startup_entrance_opening_active) {
@@ -49876,10 +49955,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
+                state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+                return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
-                state->csbState.startup_entrance_credits_active = 0;
-                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbAtariStCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             /* ENTRANCE.C F0441 sets both keyboard input lists to NULL
@@ -53918,21 +54000,24 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
+                state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+                return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0)
                     return M11_GAME_INPUT_IGNORED;
-                state->csbState.startup_entrance_credits_active = 0;
-                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbAtariStCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             /* Atari GRAPHICS.DAT item 561 binds C202 to M567. */
             if (!state->csbState.startup_entrance_opening_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
                 x >= 248 && x <= 293 && y >= 187 && y <= 199) {
-                state->csbState.startup_entrance_credits_active = 1;
-                state->csbState.startup_entrance_credits_remaining_ticks =
-                    csb_v1_startup_entrance_credits_ticks_pc34();
+                /* F0442 first fades the entrance palette to black. */
+                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbAtariStCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             if (!state->csbState.startup_entrance_opening_active &&
@@ -59461,7 +59546,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         return M11_GAME_INPUT_REDRAW;
     }
     if (!atariSt) {
-        renderedViewCell = m11_csb_rendered_floor_target_at(localX, localY);
+        renderedViewCell = m11_csb_rendered_floor_target_at(
+            localX, localY, m11_csb_is_fmtowns_profile(profile));
     }
     /* ReDMCSB CLIKVIEW.C F0377 consumes the frame-owned C05 box. Atari
      * F0107/F0110 writes its actual G0205/G0208 rectangle; the admitted PC34

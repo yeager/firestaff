@@ -12,6 +12,16 @@
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
 
+/* F31 F0115 accumulates the grabbable-object zones in G2210 by view cell.
+ * A zero-sized box is uninitialized. Coordinates are viewport-local. */
+typedef struct CSB_V1_F31FloorClickBox {
+    int x, y, width, height;
+} CSB_V1_F31FloorClickBox;
+void csb_v1_fmtowns_f0115_floor_click_add(
+    CSB_V1_F31FloorClickBox *box, int x, int y, int width, int height);
+int csb_v1_fmtowns_f0377_floor_click_target(
+    const CSB_V1_F31FloorClickBox boxes[4], int x, int y);
+
 typedef struct CSB_V1_ViewportRuntimeProjectileOverlayPlacement
     CSB_V1_ViewportRuntimeProjectileOverlayPlacement;
 typedef struct CSB_V1_ViewportRuntimeObjectOverlayPlacement

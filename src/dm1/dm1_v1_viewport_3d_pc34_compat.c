@@ -2371,7 +2371,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
         /* MEDIA720 F0119 draws C710/C711 after F0115. */
-        if (state->csb_native_door_floor_ornaments &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments &&
             d2l_element == DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 2, -1, 0x1C);
         if (!side_result && d2l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -2422,7 +2423,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
         /* MEDIA720 F0120 draws C710/C711 after F0115. */
-        if (state->csb_native_door_floor_ornaments &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments &&
             d2r_element == DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 2, 1, 0x1C);
         if (!side_result && d2r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -2469,7 +2471,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
         /* MEDIA720 F0121:7380-7386 draws the visible D2C teleporter
          * field in C709 after F0108/F0115. */
-        if (state->csb_native_door_floor_ornaments && center_result == 2 &&
+        if (!state->csb_defer_d1c_teleporter_field &&
+            state->csb_native_door_floor_ornaments && center_result == 2 &&
             dm1_viewport_3d_get_dungeon_element(state, d2c_x, d2c_y) ==
                 DM1_VP_ELEMENT_TELEPORTER)
             dm1_viewport_3d_draw_field(state, 2, 0, 0x1C);

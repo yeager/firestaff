@@ -1,3 +1,4 @@
+#include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
@@ -409,8 +410,31 @@ static void test_f31_wall_knock(void)
           "F31 F0664 wall classification and click exclusions");
 }
 
+static void test_f31_floor_click_boxes(void)
+{
+    CSB_V1_F31FloorClickBox boxes[4] = {{0}};
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[0], 100, 100, 4, 6);
+    /* First object expands to x95..108, y96..106. */
+    check(boxes[0].x == 95 && boxes[0].y == 96 &&
+          boxes[0].width == 14 && boxes[0].height == 11 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 95, 96) == 0,
+          "F31 F0115 expands the first small object click zone");
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[0], 120, 110, 4, 6);
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[2], 106, 100, 20, 20);
+    check(csb_v1_fmtowns_f0377_floor_click_target(boxes, 115, 108) == 0 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 125, 119) == 2 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 126, 119) == -1,
+          "F31 F0115 unions pile zones and F0377 tests cells in source order");
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[1], -4, -4, 8, 8);
+    check(boxes[1].x == -5 && boxes[1].y == -5 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 0, 0) == 1 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, -1, 0) == -1,
+          "F31 F0115 clips the bitmap before enlarging the click zone");
+}
+
 int main(void)
 {
+    test_f31_floor_click_boxes();
     test_f31_wall_knock();
     test_f31_door_button();
     {

@@ -1,5 +1,15 @@
 # Unreleased development notes
 
+- Restore CSB Atari title-to-entrance palette transitions.
+
+- Correct CSB D2 side ceiling-pit and teleporter composition.
+
+- Correct CSB D2C ceiling-pit and teleporter composition.
+
+- Correct CSB FM Towns floor pickup hit regions.
+
+- Restore CSB Atari entrance credits palette fades.
+
 - Restore CSB FM Towns wall-knock and imaginary-wall pointer handling.
 
 - Correct CSB D1 side-field and object ordering.

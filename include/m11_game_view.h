@@ -2263,6 +2263,12 @@ typedef struct M11_GameViewState {
     /* F31 entrance F0710 waits for the source PCM channel to finish. */
     uint32_t csbFmtownsEntranceSoundRemainingUs;
     unsigned int csbFmtownsEntranceRattleTicks;
+    /* Atari ST F0436 credits/entrance palette transition, nonserialized. */
+    int csbAtariStCreditsFadePhase;
+    unsigned int csbAtariStCreditsFadeStep;
+    /* F0439 fades the ANIM title to black before drawing C004. */
+    int csbAtariStTitleEntranceFadePhase;
+    unsigned int csbAtariStTitleEntranceFadeStep;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for
