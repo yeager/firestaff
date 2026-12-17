@@ -1407,4 +1407,9 @@ int F0890g_ORCH_BuildGroupMovementFacts_Compat(
     int mapY,
     struct DM1GroupMovementFacts_Compat* outFacts);
 
+/* Build the live champion snapshot used by native F0322 combat. */
+int F0322_ORCH_BuildDefenderSnapshot_Compat(
+    const struct GameWorld_Compat* world, int championIndex, int attackType,
+    struct CombatantChampionSnapshot_Compat* outChampion);
+
 #endif /* REDMCSB_MEMORY_TICK_ORCHESTRATOR_PC34_COMPAT_H */

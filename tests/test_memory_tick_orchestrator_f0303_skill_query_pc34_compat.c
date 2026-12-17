@@ -19,6 +19,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static unsigned short make_thing(int type, int index) {
@@ -8368,7 +8369,30 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     assert(sawSmokeAdvance);
 }
 
+static void test_live_defender_luck_snapshot(void) {
+    struct GameWorld_Compat world;
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[2];
+    struct DungeonJunk_Compat junks[2];
+    struct CombatantChampionSnapshot_Compat defender;
+    init_world(&world, &things, weapons, junks);
+    world.party.champions[0].present = 1;
+    world.party.champions[0].hp.current = 100;
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT] = 37;
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MINIMUM] = 8;
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MAXIMUM] = 55;
+    world.pc34F0306FirstOperandFirst = 1;
+    assert(F0322_ORCH_BuildDefenderSnapshot_Compat(&world, 0, COMBAT_ATTACK_NORMAL, &defender));
+    assert(defender.statisticLuck == 37 && defender.statisticLuckMin == 8 &&
+           defender.statisticLuckMax == 55 && defender.useLegacyF0308LuckRange);
+    world.pc34F0306FirstOperandFirst = 0;
+    assert(F0322_ORCH_BuildDefenderSnapshot_Compat(&world, 0, COMBAT_ATTACK_NORMAL, &defender));
+    assert(!defender.useLegacyF0308LuckRange && defender.statisticLuck == 37);
+}
+
 int main(void) {
+    test_live_defender_luck_snapshot();
+    if (getenv("FIRESTAFF_TEST_LIVE_LUCK_ONLY")) return 0;
     test_orch_f0303_inventory_and_rest_query();
     test_orch_f0303_hidden_heal_query();
     test_orch_projectile_spell_uses_hidden_skill_query_value();

@@ -3927,7 +3927,7 @@ static void orch_writeback_cmd_attack_luck_compat(
             (uint8_t)plan.clampedLuck;
 }
 
-static int orch_build_defender_champion_snapshot_compat(
+int F0322_ORCH_BuildDefenderSnapshot_Compat(
     const struct GameWorld_Compat* world,
     int championIndex,
     int attackType,
@@ -3952,6 +3952,15 @@ static int orch_build_defender_champion_snapshot_compat(
     outChampion->statisticWisdom = champion->attributes[CHAMPION_ATTR_WISDOM];
     outChampion->preserveMegamaxF0307Bug =
         world->pc34PreserveMegamaxF0307Bug != 0;
+    /* CHAMPION.C F0308 reads the live Luck statistic. Atari and FM Towns
+     * use MEDIA029's unsigned-byte random range, unlike I34E MEDIA722. */
+    outChampion->statisticLuck = (int)world->lifecycle.champions[championIndex]
+        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
+    outChampion->statisticLuckMin = (int)world->lifecycle.champions[championIndex]
+        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MINIMUM];
+    outChampion->statisticLuckMax = (int)world->lifecycle.champions[championIndex]
+        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MAXIMUM];
+    outChampion->useLegacyF0308LuckRange = world->pc34F0306FirstOperandFirst != 0;
     outChampion->wounds = champion->wounds;
     orch_fill_defender_wound_defense_baseline_compat(
         world, champion, attackType == COMBAT_ATTACK_SHARP, outChampion);
@@ -4082,7 +4091,7 @@ static int orch_resolve_champion_damage_f0321_source_compat(
         out->damage = attack;
         return 1;
     }
-    if (!orch_build_defender_champion_snapshot_compat(world, championIndex,
+    if (!F0322_ORCH_BuildDefenderSnapshot_Compat(world, championIndex,
             attackType, &defender)) return 0;
     for (int slot = 0; slot < 6; ++slot) if (allowedWounds & (1 << slot)) {
         int slotDefense;
@@ -4217,7 +4226,7 @@ int F0321G_WORLD_StageIigsWallBump_Compat(
         if (!world->party.champions[i].present || !world->party.champions[i].hp.current) continue;
         if (world->pendingChampionCombat[i].damageApplied < 0 ||
             world->pendingChampionCombat[i].damageApplied > INT_MAX-2 ||
-            !orch_build_defender_champion_snapshot_compat(world,i,COMBAT_ATTACK_SELF,&defenders[i])) return 0;
+            !F0322_ORCH_BuildDefenderSnapshot_Compat(world,i,COMBAT_ATTACK_SELF,&defenders[i])) return 0;
         for (j = 0; j < 5; ++j) {
             unsigned short thing = world->party.champions[i].inventory[slots[j]];
             if (thing == THING_NONE) continue;
@@ -14377,7 +14386,7 @@ static int orch_apply_projectile_champion_action_compat(
         return 1;
     }
 
-    if (!orch_build_defender_champion_snapshot_compat(
+    if (!F0322_ORCH_BuildDefenderSnapshot_Compat(
             world, championIndex, impactPlan.attackTypeCode, &defender) ||
         !dm1_v1_projectile_champion_damage_apply_pc34(
             &impactPlan, &defender, &world->masterRng, champion,
@@ -15297,7 +15306,7 @@ static int orch_apply_explosion_party_action_compat(
         }
         if (!championPlan.shouldAttemptDamage) continue;
 
-        if (!orch_build_defender_champion_snapshot_compat(
+        if (!F0322_ORCH_BuildDefenderSnapshot_Compat(
                 world, i, championPlan.attackTypeCode, &defender) ||
             !dm1_v1_explosion_party_champion_apply_pc34(
                 &championPlan, &defender, &world->masterRng, champion,
@@ -21819,7 +21828,7 @@ static int orch_apply_f0207_creature_attack_compat(
             !orch_consume_f0230_parry_source_compat(world, ev, group, &attacker,
                 targetChampion, creatureIndex, NULL, result)) return 0;
         memset(&postlude, 0, sizeof(postlude));
-        if (!orch_build_defender_champion_snapshot_compat(
+        if (!F0322_ORCH_BuildDefenderSnapshot_Compat(
                 world, targetChampion, attacker.attackType, &defender)) return 0;
         int meleeResolved;
         /* Preserve the existing backend-independent English admission.

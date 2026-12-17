@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use live Luck and the source edition range in DM1 defender snapshots.
+
 - Refresh the DM2 action panel when the active champion turns.
 
 - Request a DM2 panel redraw when adding a rune.
