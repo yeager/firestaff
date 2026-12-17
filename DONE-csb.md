@@ -2442,3 +2442,8 @@ than counting host wakeups. F31J action, status and spellcaster names read
 the native champion bytes before the display mirror replaces high bytes.
 The synthetic ROM test covers mixed ANK and ASCII names; original ROM pixel
 comparison remains open.
+
+For native Amiga and FM Towns D0 side corridors, visible teleporter fields
+now draw in left-to-right source order when the lanes have no dynamic effects
+or ceiling pits. Focused pixel tests cover visible and hidden fields. Other
+side-field combinations and original-frame comparisons remain open.

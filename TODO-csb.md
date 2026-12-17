@@ -2925,3 +2925,5 @@ single and double byte names.
 
 Compare D0 field, projectile and explosion interleaving against matching
 original frames. The native source order is covered by synthetic tests.
+Extend D0 side teleporter fields to scenes with dynamic effects and ceiling
+pits, then compare matching original frames.
