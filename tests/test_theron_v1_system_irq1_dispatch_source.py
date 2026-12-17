@@ -12,6 +12,7 @@ def at(pc,n):
     return rom[off:off+n]
 assert at(0xe870,6)==bytes.fromhex("9f f5 fa 48 da 5a")
 assert at(0xe876,8)==bytes.fromhex("ad 00 00 85 f6 5f f6 3b")
+assert at(0xe86d,3)==bytes.fromhex("6c 02 22")
 assert at(0xe86a,3)==bytes.fromhex("6c 08 22")
 assert at(0xe8b4,5)==bytes.fromhex("4f f5 02 44 b1")
 print("PASS: System Card IRQ1 source branches")

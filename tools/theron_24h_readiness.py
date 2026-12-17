@@ -155,6 +155,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_vdc_bus",
     "theron_v1_host_cpu_irq_source",
     "theron_v1_system_irq1_dispatch",
+    "theron_v1_system_irq1_trace",
     "theron_v1_system_irq1_dispatch_source",
     "theron_v1_stage3_brk",
     "theron_v1_irq2_prefix",

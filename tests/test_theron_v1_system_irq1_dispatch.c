@@ -39,7 +39,7 @@ int main(int argc,char **argv)
     size_t offset=iso?user-(source.jp?224u:225u)*2048u:
         (user/2048u)*2352u+16u+user%2048u;
     uint16_t entry=source.jp?0x42bcu:0x42bfu;
-    assert(offset+8u<=size); memcpy(m.mem+entry,track+offset,8);
+    assert(offset+14u<=size); memcpy(m.mem+entry,track+offset,14);
     free(track); free(rom);
     m.mem[0x2208]=(uint8_t)entry; m.mem[0x2209]=(uint8_t)(entry>>8);
     TheronV1HostCpuIrqBus bus={&m,advance,read_mem,read_mem,write_mem,last};
@@ -51,6 +51,52 @@ int main(int argc,char **argv)
     m.mem[0x20f5]=2;
     assert(theron_v1_system_irq1_enter(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_OTHER_VECTOR);
     assert(cpu.core.pc==0xe86d && cpu.core.sp==0xff && m.cycles==8);
+    m.mem[0x2202]=(uint8_t)entry; m.mem[0x2203]=(uint8_t)(entry>>8);
+    m.mem[0x2202]++;
+    assert(theron_v1_system_irq1_direct(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_INVALID);
+    assert(cpu.core.pc==0xe86d && cpu.core.sp==0xff && m.cycles==8);
+    m.mem[0x2202]--; m.mem[0x20f5]=0;
+    assert(theron_v1_system_irq1_direct(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_INVALID);
+    assert(cpu.core.pc==0xe86d && cpu.core.sp==0xff && m.cycles==8);
+    m.mem[0x20f5]=2;
+    assert(theron_v1_system_irq1_direct(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_GAME_STATUS);
+    assert(cpu.core.pc==entry+3u && cpu.core.sp==0xfc && m.cycles==24);
+    assert(m.mem[0x21ff]==0x12 && m.mem[0x21fe]==0x56 && m.mem[0x21fd]==0x34);
+    /* Only the game prologue pushed registers, with no BSR frame. */
+    {
+        Theron_V1_VdcDevice device;
+        theron_v1_vdc_device_init(&device);
+        TheronV1VdcDisplayClock video={.device=&device,.status=0x20,.irq_asserted=true};
+        TheronV1HostVdcBus adapter;
+        TheronV1HostCpuIrqBus mapped;
+        uint8_t mpr[8]={0xff};
+        assert(theron_v1_host_vdc_bus_bind(&adapter,mpr,&video,&bus,&mapped));
+        host.accepted=&video;
+        TheronV1SceneClock clock={0};
+        Theron_V1_CddaSequence seq={0};
+        TheronV1SceneSpriteIrq sprites={0};
+        TheronV1SceneJoypadIrq pad={0};
+        TheronV1SceneLiveIrq irq={0};
+        TheronV1SceneLiveIrqResult route;
+        uint8_t status=0;
+        assert(theron_v1_system_irq1_game_status(&source,&host,&cpu,&adapter,&mapped,
+            &irq,&clock,&seq,&sprites,&pad,1,NULL,&status,&route)==
+            THERON_SYSTEM_IRQ1_GAME_DISPATCHED);
+        assert(status==0x20 && !video.status && !video.irq_asserted &&
+            !host.accepted && route==THERON_LIVE_IRQ_POLL_PAD);
+        assert(cpu.core.pc==entry+14u && cpu.core.sp==0xfc && cpu.a==0);
+        irq=(TheronV1SceneLiveIrq){0}; clock=(TheronV1SceneClock){0};
+        host.accepted=&video; video.status=4; video.irq_asserted=true;
+        cpu.core.pc=(uint16_t)(entry+3u);
+        assert(theron_v1_system_irq1_game_status(&source,&host,&cpu,&adapter,&mapped,
+            &irq,&clock,&seq,&sprites,&pad,1,NULL,&status,&route)==
+            THERON_SYSTEM_IRQ1_GAME_DISPATCHED);
+        assert(status==4 && route==THERON_LIVE_IRQ_SKIPPED &&
+            cpu.core.pc==entry+10u && cpu.a==4 && !host.accepted);
+    }
+    host.accepted=&video;
+    cpu.core.sp=0xff; cpu.a=0x12; cpu.x=0x34; cpu.y=0x56;
+
     cpu.core.pc=0xe870; m.mem[0x20f5]=0; m.cycles=0;
     assert(theron_v1_system_irq1_enter(&source,&host,&cpu,&bus)==THERON_SYSTEM_IRQ1_WORK);
     assert(cpu.core.pc==0xe876 && cpu.core.sp==0xfc && m.cycles==15);

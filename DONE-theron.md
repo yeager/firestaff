@@ -13534,3 +13534,7 @@ native scene or timing parity.
 - Added a mapped VDC bus adapter for live status acknowledgement and
   VRAM ports. The System Card test checks the first status read and the
   later game read against the same device.
+
+- Corrected the captured cold JP IRQ route through $E86D and $2202.
+  The original trace bypasses $E876 and enters the game prologue
+  without a System Card register frame. See the pinned trace verifier.

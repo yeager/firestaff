@@ -4,7 +4,8 @@
 bool theron_v1_system_irq1_source_read(const uint8_t *track,size_t size,
     const char *md5,TheronV1SystemIrq1Source *out)
 {
-    static const uint8_t code[]={0x48,0x5a,0xda,0xad,0,0,0x29,4};
+    static const uint8_t code[]={0x48,0x5a,0xda,0xad,0,0,0x29,4,
+        0xf0,4,0xfa,0x7a,0x68,0x40};
     bool jp=scene_media_jp(md5);
     uint8_t bytes[sizeof code];
     if (!track || !md5 || !out ||
@@ -66,6 +67,63 @@ TheronV1SystemIrq1Route theron_v1_system_irq1_enter(
     if (f5&2u) return THERON_SYSTEM_IRQ1_OTHER_VECTOR;
     push_reg(c,b,c->a); push_reg(c,b,c->x); push_reg(c,b,c->y);
     return THERON_SYSTEM_IRQ1_WORK;
+}
+
+TheronV1SystemIrq1Route theron_v1_system_irq1_direct(
+    const TheronV1SystemIrq1Source *s,const TheronV1SceneHostIrq *host,
+    TheronV1SystemIrq1Cpu *c,const TheronV1HostCpuIrqBus *b)
+{
+    static const uint8_t jump[]={0x6c,0x02,0x22};
+    static const uint8_t game[]={0x48,0x5a,0xda,0xad,0,0,0x29,4};
+    if (!valid(s,host,c,b) || c->core.pc!=0xe86du ||
+        !(b->peek(b->context,0x20f5u)&2u) ||
+        !bytes_at(b,0xe86du,jump,sizeof jump)) return THERON_SYSTEM_IRQ1_INVALID;
+    uint16_t target=(uint16_t)(b->peek(b->context,0x2202u)|
+                            ((uint16_t)b->peek(b->context,0x2203u)<<8));
+    uint16_t expected=s->jp?0x42bcu:0x42bfu;
+    if (target!=expected || !bytes_at(b,target,game,sizeof game))
+        return THERON_SYSTEM_IRQ1_INVALID;
+    finish(b,c->core.p,7);
+    uint8_t lo=b->read(b->context,0x2202u);
+    uint8_t hi=b->read(b->context,0x2203u);
+    c->core.pc=(uint16_t)(lo|((uint16_t)hi<<8));
+    push_reg(c,b,c->a); push_reg(c,b,c->y); push_reg(c,b,c->x);
+    return THERON_SYSTEM_IRQ1_GAME_STATUS;
+}
+
+TheronV1SystemIrq1Route theron_v1_system_irq1_game_status(
+    const TheronV1SystemIrq1Source *s,TheronV1SceneHostIrq *host,
+    TheronV1SystemIrq1Cpu *c,TheronV1HostVdcBus *adapter,
+    const TheronV1HostCpuIrqBus *b,TheronV1SceneLiveIrq *irq,
+    TheronV1SceneClock *clock,Theron_V1_CddaSequence *sequence,
+    TheronV1SceneSpriteIrq *sprites,TheronV1SceneJoypadIrq *pad,uint8_t zp08,
+    const TheronV1SceneLiveDisplay *display,uint8_t *status,
+    TheronV1SceneLiveIrqResult *route)
+{
+    static const uint8_t code[]={0xad,0,0,0x29,4,0xf0,4,0xfa,0x7a,0x68,0x40};
+    uint16_t pc=s && s->jp?0x42bfu:0x42c2u;
+    if (!valid(s,host,c,b) || !adapter || b->context!=adapter ||
+        !adapter->mpr || adapter->mpr[0]!=0xffu ||
+        adapter->video!=host->accepted || c->core.pc!=pc ||
+        !irq || irq->stage || !clock || clock->irq.stage || !sequence ||
+        !sprites || !pad || !status || !route ||
+        (display && display->vdc!=adapter->video->device) ||
+        !bytes_at(b,pc,code,sizeof code)) return THERON_SYSTEM_IRQ1_INVALID;
+    finish(b,c->core.p,5);
+    uint8_t raw=b->read(b->context,0);
+    c->a=raw;
+    c->core.p=(uint8_t)((c->core.p&~0x82u)|(raw&0x80u)|(raw?0u:2u));
+    c->core.pc=(uint16_t)(pc+3u);
+    finish(b,c->core.p,2); /* AND #$04 */
+    c->a &= 4u;
+    c->core.p=(uint8_t)((c->core.p&~0x82u)|(c->a?0u:2u));
+    c->core.pc=(uint16_t)(pc+5u);
+    finish(b,c->core.p,c->a?2u:4u); /* BEQ */
+    c->core.pc=(uint16_t)(pc+(c->a?7u:11u));
+    host->accepted=NULL;
+    *status=raw;
+    *route=theron_v1_scene_live_irq_begin(irq,clock,sequence,sprites,pad,raw,zp08,display);
+    return THERON_SYSTEM_IRQ1_GAME_DISPATCHED;
 }
 
 TheronV1SystemIrq1Route theron_v1_system_irq1_work_prefix(

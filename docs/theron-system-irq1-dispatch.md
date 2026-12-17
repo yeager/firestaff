@@ -30,3 +30,25 @@ With MPR0=$FF, the host VDC bus adapter routes $0000 reads to the live
 status clock. A System Card read acknowledges the VDC while preserving
 the CPU's reserved IRQ entry. The later game read observes current
 status, including any intervening events. The saved $F6 is not replayed.
+
+## Observed direct path
+
+The private JP cold replay at frames 4230–4242 records
+$E870 → $E86D → $42BC → $42BF → $42C2. MPR0=$FF,
+MPR1=$F8 and MPR2=$68, $F5=$02, $2202=$42BC and
+$2208=$E8E2. The game status read returned $20. The direct branch
+therefore bypassed $E876 and the $2208 call in these samples.
+The direct helper checks the live $2202 pointer and regional game
+prologue, then executes JMP and only the game's A/Y/X pushes.
+
+The optional verifier accepts the private instruction-boundary trace
+through THERON_SYSTEM_IRQ1_TRACE. It pins the capture digest and checks
+the observed ordering, mappings and pointer values. The trace was made
+with instrumented Mednafen 1.32.1 PCE Fast using the original JP CUE,
+System Card 3.0 and the documented cold replay input script in
+theron-v1-scene-scheduler-trace.md. No capture is distributed. This
+observation covers the specified replay only.
+
+The game-status bridge executes the mapped status load, AND and branch,
+then dispatches that captured status to the live IRQ owner. It reads
+the VDC once. The caller owns subsequent IRQ work and register pulls.
