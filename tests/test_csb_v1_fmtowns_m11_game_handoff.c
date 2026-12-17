@@ -146,6 +146,46 @@ static void f31_wait_native_c11(M11_GameViewState *view)
     CHECK(profile && !pending, "F31 native C11 expires before the idle-pixel oracle");
 }
 
+/* F31J C015 is 224x33 at (0,167), with two 17-pixel rows.
+ * The neighbouring movement controls must survive the final message pass.
+ * Test the native ANK subset separately from unavailable JIS ROM glyphs. */
+static void check_f31j_message_geometry(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view
+        ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeTextMessageReceipt saved;
+    unsigned char empty[320 * 200], rendered[320 * 200];
+    int changed = 0, right_changed = 0, old_debug;
+    if (!profile || profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    saved = profile->runtime.csbwin_text_message_receipt;
+    old_debug = view->showDebugHUD;
+    view->showDebugHUD = 0;
+    memset(&profile->runtime.csbwin_text_message_receipt, 0, sizeof(saved));
+    M11_GameView_Draw(view, empty, 320, 200);
+    profile->runtime.csbwin_text_message_receipt.valid = 1;
+    profile->runtime.csbwin_text_message_receipt.text_thing = THING_NONE;
+    profile->runtime.csbwin_text_message_receipt.source_color = 15;
+    profile->runtime.csbwin_text_message_receipt.source_game_time = profile->runtime.game_time;
+    strcpy(profile->runtime.csbwin_text_message_receipt.text, "TEST MESSAGE");
+    M11_GameView_Draw(view, rendered, 320, 200);
+    for (int y = 167; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            if (empty[y * 320 + x] == rendered[y * 320 + x]) continue;
+            if (x >= 224) ++right_changed;
+            else if (y >= 194 && x < 72) ++changed;
+        }
+    CHECK(view->originalFontAvailable && changed > 0,
+          "F31J C015 draws source ANK on the bottom 6-pixel glyph row");
+    CHECK(right_changed == 0,
+          "F31J C015 leaves the adjacent movement controls untouched");
+    strcpy(profile->runtime.csbwin_text_message_receipt.text, "\x82\xa0");
+    M11_GameView_Draw(view, rendered, 320, 200);
+    CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
+          "F31J C015 does not substitute host glyphs for unavailable JIS");
+    profile->runtime.csbwin_text_message_receipt = saved;
+    view->showDebugHUD = old_debug;
+}
+
 static void check_f31_inventory_values(M11_GameViewState *view)
 {
     const CSB_V1_BootProfile *profile =
@@ -6730,6 +6770,7 @@ int main(void)
             CHECK(M11_GameView_SetActingChampion(&view, runtime->leader_index),
                   "F31 inventory selects the real source leader for C070");
             check_f31_inventory_values(&view);
+            check_f31j_message_geometry(&view);
             {
                 const int eye_y = (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33) + 13;
                 CHECK(M11_GameView_HandlePointerButton(
@@ -6964,7 +7005,6 @@ int main(void)
                 {
                     const int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
                     const int viewport_y = japanese ? 31 : 33;
-                    int vx = 0, vy = 0;
                     int matched = 0;
                     for (int i = 0; i < 31; ++i) {
                         const int row = i < 11 ? 0 : i < 21 ? 1 : 2;

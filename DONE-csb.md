@@ -1,3 +1,12 @@
+## Native F31J messages and CSB creature timing (2026-12-17)
+
+F31J uses its 224x33 C015 region and two 17px ANK rows. Rows retain
+their individual F0046 timestamps through scrolling and transactional
+updates. The native Atari spell panel uses C009 and clears all four
+incantation cells. ReDMCSB F0209 preserves C38 aspect carry and handles
+a C33 event that encounters an adjacent visible party. JIS font
+rendering still requires an authenticated Towns ROM.
+
 ## Native attack continuation and portrait ownership (2026-12-17)
 
 ReDMCSB GROUP.C F0209 now retains the next creature event when F0207

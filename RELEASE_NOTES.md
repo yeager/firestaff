@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Align CSB F31J message geometry, ANK rows and row expiry, Atari spell graphics, and creature behavior timing with ReDMCSB. JIS font rendering remains open.
+
 - Preserve CSB creature timers after a missed attack target, retained Atari champion portraits and Amiga spell controls during inventory transitions.
 
 - Align CSB creature sight and turning with ReDMCSB, and correct native Atari and Amiga inventory input geometry.

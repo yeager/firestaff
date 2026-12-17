@@ -8905,6 +8905,154 @@ static void test_c38_no_champion_schedules_next_behavior(void)
           "F0209 schedules a continuation even when F0207 finds no champion");
 }
 
+static void test_c33_adjacent_approach_enters_attack(void)
+{
+    for (int facing = 0; facing <= 1; ++facing) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        struct DM1CreatureInfo_Compat info;
+        uint8_t raw[160];
+        int aspect, behavior;
+        uint32_t next_behavior;
+        make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 41u);
+        dm1v1_event_queue_init(&p.timeline_queue, 41u);
+        raw[86] = 17u;
+        test_put_le16(raw, 96, (uint16_t)((1u << 8) | (1u << 5) | 7u));
+        p.active_group_state_count = 1;
+        p.active_group_state[0].valid = 1;
+        p.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        p.active_group_state[0].map_index = 0;
+        p.active_group_state[0].map_x = 1;
+        p.active_group_state[0].map_y = 1;
+        p.active_group_state[0].cells = 0xffu;
+        /* Creature 1 sees the party, so creature 0 may turn even
+         * when it initially faces away. */
+        p.active_group_state[0].directions = (uint16_t)(8u | (facing ? 2u : 0u));
+        test_put_le16(raw, 90, 39u);
+        p.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+        queue_square_event(&p, DM1_EVENT_UPDATE_ASPECT_CREATURE_0, 9, 1, 1);
+
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1, "adjacent C33 dispatches");
+        CHECK((test_get_le16(raw, 96) & 15u) == 6u &&
+                  p.active_group_state[0].target_map_x == 1 &&
+                  p.active_group_state[0].target_map_y == 2,
+              "adjacent visible C7 becomes C6 with the party target");
+        CHECK((p.active_group_state[0].directions & 3u) ==
+                  (facing ? 2u : 1u) ||
+                  (!facing && (p.active_group_state[0].directions & 3u) == 3u),
+              "C7 attack turns an opposite-facing creature one step");
+        aspect = find_queued_event_type(&p, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+        behavior = find_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        CHECK((aspect >= 0) != (behavior >= 0),
+              "C7 to C6 schedules the creature's next C38/C33");
+        if (aspect >= 0 || behavior >= 0) {
+            const struct DM1_Event_V1 *e =
+                &p.timeline_queue.events[aspect >= 0 ? aspect : behavior];
+            next_behavior = DM1_MAP_TIME_TIME(e->map_time) +
+                (aspect >= 0 ? e->c_effect : 0u);
+            CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(17, &info) &&
+                      next_behavior >= 41u + (uint32_t)(facing ? 1 : 2) &&
+                      next_behavior <= 41u + (uint32_t)(facing ? 1 : 5) +
+                          (uint32_t)((info.attackTicks >> 1) + 3),
+                  "C7 to C6 preserves turn delay and bounded remaining ticks");
+        }
+    }
+}
+
+static void test_c33_approach_retains_behavior_timer(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1CreatureInfo_Compat info;
+    uint8_t raw[160];
+
+    for (int far = 0; far <= 1; ++far) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        dm1v1_event_queue_init(&profile.timeline_queue, 41u);
+        raw[86] = 17u; /* Giant Wasp */
+        test_put_le16(raw, 96, (uint16_t)((1u << 8) | 7u));
+        profile.party_x = far ? 5 : 0;
+        profile.party_y = far ? 1 : 2;
+        if (far) dungeon.level_widths[0] = 6;
+        profile.active_group_state_count = 1;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 1;
+        profile.active_group_state[0].map_y = 1;
+        profile.active_group_state[0].cells = 0xffu;
+        profile.active_group_state[0].directions = far ? 1u : 2u;
+        profile.active_group_state[0].target_map_x = 2;
+        profile.active_group_state[0].target_map_y = 0;
+        profile.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+        queue_square_event(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0, 9, 1, 1);
+
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "C33 approach event dispatches");
+        int a = find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+        int b = find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        CHECK((a >= 0) != (b >= 0),
+              "C33 retains one C33/C38 continuation after C6 changes to C7");
+        if (!far) {
+            CHECK(profile.active_group_state[0].target_map_x == 0 &&
+                      profile.active_group_state[0].target_map_y == 2,
+                  "C33 refreshes visible party coordinates for C7");
+        } else if (a >= 0 || b >= 0) {
+            const struct DM1_Event_V1 *event =
+                &profile.timeline_queue.events[a >= 0 ? a : b];
+            CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(17, &info) &&
+                      DM1_MAP_TIME_TIME(event->map_time) ==
+                          41u + (uint32_t)((info.animationTicks >> 4) & 15),
+                  "distant C33 uses M063 without updating the aspect");
+        }
+    }
+}
+
+static void test_c38_preserves_remaining_aspect_ticks(void)
+{
+    for (int attacking = 0; attacking <= 1; ++attacking) {
+        uint32_t aspect_time[2] = { 0, 0 }, behavior_time[2] = { 0, 0 };
+        for (int carry = 0; carry <= 1; ++carry) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            int a, b;
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 41u);
+            dm1v1_event_queue_init(&p.timeline_queue, 41u);
+            raw[86] = 17u;
+            p.active_group_state_count = 1;
+            p.active_group_state[0].valid = 1;
+            p.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+            p.active_group_state[0].map_index = 0;
+            p.active_group_state[0].map_x = 1;
+            p.active_group_state[0].map_y = 1;
+            p.active_group_state[0].cells = 0xffu;
+            p.active_group_state[0].directions = 2u;
+            p.active_group_state[0].aspect[0] = attacking ? 0x80u : 0u;
+            p.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+            p.csbwin_last_monster_attack_time = UINT32_MAX;
+            queue_square_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+                               carry ? 7 : 0, 1, 1);
+            CHECK(csb_v1_runtime_tick_v1(&p) == 1, "C38 carry fixture dispatches");
+            CHECK((p.csbwin_last_monster_attack_time == UINT32_MAX) == attacking,
+                  "C38 carry fixture reaches the intended attack phase");
+            a = find_queued_event_type(&p, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+            b = find_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+            CHECK((a >= 0) != (b >= 0), "C38 retains one next event");
+            if (a >= 0 || b >= 0) {
+                const struct DM1_Event_V1 *e = &p.timeline_queue.events[a >= 0 ? a : b];
+                uint32_t time = DM1_MAP_TIME_TIME(e->map_time);
+                aspect_time[carry] = time + (b >= 0 ? e->c_effect : 0u);
+                behavior_time[carry] = time + (a >= 0 ? e->c_effect : 0u);
+            }
+        }
+        CHECK(aspect_time[1] == aspect_time[0] + 7u &&
+                  behavior_time[1] == behavior_time[0],
+              "F0209 carries C38 ticks into aspect time without delaying behavior");
+    }
+}
+
 static void test_c38_attacking_aspect_continues_without_damage(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -16094,6 +16242,9 @@ int main(void)
     test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();
     test_c38_no_champion_schedules_next_behavior();
+    test_c33_adjacent_approach_enters_attack();
+    test_c33_approach_retains_behavior_timer();
+    test_c38_preserves_remaining_aspect_ticks();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
     test_c38_invisibility_media_sight();

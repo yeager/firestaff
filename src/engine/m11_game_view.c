@@ -6810,13 +6810,14 @@ static int m11_csb_atari_st_draw_spell_area(
         return 1;
     }
     champion = &profile->runtime.party_state.Champions[caster];
+    /* CASTER.C F0394: Atari ST blits C009 to C013 before F0393,
+     * F0397 and F0398. C011's 96x36 three-row bitmap belongs to
+     * the older PC path and differs from the native Atari background. */
     if (champion->SymbolStep > 3u ||
-        !m11_csb_csbwin_hud_source_resolver(state, 11u, &lines, &width, &height) ||
-        !lines || width != 96 || height != 36) return 0;
-    for (int y = 0; y < 12; ++y) {
-        memcpy(pixels + (50 + y) * 320 + 224, lines + (12 + y) * 96, 96u);
-        memcpy(pixels + (62 + y) * 320 + 224, lines + (24 + y) * 96, 96u);
-    }
+        !m11_csb_csbwin_hud_source_resolver(state, 9u, &lines, &width, &height) ||
+        !lines || width != 96 || height != 33) return 0;
+    for (int y = 0; y < 33; ++y)
+        memcpy(pixels + (42 + y) * 320 + 224, lines + y * 96, 96u);
     for (int y = 42; y <= 49; ++y)
         memset(pixels + y * 320 + 233, 0, 87u);
     /* F0006 inverts the Atari screen's third bitplane (color bit 2). */
@@ -6841,9 +6842,20 @@ static int m11_csb_atari_st_draw_spell_area(
             m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
                 239 + 14 * i, 58, (unsigned char)(96 + 6 * champion->SymbolStep + i),
                 4u, 0u);
-        for (int i = 0; i < 4 && champion->Incantation[i]; ++i)
-            m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
-                241 + 9 * i, 70, champion->Incantation[i], 4u, 0u);
+        /* MENUDRAW.C F0398 prints four cells, using spaces for the
+         * remaining symbols to clear their backgrounds. */
+        {
+            int ended = 0;
+            for (int i = 0; i < 4; ++i) {
+                unsigned char character = (unsigned char)' ';
+                if (!ended && champion->Incantation[i])
+                    character = champion->Incantation[i];
+                else
+                    ended = 1;
+                m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
+                    241 + 9 * i, 70, character, 4u, 0u);
+            }
+        }
     }
     return 1;
 }
@@ -91020,6 +91032,25 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     }
 }
 
+/* F31J C014/C015 and TEXT.C F0047/F0046/F0646. Only the
+ * source's single-byte ANK subset is rendered here. JIS requires the Towns
+ * ROM font and must never be substituted with host glyphs. */
+static void m11_csb_f31j_draw_ascii_message(
+    unsigned char *fb, int width, int height,
+    const char *text, int color)
+{
+    char rows[4][128];
+    int count;
+    if (!fb || !text || !g_activeOriginalFont ||
+        !M11_Font_IsLoaded(g_activeOriginalFont)) return;
+    count = csb_v1_runtime_format_f31j_ank_rows_pc34(text, rows);
+    for (int row = 0; row < count; ++row)
+        for (int col = 0; rows[row][col] && col < 37; ++col)
+            (void)M11_Font_DrawChar(g_activeOriginalFont, fb, width, height,
+                                   col * 6, 177 + (2 - count + row) * 17,
+                                   (unsigned char)rows[row][col], color, -1, 1);
+}
+
 static void m11_clear_csb_v1_message_area_source_owned(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -91041,7 +91072,16 @@ static void m11_clear_csb_v1_message_area_source_owned(
     /* TEXT.C F0049 clears C015 before a source-owned TextString message is
      * printed. M11's messageLog is host telemetry, not CSB GAMEBLOCK/TEXT
      * state, so it must not become visible game text. */
+    boot_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     messageRect = dm1_v1_message_area_rect_pc34();
+    /* F31J C014=(9,2,224,33), C015 bottom=(0,199).
+     * The controls to its right are independently owned. */
+    if (boot_profile && boot_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        messageRect.x = 0;
+        messageRect.y = 167;
+        messageRect.w = 224;
+        messageRect.h = 33;
+    }
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   messageRect.x, messageRect.y,
                   messageRect.w, messageRect.h, M11_COLOR_BLACK);
@@ -91051,13 +91091,35 @@ static void m11_clear_csb_v1_message_area_source_owned(
      * F0168-decoded bytes from that exact DUNGEON.DAT record.  Do not consult
      * M11's host log and do not use its generic text fallback: absent source
      * bytes or the original C015 font leaves the area black. */
-    boot_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     receipt = boot_profile ? &boot_profile->runtime.csbwin_text_message_receipt
                            : NULL;
     party_rows = boot_profile
         ? &boot_profile->runtime.csb_party_text_rows_receipt : NULL;
     if (!receipt ||
         !g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) {
+        return;
+    }
+    if (boot_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        if (party_rows && party_rows->valid &&
+            (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) < 70u &&
+            (!receipt->valid ||
+             (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) <=
+             (uint32_t)(boot_profile->runtime.game_time - receipt->source_game_time))) {
+            for (int row = 0; row < 2; ++row) {
+                const char *line = party_rows->rows[row + 2];
+                if (!csb_v1_runtime_f31j_text_row_active_pc34(
+                        &boot_profile->runtime, row + 2)) continue;
+                for (int col = 0; line[col] && col < 37; ++col)
+                    (void)M11_Font_DrawChar(g_activeOriginalFont, framebuffer,
+                        framebufferWidth, framebufferHeight, col * 6, 177 + row * 17,
+                        (unsigned char)line[col],
+                        boot_profile->runtime.csb_party_text_row_colors[row + 2] & 15u, -1, 1);
+            }
+        } else if (csb_v1_runtime_text_message_active_pc34(&boot_profile->runtime)) {
+            m11_csb_f31j_draw_ascii_message(
+                framebuffer, framebufferWidth, framebufferHeight,
+                receipt->text, receipt->source_color & 15u);
+        }
         return;
     }
     if (party_rows && party_rows->valid &&

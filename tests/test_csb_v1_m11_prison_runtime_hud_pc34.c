@@ -374,6 +374,38 @@ static int check_atari_st_inventory_portrait_owner(
     return ok;
 }
 
+/* F0394 paints the native C009 bitmap before the F0397/F0398 text.
+ * Check the intervening pixels against original media, excluding glyph cells
+ * and the caster controls which F0393 repaints. */
+static int check_atari_st_spell_background(const char *graphics_path,
+                                            const unsigned char *framebuffer)
+{
+    unsigned char *background = NULL;
+    int width = 0, height = 0, ok = 1;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!graphics_path || !framebuffer ||
+        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            graphics_path, 9u, &background, &width, &height, &receipt) ||
+        !receipt.valid || width != 96 || height != 33) {
+        free(background);
+        return 0;
+    }
+    for (int y = 50; y <= 74; ++y) {
+        for (int x = 224; x < 320; ++x) {
+            int in_available = y >= 54 && y <= 59 && x >= 239 &&
+                (x - 239) / 14 < 6 && (x - 239) % 14 < 6;
+            int in_entered = y >= 66 && y <= 71 && x >= 241 &&
+                (x - 241) / 9 < 4 && (x - 241) % 9 < 6;
+            if (!in_available && !in_entered &&
+                framebuffer[y * 320 + x] != background[(y - 42) * 96 + x - 224])
+                ok = 0;
+        }
+    }
+    free(background);
+    return ok;
+}
+
 static int check_atari_st_runtime_palette(
     const char *graphics_path, const CSB_V1_BootProfile *profile)
 {
@@ -2484,6 +2516,10 @@ int main(void)
                   view.world.party.championCount == 1 &&
                   view.spellPanelOpen,
               "CSB C100 opens the spell panel from the real GAMEBLOCK party");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        CHECK(check_atari_st_spell_background(profile->graphics_path, framebuffer),
+              "Atari F0394 retains C009 pixels between the native spell glyphs");
         {
             CSB_V1_BootProfile *mutable_profile =
                 (CSB_V1_BootProfile *)view.csbBootProfile;

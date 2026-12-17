@@ -5067,6 +5067,53 @@ int csb_v1_runtime_format_dungeon_text_rows_pc34(
     return count;
 }
 
+int csb_v1_runtime_f31j_text_row_active_pc34(
+    const CSB_V1_RuntimeProfile *profile, int row)
+{
+    if (!profile || row < 2 || row >= 4 ||
+        !profile->csb_party_text_rows_receipt.valid ||
+        !profile->csb_party_text_rows_receipt.rows[row][0]) return 0;
+    return (uint32_t)(profile->game_time -
+        profile->csb_party_text_row_game_times[row]) < 70u;
+}
+
+/* F31J TEXT.C F0646 measures ANK at 6px and rejects the glyph that
+ * would reach the right edge. F0047 resets the continuation column to
+ * zero (MEDIA571), and F0045 scrolls its two 17px rows. */
+int csb_v1_runtime_format_f31j_ank_rows_pc34(const char *text, char rows[4][128])
+{
+    int count = 0;
+    const unsigned char *p;
+    if (!text || !rows) return 0;
+    memset(rows, 0, 4u * 128u);
+    for (p = (const unsigned char *)text; *p; ++p)
+        if (*p >= 128) return 0; /* F0818 selects the ROM path. */
+    while (*text) {
+        size_t n = 0, space = (size_t)-1, take, consume;
+        while (text[n] && text[n] != '\n') {
+            if (text[n] == ' ') space = n;
+            if ((n + 1u) * 6u >= 224u) break;
+            ++n;
+        }
+        take = consume = n;
+        if (text[n] && text[n] != '\n' && space != (size_t)-1) {
+            take = space;
+            consume = space + 1u;
+        } else if (text[n] == '\n') {
+            ++consume;
+        }
+        if (!consume) break;
+        if (count == 2) {
+            memcpy(rows[0], rows[1], sizeof(rows[0]));
+            count = 1;
+        }
+        memset(rows[count], 0, sizeof(rows[count]));
+        memcpy(rows[count++], text, take);
+        text += consume;
+    }
+    return count;
+}
+
 static int csb_v1_runtime_stage_openroom_text_message(
     CSB_V1_RuntimeProfile *profile, uint16_t thing, uint16_t text_word,
     CSB_V1_RuntimeTextMessageReceipt *out_receipt)
@@ -5107,6 +5154,7 @@ static int csb_v1_runtime_stage_openroom_text_message(
     if (decoded <= 1 || (size_t)decoded >= sizeof(out_receipt->text) - 1u ||
         out_receipt->text[0] != '\n' ||
         (!csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile) &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA &&
          strchr(out_receipt->text + 1, '\n') != NULL)) {
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
@@ -6294,8 +6342,19 @@ static void csb_v1_runtime_schedule_c38_after_attack(
         (int)group_record[4],
         creature_index,
         behavior_delay,
-        aspect_time - profile->game_time);
+        /* GROUP.C F0209:2457-2463 adds the dispatched C.Ticks to
+         * the next aspect deadline on a behavior update. */
+        aspect_time - profile->game_time + (uint32_t)(record->effect & 0xff));
 }
+
+static int csb_v1_runtime_variant_uses_media720_attack_ticks(CSB_V1_VariantId variant_id);
+static int csb_v1_runtime_main_random2(CSB_V1_RuntimeProfile *profile);
+static int csb_v1_runtime_group_direction_value(uint16_t directions, int index);
+static int csb_v1_runtime_f0200_visible_party_distance(
+    CSB_V1_RuntimeProfile *profile,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    uint16_t group_thing, int creature_count,
+    int level, int source_x, int source_y);
 
 static void csb_v1_runtime_apply_creature_aspect_timeline_record(
     CSB_V1_RuntimeProfile *profile,
@@ -6336,7 +6395,10 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
             CSB_V1_RuntimeActiveGroupState *active_group;
             struct DM1CreatureInfo_Compat creature_info;
             flags = csb_v1_runtime_read_u16(thing_record + 14);
-            if ((flags & 0x000Fu) != 6u) return;
+            /* A queued C33..C36 can outlive C6 when the group switches
+             * to C7. F0209 still processes that aspect. */
+            if ((flags & 0x000Fu) != 6u && (flags & 0x000Fu) != 7u)
+                return;
             if (creature_index > (int)((flags >> 5) & 0x03u)) return;
 
             active_group = csb_v1_runtime_active_group_state_for_thing(
@@ -6358,6 +6420,101 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
                 !F0890d_ORCH_GetCreatureInfoPc34Compat(
                     (int)thing_record[4], &creature_info)) {
                 return;
+            }
+
+            /* GROUP.C F0209:2000,2053-2082 first calls F0228 and
+             * F0200 even for a group which has left attack behavior.
+             * Visible party coordinates
+             * remain the group's last-known target. At distance >3 the
+             * source uses M063 rather than F0179 to defer the next aspect. */
+            if ((flags & 0x000Fu) == 7u) {
+                const struct CreatureBehaviorProfile_Compat *creature =
+                    CREATURE_GetProfile_Compat((int)thing_record[4]);
+                struct RngState_Compat rng;
+                int primary, secondary;
+                if (!creature) return;
+                rng.seed = profile->csbwin_random_seed;
+                if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                        record->mapX, record->mapY, profile->party_x,
+                        profile->party_y, &rng, &primary, &secondary)) return;
+                profile->csbwin_random_seed = rng.seed;
+                profile->csbwin_random_seed_valid = 1;
+                int count = (int)((flags >> 5) & 3u) + 1;
+                int visible_distance = csb_v1_runtime_f0200_visible_party_distance(
+                    profile, creature, (uint16_t)thing, count, record->mapIndex,
+                    record->mapX, record->mapY);
+                if (visible_distance) {
+                    csb_v1_runtime_set_active_group_target(
+                        profile, (uint16_t)thing, record->mapIndex,
+                        record->mapX, record->mapY,
+                        profile->party_x, profile->party_y);
+                }
+                /* F0209:2053-2082,2108-2128 enters C6 from a C33
+                 * event when the party is adjacent and the source permits
+                 * attacks. Each creature receives its own F0179(false) and
+                 * F0208 deadline, including the remaining C.Ticks bound. */
+                if (visible_distance && visible_distance <= 1 &&
+                    (!csb_v1_runtime_variant_uses_media720_attack_ticks(
+                         profile->variant_id) ||
+                     creature_info.attackTicks != 255)) {
+                    flags = (uint16_t)((flags & 0xfff0u) | 6u);
+                    csb_v1_runtime_write_u16(thing_record + 14, flags);
+                    for (int i = count - 1; i >= 0; --i) {
+                        uint32_t delay;
+                        uint32_t aspect_time;
+                        if (csb_v1_runtime_group_direction_value(
+                                active_group->directions, i) != primary &&
+                            (i == 0 || !csb_v1_runtime_main_random1(profile))) {
+                            csb_v1_runtime_set_active_group_direction_creature(
+                                profile, (uint16_t)thing, thing_record,
+                                record->mapIndex, record->mapX, record->mapY,
+                                primary, i, count,
+                                count > 1 &&
+                                    (creature_info.attributes &
+                                     DM1_ATTR_SIZE_MASK) == 1u);
+                            delay = 2u + (uint32_t)csb_v1_runtime_main_random2(profile);
+                        } else {
+                            delay = 1u;
+                        }
+                        {
+                            int extra = (creature_info.attackTicks >> 1) +
+                                csb_v1_runtime_main_random2(profile);
+                            if (extra > remaining_ticks) extra = remaining_ticks;
+                            delay += (uint32_t)extra;
+                        }
+                        aspect_time = csb_v1_runtime_update_creature_aspect_source(
+                            profile, active_group, (uint16_t)thing, thing_record,
+                            count, i, &creature_info, 0);
+                        csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                            profile, record->mapIndex, record->mapX, record->mapY,
+                            (int)thing_record[4], i, delay,
+                            aspect_time - profile->game_time);
+                    }
+                    return;
+                }
+                if (abs(profile->party_x - record->mapX) > 3 ||
+                    abs(profile->party_y - record->mapY) > 3) {
+                    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                        profile, record->mapIndex, record->mapX, record->mapY,
+                        (int)thing_record[4], creature_index,
+                        (uint32_t)remaining_ticks,
+                        (uint32_t)((creature_info.animationTicks >> 4) & 15));
+                    return;
+                }
+                /* F0209 T0209135 updates the whole group with false when
+                 * C7 did not select an attack aspect deadline. */
+                {
+                    uint32_t aspect_time =
+                        csb_v1_runtime_update_creature_aspect_source(
+                            profile, active_group, (uint16_t)thing,
+                            thing_record, (int)((flags >> 5) & 3u) + 1,
+                            -1, &creature_info, 0);
+                    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                        profile, record->mapIndex, record->mapX, record->mapY,
+                        (int)thing_record[4], creature_index,
+                        (uint32_t)remaining_ticks, aspect_time - profile->game_time);
+                    return;
+                }
             }
 
             /* ReDMCSB GROUP.C F0209 lines 2075-2148 handles C33..C36
@@ -14502,7 +14659,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             (int)thing_record[4],
                             creature_index,
                             (uint32_t)attack_delay,
-                            aspect_time - profile->game_time);
+                            aspect_time - profile->game_time +
+                                (uint32_t)(record->effect & 0xff));
                         return;
                     }
                 }
@@ -21022,10 +21180,12 @@ static void csb_v1_runtime_level_message_pc34(
     for (row = 0; row < 3; ++row) {
         memcpy(rows->rows[row], rows->rows[row + 1], sizeof(rows->rows[row]));
         profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
+        profile->csb_party_text_row_game_times[row] = profile->csb_party_text_row_game_times[row + 1];
     }
     memset(rows->rows[3], 0, sizeof(rows->rows[3]));
     memcpy(rows->rows[3], line, (size_t)length);
     profile->csb_party_text_row_colors[3] = colors[champion_index];
+    profile->csb_party_text_row_game_times[3] = profile->game_time;
     rows->valid = 1;
     rows->source_game_time = profile->game_time;
 }
@@ -21164,6 +21324,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
     struct RngState_Compat rng;
     CSB_V1_Champion champion_before;
     CSB_V1_RuntimePartyTextRowsReceipt message_before;
+    uint32_t message_times_before[4];
+    uint8_t message_colors_before[4];
     uint8_t upgrades_before[CSB_V1_MAX_CHAMPIONS][4];
     struct DM1_EventQueue_V1 queue_before;
     uint16_t pending_before;
@@ -21247,6 +21409,10 @@ static int csb_v1_runtime_throw_action_hand_impl(
      * reversible when the projectile pool cannot admit the throw. */
     champion_before = *champion;
     message_before = profile->csb_party_text_rows_receipt;
+    memcpy(message_times_before, profile->csb_party_text_row_game_times,
+           sizeof(message_times_before));
+    memcpy(message_colors_before, profile->csb_party_text_row_colors,
+           sizeof(message_colors_before));
     memcpy(upgrades_before, profile->skill_recently_upgraded, sizeof(upgrades_before));
     queue_before = profile->timeline_queue;
     pending_before = profile->champion_pending_damage[champion_index];
@@ -21267,6 +21433,10 @@ static int csb_v1_runtime_throw_action_hand_impl(
     if (!csb_v1_runtime_schedule_enable_action_pc34(profile, champion_index, 4)) {
         *champion = champion_before;
         profile->csb_party_text_rows_receipt = message_before;
+        memcpy(profile->csb_party_text_row_game_times, message_times_before,
+               sizeof(message_times_before));
+        memcpy(profile->csb_party_text_row_colors, message_colors_before,
+               sizeof(message_colors_before));
         memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
         profile->champion_pending_damage[champion_index] = pending_before;
@@ -21285,8 +21455,12 @@ static int csb_v1_runtime_throw_action_hand_impl(
         if (csb_v1_runtime_add_skill_experience_pc34(
                 profile, champion_index, LIFECYCLE_SKILL_THROW, xp) < 0) {
             *champion = champion_before;
-        profile->csb_party_text_rows_receipt = message_before;
-        memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
+            profile->csb_party_text_rows_receipt = message_before;
+            memcpy(profile->csb_party_text_row_game_times, message_times_before,
+                   sizeof(message_times_before));
+            memcpy(profile->csb_party_text_row_colors, message_colors_before,
+                   sizeof(message_colors_before));
+            memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
             profile->timeline_queue = queue_before;
             profile->champion_pending_damage[champion_index] = pending_before;
             profile->csbwin_random_seed = random_before;
@@ -21369,6 +21543,10 @@ static int csb_v1_runtime_throw_action_hand_impl(
         }
         *champion = champion_before;
         profile->csb_party_text_rows_receipt = message_before;
+        memcpy(profile->csb_party_text_row_game_times, message_times_before,
+               sizeof(message_times_before));
+        memcpy(profile->csb_party_text_row_colors, message_colors_before,
+               sizeof(message_colors_before));
         memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
         profile->champion_pending_damage[champion_index] = pending_before;
@@ -22285,6 +22463,10 @@ finish:
     staged->party_state.Event71CountInvisibility = staged->csbwin_character_tail_invisible;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
@@ -22423,6 +22605,10 @@ int csb_v1_runtime_action_window_f0407_pc34(
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
@@ -22491,6 +22677,10 @@ int csb_v1_runtime_action_shield_f0403_pc34(
     csb_v1_runtime_mark_shield_status_pc34(staged);
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
@@ -22626,6 +22816,10 @@ finish:
     c->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
@@ -22790,6 +22984,10 @@ finish:
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
@@ -23003,6 +23201,10 @@ finish_projectile_spell:
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
+    memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
     memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
            sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
@@ -24196,7 +24398,17 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                         (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
                         memset(rows, 0, sizeof(*rows));
                     }
-                    if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
+                    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                        count = csb_v1_runtime_format_f31j_ank_rows_pc34(
+                            message_receipt.text, formatted);
+                        if (!count) {
+                            /* JIS needs the Towns ROM. Never retain stale ANK
+                             * rows in place of the newly requested text. */
+                            memset(rows, 0, sizeof(*rows));
+                            memset(profile->csb_party_text_row_colors, 0,
+                                   sizeof(profile->csb_party_text_row_colors));
+                        }
+                    } else if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
                         count = csb_v1_runtime_format_dungeon_text_rows_pc34(
                             message_receipt.text, formatted);
                     } else {
@@ -24211,11 +24423,13 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                             memcpy(rows->rows[row], rows->rows[row + 1],
                                    sizeof(rows->rows[row]));
                             profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
+                            profile->csb_party_text_row_game_times[row] = profile->csb_party_text_row_game_times[row + 1];
                         }
                         memcpy(rows->rows[3], formatted[line], sizeof(rows->rows[3]));
                         profile->csb_party_text_row_colors[3] = message_receipt.source_color;
+                        profile->csb_party_text_row_game_times[3] = profile->game_time;
                     }
-                    rows->valid = 1;
+                    rows->valid = count > 0;
                     rows->source_game_time = profile->game_time;
                     profile->csbwin_text_message_receipt = message_receipt;
                 }

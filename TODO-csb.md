@@ -6,8 +6,9 @@ natural encounter or complete HUD parity on every edition.
 
 ## Native message presentation
 
-F31J F0819 Japanese message rendering and the continuous F0047 scroll
-animation still need source-faithful presentation and matching captures.
+F31J F0819 Japanese message rendering still needs the Towns ROM and
+matching captures. F31J F0045 uses a single EGB partial scroll; the
+VBL animation loop belongs to X30J/X31J.
 Compare Amiga inventory and message transitions against an interactive
 reference at the same game state before claiming full visual parity.
 

@@ -863,6 +863,9 @@ typedef struct {
     uint8_t skill_recently_upgraded[CSB_V1_MAX_CHAMPIONS][4];
     /* F0047 foregrounds follow the four C015 rows when they scroll. */
     uint8_t csb_party_text_row_colors[4];
+    /* F0046 assigns each C015 row its own expiry. Keep this at the
+     * end of the runtime profile so existing field offsets are stable. */
+    uint32_t csb_party_text_row_game_times[4];
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
@@ -878,6 +881,14 @@ int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
  * last four source rows; continuation rows include the source's 12px inset. */
 int csb_v1_runtime_format_dungeon_text_rows_pc34(
     const char *text, char rows[4][128]);
+
+/* F0044 clears each row independently at its F0046 time + 70. */
+int csb_v1_runtime_f31j_text_row_active_pc34(
+    const CSB_V1_RuntimeProfile *profile, int row);
+
+/* F31J F0646/F0047: last two 224px ANK rows, without a continuation
+ * inset. Returns zero for text requiring the unavailable JIS ROM. */
+int csb_v1_runtime_format_f31j_ank_rows_pc34(const char *text, char rows[4][128]);
 
 typedef struct {
     const uint8_t *portrait;

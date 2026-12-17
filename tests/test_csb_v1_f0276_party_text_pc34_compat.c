@@ -118,6 +118,62 @@ static void check_long_message(void)
           "F0646 splits long words and F0047 indents continuation rows");
 }
 
+/* F0044 tests each row's F0046 timestamp independently. A later
+ * message cannot extend the earlier row's lifetime. */
+static void check_f31j_row_expiry(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[256];
+    make_dungeon(&dungeon, raw, 1);
+    put_le16(raw, 70, (2u << 3) | 1u);
+    put_le16(raw, 74, 2u << 3);
+    put_le16(raw, 78, 1u);
+    prepare_party(&profile, &dungeon);
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+    profile.game_time = 10u;
+    CHECK(move_forward(&profile) &&
+          strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+          strcmp(profile.csb_party_text_rows_receipt.rows[3], "TWO") == 0 &&
+          profile.csb_party_text_row_game_times[2] == 10u &&
+          profile.csb_party_text_row_game_times[3] == 10u,
+          "F31J F0276 publishes each source row with its own timestamp");
+    /* Model a subsequent F0046 print at tick 40. */
+    profile.csb_party_text_row_game_times[3] = 40u;
+    profile.csb_party_text_rows_receipt.source_game_time = 40u;
+    profile.game_time = 79u;
+    CHECK(csb_v1_runtime_f31j_text_row_active_pc34(&profile, 2) &&
+          csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+          "F31J both rows remain through the older row's tick 69");
+    profile.game_time = 80u;
+    CHECK(!csb_v1_runtime_f31j_text_row_active_pc34(&profile, 2) &&
+           csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+          "F31J F0044 expires only the older row at tick 70");
+    profile.game_time = 110u;
+    CHECK(!csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+          "F31J F0044 expires the newer row at its own tick 70");
+}
+
+static void check_f31j_ank_rows(void)
+{
+    char rows[4][128], long_text[81];
+    memset(long_text, 'A', sizeof(long_text));
+    long_text[sizeof(long_text) - 1] = 0;
+    CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34("ONE\nTWO", rows) == 2 &&
+          strcmp(rows[0], "ONE") == 0 && strcmp(rows[1], "TWO") == 0,
+          "F31J F0047 explicit rows have no continuation inset");
+    CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34(long_text, rows) == 2 &&
+          strlen(rows[0]) == 37 && strlen(rows[1]) == 6,
+          "F31J F0646 keeps the last two 224px rows");
+    CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34(
+              "012345678901234567890123456789 ABCDEFGHIJKLM", rows) == 2 &&
+          strcmp(rows[0], "012345678901234567890123456789") == 0 &&
+          strcmp(rows[1], "ABCDEFGHIJKLM") == 0,
+          "F31J F0646 wraps at the last space");
+    CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34("\x82\xa0", rows) == 0,
+          "F31J JIS requires the original ROM font");
+}
+
 static void check_f0646_rows(void)
 {
     char rows[4][128], long_text[230];
@@ -152,6 +208,8 @@ int main(void)
     int variantIndex;
 
     check_f0646_rows();
+    check_f31j_ank_rows();
+    check_f31j_row_expiry();
     make_dungeon(&dungeon, raw, 1);
     prepare_party(&profile, &dungeon);
     CHECK(move_forward(&profile), "F0267 moves party onto the loaded C02 square");
