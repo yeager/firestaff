@@ -1,6 +1,7 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_syscard_cd_init.h"
+#include "theron_v1_syscard_cd_command.h"
 
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
@@ -350,11 +351,19 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         cpu->pc==0xf317u || cpu->pc==0xec0bu || cpu->pc==0xf0eeu ||
         cpu->pc==0xf0efu || cpu->pc==0xf0f1u || cpu->pc==0xf0f4u ||
         cpu->pc==0xf0f5u || cpu->pc==0xf0f7u || cpu->pc==0xf0f8u ||
-        cpu->pc==0xec0eu || cpu->pc==0xec10u || cpu->pc==0xec13u ||
-        cpu->pc==0xf104u) {
+        cpu->pc==0xec0eu || cpu->pc==0xec10u || cpu->pc==0xec13u) {
         TheronV1CdInitResult r=theron_v1_syscard_cd_init_step(b,cpu,cycles);
         if (r==THERON_CD_INIT_INVALID) return THERON_LOADED_ENTRY_INVALID;
         return r==THERON_CD_INIT_READY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+    }
+    /* The loaded CD_READ reaches the same command preparation as CD_EXEC.
+     * The command owner checks all three live game return frames. */
+    if ((cpu->pc>=0xf104u && cpu->pc<=0xf123u) ||
+        (cpu->pc>=0xec16u && cpu->pc<=0xec1du) ||
+        (cpu->pc>=0xf327u && cpu->pc<=0xf336u)) {
+        TheronV1CdCommandResult r=theron_v1_syscard_cd_command_step(b,cpu,cycles);
+        if (r==THERON_CD_COMMAND_INVALID) return THERON_LOADED_ENTRY_INVALID;
+        return r==THERON_CD_COMMAND_READY ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc==0x800cu || cpu->pc==0x8243u || cpu->pc==0x8246u ||
         cpu->pc==0x8249u || cpu->pc==0x824cu || cpu->pc==0x824fu ||

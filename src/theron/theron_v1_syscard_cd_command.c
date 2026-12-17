@@ -12,7 +12,9 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    return (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
+    return (frame(b,sp,off,0xe2,0x81) && frame(b,sp,off+2u,0x11,0x80) &&
+            frame(b,sp,off+4u,0x13,0x40)) ||
+        (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static void nz(TheronV1ColdCpu *c,uint8_t v)

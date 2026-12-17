@@ -14079,3 +14079,7 @@ verify the regional instruction streams and live stack effects.
 The scene clip mapper now executes the regional bank mapping through $C247.
 Paired tests cover all 256 bank values and the live stack and MPR effects.
 The clip entry JSR uses seven HuC6280 cycles.
+
+Loaded CD_READ now executes through the command setup at $EC1D.
+The clip descriptor owner executes $C247 through the live RTS. Paired
+source tests cover 52 descriptor flag and parity combinations.
