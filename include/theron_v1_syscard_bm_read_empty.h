@@ -1,6 +1,8 @@
 #ifndef THERON_V1_SYSCARD_BM_READ_EMPTY_H
 #define THERON_V1_SYSCARD_BM_READ_EMPTY_H
 #include "theron_v1_scene_cold_service.h"
+#include "theron_v1_host_audio_clock_bridge.h"
+#include "theron_v1_scene_host_irq.h"
 
 typedef struct {
     TheronV1SceneColdMappedBus *bus;
@@ -15,6 +17,42 @@ typedef enum {
     THERON_BM_READ_LOW,
     THERON_BM_READ_RETURNED
 } TheronV1BmReadResult;
+
+/* Live source prefix from $E04E/$E054 through $FC77 SEI. Initialize
+ * with begin, then execute one instruction per step. The caller owns IRQ
+ * sampling, acceptance and restoration, including the delayed SEI sample.
+ * The clock and speed callback remain borrowed. A frame retains its pending
+ * time; acknowledge the frame and step again before sampling another IRQ.
+ * If an interrupt changes CPU speed, update the prefix speed to the live
+ * value before resuming. The source interrupt owner must restore the CPU
+ * and mapping before the next step. */
+typedef struct {
+    TheronV1ColdCpu initial;
+    uint8_t mpr[8];
+    uint64_t remaining_master;
+    TheronV1SceneColdMappedBus *bus;
+    uint16_t pc;
+    TheronV1CpuClockSpeed speed;
+    bool bound,deleting,draining,faulted,ready;
+} TheronV1BmPrefix;
+typedef enum {
+    THERON_BM_PREFIX_ERROR=-1,
+    THERON_BM_PREFIX_STEP,
+    THERON_BM_PREFIX_FRAME,
+    THERON_BM_PREFIX_IRQ,
+    THERON_BM_PREFIX_READY
+} TheronV1BmPrefixResult;
+bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool deleting,
+    TheronV1CpuClockSpeed);
+TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,
+    TheronColdServiceSpeed,void *,TheronV1CpuIrqSample,uint64_t budget);
+/* At READY, continue the formatted-empty service without replaying the
+ * prefix. The caller retains the live CPU, clock and mapped bus. */
+TheronV1BmReadResult theron_v1_syscard_bm_after_prefix(
+    TheronV1BmReadEmpty *,const TheronV1BmPrefix *,TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronColdServiceSpeed,void *);
 
 /* Only the stage-two $E04E call with a formatted empty directory is
  * admitted. The caller owns speed, elapsed time, IRQ arbitration and

@@ -29,7 +29,9 @@ static bool speed(void *p,bool high)
     if (q->speeds>=2) return false;
     q->high[q->speeds++]=high; return true;
 }
-static bool run(const char *path,const char *md5,const char *bram)
+static bool scan(void *p,TheronV1HostScanEvent e,unsigned line,int event)
+{ (void)p; (void)e; (void)line; (void)event; return true; }
+static bool run(const char *path,const char *md5,const char *bram,bool timed)
 {
     FILE *f=fopen(path,"rb"); uint8_t *track=NULL,*main=NULL,*cd=NULL;
     uint8_t backup[2048]={0}; bool ok=false;
@@ -72,7 +74,50 @@ static bool run(const char *path,const char *md5,const char *bram)
     CHECK(theron_v1_syscard_bm_read_empty_begin(&service,&bus,&cpu,speed,&q)==THERON_BM_READ_UNSUPPORTED);
     CHECK(cpu.pc==entry.pc && !q.speeds && !q.writes);
     backup[16]=0;
+    if (timed) {
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+        CHECK(vdc);
+        theron_v1_vdc_device_init(vdc);
+        TheronV1VdcDisplayClock video={0};
+        TheronV1HostLineClock line={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1HostAudioClockBridge bridge={0};
+        uint8_t control=0;
+        CHECK(theron_v1_vdc_display_frame_begin(&video,vdc));
+        CHECK(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,scan,NULL));
+        CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+        CHECK(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
+        TheronV1BmPrefix prefix={0};
+        CHECK(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&cpu,false,THERON_CPU_CLOCK_HIGH));
+        TheronV1CpuIrqSample idle={0}, irq={.previous_p=0,.mask_delay=2,.pending=2};
+        unsigned steps=0;
+        while (cpu.pc!=0xfc77 && steps++<40) {
+            TheronV1BmPrefixResult r=theron_v1_syscard_bm_prefix_step(
+                &prefix,&bus,&cpu,&bridge,speed,&q,idle,20);
+            CHECK(r==THERON_BM_PREFIX_STEP);
+        }
+        CHECK(cpu.pc==0xfc77 && !(cpu.p&4) && bus.mpr[4]==0xf7 && q.speeds==1);
+        TheronV1ColdCpu before=cpu;
+        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
+            speed,&q,irq,20)==THERON_BM_PREFIX_IRQ);
+        CHECK(!memcmp(&cpu,&before,sizeof cpu));
+        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
+            speed,&q,idle,20)==THERON_BM_PREFIX_STEP);
+        CHECK(cpu.pc==0xfc78 && (cpu.p&4) && line.master.elapsed_master==336);
+        /* SEI has a delayed sampling boundary. */
+        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
+            speed,&q,irq,20)==THERON_BM_PREFIX_IRQ);
+        idle.previous_p=4;
+        CHECK(theron_v1_syscard_bm_prefix_step(&prefix,&bus,&cpu,&bridge,
+            speed,&q,idle,20)==THERON_BM_PREFIX_READY);
+        CHECK(!memcmp(main+0x2b5,mpr,8));
+        CHECK(theron_v1_syscard_bm_after_prefix(&service,&prefix,&bus,&cpu,
+            speed,&q)==THERON_BM_READ_HIGH);
+        free(vdc);
+    } else {
     CHECK(theron_v1_syscard_bm_read_empty_begin(&service,&bus,&cpu,speed,&q)==THERON_BM_READ_HIGH);
+    }
+
     CHECK(cpu.pc==0xfcb8 && cpu.sp==(uint8_t)(entry.sp-1) && !bus.backup_enabled);
     CHECK(!memcmp(bus.mpr,mpr,8) && !memcmp(main+0x2b5,mpr,8));
     CHECK(main[0xee]==0xac && main[0xef]==0xa1 && main[0xf0]==0x10 && main[0xf1]==0x80);
@@ -100,7 +145,8 @@ int main(void)
     const char *ids[]={THERON_TRACK02_MD5_JP_BIN,THERON_TRACK02_MD5_JP_ISO,THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;i++) if (paths[i]) {
-        if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"))) return 1;
+        for (unsigned mode=0;mode<2;mode++)
+            if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"),mode!=0)) return 1;
         ++n;
     }
     if (!n) return 77;

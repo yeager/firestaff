@@ -30,47 +30,80 @@ static bool rts(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t ret)
     uint8_t lo,hi;
     return pop(b,c,&lo) && pop(b,c,&hi) && lo==(uint8_t)ret && hi==(uint8_t)(ret>>8);
 }
-static TheronV1BmReadResult begin(
-    TheronV1BmReadEmpty *s,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
-    TheronColdServiceSpeed speed,void *context,bool deleting)
+static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
+    bool deleting,uint8_t *cr)
 {
-    uint8_t lo,hi,cr,sel;
-    if (!s || s->bus || !b || !b->bound || !cpu || !speed ||
+    uint8_t lo,hi,sel;
+    if (!b || !b->bound || !cpu ||
         !b->storage.read_other || !b->storage.write_other || b->backup_enabled ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
         cpu->pc!=(deleting ? 0xe054u : 0xe04eu) || (cpu->p&0x28u) ||
         !frame(b,cpu->sp,0,deleting ? 0x74 : 0x65,0x41) || !frame(b,cpu->sp,2,0xe5,0x40) ||
         !frame(b,cpu->sp,4,0x4f,0x40) ||
         !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || lo!=0xac || hi!=0x41 ||
-        !rd(b,0x20f3,&cr) || !rd(b,0x20f7,&sel))
-        return THERON_BM_READ_UNSUPPORTED;
+        !rd(b,0x20f3,cr) || !rd(b,0x20f7,&sel))
+        return false;
     (void)sel;
     /* Admit the actual stage-two length $0199 and zero offset only. */
     static const uint8_t request_tail[]={0x99,0x01,0x00,0x00};
     for (unsigned i=0;i<sizeof request_tail;i++) {
         uint8_t v;
         if (!rd(b,(uint16_t)(0x20fcu+i),&v) || v!=request_tail[i])
-            return THERON_BM_READ_UNSUPPORTED;
+            return false;
     }
     const uint8_t *ram=b->storage.backup_ram;
-    if (!ram || b->storage.backup_size<2048 || memcmp(ram,"HUBM",4)) return THERON_BM_READ_UNSUPPORTED;
+    if (!ram || b->storage.backup_size<2048 || memcmp(ram,"HUBM",4)) return false;
     unsigned limit=ram[4]|((unsigned)ram[5]<<8);
     if (limit<0x8012u || limit>0x8800u || ram[6]!=0x10 || ram[7]!=0x80 ||
-        ram[16] || ram[17]) return THERON_BM_READ_UNSUPPORTED;
+        ram[16] || ram[17]) return false;
 
-    s->bus=b; s->sp=cpu->sp; s->phase=0xff;
+    return true;
+}
+
+static TheronV1BmReadResult begin(
+    TheronV1BmReadEmpty *s,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    TheronColdServiceSpeed speed,void *context,bool deleting,const TheronV1BmPrefix *prefix)
+{
+    uint8_t lo,hi,cr;
+    const TheronV1ColdCpu *initial=prefix ? &prefix->initial : cpu;
+    if (!s || s->bus || !cpu || !speed || !eligible(b,initial,deleting,&cr) ||
+        !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi))
+        return THERON_BM_READ_UNSUPPORTED;
+    if (prefix && (!prefix->bound || prefix->remaining_master ||
+        prefix->deleting!=deleting || prefix->speed!=THERON_CPU_CLOCK_LOW ||
+        cpu->pc!=0xfc78 || cpu->sp!=(uint8_t)(initial->sp-5u) ||
+        !(cpu->p&4u) || b->mpr[4]!=0xf7 || !prefix->ready ||
+        !frame(b,cpu->sp,1,0x33,0xfc) ||
+        !frame(b,cpu->sp,3,deleting ? 0x1c : 0xe5,deleting ? 0xfa : 0xf8)))
+        return THERON_BM_READ_UNSUPPORTED;
+    if (prefix) {
+        uint8_t v;
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&v) || v!=initial->a)
+            return THERON_BM_READ_UNSUPPORTED;
+        for (unsigned i=0;i<8;i++)
+            if (!rd(b,(uint16_t)(0x22b5u+i),&v) || v!=prefix->mpr[i] ||
+                b->mpr[i]!=(i==4 ? 0xf7 : prefix->mpr[i]))
+                return THERON_BM_READ_UNSUPPORTED;
+    }
+    s->bus=b; s->sp=initial->sp; s->phase=0xff;
     s->return_address=deleting ? 0x4174 : 0x4165;
     TheronV1ColdCpu c=*cpu;
     uint8_t saved[8],v;
     memcpy(saved,b->mpr,8);
     /* $F8E3/$FA1A JSR $FC32, $FC32 BSR $FC49, $FC49 PHA. */
-    if (!subcall(b,&c,deleting ? 0xfa1c : 0xf8e5) || !subcall(b,&c,0xfc33) || !push(b,&c,c.a))
-        return THERON_BM_READ_ERROR;
-    for (unsigned i=0;i<8;i++)
-        if (!wr(b,(uint16_t)(0x22b5u+i),saved[i])) return THERON_BM_READ_ERROR;
-    if (!theron_v1_scene_cold_bus_set_mpr(b,4,0xf7) || !speed(context,false) ||
-        !wr(b,0x1807,0x80) || !theron_v1_scene_cold_bus_set_backup(b,true) ||
-        !pop(b,&c,&v) || v!=c.a || !rts(b,&c,0xfc33))
+    if (!prefix) {
+        if (!subcall(b,&c,deleting ? 0xfa1c : 0xf8e5) || !subcall(b,&c,0xfc33) || !push(b,&c,c.a))
+            return THERON_BM_READ_ERROR;
+        for (unsigned i=0;i<8;i++)
+            if (!wr(b,(uint16_t)(0x22b5u+i),saved[i])) return THERON_BM_READ_ERROR;
+        if (!theron_v1_scene_cold_bus_set_mpr(b,4,0xf7) || !speed(context,false))
+            return THERON_BM_READ_ERROR;
+    } else memcpy(saved,prefix->mpr,8);
+    /* $FC78 LDA #$80 / STA $1807 / PLA / RTS. The live prefix
+     * has already executed the JSR, BSR, PHA, MPR saves, TAM, CSL and SEI. */
+    c.a=0x80; nz(&c,c.a);
+    if (!wr(b,0x1807,0x80) || !theron_v1_scene_cold_bus_set_backup(b,true) ||
+        !pop(b,&c,&v) || !rts(b,&c,0xfc33))
         return THERON_BM_READ_ERROR;
     for (int i=3;i>=0;i--)
         if (!rd(b,(uint16_t)(0x8000+i),&v) || v!=(uint8_t)"HUBM"[i])
@@ -105,12 +138,12 @@ static TheronV1BmReadResult begin(
 TheronV1BmReadResult theron_v1_syscard_bm_read_empty_begin(
     TheronV1BmReadEmpty *s,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     TheronColdServiceSpeed speed,void *context)
-{ return begin(s,b,cpu,speed,context,false); }
+{ return begin(s,b,cpu,speed,context,false,NULL); }
 
 TheronV1BmReadResult theron_v1_syscard_bm_delete_empty_begin(
     TheronV1BmReadEmpty *s,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     TheronColdServiceSpeed speed,void *context)
-{ return begin(s,b,cpu,speed,context,true); }
+{ return begin(s,b,cpu,speed,context,true,NULL); }
 
 TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
     TheronV1BmReadEmpty *s,TheronV1ColdCpu *cpu)
@@ -135,4 +168,111 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
     nz(cpu,cpu->a); cpu->p&=(uint8_t)~4u;
     cpu->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
     return THERON_BM_READ_RETURNED;
+}
+
+/* The source projection stops at $FC78, immediately after SEI. Every
+ * instruction before it is separately clocked and arbitrated. */
+bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *s,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,bool deleting,
+    TheronV1CpuClockSpeed speed)
+{
+    uint8_t cr;
+    if (!s || s->bound || !eligible(b,cpu,deleting,&cr) ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
+    *s=(TheronV1BmPrefix){.initial=*cpu,.bus=b,.pc=cpu->pc,.speed=speed,
+                          .bound=true,.deleting=deleting};
+    memcpy(s->mpr,b->mpr,8);
+    return true;
+}
+
+TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,TheronV1HostAudioClockBridge *audio,
+    TheronColdServiceSpeed speed,void *context,TheronV1CpuIrqSample sample,uint64_t budget)
+{
+    if (!s || !s->bound || s->faulted || s->bus!=b || !b || !b->bound ||
+        !cpu || !audio || !audio->line || !audio->audio || !speed ||
+        cpu->pc!=s->pc) return THERON_BM_PREFIX_ERROR;
+    if (audio->line->between_frames) return THERON_BM_PREFIX_FRAME;
+    if (s->draining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            audio,s->remaining_master,budget,&used);
+        if (used>s->remaining_master) { s->faulted=true; return THERON_BM_PREFIX_ERROR; }
+        s->remaining_master-=used;
+        if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BM_PREFIX_FRAME;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED || s->remaining_master) {
+            s->faulted=true; return THERON_BM_PREFIX_ERROR;
+        }
+        s->draining=false;
+        return THERON_BM_PREFIX_STEP;
+    }
+    if (theron_v1_cpu_irq_vector(sample)) return THERON_BM_PREFIX_IRQ;
+    if (cpu->pc==0xfc78) {
+        s->ready=true;
+        return THERON_BM_PREFIX_READY;
+    }
+    uint16_t pc=cpu->pc;
+    unsigned cycles=0;
+    if (pc==(s->deleting ? 0xe054u : 0xe04eu)) cycles=4; /* JMP */
+    else if (pc==(s->deleting ? 0xfa1au : 0xf8e3u)) cycles=7; /* JSR */
+    else if (pc==0xfc32) cycles=8; /* BSR */
+    else if (pc==0xfc49) cycles=3; /* PHA */
+    else if (pc>=0xfc4a && pc<0xfc72 && (pc-0xfc4a)%5==0) cycles=4; /* TMA */
+    else if (pc>=0xfc4a && pc<0xfc72 && (pc-0xfc4a)%5==2) cycles=5; /* STA */
+    else if (pc==0xfc72) cycles=2; /* LDA #$F7 */
+    else if (pc==0xfc74) cycles=5; /* TAM #$10 */
+    else if (pc==0xfc76) cycles=3; /* CSL */
+    else if (pc==0xfc77) cycles=2; /* SEI */
+    else return THERON_BM_PREFIX_ERROR;
+    uint64_t ticks=(uint64_t)cycles*(s->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!theron_v1_host_line_clock_can_advance(audio->line,ticks,budget))
+        return THERON_BM_PREFIX_ERROR;
+    TheronV1AdpcmSchedule probe=*audio->audio;
+    if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
+        return THERON_BM_PREFIX_ERROR;
+    TheronV1ColdCpu c=*cpu;
+    if (pc==(s->deleting ? 0xe054u : 0xe04eu)) c.pc=s->deleting ? 0xfa1a : 0xf8e3;
+    else if (pc==(s->deleting ? 0xfa1au : 0xf8e3u)) {
+        if (!subcall(b,&c,(uint16_t)(pc+2u))) goto fault;
+        c.pc=0xfc32;
+    } else if (pc==0xfc32) {
+        if (!subcall(b,&c,0xfc33)) goto fault;
+        c.pc=0xfc49;
+    } else if (pc==0xfc49) {
+        if (!push(b,&c,c.a)) goto fault;
+        c.pc++;
+    } else if (pc>=0xfc4a && pc<0xfc72) {
+        unsigned index=(pc-0xfc4a)/5u;
+        if ((pc-0xfc4a)%5u==0) c.a=b->mpr[index]; /* TMA leaves NZ unchanged */
+        else if (!wr(b,(uint16_t)(0x22b5u+index),c.a)) goto fault;
+        c.pc+=(pc-0xfc4a)%5u==0 ? 2 : 3;
+    } else if (pc==0xfc72) { c.a=0xf7; nz(&c,c.a); c.pc+=2; }
+    else if (pc==0xfc74) { b->mpr[4]=c.a; c.pc+=2; }
+    else if (pc==0xfc76) {
+        if (!speed(context,false)) goto fault;
+        s->speed=THERON_CPU_CLOCK_LOW; c.pc++;
+    } else { c.p|=4u; c.pc++; }
+    *cpu=c; s->pc=c.pc;
+    s->remaining_master=ticks; s->draining=true;
+    {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(audio,ticks,budget,&used);
+        if (used>ticks) goto fault;
+        s->remaining_master-=used;
+        if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BM_PREFIX_FRAME;
+        if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED || s->remaining_master) goto fault;
+    }
+    s->draining=false;
+    return THERON_BM_PREFIX_STEP;
+fault:
+    s->faulted=true; return THERON_BM_PREFIX_ERROR;
+}
+
+TheronV1BmReadResult theron_v1_syscard_bm_after_prefix(TheronV1BmReadEmpty *s,
+    const TheronV1BmPrefix *prefix,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    TheronColdServiceSpeed speed,void *context)
+{
+    if (!prefix || !prefix->bound || prefix->faulted || prefix->draining ||
+        prefix->bus!=b || prefix->pc!=0xfc78) return THERON_BM_READ_UNSUPPORTED;
+    return begin(s,b,cpu,speed,context,prefix->deleting,prefix);
 }
