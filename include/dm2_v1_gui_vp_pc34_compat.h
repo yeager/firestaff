@@ -53,6 +53,23 @@ typedef struct DM2_V1_GuiVp15b8Receipt {
     int16_t ornament_id;
 } DM2_V1_GuiVp15b8Receipt;
 
+/* Result of SKW_CHANCE_TABLE_OPERATION / DM2_CHANCE_TABLE_OPERATION's
+ * pointer-zone calculation. Modes 0..5 address the six push/pull arrows;
+ * mode 6 clears the preview. */
+typedef struct DM2_V1_ChanceTablePointerReceipt {
+    bool valid;
+    bool inside_backbuffer;
+    int16_t local_x;
+    int16_t local_y;
+    int16_t mode;
+} DM2_V1_ChanceTablePointerReceipt;
+
+int dm2_v1_chance_table_pointer_mode(
+    int16_t screen_x, int16_t screen_y,
+    int16_t viewport_x, int16_t viewport_y,
+    int16_t backbuffer_w, int16_t backbuffer_h,
+    DM2_V1_ChanceTablePointerReceipt *out_receipt);
+
 /* ========================================================================
  * Callback struct — external dependencies for the viewport renderer
  * ======================================================================== */

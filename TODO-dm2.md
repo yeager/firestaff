@@ -1142,6 +1142,17 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-17 DM2 push/pull pointer zones: added a source-shaped geometry helper
+for `CHANCE_TABLE_OPERATION`, including the 20-pixel horizontal and 15-pixel
+vertical boundaries, mode 0 upper-region fallthrough, mode 6 center/outside
+behavior, and source viewport-origin clipping. Boundary cases compile and
+pass in an isolated runtime check. This is only the coordinate classifier;
+M11 still lacks the active-mode/front-creature gates (`v1e12ce`,
+`v1d4000`), weight and destination validation, source arrow highlight, and
+`PERFORM_MOVE` transaction. Keep push/pull gameplay and yellow arrow fields
+PARTIAL. Reference: SKProject `SKWINSPX/src/v5/skguivwp.cpp`,
+`DM2_CHANCE_TABLE_OPERATION` (6989–7128).
+
 2026-12-07 SKProject item-consumption and input-dispatch gap: DOS
 `SKW_PLAYER_CONSUME_OBJECT` (`SKWINDOS/dm2byf.cpp:7045`), SPX v4
 `PLAYER_CONSUME_OBJECT` (`SKWINSPX/src/v4/skchamp.cpp:1323`), and SPX v5

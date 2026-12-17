@@ -917,6 +917,55 @@ int32_t dm2_v1_draw_dungeon_tiles(
  *     c_gui_vp.cpp:7177
  * ================================================================ */
 
+int dm2_v1_chance_table_pointer_mode(
+    int16_t screen_x, int16_t screen_y,
+    int16_t viewport_x, int16_t viewport_y,
+    int16_t backbuffer_w, int16_t backbuffer_h,
+    DM2_V1_ChanceTablePointerReceipt *out_receipt)
+{
+    DM2_V1_ChanceTablePointerReceipt r;
+    int dx, dy;
+
+    memset(&r, 0, sizeof(r));
+    r.mode = 6;
+    if (backbuffer_w <= 0 || backbuffer_h <= 0 ||
+        viewport_x < 0 || viewport_y < 0) {
+        if (out_receipt) *out_receipt = r;
+        return 0;
+    }
+    r.valid = true;
+    r.local_x = (int16_t)(screen_x - viewport_x);
+    r.local_y = (int16_t)(screen_y - viewport_y);
+    /* Source bounds X relative to the viewport origin, but its Y check is
+     * `localY < ORIG_SHEIGHT - viewportY`, equivalent to screenY < height. */
+    r.inside_backbuffer = r.local_x >= 0 && r.local_y >= 0 &&
+        r.local_x < backbuffer_w && screen_y < backbuffer_h;
+    if (r.inside_backbuffer) {
+        /* Source initializes the working mode to 0; only its central dead
+         * zone and out-of-bounds path switch to 6. */
+        r.mode = 0;
+        dx = (int)r.local_x - backbuffer_w / 2;
+        dy = (int)r.local_y - backbuffer_h / 2;
+        /* SKWINSPX/src/v5/skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION
+         * (6989-7128): horizontal bands are 20 px, vertical bands 15 px.
+         * The comparisons are strict; the upper half falls through to
+         * source mode 0, and the central dead zone selects mode 6. */
+        if (dx >= 20) {
+            if (dy >= 15) r.mode = 2;
+            else if (dy > -15) r.mode = 1;
+        } else if (dx <= -20) {
+            if (dy >= 15) r.mode = 4;
+            else if (dy > -15) r.mode = 5;
+        } else if (dy >= 15) {
+            r.mode = 3;
+        } else if (dy > -15) {
+            r.mode = 6;
+        }
+    }
+    if (out_receipt) *out_receipt = r;
+    return 1;
+}
+
 void dm2_v1_chance_table_operation(
     const DM2_V1_GuiVpCallbacks *cb, void *ctx)
 {

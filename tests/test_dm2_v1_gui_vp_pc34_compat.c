@@ -98,6 +98,32 @@ static void test_chance_table_operation_null_cb(void) {
     dm2_v1_chance_table_operation(NULL, NULL);
 }
 
+static void test_chance_table_pointer_modes(void) {
+    static const struct { int x, y, mode; } cases[] = {
+        {180,  85, 0}, {180, 100, 1}, {180, 115, 2},
+        {160, 115, 3}, {140, 115, 4}, {140, 100, 5},
+        {160,  85, 0}, {160, 100, 6},
+        /* Exact source thresholds enter the outer zone. */
+        {179, 115, 3}, {180,  85, 0}, {140,  85, 0},
+        {159, 114, 6}, { -1, 100, 6}, {160, 200, 6}
+    };
+    DM2_V1_ChanceTablePointerReceipt r;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        assert(dm2_v1_chance_table_pointer_mode(
+            (int16_t)cases[i].x, (int16_t)cases[i].y,
+            0, 0, 320, 200, &r));
+        assert(r.valid);
+        assert(r.mode == cases[i].mode);
+    }
+    assert(!dm2_v1_chance_table_pointer_mode(1, 1, 0, 0, 0, 200, &r));
+    assert(!r.valid);
+    assert(dm2_v1_chance_table_pointer_mode(329, 199, 10, 20, 320, 200, &r));
+    assert(r.inside_backbuffer && r.local_x == 319 && r.local_y == 179);
+    assert(r.mode == 2);
+    assert(dm2_v1_chance_table_pointer_mode(330, 100, 10, 20, 320, 200, &r));
+    assert(!r.inside_backbuffer && r.mode == 6);
+}
+
 /* ── guivp_098d_0cd7 computation ───────────────────────────────────── */
 
 static void test_guivp_098d_0cd7_no_vbool(void) {
@@ -300,6 +326,7 @@ int main(void) {
     RUN(test_draw_rain_null_cb);
     RUN(test_draw_dungeon_tiles_null_cb);
     RUN(test_chance_table_operation_null_cb);
+    RUN(test_chance_table_pointer_modes);
     RUN(test_guivp_098d_0cd7_no_vbool);
     RUN(test_guivp_098d_0cd7_with_offset);
     RUN(test_guivp_098d_0cd7_vbool);
