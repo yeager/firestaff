@@ -1,3 +1,7 @@
+## 2026-12-17 — advance banked palette upload
+
+- Verify the live $4C16 setup and $48FC VCE upload through $4259 on JP and US.
+
 ## 2026-12-17 — execute CD_PLAY source prefix
 
 - Route track-mode $E012 through the first CD select handshake with live instruction timing. Verify source windows and reject unsupported modes. The command continuation remains open.

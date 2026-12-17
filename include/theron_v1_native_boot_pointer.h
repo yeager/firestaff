@@ -100,3 +100,7 @@ bool theron_v1_native_stage_406d_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_native_stage_45ca_owns(uint16_t pc);
 bool theron_v1_native_stage_45ca_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+
+bool theron_v1_native_stage_4c16_owns(uint16_t pc);
+bool theron_v1_native_stage_4c16_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
