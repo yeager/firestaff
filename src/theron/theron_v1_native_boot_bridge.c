@@ -9,6 +9,7 @@
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
+#include "theron_v1_syscard_cdda_play_handshake.h"
 #include "theron_v1_track02.h"
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,7 @@ struct TheronV1NativeBootBridge {
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase;
     bool ram_graphics,ram_done;
-    bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff;
+    bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done;
     char track_md5[33];
 };
 
@@ -508,7 +509,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
-        if (b->play_handoff) return boundary(b,0);
+        if (b->play_done) return boundary(b,0);
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
@@ -568,6 +569,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 &h->bus,&h->cpu,&cycles);
             if (r==THERON_CDDA_FADE_INVALID) return fail(b);
             b->fade_active=r!=THERON_CDDA_FADE_RETURN;
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->play_handoff) {
+            unsigned cycles=0;
+            TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
+                &h->bus,&h->cpu,&cycles);
+            if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
+            if (r==THERON_CDDA_PLAY_HANDSHAKE_RETURN) {
+                b->play_handoff=false; b->play_done=true;
+            }
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;

@@ -1,3 +1,7 @@
+## 2026-12-17 — execute first CD_PLAY handshake
+
+- Run the live source-timed D8 command and status/message handshake through $EE43. D9 and completion remain open.
+
 ## 2026-12-17 — advance banked palette upload
 
 - Verify the live $4C16 setup and $48FC VCE upload through $4259 on JP and US.

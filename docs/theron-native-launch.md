@@ -418,3 +418,6 @@ The native loaded bridge executes the track-mode CD_PLAY prefix through
 the first select handshake. Command completion remains an explicit boundary.
 
 The $4C16 setup and $48FC palette upload now return through $4259 on JP and US.
+
+CD_PLAY now executes the first D8 command and returns to $EE43 with live
+clocking. The second command and final completion remain unsupported.
