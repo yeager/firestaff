@@ -45,7 +45,20 @@ bool theron_v1_native_scene_far_call_read(const uint8_t *track,size_t n,
         memcmp(s.caller,jp ? caller_jp : caller_us,sizeof s.caller) ||
         memcmp(s.dispatch,expected,sizeof expected) || memcmp(s.enter,enter,sizeof enter) ||
         memcmp(s.clear,clear,sizeof clear) || memcmp(s.resume,resume,sizeof resume)) return false;
+    s.following_count=jp ? 1u : 3u;
+    if (!scene_media_copy_user(track,n,md5,base+8u*8192u+0x1d8u,
+        s.following,(size_t)s.following_count*7u)) return false;
+    for (unsigned i=0;i<s.following_count;i++)
+        if (s.following[7u*i]!=0x20 || s.following[7u*i+1u]!=0xdf ||
+            s.following[7u*i+2u]!=0xc1) return false;
     s.tag=TAG; *out=s; return true;
+}
+bool theron_v1_native_scene_far_call_is_caller(const TheronV1NativeSceneFarCallSource *s,
+    uint16_t pc)
+{
+    if (!s || s->tag!=TAG || (s->following_count!=1u && s->following_count!=3u)) return false;
+    return pc>=0xa1d1u && (unsigned)(pc-0xa1d1u)%7u==0u &&
+        (unsigned)(pc-0xa1d1u)/7u<=s->following_count;
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -155,10 +168,14 @@ other:
         default: return THERON_NATIVE_FAR_INVALID;
         }
     } else switch (c.pc) {
-    case 0xa1d1:
-        REQ(b->mpr[5]==0x70u && matches(b,0xa1d1,s->caller,sizeof s->caller));
-        REQ(push(b,&c,0xa1) && push(b,&c,0xd3));
-        c.pc=0xc1df; n=7; break;
+    case 0xa1d1: case 0xa1d8: case 0xa1df: case 0xa1e6: {
+        REQ(theron_v1_native_scene_far_call_is_caller(s,c.pc) && b->mpr[5]==0x70u);
+        unsigned index=(unsigned)(c.pc-0xa1d1u)/7u;
+        const uint8_t *caller=index ? s->following+7u*(index-1u) : s->caller;
+        REQ(matches(b,c.pc,caller,7));
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=0xc1df; n=7; break; }
     case 0xc1df:
         REQ(push(b,&c,0xc1) && push(b,&c,0xe1));
         c.pc=s->enter_pc; n=7; break;

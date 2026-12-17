@@ -14131,3 +14131,7 @@ banked $8066 routine, including VRAM clears and palette transfers, and
 returns to $8018. The boot test retains the $8012 checkpoint assertions.
 The timed scene supports the source-backed $C525 row callback as an
 opt-in continuation. Its row return remains an explicit boundary.
+
+The timed renderer now continues through the row callback and row loop.
+Authenticated regional far-call sequences and the following scene subentry
+have source owners. The subentry remains an explicit boundary at $A01B.

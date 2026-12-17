@@ -3373,3 +3373,6 @@ Verify the resulting gameplay with original media and live input.
 Continue startup at $8018 and the scene after the $C52E row return.
 Enable the complete scene chain in the boot bridge once its remaining
 boundaries are implemented and verified with original media.
+
+Continue the scene subentry after $A01B and connect the regional far-call
+sequence to the remaining scene routines.

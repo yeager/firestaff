@@ -33,6 +33,7 @@
 #include "theron_v1_native_scene_vdc_kernel.h"
 #include "theron_v1_native_scene_tile_cursor.h"
 #include "theron_v1_native_scene_row_call.h"
+#include "theron_v1_native_scene_row_resume.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -77,8 +78,9 @@ typedef struct {
     TheronV1NativeSceneVdcKernelSource scene_vdc_kernel;
     TheronV1NativeSceneTileCursorSource scene_tile_cursor;
     bool scene_clip_chain_enabled,scene_bitmap_chain_enabled,scene_tile_planes_enabled;
-    bool scene_tile_render_enabled,scene_row_call_enabled;
+    bool scene_tile_render_enabled,scene_row_call_enabled,scene_row_resume_enabled,scene_far_sequence_enabled;
     TheronV1NativeSceneRowCallSource scene_row_call;
+    TheronV1NativeSceneRowResumeSource scene_row_resume;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
     TheronV1NativeSceneTileGateSource scene_gate;
@@ -166,6 +168,11 @@ bool theron_v1_native_game_timed_enable_scene_tile_render(TheronV1NativeGameTime
  * The row return remains a caller boundary. */
 bool theron_v1_native_game_timed_enable_scene_row_call(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneRowCallSource *);
+/* Continue the live row callback return through the next row or draw RTS. */
+bool theron_v1_native_game_timed_enable_scene_row_resume(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneRowResumeSource *);
+/* Continue successive authenticated far calls in the regional caller. */
+bool theron_v1_native_game_timed_enable_scene_far_sequence(TheronV1NativeGameTimed *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

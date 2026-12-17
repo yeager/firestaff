@@ -36,6 +36,7 @@ static void run(const char *path,const char *md5)
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
     memcpy(cd+8u*8192u+0x1d1u,src.caller,sizeof src.caller);
+    memcpy(cd+8u*8192u+0x1d8u,src.following,(size_t)src.following_count*7u);
     memcpy(cd+8192u+0x1dfu,src.dispatch,sizeof src.dispatch);
     memcpy(cd+(src.enter_pc&8191u),src.enter,sizeof src.enter);
     memcpy(cd+(src.clear_pc&8191u),src.clear,sizeof src.clear);
@@ -46,9 +47,13 @@ static void run(const char *path,const char *md5)
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     TheronV1BitmapBlockBus bitmap={&bus,read_bus,write_bus,map5};
+    for (unsigned index=0;index<=src.following_count;index++)
     for (unsigned draw=0;draw<2;draw++) {
+        uint16_t caller=(uint16_t)(0xa1d1u+7u*index);
+        const uint8_t *inline_call=index ? src.following+7u*(index-1u) : src.caller;
+        assert(theron_v1_native_scene_far_call_is_caller(&src,caller));
         ram[0]=0x68; ram[1]=0x76; ram[2]=0x98;
-        TheronV1ColdCpu cpu={.pc=0xa1d1,.sp=0xf0};
+        TheronV1ColdCpu cpu={.pc=caller,.sp=0xf0};
         unsigned cycles=0;
         TheronV1NativeSceneFarCallResult r=THERON_NATIVE_FAR_STEP;
         for (unsigned i=0;i<100 && r==THERON_NATIVE_FAR_STEP;i++) {
@@ -57,8 +62,8 @@ static void run(const char *path,const char *md5)
             if (r==THERON_NATIVE_FAR_INVALID) fprintf(stderr,"bad PC %04x -> %04x sp %02x\n",pc,cpu.pc,cpu.sp);
         }
         assert(r==THERON_NATIVE_FAR_DESCRIPTOR && cpu.pc==0xc39e);
-        assert(cpu.x==src.caller[3] && cpu.y==src.caller[4] && cpu.sp==0xec);
-        assert(ram[1]==0xd3 && ram[2]==0xa1);
+        assert(cpu.x==inline_call[3] && cpu.y==inline_call[4] && cpu.sp==0xec);
+        assert(ram[1]==(uint8_t)(caller+2u) && ram[2]==0xa1);
         assert(ram[0x1ed]==0xe4 && ram[0x1ee]==0xc1);
         /* Execute the existing source-backed descriptor projection. Its
          * $272B result controls the real inline return length. */
@@ -83,10 +88,13 @@ static void run(const char *path,const char *md5)
             r=theron_v1_native_scene_far_call_step(&src,&bus,&cpu,&cycles);
             assert(r!=THERON_NATIVE_FAR_INVALID);
         }
-        assert(r==THERON_NATIVE_FAR_RETURN && cpu.pc==0xa1d8 && cpu.sp==0xf0);
+        assert(r==THERON_NATIVE_FAR_RETURN && cpu.pc==caller+7u && cpu.sp==0xf0);
         assert(ram[1]==0x76 && ram[2]==0x98 && bus.mpr[5]==0x70);
         assert(ram[0x727]==0 && ram[0x720]==0 && ram[0x721]==0 && ram[0x71b]==0xff);
     }
+    assert(!theron_v1_native_scene_far_call_is_caller(&src,0xa1d2));
+    assert(!theron_v1_native_scene_far_call_is_caller(&src,
+        (uint16_t)(0xa1d1u+7u*(src.following_count+1u))));
     TheronV1ColdCpu bad={.pc=0xa1d1,.p=8};
     unsigned cycles=0;
     assert(theron_v1_native_scene_far_call_step(&src,&bus,&bad,&cycles)==THERON_NATIVE_FAR_INVALID);

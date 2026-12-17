@@ -197,6 +197,24 @@ bool theron_v1_native_game_timed_enable_scene_row_call(TheronV1NativeGameTimed *
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_row_resume(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneRowResumeSource *row)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_row_call_enabled ||
+        g->scene_prelude_active || g->scene_phase || !row || row->tag!=UINT32_C(0x52534d31))
+        return false;
+    g->scene_row_resume=*row; g->scene_row_resume_enabled=true;
+    return true;
+}
+
+bool theron_v1_native_game_timed_enable_scene_far_sequence(TheronV1NativeGameTimed *g)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_far_enabled ||
+        g->scene_prelude_active || g->scene_phase) return false;
+    g->scene_far_sequence_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
@@ -989,7 +1007,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 if (r==THERON_NATIVE_FAR_DRAW && !g->scene_bitmap_chain_enabled) g->scene_prelude_call=true;
             }
             if (r==THERON_NATIVE_FAR_RETURN) {
-                g->scene_phase=0; g->scene_prelude_call=true;
+                if (g->scene_far_sequence_enabled &&
+                    theron_v1_native_scene_far_call_is_caller(&g->scene_far,cpu->pc))
+                    g->scene_phase=11;
+                else { g->scene_phase=0; g->scene_prelude_call=true; }
             }
             break;
         }
@@ -1124,8 +1145,34 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             }
             if (r==THERON_NATIVE_ROW_CALL_RETURN) {
                 if (cpu->pc!=0xc52eu) goto fault;
-                g->scene_phase=27; g->scene_prelude_call=true;
+                if (g->scene_row_resume_enabled) g->scene_phase=28;
+                else { g->scene_phase=27; g->scene_prelude_call=true; }
             }
+            break;
+        }
+        case 28: {
+            TheronV1NativeRowResumeResult r=theron_v1_native_scene_row_resume_step(
+                &g->scene_row_resume,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_ROW_RESUME_INVALID) goto fault;
+            if (r==THERON_NATIVE_ROW_RESUME_SKIP) {
+                if (cpu->pc!=0xc597u) goto fault;
+                g->scene_phase=29;
+            }
+            if (r==THERON_NATIVE_ROW_RESUME_ROW) {
+                if (cpu->pc!=0xc518u) goto fault;
+                g->scene_phase=14;
+            }
+            if (r==THERON_NATIVE_ROW_RESUME_RETURN) {
+                if (cpu->pc!=0xc1f4u || cpu->sp!=g->scene_far_return_sp) goto fault;
+                g->scene_phase=11;
+            }
+            break;
+        }
+        case 29: {
+            TheronV1NativeBitmapSetupResult r=theron_v1_native_scene_bitmap_setup_step(
+                &g->scene_bitmap_setup,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_BITMAP_SETUP_INVALID || r==THERON_NATIVE_BITMAP_SETUP_TILE) goto fault;
+            if (cpu->pc==0xc540u) g->scene_phase=28;
             break;
         }
         case 5: {
