@@ -6,6 +6,26 @@
 #include <limits.h>
 #include <string.h>
 
+int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
+    int verified, uint16_t base, uint8_t *vram, size_t size)
+{
+    uint8_t source[32];
+    size_t i, corner, offset = (size_t)base * 8u;
+    if (!levels || count != sizeof(source) || !verified || !vram || size != 0x80000u ||
+        offset > size || sizeof(source) * 8u > size - offset) return 0;
+    memcpy(source, levels, sizeof(source));
+    for (i = 0; i < sizeof(source); ++i) if (source[i] > 31u) return 0;
+    for (i = 0; i < sizeof(source); ++i) {
+        uint16_t colour = (uint16_t)(0x8000u | source[i] | (source[i] << 5) |
+                                     (source[i] << 10));
+        for (corner = 0; corner < 4; ++corner) {
+            vram[offset++] = (uint8_t)(colour >> 8);
+            vram[offset++] = (uint8_t)colour;
+        }
+    }
+    return 1;
+}
+
 static uint16_t bus_word(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);

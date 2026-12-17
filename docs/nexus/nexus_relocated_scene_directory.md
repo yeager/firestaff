@@ -434,3 +434,10 @@ runtime. This test uses authenticated captured VRAM for table contents.
 
 Use `--require-shading 131` with the queue trace comparison to check the
 Gouraud addresses in addition to the geometry.
+
+The source luminance levels at DM.BIN offset `0x3a180` expand into 32
+four-corner RGB555 Gouraud tables. The real-data test reconstructs all
+256 bytes and compares them with the captured VDP1 VRAM at table base
+`0x1814`. The loader accepts the verified level bytes and the scene's
+allocated table base. Live allocation and upload ownership remain to be
+connected to the runtime.

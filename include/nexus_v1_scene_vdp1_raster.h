@@ -4,6 +4,13 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_vdp1_ymir_stepper_capture.h"
 
+/* Expand the 32 source luminance levels into four-corner Gouraud tables.
+ * table_base is a VDP1 address in units of eight bytes. The caller binds
+ * the verified source LUT to the active scene and owns the VRAM buffer.
+ * Invalid input leaves VRAM unchanged. */
+int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t level_count,
+    int source_verified, uint16_t table_base, uint8_t *vram_bus, size_t vram_size);
+
 /* Storage for the VDP1 draw buffer and its last-writer indices. */
 typedef Nexus_V1_Vdp1YmirCaptureSurface Nexus_V1_SceneVdp1Surface;
 

@@ -154,6 +154,19 @@ int main(int argc, char **argv)
         nexus_v1_level_load(&level, dgn, dgn_size, 0) ||
         !nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5,
                                     nodes, 128, &count) || count != 61) return 3;
+    {
+        uint8_t captured_tables[32 * 8];
+        const size_t table_offset = 0x1814u * 8u;
+        if (dm_size < 0x3a1a0) return 70;
+        memcpy(captured_tables, vram + table_offset, sizeof(captured_tables));
+        memset(vram + table_offset, 0, sizeof(captured_tables));
+        if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1, 0x1814,
+                vram, sizeof(vram)) ||
+            memcmp(captured_tables, vram + table_offset, sizeof(captured_tables))) return 71;
+        if (nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 0, 0x1814,
+                vram, sizeof(vram)) ||
+            memcmp(captured_tables, vram + table_offset, sizeof(captured_tables))) return 72;
+    }
     if (!nexus_v1_scene_camera_decode(ram + 0x9707c, (size_t)ram_size - 0x9707c, &camera) ||
         !nexus_v1_scene_camera_transform(&camera, dm, (size_t)dm_size, parent, view) ||
         !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size, 32, 31, 5,
