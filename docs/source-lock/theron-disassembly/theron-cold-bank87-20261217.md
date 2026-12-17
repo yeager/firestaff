@@ -135,3 +135,28 @@ for US.
 Earlier writes to some of these banks used a different MPR mapping
 and CD source. The projection represents the observed subsequent
 16-sector transfer, and does not model the earlier writes or their timing.
+
+The first observed CD writes into bank $80 cover offsets $0000–$17FF.
+BIOS $EA9C writes 6144 sequential bytes from JP LBAs 4669–4671 or
+US LBAs 4165–4167 with MPRs `FF F8 80 81 82 83 84 00`. Both captures
+match the track-02 ISO slice at $1D1800 byte for byte. Its SHA-256 is
+`e01b29fceb5adac7385b2037e30642b3b1231f88f1fc3294240d155c1c6c8168`
+for JP and
+`37a0006cecb34b516513c03dbada6668b2f80b5f85b68637f3519183d2f11a72`
+for US.
+
+The bootstrap receipt covers only these initial 6144 bytes. Game code
+subsequently writes to banks $80–$83 before the later scene transfer.
+The intervening writes and earlier overlapping CD reads require live
+execution and are not represented by this receipt.
+
+The initial bank $80 bootstrap contains a straight-line block at
+$40FA–$411D. In both regions the eight stores occur at $40FA, $40FD,
+$4102, $4107, $410C, $4111, $4116 and $411B before JSR $42D1.
+The observed writes target the live MPR-2 bank $80. JP targets
+$4EC0, $475B, $476C, $476D, $476A, $476B, $4757, $4EBE.
+US targets $517B, $475B, $476C, $476D, $476A, $476B, $4757, $5179.
+The projection validates all 36 live instruction bytes and returns the
+ordered stores and continuation PC. The caller owns memory mapping,
+bus effects, CPU flags and interrupt scheduling. Later initialization
+and overlapping CD reads remain outside this block.

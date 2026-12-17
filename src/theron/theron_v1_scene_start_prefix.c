@@ -7,7 +7,14 @@ TheronV1SceneStartPrefixResult theron_v1_scene_start_prefix_step(
     if (!source || source->tag!=UINT32_C(0x53544754) ||
         (source->region!=1u && source->region!=2u) || !wait ||
         wait->region!=source->region || !theron_v1_scene_startup_in_4190(wait) ||
-        !cpu || !bus || !bus->write) return THERON_START_PREFIX_INVALID;
+        !cpu || !bus || !bus->write || !bus->peek) return THERON_START_PREFIX_INVALID;
+    /* The source reader authenticates this span. Check the live mapping too,
+     * before any instruction effects, without acknowledging bus devices. */
+    uint32_t hash=UINT32_C(2166136261);
+    for (unsigned i=0;i<32u;++i)
+        hash=(hash^bus->peek(bus->context,(uint16_t)(0x4190u+i)))*UINT32_C(16777619);
+    if (hash!=(source->region==1u?UINT32_C(0x32f8826c):UINT32_C(0xda2c8586)))
+        return THERON_START_PREFIX_INVALID;
     bool us=source->region==2u;
     uint16_t address=0;
     uint8_t value=0;

@@ -122,4 +122,15 @@ typedef struct {
 bool theron_v1_scene_cold_banks68_6b_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneColdBanks68To6B *out);
 
+/* First observed CD load into the start of bank $80. This is a receipt
+ * before the game modifies that bank and before the later scene reload. */
+#define THERON_SCENE_COLD_BOOTSTRAP_BYTES (3u * 2048u)
+typedef struct {
+    uint8_t bytes[THERON_SCENE_COLD_BOOTSTRAP_BYTES];
+    char track02_md5[33];
+    bool ready;
+} TheronV1SceneColdBootstrap;
+bool theron_v1_scene_cold_bootstrap_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBootstrap *out);
+
 #endif

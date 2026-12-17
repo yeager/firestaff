@@ -1,3 +1,4 @@
+#include "theron_v1_scene_cold_boot_init.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_bitmap_initial_banks.h"
 #include "theron_v1_track02.h"
@@ -234,8 +235,46 @@ static int check(const char *path, const char *md5, bool iso, bool jp)
         if (fingerprint!=expected[jp ? 0 : 1][b]) { free(track); return 1; }
     }
     older_saved=overlap_older;
+    TheronV1SceneColdBootstrap bootstrap={0}, bootstrap_saved;
+    if (!theron_v1_scene_cold_bootstrap_read(track,(size_t)n,md5,&bootstrap) ||
+        !bootstrap.ready || strcmp(bootstrap.track02_md5,md5)) { free(track); return 1; }
+    uint64_t boot_hash=UINT64_C(14695981039346656037);
+    for (size_t i=0;i<sizeof bootstrap.bytes;++i) {
+        size_t sector=0x3a3u+i/2048u, offset=i%2048u;
+        size_t raw=iso ? sector*2048u+offset :
+            ((jp ? 224u : 225u)+sector)*2352u+16u+offset;
+        if (raw>=(size_t)n || bootstrap.bytes[i]!=track[raw]) { free(track); return 1; }
+        boot_hash=(boot_hash^bootstrap.bytes[i])*UINT64_C(1099511628211);
+    }
+    if (boot_hash!=(jp ? UINT64_C(0x5bb6e03bffeb3f08) :
+                         UINT64_C(0x01658261d55661b4))) { free(track); return 1; }
+    bootstrap_saved=bootstrap;
+    TheronV1SceneColdBootInit plan={0}, plan_saved;
+    const uint8_t *code=bootstrap.bytes+0xfau;
+    static const uint16_t pcs[8]={0x40fa,0x40fd,0x4102,0x4107,0x410c,0x4111,0x4116,0x411b};
+    const uint16_t addresses[8]={jp ? 0x4ec0 : 0x517b,0x475b,0x476c,0x476d,
+        0x476a,0x476b,0x4757,jp ? 0x4ebe : 0x5179};
+    const uint8_t values[8]={0,0,0,0x30,jp ? 0xca : 0x85,jp ? 0x50 : 0x53,
+        jp ? 0xf0 : 0,1};
+    if (!theron_v1_scene_cold_boot_init(code,THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES,&plan) ||
+        plan.next_pc!=0x411e || plan.accumulator!=1) { free(track); return 1; }
+    for (size_t i=0;i<8u;++i)
+        if (plan.stores[i].pc!=pcs[i] || plan.stores[i].address!=addresses[i] ||
+            plan.stores[i].value!=values[i]) { free(track); return 1; }
+    plan_saved=plan;
+    for (size_t i=0;i<THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES;++i) {
+        bootstrap.bytes[0xfau+i]^=1u;
+        bool accepted=theron_v1_scene_cold_boot_init(code,THERON_SCENE_COLD_BOOT_INIT_CODE_BYTES,&plan);
+        bootstrap.bytes[0xfau+i]^=1u;
+        if (accepted || memcmp(&plan,&plan_saved,sizeof plan)) { free(track); return 1; }
+    }
+    if (theron_v1_scene_cold_boot_init(code,35u,&plan) ||
+        memcmp(&plan,&plan_saved,sizeof plan)) { free(track); return 1; }
+
     before=bank;
     track[0]^=1;
+    if (theron_v1_scene_cold_bootstrap_read(track,(size_t)n,md5,&bootstrap) ||
+        memcmp(&bootstrap,&bootstrap_saved,sizeof bootstrap)) { free(track); return 1; }
     if (theron_v1_scene_cold_banks68_6b_read(track,(size_t)n,md5,&overlap_older) ||
         memcmp(&overlap_older,&older_saved,sizeof overlap_older)) { free(track); return 1; }
 

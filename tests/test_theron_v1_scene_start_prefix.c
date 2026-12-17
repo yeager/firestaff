@@ -1,11 +1,14 @@
+#include "theron_v1_scene_media_internal.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_start_prefix.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     uint8_t ram[8192];
+    uint8_t code[32];
     uint16_t address[5];
     uint8_t value[5];
     unsigned count;
@@ -18,6 +21,12 @@ static void write_byte(void *context,uint16_t address,uint8_t value)
     bus->value[bus->count++]=value;
     bus->ram[address-0x2000u]=value;
 }
+static uint8_t peek_byte(void *context,uint16_t address)
+{
+    TestBus *bus=context;
+    assert(address>=0x4190u && address<0x41b0u);
+    return bus->code[address-0x4190u];
+}
 static void check(const char *path,const char *md5,unsigned region)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -28,6 +37,9 @@ static void check(const char *path,const char *md5,unsigned region)
     TheronV1SceneVblankWaitSource timer={0};
     assert(theron_v1_scene_startup_source_read(raw,(size_t)len,md5,&source));
     assert(theron_v1_scene_vblank_wait_source_read(raw,(size_t)len,md5,&timer));
+    uint8_t code[32];
+    assert(scene_media_copy_user(raw,(size_t)len,md5,
+        (region==1?0x81800u:0x82000u)+(0x4190u&8191u),code,sizeof code));
     free(raw);
     assert(source.region==region);
     TheronV1SceneClock clock={.timer_28b7=0x9a};
@@ -35,9 +47,14 @@ static void check(const char *path,const char *md5,unsigned region)
     TheronV1SceneStartupWaitRam ram={0};
     TheronV1SceneSeedCpu cpu={.pc=(uint16_t)(region==1?0x464a:0x4650),.p=0x45};
     TestBus memory={0};
-    TheronV1HostCpuIrqBus bus={.context=&memory,.write=write_byte};
+    memcpy(memory.code,code,sizeof code);
+    TheronV1HostCpuIrqBus bus={.context=&memory,.write=write_byte,.peek=peek_byte};
     assert(theron_v1_scene_seed_entry_first(&source,&clock,&cpu));
     assert(theron_v1_scene_seed_entry_to_4190(&source,&timer,&clock,&cpu,&wait,&ram));
+    memory.code[0]^=1;
+    assert(theron_v1_scene_start_prefix_step(&source,&wait,&cpu,&bus)==THERON_START_PREFIX_INVALID);
+    assert(memory.count==0 && cpu.pc==0x4190);
+    memory.code[0]^=1;
     for(unsigned i=0;i<9;++i) {
         TheronV1SceneSeedCpu bad=cpu; bad.pc=0x4100;
         assert(theron_v1_scene_start_prefix_step(&source,&wait,&bad,&bus)==THERON_START_PREFIX_INVALID);

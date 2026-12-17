@@ -207,3 +207,18 @@ bool theron_v1_scene_cold_banks68_6b_read(const uint8_t *track, size_t size,
     *out=result;
     return true;
 }
+
+bool theron_v1_scene_cold_bootstrap_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneColdBootstrap *out)
+{
+    TheronV1SceneColdBootstrap result = {0};
+    if (!out || !md5 ||
+        (!scene_media_jp(md5) && strcmp(md5,THERON_TRACK02_MD5_US_BIN) && !scene_media_us_iso(md5)) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5) ||
+        !scene_media_copy_user(track,size,md5,0x1d1800u+(scene_media_jp(md5) ? 224u : 225u)*2048u,result.bytes,sizeof result.bytes))
+        return false;
+    memcpy(result.track02_md5,md5,33u);
+    result.ready=true;
+    *out=result;
+    return true;
+}
