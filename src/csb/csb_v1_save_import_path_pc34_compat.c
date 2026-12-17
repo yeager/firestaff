@@ -109,8 +109,8 @@ static void csb_save_apply_reincarnation_cap(CSB_V1_Champion* c) {
             c->Statistics[i][CSB_V1_STAT_MAX] = (uint16_t)min_;
         }
     }
-    /* Reincarnated champions need a rename in the original UI. */
-    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME;
+    /* The transfer already contains the renamed identity. F0281 is a
+     * synchronous UI operation, not a persistent champion attribute. */
 }
 
 /* ── Parse one CSB champion record ────────────────────────── */
@@ -167,11 +167,8 @@ static void parse_csb_champion_record(const unsigned char* rec,
         c->Slots[i] = (uint16_t)rd_u16(rec + CSB_SAVE_CH_OFF_SLOTS + i * 2);
     }
 
-    /* Dead flag. */
-    if (rec[CSB_SAVE_CH_OFF_DEAD] ||
-        (c->CurrentHealth <= 0 && c->MaximumHealth <= 0)) {
-        c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
-    }
+    /* The interchange format carries a death byte; native life state is HP. */
+    if (rec[CSB_SAVE_CH_OFF_DEAD]) c->CurrentHealth = 0;
 
     /* CSB-only reincarnation penalty (HoC delta, CHANGE7_24). */
     if (reincarnated) {
@@ -314,7 +311,7 @@ long csb_v1_build_csb_save_buffer(const CSB_V1_PartyState* party,
         memcpy(rec + CSB_SAVE_CH_OFF_NAME, c->Name, CSB_V1_MAX_NAME_LEN);
         rec[CSB_SAVE_CH_OFF_REINCARNATED] = 0; /* exported as already-capped */
         rec[CSB_SAVE_CH_OFF_DEAD] =
-            (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) ? 1 : 0;
+            c->CurrentHealth <= 0 ? 1 : 0;
         wr_i16(rec + CSB_SAVE_CH_OFF_CUR_HP,   c->CurrentHealth);
         wr_i16(rec + CSB_SAVE_CH_OFF_MAX_HP,   c->MaximumHealth);
         wr_i16(rec + CSB_SAVE_CH_OFF_CUR_STA,  c->CurrentStamina);

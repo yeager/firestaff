@@ -2028,14 +2028,15 @@ static void test_champion_dead_and_resurrection(void)
     CSB_V1_Champion c;
     csb_v1_champion_init(&c);
     /* Start alive */
+    c.CurrentHealth = c.MaximumHealth = 100;
     CHECK(csb_v1_champion_is_dead(&c) == 0,
           "initially champion is not dead");
     /* Kill the champion */
     csb_v1_champion_kill(&c);
     CHECK(csb_v1_champion_is_dead(&c) != 0,
           "after kill champion is dead");
-    CHECK((c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0,
-          "DEAD attribute is set after kill");
+    CHECK((c.Attributes & 0x1000u) != 0,
+          "STATUS_BOX is requested after kill");
     /* Resurrect: should clear DEAD attribute */
     int r = csb_v1_champion_resurrect(&c);
     CHECK(r == 0, "resurrect returns 0 on success");

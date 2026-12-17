@@ -2336,3 +2336,20 @@ campaign without a nonempty chest while the new-game test still requires one.
 The dungeon action panel now draws native C013 independently of C010,
 following ReDMCSB MENUDRAW.C F0395. The inventory path retains its hatch.
 A synthetic raster test checks bounds and placement.
+
+## Native champion status and Amiga object palettes
+
+ReDMCSB `CHAMPION.C:F0319/F0349` uses current health for life state;
+`0x0800` requests a panel redraw and `0x1000` requests a status box redraw.
+CSB no longer treats either flag as death or a persistent rename request.
+Focused tests cover living champions with pending redraws and revival.
+
+Amiga F0115 object scaling now applies the source G2031 palette mapping
+for the selected scale bucket. The pixel fixture checks both mapping tables
+and transparent output. A complete matching interactive capture remains open.
+F0115 pile offsets are now counted per view cell. A two-cell fixture checks
+that the first object in each cell uses the first shift for that cell.
+F0319 now checks all champions for survival even when no leader is selected.
+F0127's D0C object pass now includes the two front cells of the party square,
+using the source C2544/C2545 zones. Other overlay families remain unverified
+for that square.

@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Correct CSB champion life state and native redraw flags.
+- Apply source palette mappings to scaled Amiga CSB floor objects.
+- Count CSB floor object pile shifts separately for each view cell.
+- Detect a defeated CSB party even when no leader is selected.
+- Draw CSB floor objects in the front cells of the party square.
+
 - Correct CSB native floor object mirroring by source graphic and view lane.
 
 - Prevent CSB archenemies from bypassing Fluxcage checks on permitted terrain.

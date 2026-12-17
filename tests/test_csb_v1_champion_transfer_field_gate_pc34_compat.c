@@ -187,10 +187,9 @@ static void test_import_field_mapping(void)
     CHECK_EQ_INT(party.Champions[0].MaximumMana, 322,
                  "record 0 max mana maps");
     CHECK((party.Champions[0].Attributes &
-           CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME) == 0,
-          "reserved bytes do not masquerade as reincarnated");
-    CHECK((party.Champions[1].Attributes &
-           CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0,
+           CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX) == 0,
+          "reserved bytes do not request STATUS_BOX redraw");
+    CHECK(csb_v1_champion_is_dead(&party.Champions[1]),
           "record 1 dead flag maps");
 
     for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
@@ -236,7 +235,7 @@ static void test_builder_field_offsets(void)
     c->MaximumStamina = 444;
     c->CurrentMana = 555;
     c->MaximumMana = 666;
-    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
     for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
         c->Statistics[i][CSB_V1_STAT_CUR] = (uint16_t)(70 + i);
         c->Statistics[i][CSB_V1_STAT_MAX] = (uint16_t)(170 + i);
@@ -263,8 +262,8 @@ static void test_builder_field_offsets(void)
           "builder writes name at field offset");
     CHECK_EQ_INT(rec[CSB_SAVE_CH_OFF_REINCARNATED], 0,
                  "builder clears reincarnated transfer flag");
-    CHECK_EQ_INT(rec[CSB_SAVE_CH_OFF_DEAD], 1,
-                 "builder writes dead transfer flag");
+    CHECK_EQ_INT(rec[CSB_SAVE_CH_OFF_DEAD], 0,
+                 "builder does not mistake PANEL for a dead transfer");
     CHECK_EQ_INT(rec[18], 0, "builder zeroes reserved flag gap byte 18");
     CHECK_EQ_INT(rec[19], 0, "builder zeroes reserved flag gap byte 19");
     CHECK_EQ_INT(rd_i16(rec + CSB_SAVE_CH_OFF_CUR_HP), 111,

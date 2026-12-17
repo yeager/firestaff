@@ -650,6 +650,38 @@ static void test_csb_f0002_final_damage_stops_clock(void)
           "F0002 does not advance G0313 or run F0331 after the final knockout");
 }
 
+static void test_csb_f0319_party_dead_without_leader(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.champion_count = 1;
+    profile.party_state.LeaderIndex = -1;
+    profile.leader_index = -1;
+    profile.party_state.Champions[0].CurrentHealth = 1;
+    profile.champion_pending_damage[0] = 1u;
+    profile.game_time = 63u;
+    profile.tick_count = 63u;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(profile.game_over && profile.party_state.Champions[0].CurrentHealth == 0 &&
+          profile.game_time == 63u && profile.tick_count == 63u,
+          "F0319 ends the party independently of the leader selector");
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 2;
+    profile.champion_count = 2;
+    profile.party_state.LeaderIndex = -1;
+    profile.leader_index = -1;
+    profile.party_state.Champions[0].CurrentHealth = 1;
+    profile.party_state.Champions[1].CurrentHealth = 100;
+    profile.champion_pending_damage[0] = 1u;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(!profile.game_over && profile.party_state.Champions[1].CurrentHealth == 100,
+          "F0319 preserves the party while any champion has health");
+}
+
 static void test_csb_freeze_life_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -3877,8 +3909,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "bounded C38 lethal follow-up dispatches on the adjacent group square");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD),
+              (profile.party_state.Champions[0].Attributes & 0x1000u),
           "bounded lethal C38 marks the damaged champion dead");
     CHECK(profile.party_state.LeaderIndex == 1 && profile.leader_index == 1,
           "bounded lethal C38 moves leadership to the next living champion");
@@ -3891,8 +3922,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.game_over == 1,
           "bounded C38 cadence reaches the final knockout after C33 continuation");
     CHECK(profile.party_state.Champions[1].CurrentHealth == 0 &&
-              (profile.party_state.Champions[1].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD),
+              (profile.party_state.Champions[1].Attributes & 0x1000u),
           "bounded final C38 marks the last living champion dead");
     CHECK(profile.party_state.LeaderIndex == -1 && profile.leader_index == -1 &&
               profile.game_over == 1,
@@ -11088,8 +11118,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     CHECK(profile.explosions.count == 0,
           "C25 party fireball despawns after one-shot advance");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD),
+              (profile.party_state.Champions[0].Attributes & 0x1000u),
           "C25 party fireball applies lethal F0324-style damage");
     CHECK(profile.party_state.LeaderIndex == 1 && profile.leader_index == 1,
           "C25 party fireball moves leadership to the next living champion");
@@ -13387,8 +13416,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.leader_index = 0;
     profile.party_state.Champions[0].CurrentHealth = 0;
     profile.party_state.Champions[0].MaximumHealth = 100;
-    profile.party_state.Champions[0].Attributes =
-        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 1;
     profile.party_state.Champions[1].CurrentHealth = 100;
     profile.party_state.Champions[1].MaximumHealth = 100;
@@ -16873,8 +16901,28 @@ static void test_f0314_wake_queue(void)
     }
 }
 
+static void test_native_champion_panel_is_not_death(void)
+{
+    CSB_V1_Champion c;
+    csb_v1_champion_init(&c);
+    c.CurrentHealth = 42;
+    c.MaximumHealth = 60;
+    c.Attributes = 0x0800u;
+    CHECK(!csb_v1_champion_is_dead(&c),
+          "native PANEL redraw does not kill a living champion");
+    CHECK(csb_v1_champion_kill(&c) == 0 &&
+              c.CurrentHealth == 0 && (c.Attributes & 0x1800u) == 0x1800u &&
+              csb_v1_champion_is_dead(&c),
+          "F0319 kills by zeroing health and marking STATUS_BOX");
+    CHECK(csb_v1_champion_resurrect(&c) == 0 &&
+              c.CurrentHealth == 60 && (c.Attributes & 0x0800u) &&
+              !csb_v1_champion_is_dead(&c),
+          "F0283 revival preserves the native PANEL flag");
+}
+
 int main(void)
 {
+    test_native_champion_panel_is_not_death();
     test_f0314_wake_queue();
     test_csb_f0205_opposite_turn_shared_rng();
     test_csb_f0207_projectile_sound_fallback();
@@ -16911,6 +16959,7 @@ int main(void)
     test_csb_f0319_reassigns_dead_caster();
     test_csb_f0319_death_clears_entry_and_faces_party();
     test_csb_f0002_final_damage_stops_clock();
+    test_csb_f0319_party_dead_without_leader();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_frozen_group_dispatch();

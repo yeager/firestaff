@@ -1,5 +1,6 @@
 #include "csb_v1_viewport_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -110,4 +111,15 @@ int csb_v1_viewport_f0115_native_floor_mirror_pc34(
     if (native_graphic != 498 && native_graphic != 562 &&
         native_graphic != 578) return 0;
     return lane > 0 || (lane == 0 && (view_cell == 1 || view_cell == 3));
+}
+
+const uint8_t *csb_v1_viewport_f0115_amiga_object_palette_pc34(int scale_index)
+{
+    /* ReDMCSB DUNVIEW.C F0115 MEDIA721 converts the G2030 scale index
+     * to (index + 1) >> 1. STARTUP2.C binds G2031[0] to NULL,
+     * [1] to G0214 and [2] to G0213. The shared tables contain those
+     * exact MEDIA379 palette indices. */
+    if (scale_index == 1 || scale_index == 2) return DM1_FloorOrnPalette_D2;
+    if (scale_index == 3 || scale_index == 4) return DM1_FloorOrnPalette_D3;
+    return NULL;
 }

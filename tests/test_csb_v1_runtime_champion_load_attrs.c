@@ -676,10 +676,9 @@ static void test_runtime_champion_load_attrs_post_handoff(void)
           "leader switch to living champion 1 succeeds before kill");
     CHECK(csb_v1_champion_kill(&runtime_party.Champions[0]) == 0,
           "kill champion 0 succeeds");
-    runtime_party.Champions[0].Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
     runtime_party.Champions[0].CurrentHealth = 0;
     /* Push the kill to the runtime so the F0368 dead-champion guard
-     * in csb_v1_runtime_set_leader sees the DEAD attribute on the
+     * in csb_v1_runtime_set_leader sees the zero health on the
      * runtime-owned copy.  The set_party_state copy also re-validates
      * the leader and points it at the first living champion (1). */
     CHECK(csb_v1_runtime_set_party_state(&p.runtime, &runtime_party) == 0,
@@ -695,7 +694,6 @@ static void test_runtime_champion_load_attrs_post_handoff(void)
 
     CHECK(csb_v1_champion_resurrect(&runtime_party.Champions[0]) == 0,
           "resurrect champion 0 succeeds (REVIVE.C F0278 C160)");
-    runtime_party.Champions[0].Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
     runtime_party.Champions[0].CurrentHealth = runtime_party.Champions[0].MaximumHealth;
     CHECK(csb_v1_champion_is_dead(&runtime_party.Champions[0]) == 0,
           "champion 0 is alive after resurrect (DEAD attribute clear)");
@@ -712,20 +710,18 @@ static void test_runtime_champion_load_attrs_post_handoff(void)
     runtime_party.Champions[0].MaximumStamina = 100;
     runtime_party.Champions[0].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 60;
     runtime_party.Champions[0].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 60;
-    /* Re-kill so reincarnate has work to do.  The DEAD flag and the
-     * CurrentHealth=0 side effect must both be visible to the
-     * reincarnate guard (csb_v1_champion_is_dead). */
+    /* F0319 records death through CurrentHealth; F0282 uses the
+     * candidate's maximum health as its starting value. */
     CHECK(csb_v1_champion_kill(&runtime_party.Champions[0]) == 0,
           "re-kill champion 0 for reincarnation");
     runtime_party.Champions[0].MaximumHealth = 100;
-    runtime_party.Champions[0].CurrentHealth = 100;
     CHECK(csb_v1_champion_reincarnate(&runtime_party.Champions[0]) == 0,
           "reincarnate champion 0 succeeds (REVIVE.C F0278 C161)");
     CHECK(csb_v1_champion_is_dead(&runtime_party.Champions[0]) == 0,
           "champion 0 is alive after reincarnate (DEAD attribute clear)");
     CHECK(runtime_party.Champions[0].Attributes &
-              CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME,
-          "reincarnate sets NEEDS_RENAME attribute (F0281_CHAMPION_Rename)");
+              CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX,
+          "reincarnate requests STATUS_BOX redraw");
     /* HP halved: 100/2 = 50. */
     CHECK_EQ(runtime_party.Champions[0].CurrentHealth, 50,
              "reincarnate halves CurrentHealth 100 -> 50 (MEDIA332)", "d");

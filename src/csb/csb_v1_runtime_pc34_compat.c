@@ -4712,8 +4712,7 @@ static int csb_v1_runtime_apply_party_fall_damage(
         randomized_attack = base_attack +
             F0732_COMBAT_RngRandom_Compat(&rng, random_window);
         if (profile->victory || i + 1 == profile->candidate_champion_ordinal ||
-            champion->CurrentHealth <= 0 ||
-            (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
+            champion->CurrentHealth <= 0) {
             continue;
         }
         if (randomized_attack < 1) randomized_attack = 1;
@@ -10221,8 +10220,7 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         return 0;
     }
     champion = &profile->party_state.Champions[champion_index];
-    if (champion->CurrentHealth <= 0 ||
-        (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
+    if (champion->CurrentHealth <= 0) {
         return 0;
     }
 
@@ -10440,12 +10438,20 @@ static void csb_v1_runtime_mark_champion_dead(
         next_leader = csb_v1_runtime_first_living_champion(
             &profile->party_state);
         (void)csb_v1_runtime_set_leader(profile, next_leader);
-        if (next_leader < 0) {
-            /* ReDMCSB CHAMPION.C F0319 lines 1662-1668 sets
-             * G0303_B_PartyDead when no champion still has CurrentHealth
-             * after damage application. */
-            profile->game_over = 1;
+    }
+    /* ReDMCSB CHAMPION.C F0319 scans all champions independently of
+     * the leader selector. A party can have no selected leader. */
+    {
+        int i;
+        int alive = 0;
+        for (i = 0; i < profile->party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i) {
+            if (profile->party_state.Champions[i].CurrentHealth != 0) {
+                alive = 1;
+                break;
+            }
         }
+        if (!alive) profile->game_over = 1;
     }
 }
 
@@ -10512,8 +10518,7 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
         return 0;
     }
     champion = &profile->party_state.Champions[champion_index];
-    if (champion->CurrentHealth <= 0 ||
-        (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
+    if (champion->CurrentHealth <= 0) {
         return 0;
     }
 
@@ -10566,8 +10571,7 @@ static int csb_v1_runtime_dsa_prepare_cause_poison(
         return 0;
     }
     champion = &profile->party_state.Champions[character_selector];
-    if (champion->CurrentHealth <= 0 ||
-        (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
+    if (champion->CurrentHealth <= 0) {
         return 0;
     }
     if (poison_value > 1 && champion->PoisonEventCount == 255u) {
@@ -10707,8 +10711,7 @@ static int csb_v1_runtime_apply_explosion_party_action(
         int selected_wounds = 0;
 
         if (i + 1 == profile->candidate_champion_ordinal ||
-            champion->CurrentHealth <= 0 ||
-            (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
+            champion->CurrentHealth <= 0) {
             continue;
         }
         randomized_attack = base_attack +
@@ -14038,9 +14041,7 @@ static int csb_v1_runtime_apply_projectile_champion_action(
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         if (profile->party_state.Champions[i].Cell ==
                 (uint8_t)(action->targetCell & 3) &&
-            profile->party_state.Champions[i].CurrentHealth > 0 &&
-            (profile->party_state.Champions[i].Attributes &
-             CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0) {
+            profile->party_state.Champions[i].CurrentHealth > 0) {
             champion_index = i;
             break;
         }
@@ -28447,7 +28448,6 @@ static void csb_v1_runtime_process_vi_altar_event(
         ch->CurrentHealth = (int16_t)(mh >> 1);
         ch->Direction = (uint8_t)(profile->party_dir & 3);
         ch->Attributes |= 0x8000u | 0x1000u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
-        ch->Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
         return;
     }
     next = *source;
@@ -37550,8 +37550,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 champion->MaximumHealth = (int16_t)maximum_health;
                 champion->CurrentHealth = (int16_t)(maximum_health / 2);
                 champion->Direction = (uint8_t)(profile->party_dir & 3);
-                champion->Attributes &=
-                    ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+                champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON | 0x9000u;
             }
         }
         /* TT_13 overlaps the generic M10 Vi Altar event. Even a malformed
@@ -39199,7 +39198,6 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         before = &profile->party_state.Champions[cause_poison_selector];
         after = &profile_candidate.party_state.Champions[cause_poison_selector];
         if (before->CurrentHealth <= 0 ||
-            (before->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0 ||
             after->CurrentHealth != before->CurrentHealth ||
             profile_candidate.champion_pending_damage[cause_poison_selector] <=
                 profile->champion_pending_damage[cause_poison_selector]) {

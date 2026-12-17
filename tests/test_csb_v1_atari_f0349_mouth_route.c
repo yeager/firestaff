@@ -212,8 +212,7 @@ static int run_atari_f0349(const char *data_dir, const char *mini_path)
         const CSB_V1_Champion *candidate =
             &runtime->party_state.Champions[champion_index];
         if (champion_index != runtime->leader_index &&
-            candidate->CurrentHealth > 0 &&
-            (candidate->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0u) {
+            candidate->CurrentHealth > 0) {
             consumer_index = champion_index;
             break;
         }

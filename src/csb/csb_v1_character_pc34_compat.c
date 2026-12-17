@@ -340,22 +340,16 @@ int csb_v1_champion_is_overloaded(const CSB_V1_Champion *c)
 int csb_v1_champion_is_dead(const CSB_V1_Champion *c)
 {
     if (!c) return 0;
-    /* Only DEAD attribute flag determines life/death state.
-     * CurrentHealth=0 is acceptable (uninitialized slot, or champion just
-     * killed whose health was set to 0 by csb_v1_champion_kill).
-     * The DEAD flag is set by kill() and cleared by resurrect/reincarnate.
-     *
-     * ReDMCSB: CHAMPION.C — life state is the DEAD attribute bit.
-     * Health=0 without DEAD flag means "uninitialized slot" (alive but empty).
-     * Health=0 with DEAD flag means "killed champion awaiting revival". */
-    return ((c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) ? 1 : 0;
+    /* CHAMPION.C F0319 and PANEL.C F0349 use CurrentHealth for life
+     * state. Attributes contains redraw requests, including PANEL 0x0800. */
+    return c->CurrentHealth <= 0;
 }
 
 int csb_v1_champion_kill(CSB_V1_Champion *c)
 {
     if (!c) return -1;
     c->CurrentHealth = 0;
-    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX; /* F0319 */
     return 0;
 }
 
@@ -393,7 +387,7 @@ int csb_v1_champion_resurrect(CSB_V1_Champion *c)
     }
 
     /* Clear the dead flag */
-    c->Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX; /* F0283 */
     c->Wounds = 0;
     c->PoisonDose = 0;
     c->PoisonEventCount = 0;
@@ -434,6 +428,10 @@ int csb_v1_champion_reincarnate(CSB_V1_Champion *c)
 
     if (!c) return -1;
     if (!csb_v1_champion_is_dead(c)) return 0; /* already alive */
+
+    /* The source's F0282 operates on a newly decoded candidate. The
+     * definition's starting health equals its maximum (F0280). */
+    if (c->CurrentHealth <= 0) c->CurrentHealth = c->MaximumHealth;
 
     /* Step 1: Halve HP, Stamina, Mana (CSB V1 rules — MEDIA332) */
     c->CurrentHealth   = (int16_t)(c->CurrentHealth   >> 1);
@@ -485,8 +483,8 @@ int csb_v1_champion_reincarnate(CSB_V1_Champion *c)
     c->PoisonEventCount = 0;
 
     /* Step 4: Apply random +1 stat boosts (randomPoints, default 12).
-     * F0281_CHAMPION_Rename is called here; in Firestaff we set the
-     * NEEDS_RENAME attribute and leave the name unchanged for UI input. */
+     * F0281_CHAMPION_Rename is owned by the caller's candidate UI;
+     * this helper applies the remaining F0282 effects. */
     seed_lcg((uint32_t)c->randomPoints * 17 + 3); /* deterministic seed */
     for (i = 0; i < (int)c->randomPoints; i++) {
         int stat_idx = next_lcg() % CSB_V1_STAT_COUNT;
@@ -504,11 +502,8 @@ int csb_v1_champion_reincarnate(CSB_V1_Champion *c)
         }
     }
 
-    /* Step 5: Mark champion as needing rename (F0281 is a UI action). */
-    c->Attributes |= (uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME;
-
-    /* Step 6: Clear dead flag and restore action */
-    c->Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    /* Restore action and request the F0283 status-box redraw. */
+    c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX; /* F0283 */
     c->ActionIndex = CSB_V1_ACTION_REST;
     c->EnableActionEventIndex = -1;
     c->HideDamageReceivedEventIndex = -1;
@@ -590,13 +585,6 @@ static int parse_dm1_champion_record(const uint8_t *rec,
         c->Slots[i] = 0xFFFFu;
     }
     c->Load = 0;
-
-    /* Set dead flag if health is 0 */
-    if (c->CurrentHealth <= 0) {
-        c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
-    } else {
-        c->Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
-    }
 
     /* Default orientation and cell */
     c->Cell = CSB_V1_CELL_FRONT_LEFT;

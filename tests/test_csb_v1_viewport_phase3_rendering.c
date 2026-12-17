@@ -2085,6 +2085,100 @@ static void test_csb_object_visibility_filter_contracts(void)
                csb_v1_viewport_get_object_visibility_spec_for_square(999) == NULL);
 }
 
+static void test_csb_f0115_party_square_floor_objects(void)
+{
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+    uint8_t raw[128] = {0};
+    const uint16_t first = (uint16_t)(THING_TYPE_WEAPON << 10);
+    const uint16_t right = (uint16_t)((1u << 14) | first | 1u);
+    const uint16_t back = (uint16_t)((2u << 14) | first | 2u);
+    size_t count;
+
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 4;
+    dungeon.level_heights[0] = 3;
+    dungeon.level_offsets[0] = 66;
+    dungeon.square_bytes = 1;
+    dungeon.raw_map_data_base = 66;
+    dungeon.square_first_thing_base = 80;
+    dungeon.square_first_thing_count = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 3;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    raw[66] = (uint8_t)((1u << 5) | 0x10u);
+    write_fixture_u16(raw, 80, first);
+    write_fixture_u16(raw, 0, right);
+    write_fixture_u16(raw, 2, 8u);
+    write_fixture_u16(raw, 4, back);
+    write_fixture_u16(raw, 6, 25u);
+    write_fixture_u16(raw, 8, THING_ENDOFLIST);
+    write_fixture_u16(raw, 10, 8u);
+    runtime.dungeon_handle = &dungeon;
+
+    count = csb_v1_viewport_runtime_collect_thing_overlays(
+        &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+    /* F0127 calls F0115 with 0x0021: cells 0 and 1 only.
+     * G2028[D0C]=11, so C2500 + 11*4 + cell selects C2544/2545. */
+    check_int("csb.f0115.party.count", (int)count, 2);
+    if (count < 2) return;
+    check_int("csb.f0115.party.left", overlays[0].object_placement.source_zone,
+              0x8000 | 2544);
+    check_int("csb.f0115.party.right", overlays[1].object_placement.source_zone,
+              0x8000 | 2545);
+    check_int("csb.f0115.party.depth", overlays[0].object_placement.sprite_depth_index, 0);
+}
+
+static void test_csb_f0115_separate_cell_piles(void)
+{
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+    uint8_t raw[128] = {0};
+    const uint16_t first = (uint16_t)(THING_TYPE_WEAPON << 10);
+    const uint16_t other_cell = (uint16_t)((1u << 14) | first | 1u);
+    size_t count;
+
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 4;
+    dungeon.level_heights[0] = 3;
+    dungeon.level_offsets[0] = 66;
+    dungeon.square_bytes = 1;
+    dungeon.raw_map_data_base = 66;
+    dungeon.square_first_thing_base = 80;
+    dungeon.square_first_thing_count = 2;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 2;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    raw[69] = (uint8_t)((1u << 5) | 0x10u);
+    write_fixture_u16(raw, 80, first);
+    write_fixture_u16(raw, 82, THING_ENDOFLIST);
+    write_fixture_u16(raw, 0, other_cell);
+    write_fixture_u16(raw, 2, 8u);
+    write_fixture_u16(raw, 4, THING_ENDOFLIST);
+    write_fixture_u16(raw, 6, 25u);
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_dir = 1;
+
+    count = csb_v1_viewport_runtime_collect_thing_overlays(
+        &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+    check_int("csb.f0115.piles.count", (int)count, 2);
+    if (count < 2) return;
+    /* The second thing is in absolute cell 1, so its first shift is
+     * G0217[8], regardless of the preceding absolute-cell-0 object. */
+    check_int("csb.f0115.piles.first_shift",
+              overlays[0].object_placement.sprite_pile_index, 0);
+    check_int("csb.f0115.piles.other_cell_shift",
+              overlays[1].object_placement.sprite_pile_index, 8);
+}
+
 static void test_csb_f0115_native_object_graphic_mapping(void)
 {
     /* ReDMCSB DUNGEON.C G0237 rows 2..22 and 127..179 select an
@@ -2141,6 +2235,33 @@ static void test_csb_f0115_native_floor_mirror(void)
         580, 2501, 0, 1), 0);
     check_int("csb.f0115.mirror.alcove.unknown", csb_v1_viewport_f0115_native_floor_mirror_pc34(
         498, 2548, 0, 1), -1);
+}
+
+static void test_csb_f0115_amiga_object_palette(void)
+{
+    static const uint8_t d2[16] = {
+        0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15
+    };
+    static const uint8_t d3[16] = {
+        0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 14, 13
+    };
+    static const uint8_t source[5] = {1, 5, 8, 10, 15};
+    static const uint8_t expected[5] = {12, 3, 3, 255, 13};
+    uint8_t output[5] = {255, 255, 255, 255, 255};
+    const uint8_t *map = csb_v1_viewport_f0115_amiga_object_palette_pc34(3);
+    check_true("csb.f0115.amiga.palette.native",
+        !csb_v1_viewport_f0115_amiga_object_palette_pc34(-1) &&
+        !csb_v1_viewport_f0115_amiga_object_palette_pc34(0));
+    for (int i = 1; i <= 4; ++i) {
+        const uint8_t *actual =
+            csb_v1_viewport_f0115_amiga_object_palette_pc34(i);
+        check_true("csb.f0115.amiga.palette.bucket",
+                   actual && memcmp(actual, i <= 2 ? d2 : d3, 16u) == 0);
+    }
+    check_true("csb.f0115.amiga.palette.blitted_pixels",
+        map && dm1_v1_f0129_blit_indexed_pc34(source, 5, 1, output,
+            5, 1, 0, 0, 5, 1, map, 0, 10) &&
+        memcmp(output, expected, sizeof(expected)) == 0);
 }
 
 static void test_csb_f0115_object_blit_contracts(void)
@@ -4347,8 +4468,11 @@ int main(void)
     test_csb_thing_pass_order_contracts();
     test_csb_object_visibility_filter_contracts();
     test_csb_f0115_native_object_graphic_mapping();
+    test_csb_f0115_separate_cell_piles();
+    test_csb_f0115_party_square_floor_objects();
     test_csb_f0115_native_floor_mirror();
     test_csb_f0115_object_blit_contracts();
+    test_csb_f0115_amiga_object_palette();
     test_csb_f0115_projectile_blit_contracts();
     test_csb_creature_visibility_zone_contracts();
     test_csb_runtime_overlay_placement_contracts();

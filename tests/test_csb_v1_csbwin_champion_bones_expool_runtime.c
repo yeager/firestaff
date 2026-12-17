@@ -89,8 +89,7 @@ int main(void)
     profile.party_state.Champions[0].Fingerprint = 0xbeefu;
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].CurrentHealth = 0;
-    profile.party_state.Champions[0].Attributes =
-        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Attributes = 0;
     memcpy(profile.csbwin_appended_tail, tail, sizeof(tail));
     profile.csbwin_appended_tail_valid = 1;
     profile.csbwin_appended_tail_size = sizeof(tail);
@@ -127,8 +126,7 @@ int main(void)
     check(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].MaximumHealth == 98 &&
               profile.party_state.Champions[0].CurrentHealth == 49 &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0u,
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "CSBWin Vi Altar fingerprint successor resurrects the matched champion");
 
     profile.dungeon_handle = NULL;

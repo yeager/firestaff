@@ -232,8 +232,8 @@ static void test_import_dead_champion(void)
     csb_v1_character_init_default(&party);
     csb_v1_character_import_dm1_buffer(&party, buf, (int)sizeof(buf));
 
-    CHECK(party.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD,
-          "dead champion (health=0) has DEAD attribute");
+    CHECK(csb_v1_champion_is_dead(&party.Champions[0]),
+          "dead champion has zero health");
 }
 
 static void test_import_stat_min_clamp(void)
@@ -361,9 +361,9 @@ static void test_import_file(void)
         CHECK(party.ImportSource == 2, "ImportSource is 2 (dm1_save)");
         CHECK(party.LeaderIndex == 0, "LeaderIndex is 0 (first living champion)");
         CHECK_EQ(party.Champions[0].CurrentHealth, 80, "champ 0 health 80", "d");
-        CHECK(party.Champions[3].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD,
+        CHECK(csb_v1_champion_is_dead(&party.Champions[3]),
               "champ 3 (index 3) is dead");
-        CHECK(!(party.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD),
+        CHECK(!(csb_v1_champion_is_dead(&party.Champions[0])),
               "champ 0 is alive");
 
         remove(path);

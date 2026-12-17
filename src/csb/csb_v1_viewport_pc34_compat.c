@@ -1929,6 +1929,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
     size_t cell_count;
     size_t count = 0;
     size_t cell_index;
+    size_t object_cell_count;
 
     if (!runtime || !runtime->dungeon_handle) {
         return 0;
@@ -1946,14 +1947,35 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         cell_count = sizeof(cells) / sizeof(cells[0]);
     }
 
+    /* F0127 D0C draws the party square after the distant squares. Its
+     * object pass uses C0x0021 (view cells 0 and 1). Keep the other overlay
+     * families on their existing cell list until their own routes are bound. */
+    object_cell_count = cell_count;
+    if (object_cell_count < sizeof(cells) / sizeof(cells[0]) &&
+        csb_v1_viewport_runtime_square_allows_thing_overlay(
+            dungeon, runtime->current_level, runtime->party_x, runtime->party_y)) {
+        const int first = csb_v1_dungeon_get_first_thing(
+            dungeon, runtime->current_level, runtime->party_x, runtime->party_y);
+        if (first >= 0 && first != THING_ENDOFLIST && first != THING_NONE) {
+            cells[object_cell_count].forward = 0;
+            cells[object_cell_count].side = 0;
+            cells[object_cell_count].map_x = runtime->party_x;
+            cells[object_cell_count].map_y = runtime->party_y;
+            cells[object_cell_count].first_thing = first;
+            ++object_cell_count;
+        }
+    }
+
     /* ReDMCSB DUNVIEW.C F0115 draws visible floor objects before creature
      * groups, then projectiles/explosions overpaint the thing pass.  The CSB
      * viewport owns that ordered overlay plan; M11 only performs asset-backed
      * draw attempts for each returned row. */
-    for (cell_index = 0; cell_index < cell_count; ++cell_index) {
+    for (cell_index = 0; cell_index < object_cell_count; ++cell_index) {
         const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
         unsigned short thing = (unsigned short)cell->first_thing;
-        int object_pile_index = 0;
+        /* F0115 restarts G0217's pile ordinal for each view cell.
+         * Things in another cell on this square cannot shift this pile. */
+        int object_pile_indices[4] = {0, 0, 0, 0};
         int safety = 0;
 
         while (thing != THING_ENDOFLIST && thing != THING_NONE &&
@@ -1963,9 +1985,10 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                                                    thing,
                                                    &object_info)) {
                 CSB_V1_ViewportRuntimeThingOverlay overlay;
+                const int relative_cell = object_info.relative_cell;
+                const int object_pile_index = object_pile_indices[relative_cell];
                 const int shift_index = csb_v1_viewport_f0115_object_shift_index(
-                    runtime->party_dir, object_info.relative_cell,
-                    object_pile_index);
+                    runtime->party_dir, relative_cell, object_pile_index);
                 csb_v1_viewport_runtime_init_thing_overlay(&overlay);
                 if (shift_index >= 0 &&
                     csb_v1_viewport_runtime_object_overlay_pile_placement(
@@ -1997,7 +2020,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     }
                     ++count;
                 }
-                ++object_pile_index;
+                ++object_pile_indices[relative_cell];
             }
             thing = csb_v1_runtime_next_thing(dungeon, thing);
         }
@@ -2085,6 +2108,8 @@ static int csb_v1_viewport_f0115_view_square_index(int forward, int side)
         { 7,  6,  8},
         {12, 11, 13}
     };
+    /* F0127 calls F0115 for D0C, whose MEDIA720 square index is 0. */
+    if (forward == 0) return side == 0 ? 0 : -1;
     if (forward < 1 || forward > 3) return -1;
     if (side == -2 && forward == 3) return 14;
     if (side == 2 && forward == 3) return 15;
@@ -2385,7 +2410,17 @@ int csb_v1_viewport_runtime_object_overlay_pile_placement(
         if (out_placement) *out_placement = placement;
         return 0;
     }
-    if (placement.view_square >= 0) {
+    if (forward == 0 && side == 0) {
+        /* ReDMCSB F0127:8294, G2028[D0C]=11. D0C's
+         * 0x0021 order contains only cells 0 and 1. */
+        if (relative_cell > 1) {
+            if (out_placement) *out_placement = placement;
+            return 0;
+        }
+        placement.source_zone = CSB_V1_CREATURE_SHIFT_MASK |
+            (CSB_V1_OBJECT_ZONE_BASE + placement.object_row *
+             CSB_V1_OBJECT_ZONE_CELL_STRIDE + relative_cell);
+    } else if (placement.view_square >= 0) {
         spec = csb_v1_viewport_get_object_blit_spec_for_square(
             placement.view_square);
         placement.source_zone = csb_v1_viewport_object_blit_zone(

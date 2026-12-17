@@ -49,7 +49,6 @@ static void make_champion(CSB_V1_Champion* c, const char* name,
     }
     for (i = 0; i < CSB_V1_SKILL_COUNT; ++i) c->Skills[i] = (uint8_t)i;
     for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = 0xFFFF;
-    if (dead) c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
 }
 
 int main(void) {
@@ -135,7 +134,7 @@ int main(void) {
               "champion 2 max HP round-trips (110)");
         CHECK(dst.Champions[0].Skills[5] == 5,
               "champion 0 skills round-trip");
-        CHECK(dst.Champions[3].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD,
+        CHECK(csb_v1_champion_is_dead(&dst.Champions[3]),
               "champion 3 imported dead");
         CHECK(dst.LeaderIndex == 2,
               "saved living leader ownership round-trips");
@@ -180,8 +179,10 @@ int main(void) {
         /* Luck (index 6) exempt: still 80. */
         CHECK(dst.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] == 80,
               "reincarnation leaves Luck untouched");
-        CHECK(dst.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME,
-              "reincarnated champion flagged NEEDS_RENAME");
+        CHECK((dst.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX) == 0,
+              "historical reincarnation does not request a status redraw");
+        CHECK(strncmp(dst.Champions[0].Name, "PHOENIX", 7) == 0,
+              "historical reincarnation preserves the saved name");
     }
 
     /* ── Version mismatch / bad magic / truncation rejected ── */

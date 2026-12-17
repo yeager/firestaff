@@ -43,7 +43,7 @@ static void populate(CSB_V1_PartyState *party)
         c->SymbolStep = 3U;
         c->Incantation[0] = 12;
         c->Attributes = CSB_V1_CHAMPION_ATTRIBUTE_MALE |
-                        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+                        CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
         c->MaximumHealth = 100 + (int)champion;
         c->MaximumStamina = 200 + (int)champion;
         c->MaximumMana = 30 + (int)champion;

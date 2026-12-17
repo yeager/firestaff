@@ -2899,3 +2899,8 @@ F31J saved-campaign coverage does not establish a natural nonempty chest route.
 - Verify F31 Japanese skills/statistics text and recent skill upgrade colors against native output.
 
 - Verify all Amiga consumers of the selected C700 text, including localized statistics and spell names.
+
+## Native champion and Amiga object checks
+
+Compare champion revival and scaled floor objects against matching interactive
+captures. The source and pixel fixtures do not establish full visual parity.

@@ -1775,6 +1775,9 @@ int csb_v1_viewport_near_wall_d2_wall_uses_flipped_blit( int view_square, int us
 int csb_v1_viewport_f0115_object_native_graphic_pc34(
     int thingType, int subtype, int alcoveSlot);
 
+/* MEDIA721 F0115 uses G2031 to select G0213/G0214 by scale bucket. */
+const uint8_t *csb_v1_viewport_f0115_amiga_object_palette_pc34(int scale_index);
+
 /* MEDIA720 F0115 uses G0209 GraphicInfo and G2026 view lanes.
  * Returns -1 for a non-floor zone or an invalid source row/cell. */
 int csb_v1_viewport_f0115_native_floor_mirror_pc34(

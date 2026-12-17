@@ -55,9 +55,8 @@
 #define CSB_V1_CHAMPION_ATTRIBUTE_WOUNDS        0x2000
 #define CSB_V1_CHAMPION_ATTRIBUTE_LOAD          0x0200
 #define CSB_V1_CHAMPION_ATTRIBUTE_ICON         0x0400  /* champion has icon on minimap */
-#define CSB_V1_CHAMPION_ATTRIBUTE_DEAD          0x0800  /* champion is dead */
-#define CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME 0x1000  /* reincarnate requires rename */
-#define CSB_V1_CHAMPION_ATTRIBUTE_NEOPHYTE_MODE 0x2000  /* neophyte skill display mode */
+#define CSB_V1_CHAMPION_ATTRIBUTE_PANEL         0x0800  /* redraw panel */
+#define CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX   0x1000  /* redraw status box */
 /* ReDMCSB C15_CHAMPION_INFO_ATTRIBUTES preserves only this bit while
  * F7090_MakeNewAdventure normalizes an imported party. */
 #define CSB_V1_CHAMPION_ATTRIBUTE_MALE          0x0010

@@ -67120,6 +67120,8 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         /* The viewport buffer is already the local C003 aperture. */
         plan.draw_x = zone_x;
         plan.draw_y = zone_y;
+        csb_object_palette_map =
+            csb_v1_viewport_f0115_amiga_object_palette_pc34(plan.scale_index);
     }
 
     /* ReDMCSB DUNVIEW.C F0115 object blits use F0791 with C10

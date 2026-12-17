@@ -1133,8 +1133,7 @@ int main(void)
     dungeon.thing_type_counts[10] = 1;
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].CurrentHealth = 0;
-    profile.party_state.Champions[0].Attributes =
-        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Attributes = 0;
     profile.csbwin_timers[0].function = 13u;
     profile.csbwin_timers[0].ubyte5 = 1u; /* packed position 0, state 1 */
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -1157,15 +1156,13 @@ int main(void)
     check(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].MaximumHealth == 98 &&
               profile.party_state.Champions[0].CurrentHealth == 49 &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0u,
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "old-save Vi Altar successor reaches state 0 through its queue owner");
 
     profile.party_dir = 3;
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].CurrentHealth = 0;
-    profile.party_state.Champions[0].Attributes =
-        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Attributes = 0;
     profile.csbwin_timers[0].function = 13u;
     profile.csbwin_timers[0].ubyte5 = 0u; /* packed position 0, state 0 */
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -1180,22 +1177,19 @@ int main(void)
               profile.party_state.Champions[0].MaximumHealth == 98 &&
               profile.party_state.Champions[0].CurrentHealth == 49 &&
               profile.party_state.Champions[0].Direction == 3u &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0u,
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Vi Altar final stage applies exact source life penalty");
 
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].CurrentHealth = 0;
-    profile.party_state.Champions[0].Attributes =
-        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Attributes = 0;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].MaximumHealth == 100 &&
               profile.party_state.Champions[0].CurrentHealth == 0 &&
-              (profile.party_state.Champions[0].Attributes &
-               CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0u,
+              (profile.party_state.Champions[0].Attributes & 0x1000u) == 0u,
           "stale Vi Altar receipt cannot enter generic rebirth handling");
 
     raw[80u] = 0x10u;

@@ -180,9 +180,8 @@ static unsigned int predict_max_load(int16_t str_cur,
 /* Build a dead champion ready for `csb_v1_champion_reincarnate()`.
  * Mirrors the helper pattern from
  * test_csb_v1_champion_per_stat_parity_pc34_compat.c (the
- * caller-supplied vital_cur / vital_max snapshot is re-asserted
- * after kill() so the F0282 halving step has the source-locked
- * pre-death HP/STA/MP values to operate on).  Starting STR and
+ * current health remains zero after kill(); F0282 uses the candidate's
+ * maximum health. Starting STR and
  * stamina are configurable so the F0309 baseline and the
  * post-reincarnation F0309 value can be asserted from the same
  * champion shape. */
@@ -217,7 +216,8 @@ static void build_dead_champion_with_str(CSB_V1_Champion *c,
     c->randomPoints = random_points;
     c->reincarnateStatPenalty = stat_penalty;
     csb_v1_champion_kill(c);
-    c->CurrentHealth   = hp_cur;
+    c->CurrentHealth   = 0;
+    (void)hp_cur;
     c->MaximumHealth   = hp_max;
     c->CurrentStamina  = sta_cur;
     c->MaximumStamina  = sta_max;

@@ -38,7 +38,7 @@
  *                                    reduce max by 1/8th,
  *                                    Luck exempt,
  *                                    clear Skills[16],
- *                                    set NEEDS_RENAME,
+ *                                    set STATUS_BOX,
  *                                    12 random +1 stat boosts)
  *   CSBWin Character.cpp:14,682-687 (per-champion
  *                                    reincarnateAttributePenalty /
@@ -141,7 +141,8 @@ static void build_dead_champion(CSB_V1_Champion *c,
      * zeroes CurrentHealth for the panel display, but combat
      * snapshots the pre-death values (LastHealth/LastStamina/LastMana)
      * and the reincarnation panel restores them before F0282 runs. */
-    c->CurrentHealth   = hp_cur;
+    c->CurrentHealth   = 0;
+    (void)hp_cur;
     c->MaximumHealth   = hp_max;
     c->CurrentStamina  = sta_cur;
     c->MaximumStamina  = sta_max;
@@ -236,11 +237,11 @@ static void test_per_stat_parity_at_default_scaling(void)
               "all 16 CSB_V1_SKILL_COUNT skill slots cleared (F0282 F0008)");
     }
 
-    /* ── Status attributes: DEAD cleared, NEEDS_RENAME set ── */
+    /* ── Status attributes: DEAD cleared, STATUS_BOX set ── */
     CHECK_EQ(csb_v1_champion_is_dead(&c), 0,
              "DEAD attribute cleared after reincarnate");
-    CHECK(c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME,
-          "NEEDS_RENAME attribute set (F0281_CHAMPION_Rename prompt)");
+    CHECK(c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX,
+          "STATUS_BOX attribute set (F0281_CHAMPION_Rename prompt)");
 
     /* ── Action resets to REST so the reincarnated champion is ready ── */
     CHECK_EQ(c.ActionIndex, CSB_V1_ACTION_REST,
@@ -380,7 +381,7 @@ static void test_reincarnate_already_alive_is_noop(void)
                          50,  50,
                          0);
     /* undo the kill so the champion is alive */
-    c.Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    c.CurrentHealth = c.MaximumHealth;
     expected_str = c.Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR];
 
     CHECK(csb_v1_champion_is_dead(&c) == 0,
@@ -401,8 +402,8 @@ static void test_reincarnate_already_alive_is_noop(void)
         CHECK(intact,
               "skills preserved on alive champion (no-op reincarnate)");
     }
-    CHECK((c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME) == 0,
-          "NEEDS_RENAME NOT set on alive-champion no-op reincarnate");
+    CHECK((c.Attributes & 0x1000u) != 0,
+          "alive-champion no-op preserves STATUS_BOX");
 }
 
 /* NULL safety contract: both the per-champion reincarnate() and the
@@ -482,8 +483,8 @@ static void test_resurrect_versus_reincarnate_panel_contract(void)
         CHECK(intact,
               "resurrect: skills preserved (no F0008_MAIN_ClearBytes)");
     }
-    CHECK((c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME) == 0,
-          "resurrect: NEEDS_RENAME NOT set (no F0281_CHAMPION_Rename)");
+    CHECK((c.Attributes & 0x1000u) != 0,
+          "resurrect requests STATUS_BOX");
 
     /* Reincarnate path ───────────────────────────────────────────── */
     build_dead_champion(&c,
@@ -506,8 +507,8 @@ static void test_resurrect_versus_reincarnate_panel_contract(void)
              53, "reincarnate: STR 60 - 60/8 = 53 (CHANGE7_24 -1/8th)");
     CHECK_EQ(c.Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR],
              50, "reincarnate: LUCK preserved at 50 (CHANGE7_24 exempts)");
-    CHECK((c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_NEEDS_RENAME) != 0,
-          "reincarnate: NEEDS_RENAME set (F0281_CHAMPION_Rename)");
+    CHECK((c.Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX) != 0,
+          "reincarnate: STATUS_BOX redraw requested after reincarnation");
 }
 
 /* Source-evidence string contract: the reincarnation path is
