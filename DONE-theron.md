@@ -1,3 +1,7 @@
+## 2026-12-17 — execute native CD-DA fade instructions
+
+- Route the guarded $E02D/$F379 fade service through timed instructions and the live I/O bus. Other CD-DA CPU services remain unsupported.
+
 ## 2026-12-17 — advance banked record setup
 
 - Verify the live $406D record setup and far return through $45CA on JP and US.

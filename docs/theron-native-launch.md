@@ -397,3 +397,6 @@ The native boot bridge now enables the guarded game-owned $4050 handoff.
 The observed startup still stops in bank $82 before reaching that handoff.
 
 The $406D banked record setup now reaches the $45CA call on both regions.
+
+The loaded native bridge now executes the guarded $E02D/$F379 fade service
+with instruction timing. Play, pause and subchannel CPU services remain open.

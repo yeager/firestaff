@@ -7,6 +7,7 @@
 #include "theron_v1_native_game_ram_irq.h"
 #include "theron_v1_native_irq_graphics.h"
 #include "theron_v1_native_cdda.h"
+#include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_track02.h"
 #include <stdlib.h>
 #include <string.h>
@@ -31,7 +32,7 @@ struct TheronV1NativeBootBridge {
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase;
     bool ram_graphics,ram_done;
-    bool irq_active,boundary,failed,poll_due,started;
+    bool irq_active,boundary,failed,poll_due,started,fade_active;
     char track_md5[33];
 };
 
@@ -555,6 +556,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_STAGE2_TIMED_READY)
                 return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
             return advance_result(b,r);
+        }
+        if (b->phase==BOOT_LOADED && (b->fade_active || h->cpu.pc==0xe02du)) {
+            unsigned cycles=0;
+            TheronV1CddaFadeResult r=theron_v1_syscard_cdda_fade_step(
+                &h->bus,&h->cpu,&cycles);
+            if (r==THERON_CDDA_FADE_INVALID) return fail(b);
+            b->fade_active=r!=THERON_CDDA_FADE_RETURN;
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
         }
         unsigned cycles=0;
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);
