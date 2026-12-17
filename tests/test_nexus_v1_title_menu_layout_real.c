@@ -1,5 +1,6 @@
 #include "nexus_v1_title_menu_layout.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
+#include "nexus_v1_title_vdp1_bank.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
@@ -163,6 +164,65 @@ static int check_palette_uploads(void)
     return 1;
 }
 
+static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
+{
+    const char *work_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_WORK_RAM");
+    const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_VRAM");
+    const char *cram_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_CRAM");
+    const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+    static uint8_t work[0x100000], captured[0x80000], vram[0x80000];
+    static uint8_t captured_cram[0x1000], cram[0x1000], title[112216];
+    static Nexus_V1_SceneVdp1WordSurface actual, reference;
+    Nexus_V1_TitleMenuLayoutSprite sprites[5];
+    Nexus_V1_SceneVdp1RasterState state = {0};
+    Nexus_V1_SceneVdp1RasterReceipt receipt;
+    uint32_t head;
+    size_t i;
+    if (!cram_path) return 1;
+    if (!work_path || !vram_path || !title_path ||
+        !read_pinned(work_path, work, sizeof(work),
+            "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48") ||
+        !read_pinned(vram_path, captured, sizeof(captured),
+            "807d5f5eb7314e58c4c1207695e0bb5752aedeac6f58999aeb21848600cda84a") ||
+        !read_pinned(cram_path, captured_cram, sizeof(captured_cram),
+            "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de") ||
+        !read_pinned(title_path, title, sizeof(title),
+            "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3") ||
+        !nexus_v1_title_menu_layout(dm, dm_size, 0, 8, sprites, 5)) return 0;
+    head = ((uint32_t)work[0x95248] << 24) | ((uint32_t)work[0x95249] << 16) |
+        ((uint32_t)work[0x9524a] << 8) | work[0x9524b];
+    memcpy(vram, captured, sizeof(vram));
+    memcpy(cram, captured_cram, sizeof(cram));
+    memset(&actual, 0, sizeof(actual));
+    memset(&reference, 0, sizeof(reference));
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+        actual.command_owner[i] = reference.command_owner[i] = UINT16_MAX;
+    state.state_verified = state.single_density = 1;
+    state.sys_clip_h = NEXUS_FB_W - 1;
+    state.sys_clip_v = NEXUS_FB_H - 1;
+    for (i = 0; i < 5; ++i) {
+        const uint8_t *packet = captured + 0x1560U + i * 32U;
+        uint16_t colour = (uint16_t)(((unsigned)packet[6] << 8) | packet[7]);
+        uint16_t link = (uint16_t)(((unsigned)packet[2] << 8) | packet[3]);
+        uint8_t desc[10], generated[32];
+        Nexus_V1_TitleMenuSource source;
+        if (!nexus_v1_title_menu_sprite_source(sprites[i].sprite_id, &source) ||
+            !nexus_v1_title_menu_build_sprite(sprites[i].sprite_id, colour,
+                title, sizeof(title), vram, sizeof(vram), &head, cram, sizeof(cram),
+                desc, sizeof(desc))) return 0;
+        memcpy(generated, packet, sizeof(generated));
+        if (!nexus_v1_title_menu_command_prefix(&sprites[i], desc, sizeof(desc),
+                1, link, generated, 16)) return 0;
+        state.command_index = (uint16_t)i;
+        if (!nexus_v1_title_vdp1_bank_words(&actual, generated, sizeof(generated),
+                title, sizeof(title), source.image_offset, 1, &state, &receipt) ||
+            !nexus_v1_title_vdp1_bank_words(&reference, packet, 32, title,
+                sizeof(title), source.image_offset, 1, &state, &receipt) ||
+            memcmp(&actual, &reference, sizeof(actual))) return 0;
+    }
+    return !memcmp(cram, captured_cram, sizeof(cram));
+}
+
 static int check_marker_renderer(const uint8_t *dm, size_t dm_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
@@ -268,7 +328,8 @@ int main(void)
             nexus_v1_title_menu_marker_span(15, &image, &palette)) return 1;
     }
     if (!check_marker_renderer(dm, sizeof(dm)) ||
-        !check_command_prefixes(dm, sizeof(dm)) || !check_palette_uploads()) return 1;
+        !check_command_prefixes(dm, sizeof(dm)) || !check_palette_uploads() ||
+        !check_assembled_menu(dm, sizeof(dm))) return 1;
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))
