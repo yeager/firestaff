@@ -1,5 +1,7 @@
+#include "csb_v1_inscription_presentation.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_viewport_pc34_compat.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -2990,6 +2992,49 @@ static void test_native_d0_side_teleporter_before_party_object(void)
     check_true("teleporter.d0c_object_saw_side", saw_field);
     check_int("teleporter.d0c_object_preserved", screen[60 * 320 + 5], 9);
     check_true("teleporter.d0c_side_rng_once", random_state == expected);
+}
+
+/* F0125/F0126 return on a wall, but the opposite visible
+ * teleporter still draws its field. Exercise both orientations. */
+static void test_native_d0_wall_teleporter(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], screen[320 * 200];
+    uint32_t random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_side_teleporter_provider;
+    for (int side = -1; side <= 1; side += 2) {
+        uint32_t expected = UINT32_C(12345);
+        memset(raw, 0x20, sizeof(raw));
+        memset(grid, 0x20, sizeof(grid));
+        memset(screen, 0x55, sizeof(screen));
+        raw[(side < 0 ? 2 : 4) * 7 + 3] = 0xac;
+        raw[(side < 0 ? 4 : 2) * 7 + 3] = 0;
+        grid[(side < 0 ? 4 : 2) * 7 + 3] = 0;
+        random_state = expected;
+        csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        for (int i = 0; i < 2; ++i)
+            expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        check_int("teleporter.d0.wall_opposite_field", screen[60 * 320 + (side < 0 ? 5 : 205)], 4);
+        check_true("teleporter.d0.wall_field_rng_once", random_state == expected);
+    }
 }
 
 static void test_native_empty_d0_side_teleporters(void)
@@ -7345,6 +7390,113 @@ static int test_d3_teleporter_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+/* F0678/F0679 draw only the outer wall, without an F0107 pass. */
+static int test_outer_wall_aspect(void *user, int x, int y, int view, int *lines)
+{
+    int *calls = user;
+    (void)x; (void)y; (void)view;
+    ++*calls;
+    *lines = 0;
+    return -1;
+}
+
+static int test_d3_parity_wall_graphic(void *user, int index,
+                                       const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t left[64 * 51], right[64 * 51];
+    (void)user;
+    if (index != 105 && index != 106) return 0;
+    memset(left, 9, sizeof(left));
+    memset(right, 7, sizeof(right));
+    *pixels = index == 106 ? left : right;
+    *width = 64;
+    *height = 51;
+    return 1;
+}
+
+/* F0116/F0117 swap G2107[C12/C13] when G0076 is set. */
+static int test_center_wall_opaque_graphic(void *user, int index,
+                                           const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[160 * 111];
+    (void)user;
+    if (index != 107 && index != 102 && index != 97) return 0;
+    memset(bitmap, 10, sizeof(bitmap));
+    *pixels = bitmap;
+    *width = 160;
+    *height = 111;
+    return 1;
+}
+
+/* F0765 draws the center wall without transparency on F31. */
+static void test_native_center_wall_opaque(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_center_wall_opaque_graphic;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int depth = 1; depth <= 3; ++depth) {
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        aspects[(3 - depth) * 7 + 3] = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        /* F0765 center frame starts at D1=(32,9), D2=(60,20),
+         * D3=(74,25) in the shared viewport frame. */
+        const int xs[3] = {32, 60, 74}, ys[3] = {9, 20, 25};
+        check_int("csb.center.wall.opaque", screen[ys[depth-1]*320 + xs[depth-1]], 10);
+    }
+}
+
+static void test_native_d3_wall_parity(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_d3_parity_wall_graphic;
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int party_y = 3; party_y <= 4; ++party_y) {
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        aspects[(party_y - 3) * 7 + 2] = 0;
+        aspects[(party_y - 3) * 7 + 4] = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+        check_int("csb.d3.wall.left_parity", screen[40 * 320 + 5], party_y == 3 ? 9 : 7);
+        check_int("csb.d3.wall.right_parity", screen[40 * 320 + 180], party_y == 3 ? 7 : 9);
+    }
+}
+
+static void test_native_d2_outer_walls(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    aspects[1 * 7 + 1] = aspects[1 * 7 + 5] = 0;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d3_teleporter_graphic;
+    cfg.wall_aspect_callback = test_outer_wall_aspect;
+    cfg.wall_aspect_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("csb.d2.outer_wall.no_ornament", calls, 0);
+}
+
 static void test_native_d3_teleporter_footprints(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -7885,8 +8037,186 @@ static void test_source_evidence(void)
                e && strstr(e, "6919-7140 sixteen background room slots") != NULL);
 }
 
+/* F0107 renders the readable D1C inscription before foreground things. */
+static int test_front_inscription_aspect(void *user, int x, int y, int wall,
+                                         int *lines)
+{
+    (void)user; (void)x; (void)y;
+    *lines = wall == DM1_V1_VIEW_WALL_D1C_FRONT_PC34 ? 2 : 0;
+    return *lines ? -1 : 0;
+}
+
+static void test_front_inscription_layer(void *user, uint8_t *pixels,
+                                          int stride, int width, int height)
+{
+    int *calls = (int *)user;
+    if (pixels && stride >= width && width == 224 && height == 136) ++*calls;
+}
+
+static void test_native_front_inscription_layer(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    int calls = 0;
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[2 * 7 + 3] = 0;
+    aspects[2 * 7 + 3] = 0;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d3_wall_no_graphic;
+    cfg.wall_aspect_callback = test_front_inscription_aspect;
+    cfg.front_inscription_callback = test_front_inscription_layer;
+    cfg.front_inscription_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("inscription.d1c.wall_layer", calls, 1);
+    grid[2 * 7 + 3] = 0x20;
+    aspects[2 * 7 + 3] = 1;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("inscription.no_wall.no_layer", calls, 0);
+}
+
+static void test_f31_inscription_wall_patch(void)
+{
+    /* C735 is a top-left anchored zone in a synthetic layout. */
+    uint8_t layout[16] = { 0x0d, 0xfc, 1, 0, 0xdf, 2, 0xdf, 2,
+                           1, 0, 4, 0, 110, 0, 37, 0 };
+    uint8_t wall[103 * 60], viewport[230 * 136];
+    memset(wall, 2, sizeof(wall));
+    memset(viewport, 7, sizeof(viewport));
+    wall[28 * 103 + 90] = 3;
+    wall[28 * 103 + 91] = 10;
+    wall[53 * 103 + 93] = 4;
+    check_int("inscription.patch.count", csb_v1_fmtowns_f0107_inscription_wall_patch(
+        layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 103);
+    check_int("inscription.patch.first", viewport[37 * 230 + 110], 3);
+    check_int("inscription.patch.transparent", viewport[37 * 230 + 111], 7);
+    check_int("inscription.patch.last", viewport[62 * 230 + 113], 4);
+    check_int("inscription.patch.outside", viewport[37 * 230 + 109], 7);
+    layout[12] = 222; layout[14] = 135;
+    memset(viewport, 7, sizeof(viewport));
+    check_int("inscription.patch.clip", csb_v1_fmtowns_f0107_inscription_wall_patch(
+        layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 1);
+    check_int("inscription.patch.clip.first", viewport[135 * 230 + 222], 3);
+    check_int("inscription.patch.invalid", csb_v1_fmtowns_f0107_inscription_wall_patch(
+        layout, sizeof(layout), wall, 93, 60, 103, viewport, 224, 136, 230), 0);
+}
+
+static int test_portrait_wall_aspect(void *user, int x, int y, int wall, int *lines)
+{
+    (void)user; (void)x; (void)y;
+    *lines = 0;
+    return wall == DM1_V1_VIEW_WALL_D1C_FRONT_PC34 ? 1 : 0;
+}
+
+static void test_portrait_wall_callback(void *user, uint8_t *pixels,
+                                        int stride, int width, int height)
+{
+    int *calls = (int *)user;
+    if (pixels && stride >= width && width == 224 && height == 136) ++*calls;
+}
+
+static void test_f31_wall_portrait(void)
+{
+    uint8_t layout[16] = { 0x0d, 0xfc, 1, 0, 0xe1, 2, 0xe1, 2,
+                           1, 0, 4, 0, 80, 0, 29, 0 };
+    uint8_t atlas[260 * 87], viewport[230 * 136];
+    uint8_t raw[256], grid[49], aspects[49], screen[320 * 200];
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_ViewportConfig cfg;
+    int calls = 0;
+    memset(atlas, 1, sizeof(atlas)); memset(viewport, 7, sizeof(viewport));
+    atlas[58 * 260 + 32] = 3;
+    atlas[86 * 260 + 63] = 4;
+    check_int("portrait.blit.count", csb_v1_fmtowns_f0107_wall_portrait_blit(
+        layout, sizeof(layout), 17, atlas, 256, 87, 260, viewport, 224, 136, 230), 2);
+    check_int("portrait.blit.first", viewport[29 * 230 + 80], 3);
+    check_int("portrait.blit.last", viewport[57 * 230 + 111], 4);
+    check_int("portrait.blit.transparent", viewport[29 * 230 + 81], 7);
+    check_int("portrait.blit.invalid", csb_v1_fmtowns_f0107_wall_portrait_blit(
+        layout, sizeof(layout), 24, atlas, 256, 87, 260, viewport, 224, 136, 230), 0);
+    memset(&dungeon, 0, sizeof(dungeon)); memset(&runtime, 0, sizeof(runtime));
+    memset(raw, 0, sizeof(raw));
+    dungeon.level_count = 1; dungeon.square_bytes = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.level_offsets[0] = 100; dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 150; dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 170;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 2;
+    runtime.dungeon_handle = &dungeon; runtime.party_x = runtime.party_y = 3;
+    raw[100 + 3 * 7 + 2] = 0x10;
+    raw[150] = 0; raw[151] = 0x0c;
+    raw[170] = 1; raw[171] = 0x4c;
+    raw[172] = 127; raw[173] = 0;
+    raw[178] = 0xfe; raw[179] = 0xff;
+    raw[180] = (uint8_t)((17u << 7) | 127u); raw[181] = (uint8_t)(((17u << 7) | 127u) >> 8);
+    check_int("portrait.sensor.last_any_face",
+        csb_v1_fmtowns_front_wall_portrait_index(&runtime), 17);
+    raw[180] = 0; raw[181] = 0;
+    check_int("portrait.sensor.first",
+        csb_v1_fmtowns_front_wall_portrait_index(&runtime), 0);
+    raw[172] = 0;
+    check_int("portrait.sensor.none",
+        csb_v1_fmtowns_front_wall_portrait_index(&runtime), -1);
+    memset(grid, 0x20, sizeof(grid)); memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[2 * 7 + 3] = 0; aspects[2 * 7 + 3] = 0;
+    csb_v1_viewport_init(&cfg); cfg.viewport_pixels = screen; cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = test_d3_wall_no_graphic;
+    cfg.wall_aspect_callback = test_portrait_wall_aspect;
+    cfg.front_wall_portrait_callback = test_portrait_wall_callback;
+    cfg.front_wall_portrait_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7); cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("portrait.wall.layer", calls, 1);
+    grid[2 * 7 + 3] = 0x20; aspects[2 * 7 + 3] = 1; calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("portrait.no_wall", calls, 0);
+}
+
+/* Native C696 records from both F31 editions, reduced to their parent chain. */
+static void test_f31_native_wall_zone_geometry(void)
+{
+    static const uint8_t layout[] = { 0x0d, 0xfc, 0x04, 0x00, 0x03, 0x00, 0x04, 0x00, 0xc8, 0x02, 0xc8, 0x02, 0xdf, 0x02, 0xdf, 0x02, 0xe1, 0x02, 0xe1, 0x02, 0x09, 0x00, 0x00, 0x00, 0xe0, 0x00, 0x88, 0x00, 0x01, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x04, 0x00, 0x00, 0x00, 0x09, 0x00, 0x0f, 0x00, 0x04, 0x00, 0x00, 0x00, 0x41, 0x00, 0x0f, 0x00, 0x04, 0x00, 0x00, 0x00, 0x23, 0x00 };
+    uint8_t wall[94 * 54], atlas[256 * 87], viewport[224 * 136];
+    int x, y;
+    check_int("native.zone.c712", csb_v1_media720_f0635_object_origin(
+        layout, sizeof(layout), 712, 4, 26, 0, 0, &x, &y), 1);
+    check_int("native.zone.c712.x", x, 110);
+    check_int("native.zone.c712.y", y, 9);
+    check_int("native.zone.c735", csb_v1_media720_f0635_object_origin(
+        layout, sizeof(layout), 735, 4, 26, 0, 0, &x, &y), 1);
+    check_int("native.zone.c735.x", x, 110);
+    check_int("native.zone.c735.y", y, 65);
+    check_int("native.zone.c737", csb_v1_media720_f0635_object_origin(
+        layout, sizeof(layout), 737, 32, 29, 0, 0, &x, &y), 1);
+    check_int("native.zone.c737.x", x, 96);
+    check_int("native.zone.c737.y", y, 35);
+    memset(wall, 10, sizeof(wall)); memset(atlas, 1, sizeof(atlas));
+    memset(viewport, 7, sizeof(viewport));
+    wall[28 * 94 + 90] = 3;
+    atlas[58 * 256 + 32] = 4;
+    check_int("native.zone.wall", csb_v1_fmtowns_f0107_inscription_wall_patch(
+        layout, sizeof(layout), wall, 94, 54, 94, viewport, 224, 136, 224), 1);
+    check_int("native.zone.wall.pixel", viewport[65 * 224 + 110], 3);
+    check_int("native.zone.portrait", csb_v1_fmtowns_f0107_wall_portrait_blit(
+        layout, sizeof(layout), 17, atlas, 256, 87, 256, viewport, 224, 136, 224), 1);
+    check_int("native.zone.portrait.pixel", viewport[35 * 224 + 96], 4);
+}
+
 int main(void)
 {
+    test_f31_inscription_wall_patch();
+    test_f31_wall_portrait();
+    test_f31_native_wall_zone_geometry();
+    test_native_front_inscription_layer();
     test_config_defaults_and_setters();
     test_native_mixed_d0_fields();
     test_native_d0_party_and_side_teleporters();
@@ -7911,6 +8241,9 @@ int main(void)
     test_native_d2_side_door_floor_ornament();
     test_native_d1_side_door_floor_ornament();
     test_native_d3_teleporter_footprints();
+    test_native_d2_outer_walls();
+    test_native_d3_wall_parity();
+    test_native_center_wall_opaque();
     test_native_d3c_door_floor_ornament();
     test_native_d2c_door_floor_ornament();
     test_native_d1c_door_floor_ornament();
@@ -7939,6 +8272,7 @@ int main(void)
     test_native_d0c_ceiling_before_object();
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
+    test_native_d0_wall_teleporter();
     test_native_d0_side_teleporter_before_party_object();
     test_native_d1_side_teleporter_fields();
     test_native_d2_side_teleporter_fields();

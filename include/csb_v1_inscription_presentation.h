@@ -184,6 +184,21 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
 
+/* F0172 publishes the last C127 sensor's portrait ordinal for this wall. */
+int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime);
+/* F0107 blits one 32x29 C026 cell into C737 with C01 transparent. */
+int csb_v1_fmtowns_f0107_wall_portrait_blit(
+    const uint8_t *layout, size_t layout_size, int portrait_index,
+    const uint8_t *atlas, int atlas_width, int atlas_height, int atlas_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride);
+
+/* F31 F0107/F0104 restores M712 from the current D1C wall before M648.
+ * The native negative bitmap is the transparent 4x26 crop at (90,28). */
+int csb_v1_fmtowns_f0107_inscription_wall_patch(
+    const uint8_t *layout, size_t layout_size,
+    const uint8_t *wall, int wall_width, int wall_height, int wall_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride);
+
 /* Resolve a C2500 object bitmap through the selected F31 C696 record using
  * COORD.C F0635's object-pile translation. */
 int csb_v1_media720_f0635_object_origin(
@@ -328,6 +343,10 @@ int csb_v1_fmtowns_f0346_candidate_rectangles(
 int csb_v1_media720_amiga_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y);
 
+/* F31 C568 is a 9x9 child of the viewport-sized control record. */
+int csb_v1_fmtowns_music_button_rectangle(
+    const uint8_t *layout, size_t size, CSB_V1_F31InventorySlotRectangle *out);
+
 /* F31 G0449's save/rest/close/music controls, in viewport coordinates. */
 int csb_v1_fmtowns_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y);
@@ -384,6 +403,7 @@ int csb_v1_f31j_object_attributes(int kind, unsigned flags,
 
 /* PANEL.C F0805: expand CREANAME using the F31J source name.
  * A negative type denotes an empty square. Failure leaves text intact. */
+int csb_v1_f31e_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type);
 int csb_v1_f31j_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type);
 
 #endif

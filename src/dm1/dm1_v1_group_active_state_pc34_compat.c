@@ -62,7 +62,7 @@ static int f0179_record_sound_pc34(
     return !sink || sink(owner, sound_index);
 }
 
-int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
+static int f0179_update_with_mode(
     struct DM1ActiveGroup_Compat *active_group,
     const struct DungeonGroup_Compat *group,
     const struct DM1CreatureInfo_Compat *creature_info,
@@ -71,7 +71,8 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
     uint32_t game_time,
     struct RngState_Compat *rng,
     DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
-    DM1_V1_F0179_SourceSoundSink_PC34 sink, void *sound_owner)
+    DM1_V1_F0179_SourceSoundSink_PC34 sink, void *sound_owner,
+    DM1_V1_F0179_IdleFlipMode_PC34 idle_flip_mode)
 {
     int process_group;
     int index;
@@ -140,7 +141,8 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
             aspect |= DM1_F0179_ASPECT_IS_ATTACKING;
         } else {
             if (graphic_info & DM1_F0179_GI_FLIP_NON_ATTACK) {
-                if (group->creatureType == CREATURE_TYPE_COUATL) {
+                if (group->creatureType == CREATURE_TYPE_COUATL &&
+                    idle_flip_mode == DM1_F0179_IDLE_COUATL_TOGGLE) {
                     if (f0179_random_pc34(rng, 2)) {
                         aspect ^= DM1_F0179_ASPECT_FLIP_BITMAP;
                         /* GROUP.C:267-281 calls F0514/F0064 here, before
@@ -185,6 +187,34 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
     return 1;
 }
 
+
+int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
+    struct DM1ActiveGroup_Compat *active_group,
+    const struct DungeonGroup_Compat *group,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int creature_index, int is_attacking, uint32_t game_time,
+    struct RngState_Compat *rng,
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
+    DM1_V1_F0179_SourceSoundSink_PC34 sink, void *sound_owner)
+{
+    return f0179_update_with_mode(active_group, group, creature_info,
+        creature_index, is_attacking, game_time, rng, out_receipt, sink,
+        sound_owner, DM1_F0179_IDLE_COUATL_TOGGLE);
+}
+
+int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithIdleFlipMode_Compat(
+    struct DM1ActiveGroup_Compat *active_group,
+    const struct DungeonGroup_Compat *group,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int creature_index, int is_attacking, uint32_t game_time,
+    struct RngState_Compat *rng,
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
+    DM1_V1_F0179_IdleFlipMode_PC34 idle_flip_mode)
+{
+    return f0179_update_with_mode(active_group, group, creature_info,
+        creature_index, is_attacking, game_time, rng, out_receipt, NULL,
+        NULL, idle_flip_mode);
+}
 
 int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
     struct DM1ActiveGroup_Compat *active_group,

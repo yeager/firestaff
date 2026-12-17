@@ -1,3 +1,5 @@
+#include "csb_native_rest_pointer.h"
+#include "csb_native_freeze_pointer.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
@@ -1841,9 +1843,9 @@ static int m11_draw_csb_f31j_front_inscription(
 /* ReDMCSB DUNGEON.C F0172 publishes the selected native C02 while F0107
  * consumes M648. MEDIA020 uses G0203 and MEDIA720 resolves C1000..C1003
  * from selected C696 material. F31J uses the native EGB glyph path above. */
-static int m11_draw_csb_front_inscription(
+static int m11_draw_csb_front_inscription_at(
     const M11_GameViewState *state, unsigned char *framebuffer,
-    int framebuffer_width, int framebuffer_height)
+    int framebuffer_width, int framebuffer_height, int viewport_x, int viewport_y)
 {
     const CSB_V1_BootProfile *boot;
     CSB_V1_VisibleInscriptionReceipt receipt;
@@ -1852,13 +1854,8 @@ static int m11_draw_csb_front_inscription(
     const char *presented;
     int line_x[4] = { 112, 112, 112, 112 };
     int line_y[4];
-    int viewport_x = DM1_VIEWPORT_X, viewport_y = DM1_VIEWPORT_Y;
     if (!state || !state->csbBootProfile || !framebuffer) return 0;
     boot = (const CSB_V1_BootProfile *)state->csbBootProfile;
-    /* F31 C696 C007 owns the full-page origin; M648 line coordinates
-     * remain viewport-local. Preserve other platform presentation paths. */
-    if (m11_csb_is_fmtowns_profile(boot))
-        csb_v1_boot_viewport_origin_pc34(boot, &viewport_x, &viewport_y);
     if (!csb_v1_visible_front_inscription_receipt(&boot->runtime, &receipt))
         return 0;
     if (boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
@@ -1896,6 +1893,72 @@ static int m11_draw_csb_front_inscription(
             framebuffer_height, viewport_x, viewport_y)) return 1;
     return m11_draw_csb_m648_lines(font, receipt.source_text, line_x, line_y,
         framebuffer, framebuffer_width, framebuffer_height, viewport_x, viewport_y);
+}
+
+static int m11_csb_fmtowns_viewport_graphic_provider(
+    void *user_data, int graphic_index, const uint8_t **out_pixels,
+    int *out_width, int *out_height);
+
+/* F31 F0107 draws readable inscriptions at the wall layer. */
+static void m11_csb_fmtowns_front_inscription(
+    void *user_data, uint8_t *pixels, int stride, int width, int height)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    CSB_V1_VisibleInscriptionReceipt receipt;
+    const uint8_t *wall = NULL;
+    int wall_width = 0, wall_height = 0;
+    if (!profile || !pixels || stride < width || width != DM1_VIEWPORT_WIDTH ||
+        height != DM1_VIEWPORT_HEIGHT ||
+        !csb_v1_visible_front_inscription_receipt(&profile->runtime, &receipt))
+        return;
+    /* The shared wall provider's D1C id resolves the active F31 wall set. */
+    if (m11_csb_fmtowns_viewport_graphic_provider((void *)state,
+            dm1_v1_graphic_wallset0_index_pc34(DM1_WALL_D1C),
+            &wall, &wall_width, &wall_height)) {
+        (void)csb_v1_fmtowns_f0107_inscription_wall_patch(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            wall, wall_width, wall_height, wall_width,
+            pixels, width, height, stride);
+    }
+    (void)m11_draw_csb_front_inscription_at(state, pixels, stride, height, 0, 0);
+}
+
+/* F0107 places C026 over the D1C ornament before foreground things. */
+static void m11_csb_fmtowns_front_wall_portrait(
+    void *user_data, uint8_t *pixels, int stride, int width, int height)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const M11_AssetSlot *atlas;
+    CSB_V1_VisibleInscriptionReceipt inscription;
+    int index;
+    if (!profile || !pixels || width != DM1_VIEWPORT_WIDTH ||
+        height != DM1_VIEWPORT_HEIGHT || stride < width ||
+        csb_v1_visible_front_inscription_receipt(&profile->runtime, &inscription))
+        return;
+    index = csb_v1_fmtowns_front_wall_portrait_index(&profile->runtime);
+    if (index < 0 || index >= 24 ||
+        !m11_csb_install_runtime_source_graphic(state, 26u)) return;
+    atlas = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 26u);
+    if (!atlas || !atlas->loaded || !atlas->pixels) return;
+    (void)csb_v1_fmtowns_f0107_wall_portrait_blit(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, index,
+        atlas->pixels, atlas->width, atlas->height, atlas->width,
+        pixels, width, height, stride);
+}
+
+static int m11_draw_csb_front_inscription(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebuffer_width, int framebuffer_height)
+{
+    const CSB_V1_BootProfile *boot = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    if (boot && m11_csb_is_fmtowns_profile(boot)) return 0;
+    return m11_draw_csb_front_inscription_at(state, framebuffer,
+        framebuffer_width, framebuffer_height, DM1_VIEWPORT_X, DM1_VIEWPORT_Y);
 }
 
 static void m11_clear_csb_v1_message_area_source_owned(
@@ -10878,6 +10941,10 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         : m11_csb_viewport_graphic_provider;
     drawer_binding.graphic_provider_user_data = state;
     if (m11_csb_is_fmtowns_profile(profile)) {
+        drawer_binding.front_inscription_callback = m11_csb_fmtowns_front_inscription;
+        drawer_binding.front_inscription_user_data = state;
+        drawer_binding.front_wall_portrait_callback = m11_csb_fmtowns_front_wall_portrait;
+        drawer_binding.front_wall_portrait_user_data = state;
         drawer_binding.floor_pit_geometry_callback =
             m11_csb_fmtowns_floor_pit_geometry;
         drawer_binding.floor_pit_geometry_user_data = state;
@@ -11883,6 +11950,9 @@ static int m11_csb_present_atari_st_cached_viewport(
  * C560 is a type-0 child of C101. F0636 resolves its 1x1 anchor;
  * the English font measures 6*n-1 pixels and prints to a baseline.
  * F0340:796 selects C00 black text on C15 white. */
+static int m11_csb_fmtowns_resolve_creature_scroll(
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *text, size_t capacity, int japanese);
+
 static void m11_draw_csb_fmtowns_english_scroll(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
@@ -11907,7 +11977,9 @@ static void m11_draw_csb_fmtowns_english_scroll(
     if (THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
         !csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, thing, text, sizeof(text)) ||
         !strcmp(text, "MAGICMAP") || !strncmp(text, "MAGICMAP\n", 9) ||
-        strstr(text, "CREANAME") ||
+        (strstr(text, "CREANAME") &&
+         !m11_csb_fmtowns_resolve_creature_scroll(
+             &bp->runtime, (uint8_t *)text, sizeof(text), 0)) ||
         !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                           560u, 1, 1, &anchor_x, &anchor_y)) return;
     /* The English route only accepts the source's ASCII glyph stream.
@@ -11948,8 +12020,8 @@ static void m11_draw_csb_fmtowns_english_scroll(
 /* F0805 queries F0175 one square ahead, regardless of which creature
  * is visible in the viewport. The first C04 group in the square owns
  * the name; an empty square selects the source's no-creature string. */
-static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
-    const CSB_V1_RuntimeProfile *runtime, uint8_t *text, size_t capacity)
+static int m11_csb_fmtowns_resolve_creature_scroll(
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *text, size_t capacity, int japanese)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     int thing, direction, x, y;
@@ -11966,7 +12038,8 @@ static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
         if (level < 0 || level >= d->level_count) return 0;
         if (x < 0 || y < 0 || x >= d->level_widths[level] ||
             y >= d->level_heights[level])
-            return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+            return japanese ? csb_v1_f31j_creature_name_scroll(text, capacity, -1) :
+                csb_v1_f31e_creature_name_scroll(text, capacity, -1);
     }
     {
         int square = csb_v1_dungeon_get_raw_square(runtime->dungeon_handle,
@@ -11977,7 +12050,8 @@ static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
         /* F0161 returns end-of-list for a square without a Thing list;
          * the loader uses -1 for that case. */
         if (thing < 0 && !(square & 0x10))
-            return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+            return japanese ? csb_v1_f31j_creature_name_scroll(text, capacity, -1) :
+                csb_v1_f31e_creature_name_scroll(text, capacity, -1);
     }
     for (int guard = 0; guard < 1024 && thing >= 0 &&
          thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
@@ -11989,12 +12063,14 @@ static int m11_csb_fmtowns_japanese_resolve_creature_scroll(
         if (type == THING_TYPE_GROUP) {
             int creature = csb_v1_runtime_group_record_creature_type(record, size);
             return creature >= 0 &&
-                csb_v1_f31j_creature_name_scroll(text, capacity, creature);
+                (japanese ? csb_v1_f31j_creature_name_scroll(text, capacity, creature) :
+                 csb_v1_f31e_creature_name_scroll(text, capacity, creature));
         }
         thing = csb_v1_runtime_next_thing(runtime->dungeon_handle, (uint16_t)thing);
     }
     if (thing < 0 || (thing != THING_NONE && thing != THING_ENDOFLIST)) return 0;
-    return csb_v1_f31j_creature_name_scroll(text, capacity, -1);
+    return japanese ? csb_v1_f31j_creature_name_scroll(text, capacity, -1) :
+                csb_v1_f31e_creature_name_scroll(text, capacity, -1);
 }
 
 static void m11_draw_csb_fmtowns_japanese_scroll(
@@ -12026,7 +12102,7 @@ static void m11_draw_csb_fmtowns_japanese_scroll(
         !strcmp((const char *)text, "MAGICMAP") ||
         !strncmp((const char *)text, "MAGICMAP\n", 9) ||
         (strstr((const char *)text, "CREANAME") &&
-         !m11_csb_fmtowns_japanese_resolve_creature_scroll(&bp->runtime, text, sizeof(text))) ||
+         !m11_csb_fmtowns_resolve_creature_scroll(&bp->runtime, text, sizeof(text), 1)) ||
         !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                           560u, 1, 1, &anchor_x, &anchor_y) ||
         !csb_v1_f31j_scroll_lines(text, sizeof(text), anchor_y, lines, 32u, &count) ||
@@ -12826,6 +12902,34 @@ static void m11_draw_csb_fmtowns_eye_button(
  * and before F0292/F0354 redraw the selected status portrait. F31's
  * C696 owns the slot positions; the M11 mirror has a different slot order.
  * OBJECT.C F0038 copies each 16x16 icon opaquely from C042..C048. */
+/* CHAMDRAW.C F0292:1095-1103 draws the F31 negative music bitmap
+ * from C017 (168,3,9,9), or clears C568 to C12 when music is off. */
+static void m11_draw_csb_fmtowns_music_button(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *panel;
+    CSB_V1_F31InventorySlotRectangle rect;
+    int vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !(profile = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(profile) ||
+        !csb_v1_fmtowns_music_button_rectangle(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, &rect)) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    if (!state->dm1MusicOn) {
+        /* PANEL.C F0734 clears the entire zone with C12. */
+        m11_fill_rect(fb, width, height, vx + rect.x, vy + rect.y,
+                      rect.width, rect.height, 12u);
+        return;
+    }
+    if (!m11_csb_install_runtime_source_graphic(state, 17u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 17u);
+    if (!panel || !panel->pixels || panel->width != 224u || panel->height != 136u)
+        return;
+    M11_AssetLoader_BlitRegion(panel, 168, 3, 9, 9, fb, width, height,
+                              vx + rect.x, vy + rect.y, -1);
+}
+
 static void m11_draw_csb_fmtowns_inventory_slots(
     const M11_GameViewState *state, unsigned char *framebuffer,
     int framebufferWidth, int framebufferHeight)
@@ -12970,6 +13074,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                   x + 80, y + 52, graphic == 27u ? 4 : 6);
         m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                     framebufferHeight);
+        m11_draw_csb_fmtowns_music_button(state, framebuffer,
+                                          framebufferWidth, framebufferHeight);
         if (state->candidateMirrorRenameActive) {
             const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
                 &state->candidateMirrorRename;
@@ -13029,6 +13135,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                     framebufferHeight);
+        m11_draw_csb_fmtowns_music_button(state, framebuffer,
+                                          framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_eye_button(state, framebuffer,
@@ -13089,6 +13197,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                          framebufferWidth, framebufferHeight);
     m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+    m11_draw_csb_fmtowns_music_button(state, framebuffer,
+                                      framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_eye_button(state, framebuffer,
@@ -13107,6 +13217,11 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                            framebufferWidth, framebufferHeight);
+    /* F0352 calls F0342 for the held object after the F0347 base.
+     * F31E weapon/armour/junk descriptions must also be composed on
+     * this receipt path, as on a direct F0435 resume. */
+    m11_draw_csb_fmtowns_english_item_description(state, framebuffer,
+                                                 framebufferWidth, framebufferHeight);
     /* The ordinary F0347 receipt and a direct F0435 resume present the
      * same F31J object descriptions. The text is over the C017 base. */
     m11_draw_csb_fmtowns_japanese_item_description(state, framebuffer,
@@ -49979,6 +50094,14 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             }
             return M11_GAME_INPUT_IGNORED;
         }
+        if (m11_csb_is_amiga_a35m_profile(csb_profile) &&
+            state->csbState.startup_entrance_active &&
+            !state->csbState.startup_entrance_credits_active &&
+            !state->csbState.startup_entrance_opening_active &&
+            input == M12_MENU_INPUT_CSB_AMIGA_ENTRANCE_QUIT) {
+            /* COMMAND.C:559 / 2468 calls F0666 for A35M C216. */
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+        }
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
             if (!state->csbState.startup_entrance_opening_active &&
@@ -54181,19 +54304,19 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * pixels; once frozen C148 owns both buttons over C002. Resolve
      * before any dungeon or HUD route, preserving the previous UI. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
-        if (state->csbGameFrozen) {
-            if (x >= 0 && x < 320 && y >= 0 && y < 200 &&
-                (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
-                               DM1_V1_MOUSE_MASK_RIGHT_PC34)))
+        state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (m11_csb_is_fmtowns_profile(profile) ||
+            m11_csb_is_amiga_profile(profile) ||
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            int route = csb_native_freeze_pointer_route(
+                state->csbGameFrozen, state->resting, x, y, buttonMask);
+            if (route > 0)
                 return M11_GameView_HandleInput(state, M12_MENU_INPUT_FREEZE_TOGGLE);
-            return M11_GAME_INPUT_IGNORED;
+            if (route < 0) return M11_GAME_INPUT_IGNORED;
         }
-        if (!state->resting &&
-            (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
-            x >= 0 && x <= 1 && y >= 198 && y <= 199)
-            return M11_GameView_HandleInput(state, M12_MENU_INPUT_FREEZE_TOGGLE);
     }
 
     /* COMMAND.C resolves all live C007..C116 UI commands against the
@@ -54204,27 +54327,32 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
     }
 
-    /* COMMAND.C G0450 (MEDIA731): C146 owns the resting pointer
-     * list. C007 is the native viewport, C002 the entire screen.
-     * Resolve it before the ordinary dungeon and HUD routes. */
+    /* COMMAND.C G0450: C146 owns the resting pointer list.
+     * Atari's right button covers C002; Amiga and F31 use C007 for
+     * both buttons. Consume misses before normal HUD/dungeon routes. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        state->resting && state->csbBootProfile &&
-        m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
-        int vx = 0, vy = 0;
-        csb_v1_boot_viewport_origin_pc34(
-            (const CSB_V1_BootProfile *)state->csbBootProfile, &vx, &vy);
-        if (((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
-             x >= vx && x < vx + 224 && y >= vy && y < vy + 136) ||
-            ((buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
-             x >= 0 && x < 320 && y >= 0 && y < 200)) {
-            m11_wake_party_from_rest(state);
-            m11_log_event(state, M11_COLOR_LIGHT_BLUE, "T%u: WOKE UP",
-                          (unsigned int)state->world.gameTick);
-            m11_set_status(state, "REST", "PARTY AWAKE");
-            return M11_GAME_INPUT_REDRAW;
+        state->resting && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (m11_csb_is_fmtowns_profile(profile) ||
+            m11_csb_is_amiga_profile(profile) ||
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            int vx = 0, vy = 0;
+            int right_full_screen =
+                profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+            csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+            if (csb_native_rest_pointer_wakes(
+                    right_full_screen, vx, vy, x, y, buttonMask)) {
+                m11_wake_party_from_rest(state);
+                m11_log_event(state, M11_COLOR_LIGHT_BLUE, "T%u: WOKE UP",
+                              (unsigned int)state->world.gameTick);
+                m11_set_status(state, "REST", "PARTY AWAKE");
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
         }
-        return M11_GAME_INPUT_IGNORED;
     }
 
     /* ReDMCSB COMMAND.C F0359:1985-1990 dispatches G0457's C160..C162
@@ -83132,6 +83260,10 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         char nativeName[sizeof(state->leaderHandObjectName)];
         size_t length;
+        /* F0352 clears C017 with F0035 while inspecting a held object.
+         * F0353 restores the name through F0034 on release. The logical
+         * hand name remains available to other runtime consumers. */
+        if (state->v1EyePressActive) return;
         /* F0034 -> F0768 -> F0040/F0645/F0635 -> F0644.
          * F31 C017 is (233,33,87,6). ASCII uses the 6px M653
          * advance. F31J's F0818 selects the 16px Japanese renderer

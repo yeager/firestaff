@@ -432,8 +432,28 @@ static void test_f31_floor_click_boxes(void)
           "F31 F0115 clips the bitmap before enlarging the click zone");
 }
 
+/* F31 C568 resolves a viewport-relative 9x9 music control. */
+static void test_f31_music_button(void)
+{
+    unsigned char layout[24] = {0};
+    CSB_V1_F31InventorySlotRectangle rect;
+    put16(layout, 0xfc0d); put16(layout + 2, 1);
+    put16(layout + 4, 567); put16(layout + 6, 568);
+    put16(layout + 8, 9); put16(layout + 10, 4);
+    put16(layout + 12, 9); put16(layout + 14, 9);
+    put16(layout + 16, 1); put16(layout + 18, 567);
+    put16(layout + 20, 168); put16(layout + 22, 3);
+    check(csb_v1_fmtowns_music_button_rectangle(layout, sizeof(layout), &rect) &&
+          rect.x == 168 && rect.y == 3 && rect.width == 9 && rect.height == 9,
+          "F31 C568 music rectangle");
+    put16(layout + 12, 10);
+    check(!csb_v1_fmtowns_music_button_rectangle(layout, sizeof(layout), &rect),
+          "F31 rejects mismatched music dimensions");
+}
+
 int main(void)
 {
+    test_f31_music_button();
     test_f31_floor_click_boxes();
     test_f31_wall_knock();
     test_f31_door_button();
@@ -1165,6 +1185,21 @@ int main(void)
     }
     {
         uint8_t text[64] = "CREANAME / CREANAME";
+        uint8_t empty[32] = "CREANAME";
+        uint8_t short_text[9] = "CREANAME";
+        check(csb_v1_f31e_creature_name_scroll(text, sizeof(text), 0) &&
+              !strcmp((const char *)text, "GIANT SCORPION / GIANT SCORPION"),
+              "F31E F0805 replaces every creature marker");
+        check(csb_v1_f31e_creature_name_scroll(empty, sizeof(empty), -1) &&
+              !strcmp((const char *)empty, "NO CREATURE"),
+              "F31E F0805 uses the source empty-square name");
+        check(!csb_v1_f31e_creature_name_scroll(short_text, sizeof(short_text), 0) &&
+              !strcmp((const char *)short_text, "CREANAME") &&
+              !csb_v1_f31e_creature_name_scroll(short_text, sizeof(short_text), 27),
+              "F31E F0805 preserves text for invalid or oversized names");
+    }
+    {
+        uint8_t text[64] = "CREANAME / CREANAME";
         uint8_t short_text[9] = "CREANAME";
         uint8_t empty[64] = "CREANAME";
         static const uint8_t expected[] = "\033GIANT\n\033SCORPION / \033GIANT\n\033SCORPION";
@@ -1252,6 +1287,30 @@ int main(void)
               !csb_v1_media720_f0344_food_water_bar(
                   &layout, 2, 0, 2, &bar),
               "F31 F0344 empty bars, warning colors and invalid index");
+    }
+    {
+        /* F31 C735 is type 15, parent C4. COORD.C F0635 first
+         * centers against C3's viewport width, then the bitmap. */
+        unsigned char layout[100] = {0};
+        const int expected[9][2] = {
+            {110,55},{0,0},{220,0},{220,110},{0,110},
+            {110,0},{220,55},{110,110},{0,55}
+        };
+        put16(layout, 0xfc0d); put16(layout + 2, 2);
+        put16(layout + 4, 3); put16(layout + 6, 4);
+        put16(layout + 8, 10); put16(layout + 10, 18);
+        put16(layout + 12, 9); put16(layout + 14, 0);
+        put16(layout + 16, 224); put16(layout + 18, 136);
+        put16(layout + 20, 1); put16(layout + 22, 3);
+        for (int i = 0; i < 9; ++i) {
+            int x = -999, y = -999;
+            put16(layout + 28 + i * 8, 10 + i);
+            put16(layout + 30 + i * 8, 4);
+            check(csb_v1_media720_f0635_object_origin(
+                      layout, sizeof(layout), 10 + i, 4, 26, 0, 0, &x, &y) &&
+                  x == expected[i][0] && y == expected[i][1],
+                  "F31 F0635 aligns parent-relative types 10 through 18");
+        }
     }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");

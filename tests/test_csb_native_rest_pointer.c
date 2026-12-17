@@ -1,0 +1,20 @@
+#include "csb_native_rest_pointer.h"
+#include <stdio.h>
+#define CHECK(e) do { if (!(e)) { fprintf(stderr,"FAIL line %d\n",__LINE__); ++failures; } } while (0)
+int main(void) {
+    int failures = 0;
+    CHECK(csb_native_rest_pointer_wakes(1,48,33,48,33,2));
+    CHECK(csb_native_rest_pointer_wakes(1,48,33,271,168,2));
+    CHECK(!csb_native_rest_pointer_wakes(1,48,33,272,168,2));
+    CHECK(!csb_native_rest_pointer_wakes(1,48,33,0,0,2));
+    CHECK(csb_native_rest_pointer_wakes(1,48,33,0,0,1));
+    CHECK(csb_native_rest_pointer_wakes(1,48,33,319,199,1));
+    CHECK(!csb_native_rest_pointer_wakes(1,48,33,320,199,1));
+    CHECK(!csb_native_rest_pointer_wakes(0,48,33,0,0,1));
+    CHECK(csb_native_rest_pointer_wakes(0,48,33,48,33,1));
+    CHECK(csb_native_rest_pointer_wakes(0,48,33,271,168,1));
+    CHECK(csb_native_rest_pointer_wakes(0,0,31,223,166,2));
+    CHECK(!csb_native_rest_pointer_wakes(0,0,31,224,166,2));
+    CHECK(!csb_native_rest_pointer_wakes(0,48,33,48,33,0));
+    return failures != 0;
+}

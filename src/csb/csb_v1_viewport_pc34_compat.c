@@ -5009,7 +5009,13 @@ static int csb_v1_viewport_native_side_teleporters(
         raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
         if (raw < 0 ||
             ((raw & 0x10) != 0) != (side == 0 && party_has_things)) return 0;
-        if (((raw >> 5) & 7) == 1) {
+        if (side && (((raw >> 5) & 7) == 0 ||
+                     (((raw >> 5) & 7) == 6 && !(raw & 0x04)))) {
+            /* F0125/F0126 return immediately for a wall. Its outer
+             * 32-pixel strip cannot overlap the opposite D0 field.
+             * No F0112 or F0115 is called on this side. */
+            continue;
+        } else if (((raw >> 5) & 7) == 1) {
             /* Empty corridor. */
         } else if (side && ((raw >> 5) & 7) == 5) {
             /* F0172 treats closed or invisible teleporters as corridors. */
@@ -6138,6 +6144,10 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->graphic_provider_user_data = NULL;
         cfg->floor_ornament_geometry_callback = NULL;
         cfg->floor_ornament_geometry_user_data = NULL;
+        cfg->front_inscription_callback = NULL;
+        cfg->front_inscription_user_data = NULL;
+        cfg->front_wall_portrait_callback = NULL;
+        cfg->front_wall_portrait_user_data = NULL;
         cfg->wall_ornament_geometry_callback = NULL;
         cfg->wall_ornament_geometry_user_data = NULL;
         cfg->wall_ornament_palette_callback = NULL;
@@ -6197,6 +6207,10 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         binding->floor_ornament_geometry_callback;
     cfg->floor_ornament_geometry_user_data =
         binding->floor_ornament_geometry_user_data;
+    cfg->front_inscription_callback = binding->front_inscription_callback;
+    cfg->front_inscription_user_data = binding->front_inscription_user_data;
+    cfg->front_wall_portrait_callback = binding->front_wall_portrait_callback;
+    cfg->front_wall_portrait_user_data = binding->front_wall_portrait_user_data;
     cfg->wall_ornament_geometry_callback =
         binding->wall_ornament_geometry_callback;
     cfg->wall_ornament_geometry_user_data =
@@ -7087,6 +7101,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.wall_ornament_ordinal_user_data = cfg->wall_ornament_ordinal_user_data;
     vp.wall_aspect_callback = cfg->wall_aspect_callback;
     vp.wall_aspect_user_data = cfg->wall_aspect_user_data;
+    vp.front_inscription_callback = cfg->front_inscription_callback;
+    vp.front_inscription_user_data = cfg->front_inscription_user_data;
+    vp.front_wall_portrait_callback = cfg->front_wall_portrait_callback;
+    vp.front_wall_portrait_user_data = cfg->front_wall_portrait_user_data;
     vp.wall_ornament_geometry_callback =
         cfg->wall_ornament_geometry_callback;
     vp.wall_ornament_geometry_user_data =

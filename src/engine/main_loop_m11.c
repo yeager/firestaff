@@ -12339,8 +12339,21 @@ static int m11_game_view_supports_held_motion_input(
             !gameView->csbState.startup_entrance_active);
 }
 
-static int m11_csb_sdl_key_to_menu_input(int key, int ctrlDown, M12_MenuInput* outInput) {
+static int m11_csb_sdl_key_to_menu_input(const M11_GameViewState *view,
+                                         int key, int ctrlDown, M12_MenuInput* outInput) {
     CsbV1KeyboardKeyPc34Compat csbKey = CSB_V1_KEYBOARD_KEY_NONE;
+    if (key == SDLK_DELETE || key == SDLK_HELP) {
+        const CSB_V1_BootProfile *profile = view
+            ? (const CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+        if (!profile || (profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+                         profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+                         profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+                         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI))
+            return 0;
+        csbKey = key == SDLK_DELETE ? CSB_V1_KEYBOARD_KEY_DELETE :
+                                      CSB_V1_KEYBOARD_KEY_HELP;
+        return CSB_V1_KeyboardCommandToMenuInputPc34Compat(csbKey, ctrlDown, outInput);
+    }
     switch (key) {
         case SDLK_F1: csbKey = CSB_V1_KEYBOARD_KEY_F1; break;
         case SDLK_F2: csbKey = CSB_V1_KEYBOARD_KEY_F2; break;
@@ -12737,7 +12750,7 @@ static M12_MenuInput m11_boot_probe_key_input(const M11_GameViewState* gameView,
                                               int keycode) {
     M12_MenuInput csbInput = M12_MENU_INPUT_NONE;
     if (m11_game_view_is_csb(gameView) &&
-        m11_csb_sdl_key_to_menu_input(keycode, 0, &csbInput)) {
+        m11_csb_sdl_key_to_menu_input(gameView, keycode, 0, &csbInput)) {
         return csbInput;
     }
     if (m11_game_view_is_theron(gameView)) {
@@ -14512,6 +14525,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_EVENT_KEY_DOWN) {
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            {
+                M12_MenuInput quitInput;
+                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                        ev.key.key == SDLK_Q, (ev.key.mod & SDL_KMOD_CTRL) != 0,
+                        ev.key.repeat, &quitInput)) return quitInput;
+            }
             if (m11_csb_startup_credits_keydown(gameView, ev.key.repeat,
                                               &creditsInput)) {
                 return creditsInput;
@@ -14608,7 +14627,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_game_view_is_csb(gameView)) {
                 M12_MenuInput csbInput = M12_MENU_INPUT_NONE;
-                if (m11_csb_sdl_key_to_menu_input((int)ev.key.key,
+                if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.key,
                                                   (ev.key.mod & SDL_KMOD_CTRL) != 0,
                                                   &csbInput)) {
                     return csbInput;
@@ -15354,6 +15373,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_KEYDOWN) {
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            {
+                M12_MenuInput quitInput;
+                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                        ev.key.keysym.sym == SDLK_q, (ev.key.keysym.mod & KMOD_CTRL) != 0,
+                        ev.key.repeat, &quitInput)) return quitInput;
+            }
             if (m11_csb_startup_credits_keydown(gameView, ev.key.repeat,
                                               &creditsInput)) {
                 return creditsInput;
@@ -15453,7 +15478,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_game_view_is_csb(gameView)) {
                 M12_MenuInput csbInput = M12_MENU_INPUT_NONE;
-                if (m11_csb_sdl_key_to_menu_input((int)ev.key.keysym.sym,
+                if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.keysym.sym,
                                                   (ev.key.keysym.mod & KMOD_CTRL) != 0,
                                                   &csbInput)) {
                     return csbInput;

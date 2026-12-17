@@ -43,6 +43,14 @@ int CSB_V1_KeyboardCommandToMenuInputPc34Compat(
         }
         mapped = M12_MENU_INPUT_DISK_MENU;
         break;
+    /* COMMAND.C:669-674, MEDIA746: Amiga Delete and Help turn.
+     * The SDL adapter admits these keys only for Amiga CSB. */
+    case CSB_V1_KEYBOARD_KEY_DELETE:
+        mapped = M12_MENU_INPUT_TURN_LEFT;
+        break;
+    case CSB_V1_KEYBOARD_KEY_HELP:
+        mapped = M12_MENU_INPUT_TURN_RIGHT;
+        break;
     case CSB_V1_KEYBOARD_KEY_INSERT:
         mapped = M12_MENU_INPUT_TURN_LEFT;
         break;

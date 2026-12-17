@@ -611,6 +611,26 @@ int csb_v1_media720_amiga_inventory_button_command(
     return 0;
 }
 
+/* COORD.C G2002 and CHAMDRAW.C F0292 use C568 for the F31
+ * music indicator. Resolve the same C003-relative rectangle as G0449. */
+int csb_v1_fmtowns_music_button_rectangle(
+    const uint8_t *layout, size_t size, CSB_V1_F31InventorySlotRectangle *out)
+{
+    CSB_V1_LayoutRecordView zone, parent;
+    if (!out || !layout_record(layout, size, 0, 568, &zone) ||
+        zone.type != 1 || zone.parent != 567 ||
+        !layout_record(layout, size, 0, 567, &parent) ||
+        parent.type != 9 || parent.parent != 4 ||
+        parent.data1 != 9 || parent.data2 != 9 ||
+        zone.data1 < 0 || zone.data2 < 0 ||
+        zone.data1 + 9 > 224 || zone.data2 + 9 > 136) return 0;
+    out->x = zone.data1;
+    out->y = zone.data2;
+    out->width = 9;
+    out->height = 9;
+    return 1;
+}
+
 int csb_v1_fmtowns_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y)
 {
@@ -728,7 +748,7 @@ static int media720_f0635_bitmap_anchor(
             type = layout_u16(layout + records, be);
             parent = layout_u16(layout + records + 2u, be);
             if ((int)index == zone_index) {
-                if (found || parent != 4u || type > 8u)
+                if (found || parent != 4u || type > 18u || (type > 8u && type < 10u))
                     return 0;
                 record_type = (int)type;
                 anchor_x = (int)(int16_t)layout_u16(layout + records + 4u, be);
@@ -739,8 +759,34 @@ static int media720_f0635_bitmap_anchor(
     }
     if (!found) return 0;
 
-    /* COORD.C F0635:0-8 resolves a bitmap against the selected viewport
-     * anchor (parent record 4). Preserve each source edge/center alignment. */
+    /* COORD.C F0635: types 10..18 first select the same alignment
+     * point on the parent rectangle, then align the requested bitmap
+     * against that point using type - 10. C4 is the viewport origin
+     * in C3, whose dimensions supply the parent rectangle here. */
+    if (record_type >= 10) {
+        CSB_V1_LayoutRecordView viewport, root;
+        int ax = 0, ay = 0;
+        if (!layout_record(layout, size, be, 4u, &viewport) ||
+            viewport.type != 1u || viewport.parent != 3u ||
+            !layout_record(layout, size, be, 3u, &root) ||
+            root.type != 9u || root.parent != 0u ||
+            root.data1 != 224 || root.data2 != 136) return 0;
+        record_type -= 10;
+        switch (record_type) {
+        case 0: ax = (root.data1 + 1) >> 1; ay = (root.data2 + 1) >> 1; break;
+        case 1: break;
+        case 2: ax = root.data1 - 1; break;
+        case 3: ax = root.data1 - 1; ay = root.data2 - 1; break;
+        case 4: ay = root.data2 - 1; break;
+        case 5: ax = (root.data1 + 1) >> 1; break;
+        case 6: ax = root.data1 - 1; ay = (root.data2 + 1) >> 1; break;
+        case 7: ax = (root.data1 + 1) >> 1; ay = root.data2 - 1; break;
+        case 8: ay = (root.data2 + 1) >> 1; break;
+        }
+        anchor_x += ax;
+        anchor_y += ay;
+    }
+    /* Preserve each source edge/center alignment for the bitmap. */
     switch (record_type) {
         case 0:
             *out_x = anchor_x - ((bitmap_width + 1) >> 1);
@@ -1297,6 +1343,95 @@ int csb_v1_fmtowns_media720_wall_ornament_geometry(
     *out_scale_x32 = scale_x;
     *out_scale_y32 = scale_y;
     return 1;
+}
+
+static void csb_v1_front_square(const CSB_V1_RuntimeProfile *runtime, int *x, int *y);
+
+int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime)
+{
+    const CSB_V1_DungeonData *dungeon;
+    uint16_t thing;
+    int x, y, raw, selected = -1, guard = 0;
+    if (!runtime || !(dungeon = runtime->dungeon_handle) ||
+        runtime->current_level < 0 || runtime->current_level >= dungeon->level_count)
+        return -1;
+    csb_v1_front_square(runtime, &x, &y);
+    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
+    if (raw < 0 || ((raw >> 5) != 0 && !((raw >> 5) == 6 && !(raw & 4))))
+        return -1;
+    thing = (uint16_t)csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, x, y);
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && guard++ < 4096) {
+        int type = THING_GET_TYPE(thing), size = 0;
+        const uint8_t *record;
+        if (type > THING_TYPE_SENSOR) break;
+        record = csb_v1_dungeon_get_thing_record(dungeon, thing, NULL, NULL, &size);
+        if (!record || size < 2) return -1;
+        if (type == THING_TYPE_SENSOR && size >= 4) {
+            unsigned data = (unsigned)record[2] | ((unsigned)record[3] << 8);
+            /* F0172: C127 publishes M040_DATA without a face restriction
+             * for MEDIA720 F31. Later portrait sensors replace earlier ones. */
+            if ((data & 0x7fu) == 127u) selected = (int)(data >> 7);
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
+    }
+    return guard >= 4096 ? -1 : selected;
+}
+
+int csb_v1_fmtowns_f0107_wall_portrait_blit(
+    const uint8_t *layout, size_t layout_size, int portrait_index,
+    const uint8_t *atlas, int atlas_width, int atlas_height, int atlas_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
+{
+    int dx, dy, sx, sy, x, y, written = 0;
+    if (!atlas || !viewport || portrait_index < 0 || portrait_index >= 24 ||
+        atlas_width < 256 || atlas_height < 87 || atlas_stride < atlas_width ||
+        viewport_width <= 0 || viewport_width > 224 || viewport_height <= 0 ||
+        viewport_height > 136 || viewport_stride < viewport_width) return 0;
+    if (!csb_v1_media720_f0635_object_origin(layout, layout_size,
+            737, 32, 29, 0, 0, &dx, &dy)) return 0;
+    sx = (portrait_index & 7) * 32;
+    sy = (portrait_index >> 3) * 29;
+    for (y = 0; y < 29; ++y) {
+        for (x = 0; x < 32; ++x) {
+            uint8_t pixel;
+            if (dx + x < 0 || dx + x >= viewport_width ||
+                dy + y < 0 || dy + y >= viewport_height) continue;
+            pixel = atlas[(sy + y) * atlas_stride + sx + x];
+            if (pixel == 1u) continue;
+            viewport[(dy + y) * viewport_stride + dx + x] = pixel;
+            ++written;
+        }
+    }
+    return written;
+}
+
+int csb_v1_fmtowns_f0107_inscription_wall_patch(
+    const uint8_t *layout, size_t layout_size,
+    const uint8_t *wall, int wall_width, int wall_height, int wall_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
+{
+    int dx, dy, x, y, written = 0;
+    if (!wall || !viewport || wall_width < 94 || wall_height < 54 ||
+        wall_stride < wall_width || viewport_width <= 0 || viewport_width > 224 ||
+        viewport_height <= 0 || viewport_height > 136 ||
+        viewport_stride < viewport_width) return 0;
+    /* COORD.C G2002 M712 (-53) is {2,0,90,28,4,26}. F0753 binds
+     * G2107[C04_WALL_D1C]. F0104 draws into C735 with C10 transparent. */
+    if (!csb_v1_media720_f0635_object_origin(layout, layout_size,
+            735, 4, 26, 0, 0, &dx, &dy)) return 0;
+    for (y = 0; y < 26; ++y) {
+        for (x = 0; x < 4; ++x) {
+            uint8_t pixel;
+            if (dx + x < 0 || dx + x >= viewport_width ||
+                dy + y < 0 || dy + y >= viewport_height) continue;
+            pixel = wall[(28 + y) * wall_stride + 90 + x];
+            if (pixel == 10u) continue;
+            viewport[(dy + y) * viewport_stride + dx + x] = pixel;
+            ++written;
+        }
+    }
+    return written;
 }
 
 int csb_v1_media720_f0635_object_origin(
@@ -2097,6 +2232,45 @@ int csb_v1_f31j_object_attributes(int kind, unsigned flags,
         memcpy(out + n, labels[present[i]], len); n += len;
     }
     out[n++] = ')'; out[n] = 0;
+    return 1;
+}
+
+/* PANEL.C F0805 and DUNGEON.C G2214 (F31E). The English
+ * edition substitutes a single ASCII name or NO CREATURE. */
+int csb_v1_f31e_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type)
+{
+    static const char *const names[27] = {
+        "GIANT SCORPION", "SLIME DEVIL", "GIGGLER", "GAZER", "HELL HOUND",
+        "RUSTER", "SCREAMER", "ROCKPILE", "RIVE", "STONE GOLEM", "MUMMY",
+        "BLACK FLAME", "SKELETON", "COUATL", "MON VEXIRK", "ARMOURED WORM",
+        "ANT MAN", "MUNCHER", "DETH KNIGHT", "ZYTAZ", "WATER ELEMENTAL",
+        "GREATER OITU", "VIPER DEMON", "LORD CHAOS", "RED DRAGON",
+        "LORD ORDER", "GREY LORD"
+    };
+    const char marker[] = "CREANAME";
+    const char *name;
+    size_t length = 0u, replacement, occurrences = 0u;
+    if (!text || !capacity || creature_type < -1 || creature_type >= 27) return 0;
+    while (length < capacity && text[length]) ++length;
+    if (length == capacity) return 0;
+    name = creature_type < 0 ? "NO CREATURE" : names[creature_type];
+    replacement = strlen(name);
+    for (size_t i = 0u; i + sizeof(marker) - 1u <= length; ) {
+        if (!memcmp(text + i, marker, sizeof(marker) - 1u)) {
+            ++occurrences; i += sizeof(marker) - 1u;
+        } else ++i;
+    }
+    if (replacement > sizeof(marker) - 1u &&
+        occurrences > (capacity - 1u - length) / (replacement - (sizeof(marker) - 1u)))
+        return 0;
+    for (size_t i = 0u; i + sizeof(marker) - 1u <= length; ) {
+        if (memcmp(text + i, marker, sizeof(marker) - 1u)) { ++i; continue; }
+        memmove(text + i + replacement, text + i + sizeof(marker) - 1u,
+                length - i - (sizeof(marker) - 1u) + 1u);
+        memcpy(text + i, name, replacement);
+        length = length - (sizeof(marker) - 1u) + replacement;
+        i += replacement;
+    }
     return 1;
 }
 

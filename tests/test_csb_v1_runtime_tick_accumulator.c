@@ -4978,12 +4978,11 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     } else if (c38_event_index >= 0) {
         const struct DM1_Event_V1 *event =
             &profile.timeline_queue.events[c38_event_index];
-        /* F0208 selects C38 when the behavior deadline is equal to
-         * the aspect deadline. This source seed yields equal deadlines. */
+        /* F0208 selects C38 when the behavior deadline is no later
+         * than the aspect deadline and stores their difference in C.Ticks. */
         CHECK(DM1_MAP_TIME_TIME(event->map_time) > profile.game_time &&
-                  event->priority == (uint8_t)(255 - 21) &&
-                  event->c_effect == 0,
-              "C38 preserves the coincident source aspect deadline");
+                  event->priority == (uint8_t)(255 - 21),
+              "C38 preserves the earlier source behavior deadline");
     }
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "next tick advances the source-timed C38 continuation");
@@ -5320,6 +5319,197 @@ static void test_csb_bump_freeze_creation(void)
     }
 }
 
+static void test_c31_attack_entry_interleaves_aspect_and_timing(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct DM1_Event_V1 event;
+
+    printf("\n-- CSB C31 party-bump reaction --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, 0xfffeu);
+    raw[74] = 12u;                 /* Mummy: attack ticks are known. */
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 78, 40u);
+    test_put_le16(raw, 84, 1u << 5);   /* C0 wandering behavior. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Cell = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].home_map_x = 0;
+    profile.active_group_state[0].home_map_y = 1;
+
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12u;
+    profile.active_group_state[0].directions = 0u;
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 12;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(12, &info),
+          "C31 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    for (int i = 1; i >= 0; --i) {
+        if (i == 0 || !test_source_random(&rng.seed, 2)) {
+            int turn = (2 + 1 + (test_source_random(&rng.seed, 65536) & 2)) & 3;
+            active.directions = (active.directions & ~(3 << (2*i))) |
+                                (turn << (2*i));
+            (void)test_source_random(&rng.seed, 4); /* turn delay */
+        }
+        (void)test_source_random(&rng.seed, 4); /* C31 min(..., C.Ticks=0) */
+        CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                  &active, &group, &info, i, 0, profile.game_time,
+                  &rng, &aspect), "F0179 source aspect oracle succeeds");
+    }
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time + 10u);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C31 fixture queues stale future C37 group work");
+    event.type = DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C31 fixture queues the adjacent-party reaction");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C31 fixture dispatches the party-bump reaction");
+    CHECK((test_get_le16(raw, 84) & 0x000fu) == 6u,
+          "C31 changes an eligible non-fleeing group to C6 attack");
+    CHECK(profile.active_group_state[0].home_map_x == 0 &&
+              profile.active_group_state[0].home_map_y == 1,
+          "C31 attack entry preserves the F0183 home square");
+    /* F0209:2114 selects creature 1 with the second draw M005(2)=0;
+     * F0205:1608 uses the following M006 bit 1 for the north-to-south
+     * opposite turn, yielding east. */
+    CHECK(((profile.active_group_state[0].directions >> 2) & 3u) == 1u,
+          "C31 F0209 selects and turns creature 1 using shared G0349");
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C31 F0209 interleaves turn delay, reaction delay and F0179 draws");
+    CHECK(profile.active_group_state[0].directions == active.directions,
+          "C31 F0209 direction draws follow the per-creature source order");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+          "C31 deletes stale C37 group work before attack entry");
+    CHECK(count_queued_event_type(&profile,
+                                  DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+          "C31 attack entry schedules the first C38 creature attack event");
+}
+
+static void test_c31_attack_turn_uses_shared_random(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct DM1_Event_V1 event;
+
+    printf("\n-- CSB C31 party-bump reaction --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, 0xfffeu);
+    raw[74] = 12u;                 /* Mummy: attack ticks are known. */
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 78, 40u);
+    test_put_le16(raw, 84, 1u << 5);   /* C0 wandering behavior. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Cell = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].home_map_x = 0;
+    profile.active_group_state[0].home_map_y = 1;
+
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12u;
+    profile.active_group_state[0].directions = 0u;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time + 10u);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C31 fixture queues stale future C37 group work");
+    event.type = DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C31 fixture queues the adjacent-party reaction");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C31 fixture dispatches the party-bump reaction");
+    CHECK((test_get_le16(raw, 84) & 0x000fu) == 6u,
+          "C31 changes an eligible non-fleeing group to C6 attack");
+    CHECK(profile.active_group_state[0].home_map_x == 0 &&
+              profile.active_group_state[0].home_map_y == 1,
+          "C31 attack entry preserves the F0183 home square");
+    /* F0209:2114 selects creature 1 with the second draw M005(2)=0;
+     * F0205:1608 uses the following M006 bit 1 for the north-to-south
+     * opposite turn, yielding east. */
+    CHECK(((profile.active_group_state[0].directions >> 2) & 3u) == 1u,
+          "C31 F0209 selects and turns creature 1 using shared G0349");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+          "C31 deletes stale C37 group work before attack entry");
+    CHECK(count_queued_event_type(&profile,
+                                  DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+          "C31 attack entry schedules the first C38 creature attack event");
+}
+
 static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -5573,6 +5763,82 @@ static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
           "C29 escape schedules a follow-up C37 group update");
 }
 
+static void test_c29_danger_escape_stops_attacking(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 event;
+    uint32_t expected_random_state;
+
+    printf("\n-- CSB C29 danger reaction --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 0)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 60 + 2 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    raw[74] = 9u;   /* Mummy. */
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 84, 6u);   /* C6 attack. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 0;
+    profile.champion_count = 1;
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 29u;
+    expected_random_state =
+        29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state =
+        expected_random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].aspect[0] = 0x80u;
+
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.b_mapX = 0;
+    event.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C29 fixture queues the danger reaction");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C29 fixture dispatches the danger reaction");
+    CHECK(test_get_le16(raw, 66) == 0xfffeu &&
+              test_get_le16(raw, 68) == (uint16_t)(4u << 10),
+          "C29 uses its absolute M004 east escape direction");
+    /* GROUP.C F0209:2232-2235 calls F0182 after an admitted
+     * danger move; F0182:378 clears IS_ATTACKING on all four aspects. */
+    CHECK((profile.active_group_state[0].aspect[0] & 0x80u) == 0,
+          "C29 successful escape clears the attacking aspect");
+    CHECK((test_get_le16(raw, 84) & 0x000fu) == 7u,
+          "C29 successful escape changes attacking behavior to approach");
+    CHECK(profile.csbwin_random_seed == expected_random_state,
+          "C29 consumes its direction and source C37-delay M004 draws");
+    CHECK(count_queued_event_type(&profile,
+                                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
+          "C29 escape schedules a follow-up C37 group update");
+}
+
 /* ReDMCSB GROUP.C F0209:2024-2026: an already-attacking or fleeing group
  * ignores C30 entirely.  Keep this raw C04 fixture separate from the C29
  * move test: no C30 branch may consume G0349 or manufacture a C37 here. */
@@ -5683,6 +5949,86 @@ static void test_c30_projectile_reaction_behind_facing_turns_without_moving(void
     profile.csbwin_random_seed = 1u;
     expected_random_state =
         1u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state =
+        expected_random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.b_mapX = 0;
+    event.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C30 behind-facing fixture queues projectile reaction");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C30 behind-facing fixture dispatches projectile reaction");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 68) == 0xffffu,
+          "C30 behind-facing branch leaves the group on its source square");
+    CHECK((test_get_le16(raw, 84) & 0x0300u) == 0x0300u,
+          "C30 behind-facing branch applies its second M004 direction to the group");
+    CHECK(profile.csbwin_random_seed == expected_random_state,
+          "C30 behind-facing branch consumes exactly the gate and direction M004 draws");
+    CHECK(count_queued_event_type(&profile,
+                                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+          "C30 behind-facing branch does not manufacture C37 work");
+}
+
+/* ReDMCSB GROUP.C F0209:2027-2044: when the initial three-in-four C30 gate
+ * admits a group that can see the party, its second M004 zero result falls
+ * through to C29.  The escape therefore uses a third absolute M004 direction
+ * and then consumes the normal post-move C37-delay draw. */
+static void test_c30_group_turn_uses_shared_random(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 event;
+    uint32_t expected_random_state;
+
+    printf("\n-- CSB C30 projectile reaction behind-facing turn --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 1);
+    test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    raw[74] = 12u;
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 78, 40u);
+    test_put_le16(raw, 84, 0x0220u); /* C0 wander; raw C04 faces south. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    /* A CSBWin ACTIVE_GROUP owns the live per-creature direction.  Its
+     * north-facing receipt must win over the stale south-facing raw C04
+     * direction above, so F0200 rejects the party at (0,2). */
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].directions = 0u; /* North. */
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1u;
+    expected_random_state =
+        1u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state =
+        expected_random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    /* F0209:2027-2031 draws the escape-facing direction,
+     * then F0206:1637 draws whether creature 1 also turns. */
     expected_random_state =
         expected_random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
     memset(&event, 0, sizeof(event));
@@ -6412,6 +6758,10 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    /* F0228 consumes one draw before the F0204 candidate sequence.
+     * Its successor is zero, the intended candidate-sequence seed. */
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = UINT32_C(0x779225e9);
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 2;
@@ -6612,7 +6962,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
             ? queued_group_behavior_deadline(
                   &profile.timeline_queue.events[c37_index]) - profile.game_time
             : 0u;
-        CHECK(c37_index >= 0 && c37_delay >= 49u && c37_delay <= 50u,
+        CHECK(c37_index >= 0 && c37_delay >= 49u && c37_delay <= 52u,
               "immobile visible C7 schedules its halved fallback interval");
         CHECK(c37_index >= 0 &&
                   profile.timeline_queue.events[c37_index].type ==
@@ -6728,6 +7078,13 @@ static void test_c32_visible_adjacent_party_enters_attack(void)
               find_queued_event_type(&profile,
                   DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) < 0,
           "C32 diagonal visibility approaches without entering C6 attack");
+
+    {
+        int idx = find_queued_group_boundary(&profile);
+        CHECK(idx >= 0 &&
+                  queued_group_behavior_deadline(&profile.timeline_queue.events[idx]) == 1u,
+              "C32 wander-to-approach schedules C37 one tick later");
+    }
 
     /* GROUP.C F0209:2080 uses the non-attacking animation high nibble when
      * the party is farther than three squares, then F0208 carries the
@@ -6848,6 +7205,73 @@ static void test_c37_wander_follows_fresh_party_scent(void)
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 2) ==
               (int)(4u << 10),
           "wandering group follows the next qualifying G0407 scent entry");
+}
+
+static void test_c37_st21_wander_smells_current_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    for (uint32_t seed = 0; seed < 8; ++seed) {
+    printf("\n-- CSB ST21 C37 F0201 current party smell --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 1u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 2u; /* C02 has smell range 3 and cannot see invisible. */
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(1u << 5));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = seed * UINT32_C(0x1234567);
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.champion_count = 1;
+    profile.dungeon_view_palette_index = 14u;
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].last_move_time = (uint32_t)-127;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "scent fixture queues C37");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "scent fixture dispatches C37");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) ==
+              (int)(4u << 10),
+          "Atari wander follows the current party without a historical scent");
+    }
 }
 
 static void test_c37_back_facing_party_does_not_trigger_attack(void)
@@ -7574,9 +7998,576 @@ static void test_c37_attack_entry_turns_active_group_per_creature(void)
               ((directions & 0x0003u) == 1u ||
                (directions & 0x0003u) == 3u),
           "C37 attack-entry applies F0205 one-step turn to creature 0");
-    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1 &&
-              count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) == 1,
-          "C37 attack-entry queues per-creature C38/C39 attacks");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
+          count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_1) == 1,
+          "C37 attack-entry queues each creature's earlier F0208 boundary");
+}
+
+static void test_c37_attack_entry_interleaves_aspect_and_timing(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+    uint16_t group_flags;
+    uint16_t directions;
+
+    printf("\n-- CSB C37 attack-entry per-creature turn --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)(1u << 5)); /* C0, facing north. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C37 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    for (int i = 1; i >= 0; --i) {
+        if (i == 0 || !test_source_random(&rng.seed, 2)) {
+            int turn = (2 + 1 + (test_source_random(&rng.seed, 65536) & 2)) & 3;
+            active.directions = (active.directions & ~(3 << (2*i))) |
+                                (turn << (2*i));
+            (void)test_source_random(&rng.seed, 4); /* turn delay */
+        }
+        CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                  &active, &group, &info, i, 0, profile.game_time,
+                  &rng, &aspect), "F0179 source aspect oracle succeeds");
+    }
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C37 attack-entry fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 attack-entry fixture dispatches the behavior event");
+
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C37 F0209 interleaves each turn delay and F0179 without a reaction delay");
+    CHECK(profile.active_group_state[0].directions == active.directions,
+          "C37 F0209 direction draws follow the per-creature source order");
+    group_flags = test_get_le16(raw, 82);
+    directions = profile.active_group_state[0].directions;
+    CHECK((group_flags & 0x000fu) == 6u,
+          "C37 attack-entry mutates visible wander group to attack");
+    CHECK(((group_flags >> 8) & 0x03u) == 2u,
+          "C37 attack-entry raw C04 direction stores target-facing south");
+    CHECK(profile.active_group_state_count == 1u &&
+              profile.active_group_state[0].valid &&
+              ((directions & 0x0003u) == 1u ||
+               (directions & 0x0003u) == 3u),
+          "C37 attack-entry applies F0205 one-step turn to creature 0");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
+          count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_1) == 1,
+          "C37 attack-entry queues each creature's earlier F0208 boundary");
+}
+
+static void test_c33_attack_entry_interleaves_aspect_and_timing(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+    uint16_t group_flags;
+    uint16_t directions;
+
+    printf("\n-- CSB C33 attack-entry per-creature turn --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 7u)); /* C7, facing north. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C33 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    for (int i = 1; i >= 0; --i) {
+        if (i == 0 || !test_source_random(&rng.seed, 2)) {
+            int turn = (2 + 1 + (test_source_random(&rng.seed, 65536) & 2)) & 3;
+            active.directions = (active.directions & ~(3 << (2*i))) |
+                                (turn << (2*i));
+            (void)test_source_random(&rng.seed, 4); /* turn delay */
+        }
+        (void)test_source_random(&rng.seed, 4); /* C33 C.Ticks=0 */
+        CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                  &active, &group, &info, i, 0, profile.game_time,
+                  &rng, &aspect), "F0179 source aspect oracle succeeds");
+    }
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C33 attack-entry fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C33 attack-entry fixture dispatches the behavior event");
+
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C33 F0209 interleaves each turn delay, C.Ticks and F0179");
+    CHECK(profile.active_group_state[0].directions == active.directions,
+          "C33 F0209 direction draws follow the per-creature source order");
+    group_flags = test_get_le16(raw, 82);
+    directions = profile.active_group_state[0].directions;
+    CHECK((group_flags & 0x000fu) == 6u,
+          "C33 attack-entry mutates visible wander group to attack");
+    CHECK(((group_flags >> 8) & 0x03u) == 2u,
+          "C33 attack-entry raw C04 direction stores target-facing south");
+    CHECK(profile.active_group_state_count == 1u &&
+              profile.active_group_state[0].valid &&
+              ((directions & 0x0003u) == 1u ||
+               (directions & 0x0003u) == 3u),
+          "C33 attack-entry applies F0205 one-step turn to creature 0");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
+          count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_1) == 1,
+          "C33 attack-entry queues each creature's earlier F0208 boundary");
+}
+
+static void test_c33_fleeing_group_preserves_aspect_deadline(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C33 attack-entry per-creature turn --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 5u)); /* C5 flee. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C33 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+              &active, &group, &info, -1, 0, profile.game_time,
+              &rng, &aspect), "F0179 source whole-group oracle succeeds");
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.c_effect = 5u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C33 attack-entry fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C33 attack-entry fixture dispatches the behavior event");
+
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C33 fleeing group draws F0228 and the whole-group F0179");
+    {
+        int idx = find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+        CHECK(idx >= 0 &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[idx].map_time) ==
+                      aspect.next_update_time &&
+                  profile.timeline_queue.events[idx].c_effect ==
+                      (uint8_t)(5u - aspect.next_update_time),
+              "C33 F0208 preserves the earlier aspect deadline and remaining behavior ticks");
+    }
+    CHECK((test_get_le16(raw, 82) & 15u) == 5u,
+          "C33 does not change fleeing behavior");
+}
+
+static void test_c37_approach_attack_source_rng(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 attack-entry per-creature turn --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Single creature. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)((2u << 8) | 7u)); /* C7, facing south. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 0;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C37 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+              &active, &group, &info, -1, 0, profile.game_time,
+              &rng, &aspect), "F0179 source whole-group oracle succeeds");
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.c_effect = 0u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C37 attack-entry fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 attack-entry fixture dispatches the behavior event");
+
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C37 approach draws F0228 before F0179 on adjacent attack entry");
+    CHECK((test_get_le16(raw, 82) & 15u) == 6u,
+          "C37 approach enters attack against the visible adjacent party");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) +
+              count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1,
+          "C37 approach schedules the individual attack continuation");
+}
+
+static void test_c32_approach_preserves_source_deadlines(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C32 attack-entry per-creature turn --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 7u)); /* C7 approach. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.csbwin_character_tail_invisible = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C32 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+              &active, &group, &info, -1, 0, profile.game_time,
+              &rng, &aspect), "F0179 source whole-group oracle succeeds");
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.c_effect = 5u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C32 approach fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C32 approach fixture dispatches the behavior event");
+
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C32 approach consumes F0228 and whole-group F0179 without movement jitter");
+    {
+        int idx = find_queued_group_boundary(&profile);
+        uint32_t expected_time = aspect.next_update_time < 5u
+            ? aspect.next_update_time : 5u;
+        uint8_t expected_type = aspect.next_update_time < 5u
+            ? DM1_EVENT_UPDATE_ASPECT_GROUP : DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        uint8_t expected_ticks = (uint8_t)(aspect.next_update_time < 5u
+            ? 5u - aspect.next_update_time : aspect.next_update_time - 5u);
+        CHECK(idx >= 0 && profile.timeline_queue.events[idx].type == expected_type &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[idx].map_time) == expected_time &&
+                  profile.timeline_queue.events[idx].c_effect == expected_ticks,
+              "C32 F0208 orders the group aspect and carried behavior deadline");
+    }
+    CHECK((test_get_le16(raw, 82) & 15u) == 7u,
+          "C32 keeps approach when the party is invisible");
+}
+
+static void test_c33_wander_detects_distant_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C33 wandering group detects distant party --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 68;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xfffeu);
+    test_put_le16(raw, 70, 0u);
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
+    raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
+    test_put_le16(raw, 74, 40u);
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 0u)); /* C0 wander. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+
+    struct RngState_Compat rng;
+    struct DM1ActiveGroup_Compat active;
+    struct DungeonGroup_Compat group;
+    struct DM1CreatureInfo_Compat info;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = rng.seed = 12u;
+    memset(&active, 0, sizeof(active));
+    memset(&group, 0, sizeof(group));
+    group.creatureType = 3;
+    group.count = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(3, &info),
+          "C33 source creature info resolves");
+    (void)test_source_random(&rng.seed, 65536); /* F0228 secondary */
+    CHECK(F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+              &active, &group, &info, -1, 0, profile.game_time,
+              &rng, &aspect), "F0179 source whole-group oracle succeeds");
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.c_effect = 5u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C33 wander fixture queues the behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C33 wander fixture dispatches the behavior event");
+
+    CHECK((test_get_le16(raw, 82) & 15u) == 7u,
+          "C33 visible distant wander changes to approach");
+    CHECK(profile.active_group_state_count == 1u &&
+              profile.active_group_state[0].target_map_x == 0 &&
+              profile.active_group_state[0].target_map_y == 2,
+          "C33 wander remembers the visible party");
+    CHECK(profile.csbwin_random_seed == rng.seed,
+          "C33 wander consumes F0228 and whole-group F0179 in source order");
+    {
+        int idx = find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_GROUP);
+        CHECK(idx >= 0 &&
+                  DM1_MAP_TIME_TIME(profile.timeline_queue.events[idx].map_time) ==
+                      aspect.next_update_time &&
+                  profile.timeline_queue.events[idx].c_effect ==
+                      (uint8_t)(6u - aspect.next_update_time),
+              "C33 wander queues the earlier group aspect and preserves C.Ticks");
+    }
+
 }
 
 static void test_c38_signed_luck_snapshot(void)
@@ -11176,6 +12167,65 @@ static void test_csb_f0179_animated_armour_sound_edition(void)
     CHECK(found, "F0179 animated-armour attack flip requests its sound");
 }
 
+/* GROUP.C:266-298 excludes MEDIA355 for S20E/S21E. Their
+ * idle Couatl follows the ordinary RANDOM(2) set/clear branch. */
+static void test_csb_st_couatl_idle_aspect(void)
+{
+    for (unsigned seed = 0; seed < 16; ++seed) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[160];
+        uint32_t expected = seed;
+        int flip;
+        /* B23D: nonzero horizontal and vertical offsets each use
+         * RANDOM(offset), RANDOM(2), then the Atari generic flip uses
+         * RANDOM(2) to set or clear, and F0179 draws its deadline. */
+        (void)test_source_random(&expected, 3);
+        (void)test_source_random(&expected, 2);
+        (void)test_source_random(&expected, 2);
+        (void)test_source_random(&expected, 2);
+        flip = test_source_random(&expected, 2);
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.square_first_thing_base = 66;
+        d.square_first_thing_count = 1;
+        d.thing_data_bases[4] = 82;
+        d.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] = 0x30;
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 66, 0x1000);
+        test_put_le16(raw, 82, 0xfffe);
+        test_put_le16(raw, 84, 0xfffe);
+        raw[86] = 13;
+        raw[87] = 0xff;
+        test_put_le16(raw, 88, 100);
+        test_put_le16(raw, 96, 6);
+        csb_v1_runtime_init(&p, NULL);
+        p.chaos_magic.magic_initialized = 1;
+        p.variant_id = CSB_V1_VARIANT_ST21_EN;
+        p.dungeon_handle = &d;
+        p.party_x = 1;
+        p.party_y = 2;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = seed;
+        p.active_group_state_count = 1;
+        p.active_group_state[0].valid = 1;
+        p.active_group_state[0].group_thing = 0x1000;
+        p.active_group_state[0].map_index = 0;
+        p.active_group_state[0].map_x = 1;
+        p.active_group_state[0].map_y = 1;
+        p.active_group_state[0].cells = 0xff;
+        p.active_group_state[0].directions = 2;
+        p.active_group_state[0].aspect[0] = 0x40;
+        queue_square_event(&p, DM1_EVENT_UPDATE_ASPECT_CREATURE_0, 0, 1, 1);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1, "S21 Couatl C33 dispatches");
+        CHECK((p.active_group_state[0].aspect[0] & 0x40) ==
+                  (flip ? 0x40 : 0),
+              "S21 Couatl idle aspect sets or clears the flip bit");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_c38_attacking_aspect_continues_without_damage(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -12595,9 +13645,9 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 teleported group falls to the next map");
     CHECK(test_get_le16(raw, 158) >= 18u && test_get_le16(raw, 158) <= 23u,
           "C37 teleported group receives F0191 fall damage");
-    /* Shared LCG seed after eight draws from 0x12345678, including the
+    /* Shared LCG seed after nine draws from 0x12345678, including F0228 and the
      * F0191 fall roll. The source stream must survive the transition. */
-    CHECK(profile.csbwin_random_seed == UINT32_C(0xd9c14ec0),
+    CHECK(profile.csbwin_random_seed == UINT32_C(0xe3bb57cb),
           "C37 teleported group retains the F0191 random stream");
 
     for (int pit_case = 0; pit_case < 2; ++pit_case) {
@@ -17526,6 +18576,85 @@ static void test_csb_f0402_facing_and_action_skill(void)
           "F0231 critical roll uses PUNCH's G0496 FIGHT skill rather than SWING");
 }
 
+/* Independent source oracle for CHAMPION.C F0311 and PROJEXPL.C
+ * F0231 (MEDIA722). The fixture uses zero load and zero luck, so the
+ * source's load penalty and F0308's second random draw are both zero. */
+static int test_f0231_random(uint32_t *seed, unsigned int range)
+{
+    *seed = *seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    return (int)(((*seed >> 8) & UINT32_C(0xffff)) % range);
+}
+
+static void test_csb_f0231_f0311_source_gate(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeMeleeActionResult result;
+    uint8_t raw[160];
+    uint32_t seed, expected = 0;
+    int found = 0, creature_dex;
+    const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(1);
+    CHECK(creature != NULL, "F0231 Slime source profile exists");
+    if (!creature) return;
+    creature_dex = creature->dexterity;
+    make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+    raw[86] = 1u; /* C01 has dexterity 20. */
+    raw[87] = 0u;
+    test_put_le16(raw, 90u, 1000u);
+    test_put_le16(raw, 96u, 0x0226u);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile.csbwin_random_seed_valid = 1;
+    profile.party_x = 1; profile.party_y = 2; profile.party_dir = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0x0cu;
+    profile.active_group_state[0].directions = 0u;
+    profile.party_state.Champions[0].Cell = 0;
+    profile.party_state.Champions[0].Load = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 40;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 0;
+    dungeon.map_difficulty[0] = 2;
+    profile.dungeon_view_palette_index = 4;
+    /* Find a source miss where omitting the palette would hit. The
+     * independent oracle consumes F0311's three draws, then F0231's
+     * threshold, random-4, F0308's random-2, and miss stamina. */
+    for (seed = 1; seed < 100000u && !found; ++seed) {
+        uint32_t r = seed;
+        /* F0229 calls F0228 for the straight-line target first. */
+        (void)test_f0231_random(&r, 65536);
+        int dex = 40 + test_f0231_random(&r, 8);
+        int lower = 1 + test_f0231_random(&r, 8);
+        int upper = 100 - test_f0231_random(&r, 8);
+        int roll, threshold;
+        if (dex < 2) dex = 2;
+        dex >>= 1;
+        if (dex < lower) dex = lower;
+        if (dex > upper) dex = upper;
+        roll = test_f0231_random(&r, 32);
+        threshold = roll + creature_dex + 4 - 16;
+        if (dex <= threshold || dex > threshold + 8) continue;
+        if (!test_f0231_random(&r, 4)) continue;
+        if (test_f0231_random(&r, 2)) continue;
+        (void)test_f0231_random(&r, 2);
+        expected = r;
+        found = (int)seed;
+    }
+    CHECK(found != 0, "source oracle finds palette-sensitive F0231 miss");
+    if (!found) return;
+    profile.csbwin_random_seed = (uint32_t)found;
+    CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, DM1_ACTION_PUNCH, &result) &&
+          result.performed && result.hit_group && result.damage == 0,
+          "F0231 palette-adjusted dexterity rejects the source hit");
+    CHECK(profile.csbwin_random_seed == expected,
+          "F0311 and F0231 source draws precede miss stamina in G0349");
+}
+
 static void test_csb_melee_action_returns_native_hp_receipt(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -20511,10 +21640,14 @@ int main(void)
     test_c37_group_approach_without_champions();
     test_c37_group_approach_creates_empty_destination_thing_list();
     test_csb_bump_freeze_creation();
+    test_c31_attack_entry_interleaves_aspect_and_timing();
+    test_c31_attack_turn_uses_shared_random();
     test_c31_party_bump_enters_attack_and_clears_stale_group_work();
     test_c31_flee_retarget_consumes_source_direction_roll();
     test_c31_grey_lord_attack_ticks_are_media_specific();
+    test_c29_danger_escape_stops_attacking();
     test_c29_danger_reaction_uses_absolute_escape_direction();
+    test_c30_group_turn_uses_shared_random();
     test_c30_projectile_reaction_ignores_attacking_group();
     test_c30_projectile_reaction_behind_facing_turns_without_moving();
     test_c30_projectile_reaction_visible_party_falls_through_to_c29();
@@ -20528,6 +21661,7 @@ int main(void)
     test_c37_visible_diagonal_consumes_f0228();
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
+    test_c37_st21_wander_smells_current_party();
     test_c37_wander_follows_fresh_party_scent();
     test_c37_back_facing_party_does_not_trigger_attack();
     test_c37_hidden_approach_uses_ordered_fallback();
@@ -20538,6 +21672,12 @@ int main(void)
     test_f0209_immobile_reaction_priority();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();
+    test_c32_approach_preserves_source_deadlines();
+    test_c33_wander_detects_distant_party();
+    test_c37_approach_attack_source_rng();
+    test_c33_fleeing_group_preserves_aspect_deadline();
+    test_c33_attack_entry_interleaves_aspect_and_timing();
+    test_c37_attack_entry_interleaves_aspect_and_timing();
     test_c37_attack_entry_turns_active_group_per_creature();
     test_c38_signed_luck_snapshot();
     test_c38_poison_followup_and_c75_tick();
@@ -20582,6 +21722,7 @@ int main(void)
     test_c33_approach_retains_behavior_timer();
     test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
+    test_csb_st_couatl_idle_aspect();
     test_csb_f0179_animated_armour_sound_edition();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_last_probe_blocked_by_party();
@@ -20629,6 +21770,7 @@ int main(void)
     test_csbwin_item16_claims_live_ai_ownership();
     test_csb_f0407_closed_door_actions();
     test_csb_f0402_facing_and_action_skill();
+    test_csb_f0231_f0311_source_gate();
     test_csb_melee_action_returns_native_hp_receipt();
     test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();

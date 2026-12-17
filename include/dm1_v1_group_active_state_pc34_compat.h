@@ -90,6 +90,21 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
     DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
     DM1_V1_F0179_SourceSoundSink_PC34 sink, void *sound_owner);
 
+/* S20E/S21E omit the Couatl-specific idle toggle in GROUP.C:266-298. */
+typedef enum DM1_V1_F0179_IdleFlipMode_PC34 {
+    DM1_F0179_IDLE_COUATL_TOGGLE = 0,
+    DM1_F0179_IDLE_GENERIC = 1
+} DM1_V1_F0179_IdleFlipMode_PC34;
+
+int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithIdleFlipMode_Compat(
+    struct DM1ActiveGroup_Compat *active_group,
+    const struct DungeonGroup_Compat *group,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int creature_index, int is_attacking, uint32_t game_time,
+    struct RngState_Compat *rng,
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
+    DM1_V1_F0179_IdleFlipMode_PC34 idle_flip_mode);
+
 int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
     struct DM1ActiveGroup_Compat *active_group,
     const struct DungeonGroup_Compat *group,

@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Correct CSB F31 wall composition, native input and source-ordered monster and melee decisions.
+
+- Correct CSB FM Towns wall inscriptions and portraits, and restore source-owned monster reaction state and random draws.
+
+- Correct CSB FM Towns inventory controls, held-item descriptions and inscription layer ordering.
+
 - Correct CSB creature viewport clipping, active-group teleporter rotation and F31 inventory chest transitions.
 
 - Correct CSB initial creature aspects on map activation and generation.

@@ -257,6 +257,10 @@ typedef int (*DM1_ViewportWallAspectCallback)(
     int map_x, int map_y, int view_wall_index,
     int *out_inscription_line_count);
 
+/* Draw a source-owned readable D1C inscription at the wall layer. */
+typedef void (*DM1_ViewportFrontInscriptionCallback)(
+    void *user_data, uint8_t *pixels, int stride, int width, int height);
+
 /* Optional source-owned F0107 geometry for native platform wall ornaments.
  * The callback resolves source scale, crop, and F0635 placement from the
  * original coordinate set/view row and bitmap dimensions. */
@@ -1106,6 +1110,10 @@ typedef struct {
 
     /* MEDIA720 F0133 ends with F0132 C00 transparency. */
     bool field_final_black_transparent;
+    DM1_ViewportFrontInscriptionCallback front_inscription_callback;
+    void *front_inscription_user_data;
+    DM1_ViewportFrontInscriptionCallback front_wall_portrait_callback;
+    void *front_wall_portrait_user_data;
 } DM1_Viewport3DState;
 
 /* ────────────────────────────────────────────────────────────────────────────

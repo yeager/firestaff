@@ -3206,3 +3206,25 @@ through F0183/F0179 on the party map. Source-oracle tests check draw order
 and the generated group's first aspect. Off-party groups remain inactive.
 
 CSB creature drawing clips to the 224×136 viewport while retaining the page stride. F0262 teleporter rotations use active group directions on the party map. F31 inventory changes close the previous chest and expand the new action-hand container. Edge and tick regressions passed on the build host; the F31 chest transition was checked with isolated callbacks.
+
+F31 inventory now draws its music control and English held-item description on the ordinary path, and suppresses the hand name during eye inspection. Readable D1C inscriptions are composed in the wall pass before foreground objects. Tests cover the C568 rectangle and wall callback ordering. Original C017 geometry was checked locally; the full M712 wall patch and pixel comparison remain open.
+
+F31 now resolves parent-relative F0635 bitmap anchors and composes M712 before inscription glyphs or C026 portrait cells after the wall ornament. Original CDATA and CJDATA confirm C712/C735/C737 positions. English CREANAME scrolls use the source names. Atari Couatl idle flips and F0182/F0206/F0209 group reactions use their source-specific state and shared random stream. Focused source, raster and tick tests pass; matched original-frame comparison remains open.
+
+F0209 attack entry now interleaves direction and timeline random draws per creature for C31, C37 and C33. F31 D3L2 door floors omit the M552 footprint pass while D3R2 retains M558. Tick and framebuffer regressions pass on the build host.
+
+F0209 C33 flee and C0 wander now use source-owned behavior transitions and aspect deadlines. F31 D2 outer walls omit the front ornament pass. A35M entrance Ctrl+Q and native Atari/Amiga freeze pointer routes are handled at their source boundaries. Four integrated CTests pass on trv2. A short local original-media probe also checked all 24 C026 portrait cells against the decoded CDATA and CJDATA atlases.
+
+F31 D0 wall teleporters now retain the field pass, and D3 side walls
+select the opposite source bitmap before mirroring. F0209 C32 and C37
+use the source visibility and direction ordering. Amiga Delete and Help
+map to the native turn commands, and resting pointer input follows C146.
+The player melee path evaluates F0311 before the F0231 hit gate and
+applies map difficulty and edition-specific palette influence. Focused
+source, raster and input regressions cover these paths. Matched original
+gameplay captures remain necessary for full visual parity.
+
+F31 center walls now use the source's opaque blit, including palette
+index 10. The synthetic raster checks cover all three depths. Whether
+the original wall bitmaps contain that index remains unverified.
+ST21 F0201 checks current party smell before historical scent.
