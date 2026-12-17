@@ -7723,6 +7723,72 @@ static void expect_atari_native_idle_action_area(M11_GameViewState *view)
     expect_true(bad == 0, "Atari F0386 draws the source C201 idle action cell");
 }
 
+/* F0387 selects original C010 and the C560 box before printing F0041.
+ * Empty action hand selects the source set 2, with three rows. */
+static void expect_atari_native_active_action_menu(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    struct ChampionState_Compat saved;
+    const M11_AssetSlot *panel;
+    unsigned char *frame = malloc(320u * 200u);
+    unsigned int acting, bad = 0;
+    int count, inventory, candidate, resting, native_acting;
+    CSB_V1_Champion native_saved;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        view->world.party.championCount < 1 || !frame) {
+        expect_true(0, "Atari F0387 has a native party");
+        free(frame);
+        return;
+    }
+    saved = view->world.party.champions[0];
+    native_saved = profile->runtime.party_state.Champions[0];
+    native_acting = profile->runtime.acting_champion_ordinal;
+    count = view->world.party.championCount;
+    acting = view->actingChampionOrdinal;
+    inventory = view->inventoryPanelActive;
+    candidate = view->candidateMirrorPanelActive;
+    resting = view->resting;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[0].hp.current = 100;
+    /* Deliberately leave the M11 owner and hand stale. G0506 and the
+     * native CHAMPION must select the menu independently of the mirror. */
+    view->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = 0;
+    view->actingChampionOrdinal = 0;
+    profile->runtime.acting_champion_ordinal = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Attributes &= (uint16_t)~0x0008u;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    view->inventoryPanelActive = 0;
+    view->candidateMirrorPanelActive = 0;
+    view->resting = 0;
+    memset(frame, 0xff, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    panel = M11_AssetLoader_Load(&view->assetLoader, 10u);
+    if (!panel || !panel->pixels || panel->width != 96 || panel->height != 45)
+        ++bad;
+    else {
+        /* The left margin is untouched by either text run. Check its
+         * complete native source column range and the last two rows. */
+        for (int y = 0; y < 45; ++y)
+            for (int x = 0; x < 10; ++x)
+                bad += frame[(77 + y) * 320 + 224 + x] != panel->pixels[y * 96 + x];
+        for (int y = 42; y < 45; ++y)
+            for (int x = 0; x < 96; ++x)
+                bad += frame[(77 + y) * 320 + 224 + x] != panel->pixels[y * 96 + x];
+    }
+    profile->runtime.party_state.Champions[0] = native_saved;
+    profile->runtime.acting_champion_ordinal = native_acting;
+    view->world.party.champions[0] = saved;
+    view->world.party.championCount = count;
+    view->actingChampionOrdinal = acting;
+    view->inventoryPanelActive = inventory;
+    view->candidateMirrorPanelActive = candidate;
+    view->resting = resting;
+    free(frame);
+    expect_true(bad == 0, "Atari F0387 presents the native C010 action menu");
+}
+
 static void expect_atari_native_acting_status_hand(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -9233,6 +9299,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_spell_strip(&view);
             expect_atari_native_invisible_portrait(&view);
             expect_atari_native_idle_action_area(&view);
+            expect_atari_native_active_action_menu(&view);
             expect_atari_native_acting_status_hand(&view);
             expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);

@@ -1,5 +1,10 @@
 ## CSB Fuse sensors and projectile cell matching (2026-12-17)
 
+Atari F0387 draws C010 and native text using the runtime acting champion
+and action hand. The original-media check covers the native panel geometry;
+F0383 eligibility filtering remains open. Amiga F0354 has a focused M11
+test for the selected portrait and invisibility hatch.
+
 Atari F0387/F0386 now composes the idle action area from native icon
 material and the original G0498 palette. Disabled, candidate and resting
 icons use the source hatch phase. The viewport retention test excludes

@@ -1,3 +1,9 @@
+## Atari action menu filtering (2026-12-17)
+
+F0387 draws the native action panel, but F0383 still needs the Atari C560
+skill, level and charge filters. The current action list uses the source
+set indices without all of those eligibility checks.
+
 ## CSB native timing and HUD follow-up
 
 Compare monster behavior and spell controls with matched original gameplay

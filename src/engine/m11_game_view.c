@@ -6922,6 +6922,72 @@ static int m11_csb_atari_st_draw_idle_action_area(
     return 1;
 }
 
+/* ReDMCSB ACTIDRAW.C F0387:333-374, TEXT.C F0041/F0040.
+ * Atari C010 is the 96x45 source bitmap. The selected C560 box
+ * retains its top 21, 33 or 45 rows. Text coordinates are baselines. */
+static void m11_csb_atari_st_action_text(
+    const M11_FontState *font, uint8_t *pixels, int x, int baseline,
+    const char *text, int length, uint8_t foreground, int background)
+{
+    int i, ended = 0;
+    for (i = 0; i < length; ++i) {
+        unsigned char ch = ' ';
+        if (!ended && text && *text) ch = (unsigned char)*text++;
+        else ended = 1;
+        (void)M11_Font_DrawChar(font, pixels, 320, 200, x + 6 * i,
+                               baseline - 4, ch, foreground, background, 1);
+    }
+}
+
+static int m11_csb_atari_st_draw_active_action_menu(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *pixels)
+{
+    const uint8_t *source = NULL;
+    unsigned char actions[3];
+    int width = 0, height = 0, rows, crop, actor, y, set;
+    uint16_t hand;
+    const CSB_V1_Champion *champion;
+    if (!state || !profile || !pixels || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY ||
+        !profile->runtime.party_state_valid) return 0;
+    /* F0389 owns G0506 and selects G0489 from the native champion's
+     * action hand. The M11 party and acting ordinal may lag a source tick. */
+    actor = profile->runtime.acting_champion_ordinal - 1;
+    if (actor < 0 || actor >= profile->runtime.party_state.ChampionCount ||
+        actor >= 4) return 0;
+    champion = &profile->runtime.party_state.Champions[actor];
+    if (!champion->CurrentHealth || (champion->Attributes & 0x0008u)) return 0;
+    hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
+    set = hand == THING_NONE ? 2 :
+        csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
+    if (set <= 0 || !csb_v1_runtime_action_set_indices_g0489(
+            &profile->runtime, (unsigned int)set, actions)) return 0;
+    rows = m11_count_source_action_menu_rows(actions);
+    if (rows < 1 || rows > 3) return 0;
+    crop = 9 + 12 * rows;
+    if (!m11_csb_csbwin_hud_source_resolver(
+            (void *)state, 10u, &source, &width, &height) ||
+        !source || width != 96 || height != 45) return 0;
+    for (int row = 0; row < 3; ++row)
+        if (actions[row] != 0xffu && !csb_v1_runtime_action_name_c699(
+                &profile->runtime, actions[row])[0]) return 0;
+    for (y = 77; y <= 121; ++y) memset(pixels + y * 320 + 224, 0, 96u);
+    for (y = 0; y < crop; ++y)
+        memcpy(pixels + (77 + y) * 320 + 224, source + y * width, 96u);
+    m11_csb_atari_st_action_text(&state->originalFont, pixels, 235, 83,
+                                champion->Name, 7, 0u, 4);
+    for (int row = 0; row < 3; ++row) {
+        const char *label = actions[row] == 0xffu ? "" :
+            csb_v1_runtime_action_name_c699(&profile->runtime, actions[row]);
+        m11_csb_atari_st_action_text(&state->originalFont, pixels, 241,
+                                    93 + 12 * row, label, 12, 4u, 0);
+    }
+    return 1;
+}
+
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -6986,6 +7052,8 @@ static int m11_csb_present_atari_st_runtime_hud(
     /* C232's static magic material is completed by the live F0394 pass. */
     (void)m11_csb_atari_st_draw_spell_area(state, profile, candidate);
     (void)m11_csb_atari_st_draw_idle_action_area(state, profile, candidate);
+    if (profile->runtime.acting_champion_ordinal)
+        (void)m11_csb_atari_st_draw_active_action_menu(state, profile, candidate);
     if (state->inventoryPanelActive) {
         const uint8_t *inventory_pixels = NULL;
         int inventory_width = 0;
@@ -13210,7 +13278,9 @@ static const char *m11_csb_amiga_f0351_text(
 /* PANEL.C F0354 redraws the inventory champion's own portrait, then
  * hatches C175 while Event71Count_Invisibility is nonzero. The saved
  * CHAMPION.Portrait is authoritative even for a custom portrait. */
-static void m11_csb_draw_amiga_inventory_status_portrait(
+/* Internal presentation entry point, also exercised by the focused M11
+ * portrait integration test. */
+void m11_csb_draw_amiga_inventory_status_portrait(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *fb, int width, int height)
 {

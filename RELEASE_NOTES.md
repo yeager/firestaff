@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the Atari CSB active action panel and test the selected Amiga portrait route.
+
 - Restore the selected Amiga CSB inventory portrait and invisibility hatch.
 
 - Restore the Atari CSB idle action area and its disabled icon hatch.

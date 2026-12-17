@@ -20190,6 +20190,15 @@ endif()
     add_test(NAME csb_v1_m11_quit_guard_pc34
         COMMAND test_csb_v1_m11_quit_guard_pc34)
 
+    add_executable(test_csb_v1_m11_amiga_f0354_portrait
+        tests/test_csb_v1_m11_amiga_f0354_portrait.c)
+    target_include_directories(test_csb_v1_m11_amiga_f0354_portrait PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_m11_amiga_f0354_portrait PRIVATE firestaff_m11)
+    add_test(NAME csb_v1_m11_amiga_f0354_portrait
+        COMMAND test_csb_v1_m11_amiga_f0354_portrait)
+    set_tests_properties(csb_v1_m11_amiga_f0354_portrait PROPERTIES LABELS "csb")
+
     add_executable(test_csb_v1_m11_prison_runtime_hud_pc34
         tests/test_csb_v1_m11_prison_runtime_hud_pc34.c
     )
