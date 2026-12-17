@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB F31 and F20 scent selection and restore Atari champion shield borders.
+
 - Restore native Amiga CSB champion shield borders.
 
 - Restore Amiga CSB status boxes and correct creature immobility and door visibility.

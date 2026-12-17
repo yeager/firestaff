@@ -10059,6 +10059,72 @@ static void test_c38_closed_door_visibility_uses_map_door_set(void)
     }
 }
 
+static void test_f20_f31_wander_smells_unseen_party(void)
+{
+    const CSB_V1_VariantId variants[4] = {
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J
+    };
+    int variant;
+    for (variant = 0; variant < 4; ++variant) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[256];
+        int i;
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 5;
+        dungeon.level_heights[0] = 5;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        for (i = 0; i < 25; ++i) raw[i] = (uint8_t)(1u << 5);
+        dungeon.square_first_thing_base = 40;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 100;
+        dungeon.thing_type_counts[4] = 1;
+        dungeon.thing_data_bases[5] = 140;
+        dungeon.thing_type_counts[5] = 1;
+        raw[2 * 5 + 2] |= 0x10u;
+        raw[2 * 5 + 3] |= 0x10u;
+        test_put_le16(raw, 40, (uint16_t)(4u << 10));
+        test_put_le16(raw, 42, (uint16_t)(5u << 10));
+        test_put_le16(raw, 140, THING_ENDOFLIST);
+        test_put_le16(raw, 100, THING_ENDOFLIST);
+        test_put_le16(raw, 102, THING_ENDOFLIST);
+        raw[104] = 17u; /* Smell range 4; party is two squares away. */
+        raw[105] = 0u;
+        test_put_le16(raw, 106, 200u);
+        test_put_le16(raw, 114, 0u); /* C0, facing north. */
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = variants[variant];
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 2;
+        profile.party_y = 4;
+        profile.champion_count = 1;
+        profile.game_time = 100;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 1u;
+        profile.active_group_state_count = 1;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 2;
+        profile.active_group_state[0].map_y = 2;
+        profile.active_group_state[0].directions = 0u;
+        queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+                           DM1_EFFECT_SET, 2, 2);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "F20/F31 smell fixture dispatches");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 3) ==
+                  (int)(4u << 10),
+              "F20/F31 C0 follows a nearby unseen party without a scent trail");
+    }
+}
+
 static void test_c38_hidden_party_returns_to_group_approach(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -16697,6 +16763,7 @@ int main(void)
     test_c38_invisibility_media_sight();
     test_c38_rechecks_group_sight_before_turning();
     test_c38_closed_door_visibility_uses_map_door_set();
+    test_f20_f31_wander_smells_unseen_party();
     test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation();
     test_c37_group_stair_transition();

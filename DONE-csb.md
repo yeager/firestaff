@@ -1,3 +1,9 @@
+## F31 scent and Atari shield borders (2026-12-17)
+
+F31 and F20 F0201 now check the nearby current party through F0198.
+F20 retains the source scent-history fallback after that direct check. Atari F0292 composites native shield borders with their
+padded source stride and transparency. Controlled fixtures cover both.
+
 ## Amiga champion shield borders (2026-12-17)
 
 F0292 now composites the native physical, spell and fire shield borders

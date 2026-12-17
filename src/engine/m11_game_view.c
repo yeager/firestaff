@@ -6704,6 +6704,47 @@ fail:
     return 0;
 }
 
+/* CHAMDRAW.C F0292/F0659: Atari C037..C039 have 80-pixel
+ * planar-aligned rows, but C151's visible status box is only 67x29.
+ * C10 is transparent. Preserve the row stride and the underlying pixels. */
+int m11_csb_atari_st_blit_shield_border(const M11_AssetSlot *border,
+    uint8_t *pixels, int width, int height, int champion)
+{
+    if (!border || !border->loaded || !border->pixels ||
+        border->width != 80u || border->height != 29u ||
+        !pixels || width < 320 || height < 200 || champion < 0 || champion >= 4)
+        return 0;
+    for (int y = 0; y < 29; ++y)
+        for (int x = 0; x < 67; ++x) {
+            uint8_t c = border->pixels[y * 80 + x];
+            if (c != 10u) pixels[(size_t)y * (size_t)width + 69u * (unsigned)champion + x] = c;
+        }
+    return 1;
+}
+
+static int m11_csb_atari_st_draw_shield_borders(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    const CSB_V1_PartyState *party;
+    if (!state || !profile || !pixels || !profile->runtime.party_state_valid) return 0;
+    party = &profile->runtime.party_state;
+    for (int i = 0; i < party->ChampionCount && i < 4; ++i) {
+        const unsigned int graphics[3] = {37u, 39u, 38u};
+        const int enabled[3] = {
+            party->ShieldDefense > 0 || (int16_t)party->Champions[i].ShieldStrength != 0,
+            party->SpellShieldDefense > 0, party->FireShieldDefense > 0
+        };
+        if (!party->Champions[i].CurrentHealth) continue;
+        for (int j = 0; j < 3; ++j) {
+            const M11_AssetSlot *border;
+            if (!enabled[j]) continue;
+            border = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphics[j]);
+            if (!m11_csb_atari_st_blit_shield_border(border, pixels, 320, 200, i)) return 0;
+        }
+    }
+    return 1;
+}
+
 static int m11_csb_draw_atari_st_champion_identity(
     const M11_GameViewState *state, uint8_t *pixels)
 {
@@ -10933,6 +10974,8 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     m11_draw_v1_champion_icons(party_state, candidate, 320, 200);
     m11_draw_party_panel(party_state, candidate, 320, 200);
+    if (!m11_csb_atari_st_draw_shield_borders(party_state,
+            (const CSB_V1_BootProfile *)state->csbBootProfile, candidate)) goto fail;
     (void)m11_csb_draw_atari_st_inventory_champion_portrait(
         state, (const CSB_V1_BootProfile *)state->csbBootProfile, candidate);
     (void)m11_csb_draw_atari_st_champion_identity(party_state, candidate);

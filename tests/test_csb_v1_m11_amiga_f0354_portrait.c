@@ -27,6 +27,8 @@ int m11_csb_blit_amiga_shield_border(const M11_AssetSlot *, unsigned char *,
 int m11_csb_paint_amiga_status_box(const M11_AssetSlot *, unsigned char *,
                                     int, int, int, int);
 
+int m11_csb_atari_st_blit_shield_border(const M11_AssetSlot *, uint8_t *, int, int, int);
+
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 int main(void)
@@ -91,6 +93,22 @@ int main(void)
         border.width = 66;
         CHECK(!m11_csb_blit_amiga_shield_border(&border, frame, 320, 200, 1));
         CHECK(!m11_csb_blit_amiga_shield_border(NULL, frame, 320, 200, 1));
+    }
+    memset(frame, 0xEE, sizeof(frame));
+    {
+        M11_AssetSlot border = {0};
+        unsigned char pixels[80 * 29];
+        memset(pixels, 10, sizeof(pixels));
+        pixels[0] = 3; pixels[80] = 7; pixels[28 * 80 + 66] = 6;
+        pixels[67] = 5; /* planar padding must never reach the next cell */
+        border.loaded = 1; border.width = 80; border.height = 29; border.pixels = pixels;
+        memset(frame, 12, sizeof(frame));
+        CHECK(m11_csb_atari_st_blit_shield_border(&border, frame, 320, 200, 1));
+        CHECK(frame[69] == 3 && frame[320 + 69] == 7 && frame[28 * 320 + 135] == 6);
+        CHECK(frame[70] == 12 && frame[136] == 12 && frame[68] == 12);
+        border.width = 67;
+        CHECK(!m11_csb_atari_st_blit_shield_border(&border, frame, 320, 200, 1));
+        CHECK(!m11_csb_atari_st_blit_shield_border(NULL, frame, 320, 200, 1));
     }
     memset(frame, 0xEE, sizeof(frame));
     view->candidateMirrorPanelActive = 1;

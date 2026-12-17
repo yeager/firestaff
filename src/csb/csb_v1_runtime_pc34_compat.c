@@ -8028,6 +8028,25 @@ static int csb_v1_runtime_c7_direction_is_possible(
  * trail was selected (even if all four F0202 steps are blocked), 0 when the
  * group has no qualifying scent.  Scent movement forbids imaginary pits and
  * fake walls and does not use C7's random secondary-direction allowance. */
+static int csb_v1_runtime_f0198_square_blocks_smell(
+    int map_x, int map_y, void *opaque)
+{
+    CSB_V1_RuntimeF0199RouteContext *context =
+        (CSB_V1_RuntimeF0199RouteContext *)opaque;
+    struct DM1GroupSightSquare_Compat sight;
+    uint8_t *square;
+    int type;
+    if (!context || !context->profile) return 1;
+    square = csb_v1_runtime_square_byte_ptr(
+        context->profile, context->level, map_x, map_y, &type);
+    if (!square) return 1;
+    memset(&sight, 0, sizeof(sight));
+    sight.elementType = type;
+    sight.fakeWallOpen = (*square & 0x04) != 0;
+    sight.fakeWallImaginary = (*square & 0x01) != 0;
+    return F0817e_DM1_GROUP_IsSmellPartyBlocked_Compat(&sight);
+}
+
 static int csb_v1_runtime_f0201_scent_direction(
     CSB_V1_RuntimeProfile *profile,
     const CSB_V1_DungeonData *dungeon,
@@ -8051,6 +8070,35 @@ static int csb_v1_runtime_f0201_scent_direction(
     if (!profile || !dungeon || !creature || !out_direction ||
         level < 0 || level > UINT16_MAX || source_x < 0 || source_x > UINT16_MAX ||
         source_y < 0 || source_y > UINT16_MAX) return 0;
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+        struct DM1CreatureInfo_Compat source_info;
+        CSB_V1_RuntimeF0199RouteContext context;
+        int distance = abs(profile->party_x - source_x) +
+                       abs(profile->party_y - source_y);
+        int fmtowns = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                      profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+        /* GROUP.C F0201 MEDIA529 (F20E/J) tries the current party
+         * through F0198 before MEDIA070's historical scent. F31E/J
+         * has only the first branch. */
+        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
+                creature->creatureType, &source_info)) return 0;
+        smell_range = (source_info.ranges >> 8) & 0x0f;
+        context.profile = profile;
+        context.level = level;
+        if (smell_range && distance <= ((smell_range + 1) >> 1) &&
+            F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                source_x, source_y, profile->party_x, profile->party_y,
+                csb_v1_runtime_f0198_square_blocks_smell, &context)) {
+            if (!csb_v1_runtime_c7_f0228_directions(
+                    profile, source_x, source_y, profile->party_x,
+                    profile->party_y, &primary, &secondary)) return 0;
+            goto select_directions;
+        }
+        if (fmtowns) return 0;
+    }
     scents = &profile->pc34_party_scents;
     if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return 0;
     smell_range = creature->smellRange;
@@ -8072,6 +8120,7 @@ static int csb_v1_runtime_f0201_scent_direction(
             profile, source_x, source_y, next_scent->mapX, next_scent->mapY,
             &primary, &secondary)) return 0;
 
+select_directions:
     directions[0] = primary;
     directions[1] = secondary;
     directions[2] = (secondary + 2) & 3;
