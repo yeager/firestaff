@@ -130,6 +130,31 @@ static void run(const char *path,const char *md5,bool jp)
         else if (route==0) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_CALL);
         else assert(cpu.pc==s.entry_pc+0x1deu || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN);
     }
+    for (unsigned sentinel=0;sentinel<2;sentinel++) {
+        memset(ram,0,8192);
+        ram[0x36]=sentinel ? 0xfeu : 0x11u; ram[0x37]=sentinel ? 0xffu : 0;
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.pointer_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<12)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (sentinel) {
+            assert(r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0);
+        } else {
+            assert(r==THERON_NATIVE_TILE_HELPER_POINTER_MAP && cpu.pc==(jp ? 0x5142u : 0x5147u) && cpu.sp==0xec);
+            /* Supply the mapper's live output and consume its real return frame. */
+            ram[0x3a]=0; ram[0x3b]=0x22; ram[0x200]=0x5a; ram[0x201]=0xa5;
+            uint8_t lo=ram[0x100u+(uint8_t)(cpu.sp+1u)];
+            uint8_t hi=ram[0x100u+(uint8_t)(cpu.sp+2u)];
+            cpu.sp+=2; cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+            r=THERON_NATIVE_TILE_HELPER_STEP; steps=0;
+            while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<12)
+                r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+            assert(r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN && cpu.pc==0x9000 &&
+                cpu.sp==0xf0 && ram[0x36]==0x5a && ram[0x37]==0xa5 && cpu.y==1);
+        }
+    }
     for (unsigned add=0;add<2;add++) for (unsigned a=0;a<256;a++)
         for (unsigned x=0;x<256;x+=17) {
         memset(ram,0,8192);

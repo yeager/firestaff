@@ -14247,3 +14247,7 @@ unsupported return. The paired timed Debug tests pass.
 The timed tile path executes the source direction helpers. Loaded startup
 executes the destination increment and nested scale helper return.
 Debug and paired JP/US bridge and tile tests pass on trv2.
+
+Loaded startup now repeats the VDC transfer through its loop tail. The
+timed tile path executes the source pointer lookup and retains the mapper
+call frame. Debug and paired JP/US tests pass on trv2.

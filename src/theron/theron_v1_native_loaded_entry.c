@@ -1883,7 +1883,8 @@ static TheronV1LoadedEntryResult loaded_item_repeat(TheronV1SceneColdMappedBus *
     uint8_t v;
     CHECK(READ(0x831f,&v) && (v==0x57 || v==0x27));
     uint16_t base=v==0x57 ? 0x5462 : 0x53e8;
-    unsigned off=(uint16_t)(cpu->pc-base),depth=off>=8u ? 2u : off>=7u ? 1u : 0u;
+    unsigned off=(uint16_t)(cpu->pc-base);
+    unsigned depth=(off==8u || off==10u) ? 2u : (off==7u || off==11u) ? 1u : 0u;
     CHECK(dir_frame(b,cpu->sp,depth,v==0x57 ? 0x5557 : 0x54dd) &&
         dir_frame(b,cpu->sp,depth+2u,v==0x57 ? 0x5950 : 0x58d6) &&
         dir_frame(b,cpu->sp,depth+4u,v==0x57 ? 0x5918 : 0x589e) &&
@@ -1903,6 +1904,10 @@ static TheronV1LoadedEntryResult loaded_item_repeat(TheronV1SceneColdMappedBus *
         CHECK(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
         c.pc=(uint16_t)(base+10u+0x11u); n=8; break;
     }
+    case 10: CHECK(dir_pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
+    case 11: CHECK(dir_pop(b,&c,&c.y)); nz(&c,c.y); ++c.pc; n=4; break;
+    case 12: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 13: c.pc=(uint16_t)(base+((c.p&2u) ? 15u : 6u)); n=(c.p&2u) ? 2 : 4; break;
     default: return THERON_LOADED_ENTRY_INVALID;
     }
 #undef READ
