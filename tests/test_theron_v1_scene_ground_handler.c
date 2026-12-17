@@ -13,6 +13,7 @@ static uint8_t *at(Mem *m,uint16_t a)
 {
     uint8_t b=m->mpr[a>>13];
     if (b==0xf8) return m->ram+(a&8191u);
+    if (!(b>=0x68 && b<0x88)) fprintf(stderr,"unmapped %04x bank %02x\n",a,b);
     assert(b>=0x68 && b<0x88);
     return m->bank[b-0x68]+(a&8191u);
 }
@@ -57,6 +58,33 @@ static int run(const char *path,const char *md5,bool jp)
         assert(!state.pending);
         m->mpr[3]=0x6a; m->mpr[4]=0x6b;
     }
+    /* $A61D immediate $FFFE, with source-owned scratch and counter. */
+    memset(m->ram,0,sizeof m->ram);
+    uint16_t b104=jp?0xb104:0xb187, b13e=jp?0xb13e:0xb1c1;
+    assert(theron_v1_scene_ground_handler_begin_xy(&source,&bus,map,b104,0x70,
+        false,0x12,0x34,&state,&pc)==THERON_GROUND_HANDLER_UNSUPPORTED);
+    m->ram[0]=0x68; m->ram[0x4b]=0xfe; m->ram[0x4c]=0xff; m->ram[0x71c]=0xff;
+    assert(theron_v1_scene_ground_handler_begin_xy(&source,&bus,map,b13e,0x70,
+        false,0x12,0x34,&state,&pc)==THERON_GROUND_HANDLER_RETURN);
+    assert(state.return_a==4 && state.return_x==0x21 && state.return_y==3);
+    assert(pc==b13e+9u && m->ram[0x57]==0x12 && m->ram[0x58]==0x34 &&
+        m->ram[0x52]==1 && m->ram[3]==(uint8_t)(b13e+6u) &&
+        m->ram[4]==(uint8_t)((b13e+6u)>>8) && !m->ram[0x71c]);
+    /* Clip the $B104 draw, then exercise the separate $51=0 return. */
+    m->ram[0x71e]=0;
+    assert(theron_v1_scene_ground_handler_begin_xy(&source,&bus,map,b104,0x70,
+        false,0x56,0x78,&state,&pc)==THERON_GROUND_HANDLER_CONTINUE);
+    assert(pc==(jp?0xb111u:0xb194u));
+    m->ram[0x51]=1;
+    assert(theron_v1_scene_ground_handler_continue_b104(&source,&bus,map,0x70,
+        false,0x23,&state,&pc)==THERON_GROUND_HANDLER_UNSUPPORTED);
+    m->ram[0x51]=0; m->ram[0x71f]=0x55;
+    assert(theron_v1_scene_ground_handler_continue_b104(&source,&bus,map,0x70,
+        false,0x23,&state,&pc)==THERON_GROUND_HANDLER_RETURN);
+    assert(state.return_a==4 && state.return_x==0x49 && state.return_y==3);
+    assert(pc==(jp?0xb11fu:0xb1a2u) && m->ram[0x57]==0 && m->ram[0x58]==0x23 &&
+        m->ram[0x52]==1 && m->ram[0x71c]==1 && m->ram[0x71b]==0xff &&
+        m->ram[0x71f]==(jp?0:0x55));
     /* Controlled bounds admit the real inline descriptors. Exercise the
      * renderer's first tile against the live VDC observer. */
     for (unsigned route=0;route<3;++route) {
