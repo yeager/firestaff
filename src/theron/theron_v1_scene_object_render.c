@@ -60,8 +60,8 @@ TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_resume(
     if (action!=THERON_SCENE_BITMAP_DONE) return THERON_OBJECT_RENDER_TILE;
     if (!b->map_mpr5) return THERON_OBJECT_RENDER_INVALID;
     mpr5=state->object.saved_mpr5;
+    b->map_mpr5(b->context,mpr5);
     if (theron_v1_scene_object_draw_after_draw(b,&state->object,&mpr5,next)!=
         THERON_OBJECT_DRAW_RETURN) return THERON_OBJECT_RENDER_INVALID;
-    b->map_mpr5(b->context,mpr5);
     return THERON_OBJECT_RENDER_RETURN;
 }
