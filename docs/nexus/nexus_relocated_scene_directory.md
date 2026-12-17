@@ -381,17 +381,24 @@ Ymir frame or authorize live presentation.
 
 The SH-2 face loop rejects faces wholly outside any screen edge before
 material processing. The title test binds the bounds to the captured words
-at `0x06097450` (left -160, right 160, top -112, bottom 112).
-The source queue then matches 131 of 132 captured textured commands by
-texture address, size and all four corner coordinates in frame 8037.
-The queue still contains 237 additional commands. The comparison does not
-establish full scene admission or pixel parity.
+at `0x06097450` (left -160, right 160, top -112, bottom 112). The depth
+configuration uses the captured near value at `0x06096880`, shift 10 and
+512 buckets. Frame 8037 matches 131 of 132 captured textured commands by
+texture address, size and all four corners when partial projection writes
+are retained across nodes. This produces 137 source commands, including six
+additional commands and one missing captured command.
 
-Set `FIRESTAFF_NEXUS_SCENE_QUEUE_CSV` to an external scratch path to export
-the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE TRACE
---frame 8037 --require-matches 131` with the authenticated Ymir command trace.
-The test also compares the composed output with the captured display. The
-current result is 13,012 equal pixels out of 71,680.
+Ascending bucket traversal with insertion order within buckets gives 123
+ordered matches by longest common subsequence. Descending traversal gives
+15. These measurements support the ascending order for this capture.
+They do not establish complete scene admission or pixel parity.
+
+Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
+export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
+TRACE --frame 8037 --require-matches 131` with the authenticated Ymir command
+trace. The test also compares the composed output with the captured display.
+The retained workspace with ascending traversal yields 11,670 equal pixels
+out of 71,680 in the current test state.
 
 ## Source title rendering pipeline
 
@@ -401,8 +408,9 @@ title VDP2 composition. The caller supplies scene ownership and render state.
 The test compares the resulting frame with the independently assembled host
 path and rejects reuse of a populated queue.
 
-The test explicitly clears the partial projection workspace for each node,
-matching its reference setup. The workspace also supports retaining values
-across nodes. The correct live ownership and initialization of those values,
-depth state and bucket direction remain to be verified against the source
-runtime. This pipeline is not yet connected to Firestaff presentation.
+The baseline clears the partial projection workspace for each node. A second
+pass retains partial writes across nodes, starting with a cleared frame
+workspace. The retained pass substantially reduces excess commands. Live
+workspace initialization, remaining command differences and display parity
+still require verification. This pipeline is not yet connected to Firestaff
+presentation.

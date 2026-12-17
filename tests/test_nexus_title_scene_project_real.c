@@ -71,6 +71,34 @@ static int dump_frame(const char *path, const Nexus_V1_Vdp2SceneFrame *frame)
     return fclose(f) == 0;
 }
 
+static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue)
+{
+    FILE *f;
+    size_t bucket, corner, order = 0;
+    if (!path || !*path) return 1;
+    f = fopen(path, "w");
+    if (!f) return 0;
+    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3\n");
+    for (bucket = 0; bucket < queue->bucket_count; ++bucket) {
+        int n = queue->heads[bucket];
+        while (n >= 0) {
+            const Nexus_V1_SceneQueuedFace *entry;
+            if ((size_t)n >= queue->count || order >= queue->count) { fclose(f); return 0; }
+            entry = &queue->faces[n];
+            fprintf(f, "%zu,%zu,%u,%u,%u,%u,%u,%u,%u", order++, bucket,
+                    entry->node_index, entry->face_index, entry->texture.words.source,
+                    entry->texture.words.size, entry->texture.words.pmod,
+                    entry->texture.words.colour, entry->texture.words.control);
+            for (corner = 0; corner < 4; ++corner)
+                fprintf(f, ",%u,%u", entry->texture.corners[corner] >> 16,
+                        entry->texture.corners[corner] & 0xffffu);
+            fputc('\n', f);
+            n = queue->links[n];
+        }
+    }
+    return fclose(f) == 0;
+}
+
 int main(int argc, char **argv)
 {
     static Workspace a, b;
@@ -175,6 +203,7 @@ int main(int argc, char **argv)
         longword(ram + 0x97454) != 160 ||
         longword(ram + 0x97458) != (uint32_t)-112 ||
         longword(ram + 0x9745c) != 112) return 57;
+    if (longword(ram + 0x96884) != 10 || longword(ram + 0x96888) != 512) return 64;
     reference_state.bounds = (Nexus_V1_SceneClipBounds){-160, 160, -112, 112};
     reference_state.material_base = bases.material_base;
     reference_state.remap_bytes = ram + 0x747a8;
@@ -258,10 +287,10 @@ int main(int argc, char **argv)
             if (!textured || !skipped) return 29;
             queue.capacity = 1;
             if (nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
-                    &ba, bank_candidates, 0, 0, -0x140000, 10) || queue.count) return 37;
+                    &ba, bank_candidates, 0, 0, (int32_t)longword(ram + 0x96880), 10) || queue.count) return 37;
             queue.capacity = 8192;
             if (!nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
-                    &ba, bank_candidates, 0, 0, -0x140000, 10) || !queue.count) return 38;
+                    &ba, bank_candidates, 0, 0, (int32_t)longword(ram + 0x96880), 10) || !queue.count) return 38;
             {
                 size_t rasterized = 0;
                 Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
@@ -290,9 +319,9 @@ int main(int argc, char **argv)
                     one.faces += j; one.flags += j;
                     if (!nexus_v1_scene_draw_queue_init(&q, heads, tails, 512, links, entries, 2) ||
                         !nexus_v1_scene_draw_queue_append(&q, 0, ga.vertex_count, 1, &one,
-                            &bank_candidates[j], 0, 0, -0x140000, 10) || !q.count) continue;
+                            &bank_candidates[j], 0, 0, (int32_t)longword(ram + 0x96880), 10) || !q.count) continue;
                     if (!nexus_v1_scene_draw_queue_append(&q, 0, ga.vertex_count, 1, &one,
-                            &bank_candidates[j], 0, 0, -0x140000, 10) || q.count != 2)
+                            &bank_candidates[j], 0, 0, (int32_t)longword(ram + 0x96880), 10) || q.count != 2)
                         return 43;
                     memset(&raster_a, 0, sizeof(raster_a));
                     memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
@@ -397,7 +426,7 @@ int main(int argc, char **argv)
                 !nexus_v1_scene_projected_candidates(&ra, &ba, &reference_state,
                     reference_candidates, CAP, &nb) || na != nb) return 14;
             if (!nexus_v1_scene_draw_queue_append(&queue, (uint32_t)i, (size_t)ra.vertex_count,
-                    (size_t)ra.face_count, &ba, bank_candidates, 0, 0, -0x140000, 10))
+                    (size_t)ra.face_count, &ba, bank_candidates, 0, 0, (int32_t)longword(ram + 0x96880), 10))
                 return 39;
             for (j = 0; j < na; ++j) {
                 const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j], *y = &reference_candidates[j];
@@ -535,25 +564,7 @@ int main(int argc, char **argv)
         if (seen != queue.count || !seen) return 42;
         printf("Source scene queue: %zu textured faces in %zu depth buckets\n",
                seen, queue.bucket_count);
-        {
-            const char *path = getenv("FIRESTAFF_NEXUS_SCENE_QUEUE_CSV");
-            if (path && *path) {
-                FILE *f = fopen(path, "w");
-                size_t n, corner;
-                if (!f) return 56;
-                fprintf(f, "node,face,source,size,x0,y0,x1,y1,x2,y2,x3,y3\n");
-                for (n = 0; n < queue.count; ++n) {
-                    const Nexus_V1_SceneQueuedFace *entry = &queue.faces[n];
-                    fprintf(f, "%u,%u,%u,%u", entry->node_index, entry->face_index,
-                            entry->texture.words.source, entry->texture.words.size);
-                    for (corner = 0; corner < 4; ++corner)
-                        fprintf(f, ",%u,%u", entry->texture.corners[corner] >> 16,
-                                entry->texture.corners[corner] & 0xffffu);
-                    fputc('\n', f);
-                }
-                if (fclose(f)) return 56;
-            }
-        }
+        if (!dump_queue(getenv("FIRESTAFF_NEXUS_SCENE_QUEUE_CSV"), &queue)) return 56;
         {
             Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
                 bases.material_base, palette, vram, sizeof(vram)};
@@ -571,7 +582,7 @@ int main(int argc, char **argv)
             memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
             if (!nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
                     dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
-                    1, &ps, &rs, &ws, &receipt)) return 48;
+                    0, &ps, &rs, &ws, &receipt)) return 48;
             if (receipt.commands != queue.count || !receipt.pixels_written) return 49;
             printf("Queued source raster: %zu commands, %zu pixels\n",
                    receipt.commands, receipt.pixels_written);
@@ -640,9 +651,9 @@ int main(int argc, char **argv)
                         scene.depth_min = -0x140000; scene.depth_max = -0x1999;
                         scene.scale_x = scene.scale_y = -0x3e800;
                         scene.dividend_x = scene.dividend_y = 256;
-                        scene.candidates = &bank_state; scene.near_depth = -0x140000;
+                        scene.candidates = &bank_state; scene.near_depth = (int32_t)longword(ram + 0x96880);
                         scene.depth_shift = 10; scene.bank = &bank; scene.packet = &ps;
-                        scene.raster = &rs; scene.display = &base; scene.descending_buckets = 1;
+                        scene.raster = &rs; scene.display = &base; scene.descending_buckets = 0;
                         work.projection = &ba; work.candidates = bank_candidates;
                         work.candidate_capacity = CAP; work.clear_projection_per_node = 1; work.queue = &queue;
                         work.surface = &raster_b; work.scratch = &batch_scratch; work.raster = &ws;
@@ -657,11 +668,32 @@ int main(int argc, char **argv)
                                     !memcmp(&pipeline_frame, &frame, sizeof(frame)));
                             return 59;
                         }
-                        before = rendered;
-                        /* Reusing a populated queue is rejected before touching the frame. */
-                        if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
-                            memcmp(&rendered, &before, sizeof(before)) ||
-                            memcmp(&pipeline_frame, &frame, sizeof(frame))) return 60;
+                        /* Retain partial projection writes across nodes, starting
+                         * with an explicitly cleared frame workspace. */
+                        memset(a.camera, 0, sizeof(a.camera));
+                        memset(a.screen, 0, sizeof(a.screen));
+                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                512, queue_links, queued_faces, 8192)) return 61;
+                        work.clear_projection_per_node = 0;
+                        if (!nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                            rendered.queued != 137 ||
+                            !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue) ||
+                            !dump_frame(getenv("FIRESTAFF_NEXUS_RETAINED_SCENE_DEBUG_PPM"),
+                                        &pipeline_frame)) return 62;
+                        {
+                            size_t equal = 0;
+                            static Nexus_V1_Vdp2SceneFrame saved;
+                            saved = pipeline_frame;
+                            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel)
+                                equal += pipeline_frame.rgba[pixel] == reference_frame.rgba[pixel];
+                            printf("Retained projection: %zu commands, %zu equal display pixels\n",
+                                   rendered.queued, equal);
+                            before = rendered;
+                            /* A populated queue cannot be reused without initialization. */
+                            if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                                memcmp(&rendered, &before, sizeof(before)) ||
+                                memcmp(&pipeline_frame, &saved, sizeof(saved))) return 60;
+                        }
                     }
                     if (!dump_frame(getenv("FIRESTAFF_NEXUS_SCENE_DEBUG_PPM"), &frame) ||
                         !dump_frame(getenv("FIRESTAFF_NEXUS_REFERENCE_DEBUG_PPM"),

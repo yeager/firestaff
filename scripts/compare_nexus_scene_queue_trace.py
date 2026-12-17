@@ -13,20 +13,27 @@ def main():
     parser.add_argument("--require-matches", type=int, default=0)
     args = parser.parse_args()
     with open(args.queue, newline="") as f:
-        source = collections.Counter(
+        source_order = [
             (int(row["source"]), int(row["size"]),
              *(int(row[f"{axis}{i}"]) for i in range(4) for axis in ("x", "y")))
-            for row in csv.DictReader(f))
-    captured = collections.Counter()
+            for row in csv.DictReader(f)]
+    captured_order = []
     with open(args.trace, newline="") as f:
         for row in csv.DictReader(f):
             if int(row["frame"]) != args.frame or int(row["word0"], 0) & 15 != 2:
                 continue
-            captured[(int(row["word4"], 0), int(row["word5"], 0),
-                      *(int(row[f"word{i}"], 0) for i in range(6, 14)))] += 1
+            captured_order.append((int(row["word4"], 0), int(row["word5"], 0),
+                                   *(int(row[f"word{i}"], 0) for i in range(6, 14))))
+    source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
+    # Longest common subsequence also accounts for duplicate commands.
+    lengths = [0] * (len(captured_order) + 1)
+    for command in source_order:
+        previous = lengths[:]
+        for j, actual in enumerate(captured_order, 1):
+            lengths[j] = previous[j - 1] + 1 if command == actual else max(previous[j], lengths[j - 1])
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
-          f"exact texture and corner matches: {matches}")
+          f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}")
     return 0 if matches >= args.require_matches else 1
 
 
