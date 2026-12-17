@@ -358,6 +358,7 @@ static void nexus_v1_free_structure2_surfaces(Nexus_V1_Engine *engine) {
 
 static int nexus_v1_decode_structure2_animation_materials(
     Nexus_V1_Engine *engine, const uint8_t *data, int size) {
+    Nexus_V1_DgnStructure2TextureDecodeReceipt receipt;
     (void)data;
     (void)size;
     if (!engine) return 0;
@@ -373,10 +374,14 @@ static int nexus_v1_decode_structure2_animation_materials(
     if (nexus_v1_current_level_decode_structure2_textures(
             engine, engine->structure2_surfaces,
             NEXUS_DGN_MAX_STRUCTURE2_TEXTURES,
-            &engine->structure2_decode_receipt) == 1) {
-        engine->structure2_surface_count =
-            engine->structure2_decode_receipt.decoded_count;
+            &receipt) == 1) {
+        engine->structure2_surface_count = receipt.decoded_count;
+    } else {
+        /* A partial decode may already own allocations. Keep the diagnostic
+         * receipt while retiring every incomplete surface. */
+        nexus_v1_free_structure2_surfaces(engine);
     }
+    engine->structure2_decode_receipt = receipt;
     return engine->structure2_surface_count > 0 ? 1 : 0;
 }
 
