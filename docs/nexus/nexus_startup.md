@@ -2625,6 +2625,13 @@ For native 640x448 Ymir screenshots, use
 The verifier compares source palette colours at each panel position and rejects
 ambiguous matches. The supplied hash must come from the retained capture record.
 
+A cold boot using the authentic leader-index-3 BKR produced the native
+frame-17000 screenshot with SHA-256
+`1ecf797c1bd81363f875def852d2340822ac30635ddf4e07ef3403cd30c08a05`.
+The source comparison identifies maps 5, 6, 7 and 4 in slot order.
+The retained capture and reproduction details are in the external evidence
+archive. This independently confirms the fourth leader selection.
+
 The rendered-mesh host route now composites the selected retail panel maps
 when every party member is alive and the exact colours fit the indexed host
 palette. Existing framebuffer colours are preserved. The compositor leaves the
