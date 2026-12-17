@@ -1144,6 +1144,100 @@ int main(int argc, char **argv)
                                         memcmp(&pipeline_frame, &direct_frame, sizeof(direct_frame)) ||
                                         live_window.x != window.x || live_window.z != window.z)
                                         return 70;
+                                    /* An invalid native level must leave the published
+                                     * frame, camera, window and receipt untouched. */
+                                    {
+                                        Nexus_V1_GameState game = {0};
+                                        Nexus_V1_SceneCamera saved_camera = live_camera;
+                                        Nexus_V1_SceneWindow saved_window = live_window;
+                                        Nexus_V1_GameplaySceneRenderReceipt saved = gameplay;
+                                        game.current_level = 2;
+                                        game.party_x = 32;
+                                        game.party_y = 31;
+                                        game.party_dir = NEXUS_DIR_NORTH;
+                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                            nexus_v1_game_scene_render(&pipeline_frame, &scene,
+                                                &work, &game, 1, 5, 0, camera.angles,
+                                                &camera, 0, 0, dm, (size_t)dm_size, parent,
+                                                parent, live_nodes, 128, &live_camera,
+                                                &live_window, &gameplay) ||
+                                            memcmp(&pipeline_frame, &direct_frame, sizeof(direct_frame)) ||
+                                            memcmp(&live_camera, &saved_camera, sizeof(live_camera)) ||
+                                            memcmp(&live_window, &saved_window, sizeof(live_window)) ||
+                                            memcmp(&gameplay, &saved, sizeof(gameplay))) return 100;
+                                    }
+                                    {
+                                        const char *level_path = getenv("FIRESTAFF_NEXUS_GRID_LEVEL01");
+                                        if (level_path && *level_path) {
+                                            static Nexus_V1_Level game_level;
+                                            static Nexus_V1_TitleSceneTransform expected_nodes[128];
+                                            Nexus_V1_GridTextureFlags flags = {{0},0,0,0};
+                                            Nexus_V1_TitleSceneRenderInput game_scene = scene;
+                                            Nexus_V1_GameState game = {0};
+                                            Nexus_V1_SceneCamera expected_camera;
+                                            Nexus_V1_SceneWindow expected_window;
+                                            int level_size;
+                                            size_t expected_count;
+                                            uint8_t *level_data = load(level_path, &level_size);
+                                            game.current_level = 1;
+                                            game.party_x = 29;
+                                            game.party_y = 47;
+                                            game.party_dir = NEXUS_DIR_NORTH;
+                                            if (!level_data ||
+                                                nexus_v1_level_load(&game_level, level_data, level_size, 0) ||
+                                                !nexus_v1_scene_grid_texture_flags(level_data,
+                                                    (size_t)level_size, &flags) ||
+                                                !nexus_v1_game_scene_transforms(&game, 1, level_data,
+                                                    (size_t)level_size, 5, 0xe666, camera.angles,
+                                                    &camera, 0, 0, dm, (size_t)dm_size, parent, parent,
+                                                    &expected_camera, &expected_window, expected_nodes,
+                                                    128, &expected_count)) return 101;
+                                            game_scene.dgn = level_data;
+                                            game_scene.dgn_size = level_size;
+                                            game_scene.level = &game_level;
+                                            game_scene.grid_flags = flags.flags;
+                                            game_scene.nodes = expected_nodes;
+                                            game_scene.node_count = expected_count;
+                                            game_scene.window = &expected_window;
+                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                    queue_tails, 512, queue_links, queued_faces, 8192))
+                                                return 102;
+                                            if (nexus_v1_gameplay_scene_render(&pipeline_frame,
+                                                    &game_scene, &work, &gameplay)) {
+                                                static Nexus_V1_Vdp2SceneFrame expected_frame;
+                                                expected_frame = pipeline_frame;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_game_scene_render(&pipeline_frame, &game_scene,
+                                                        &work, &game, 1, 5, 0xe666, camera.angles,
+                                                        &camera, 0, 0, dm, (size_t)dm_size, parent, parent,
+                                                        live_nodes, 128, &live_camera, &live_window, &gameplay) ||
+                                                    memcmp(&pipeline_frame, &expected_frame, sizeof(expected_frame)) ||
+                                                    memcmp(&live_camera, &expected_camera, sizeof(live_camera)) ||
+                                                    memcmp(&live_window, &expected_window, sizeof(live_window)))
+                                                    return 103;
+                                            } else {
+                                                static Nexus_V1_Vdp2SceneFrame saved_frame;
+                                                Nexus_V1_SceneCamera saved_camera = live_camera;
+                                                Nexus_V1_SceneWindow saved_window = live_window;
+                                                Nexus_V1_GameplaySceneRenderReceipt saved = gameplay;
+                                                saved_frame = pipeline_frame;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    nexus_v1_game_scene_render(&pipeline_frame, &game_scene,
+                                                        &work, &game, 1, 5, 0xe666, camera.angles,
+                                                        &camera, 0, 0, dm, (size_t)dm_size, parent, parent,
+                                                        live_nodes, 128, &live_camera, &live_window, &gameplay) ||
+                                                    memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                                    memcmp(&live_camera, &saved_camera, sizeof(saved_camera)) ||
+                                                    memcmp(&live_window, &saved_window, sizeof(saved_window)) ||
+                                                    memcmp(&gameplay, &saved, sizeof(saved))) return 104;
+                                                fprintf(stderr, "Retail start scene remains outside compositor support\n");
+                                            }
+                                            free(level_data);
+                                        }
+                                    }
                                 }
                                 scene.display = &base;
                                 for (k = 0; k < 3; ++k) free(parts[k]);

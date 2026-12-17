@@ -518,6 +518,13 @@ authenticated frame-300 gameplay display to verify pipeline dispatch. This
 combination does not establish same-frame gameplay parity. The live engine
 still lacks the complete source-state binding and presentation path.
 
+The native game-state adapter can now select and submit the scene using the
+party cell and cardinal direction. It requires the caller to bind the
+matching level, camera offsets and hardware state. It preserves the frame,
+camera, window and receipt on failure. The LEV01 start test verifies
+transform selection and rejection behavior. Its captured display fixture
+does not yet produce an admitted LEV01 gameplay frame.
+
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
 The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and

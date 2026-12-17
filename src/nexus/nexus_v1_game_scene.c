@@ -24,3 +24,38 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
         height_offset, vertical_step, dm, dm_size, camera_parent, scene_parent,
         camera, window, output, capacity, count);
 }
+
+int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_GameState *game, int dgn_level, uint32_t radius,
+    int32_t vertical_offset, const uint16_t tilt[3],
+    const Nexus_V1_SceneCamera *previous, int32_t height_offset,
+    int16_t vertical_step, const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt)
+{
+    Nexus_V1_SceneCamera next_camera;
+    Nexus_V1_SceneWindow next_window;
+    Nexus_V1_TitleSceneRenderInput scene;
+    size_t count = 0;
+    if (!frame || !scene_template || !scene_template->dgn ||
+        scene_template->dgn_size <= 0 || !workspace || !workspace->queue ||
+        workspace->queue->count || !camera || !window || !receipt)
+        return 0;
+    scene = *scene_template;
+    if (!nexus_v1_game_scene_transforms(game, dgn_level, scene.dgn,
+            (size_t)scene.dgn_size, radius, vertical_offset, tilt, previous,
+            height_offset, vertical_step, dm, dm_size, camera_parent,
+            scene_parent, &next_camera, &next_window, transforms, capacity, &count))
+        return 0;
+    scene.nodes = transforms;
+    scene.node_count = count;
+    scene.window = &next_window;
+    if (!nexus_v1_gameplay_scene_render(frame, &scene, workspace, receipt)) return 0;
+    *camera = next_camera;
+    *window = next_window;
+    return 1;
+}
