@@ -1,14 +1,15 @@
 #include "nexus_v1_title_scene_render.h"
 #include <string.h>
 
-int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *in, Nexus_V1_TitleSceneRenderWorkspace *ws,
-    Nexus_V1_TitleSceneRenderReceipt *receipt)
+    Nexus_V1_TitleSceneRenderReceipt *title_receipt,
+    Nexus_V1_GameplaySceneRenderReceipt *gameplay_receipt)
 {
     Nexus_V1_TitleSceneRenderReceipt result = {0};
     Nexus_V1_Vdp2SceneInput display;
     size_t i;
-    if (!frame || !in || !ws || !receipt || !in->nodes || in->node_count < 2 ||
+    if (!frame || !in || !ws || (!title_receipt && !gameplay_receipt) || !in->nodes || in->node_count < 2 ||
         in->node_count > 256 || !in->window || !in->level || !in->dgn ||
         in->dgn_size <= 0 || !in->source_hash_verified || !in->grid_flags ||
         !in->direction || !in->candidates || !in->bank || !in->packet || !in->raster ||
@@ -68,9 +69,35 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
             ws->raster, &result.draws)) return 0;
     display = *in->display;
     display.display = ws->surface;
-    if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &result.composition)) return 0;
-    *receipt = result;
+    if (gameplay_receipt) {
+        Nexus_V1_GameplaySceneRenderReceipt gameplay;
+        if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &display, &gameplay.composition))
+            return 0;
+        gameplay.nodes = result.nodes;
+        gameplay.queued = result.queued;
+        gameplay.draws = result.draws;
+        *gameplay_receipt = gameplay;
+    } else {
+        if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &result.composition)) return 0;
+        *title_receipt = result;
+    }
     return 1;
+}
+
+int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    Nexus_V1_TitleSceneRenderReceipt *receipt)
+{
+    return render_scene(frame, input, workspace, receipt, NULL);
+}
+
+int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt)
+{
+    return render_scene(frame, input, workspace, NULL, receipt);
 }
 
 int nexus_v1_live_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,

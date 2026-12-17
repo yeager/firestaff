@@ -691,6 +691,23 @@ int main(int argc, char **argv)
                                     !memcmp(&pipeline_frame, &frame, sizeof(frame)));
                             return 59;
                         }
+                        /* The captured title profile must not be admitted as a
+                         * gameplay frame. Rejection preserves both outputs. */
+                        {
+                            Nexus_V1_GameplaySceneRenderReceipt gameplay, old_gameplay;
+                            static Nexus_V1_Vdp2SceneFrame old_frame;
+                            old_frame = pipeline_frame;
+                            memset(&gameplay, 0x55, sizeof(gameplay));
+                            old_gameplay = gameplay;
+                            memset(a.camera, 0, sizeof(a.camera));
+                            memset(a.screen, 0, sizeof(a.screen));
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                nexus_v1_gameplay_scene_render(&pipeline_frame, &scene,
+                                    &work, &gameplay) ||
+                                memcmp(&gameplay, &old_gameplay, sizeof(gameplay)) ||
+                                memcmp(&pipeline_frame, &old_frame, sizeof(old_frame))) return 66;
+                        }
                         /* Retain partial projection writes across nodes, starting
                          * with an explicitly cleared frame workspace. */
                         memset(a.camera, 0, sizeof(a.camera));

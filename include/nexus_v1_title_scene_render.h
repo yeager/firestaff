@@ -54,6 +54,21 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_TitleSceneRenderReceipt *receipt);
 
+typedef struct {
+    size_t nodes, queued;
+    Nexus_V1_SceneVdp1BatchReceipt draws;
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+} Nexus_V1_GameplaySceneRenderReceipt;
+
+/* Render a source-bound scene using the gameplay VDP2 profile. The caller
+ * supplies the live graph, matching hardware state and source ownership.
+ * The supported graph currently requires an empty ceiling window. Frame
+ * and receipt change only on success. Workspace may change on failure. */
+int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt);
+
 /* Select and render the supported title scene from an entity pose. The
  * template supplies source and hardware state. Its nodes and window are
  * replaced by the pose-derived values. Scratch buffers may change on failure.
