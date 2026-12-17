@@ -2405,3 +2405,13 @@ that route against all 71,680 reference pixels. The title projection test
 checks that a valid source batch cannot publish when VDP2 state is missing.
 The live engine still needs to supply a complete ordered draw list and
 same-frame VDP2 state.
+
+The frame-1605 Ymir capture exposes 13,031 pixels with no foreground layer.
+The compositor reads the VDP2 back-screen table for those pixels. BKTA selects
+the word address and its high mode bit selects a separate word per scanline,
+following Ymir's `VDP2DrawLineColorAndBackScreens`. The pinned frame test
+compares all 71,680 RGB pixels and changes the captured back table in memory
+to check scanline addressing and foreground preservation. Nonzero color
+offsets and back-screen shadows remain outside this bounded profile. Set
+`FIRESTAFF_NEXUS_FRAME1605_COMPOSITION_DIR` to the capture directory containing
+`snapshots` and `rendered` to run `nexus_v1_vdp2_scene_frame1605_real`.

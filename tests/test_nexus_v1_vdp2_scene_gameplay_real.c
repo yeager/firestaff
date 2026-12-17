@@ -1,5 +1,6 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
+#include "nexus_v1_vdp2_tilemap_capture_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,7 @@ int main(int argc, char **argv)
     Nexus_V1_SceneFrameReceipt frame_receipt = {0};
     size_t x, y, matches = 0;
     int result = 1;
+    int capture_only = argc == 7 && strcmp(argv[6], "--capture") == 0;
     if ((argc != 6 && argc != 7) || !display || !frame || !composed || !fbs || !vram || !cram || !reference)
         goto done;
     if (!read_exact(argv[1], fbs, NEXUS_V1_SATURN_VDP1_VRAM_BYTES) ||
@@ -44,7 +46,7 @@ int main(int argc, char **argv)
         display->words[y * NEXUS_FB_W + x] =
             (uint16_t)(((uint16_t)fbs[offset] << 8U) | fbs[offset + 1U]);
     }
-    if (argc == 7) {
+    if (argc == 7 && !capture_only) {
         const size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 2U;
         uint8_t *native = malloc(bytes);
         if (!native || !read_exact(argv[6], native, bytes)) {
@@ -70,10 +72,30 @@ int main(int argc, char **argv)
     if (nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt) ||
         frame->rgba[0] != UINT32_C(0x55555555)) goto done;
     input.display_state_verified = 1;
-    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt) ||
-        !receipt.valid || receipt.vdp1_rgb_pixels != 65500 ||
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) {
+        fprintf(stderr, "Gameplay compositor rejected the display state\n");
+        if (capture_only) {
+            Nexus_V1_Vdp2YmirPriorityStackPlane *plane = malloc(sizeof(*plane));
+            Nexus_V1_Vdp2YmirPriorityStackReceipt diagnostic = {0};
+            if (plane) {
+                nexus_v1_vdp2_capture_compose_ymir_priority_stack(plane, fbs,
+                    NEXUS_V1_SATURN_VDP1_VRAM_BYTES, vram,
+                    NEXUS_V1_SATURN_VDP2_VRAM_BYTES, cram,
+                    NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, sizeof(registers),
+                    NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 1, &diagnostic);
+                fprintf(stderr, "registers=%d priority=%d color=%d shadow=%d empty=%d\n",
+                    diagnostic.registers_verified, diagnostic.pixel_priority_stack_verified,
+                    diagnostic.color_calculation_cases_unsupported,
+                    diagnostic.shadow_cases_unsupported, diagnostic.empty_pixels);
+                free(plane);
+            }
+        }
+        goto done;
+    }
+    if (!receipt.valid || (capture_only && receipt.back_pixels != 13031) ||
+        (!capture_only && (receipt.vdp1_rgb_pixels != 65500 ||
         receipt.vdp1_palette_pixels != 491 || receipt.nbg0_pixels != 2110 ||
-        receipt.nbg1_pixels != 74 || receipt.nbg2_pixels != 3505) goto done;
+        receipt.nbg1_pixels != 74 || receipt.nbg2_pixels != 3505))) goto done;
     memset(composed, 0x55, sizeof(*composed));
     if (!nexus_v1_vdp2_scene_render_gameplay(composed, &input, NULL, 0, 0,
             NULL, NULL, 0, NULL, &frame_receipt) ||
@@ -91,6 +113,29 @@ int main(int argc, char **argv)
     }
     printf("Gameplay scene RGB matches: %zu/%u\n", matches,
            (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
+    if (capture_only && matches == NEXUS_FB_W * NEXUS_FB_H) {
+        size_t changed = 0;
+        /* Perturb the captured per-line back table to verify addressing and
+         * that foreground pixels retain their original composition. */
+        for (y = 0; y < NEXUS_FB_H; ++y) {
+            size_t address = 0x7f000U + y * 2U;
+            vram[address] = 0;
+            vram[address + 1U] = (uint8_t)((y & 1U) ? 0xe0U : 0x1fU);
+            if (y & 1U) vram[address] = 0x03U;
+        }
+        input.display_state_verified = 1;
+        if (!nexus_v1_vdp2_scene_compose_gameplay(composed, &input, &receipt) ||
+            receipt.back_pixels != 13031) goto done;
+        for (x = 0; x < NEXUS_FB_W * NEXUS_FB_H; ++x) {
+            if (frame->rgba[x] != composed->rgba[x]) {
+                uint32_t expected = ((x / NEXUS_FB_W) & 1U)
+                    ? UINT32_C(0xff00f800) : UINT32_C(0xfff80000);
+                if (composed->rgba[x] != expected) goto done;
+                ++changed;
+            }
+        }
+        if (changed != 13031U) goto done;
+    }
     if (matches == NEXUS_FB_W * NEXUS_FB_H) result = 0;
 done:
     free(reference); free(cram); free(vram); free(fbs); free(composed); free(frame); free(display);

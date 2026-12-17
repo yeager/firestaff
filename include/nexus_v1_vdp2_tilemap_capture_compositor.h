@@ -20,6 +20,7 @@
 #define NEXUS_V1_VDP2_STACK_LAYER_NBG0 1U
 #define NEXUS_V1_VDP2_STACK_LAYER_NBG1 2U
 #define NEXUS_V1_VDP2_STACK_LAYER_NBG2 3U
+#define NEXUS_V1_VDP2_STACK_LAYER_BACK 4U
 #define NEXUS_V1_VDP2_STACK_LAYER_EMPTY 255U
 
 typedef struct {
@@ -216,6 +217,7 @@ typedef struct {
     int nbg1_pixels;
     int nbg2_pixels;
     int empty_pixels;
+    int back_pixels;
 } Nexus_V1_Vdp2YmirPriorityStackReceipt;
 
 int nexus_v1_vdp2_capture_compose_ymir_priority_stack(

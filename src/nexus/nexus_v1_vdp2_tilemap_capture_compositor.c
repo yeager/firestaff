@@ -1009,7 +1009,10 @@ static int compose_verified_priority_stack(
         STACK_REG(0x42U) != 0U || STACK_REG(0x44U) != 0x1717U ||
         STACK_REG(0x46U) != 0x1717U || STACK_REG(0x48U) != 0x1818U ||
         STACK_REG(0x4aU) != 0x1818U || STACK_REG(0xe4U) != 0U ||
-        craofb != 0U || STACK_REG(0xf8U) != 0x0404U ||
+        craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
+        STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||
+        STACK_REG(0x11aU) || STACK_REG(0x11cU) || STACK_REG(0x11eU) ||
+        STACK_REG(0xf8U) != 0x0404U ||
         STACK_REG(0xfaU) != 0x0004U || sfprmd != 0x0015U ||
         ccctl != 0x0142U || STACK_REG(0xeeU) != 0x0004U ||
         spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
@@ -1124,7 +1127,18 @@ static int compose_verified_priority_stack(
     for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel) {
         uint8_t current = plane->top_layer_buffer[pixel];
         if (current == NEXUS_V1_VDP2_STACK_LAYER_EMPTY) {
-            ++receipt.empty_pixels;
+            /* Ymir VDP2DrawLineColorAndBackScreens reads BKTA in word
+             * units, optionally advancing one word per scanline. */
+            uint32_t upper = STACK_REG(0xacU);
+            uint32_t address = ((upper & 7U) << 17U) |
+                               ((uint32_t)STACK_REG(0xaeU) << 1U);
+            if (upper & 0x8000U)
+                address += (uint32_t)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH) * 2U;
+            address &= 0x7fffeU;
+            plane->rgba_buffer[pixel] = ymir_rgb555_shift(
+                read_vram16_ordered(vdp2_vram + address, register_byte_order));
+            plane->top_layer_buffer[pixel] = NEXUS_V1_VDP2_STACK_LAYER_BACK;
+            ++receipt.back_pixels;
             continue;
         }
         switch (current) {
@@ -1140,6 +1154,7 @@ static int compose_verified_priority_stack(
         case NEXUS_V1_VDP2_STACK_LAYER_NBG0: ++receipt.nbg0_pixels; break;
         case NEXUS_V1_VDP2_STACK_LAYER_NBG1: ++receipt.nbg1_pixels; break;
         case NEXUS_V1_VDP2_STACK_LAYER_NBG2: ++receipt.nbg2_pixels; break;
+        case NEXUS_V1_VDP2_STACK_LAYER_BACK: ++receipt.back_pixels; break;
         default: goto cleanup;
         }
     }
@@ -1212,6 +1227,7 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     result.nbg0_pixels = stack_receipt.nbg0_pixels;
     result.nbg1_pixels = stack_receipt.nbg1_pixels;
     result.nbg2_pixels = stack_receipt.nbg2_pixels;
+    result.back_pixels = stack_receipt.back_pixels;
     ok = 1;
 done:
     free(plane);

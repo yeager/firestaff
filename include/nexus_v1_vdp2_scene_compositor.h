@@ -32,6 +32,7 @@ typedef struct {
     int valid;
     int vdp1_rgb_pixels, vdp1_palette_pixels;
     int nbg0_pixels, nbg1_pixels, nbg2_pixels;
+    int back_pixels;
 } Nexus_V1_Vdp2SceneGameplayReceipt;
 
 /* Compose the bounded zero-scroll NBG0/NBG1/NBG2 gameplay register profile.
