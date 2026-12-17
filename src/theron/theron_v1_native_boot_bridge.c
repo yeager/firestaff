@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cdda_play_continue.h"
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_native_game_timed.h"
@@ -34,7 +35,8 @@ struct TheronV1NativeBootBridge {
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase;
     bool ram_graphics,ram_done;
-    bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done;
+    TheronV1CddaPlayContinuation play_continuation;
+    bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     char track_md5[33];
 };
 
@@ -573,13 +575,26 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->play_continuing) {
+            unsigned cycles=0;
+            TheronV1CddaPlayContinueResult r=theron_v1_syscard_cdda_play_continue_step(
+                &b->play_continuation,&h->bus,&h->cpu,&cycles);
+            if (r==THERON_CDDA_CONTINUE_INVALID) return fail(b);
+            if (r==THERON_CDDA_CONTINUE_BOUNDARY) return boundary(b,0);
+            if (r==THERON_CDDA_CONTINUE_DONE) {
+                b->play_continuing=false; b->play_done=true;
+            }
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->play_handoff) {
             unsigned cycles=0;
             TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
                 &h->bus,&h->cpu,&cycles);
             if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
             if (r==THERON_CDDA_PLAY_HANDSHAKE_RETURN) {
-                b->play_handoff=false; b->play_done=true;
+                b->play_handoff=false; b->play_continuing=true;
             }
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);

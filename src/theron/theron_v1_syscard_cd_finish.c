@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_syscard_cd_finish.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -16,6 +17,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cdda_play_caller(b,sp,off)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
     if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
         frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31))
@@ -47,7 +49,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool statusframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return (frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0xe6,0xec) ||
+{ return (frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x45,0xee) || frame(b,sp,off,0xe6,0xec) ||
     frame(b,sp,off,0x18,0xf0)) && outer(b,sp,off+2u); }
 static bool waitframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 { return frame(b,sp,off,0xd5,0xe9) && statusframe(b,sp,off+2u); }

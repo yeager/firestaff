@@ -51,10 +51,15 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     return rd(b,(uint16_t)(a-2u),&op) && rd(b,(uint16_t)(a-1u),&l) &&
         rd(b,a,&h) && op==0x20u && l==0x12u && h==0xe0u;
 }
+bool theron_v1_syscard_cdda_play_caller(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off)
+{
+    return b && b->bound && outer(b,sp,off);
+}
 bool theron_v1_syscard_cdda_play_context(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
-    return b && b->bound && frame(b,sp,off,0xee42u) && outer(b,sp,off+2u);
+    return b && b->bound && (frame(b,sp,off,0xee42u) || frame(b,sp,off,0xeec0u)) && outer(b,sp,off+2u);
 }
 /* The source saves registers, clears the CDB, then selects the BH=$80
  * track-address branch. Other address modes are intentionally unsupported. */

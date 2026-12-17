@@ -70985,6 +70985,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_syscard_cdda_play_prefix COMMAND test_theron_v1_syscard_cdda_play_prefix)
     set_tests_properties(theron_v1_syscard_cdda_play_prefix PROPERTIES
         LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_syscard_cdda_play_continue tests/test_theron_v1_syscard_cdda_play_continue.c)
+    target_link_libraries(test_theron_v1_syscard_cdda_play_continue PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cdda_play_continue PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cdda_play_continue PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
     add_executable(test_theron_v1_syscard_cdda_play_handshake tests/test_theron_v1_syscard_cdda_play_handshake.c)
     target_link_libraries(test_theron_v1_syscard_cdda_play_handshake PRIVATE firestaff_theron)
     if(MSVC)
@@ -71737,6 +71744,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_native_frontend_cdda PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_test(NAME theron_v1_syscard_cdda_play_continue_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cdda_play_continue.py")
+    set_tests_properties(theron_v1_syscard_cdda_play_continue_source PROPERTIES
+        LABELS "theron;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_cdda_play_prefix_source COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cdda_play_prefix.py")
     set_tests_properties(theron_v1_syscard_cdda_play_prefix_source PROPERTIES
@@ -71770,6 +71781,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend_cdda>"
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_frontend_cdda_${region} PROPERTIES
+            LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_syscard_cdda_play_continue_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_syscard_cdda_play_continue>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_syscard_cdda_play_continue_${region} PROPERTIES
             LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_syscard_cdda_play_handshake_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"

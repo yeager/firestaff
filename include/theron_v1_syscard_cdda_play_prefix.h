@@ -14,6 +14,7 @@ typedef enum {
  * No firmware image is used at runtime. */
 TheronV1CddaPlayPrefixResult theron_v1_syscard_cdda_play_prefix_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
-/* Validate the $EE42 return frame and the original regional CD_PLAY caller. */
+/* Validate the $EE42/$EEC0 return frame and original regional caller. */
+bool theron_v1_syscard_cdda_play_caller(TheronV1SceneColdMappedBus *,uint8_t,unsigned);
 bool theron_v1_syscard_cdda_play_context(TheronV1SceneColdMappedBus *,uint8_t,unsigned);
 #endif

@@ -21,6 +21,6 @@ TheronV1CddaPlayHandshakeResult theron_v1_syscard_cdda_play_handshake_step(
         ok=r==THERON_CD_SELECT_STEP;
     }
     if (!ok) return THERON_CDDA_PLAY_HANDSHAKE_INVALID;
-    if (cpu->pc==0xee43u) return THERON_CDDA_PLAY_HANDSHAKE_RETURN;
+    if (cpu->pc==0xee43u || cpu->pc==0xeec1u) return THERON_CDDA_PLAY_HANDSHAKE_RETURN;
     return THERON_CDDA_PLAY_HANDSHAKE_STEP;
 }

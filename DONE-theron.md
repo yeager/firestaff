@@ -1,3 +1,7 @@
+## 2026-12-17 — execute the second CD_PLAY command
+
+- Verify source-timed status and D9 command completion through $EEC1 with original JP/US media. Final BIOS return and error paths remain open.
+
 ## 2026-12-17 — execute the main palette upload
 
 - Extend the timed main initializer through the regional palette upload and mapped RAM writer to the $D57F far call.
