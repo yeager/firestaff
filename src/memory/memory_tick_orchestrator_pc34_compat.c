@@ -15415,7 +15415,9 @@ static int orch_apply_door_group_damage_f0191_compat(
         memset(&damage, 0, sizeof(damage));
         damage.damageApplied = baseAttack +
             F0732_COMBAT_RngRandom_Compat(&world->masterRng, rngModulus);
-        if (damage.damageApplied < 1) damage.damageApplied = 1;
+        /* F0191 may produce zero for attack 1. The source still consumes
+         * this draw, but a living creature takes no damage. */
+        if (damage.damageApplied == 0) continue;
         memset(&damageApplyPlan, 0, sizeof(damageApplyPlan));
         if (!dm1_v1_melee_apply_group_damage_plan_f0190_pc34(
                 &damage, group, creatureIndex, &damageApplyPlan) ||

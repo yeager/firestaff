@@ -509,6 +509,21 @@ static void test_damage_all_creatures(void) {
     int r = dm1_damage_all_creatures(&g, 100);
     CHECK(r == DM1_OUTCOME_KILLED_ALL, "100 attack on 5hp creatures should kill all");
 
+    /* F0191 adds RANDOM(2) to zero for an attack of one. A zero
+     * roll must leave a one-health creature alive. */
+    dm1_combat_init_group(&g);
+    g.info.defense = 0;
+    g.count = 0;
+    g.creatures[0].health = 1;
+    dm1_combat_seed_rng(1);
+    CHECK(dm1_damage_all_creatures(&g, 1) == DM1_OUTCOME_KILLED_NONE &&
+          g.creatures[0].health == 1, "F0191 permits zero damage on a low roll");
+    dm1_combat_seed_rng(6);
+    CHECK(dm1_combat_random(2) == 1, "reference seed yields a positive roll");
+    dm1_combat_seed_rng(6);
+    CHECK(dm1_damage_all_creatures(&g, 1) == DM1_OUTCOME_KILLED_ALL,
+          "F0191 positive roll kills a one-health creature");
+
     PASS();
 }
 

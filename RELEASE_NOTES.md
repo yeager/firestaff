@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Allow zero damage on the DM1 F0191 low roll.
+
 - Preserve DM2 champion flags during pending leader selection.
 
 - Apply source dexterity bounds for DM1 Amiga and IIGS creature attacks.

@@ -789,7 +789,8 @@ int dm1_damage_all_creatures(DM1_CreatureGroup* group, int attack) {
     /* Iterate backwards (higher indices first) since removal shifts */
     int creatureIdx = group->count;
     do {
-        int actualAttack = dm1_max(1, baseAttack + dm1_combat_random(randomAttack > 0 ? randomAttack : 1));
+        /* F0191 permits zero damage when attack is one and RANDOM(2) is zero. */
+        int actualAttack = baseAttack + dm1_combat_random(randomAttack);
         int outcome = dm1_creature_take_damage(group, creatureIdx, actualAttack);
         if (outcome) {
             killedSome = 1;
