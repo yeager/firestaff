@@ -35,6 +35,12 @@ class SceneTransform(C.Structure):
                 ("parent", C.c_uint32), ("matrix", C.c_int32 * 12)]
 
 
+class TitleSceneNode(C.Structure):
+    _fields_ = [("mesh_source", C.c_uint32), ("mesh_index", C.c_uint32),
+                ("first_child", C.c_uint32), ("next", C.c_uint32),
+                ("placement", Placement)]
+
+
 def main():
     bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
     lev00 = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_LEV00")
@@ -81,6 +87,12 @@ def main():
                                  C.c_void_p, C.c_size_t, C.POINTER(C.c_int32),
                                  C.POINTER(SceneTransform), C.c_size_t,
                                  C.POINTER(C.c_size_t)]
+    title_graph = lib.nexus_v1_title_scene_graph
+    title_graph.argtypes = [C.c_void_p, C.c_size_t, C.c_int32, C.c_int32, C.c_uint32,
+                            C.POINTER(TitleSceneNode), C.c_size_t, C.POINTER(C.c_size_t)]
+    build_pool = lib.nexus_v1_title_scene_build_pool
+    build_pool.argtypes = [C.POINTER(TitleSceneNode), C.c_size_t,
+                           C.POINTER(C.c_uint32), C.c_void_p, C.c_size_t, C.c_uint32]
     Matrix = C.c_int32 * 12
     parent = Matrix(65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0)
     n = C.c_size_t()
@@ -171,7 +183,35 @@ def main():
                                    parent if i == 0 else root_matrix, expected_matrix) or
                 tuple(transform_row.matrix) != tuple(expected_matrix)):
             raise ValueError(f"Constructed graph transform mismatch at {i}")
-    print("59 source placements, transforms and sibling order match; external tail remains")
+    title_nodes = (TitleSceneNode * 61)()
+    title_count = C.c_size_t()
+    if not title_graph(dgn, len(dgn), 32, 31, 5, title_nodes, 61, C.byref(title_count)) \
+            or title_count.value != 61:
+        raise ValueError("Title graph construction failed")
+    captured_nodes, mesh_addresses = [], (C.c_uint32 * 61)()
+    current = 0x06067634
+    for i in range(61):
+        if not current:
+            raise ValueError("Captured title graph ended early")
+        captured_nodes.append(current)
+        mesh_addresses[i], = read(current + 24, "I")
+        current, = read(current + (32 if i == 0 else 28), "I")
+    if current:
+        raise ValueError("Captured title graph has an unexpected tail")
+    title_pool = C.create_string_buffer(61 * 0x34)
+    if not build_pool(title_nodes, 61, mesh_addresses, title_pool, len(title_pool), 0x06067634):
+        raise ValueError("Title traversal pool construction failed")
+    for i, address in enumerate(captured_nodes):
+        offset = i * 0x34
+        if address != 0x06067634 + offset or title_pool.raw[offset:offset + 36] != \
+                ram[address - 0x06000000:address - 0x06000000 + 36]:
+            raise ValueError(f"Title traversal pool mismatch at {i}")
+    title_nodes[1].next = 99
+    before = title_pool.raw
+    if build_pool(title_nodes, 61, mesh_addresses, title_pool, len(title_pool), 0x06067634) \
+            or title_pool.raw != before:
+        raise ValueError("Invalid title links changed the pool")
+    print("61 title traversal nodes and 59 source placements match the captured hierarchy")
     return 0
 
 

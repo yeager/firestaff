@@ -275,3 +275,11 @@ The real placement test constructs all 59 supported nodes and compares their
 The header and mesh addresses are taken from the capture in this test.
 Live header allocation, mesh relocation, root selection and the external tail
 remain unbound.
+
+`nexus_v1_title_scene_build_pool` materializes the supported title graph,
+including its two built-in nodes, using caller-resolved mesh addresses. The
+fresh title pool uses consecutive header indices. The real-data test compares
+all 61 traversal prefixes and links against the authenticated title WRAM and
+checks graph transforms. Mesh address resolution and the outer scene root
+remain the caller's responsibility. The test takes mesh addresses from the
+capture, so it does not prove live allocation or relocation.

@@ -33,4 +33,12 @@ int nexus_v1_scene_window(int32_t center_x, int32_t center_z, uint32_t radius,
 int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     int32_t center_x, int32_t center_z, uint32_t radius,
     Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
+
+/* Materialize the supported fresh title hierarchy in 0x34-byte traversal
+ * records. Mesh addresses must be resolved by the caller in graph order,
+ * including the two built-in meshes. The observed fresh allocation uses
+ * consecutive node header indices. Output is unchanged on failure. */
+int nexus_v1_title_scene_build_pool(const Nexus_V1_TitleSceneNode *nodes,
+    size_t count, const uint32_t *mesh_addresses, uint8_t *pool,
+    size_t pool_size, uint32_t base);
 #endif

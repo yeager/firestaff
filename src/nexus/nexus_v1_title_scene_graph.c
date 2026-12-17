@@ -70,3 +70,43 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     free(placements);
     return 1;
 }
+
+int nexus_v1_title_scene_build_pool(const Nexus_V1_TitleSceneNode *nodes,
+    size_t count, const uint32_t *meshes, uint8_t *pool, size_t pool_size,
+    uint32_t base)
+{
+    const size_t stride = 0x34U;
+    uint8_t *pending;
+    uint32_t previous = 0, address = 0;
+    size_t used = 0, i;
+    int ok = 0;
+    if (!nodes || !meshes || !pool || count < 2U || count > 256U ||
+        count > pool_size / stride || !base || (base & 3U) ||
+        count - 1U > (UINT32_MAX - base) / stride ||
+        nodes[0].first_child != 1U || nodes[0].next != UINT32_MAX)
+        return 0;
+    for (i = 0; i < count; ++i) {
+        if (!meshes[i] ||
+            nodes[i].mesh_source != (uint32_t)((i == 0U || i + 1U == count)
+                ? NEXUS_V1_SCENE_BUILTIN_MESH : NEXUS_V1_SCENE_RETAIL_MESH) ||
+            (i && (nodes[i].first_child != UINT32_MAX ||
+                   nodes[i].next != (i + 1U < count ? (uint32_t)(i + 1U) : UINT32_MAX))))
+            return 0;
+    }
+    pending = (uint8_t *)calloc(count, stride);
+    if (!pending) return 0;
+    for (i = 0; i < count; ++i) {
+        /* In the observed fresh title pool the header word is the
+         * consecutive record index. The first child follows the root;
+         * subsequent records are siblings. */
+        if (!nexus_v1_scene_placement_append(&nodes[i].placement, (uint16_t)i,
+                meshes[i], pending, count * stride, base, &used, previous,
+                i > 1U, &address)) goto done;
+        previous = address;
+    }
+    memcpy(pool, pending, count * stride);
+    ok = 1;
+done:
+    free(pending);
+    return ok;
+}
