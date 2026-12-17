@@ -1006,6 +1006,26 @@ static int test_hud_name_pixels(DM2_V1_BootProfile *profile,
     return checked > 0;
 }
 
+/* Two ways of entering the same spell panel must produce the same HUD.
+ * No game tick runs between frames. The last physical hand must not
+ * overwrite the source-selected spell sentinel in the hand graphics. */
+static int test_spell_hand_overlay(DM2_V1_BootProfile *profile)
+{
+    uint8_t first[320 * 200] = {0}, second[320 * 200] = {0};
+    DM2_V1_BootRuntimeRenderReceipt render;
+    int selected = 0;
+    for (int hero = 0; hero < 4 && !selected; ++hero)
+        selected = dm2_v1_runtime_activate_action_hand(hero, 0);
+    if (!selected || !dm2_v1_runtime_select_spell_champion(3) ||
+        !dm2_v1_boot_runtime_render_frame(profile, first, 320, 320, 200,
+                                         NULL, NULL, &render) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_select_spell_champion(3) ||
+        !dm2_v1_boot_runtime_render_frame(profile, second, 320, 320, 200,
+                                         NULL, NULL, &render)) return 0;
+    return memcmp(first, second, sizeof(first)) == 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1080,6 +1100,8 @@ int main(void)
             goto done;
         puts("PASS: retail DOS leader switch preserves the held object and updates HUD ownership");
     }
+
+    if (!test_spell_hand_overlay(launch.profile)) goto done;
 
     /* Retail backup has a moneybox in champion 3's second hand. */
     if (!dm2_v1_runtime_activate_action_hand(3, 1)) goto done;

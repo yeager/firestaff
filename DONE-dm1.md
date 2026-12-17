@@ -1,3 +1,7 @@
+## DM1 equipped speed boots (2026-12-17)
+
+The native movement pipeline now resolves equipped C194 boots before calculating movement delay. The public M11 movement regression checks the reduced delay.
+
 ## DM1 PC fuse endgame text (2026-12-17)
 
 I34E and I34M no longer execute the MEDIA130 endgame text walk. ReDMCSB ENDGAME.C places this walk in MEDIA130. The remaining F0666 and final cleanup timing still need verification.

@@ -1653,6 +1653,8 @@ int main(void)
             profile.runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
                 dagger;
             write_u16(raw + 18, ven_potion);
+            state.world.projectileDisabledMovementTicks = 0;
+            state.world.lastProjectileDisabledMovementDirection = -1;
             check(M11_GameView_SetV1LeaderHandObject(&state, chest),
                   "CSB leader hand can hold a filled chest before viewport throw");
             route_command = M11_GameView_GetV1MouseCommandForPoint(
@@ -1693,6 +1695,11 @@ int main(void)
                   "CSB left viewport throw preserves F0329 side-zero cell");
             check(state.world.projectiles.count == 0,
                   "CSB leader-hand throw does not allocate DM1 projectiles");
+            /* The accepted click consumes one source tick after F0328. */
+            check(state.world.projectileDisabledMovementTicks == 3 &&
+                      state.world.lastProjectileDisabledMovementDirection ==
+                          profile.runtime.party_dir,
+                  "CSB F0329/F0328 leader throw publishes and ages the source movement gate");
 
             projectile_count_before_m11 = profile.runtime.projectiles.count;
             check(M11_GameView_SetV1LeaderHandObject(&state, chest),

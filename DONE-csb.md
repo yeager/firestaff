@@ -1,3 +1,7 @@
+## CSB leader-hand throw movement gate (2026-12-17)
+
+F0329 throws now publish the F0328 movement lock and party direction. A public viewport-click regression checks the lock after the click's source tick.
+
 ## CSB fountain edition behavior (2026-12-17)
 
 Atari editions no longer refill the leader's water or request a swallow for an empty-hand fountain click. The front-wall sensor remains dispatched separately, and filled-container routes remain available. ReDMCSB CLIKVIEW.C:419–430 and focused runtime tests cover the edition split.

@@ -3,6 +3,7 @@
  * Synthetic raw owners exercise the public M11 idle API, not a test hook. */
 #include "m11_game_view.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include <stdio.h>
@@ -524,9 +525,42 @@ static int delayed_corridor_and_wall_targets(void)
     return ok;
 }
 
+/* F0310: actual equipped C194 boots reduce movement delay by one.
+ * The public movement route must resolve the native armour owner. */
+static int speed_boots_step(void)
+{
+    static Fixture f;
+    struct DungeonArmour_Compat armour;
+    unsigned char raw[4];
+    int ok;
+    if (!setup(&f,0,0,0)) return 0;
+    f.state.world.timeline.count=0;
+    f.state.world.party.direction=1;
+    f.squares[5]=0x20;
+    memset(&armour,0,sizeof(armour));
+    armour.next=THING_ENDOFLIST;
+    /* ObjectInfo first armour is 69. Its subtype 56 maps to icon 194. */
+    armour.type=56;
+    word(raw,THING_ENDOFLIST); word(raw+2,56);
+    f.things.armours=&armour; f.things.armourCount=1;
+    f.things.thingCounts[THING_TYPE_ARMOUR]=1;
+    f.things.rawThingData[THING_TYPE_ARMOUR]=raw;
+    f.state.world.party.champions[0].inventory[CHAMPION_SLOT_FEET]=THING_TYPE_ARMOUR<<10;
+    f.state.world.party.champions[0].load=0;
+    f.state.world.party.champions[0].maxLoad=100;
+    ok=expect(dm1_v1_dungeon_get_object_icon_index_pc34(&f.things,THING_TYPE_ARMOUR<<10,1)==194,
+              "native equipped speed boots resolve to C194");
+    (void)M11_GameView_HandleInput(&f.state,M12_MENU_INPUT_UP);
+    ok &= expect(f.state.world.party.mapX==1 && f.state.world.party.mapY==2 &&
+                 f.state.lastDm1V1MovementPipelineResult.core.timing.disabledMovementTicks==1,
+                 "public F0310 step applies equipped speed boots");
+    M11_Audio_Shutdown(&f.state.audioState);
+    return ok;
+}
+
 int main(void)
 {
-    return transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
+    return speed_boots_step() && transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
            normal_step_turn_and_decay() && normal_teleporter_hops(0) &&
            normal_teleporter_hops(1) && map_entry_scents(1) &&
            map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() &&

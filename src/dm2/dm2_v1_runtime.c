@@ -18162,6 +18162,8 @@ static void dm2_runtime_bind_source_hand_action(
     }
 
     player_index = rt->source_curacthero - 1;
+    /* Spell selection has no selected physical hand to draw. */
+    if (rt->source_selected_hand_action != rt->source_curactmode) return;
     raw = rt->session_snapshot.original_champion_records[player_index];
     if (raw[0x1d] > 3u) return;
     gdat_index = dm2_v1_viewport_hud_hand_action_graphic_index(

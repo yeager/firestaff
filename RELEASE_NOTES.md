@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Apply DM1 Boots of Speed to native movement timing.
+
+- Restore the CSB leader-hand throw movement gate and correct DM2 spell HUD hand overlays.
+
 - Match CSB fountain drinking behavior to the original Atari and MEDIA720 editions.
 
 - Correct CSB rope descent stamina, DM1 PC fuse text routing, and DM2 spell selection and hand highlighting.

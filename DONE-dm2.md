@@ -1,3 +1,7 @@
+## DM2 spell HUD hand overlay (2026-12-17)
+
+The active-hand HUD overlay no longer draws during spell selection. A DOS original-media regression compares frames reached from different physical hands without advancing the game. The focused run used refreshed runtime, boot and renderer objects with other libraries reused.
+
 ## DM2 DOS magic-map fixture (2026-12-17)
 
 The original-media moneybox test now sets the source map subtype for the stored-destination scout case. With fresh runtime, boot and renderer objects the full test passes against the local DOS English archive. Other linked libraries were reused for this focused check.

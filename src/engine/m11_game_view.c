@@ -44480,13 +44480,24 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
 
     if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
         return 0;
+    int footwearIcons[CHAMPION_MAX_PARTY];
+    for (int c = 0; c < CHAMPION_MAX_PARTY; ++c) {
+        int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+            state->world.things,
+            state->world.party.champions[c].inventory[CHAMPION_SLOT_FEET],
+            state->world.party.direction);
+        /* F0841's compatibility API uses its own C066 sentinel.
+         * Translate only native C194 boots at this boundary. */
+        footwearIcons[c] = icon == 194 /* C194_ICON_ARMOUR_BOOT_OF_SPEED */
+            ? LIFECYCLE_ICON_BOOT_OF_SPEED : LIFECYCLE_ICON_NONE;
+    }
     pipelineProcessed = DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
             &state->dm1V1MovementPipeline,
             state->world.dungeon,
             state->world.things,
             &state->world.party,
             state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
-            NULL,
+            footwearIcons,
             m11_dm1_english_input_identity(state) && state->dm1RawKeyboard.discard
                 ? m11_raw_keyboard_discard_sink : NULL, state,
             &state->lastDm1V1MovementPipelineResult);
@@ -71996,6 +72007,11 @@ static int m11_csb_f0329_throw_leader_hand(
         state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND] = restoredActionHand;
     }
+    /* CHAMPION.C F0328:2190-2191 publishes G0311/G0312 after
+     * F0212, including throws routed through F0329. */
+    state->world.projectileDisabledMovementTicks = 4;
+    state->world.lastProjectileDisabledMovementDirection =
+        state->world.party.direction;
     (void)projectileSlot;
     return 1;
 }
