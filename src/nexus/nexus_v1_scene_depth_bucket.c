@@ -116,6 +116,11 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < faces; ++i) {
             if (candidates[i].path != NEXUS_V1_FACE_TEXTURED) continue;
+            /* Four clip sentinel corners have zero raster area. */
+            if (candidates[i].texture.corners[0] == UINT32_C(0xffffff80) &&
+                candidates[i].texture.corners[1] == UINT32_C(0xffffff80) &&
+                candidates[i].texture.corners[2] == UINT32_C(0xffffff80) &&
+                candidates[i].texture.corners[3] == UINT32_C(0xffffff80)) continue;
             for (j = 0; j < 4; ++j)
                 if (p->faces[i].vertex_indexes[j] >= vertices) return 0;
             if (!nexus_v1_scene_face_depth_bucket(&p->faces[i], p->camera, vertices,

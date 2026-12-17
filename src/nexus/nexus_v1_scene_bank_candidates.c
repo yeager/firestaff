@@ -115,11 +115,14 @@ int nexus_v1_scene_ground_texture_face(const Nexus_V1_DgnStructure3Face *face,
     Nexus_V1_DgnStructure3Face *source_face)
 {
     Nexus_V1_DgnStructure3Face result;
-    unsigned slot;
+    unsigned slot, selector;
     if (!face || !candidate || !source_face || !(face->flags & 0x40u) ||
         candidate->path != NEXUS_V1_FACE_TEXTURED ||
-        (face->fill_selector & 0xc800u) || face->fill_selector < base) return 0;
-    slot = (unsigned)face->fill_selector - base;
+        (face->fill_selector & 0x3800u)) return 0;
+    /* The ground generator stores rotation in the high two bits. */
+    selector = face->fill_selector & 0x07ffu;
+    if (selector < base) return 0;
+    slot = selector - base;
     if (slot >= 32u || (unsigned)base + slot > 0x7ffu ||
         candidate->texture.descriptor_index != (unsigned)base + slot) return 0;
     result = *face;

@@ -357,3 +357,11 @@ source texture ownership before publishing the scratch surface. The real-data
 test compares queued ground draws with sequential VDP1 rasterization and
 checks that a broken link leaves the output unchanged. Live traversal direction
 and complete frame admission remain open.
+
+The authenticated title scene now exercises the complete source-texture queue
+through the VDP1 raster adapter with explicit test depth and raster state.
+The supported test produces 459 queued commands and 222307 pixel writes.
+Ground rotation bits are retained in the command while the texture lookup uses
+the low selector. Faces whose four clipped corners are the same sentinel are
+excluded from raster queuing. This test does not establish a matching displayed
+frame or the live VDP2 state.

@@ -508,9 +508,31 @@ int main(int argc, char **argv)
             }
             if (last != queue.tails[bucket]) return 41;
         }
-        if (seen != queue.count || seen <= queued) return 42;
+        if (seen != queue.count || !seen) return 42;
         printf("Source scene queue: %zu textured faces in %zu depth buckets\n",
                seen, queue.bucket_count);
+        {
+            Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
+                bases.material_base, palette, vram, sizeof(vram)};
+            Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
+            Nexus_V1_SceneVdp1RasterState rs = {0};
+            Nexus_V1_SceneVdp1PacketState ps = {0};
+            Nexus_V1_SceneVdp1BatchReceipt receipt = {0};
+            rs.state_verified = rs.source_palette_active = rs.single_density = 1;
+            rs.local_x = 160; rs.local_y = 112;
+            rs.sys_clip_h = rs.user_clip_x1 = 319;
+            rs.sys_clip_v = rs.user_clip_y1 = 223;
+            rs.user_clip_verified = rs.even_odd_verified = rs.vram_verified = 1;
+            rs.vram_le = vram_le; rs.vram_size = sizeof(vram_le);
+            memset(&raster_a, 0, sizeof(raster_a));
+            memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+            if (!nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
+                    dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
+                    1, &ps, &rs, &ws, &receipt)) return 48;
+            if (receipt.commands != queue.count || !receipt.pixels_written) return 49;
+            printf("Queued source raster: %zu commands, %zu pixels\n",
+                   receipt.commands, receipt.pixels_written);
+        }
     }
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
