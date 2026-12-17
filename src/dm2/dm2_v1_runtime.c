@@ -8763,6 +8763,9 @@ typedef struct {
     int map;
     int x;
     int y;
+    int table_x;
+    int table_y;
+    int table_position_valid;
     unsigned long game_tick;
 } DM2_RuntimeCcmGoalContext;
 
@@ -9639,6 +9642,21 @@ static int dm2_runtime_think_body(
             goal_context.game_tick = rt->tick_count;
             slot = rt->caii.slots +
                    (size_t)rec[5] * DM2_V1_CAII_SLOT_SIZE;
+            /* PROCEED_CCM sets glbCreatureTempTargetX/Y from
+             * CreatureInfoData::w24 before dispatch. Merchant callbacks use
+             * that barter-table tile, which differs from the creature's
+             * current map position in ordinary trading. */
+            {
+                uint8_t target_map = 0u;
+                uint8_t target_x = 0u, target_y = 0u;
+                goal_context.table_position_valid = dm2_v1_caii_decode_ax3(
+                    (uint16_t)slot[0x24] |
+                        ((uint16_t)slot[0x25] << 8),
+                    &target_map, &target_x, &target_y);
+                goal_context.table_x = target_x;
+                goal_context.table_y = target_y;
+                (void)target_map; /* PROCEED_CCM uses the active map. */
+            }
             /* Extract adj pair from CAII slot at offset 0x0e-0x11 */
             adj[0] = (int16_t)((uint16_t)slot[0x0e] |
                                ((uint16_t)slot[0x0f] << 8));
@@ -25708,7 +25726,7 @@ static void dm2_runtime_ccm_merchandise_queue_noise(
     memset(&receipt, 0, sizeof(receipt));
     (void)dm2_v1_sound_queue_noise_gen2(
         &rt->sound_queue, (int8_t)cls1, (int8_t)cls2, 0x85, 0xfe,
-        (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+        (int16_t)merch->goal->table_x, (int16_t)merch->goal->table_y,
         1, 0x3a, 0x80, &env, &receipt);
 }
 
@@ -25759,7 +25777,8 @@ static void dm2_runtime_ccm_merchandise_place_item(
     memset(&move, 0, sizeof(move));
     if (!dm2_v1_move_record_to(
             &rt->record_pools, dungeon, &rt->timer_queue, directed_item,
-            -1, -1, (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+            -1, -1, (int16_t)merch->goal->table_x,
+            (int16_t)merch->goal->table_y,
             direction, merch->goal->map, (uint32_t)rt->tick_count, &move) ||
         !move.valid || move.fail_closed) {
         merch->failed = 1;
@@ -25781,7 +25800,8 @@ static int32_t dm2_runtime_ccm_merchandise_next_shop_item(
         return -1;
     }
     link = (int16_t)dm2_v1_dungeon_get_first_thing(
-        dungeon, merch->goal->map, merch->goal->x, merch->goal->y);
+        dungeon, merch->goal->map, merch->goal->table_x,
+        merch->goal->table_y);
     for (int step = 0; step < 512; ++step) {
         uint16_t item = (uint16_t)link;
         int16_t next;
@@ -25826,7 +25846,8 @@ static void dm2_runtime_ccm_merchandise_take_item(
     memset(&move, 0, sizeof(move));
     if (!dm2_v1_move_record_to(
             &rt->record_pools, dungeon, &rt->timer_queue, item,
-            (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+            (int16_t)merch->goal->table_x,
+            (int16_t)merch->goal->table_y,
             -1, -1, -1, merch->goal->map,
             (uint32_t)rt->tick_count, &move) || !move.valid ||
         move.fail_closed) {
@@ -25872,15 +25893,16 @@ static int32_t dm2_runtime_ccm_merchandise(
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !rt->record_pools_valid || !rt->record_pools.record_graph_complete ||
         !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        !goal->table_position_valid ||
         dm2_v1_record_handle_pool(goal->record_handle) != 4 ||
         !(creature = dm2_v1_record_pool_address(
               &rt->record_pools, goal->record_handle)) ||
         dm2_v1_record_pool_record_size(4) < 16 ||
         creature[4] != (uint8_t)creature_type ||
         goal->map < 0 || goal->map >= dungeon->level_count ||
-        goal->x < 0 || goal->y < 0 ||
-        goal->x >= dungeon->level_widths[goal->map] ||
-        goal->y >= dungeon->level_heights[goal->map] ||
+        goal->table_x < 0 || goal->table_y < 0 ||
+        goal->table_x >= dungeon->level_widths[goal->map] ||
+        goal->table_y >= dungeon->level_heights[goal->map] ||
         !dm2_v1_creature_ai_spec_flags((int)creature_type, &ai_flags) ||
         (ai_flags & 1u) == 0u ||
         (command != DM2_CCM_PLACE_MERCHANDISE &&

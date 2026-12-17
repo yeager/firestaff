@@ -24811,6 +24811,21 @@ endif()
         COMMAND test_dm2_v1_creature_schedule_pc34_compat
     )
 
+    # Source Ax3 target coordinate packing consumed by CCM merchant barter.
+    add_executable(test_dm2_v1_caii_ax3_pc34_compat
+        tests/test_dm2_v1_caii_ax3_pc34_compat.c
+    )
+    target_include_directories(test_dm2_v1_caii_ax3_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v1_caii_ax3_pc34_compat PRIVATE
+            -Wall -Wextra -O2
+        )
+    endif()
+    add_test(NAME dm2_v1_caii_ax3_pc34_compat
+             COMMAND test_dm2_v1_caii_ax3_pc34_compat)
+
     # ── DM2-003/005 follow-up: CAII slot allocator DM2_ALLOC_CAII_TO_CREATURE ──
     add_executable(test_dm2_v1_caii_alloc_pc34_compat
         tests/test_dm2_v1_caii_alloc_pc34_compat.c

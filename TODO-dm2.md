@@ -23,13 +23,19 @@ and the two barter tables. The retail manual describes placing payment or an
 item on the appropriate table and waiting for the merchant to exchange it.
 Firestaff already routes CCM `0x17/0x18` to source-bound merchant merchandise
 handlers; those handlers have focused compatibility coverage but not an
-end-to-end retail test. The fixed-catalog `buy_from_shop`/`sell_to_shop` API
-stubs are not original-game interactions. Next verify actual player movement,
-table item ownership, merchant AI transfer, payment/change, rejected items,
-and save/runtime ownership on authentic campaign data. References: SKProject
+end-to-end retail test. A source comparison found the callbacks were using the
+merchant's current tile instead of CAII `w24`, the `Ax3` barter target read by
+`PROCEED_CCM`. The runtime now decodes that target and uses it for accepted
+item placement/retrieval, with invalid `Ax3` rejected before the transaction.
+The focused Ax3 test passes and the DM2 library builds. The fixed-catalog
+`buy_from_shop`/`sell_to_shop` API stubs are not original-game interactions.
+Next verify actual player movement, table ownership, merchant AI transfer,
+payment/change, rejected items, and save/runtime ownership on authentic
+campaign data. References: SKProject `dme.h::Ax3`,
+`skcrture.cpp::PROCEED_CCM`/`PLACE_MERCHANDISE`/`TAKE_MERCHANDISE`,
 `skguidrw.cpp::_32cb_0f82_SHOP_GLASS`, `skcore.cpp::_48ae_05ae_CREATURE`,
-`skgame.cpp::MOVE_RECORD_AT_WALL`, `skcrture.cpp::PLACE_MERCHANDISE` and
-`TAKE_MERCHANDISE`; MOCAGH retail manual, “On Shopkeepers,” pp. 50–51.
+`skgame.cpp::MOVE_RECORD_AT_WALL`; MOCAGH retail manual, “On Shopkeepers,”
+pp. 50–51.
 
 2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
 text and to ignore separator characters the same way SKWIN does. Authentic
@@ -1174,8 +1180,9 @@ shop navigation board are resolved with their own palettes, source offsets
 and clipped destinations. When the whitelist is absent and the selected item
 is not already on the shop tile or in a creature's possession there, the
 source sold-out icon is drawn between the merchandise and navigation images.
-Item name, prices, high-bit DB14 allocation and buy/sell transitions remain
-incomplete. Party ownership
+The missing-name/price/high-bit list in this dated entry is superseded by the
+2026-12-17 DOS work above: those panel assets and values now render, and
+flagged stock uses the source allocation path. Party ownership
 still cannot resolve the eight hand containers because the separate
 `ddat.v1d67bc` owner is not connected; an otherwise-unmatched subtype-filtered
 candidate fails closed. No DM2 platform has full shop parity.

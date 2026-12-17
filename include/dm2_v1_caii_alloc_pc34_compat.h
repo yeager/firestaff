@@ -4,6 +4,18 @@
 #include "dm2_v1_creature_schedule_pc34_compat.h"
 #include "dm2_v1_drops.h"
 
+/* Decode the source Ax3 packed coordinate used by CreatureInfoData::w24
+ * (SKWINSPX/src/v0/dme.h, Ax3::GetX/GetY/GetMap). 0xffff is Ax3::Invalid. */
+static inline int dm2_v1_caii_decode_ax3(uint16_t packed,
+                                         uint8_t *map, uint8_t *x,
+                                         uint8_t *y)
+{
+    if (map) *map = (uint8_t)((packed >> 10) & 0x3fu);
+    if (x) *x = (uint8_t)(packed & 0x1fu);
+    if (y) *y = (uint8_t)((packed >> 5) & 0x1fu);
+    return packed != 0xffffu && map && x && y;
+}
+
 /*
  * DM2 v1 PC 3.4 CAII (creature-array) slot allocator — bounded slice.
  *
