@@ -13726,3 +13726,5 @@ native scene or timing parity.
 - The [native TOC resolver](docs/theron-native-cd-toc.md) resolves the supported original per-track CUE layout, authenticates the data tracks, and checks malformed inputs. Reset now continues through the source-backed CD control toggle to $CB57.
 
 - Native reset continues through $CB63 with live CD control and hardware initialization I/O. The next reset service remains open.
+
+- Reset now reaches $CB89 with source-backed hardware initialization and an explicit IRQ arbitration window after CLI.

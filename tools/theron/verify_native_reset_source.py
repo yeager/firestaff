@@ -34,6 +34,10 @@ assert window(0xf354, 0x10) == bytes.fromhex(
     "93 10 03 18 f0 08 ad 07 18 8d 7e 22 18 60 38 60")
 assert rom[512 + 8192 + 0xb57:512 + 8192 + 0xb64] == bytes.fromhex(
     "9c 02 18 9c 0f 18 20 7f f3 20 54 f3 60")
+assert rom[512 + 8192 + 0xb63:512 + 8192 + 0xb89] == bytes.fromhex(
+    "60 64 f7 9c 00 08 9c 01 08 9c 00 0c 9c 01 0c "
+    "9c 03 14 9c 00 10 9c 02 14 64 f5 9c 1f 22 "
+    "a9 10 8d 42 22 64 f3 64 f4")
 assert window(0xfff5, 1) == b"\x80"
 assert window(0xfffe, 2) == b"\xf3\xe0"
 print("System Card reset source verified")

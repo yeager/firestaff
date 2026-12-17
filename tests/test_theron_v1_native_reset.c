@@ -5,13 +5,13 @@
 
 static bool io_read(void *ctx,uint32_t a,uint8_t *v)
 {
-    if (a<0x1ff800u || a>0x1ff80fu) return false;
-    *v=((uint8_t *)ctx)[a-0x1ff800u]; return true;
+    if (a<0x1fe000u || a>0x1fffffu) return false;
+    *v=((uint8_t *)ctx)[a-0x1fe000u]; return true;
 }
 static bool io_write(void *ctx,uint32_t a,uint8_t v)
 {
-    if (a<0x1ff800u || a>0x1ff80fu) return false;
-    ((uint8_t *)ctx)[a-0x1ff800u]=v; return true;
+    if (a<0x1fe000u || a>0x1fffffu) return false;
+    ((uint8_t *)ctx)[a-0x1fe000u]=v; return true;
 }
 int main(void)
 {
@@ -21,7 +21,7 @@ int main(void)
     memset(main_ram,0x55,sizeof main_ram);
     memset(backup,0x66,sizeof backup);
     memset(mpr,0x33,sizeof mpr);
-    uint8_t control[16]={0}; control[4]=0x81; control[3]=0x10; control[7]=0x5a;
+    uint8_t control[8192]={0}; control[0x1804]=0x81; control[0x1803]=0x10; control[0x1807]=0x5a;
     TheronV1SceneColdBusStorage storage={main_ram,sizeof main_ram,cd,262144,
         backup,sizeof backup,NULL,0,io_read,io_write,control};
     TheronV1SceneColdMappedBus bus={0};
@@ -31,11 +31,19 @@ int main(void)
     assert(theron_v1_native_reset_bind(&reset,&bus,&cpu));
     assert(cpu.pc==0xe0f3 && bus.mpr[7]==0 && bus.mpr[0]==0x33);
     assert(main_ram[0x1ff]==0x55);
-    unsigned total=0,steps=0,speed_events=0;
+    unsigned total=0,steps=0,speed_events=0,irq_windows=0;
     for (;;) {
         unsigned cycles=0;
         bool speed=false;
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
+        if (result==THERON_NATIVE_RESET_IRQ_WINDOW) {
+            assert(cpu.pc==0xcb27 && !(cpu.p&4) && !cycles && !speed);
+            TheronV1CpuIrqSample pending={.previous_p=cpu.p,.mask_delay=4,.pending=4};
+            assert(!theron_v1_native_reset_irq_resume(&reset,pending));
+            pending.pending=0;
+            assert(theron_v1_native_reset_irq_resume(&reset,pending));
+            irq_windows++; continue;
+        }
         if (result==THERON_NATIVE_RESET_BOUNDARY) { assert(!cycles && !speed); break; }
         assert(result==THERON_NATIVE_RESET_STEP && cycles && ++steps<5000);
         total+=cycles;
@@ -43,15 +51,16 @@ int main(void)
     }
     const uint8_t expected[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x01,0x00};
     assert(!memcmp(bus.mpr,expected,sizeof expected));
-    assert(cpu.pc==0xcb63 && cpu.a==0x5a && cpu.x==0 && cpu.y==0);
-    assert(control[4]==0x81 && control[2]==0x6f && control[11]==0 && control[13]==0 && control[14]==0);
+    assert(cpu.pc==0xcb89 && cpu.a==0x10 && cpu.x==0 && cpu.y==0);
+    assert(control[0x1804]==0x81 && control[0x1802]==0x6f && control[0x180b]==0 && control[0x180d]==0 && control[0x180f]==0);
     assert(main_ram[0x27e]==0x5a && !(cpu.p&1));
-    assert(cpu.sp==0xfb && (cpu.p&0x0c)==4 && speed_events==1);
+    assert(cpu.sp==0xfb && (cpu.p&0x0c)==0 && speed_events==1 && irq_windows==1);
     assert(main_ram[0x1ff]==0xe1 && main_ram[0x1fe]==0x08);
 
     for (unsigned i=0;i<0x100;i++) if (i!=0xe7) assert(main_ram[i]==0);
     for (unsigned i=0x200;i<0x2000;i++)
-        if ((i<0x200 || i>0x20b) && i!=0x27e && (i<0x284 || i>0x285)) assert(main_ram[i]==0);
+        if ((i<0x200 || i>0x20b) && i!=0x27e && i!=0x242 && (i<0x284 || i>0x285)) assert(main_ram[i]==0);
+    assert(main_ram[0x242]==0x10);
     assert(main_ram[0x284]==0 && main_ram[0x285]==0xe0);
     assert(main_ram[0xe7]==0x80 && main_ram[0xe6]==0 && main_ram[0xf5]==0);
     for (unsigned i=0;i<12;i++) assert(main_ram[0x200+i]==(i%2 ? 0xe8 : 0xe2));
