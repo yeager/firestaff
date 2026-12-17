@@ -114,6 +114,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_object_pipeline_trace",
     "theron_v1_scene_bitmap",
     "theron_v1_scene_bitmap_trace",
+    "theron_v1_scene_row_callback",
+    "theron_v1_scene_row_callback_trace",
     "theron_v1_scene_activation_refresh",
     "theron_v1_scene_direction_zero_queue",
     "theron_v1_bitmap_lookup_cold_trace",

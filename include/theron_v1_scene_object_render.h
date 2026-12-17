@@ -3,10 +3,12 @@
 
 #include "theron_v1_scene_object_pipeline.h"
 #include "theron_v1_scene_bitmap.h"
+#include "theron_v1_scene_row_callback.h"
 
 typedef struct {
     TheronV1SceneObjectPipelineSource object;
     TheronV1SceneBitmapSource bitmap;
+    TheronV1SceneRowCallbackSource row;
     uint32_t tag;
 } TheronV1SceneObjectRenderSource;
 
@@ -45,4 +47,12 @@ TheronV1SceneObjectRenderAction theron_v1_scene_object_render_tile(
 TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_resume(
     const TheronV1SceneObjectRenderSource *,const TheronV1BitmapBlockBus *,
     bool decimal_mode,TheronV1SceneObjectRender *,uint16_t *next_pc);
+/* Execute the supported source row callback, then resume $C52E.
+ * Register and MPR6 values must be live at $C529. The result reports the
+ * callback registers. Unsupported callback targets leave the row pending. */
+TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_callback(
+    const TheronV1SceneObjectRenderSource *,Theron_V1_VdcDevice *,
+    const TheronV1BitmapBlockBus *,TheronV1SceneBitmapMapMpr,uint8_t mpr6,
+    uint8_t caller_a,uint8_t caller_y,bool decimal_mode,
+    TheronV1SceneObjectRender *,TheronV1SceneRowCallbackResult *,uint16_t *next_pc);
 #endif

@@ -3194,8 +3194,8 @@ that route against native Firestaff. Preserve this evidence boundary in
 
 ## 2026-12-17 — remaining native scene ownership
 
-- Connect the $C529 row callback to the scene bitmap executor with its
-  source-owned VDC and RAM effects.
+- The $C529 source callback is connected to the scene object renderer.
+  Establish the live $C529 register and mapping owner during scene dispatch.
 - Resolve live $C761 visibility and subsequent scene dispatch before
   applying a standing-teleporter refresh. The $DC09 eligibility result alone
   does not establish a teleport.

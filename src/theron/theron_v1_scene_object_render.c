@@ -7,7 +7,8 @@ bool theron_v1_scene_object_render_read(const uint8_t *track,size_t size,
 {
     TheronV1SceneObjectRenderSource s={0};
     if (!out || !theron_v1_scene_object_pipeline_read(track,size,md5,&s.object) ||
-        !theron_v1_scene_bitmap_source_read(track,size,md5,&s.bitmap)) return false;
+        !theron_v1_scene_bitmap_source_read(track,size,md5,&s.bitmap) ||
+        !theron_v1_scene_row_callback_source_read(track,size,md5,&s.row)) return false;
     s.tag=RENDER_TAG;
     *out=s;
     return true;
@@ -64,4 +65,18 @@ TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_resume(
     if (theron_v1_scene_object_draw_after_draw(b,&state->object,&mpr5,next)!=
         THERON_OBJECT_DRAW_RETURN) return THERON_OBJECT_RENDER_INVALID;
     return THERON_OBJECT_RENDER_RETURN;
+}
+
+TheronV1SceneObjectRenderAction theron_v1_scene_object_render_row_callback(
+    const TheronV1SceneObjectRenderSource *s,Theron_V1_VdcDevice *vdc,
+    const TheronV1BitmapBlockBus *b,TheronV1SceneBitmapMapMpr map,uint8_t mpr6,
+    uint8_t caller_a,uint8_t caller_y,bool decimal,TheronV1SceneObjectRender *state,
+    TheronV1SceneRowCallbackResult *result,uint16_t *next)
+{
+    if (!s || s->tag!=RENDER_TAG || !b || !b->map_mpr5 || !state ||
+        !state->object.pending || !state->object.awaiting_draw || !state->bitmap.active ||
+        !state->bitmap.row_pending || !next || !result) return THERON_OBJECT_RENDER_INVALID;
+    if (!theron_v1_scene_row_callback(&s->row,vdc,b,map,mpr6,caller_a,caller_y,
+                                       decimal,result)) return THERON_OBJECT_RENDER_INVALID;
+    return theron_v1_scene_object_render_row_resume(s,b,decimal,state,next);
 }

@@ -1,0 +1,137 @@
+#include "theron_v1_scene_row_callback.h"
+#include "theron_v1_scene_media_internal.h"
+#include <string.h>
+
+#define ROW_TAG UINT32_C(0x52574331)
+static const uint8_t trampoline[] = {
+    0x85,0xd8,0x84,0xd9,0x68,0x7a,0x85,0xd4,0x84,0xd5,0x18,0x69,
+    0x02,0x42,0x69,0x00,0x48,0x5a,0x43,0x40,0x48,0xa0,0x01,0xb1,
+    0xd4,0x8d,0x20,0x46,0xc8,0xb1,0xd4,0x29,0x1f,0x09,0xc0,0x8d,
+    0x21,0x46,0xb1,0xd4,0x4a,0x4a,0x4a,0x4a,0x4a,0xd0,0x0a,0xad,
+    0x21,0x46,0x29,0x7f,0x8d,0x21,0x46,0x80,0x05,0x18,0x65,0x00,
+    0x53,0x40,0xa4,0xd9,0xa5,0xd8,0x20,0xff,0xff,0x85,0xd8,0x68,
+    0x53,0x40,0xa5,0xd8,0x60,
+};
+static const uint8_t callback_code[] = {
+    0x9c,0x27,0x29,0x44,0xf1,0x44,0x01,0xe8,0xbd,0xba,0x2e,0x29,
+    0xfe,0xc9,0x02,0xd0,0x2d,0xa9,0xff,0x9d,0x7a,0x2e,0xad,0x24,
+    0x29,0xf0,0x23,0xad,0x22,0x29,0xd0,0x1e,0xad,0x3a,0x2e,0x18,
+    0x69,0x02,0x9d,0x3a,0x2e,0xad,0xba,0x2e,0x69,0x00,0x29,0x01,
+    0x09,0x02,0x9d,0xba,0x2e,0xad,0x7a,0x2e,0x18,0x69,0x02,0x9d,
+    0x7a,0x2e,0xe0,0x00,0xd0,0x09,0xad,0x22,0x29,0xf0,0x04,0xa9,
+    0xff,0x80,0x03,0xbd,0x7a,0x2e,0x18,0x69,0x40,0x8d,0x02,0x00,
+    0x62,0x69,0x00,0x8d,0x03,0x00,0xbd,0x3a,0x2e,0x18,0x69,0x20,
+    0x8d,0x02,0x00,0xbd,0xba,0x2e,0x29,0x01,0x69,0x00,0x8d,0x03,
+    0x00,0x8a,0x0a,0x18,0x69,0x78,0x8d,0x02,0x00,0xa9,0x03,0x69,
+    0x00,0x8d,0x03,0x00,0xbd,0xba,0x2e,0x29,0xfe,0xc9,0x02,0xf0,
+    0x04,0xc9,0x0e,0xd0,0x04,0xa9,0x82,0x80,0x02,0xa9,0x80,0x8d,
+    0x02,0x00,0x9c,0x03,0x00,0x60,
+};
+
+bool theron_v1_scene_row_callback_source_read(const uint8_t *track, size_t size,
+    const char *md5, TheronV1SceneRowCallbackSource *out)
+{
+    if (!out || !md5 || strlen(md5)!=32u ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5)) return false;
+    bool jp=scene_media_jp(md5);
+    bool us=!strcmp(md5,THERON_TRACK02_MD5_US_BIN) || scene_media_us_iso(md5);
+    if (!jp && !us) return false;
+    size_t base=jp ? 0x81800u : 0x82000u;
+    uint8_t expected[sizeof callback_code], actual[sizeof callback_code];
+    memcpy(expected,trampoline,sizeof trampoline);
+    if (us) {
+        expected[0x1a]=0x26; expected[0x24]=0x27;
+        expected[0x30]=0x27; expected[0x35]=0x27;
+    }
+    if (!scene_media_copy_user(track,size,md5,base+(jp ? 0x5ddu : 0x5e3u),
+                               actual,sizeof trampoline) ||
+        memcmp(expected,actual,sizeof trampoline)) return false;
+    memcpy(expected,callback_code,sizeof callback_code);
+    if (us) {
+        expected[0x9]=0xbb;
+        expected[0x14]=0x7b;
+        expected[0x21]=0x3b;
+        expected[0x27]=0x3b;
+        expected[0x2a]=0xbb;
+        expected[0x33]=0xbb;
+        expected[0x36]=0x7b;
+        expected[0x3c]=0x7b;
+        expected[0x4c]=0x7b;
+        expected[0x5b]=0x3b;
+        expected[0x64]=0xbb;
+        expected[0x7d]=0xbb;
+    }
+    if (!scene_media_copy_user(track,size,md5,base+5u*8192u+0x1657u,
+                               actual,sizeof callback_code) ||
+        memcmp(expected,actual,sizeof callback_code)) return false;
+    TheronV1SceneRowCallbackSource s={.jp=jp,.tag=ROW_TAG};
+    memcpy(s.track02_md5,md5,33); *out=s; return true;
+}
+
+static void port(Theron_V1_VdcDevice *d,uint8_t p,uint8_t v)
+{
+    (void)theron_v1_vdc_device_write(d,p,v,NULL);
+}
+static uint8_t rd(const TheronV1BitmapBlockBus *b,uint16_t a)
+{ return b->read(b->context,a); }
+static void wr(const TheronV1BitmapBlockBus *b,uint16_t a,uint8_t v)
+{ b->write(b->context,a,v); }
+static void word_port(Theron_V1_VdcDevice *d,uint8_t lo,uint8_t hi)
+{ port(d,2,lo); port(d,3,hi); }
+
+/* $D657-$D6EC, with US RAM operands relocated by one byte. */
+static uint8_t callback(Theron_V1_VdcDevice *d,const TheronV1BitmapBlockBus *b,
+                        bool jp)
+{
+    unsigned delta=jp ? 0u : 1u;
+    uint16_t ba=(uint16_t)(0x2ebau+delta), lo=(uint16_t)(0x2e7au+delta);
+    uint16_t pos=(uint16_t)(0x2e3au+delta);
+    wr(b,0x2927,0);
+    port(d,0,0); word_port(d,0,0x7f); port(d,0,2);
+    uint8_t a=0;
+    for (unsigned x=0;x<2;++x) {
+        if ((rd(b,(uint16_t)(ba+x)) & 0xfeu)==2u) {
+            wr(b,(uint16_t)(lo+x),0xff);
+            if (rd(b,0x2924) && !rd(b,0x2922)) {
+                unsigned sum=(unsigned)rd(b,pos)+2u;
+                wr(b,(uint16_t)(pos+x),(uint8_t)sum);
+                wr(b,(uint16_t)(ba+x),(uint8_t)((((rd(b,ba)+(sum>>8))&1u)|2u)));
+                wr(b,(uint16_t)(lo+x),(uint8_t)(rd(b,lo)+2u));
+            }
+        }
+        uint8_t low=(x==0 && rd(b,0x2922)) ? 0xff : rd(b,(uint16_t)(lo+x));
+        unsigned sum=(unsigned)low+0x40u;
+        word_port(d,(uint8_t)sum,(uint8_t)(sum>>8));
+        sum=(unsigned)rd(b,(uint16_t)(pos+x))+0x20u;
+        word_port(d,(uint8_t)sum,(uint8_t)((rd(b,(uint16_t)(ba+x))&1u)+(sum>>8)));
+        word_port(d,(uint8_t)(2u*x+0x78u),3);
+        uint8_t kind=rd(b,(uint16_t)(ba+x)) & 0xfeu;
+        a=(kind==2u || kind==0x0eu) ? 0x82 : 0x80;
+        word_port(d,a,0);
+    }
+    return a;
+}
+
+bool theron_v1_scene_row_callback(const TheronV1SceneRowCallbackSource *s,
+    Theron_V1_VdcDevice *d,const TheronV1BitmapBlockBus *b,
+    TheronV1SceneBitmapMapMpr map_mpr,uint8_t mpr6,uint8_t caller_a,
+    uint8_t caller_y,bool decimal_mode,TheronV1SceneRowCallbackResult *result)
+{
+    if (!s || s->tag!=ROW_TAG || !d || !b || !b->read || !b->write ||
+        !map_mpr || !result || decimal_mode) return false;
+    /* Only the observed cold row call is supported. Authenticate the live
+     * inline operands before changing scratch or the device. */
+    if (rd(b,0xc529)!=0x20 || rd(b,0xc52a)!=(s->jp ? 0xdd : 0xe3) ||
+        rd(b,0xc52b)!=0x45 || rd(b,0xc52c)!=0x57 || rd(b,0xc52d)!=0xb6 ||
+        rd(b,0x2000)!=0x68 || mpr6!=0x69) return false;
+    uint16_t patch=s->jp ? 0x4620 : 0x4626;
+    wr(b,0x20d8,caller_a); wr(b,0x20d9,caller_y);
+    wr(b,0x20d4,0x2b); wr(b,0x20d5,0xc5);
+    wr(b,patch,0x57); wr(b,(uint16_t)(patch+1u),0xd6);
+    map_mpr(b->context,6,0x6d);
+    uint8_t a=callback(d,b,s->jp);
+    wr(b,0x20d8,a);
+    map_mpr(b->context,6,mpr6);
+    *result=(TheronV1SceneRowCallbackResult){a,1,caller_y};
+    return true;
+}

@@ -13390,5 +13390,6 @@ native scene or timing parity.
 - Added held SDL gamepad sampling and retained authenticated JP cold-shadow
   evidence in the boot profile. Scan-qualified publication has a separate
   source-clock test.
+- Added the $C529 row callback with 55 cold JP port/state comparisons.
 - Added the source $DC09 refresh eligibility check. It does not execute
   the later visibility and scene dispatch gates.

@@ -11,3 +11,8 @@ mapping callbacks. CPU timing and IRQ ownership remain with the caller.
 The integration fixture exercises an instruction-derived empty tile and row
 return. The separate hash-checked bitmap and object tests compare authentic
 cold JP captures.
+
+The row callback entry can execute the supported source trampoline and VDC
+callback before resuming the row. Supply the live $C529 A/Y and MPR6 values.
+Unsupported targets leave the row pending. The callback's source and port
+effects are checked separately against 55 captured cold JP calls.
