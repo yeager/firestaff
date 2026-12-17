@@ -119,7 +119,17 @@ static int run(const char *path,const char *md5,bool jp)
     assert(bank74_bytes[index_offset]==0); /* cold $29=0 */
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_INVALID);
-    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,0,
+    uint8_t live_zp29=0;
+    assert(theron_v1_palette_schedule_base_map(&schedule,&background,0x68,&mpr3));
+    assert(schedule.phase==THERON_PAL_BASE_MAPPED && mpr3==0x74);
+    /* An IRQ can change $29 after the mapper returns. Use the live value,
+     * and reject a changed MPR3 rather than reading a stale bank view. */
+    mpr3=0x75;
+    assert(theron_v1_palette_schedule_base_read(&schedule,&background,0x68,&live_zp29,
+        &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_INVALID);
+    assert(schedule.phase==THERON_PAL_BASE_MAPPED && mpr3==0x75);
+    mpr3=0x74;
+    assert(theron_v1_palette_schedule_base_read(&schedule,&background,0x68,&live_zp29,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
     assert(schedule.phase==THERON_PAL_BASE_DONE && selector==0 && mpr3==0x76);
     assert(ram.palette_2dfe==1 && !queue.count);
@@ -162,6 +172,18 @@ static int run(const char *path,const char *md5,bool jp)
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_DONE);
     assert(schedule.phase==THERON_PAL_COMPLETE && !queue.count);
+    /* The sampled byte is live, not the value present at the map entry. */
+    TheronV1PaletteSchedule alternate={.phase=THERON_PAL_BACKGROUND_DONE};
+    TheronV1SceneMainDisplayRam alternate_ram={0};
+    uint8_t alternate_selector=0, alternate_scratch[32]={0};
+    live_zp29=0; bank74_bytes[index_offset+1u]=1;
+    assert(theron_v1_palette_schedule_base_map(&alternate,&background,0x68,&mpr3));
+    live_zp29=1;
+    assert(theron_v1_palette_schedule_base_read(&alternate,&background,0x68,&live_zp29,
+        &bank74,&bank,&mpr3,&alternate_selector,alternate_scratch,&alternate_ram)
+        ==THERON_PALETTE_OWNER_CONTINUE_C1E4);
+    assert(alternate.phase==THERON_PAL_BASE_EXTERNAL && mpr3==0x74 &&
+        !alternate_ram.palette_2dfe);
     /* Nonzero record enters the caller-owned $C1E4 subroutine sequence. */
     bank74_bytes[index_offset]=1;
     schedule.phase=THERON_PAL_BACKGROUND_DONE;

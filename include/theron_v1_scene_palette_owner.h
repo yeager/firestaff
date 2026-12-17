@@ -44,6 +44,11 @@ TheronV1ScenePaletteOwnerRoute theron_v1_scene_background_after_first_wait(
 TheronV1ScenePaletteOwnerRoute theron_v1_scene_background_after_second_wait(
     TheronV1ScenePaletteOwner *state);
 
+/* $C1D1 saves X, loads A=$0C and calls the mapper. Project only
+ * its MPR3 result. The caller owns the far-call stack and IRQ timing. */
+bool theron_v1_scene_base_map(const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, uint8_t *mpr3);
+
 /* At $6A:C1D1. Map $00+$0C and test the byte at $693D,X (US $6911,X),
  * X=$29. A nonzero byte continues at $C1E4. A zero byte clears the
  * selector, calls $D9FF/$DA3A, maps $00+$0E, copies $6BF7 to $28BC and

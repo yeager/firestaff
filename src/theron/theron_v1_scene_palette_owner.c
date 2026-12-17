@@ -99,6 +99,14 @@ TheronV1ScenePaletteOwnerRoute theron_v1_scene_background_after_second_wait(
     return s->route = THERON_PALETTE_OWNER_DONE;
 }
 
+bool theron_v1_scene_base_map(const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, uint8_t *mpr3)
+{
+    if (!valid(source) || !mpr3) return false;
+    *mpr3=(uint8_t)(base+12u);
+    return true;
+}
+
 TheronV1ScenePaletteOwnerRoute theron_v1_scene_base_zero(
     const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t zp29,
     const TheronV1ScenePaletteBank *bank74, const TheronV1ScenePaletteBank *bank76,

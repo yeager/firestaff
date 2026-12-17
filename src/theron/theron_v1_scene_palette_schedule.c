@@ -118,6 +118,32 @@ TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     return r;
 }
 
+bool theron_v1_palette_schedule_base_map(TheronV1PaletteSchedule *s,
+    const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t *mpr3)
+{
+    if (!s || s->phase!=THERON_PAL_BACKGROUND_DONE ||
+        !theron_v1_scene_base_map(source,base,mpr3)) return false;
+    s->phase=THERON_PAL_BASE_MAPPED;
+    return true;
+}
+
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_read(
+    TheronV1PaletteSchedule *s, const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, const uint8_t *live_zp29, const TheronV1ScenePaletteBank *bank74,
+    const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
+    uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram)
+{
+    if (!s || s->phase!=THERON_PAL_BASE_MAPPED || !live_zp29 || !mpr3 ||
+        *mpr3!=(uint8_t)(base+12u) || !ram) return THERON_PALETTE_OWNER_INVALID;
+    /* $C1D7 samples $29 after the mapper returns. The caller provides the
+     * live MPR3 window and must service any intervening IRQ first. */
+    TheronV1ScenePaletteOwnerRoute r=theron_v1_scene_base_zero(source,base,
+        *live_zp29,bank74,bank76,mpr3,selector,scratch,&ram->palette_2dfe);
+    if (r==THERON_PALETTE_OWNER_DONE) s->phase=THERON_PAL_BASE_DONE;
+    else if (r==THERON_PALETTE_OWNER_CONTINUE_C1E4) s->phase=THERON_PAL_BASE_EXTERNAL;
+    return r;
+}
+
 TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_index(
     TheronV1PaletteSchedule *s, const TheronV1SceneBaseContinuation *continuation,
     const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t y,

@@ -14,7 +14,7 @@ typedef enum {
     THERON_PAL_SPRITE_DONE, THERON_PAL_BACKGROUND_DONE,
     THERON_PAL_BASE_DONE, THERON_PAL_BASE_EXTERNAL,
     THERON_PAL_PUBLISH_CLEAR, THERON_PAL_COMPLETE,
-    THERON_PAL_DRAW_EXTERNAL, THERON_PAL_MERGE_READY
+    THERON_PAL_DRAW_EXTERNAL, THERON_PAL_MERGE_READY, THERON_PAL_BASE_MAPPED
 } TheronV1PaletteSchedulePhase;
 
 typedef struct {
@@ -69,6 +69,16 @@ bool theron_v1_palette_schedule_resume_sprite_first(
 TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     TheronV1PaletteSchedule *state, const TheronV1ScenePaletteOwnerSource *source,
     uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,
+    const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
+    uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram);
+
+/* Split $C1D1 at the return from the mapper, before $C1D7 reads
+ * live $29. IRQ delivery between these calls remains caller-owned. */
+bool theron_v1_palette_schedule_base_map(TheronV1PaletteSchedule *state,
+    const TheronV1ScenePaletteOwnerSource *source, uint8_t base, uint8_t *mpr3);
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_read(
+    TheronV1PaletteSchedule *state, const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, const uint8_t *live_zp29, const TheronV1ScenePaletteBank *bank74,
     const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
     uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram);
 

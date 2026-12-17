@@ -26,3 +26,8 @@ boundaries. Set `FIRESTAFF_THERON_PALETTE_CALL_TRACE` to the trace file.
 It exits 77 when absent. The native test needs authenticated Track 02
 BIN/ISO media and exercises the four timer waits and IRQ queue flushes.
 It does not prove the intervening source dispatch or CPU timing.
+
+The base palette mapper can be split from the subsequent live $29 read.
+The caller owns IRQ delivery between the two calls and supplies the current
+MPR3 bank view. See the regional evidence in
+`source-lock/theron-disassembly/theron-base-palette-live-map-20261217.md`.
