@@ -71711,6 +71711,17 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_native_frontend_cdda PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_test(NAME theron_v1_syscard_cdda_transaction_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cdda_transaction.py")
+    set_tests_properties(theron_v1_syscard_cdda_transaction_source PROPERTIES
+        LABELS "theron;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_syscard_cdda_transaction tests/test_theron_v1_syscard_cdda_transaction.c)
+    target_link_libraries(test_theron_v1_syscard_cdda_transaction PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cdda_transaction PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cdda_transaction PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
     add_executable(test_theron_v1_native_frontend tests/test_theron_v1_native_frontend.c)
     target_link_libraries(test_theron_v1_native_frontend PRIVATE firestaff_theron)
     if(MSVC)
@@ -71729,6 +71740,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend_cdda>"
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_frontend_cdda_${region} PROPERTIES
+            LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_syscard_cdda_transaction_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_syscard_cdda_transaction>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_syscard_cdda_transaction_${region} PROPERTIES
             LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_frontend_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"

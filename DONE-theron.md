@@ -1,3 +1,7 @@
+## 2026-12-17 — verify System Card CD-DA device transactions
+
+- Add bounded track-mode play, conditional pause and fade device transactions, with original-media tests and pinned firmware source checks. CPU timing and authentic subchannel reads remain open.
+
 ## 2026-12-17 — execute banked shift and add
 
 - Verify the live $4696 bit scan and shift/add through its return to $406D on JP and US.

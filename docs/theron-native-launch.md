@@ -388,3 +388,7 @@ The caller must execute each service and confirm its return before resuming.
 
 The $4696 shift/add routine now returns to $406D with live flags and stack
 state on JP and US.
+
+The bounded System Card CD-DA transaction helper covers track-mode play,
+conditional pause and fade. It does not own CPU timing or subchannel reads.
+The live CPU service handoff remains to be connected.
