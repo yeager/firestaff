@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB creature approach when the party is diagonally adjacent.
+
+- Correct CSB Atari inventory hand placement and wake resting parties on melee misses.
+
 - Restore CSB Amiga native damage popups and action icons, and correct Atari attack timing.
 
 - Correct CSB F31 and F20 scent selection and restore Atari champion shield borders.

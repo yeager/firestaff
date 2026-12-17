@@ -15217,6 +15217,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     creature_index, 1);
                 return;
             }
+            /* PROJEXPL.C F0230:1343-1352 wakes the party after validating the
+             * selected champion, before the hit test, even on a miss.
+             * Giggler theft and ranged attacks do not enter F0230. */
+            if (profile->csbwin_party_sleeping)
+                profile->csbwin_party_sleeping = 0;
             memset(&combat, 0, sizeof(combat));
             if (!csb_v1_runtime_fill_creature_combat_snapshot(
                     (int)thing_record[4],
@@ -26871,7 +26876,10 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
                     profile, group_thing, record->mapIndex,
                     record->mapX, record->mapY,
                     profile->party_x, profile->party_y);
-                if (distance_x <= 1 && distance_y <= 1 &&
+                /* GROUP.C F0209:2063 uses M038 Manhattan distance.
+                 * Diagonal visibility retargets a wandering group to C7;
+                 * it does not enter the adjacent C6 attack here. */
+                if (distance_x + distance_y <= 1 &&
                     F0890d_ORCH_GetCreatureInfoPc34Compat(
                         (int)group_record[4], &creature_info) &&
                     creature_info.attackTicks != 255) {

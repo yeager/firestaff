@@ -81227,6 +81227,17 @@ int M11_GameView_GetV1CreatureDamageGraphicId(void) {
     return dm1_v1_graphic_creature_damage_pc34();
 }
 
+/* CHAMDRAW.C F0292:932-955 routes F0291's selected champion
+ * slots to the viewport, while F0354 owns the status portrait. */
+int m11_csb_atari_st_inventory_owns_hand_slots(
+    const M11_GameViewState *state, int slot)
+{
+    return state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+           state->csbAtariStRuntimeHandoffComplete &&
+           state->inventoryPanelActive && slot >= 0 &&
+           slot == m11_inventory_champion_index(state);
+}
+
 static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
                                         const struct ChampionState_Compat* champ,
                                         unsigned char* framebuffer,
@@ -89230,6 +89241,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * present living champions; these are separate from the
              * right-column action icon cells. */
             if (!useV2PartyHud && !isDead &&
+                !m11_csb_atari_st_inventory_owns_hand_slots(state, slot) &&
                 !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                   m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
                   state->inventoryPanelActive &&

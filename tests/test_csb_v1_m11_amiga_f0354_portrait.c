@@ -28,6 +28,7 @@ int m11_csb_paint_amiga_status_box(const M11_AssetSlot *, unsigned char *,
                                     int, int, int, int);
 
 int m11_csb_atari_st_blit_shield_border(const M11_AssetSlot *, uint8_t *, int, int, int);
+int m11_csb_atari_st_inventory_owns_hand_slots(const M11_GameViewState *, int);
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
@@ -37,6 +38,25 @@ int main(void)
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     unsigned char frame[320 * 200];
     CHECK(view && profile);
+    /* F0292/F0291: only the selected Atari CSB champion's slots move
+     * from the status box to the inventory viewport. */
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbAtariStRuntimeHandoffComplete = 1;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 2;
+    view->world.party.championCount = 2;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[1].present = 1;
+    CHECK(m11_csb_atari_st_inventory_owns_hand_slots(view, 1));
+    CHECK(!m11_csb_atari_st_inventory_owns_hand_slots(view, 0));
+    CHECK(!m11_csb_atari_st_inventory_owns_hand_slots(view, -1));
+    view->inventoryPanelActive = 0;
+    CHECK(!m11_csb_atari_st_inventory_owns_hand_slots(view, 1));
+    view->inventoryPanelActive = 1;
+    view->csbAtariStRuntimeHandoffComplete = 0;
+    CHECK(!m11_csb_atari_st_inventory_owns_hand_slots(view, 1));
+    view->csbAtariStRuntimeHandoffComplete = 1;
+
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->inventoryPanelActive = 1;
     view->dm1InventoryChampionOrdinal = 2;

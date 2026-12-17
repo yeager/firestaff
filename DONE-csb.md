@@ -1,3 +1,16 @@
+## Diagonal creature approach (2026-12-17)
+
+C32 now uses the source Manhattan distance when deciding whether a visible
+group enters the adjacent attack route. A diagonal party position retargets
+the group to approach instead. The tick fixture covers both positions.
+
+## Atari inventory hands and resting party combat (2026-12-17)
+
+Atari F0291 places the selected inventory champion's hands in the viewport
+instead of the status box. F0230 wakes a resting party before resolving a
+valid melee attack, including a miss. Focused routing and timing tests cover
+these paths.
+
 ## Amiga damage popup and action icons; Atari attack ticks (2026-12-17)
 
 Native Amiga C696 damage popup zones and action icon composition now follow
