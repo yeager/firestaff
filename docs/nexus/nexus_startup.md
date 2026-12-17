@@ -2588,3 +2588,10 @@ stride. It validates every map and the destination before drawing. The retail
 test checks the four-panel selection against source palette values and checks
 that invalid selections leave the destination untouched. The live mapping
 from champion state to panel variants remains unverified.
+
+For additional captures, run
+`python3 scripts/inspect_nexus_stabg_nbg2_panels.py <STABG.BIN> <dumps>`.
+This searches the captured 64x64 NBG2 name table for exact panel tile and
+palette matches. It rejects layouts outside the verified register configuration.
+Matches identify source maps and positions in that dump. The inspector does not
+infer which gameplay state selected them or authenticate an unpinned capture.
