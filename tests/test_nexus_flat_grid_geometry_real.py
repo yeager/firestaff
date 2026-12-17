@@ -20,6 +20,12 @@ class Face(C.Structure):
     _fields_ = [("vertex", C.c_uint16 * 4), ("normal", C.c_int32 * 3)]
 
 
+class Placement(C.Structure):
+    _fields_ = [("structure1a_index", C.c_uint32), ("structure3_index", C.c_uint32),
+                ("position", C.c_int32 * 3), ("angles", C.c_uint16 * 3),
+                ("grid_rotation", C.c_uint32)]
+
+
 def main():
     bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
     lev00 = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_LEV00")
@@ -99,6 +105,16 @@ def main():
                     (14 * 0x14000, 0x10000, 7 * 0x14000))
         if tuple((v.x, v.y, v.z) for v in vertices[:4]) != expected:
             raise ValueError("Uniform elevated cell has incorrect vertices")
+        place = lib.nexus_v1_flat_scene_placement
+        place.argtypes = [C.c_void_p, C.c_size_t, C.c_uint, C.c_uint, C.POINTER(Placement)]
+        placement = Placement()
+        if not place(elevated, len(elevated), 14, 6, C.byref(placement)):
+            raise ValueError("Elevated retail placement rejected")
+        structure = struct.unpack_from(">H", elevated, 12)[0] * 2048
+        model = structure + struct.unpack_from(">I", elevated, structure + 16)[0]
+        model_y = struct.unpack_from(">i", elevated, model + 24 * placement.structure1a_index + 8)[0]
+        if placement.position[1] != model_y + 0x10000:
+            raise ValueError("Elevated placement has incorrect height")
     print("484 vertices and 121 face indices, normals and materials match captured grid")
     return 0
 

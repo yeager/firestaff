@@ -57,7 +57,9 @@ Structure1A and its Structure3 index. The SH2 stores at
 `0x06012ff8` through `0x06013032` establish the translation calculation
 using the grid stride, cell-center offset and signed source offsets.
 The decoder retains the source angle words and grid rotation. It accepts
-Structure1A kind 0 and four flat, zero-height corners.
+Structure1A kind 0 and four equal-height flat corners. The node translation
+adds the elevation to the model's Y offset, following the four-corner
+average at `0601300e..06013024`.
 
 Twenty-five captured title nodes match the decoded source index, position
 and angles. The observed grid rotations include all four values. The
@@ -470,5 +472,6 @@ The ground geometry helper accepts a uniform nonzero elevation when the
 sampled cells have no shape flags. The SH-2 extracts the signed low ten bits
 of the word at cell offset 2 and scales the value by 4096. The optional
 `FIRESTAFF_NEXUS_GRID_LEVEL01` test checks a hash-verified elevated LEV01
-cell. Material selection is independent of the height. Sloped cells,
-elevated object placement and live dungeon scene admission remain unimplemented.
+cell and its Structure1A placement. Material selection is independent of the
+height. Sloped cells, other elevated placement families and live dungeon
+scene admission remain unimplemented.

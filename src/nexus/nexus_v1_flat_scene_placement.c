@@ -30,6 +30,7 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
 {
     const uint8_t *header, *structure, *grid, *model;
     uint32_t block, blocks, useful, count, model_offset, grid_offset, index;
+    int32_t elevation = 0;
     uint64_t start;
     unsigned dx, dz;
     Nexus_V1_FlatScenePlacement placement;
@@ -55,7 +56,10 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     for (dz = 0; dz < 2; ++dz) {
         for (dx = 0; dx < 2; ++dx) {
             const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
-            if ((cell[2] & 3) || cell[3] || (cell[1] & 0x30)) return 0;
+            int32_t sample = (int32_t)(word16(cell + 2) & 0x3ffu);
+            if (sample & 0x200) sample -= 0x400;
+            if (!dx && !dz) elevation = sample * 4096;
+            if (sample * 4096 != elevation || (cell[1] & 0x30)) return 0;
         }
     }
     {
@@ -72,7 +76,7 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     {
         int64_t position[3] = {
             (int64_t)x * 0x14000 + 0xa000 + signed_word32(model + 4),
-            signed_word32(model + 8),
+            (int64_t)signed_word32(model + 8) + elevation,
             (int64_t)z * 0x14000 + 0xa000 + signed_word32(model + 12)
         };
         unsigned i;
