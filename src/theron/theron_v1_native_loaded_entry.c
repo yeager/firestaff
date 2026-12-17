@@ -4865,6 +4865,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (theron_v1_native_boot_return_owns(cpu->pc))
         return theron_v1_native_boot_return_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 && theron_v1_native_stage_48ac_owns(cpu->pc))
+        return theron_v1_native_stage_48ac_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_3879_owns(cpu->pc))
         return theron_v1_native_stage_3879_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;

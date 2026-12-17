@@ -1858,3 +1858,119 @@ bool theron_v1_native_stage_3879_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+
+/* $48AC reads a stage command. Its $48DE subroutine clears the VCE
+ * palette through the live ports, including the source countdown loop. */
+bool theron_v1_native_stage_48ac_owns(uint16_t pc)
+{
+    switch(pc) {
+    case 0x48ac:
+    case 0x48ad:
+    case 0x48af:
+    case 0x48b1:
+    case 0x48b2:
+    case 0x48b5:
+    case 0x48b6:
+    case 0x48b8:
+    case 0x48ba:
+    case 0x48bc:
+    case 0x48be:
+    case 0x48bf:
+    case 0x48c1:
+    case 0x48c3:
+    case 0x48c5:
+    case 0x48c8:
+    case 0x48c9:
+    case 0x48cb:
+    case 0x48ce:
+    case 0x48d0:
+    case 0x48d3:
+    case 0x48d6:
+    case 0x48d8:
+    case 0x48db:
+    case 0x48de:
+    case 0x48e1:
+    case 0x48e4:
+    case 0x48e6:
+    case 0x48e8:
+    case 0x48ea:
+    case 0x48ec:
+    case 0x48ef:
+    case 0x48f2:
+    case 0x48f4:
+    case 0x48f6:
+    case 0x48f8:
+    case 0x48fa:
+    case 0x48fc:
+    case 0x48fe:
+    case 0x4900:
+        return true;
+    default: return false;
+    }
+}
+bool theron_v1_native_stage_48ac_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xc8,0xb1,0x1c,0xd0,0x0d,0x3a,0x8d,0x68,0x3b,0xc8,0xb1,0x1c,0xd0,0x21,0x44,0x22,0x80,0x1d,0xc8,0xb1,0x1c,0xc9,0xff,0xf0,0x09,0x8d,0x6e,0x3b,0xc8,0xb1,0x1c,0x8d,0x6f,0x3b,0xa9,0xff,0x8d,0x69,0x3b,0xad,0x69,0x3b,0xd0,0xfb,0x9c,0x68,0x3b,0x4c,0xfd,0x40,0x9c,0x02,0x04,0x9c,0x03,0x04,0xa9,0x00,0x85,0x00,0xa9,0x04,0x85,0x01,0x9c,0x04,0x04,0x9c,0x05,0x04,0xa5,0x00,0xd0,0x02,0xc6,0x01,0xc6,0x00,0xa5,0x00,0x05,0x01,0xd0,0xec,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[7]!=0 || !theron_v1_native_stage_48ac_owns(cpu->pc))
+        return false;
+    bool sub=cpu->pc>=0x48deu;
+    if ((sub && !stage49_frame(b,cpu->sp,0,0x48bb)) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,sub ? 2u : 0u)) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=c.pc-0x48acu;
+    uint8_t op=code[off], lo=off+1u<sizeof code ? code[off+1u] : 0,v,h;
+    uint16_t addr=off+2u<sizeof code ? (uint16_t)(lo|((uint16_t)code[off+2u]<<8)) : 0;
+    unsigned len=0,n=0;
+    switch(op) {
+    case 0x8d: case 0xad: case 0x9c: case 0x4c: len=3; break;
+    case 0xb1: case 0xd0: case 0x44: case 0x80: case 0xc9: case 0xf0:
+    case 0xa9: case 0x85: case 0xa5: case 0xc6: case 0x05: len=2; break;
+    default: len=1; break;
+    }
+    for (unsigned i=0;i<len;i++)
+        if (!rd(b,(uint16_t)(c.pc+i),&v) || v!=code[off+i]) return false;
+    uint16_t next=(uint16_t)(c.pc+len);
+    switch(op) {
+    case 0xc8: ++c.y; nz(&c,c.y); n=2; break;
+    case 0xb1:
+        if (!rd(b,0x201c,&v) || !rd(b,0x201d,&h) ||
+            !rd(b,(uint16_t)((v|((uint16_t)h<<8))+c.y),&c.a)) return false;
+        nz(&c,c.a); n=7; break;
+    case 0x3a: --c.a; nz(&c,c.a); n=2; break;
+    case 0x8d: case 0x9c:
+        if (!wr(b,addr,op==0x8d ? c.a : 0)) return false;
+        n=5; break;
+    case 0xad: if (!rd(b,addr,&c.a)) return false; nz(&c,c.a); n=5; break;
+    case 0xd0: case 0xf0: case 0x80: {
+        bool take=op==0x80 || (op==0xd0 ? !(c.p&2u) : (c.p&2u)!=0);
+        if (take) next=(uint16_t)(next+(int8_t)lo);
+        n=take ? 4 : 2; break;
+    }
+    case 0x44:
+        if (c.pc!=0x48ba || !boot_call(b,&c,0x48bb,0x48de)) return false;
+        *cpu=c; *cycles=8; return true;
+    case 0xc9: {
+        uint8_t r=(uint8_t)(c.a-lo);
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=lo ? 1u : 0u)); nz(&c,r); n=2; break;
+    }
+    case 0xa9: c.a=lo; nz(&c,c.a); n=2; break;
+    case 0x85: if (!wr(b,(uint16_t)(0x2000u|lo),c.a)) return false; n=4; break;
+    case 0xa5: if (!rd(b,(uint16_t)(0x2000u|lo),&c.a)) return false; nz(&c,c.a); n=4; break;
+    case 0xc6:
+        if (!rd(b,(uint16_t)(0x2000u|lo),&v)) return false;
+        --v; if (!wr(b,(uint16_t)(0x2000u|lo),v)) return false;
+        nz(&c,v); n=6; break;
+    case 0x05:
+        if (!rd(b,(uint16_t)(0x2000u|lo),&v)) return false;
+        c.a|=v; nz(&c,c.a); n=4; break;
+    case 0x4c: next=addr; n=4; break;
+    case 0x60:
+        if (!sub || !boot_return(b,&c,0x48bb)) return false;
+        *cpu=c; *cycles=7; return true;
+    default: return false;
+    }
+    c.pc=next; *cpu=c; *cycles=n; return true;
+}

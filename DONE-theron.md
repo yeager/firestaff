@@ -1,3 +1,8 @@
+## 2026-12-17 — advance native stage and US post-ground readers
+
+- Execute the $48AC stage reader and $48DE VCE countdown on the live JP/US held-Run path through $4433.
+- Authenticate the US post-ground bank windows and project the guarded initial copy. This reader remains standalone.
+
 ## 2026-12-17 — verify native Run and regional source paths
 
 - Execute the held-Run transfer, address calculation and second CD return in paired JP/US frontend tests.

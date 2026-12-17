@@ -358,3 +358,7 @@ This test does not establish dungeon rendering.
 The held-Run tests also execute the $4EF4 lookup and the $3879 record
 append, reaching $48AC on both regions. The record append uses the live
 self-modifying scratch operands and caller stack.
+
+The live held-Run path executes the $48AC stage stream and $48DE VCE
+countdown through $4433 on JP and US. Further startup dispatch and dungeon
+scanout remain to be connected.

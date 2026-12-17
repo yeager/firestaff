@@ -13,3 +13,9 @@ $C7EA/$C807/$C710 followed at frame 4234 and $C81E/$C85D at frames
 $DA!=1 path and other $CF02/$C7C6 branches are unsupported here.
 The source reader authenticates the complete JP BIN or ISO and checks
 the relevant instructions. No VDC writes or other scratch RAM are modeled.
+
+## US source
+
+The US reader authenticates five regional bank windows through $C7EC.
+The bounded initial copy requires $DA=1, X=$00, previous=$FF and nonzero
+stage bounds. Subsequent drawing remains outside this projection.

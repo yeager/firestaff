@@ -1,7 +1,7 @@
 ## 2026-12-17 — continue the native held-Run path
 
-The paired live tests reach $48AC after the $3879 record append. Continue
-the source-owned startup path from $48AC and verify dungeon scanout and
+The paired live tests reach $4433 through the $48AC stage reader and $48DE
+palette clear. Continue the source-owned startup path from $4433 and verify dungeon scanout and
 keyboard and mouse interaction against original media. The US render-slot, handler-return and
 scan-resume readers remain standalone projections until the live scene owns them.
 

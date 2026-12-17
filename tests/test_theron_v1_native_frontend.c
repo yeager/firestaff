@@ -58,7 +58,7 @@ int main(int argc,char **argv)
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
-        bool command=false, indexed=false, stage_service=false, stage_transfer=false, stage_return=false, stage_copy=false, stage_bit_loop=false, stage_copy_return=false, stage_cd=false, stage_cd_return=false, stage_result=false, stage_next=false, stage_lookup=false, stage_append=false, stage_append_return=false;
+        bool command=false, indexed=false, stage_service=false, stage_transfer=false, stage_return=false, stage_copy=false, stage_bit_loop=false, stage_copy_return=false, stage_cd=false, stage_cd_return=false, stage_result=false, stage_next=false, stage_lookup=false, stage_append=false, stage_append_return=false, stage_wait=false, stage_wait_return=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -107,7 +107,9 @@ int main(int argc,char **argv)
             if (stage_result && pc==0x4ef4u) stage_next=true;
             if (stage_next && pc==0x4f31u) stage_lookup=true;
             if (stage_lookup && pc==0x3879u) stage_append=true;
-            if (stage_append && pc==0x48acu) { stage_append_return=true; break; }
+            if (stage_append && pc==0x48acu) stage_append_return=true;
+            if (stage_append_return && pc==0x48deu) stage_wait=true;
+            if (stage_wait && pc==0x4433u) { stage_wait_return=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -134,7 +136,7 @@ int main(int argc,char **argv)
             assert(cd[bank+(0x0ec4u)]==cd[bank+0x0432u]);
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
-            flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return);
+            flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

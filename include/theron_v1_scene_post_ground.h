@@ -23,4 +23,17 @@ bool theron_v1_scene_post_ground_read_jp(const uint8_t *, size_t, const char *,
  * Unsupported inputs leave state unchanged. */
 bool theron_v1_scene_post_ground_initial_jp(const TheronV1ScenePostGroundSource *,
     TheronV1ScenePostGroundState *);
+/* US uses $2DF4 and $2E3A for the corresponding service shadows. */
+typedef struct {
+    uint8_t count_da, selected_2df4, previous_2e3a;
+    uint16_t stage0_bounds;
+    uint8_t old_292b[3], new_292e[3];
+} TheronV1ScenePostGroundStateUS;
+
+bool theron_v1_scene_post_ground_read_us(const uint8_t *, size_t, const char *,
+    TheronV1ScenePostGroundSource *);
+/* Bounded US $CE07 path through $CF02 and $C7D4. Stops before $C7EC.
+ * The caller owns the initial canvas and subsequent stage commit. */
+bool theron_v1_scene_post_ground_initial_us(const TheronV1ScenePostGroundSource *,
+    TheronV1ScenePostGroundStateUS *);
 #endif

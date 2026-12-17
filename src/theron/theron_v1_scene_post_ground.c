@@ -4,6 +4,7 @@
 #include <string.h>
 
 #define POST_TAG UINT32_C(0x50475231)
+#define POST_US_TAG UINT32_C(0x50475232)
 
 static const uint8_t code_0[] = {0xa5,0xda,0xc9,0x01,0xd0,0x14,0x73,0x2b,0x29,0x2e,0x29,0x03,0x00,0x82,0x20,0xdd,0x45,0x02,0xaf,0x20,0xdd,0x45,0xc6,0x67,0x80};
 static const uint8_t code_1[] = {0x20,0x3a,0x45,0x01,0x86,0xbb,0xec,0xf3,0x2d,0xf0,0x0c,0xe0,0xff,0xf0,0x09,0xbd,0x77,0x29,0x1d,0x7b,0x29,0xd0,0x01,0x60,0xae};
@@ -42,6 +43,48 @@ bool theron_v1_scene_post_ground_initial_jp(
         !state->stage0_bounds) return false;
     /* $CDF9 TII precedes the two far calls. $CF02 returns on X==$2DF3;
      * $C7C6 sees X=0, previous=$FF and nonzero bounds. */
+    memcpy(state->new_292e,state->old_292b,3);
+    return true;
+}
+
+bool theron_v1_scene_post_ground_read_us(const uint8_t *track, size_t size,
+    const char *md5, TheronV1ScenePostGroundSource *out)
+{
+    /* US authenticated bank windows, FNV-1a. The two far-call targets and
+     * shadow addresses differ from JP. These checks cover source only. */
+    static const struct { unsigned bank, address, length; uint32_t hash; } spans[]={
+        {0x6a,0xce07,23,UINT32_C(0xa07159f6)},
+        {0x6d,0xcf02,24,UINT32_C(0x7da7fd1e)},
+        {0x6b,0xc7d4,28,UINT32_C(0xef3edff5)},
+        {0x6b,0xc7ec,11,UINT32_C(0xffd3d40c)},
+        {0x6b,0xc815,15,UINT32_C(0x4a4a8f95)}
+    };
+    if (!out || !md5 || (strcmp(md5,THERON_TRACK02_MD5_US_BIN) &&
+        strcmp(md5,THERON_TRACK02_MD5_US_ISO)) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5)) return false;
+    for (size_t i=0;i<sizeof spans/sizeof spans[0];++i) {
+        uint8_t bytes[64];
+        size_t user=0x82000u+(spans[i].bank-0x68u)*8192u+
+            (spans[i].address&8191u);
+        if (!scene_media_copy_user(track,size,md5,user,bytes,spans[i].length))
+            return false;
+        uint32_t h=UINT32_C(2166136261);
+        for (unsigned j=0;j<spans[i].length;++j)
+            h=(h^bytes[j])*UINT32_C(16777619);
+        if (h!=spans[i].hash) return false;
+    }
+    out->tag=POST_US_TAG;
+    return true;
+}
+
+bool theron_v1_scene_post_ground_initial_us(
+    const TheronV1ScenePostGroundSource *source, TheronV1ScenePostGroundStateUS *state)
+{
+    if (!source || source->tag!=POST_US_TAG || !state || state->count_da!=1u ||
+        state->selected_2df4!=0u || state->previous_2e3a!=0xffu ||
+        !state->stage0_bounds) return false;
+    /* $CE0D copies the same three bytes as JP. US $CF02 returns on
+     * X==$2DF4, then $C7D4 sees X=0 and previous=$FF. */
     memcpy(state->new_292e,state->old_292b,3);
     return true;
 }
