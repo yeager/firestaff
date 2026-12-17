@@ -298,7 +298,8 @@ static void run(const char *path,const char *md5,unsigned mode)
                     (phases & (UINT64_C(1)<<51)));
                 if (mode==15 && tile_helper.trampoline_pc==0x453au)
                     assert((phases & (UINT64_C(1)<<52)) && (phases & (UINT64_C(1)<<53)) &&
-                        (phases & (UINT64_C(1)<<54)) && host.cpu.pc==0x5142u);
+                        (phases & (UINT64_C(1)<<54)) && (phases & (UINT64_C(1)<<55)) &&
+                        host.cpu.pc==0xb025u);
                 if (mode==15 && tile_helper.trampoline_pc==0x4540u)
                     assert(host.cpu.pc==0xb0a8u);
                 if (mode>=13) assert(phases & (UINT64_C(1)<<42));

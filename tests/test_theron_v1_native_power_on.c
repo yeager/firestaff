@@ -596,7 +596,7 @@ int main(int argc,char **argv)
                         assert(owner->reset.reset.irq_pc==0xcb64);
                         saw_irq=true;
                     }
-                    if (mr==THERON_POWER_MACHINE_BOUNDARY) break;
+                    if (owner->cpu.pc==0xccbd && machine.splash_phase==1) break;
                     if (mr==THERON_POWER_MACHINE_FRAME)
                         assert(theron_v1_native_power_machine_next_frame(&machine));
                     else assert(mr==THERON_POWER_MACHINE_STEP);

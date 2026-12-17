@@ -130,6 +130,24 @@ static void run(const char *path,const char *md5,bool jp)
         else if (route==0) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_CALL);
         else assert(cpu.pc==s.entry_pc+0x1deu || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN);
     }
+    for (unsigned type=0;type<16;type++) {
+        memset(ram,0,8192); ram[0]=0x68; ram[0x36]=0x23; ram[0x37]=(uint8_t)(type<<2);
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        unsigned bank=12u*8192u;
+        unsigned table=jp ? 0x9e3u : 0x9b7u;
+        cd[bank+table+type]=3; cd[bank+table+0x10u+type]=2;
+        cd[bank+table+0x20u+type]=4; cd[bank+table+0x30u+type]=7;
+        bus.mpr[3]=0x69;
+        TheronV1ColdCpu cpu={.pc=s.builder_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while ((r==THERON_NATIVE_TILE_HELPER_STEP || r==THERON_NATIVE_TILE_HELPER_TYPE_RETURN) &&
+            steps++<2000) r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        if (r!=THERON_NATIVE_TILE_HELPER_BUILDER_RETURN)
+            fprintf(stderr,"builder r=%d pc=%04x type=%u steps=%u\n",r,cpu.pc,type,steps);
+        assert(r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0);
+        assert(ram[0x3c]==7 && bus.mpr[3]==0x6f);
+    }
     for (unsigned sentinel=0;sentinel<2;sentinel++) {
         memset(ram,0,8192);
         ram[0x36]=sentinel ? 0xfeu : 0x11u; ram[0x37]=sentinel ? 0xffu : 0;

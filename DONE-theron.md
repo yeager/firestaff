@@ -14251,3 +14251,9 @@ Debug and paired JP/US bridge and tile tests pass on trv2.
 Loaded startup now repeats the VDC transfer through its loop tail. The
 timed tile path executes the source pointer lookup and retains the mapper
 call frame. Debug and paired JP/US tests pass on trv2.
+
+The timed tile path executes the source pointer and address builder.
+Loaded startup returns from the nested scale helper and dispatches the next
+source branch. The power-machine regression now checks the splash entry.
+The Debug native suite passes on trv2 with 85 executed tests and two skips.
+The three private firmware and palette checks also pass separately.

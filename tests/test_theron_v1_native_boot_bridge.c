@@ -267,7 +267,7 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
     uint16_t handler=(uint16_t)(jlo|((uint16_t)jhi<<8));
-    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x5471 : 0x53f7));
+    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x5569 : 0x54ef));
     uint8_t count, saved_x;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fb8,&count));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8e,&saved_x));
@@ -296,8 +296,12 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(stream+j),&actual));
         assert(actual==vdc->vram[((2u*(unsigned)last)+j)%THERON_V1_VDC_VRAM_BYTES]);
     }
-    assert(ram[0x0e]==(uint8_t)next && ram[0x0f]==(uint8_t)(next>>8) &&
-        stage->runtime.host.cpu.a==(uint8_t)next);
+    assert(ram[0x0e]==(uint8_t)next && ram[0x0f]==(uint8_t)(next>>8));
+    uint8_t published_lo,published_hi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd5,&published_lo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd6,&published_hi));
+    assert(published_lo==ram[4] && published_hi==ram[5] &&
+        stage->runtime.host.cpu.a==published_hi && !(stage->runtime.host.cpu.p&1u));
     uint16_t dest=(uint16_t)(stream-6u-2u*words*(iterations-1u));
     for (unsigned j=0;j<6;j++) {
         uint8_t actual,expected_byte;
@@ -307,7 +311,7 @@ int main(int argc,char **argv)
         assert(actual==expected_byte);
     }
     uint16_t service=jp ? 0x594e : 0x58d4;
-    uint16_t inner=jp ? 0x5557 : 0x54dd;
+    uint16_t inner=jp ? 0x555b : 0x54e1;
     assert(ram[0x1ed]==(uint8_t)inner && ram[0x1ee]==(uint8_t)(inner>>8));
     assert(ram[0x1ef]==(uint8_t)(service+2u) && ram[0x1f0]==(uint8_t)((service+2u)>>8));
     assert(ram[0x1f1]==(uint8_t)(handler+3u) && ram[0x1f2]==(uint8_t)((handler+3u)>>8));

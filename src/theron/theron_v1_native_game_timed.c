@@ -1422,12 +1422,20 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             break;
         }
+        case 55: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) g->scene_phase=54;
+            else if (r!=THERON_NATIVE_TILE_HELPER_STEP && r!=THERON_NATIVE_TILE_HELPER_TYPE_RETURN)
+                goto fault;
+            break;
+        }
         case 54: {
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN) g->scene_phase=42;
             else if (r==THERON_NATIVE_TILE_HELPER_POINTER_MAP) {
-                g->scene_phase=35; g->scene_prelude_call=true;
+                g->scene_phase=55;
             } else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             break;
         }
