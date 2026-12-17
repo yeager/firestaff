@@ -17,6 +17,20 @@ References: SKProject `SKWINSPX/src/v4/skguidrw.cpp` (`DRAW_FOOD_WATER_POISON_PA
 `DRAW_POWER_STAT_BAR`), `skbltgfx.cpp` (`SCALE_RECT`), and
 `c_xrect.cpp`/Firestaff's translated RAW4 query path.
 
+2026-12-17 DM2 shop flow source correction: the wall panel selects merchandise
+and displays prices, but purchase/sale occurs through the merchant creature
+and the two barter tables. The retail manual describes placing payment or an
+item on the appropriate table and waiting for the merchant to exchange it.
+Firestaff already routes CCM `0x17/0x18` to source-bound merchant merchandise
+handlers; those handlers have focused compatibility coverage but not an
+end-to-end retail test. The fixed-catalog `buy_from_shop`/`sell_to_shop` API
+stubs are not original-game interactions. Next verify actual player movement,
+table item ownership, merchant AI transfer, payment/change, rejected items,
+and save/runtime ownership on authentic campaign data. References: SKProject
+`skguidrw.cpp::_32cb_0f82_SHOP_GLASS`, `skcore.cpp::_48ae_05ae_CREATURE`,
+`skgame.cpp::MOVE_RECORD_AT_WALL`, `skcrture.cpp::PLACE_MERCHANDISE` and
+`TAKE_MERCHANDISE`; MOCAGH retail manual, “On Shopkeepers,” pp. 50–51.
+
 2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
 text and to ignore separator characters the same way SKWIN does. Authentic
 DOS masks now resolve for all eight type-2 `SHOP_GLASS` panels. The DOS
@@ -1204,16 +1218,25 @@ ownership still cannot resolve the eight hand containers because the separate
 candidate fails closed.
 The same source call draws the item image, sold-out icon when applicable, and
 nav board (now implemented with their GDAT images, palettes, offsets and
-clipped rectangles), item name and buy/sell prices for cell 3, and may spawn a deeply
-allocated DB item when the whitelist item has bit `0x8000`. `_48ae_05ae_CREATURE`
-supplies source item prices; `SKWINSPX/src/v4/skcrture.cpp::PLACE_MERCHANDISE`
-and `::TAKE_MERCHANDISE` cover creature merchandise handling. Implement the
-live record/GDAT chain, panel rendering, and buy/sell state transitions against
-those owners, then verify against source-owned DM2 data on each supported
-platform. Do not restore the retired fixed catalog, fabricated NPC dialog, or
-generic price formulas. The click-direction global, names, prices, high-bit
-DB14 allocation, hand-container mode, and buy/sell transitions remain missing;
-the feature is not at parity.
+clipped rectangles), item name and buy/sell prices for cell 3, and may spawn a
+deeply allocated DB item when the whitelist item has bit `0x8000`.
+`_48ae_05ae_CREATURE` supplies displayed prices. Commerce is a separate
+merchant-creature flow: SKProject `skcrture.cpp::PLACE_MERCHANDISE` and
+`::TAKE_MERCHANDISE` move accepted inventory between the merchant and barter
+tables. The DM2 retail manual describes placing payment/items on the tables
+and waiting for the merchant to exchange them. Firestaff has source-bound CCM
+handlers for those commands, including item-mask admission and record transfer,
+but no end-to-end retail test yet drives a merchant through purchase, sale,
+change, and rejection. The public fixed-catalog `buy_from_shop`/`sell_to_shop`
+wrappers remain rejected and are not the source interaction. Do not restore the
+retired catalog, fabricated NPC dialog, or generic price formulas. Remaining
+work is to test the full player/table/merchant loop with authentic DM2 data
+across supported platforms, and resolve hand-container mode and any observed
+ownership, timer, or audio gaps. References: SKProject
+`SKWINSPX/src/v4/skguidrw.cpp::_32cb_0f82_SHOP_GLASS`,
+`skcore.cpp::_48ae_05ae_CREATURE`, `skgame.cpp::MOVE_RECORD_AT_WALL`,
+`skcrture.cpp::PLACE_MERCHANDISE`/`TAKE_MERCHANDISE`; retail manual,
+“On Shopkeepers” (MOCAGH `dm2-alt-manual.pdf`, pp. 50–51).
 
 2026-10-31 skproject `DM2_query_0cee_1a46` packed side-summary consumption:
 visible wall metadata now calls the source-shaped summary entry point and
