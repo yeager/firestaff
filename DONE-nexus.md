@@ -1,5 +1,9 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Source graph projection
+
+- The source graph projection route matches captured-bound camera coordinates, screen words, masks and face flags for 59 retail nodes. Built-in grid geometry is separate.
+
 ## 2026-12-17 — Title scene graph
 
 - The bounded title graph reproduces 61 captured nodes, including root and trailing built-in mesh references, and their links. The source-generated built-in geometry remains open.

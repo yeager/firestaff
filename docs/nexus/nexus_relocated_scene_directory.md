@@ -192,3 +192,15 @@ geometry and complete draw submission remain open.
 
 Run `nexus_title_scene_graph_real` with the title camera evidence
 variables. It also checks four clipped windows and invalid input.
+
+## Source graph projection
+
+The title projection entry point composes each retail node's source placement
+with the supplied parent matrix, extracts its Structure3 mesh and projects
+it without consulting captured node or mesh memory. Built-in grid nodes are
+rejected by this entry point until their generated geometry is supplied.
+
+The real-data test compares camera coordinates, screen words, projection masks
+and face flags for all 59 retail nodes with the captured-bound projection
+route. It uses the same caller-supplied projection state in both paths.
+Run `nexus_title_scene_project_real` with the title camera evidence variables.
