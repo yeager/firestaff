@@ -47,7 +47,7 @@ static TheronV1CpuIrqSample last_cycle(void *context,uint8_t p)
     return b->memory->last_cycle(b->memory->context,p);
 }
 bool theron_v1_host_vdc_bus_bind(TheronV1HostVdcBus *adapter,
-    const uint8_t mpr[8],TheronV1VdcDisplayClock *video,
+    uint8_t mpr[8],TheronV1VdcDisplayClock *video,
     const TheronV1HostCpuIrqBus *memory,TheronV1HostCpuIrqBus *out)
 {
     if (!adapter || !mpr || !video || !video->device || !memory || !out ||
@@ -55,5 +55,23 @@ bool theron_v1_host_vdc_bus_bind(TheronV1HostVdcBus *adapter,
         !memory->write || !memory->last_cycle) return false;
     *adapter=(TheronV1HostVdcBus){mpr,video,memory};
     *out=(TheronV1HostCpuIrqBus){adapter,advance,read_byte,peek_byte,write_byte,last_cycle};
+    return true;
+}
+
+void theron_v1_host_vdc_map_mpr(void *context,unsigned mpr,uint8_t bank)
+{
+    TheronV1HostVdcBus *b=context;
+    if (b && b->mpr && mpr<8u) b->mpr[mpr]=bank;
+}
+static void map_five(void *context,uint8_t bank)
+{
+    theron_v1_host_vdc_map_mpr(context,5u,bank);
+}
+bool theron_v1_host_vdc_bitmap_bind(TheronV1HostVdcBus *adapter,
+    TheronV1BitmapBlockBus *out)
+{
+    if (!adapter || !adapter->mpr || !adapter->video || !adapter->video->device ||
+        !adapter->memory || !out) return false;
+    *out=(TheronV1BitmapBlockBus){adapter,read_byte,write_byte,map_five};
     return true;
 }

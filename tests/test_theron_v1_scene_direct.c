@@ -1,5 +1,6 @@
 #include "theron_v1_scene_post_commands.h"
 #include "theron_v1_scene_direct.h"
+#include "theron_v1_host_vdc_bus.h"
 #include "theron_v1_scene_plane.h"
 #include "theron_v1_scene_row_prefix.h"
 #include "theron_v1_track02.h"
@@ -22,7 +23,9 @@ static uint8_t rd(void *p,uint16_t a) { return *at(p,a); }
 static void wr(void *p,uint16_t a,uint8_t v) { *at(p,a)=v; }
 static void map(void *p,unsigned n,uint8_t v)
 { assert(n<8); ((Memory *)p)->mpr[n]=v; }
-static void map5(void *p,uint8_t v) { map(p,5,v); }
+static void advance(void *p,unsigned n) { (void)p; (void)n; }
+static TheronV1CpuIrqSample last(void *p,uint8_t flags)
+{ (void)p; return (TheronV1CpuIrqSample){.previous_p=flags}; }
 static int run(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); if (!f || fseek(f,0,SEEK_END)) return 1;
@@ -36,7 +39,15 @@ static int run(const char *path,const char *md5,bool jp)
             m->banks[i],8192));
     m->mpr[1]=0xf8; m->mpr[2]=0x69; m->mpr[3]=0x6a; m->mpr[4]=0x6b;
     m->mpr[5]=0x70; m->mpr[6]=0x69;
-    TheronV1BitmapBlockBus bus={m,rd,wr,map5};
+    Theron_V1_VdcDevice device;
+    theron_v1_vdc_device_init(&device);
+    TheronV1VdcDisplayClock video={.device=&device};
+    TheronV1HostCpuIrqBus raw={m,advance,rd,rd,wr,last};
+    TheronV1HostVdcBus adapter;
+    TheronV1HostCpuIrqBus cpu_bus;
+    TheronV1BitmapBlockBus bus;
+    assert(theron_v1_host_vdc_bus_bind(&adapter,m->mpr,&video,&raw,&cpu_bus));
+    assert(theron_v1_host_vdc_bitmap_bind(&adapter,&bus));
     unsigned draws=0,returns=0;
     for(unsigned mode=0;mode<2;++mode) {
         memset(m->ram,0,sizeof m->ram);
@@ -55,7 +66,7 @@ static int run(const char *path,const char *md5,bool jp)
             sizeof m->ram,&call,&st,&next));
         call=next;
         TheronV1ScenePostClipAction a=theron_v1_scene_post_commands_display_clip(
-            &source,&bus,map,m->ram,sizeof m->ram,0x70,0x69,false,&call,&st,&next);
+            &source,&bus,theron_v1_host_vdc_map_mpr,m->ram,sizeof m->ram,0x70,0x69,false,&call,&st,&next);
         assert(a!=THERON_POST_CLIP_INVALID && m->mpr[3]==0x7a && m->mpr[4]==0x7b);
         if(a==THERON_POST_CLIP_DRAW) {
             ++draws; assert(next.pc==0xc19c);
@@ -66,14 +77,14 @@ static int run(const char *path,const char *md5,bool jp)
             assert(theron_v1_scene_plane_read(data,(size_t)n,md5,&plane));
             m->ram[0x7a2]=0;
             TheronV1SceneDirectAction da=theron_v1_scene_direct_run_planes(
-                &direct,&plane,&bus,map,0x70,0x69,false,st.display_saved_pointer,
+                &direct,&plane,&bus,theron_v1_host_vdc_map_mpr,0x70,0x69,false,st.display_saved_pointer,
                 &ds,&dc);
             assert(da==THERON_DIRECT_ROWS && dc.pc==0xcc9b && ds.remaining==0);
             TheronV1SceneRowPrefixSource row;
             TheronV1SceneRowPrefix rs={0};
             TheronV1SceneRowPrefixCall rc;
             assert(theron_v1_scene_row_prefix_read(data,(size_t)n,md5,&row));
-            assert(theron_v1_scene_row_prefix_begin(&row,&bus,map,0x69,false,
+            assert(theron_v1_scene_row_prefix_begin(&row,&bus,theron_v1_host_vdc_map_mpr,0x69,false,
                 &rs,&rc)==THERON_ROW_PREFIX_NEXT && rc.pc==0xcd0a);
             /* The remaining row routine is caller-owned in this test. */
             map(m,5,0x72);
@@ -87,7 +98,7 @@ static int run(const char *path,const char *md5,bool jp)
             assert(m->ram[1]==0x34 && m->ram[2]==0x12 &&
                 m->ram[0x727]==0 && m->ram[0x71b]==0xff);
         }
-        assert(theron_v1_scene_post_commands_display_clip(&source,&bus,map,m->ram,
+        assert(theron_v1_scene_post_commands_display_clip(&source,&bus,theron_v1_host_vdc_map_mpr,m->ram,
             sizeof m->ram,0x70,0x69,false,&call,&st,&next)==THERON_POST_CLIP_INVALID);
     }
     assert(draws==1 && returns==1);

@@ -24,3 +24,8 @@ when the live arbitration accepts the VDC. The caller resumes at the
 mapped vector and owns the handler. Other IRQs remain explicit handoffs.
 The wait's retained timer supplies A, so callers must only use the bridge
 at the recurring wait boundary where that register is unchanged.
+
+The mapped VDC adapter also binds a scene bitmap bus to the same CPU
+mapping and device. MPR changes through the scene callback immediately
+affect both buses. The direct scene test composes the plane and row prefix
+through this shared mapping.
