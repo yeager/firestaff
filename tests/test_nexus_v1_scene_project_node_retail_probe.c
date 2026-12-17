@@ -28,7 +28,8 @@ int main(int argc, char **argv)
     Nexus_V1_DgnStructure3MeshEntryReceipt receipt;
     FILE *nodes;
     int level_index;
-    if (argc != 4) return 2;
+    int vertices_only = argc == 5 && !strcmp(argv[4], "--vertices");
+    if (argc != 4 && !vertices_only) return 2;
     level_index = atoi(argv[3]);
     if (level_index < 0 || level_index > 15) return 2;
     ram = read_file(argv[1], &ram_size);
@@ -55,9 +56,17 @@ int main(int argc, char **argv)
                 &level, dgn, dgn_size, direction, -0x140000, -0x1999,
                 -0x3e800, -0x3e800, 256, 256, &b, &receipt)) {
             ++accepted; faces += receipt.face_count;
+            if (vertices_only) {
+                for (i = 0; i < receipt.vertex_count; ++i)
+                    printf("V %u %u %d %d %u %u %u\n", node.address, node.mesh_address,
+                           receipt.entry_index, i, b.masks[i], b.screen[i][0], b.screen[i][1]);
+            }
         }
     }
-    printf("Nodes %d, uniquely bound and projected %d, faces %d\n", total, accepted, faces);
+    if (vertices_only)
+        fprintf(stderr, "Nodes %d, uniquely bound and projected %d, faces %d\n", total, accepted, faces);
+    else
+        printf("Nodes %d, uniquely bound and projected %d, faces %d\n", total, accepted, faces);
     free(b.vertices); free(b.normals); free(b.faces); free(b.camera);
     free(b.screen); free(b.masks); free(b.flags); free(ram); free(dgn);
     return accepted ? 0 : 6;

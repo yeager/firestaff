@@ -333,3 +333,31 @@ python3 scripts/verify_nexus_ymir_scene_source_face.py \
   --command /path/to/command/dumps --retail /path/to/retail \
   --repo . --library ./source-face.so --frame 1605 --require-matches 108
 ```
+
+## Projected source face verification
+
+The retail node probe accepts `--vertices` to report projected screen
+words and write masks. The projected-face verifier reconstructs scene
+transforms, projects hash-verified source geometry and compares the
+resulting textured candidates to the captured command fields.
+
+For frame 1605, 108 commands matched with a unique projected instance.
+Thirty commands lacked a unique source mesh binding. The verifier uses
+captured corners to distinguish multiple projected instances. Runtime
+instance selection and submission remain open. The probe uses a zero
+direction for face flags, so this check establishes geometry and command
+fields without establishing visibility admission.
+
+Build the `nexus_v1_scene_project_node_retail_probe` target and pass
+its executable as `--projection-probe`. The scene library must provide
+the native scene transform functions and their verification dependencies.
+
+```sh
+python3 scripts/verify_nexus_ymir_scene_projected_face.py \
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
+  --command /path/to/command/dumps --retail /path/to/retail --repo . \
+  --library ./source-face.so --scene /path/to/scene/dumps \
+  --dm-bin /path/to/retail/DM.BIN --scene-library ./scene.so \
+  --projection-probe ./nexus_v1_scene_project_node_retail_probe \
+  --root 0x06049b10 --level 1 --frame 1605 --require-matches 108
+```

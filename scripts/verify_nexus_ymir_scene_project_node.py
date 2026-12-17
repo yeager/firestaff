@@ -23,21 +23,13 @@ def signed(value):
     return value - (1 << 32) if value >= (1 << 31) else value
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("scene", "dm-bin", "dgn", "repo", "library", "probe"):
-        parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--frame", type=int, required=True)
-    parser.add_argument("--root", type=lambda x: int(x, 0), required=True)
-    parser.add_argument("--level", type=int, required=True)
-    parser.add_argument("--require-matches", type=int, default=1)
-    args = parser.parse_args()
-    analyze_dma(args.scene, args.dm_bin, args.frame, args.root, args.library, True)
-    ram = (args.scene / "wram-hi.bin").read_bytes()
-    dm = args.dm_bin.read_bytes()
-    writes = rows(args.scene / "sh2-memory-write-trace.csv")
-    starts = rows(args.scene / "scu-dsp-dma-trace.csv")
-    data = rows(args.scene / "scu-dsp-dma-data.csv")
+def load_scene_nodes(scene, dm_bin, library, frame, root):
+    analyze_dma(scene, dm_bin, frame, root, library, True)
+    ram = (scene / "wram-hi.bin").read_bytes()
+    dm = dm_bin.read_bytes()
+    writes = rows(scene / "sh2-memory-write-trace.csv")
+    starts = rows(scene / "scu-dsp-dma-trace.csv")
+    data = rows(scene / "scu-dsp-dma-data.csv")
 
     def initial_matrix(pc):
         addresses = [int(r["value"], 0) << 2 for r in writes
@@ -53,7 +45,7 @@ def main():
             raise ValueError("Invalid initial matrix")
         return [signed(x) for x in words]
 
-    lib = ctypes.CDLL(str(args.library.resolve()))
+    lib = ctypes.CDLL(str(library.resolve()))
     vector, matrix = ctypes.c_int32 * 3, ctypes.c_int32 * 12
     decode = lib.nexus_v1_scene_camera_decode
     decode.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(SceneCamera)]
@@ -68,13 +60,27 @@ def main():
                           ctypes.POINTER(SceneTransform), ctypes.c_size_t,
                           ctypes.POINTER(ctypes.c_size_t)]
     inputs = (ctypes.byref(camera), matrix(*initial_matrix(0x608a0ce)), ram, len(ram),
-              BASE, args.root, dm, len(dm), matrix(*initial_matrix(0x6089b32)))
+              BASE, root, dm, len(dm), matrix(*initial_matrix(0x6089b32)))
     count = ctypes.c_size_t()
     if not transform(*inputs, None, 0, ctypes.byref(count)):
         raise ValueError("Cannot count scene nodes")
     nodes = (SceneTransform * count.value)()
     if not transform(*inputs, nodes, count.value, ctypes.byref(count)):
         raise ValueError("Cannot transform scene nodes")
+
+    return nodes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("scene", "dm-bin", "dgn", "repo", "library", "probe"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--frame", type=int, required=True)
+    parser.add_argument("--root", type=lambda x: int(x, 0), required=True)
+    parser.add_argument("--level", type=int, required=True)
+    parser.add_argument("--require-matches", type=int, default=1)
+    args = parser.parse_args()
+    nodes = load_scene_nodes(args.scene, args.dm_bin, args.library, args.frame, args.root)
 
     if not 0 <= args.level <= 15:
         raise ValueError("Invalid level index")
