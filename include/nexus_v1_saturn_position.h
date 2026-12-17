@@ -22,6 +22,15 @@ int nexus_v1_saturn_position(int16_t grid_x, int16_t grid_z,
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3]);
 
+/* Reproduce the high-word offset rebasing at SH-2 0x060194b8..0x060194f0.
+ * The old placement supplies grid and offset fields. The next placement
+ * supplies its grid words. Results are the old offsets expressed relative
+ * to the new grid, before the next movement step. Only the high words are
+ * returned, with SH-2 word-store wrapping. Outputs are unchanged on failure. */
+int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_size,
+                                       const uint8_t *next, size_t next_size,
+                                       int16_t offsets[2]);
+
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
  * source angles and cannot be represented by a grid direction.

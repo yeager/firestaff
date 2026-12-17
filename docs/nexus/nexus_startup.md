@@ -2673,3 +2673,27 @@ the paired Up frame has 57,005 direct and 14,675 transparent pixels.
 Both match all screenshot subpixels with zero mismatches. Transparent
 pixels match black in these captures. Other display states still require
 independent VDP2 priority and layer verification.
+
+### Placement rebasing across a cell boundary
+
+The SH-2 block at `0x060194b8..0x060194f0` takes the previous
+placement's offset high words and adds 80 times the signed difference
+between the old and next grid coordinates. The word stores wrap. The
+native `nexus_v1_saturn_rebase_offset_high` implements this preparation
+for the next movement step. It leaves movement timing and collision
+resolution to the caller.
+
+The paired 100-frame Up capture is retained outside Git in
+`firestaff-evidence/nexus/nexus_placement_rebase_20261217` on Extern-disk.
+Both write traces completed with zero dropped rows. The placement trace
+contains 99 consecutive records, and the entity trace independently confirms
+the native X/Z conversion on all 99 frames. At VDP1 frame 1347, the grid
+changes from (29,47) to (29,46). The previous Z offset high word is -40,
+which rebases to 40. The next observed high word is 39. Across the 98
+transitions, 97 have a Z delta of -1 after rebasing and one has -2.
+
+Compile the position source as a shared library and run
+`python3 scripts/analyze_nexus_placement_rebase.py <placement-dump> --position-library <library>`.
+The analyzer checks the native rebase against the SH-2 word arithmetic,
+checks world-position preservation, and reports the observed movement
+deltas. The paired traces come from separate deterministic emulator runs.

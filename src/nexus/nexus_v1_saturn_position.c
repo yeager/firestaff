@@ -56,6 +56,29 @@ int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
     return 1;
 }
 
+int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_size,
+                                       const uint8_t *next, size_t next_size,
+                                       int16_t offsets[2])
+{
+    int16_t result[2];
+    unsigned axis;
+    if (!previous || previous_size < 16 || !next || next_size < 4 || !offsets)
+        return 0;
+    for (axis = 0; axis < 2; ++axis) {
+        int32_t old_grid = placement_word(previous + axis * 2u);
+        int32_t new_grid = placement_word(next + axis * 2u);
+        int32_t old_high = placement_word(previous + 8u + axis * 4u);
+        /* SH-2 multiplies the grid difference by 5, then shifts by
+         * four, before storing the sum as a word. */
+        uint16_t word = (uint16_t)(old_high + (old_grid - new_grid) * 80);
+        result[axis] = word < 0x8000u ? (int16_t)word :
+            (int16_t)((int32_t)word - 65536);
+    }
+    offsets[0] = result[0];
+    offsets[1] = result[1];
+    return 1;
+}
+
 /* 0601ac24 adds sin(angle) to X and cos(angle) to Z. The retail
  * North and East captures establish the signs of the grid axes. */
 int nexus_v1_saturn_heading_direction(uint16_t heading, int *direction)
