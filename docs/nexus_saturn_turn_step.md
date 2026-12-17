@@ -11,6 +11,12 @@ writes against the native helper. A single active tick is inferred for each
 event. The capture does not establish multi-tick timing or the active flag
 lifecycle. Those remain the responsibility of the caller.
 
+A second paired capture holds each direction for eight input frames. It
+contains 16 turn events, with source rates 100 through 127 and -100 through
+-127. The active-turn register snapshots establish a tick count of one
+for these events. The verifier checks the rate, multiplication result and
+both source writes for each event using the paired snapshots.
+
 Build the position library and run the verifier with a complete scoped
 placement-write capture containing high WRAM and its trace receipt.
 
@@ -18,5 +24,8 @@ placement-write capture containing high WRAM and its trace receipt.
 cc -std=c11 -shared -fPIC -Iinclude src/nexus/nexus_v1_saturn_position.c -o /path/to/position.so
 python3 -B scripts/verify_nexus_turn_step.py /path/to/capture --position-library /path/to/position.so
 ```
+
+For a capture with the paired active-turn register trace, add
+`--read-dump /path/to/capture` to validate the observed tick counts.
 
 Retail memory and captures remain outside the repository.

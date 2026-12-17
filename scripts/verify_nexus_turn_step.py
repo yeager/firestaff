@@ -3,9 +3,11 @@
 
 import argparse
 import ctypes
+import csv
 from pathlib import Path
 
 from analyze_nexus_ymir_placement_writes import read_rows
+from analyze_nexus_ymir_player_state import receipt as read_receipt_file
 
 
 class TurnState(ctypes.Structure):
@@ -20,6 +22,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
     parser.add_argument("--position-library", type=Path, required=True)
+    parser.add_argument("--read-dump", type=Path,
+                        help="paired active-turn register capture for tick counts")
     args = parser.parse_args()
     receipt, rows = read_rows(args.capture)
     if (receipt.get("trace_file_complete") != "1" or receipt.get("master_dropped") != "0"
@@ -56,6 +60,38 @@ def main():
     if not events or any(set(fields) != {"initial_remaining", "rate", "angle", "remaining"}
                          for _, fields in events):
         parser.error("incomplete turn events")
+    ticks_by_frame = {}
+    if args.read_dump:
+        receipt = read_receipt_file(args.read_dump / "sh2-memory-read-trace-bundle.txt",
+                                    "ymir-sh2-memory-read-trace-bundle-v3")
+        if (receipt.get("trace_file_complete") != "1" or
+                receipt.get("register_snapshot_file_complete") != "1" or
+                receipt.get("master_dropped") != "0" or
+                receipt.get("slave_dropped") != "0" or
+                int(receipt.get("instruction_pc", "0"), 0) != 0x6018c08):
+            parser.error("turn register capture is incomplete")
+        with (args.read_dump / "sh2-memory-read-register-snapshots.csv").open(newline="") as stream:
+            snapshots = list(csv.DictReader(stream))
+        if len(snapshots) != int(receipt["register_snapshot_rows"]):
+            parser.error("turn register count differs from receipt")
+        rates = {frame: fields["rate"] for frame, fields in events}
+        for row in snapshots:
+            frame = int(row["vdp1_frame"])
+            if (row["sh2"] != "master" or row["origin"] != "cpu" or
+                    row["registers_available"] != "1" or row["width"] != "2" or
+                    int(row["instruction_pc"], 0) != 0x6018c08 or
+                    int(row["address"], 0) != 0x60746c8 or
+                    int(row["r14"], 0) != 0x60746c0 or
+                    frame not in rates or frame in ticks_by_frame):
+                parser.error("unexpected turn register snapshot")
+            rate = signed_word(int(row["r0"], 0) & 0xffff)
+            ticks = signed_word(int(row["r10"], 0) & 0xffff)
+            if (rate & 0xffff) != rates[frame] or (
+                    int(row["macl"], 0) != (rate * ticks) & 0xffffffff):
+                parser.error("turn rate or multiplication differs from registers")
+            ticks_by_frame[frame] = ticks
+        if set(ticks_by_frame) != set(rates):
+            parser.error("turn register and write frames differ")
     lib = ctypes.CDLL(str(args.position_library.resolve()))
     step = lib.nexus_v1_saturn_turn_step
     step.argtypes = [ctypes.POINTER(TurnState), ctypes.c_int16, ctypes.c_int16]
