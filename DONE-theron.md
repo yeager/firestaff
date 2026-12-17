@@ -1,3 +1,9 @@
+## 2026-12-17 — finish the startup drawing return
+
+The timed startup owner now executes the post-draw pointer advance and
+returns to $47D4. JP and US original-media tests verify the regional pointer
+increments and caller state on trv2. Further startup execution remains open.
+
 ## 2026-12-17 — continue native reset register setup
 
 The reset projection executes the $E3F8 System Card call and the following
