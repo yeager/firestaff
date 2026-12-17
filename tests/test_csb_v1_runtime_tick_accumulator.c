@@ -18764,8 +18764,57 @@ static void test_f0165_boulder_generator_reclaims_junk(void)
           "F0165 unlinks the reclaimed junk from its square");
 }
 
+static void test_f0165_arrow_generator_reclaims_weapon(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[600];
+    uint16_t hand = THING_NONE;
+    int x;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 8;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 300;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 400;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 440;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 1;
+    raw[100 + 1 * 8 + 1] = 0x10u; /* Wall generator beside party. */
+    raw[100 + 2 * 8] = (uint8_t)(6u << 5);
+    raw[100 + 7 * 8 + 7] = 0x30u; /* Distant weapon. */
+    for (x = 2; x < 8; ++x) test_put_le16(raw, 60 + x * 2, 1u);
+    test_put_le16(raw, 300, (uint16_t)(THING_TYPE_SENSOR << 10));
+    test_put_le16(raw, 302, (uint16_t)(THING_TYPE_WEAPON << 10));
+    test_put_le16(raw, 400, THING_ENDOFLIST);
+    test_put_le16(raw, 402, 29u);
+    test_put_le16(raw, 440, THING_ENDOFLIST);
+    test_put_le16(raw, 442, (uint16_t)((51u << 7) | DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE));
+    test_put_le16(raw, 444, (uint16_t)(DM1_EFFECT_SET << 3));
+    test_put_le16(raw, 446, make_sensor_target(2, 0, 0));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = profile.party_y = 1;
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click_ex(&profile, 1, 1, 0, &hand) == 1,
+          "C012 arrow generator triggers");
+    /* DUNGEON.C F0167 calls F0166 without the bones flag, then F0165
+     * reclaims eligible distant weapon when no free weapon slots remain. */
+    CHECK(hand == (uint16_t)(THING_TYPE_WEAPON << 10) && test_get_le16(raw, 402) == 27u,
+          "F0165 reuses distant weapon for the generated arrow");
+    CHECK(!(raw[100 + 7 * 8 + 7] & 0x10u),
+          "F0165 unlinks the reclaimed weapon from its square");
+}
+
 int main(void)
 {
+    test_f0165_arrow_generator_reclaims_weapon();
     test_f0165_boulder_generator_reclaims_junk();
     test_f0247_launcher_cell_before_allocation();
     test_f0275_generator_exhaustion();

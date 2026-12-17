@@ -63,6 +63,36 @@ static void test_teleporter_mask_composition(void)
     }
     expect_int("teleporter.mask.mirror.transparent", destination[0], 0xa5);
     expect_int("teleporter.mask.mirror.selected", destination[8], 0);
+    /* F0133 builds complete 16-pixel units. F0132 then starts at
+     * M734_X in that temporary bitmap (D3L=11, D2L=5). */
+    {
+        const CSB_V1_CSBWinViewportProjectionRectangle clipped =
+            { 0u, 19u, 0u, 1u, 0u, 0u, 0u, 0u };
+        const uint8_t offset_recipe[8] = { 0u, 4u, 10u, 0xffu, 0u, 0u, 5u, 4u };
+        uint8_t output[40];
+        memset(output, 0xa5, sizeof(output));
+        expect_int("teleporter.offset.blit", csb_v1_csbwin_planar_bitmap_blit_teleporter(
+            &field, NULL, offset_recipe, &clipped, 0u, 0u, output, 20, 2, 20), 1);
+        expect_int("teleporter.offset.first", output[0], 0);
+        expect_int("teleporter.offset.next_unit", output[11], 1);
+        expect_int("teleporter.offset.next_row", output[20], 2);
+        {
+            const CSB_V1_CSBWinViewportProjectionRectangle narrow =
+                { 0u, 11u, 0u, 1u, 0u, 0u, 0u, 0u };
+            uint8_t mask_recipe[8] = { 0u, 4u, 10u, 0u, 8u, 2u, 4u, 4u };
+            memset(output, 0xa5, sizeof(output));
+            expect_int("teleporter.offset.mask.blit", csb_v1_csbwin_planar_bitmap_blit_teleporter(
+                &field, &mask, mask_recipe, &narrow, 0u, 0u, output, 12, 2, 12), 1);
+            expect_int("teleporter.offset.mask.first", output[0], 0);
+            expect_int("teleporter.offset.mask.clipped", output[4], 0xa5);
+            mask_recipe[3] = 0x80u;
+            memset(output, 0xa5, sizeof(output));
+            expect_int("teleporter.offset.mirror.blit", csb_v1_csbwin_planar_bitmap_blit_teleporter(
+                &field, &mask, mask_recipe, &narrow, 0u, 0u, output, 12, 2, 12), 1);
+            expect_int("teleporter.offset.mirror.clipped", output[0], 0xa5);
+            expect_int("teleporter.offset.mirror.selected", output[4], 0);
+        }
+    }
     free(field_packed);
     free(mask_packed);
 }

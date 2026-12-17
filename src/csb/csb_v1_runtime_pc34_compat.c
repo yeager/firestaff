@@ -12120,7 +12120,7 @@ int csb_v1_runtime_f0167_new_object_receipt_pc34(
     return 1;
 }
 
-static uint16_t csb_v1_runtime_reclaim_launcher_junk_pc34(
+static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t source_sensor_thing);
 
@@ -12133,7 +12133,7 @@ static uint16_t csb_v1_runtime_allocate_new_object_launcher_thing(
 
     if (!csb_v1_runtime_f0167_new_object_receipt_pc34(
             dungeon, source_sensor_thing, &receipt)) {
-        return csb_v1_runtime_reclaim_launcher_junk_pc34(
+        return csb_v1_runtime_reclaim_launcher_object_pc34(
             profile, dungeon, source_sensor_thing);
     }
     return receipt.allocated_thing;
@@ -22555,7 +22555,7 @@ typedef struct {
     int invalid;
 } CSB_V1_DiscardJunkContextPc34;
 
-static int csb_v1_runtime_discard_junk_unlink_f0164_pc34(
+static int csb_v1_runtime_discard_object_unlink_f0164_pc34(
     CSB_V1_DungeonData *d, uint16_t thing, int map, int x, int y)
 {
     uint8_t *first, *record;
@@ -22594,20 +22594,22 @@ static int csb_v1_runtime_discard_junk_unlink_f0164_pc34(
     return 1;
 }
 
-static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user)
+static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type, void *user)
 {
     CSB_V1_DiscardJunkContextPc34 *ctx = (CSB_V1_DiscardJunkContextPc34 *)user;
     CSB_V1_RuntimeProfile *p;
     CSB_V1_DungeonData *d;
     int map, start, x, y, guard;
     if (!ctx || !(p = ctx->profile) || !(d = p->dungeon_handle) ||
-        type != THING_TYPE_JUNK || d->square_bytes != 1 ||
+        (type != THING_TYPE_JUNK && type != THING_TYPE_WEAPON) ||
+        d->square_bytes != 1 ||
         d->level_count <= 0 || d->level_count > CSB_V1_MAX_MAPS ||
         p->current_level < 0 || p->current_level >= d->level_count) {
         if (ctx) ctx->invalid = 1;
         return THING_NONE;
     }
-    start = p->f0165_last_discarded_junk_map;
+    start = type == THING_TYPE_JUNK ? p->f0165_last_discarded_junk_map
+                                    : p->f0165_last_discarded_weapon_map;
     if (start >= d->level_count) start = 0;
     if (start == p->current_level) start = (start + 1) % d->level_count;
     map = start;
@@ -22639,17 +22641,20 @@ static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user
                     uint16_t word;
                     record = csb_v1_dungeon_get_thing_record(d, thing, &actual_type, NULL, &size);
                     if (!record || size < 2) { ctx->invalid = 1; return THING_NONE; }
-                    if (actual_type == 3 || actual_type == THING_TYPE_JUNK) {
+                    if (actual_type == 3 || actual_type == type) {
                         if (size < 4) { ctx->invalid = 1; return THING_NONE; }
                         word = csb_v1_runtime_read_u16(record + 2);
                         if (actual_type == 3 && (word & 0x7fu)) break;
-                        if (actual_type == THING_TYPE_JUNK && !(word & 0x80u)) {
-                            if (!csb_v1_runtime_discard_junk_unlink_f0164_pc34(
+                        if (actual_type == type && !(word & 0x80u)) {
+                            if (!csb_v1_runtime_discard_object_unlink_f0164_pc34(
                                     d, thing, map, x, y)) {
                                 ctx->invalid = 1;
                                 return THING_NONE;
                             }
-                            p->f0165_last_discarded_junk_map = (uint8_t)map;
+                            if (type == THING_TYPE_JUNK)
+                                p->f0165_last_discarded_junk_map = (uint8_t)map;
+                            else
+                                p->f0165_last_discarded_weapon_map = (uint8_t)map;
                             return (uint16_t)(thing & 0x3fffu);
                         }
                     }
@@ -22659,7 +22664,10 @@ static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user
             }
         }
         if (map == p->current_level || d->level_count == 1) {
-            p->f0165_last_discarded_junk_map = (uint8_t)map;
+            if (type == THING_TYPE_JUNK)
+                p->f0165_last_discarded_junk_map = (uint8_t)map;
+            else
+                p->f0165_last_discarded_weapon_map = (uint8_t)map;
             return THING_NONE;
         }
         do { map = (map + 1) % d->level_count; } while (map == p->current_level);
@@ -22667,7 +22675,7 @@ static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user
     }
 }
 
-static uint16_t csb_v1_runtime_reclaim_launcher_junk_pc34(
+static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t source_sensor_thing)
 {
@@ -22675,24 +22683,26 @@ static uint16_t csb_v1_runtime_reclaim_launcher_junk_pc34(
     const uint8_t *source;
     uint8_t *record;
     uint16_t thing;
-    int type, size;
+    int type, size, item_type, object_type;
 
     if (!profile || !dungeon || profile->dungeon_handle != dungeon) return THING_NONE;
     source = csb_v1_dungeon_get_thing_record(
         dungeon, source_sensor_thing, &type, NULL, &size);
     if (!source || type != THING_TYPE_SENSOR || size < 8 ||
-        (csb_v1_runtime_read_u16(source + 2) >> 7) != 128) return THING_NONE;
-    /* DUNGEON.C F0167 maps C128 to JUNK_Boulder and calls F0166
-     * without the champion-bones reservation flag. F0166 can reclaim
-     * an eligible distant JUNK through F0165 when ordinary slots fill. */
+        !csb_v1_runtime_new_object_launcher_icon_to_object(
+            csb_v1_runtime_read_u16(source + 2) >> 7, &object_type, &item_type))
+        return THING_NONE;
+    /* DUNGEON.C F0167 calls F0166 for the mapped weapon or JUNK.
+     * F0165 can reclaim an eligible distant object when slots fill. */
     discard.profile = profile;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
-        dungeon, THING_TYPE_JUNK, csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+        dungeon, (uint16_t)object_type,
+        csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);
     if (thing == THING_NONE || discard.invalid) return THING_NONE;
     record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
     if (!record) return THING_NONE;
-    csb_v1_runtime_write_u16(record + 2, 25u); /* C25_JUNK_BOULDER */
+    csb_v1_runtime_write_u16(record + 2, (uint16_t)item_type);
     return thing;
 }
 
@@ -22714,7 +22724,7 @@ static void csb_v1_runtime_create_champion_bones_f0319(
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
         dungeon, 0x8000u | THING_TYPE_JUNK,
-        csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+        csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);
     if (thing == THING_NONE || discard.invalid) return;
     record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
     if (!record) return;
@@ -22789,7 +22799,7 @@ int csb_v1_runtime_cast_zokathra_pc34(
     discard.profile = staged;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
-        &dungeon_copy, THING_TYPE_JUNK, csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+        &dungeon_copy, THING_TYPE_JUNK, csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);
     if (discard.invalid) goto fail;
     if (thing != THING_NONE) {
         record = csb_v1_runtime_mutable_thing_record(&dungeon_copy, thing, NULL, NULL);

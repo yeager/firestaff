@@ -217,6 +217,7 @@ int csb_v1_csbwin_planar_bitmap_blit_teleporter(
         destination_stride < destination_width || width <= 0 || height <= 0 ||
         field->width != 16u || field_period <= 0 ||
         field_period > (int)field->height ||
+        (int)recipe[6] + width > word_count * 16 ||
         random_start_row >= (uint8_t)field_period || transparent < 0 ||
         transparent > 15 || (has_mask &&
             (!csb_v1_csbwin_planar_bitmap_valid(shape_mask) ||
@@ -232,19 +233,22 @@ int csb_v1_csbwin_planar_bitmap_blit_teleporter(
         if (dst_y < 0 || dst_y >= destination_height) continue;
         for (x = 0; x < width; ++x) {
             const int dst_x = (int)projection->x1 + x;
-            const int word_index = y * word_count + x / 16;
+            /* F0133 fills whole units before F0132 blits from M734_X.
+             * The offset applies to both the field and the shape mask. */
+            const int temporary_x = x + (int)recipe[6];
+            const int word_index = y * word_count + temporary_x / 16;
             const int field_y = ((int)random_start_row + word_index) % field_period;
             int selected = 1;
             uint8_t color;
 
             if (dst_x < 0 || dst_x >= destination_width ||
                 !csb_v1_csbwin_planar_bitmap_pixel_at(
-                    field, (uint16_t)(x & 15), (uint16_t)field_y, &color)) {
+                    field, (uint16_t)(temporary_x & 15), (uint16_t)field_y, &color)) {
                 continue;
             }
             if (has_mask && !csb_v1_csbwin_planar_bitmap_plane0_at(
                     shape_mask, (recipe[3] & 0x80u) != 0u
-                        ? word_count * 16 - 1 - x : x,
+                        ? word_count * 16 - 1 - temporary_x : temporary_x,
                     y, &selected)) {
                 return 0;
             }
