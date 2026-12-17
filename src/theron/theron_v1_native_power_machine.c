@@ -1,6 +1,6 @@
 #include "theron_v1_native_power_machine.h"
 
-enum { POWER_RESET, POWER_IRQ1, POWER_RESTORE };
+enum { POWER_RESET, POWER_IRQ1, POWER_TIMER, POWER_RESTORE };
 
 bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *m,
     TheronV1NativePowerOn *owner)
@@ -34,6 +34,29 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         }
         m->phase=POWER_RESTORE;
     }
+    if (m->phase==POWER_TIMER) {
+        if (m->irq.remaining_master) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+                &o->audio,m->irq.remaining_master,budget,&used);
+            if (used>m->irq.remaining_master) return THERON_POWER_MACHINE_FAILED;
+            m->irq.remaining_master-=used;
+            if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_POWER_MACHINE_FRAME;
+            if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return THERON_POWER_MACHINE_FAILED;
+            return THERON_POWER_MACHINE_STEP;
+        }
+        if (o->cpu.pc==0xe6cbu) m->phase=POWER_RESTORE;
+        else {
+            TheronV1PowerTimerResult r=theron_v1_native_power_on_timer_irq_step(
+                o,&m->restore_remaining,budget);
+            if (r==THERON_POWER_TIMER_FRAME) return THERON_POWER_MACHINE_FRAME;
+            if (r==THERON_POWER_TIMER_STEP) return THERON_POWER_MACHINE_STEP;
+            if (r==THERON_POWER_TIMER_BOUNDARY) {
+                m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
+            }
+            return THERON_POWER_MACHINE_FAILED;
+        }
+    }
     if (m->phase==POWER_RESTORE) {
         TheronV1PowerRestoreResult r=theron_v1_native_power_on_irq_restore(
             o,&m->restore_remaining,budget);
@@ -56,12 +79,12 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
             !theron_v1_native_reset_irq_suspend(&o->reset.reset))
             return THERON_POWER_MACHINE_FAILED;
         if (m->vector) {
-            if (m->vector!=0xfff8u) {
+            if (m->vector!=0xfff8u && m->vector!=0xfffau) {
                 m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
             }
             if (!theron_v1_native_reset_irq_enter(o,sample,&m->irq,budget))
                 return THERON_POWER_MACHINE_BLOCKED;
-            m->phase=POWER_IRQ1;
+            m->phase=m->vector==0xfffau ? POWER_TIMER : POWER_IRQ1;
             return o->line.between_frames ? THERON_POWER_MACHINE_FRAME : THERON_POWER_MACHINE_STEP;
         }
         if (o->reset.reset.irq_window && !theron_v1_native_reset_irq_resume(&o->reset.reset,sample))

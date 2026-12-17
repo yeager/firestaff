@@ -76,6 +76,31 @@ int main(int argc,char **argv)
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
     unsigned irq=0;
     for (unsigned i=0;i<60000;i++) {
+        if (getenv("THERON_TEST_POWER_TIMER") && owner->cpu.pc==0xcb26) {
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x20e6,1));
+            timer.irq_pending=true;
+            TheronV1NativePowerMachine machine={0};
+            assert(theron_v1_native_power_machine_bind(&machine,owner));
+            bool entered=false;
+            for (unsigned j=0;;j++) {
+                assert(j<1000);
+                TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
+                if (machine.vector==0xfffa) {
+                    entered=true;
+                    assert(owner->reset.reset.irq_pc==0xcb64);
+                }
+                if (entered && owner->cpu.pc==0xcb64 && !machine.restore_remaining) break;
+                if (mr==THERON_POWER_MACHINE_FRAME)
+                    assert(theron_v1_native_power_machine_next_frame(&machine));
+                else assert(mr==THERON_POWER_MACHINE_STEP);
+            }
+            uint8_t value;
+            assert(entered && !theron_v1_huc_timer_pending(&timer));
+            assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20e6,&value) && value==1);
+            assert(owner->line.master.elapsed_master==drive.now);
+            free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+            free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+        }
         if (getenv("THERON_TEST_POWER_MACHINE") && owner->cpu.pc==0xcb26) {
                 display.status=0x20; display.irq_asserted=true;
                 TheronV1NativePowerMachine machine={0};

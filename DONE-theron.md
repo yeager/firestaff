@@ -13904,3 +13904,5 @@ native scene or timing parity.
 - Added the timer IRQ prefix and shared register restoration. Indirect
   dispatch, nested IRQ handling and the timer callback remain boundaries.
 - Extended the US timed startup tile copy through its return boundary.
+- The power machine executes the non-nesting timer IRQ return path and
+  restores the interrupted CPU. JP and US tests verify live timer acknowledgement.

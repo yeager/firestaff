@@ -65,3 +65,8 @@ using the previous interrupt flag. A dispatched game callback remains an
 explicit boundary. The timer prefix supports the acknowledged return path
 through $E6CB and leaves indirect dispatch, CLI and the callback to its caller.
 The reset continuation alone does not establish a playable game session.
+
+The power machine also executes the timer IRQ's non-nesting return path.
+The timer's indirect dispatch, nested interrupt and callback paths remain
+boundaries. Regional tests verify acknowledgement and return to the
+interrupted instruction.
