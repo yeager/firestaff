@@ -12,7 +12,7 @@ bool theron_v1_native_scene_reference_read(const uint8_t *track,size_t n,
     TheronV1NativeSceneReferenceSource s={.entry_pc=jp?0x5034u:0x5039u,
         .square_pc=jp?0x4fc2u:0x4fc7u,.bounds_pc=jp?0x4fb2u:0x4fb7u,
         .trampoline_pc=jp?0x453au:0x4540u,.mapper_pc=jp?0x44e7u:0x44edu,
-        .lookup_pc=jp?0x50c7u:0x50ccu,.tag=TAG};
+        .lookup_pc=jp?0x50c7u:0x50ccu,.other_trampoline_pc=jp?0x450fu:0x4515u,.tag=TAG};
 #define COPY(pc,dst) scene_media_copy_user(track,n,md5,base+((pc)&8191u),(dst),sizeof(dst))
     if (!COPY(s.entry_pc,s.entry) || !COPY(s.entry_pc+7u,s.body) ||
         !COPY(s.square_pc,s.square) || !COPY(s.bounds_pc,s.bounds)) return false;
@@ -65,6 +65,7 @@ TheronV1NativeSceneReferenceResult theron_v1_native_scene_reference_step(
         if (target==s->trampoline_pc) r=THERON_NATIVE_REFERENCE_TRAMPOLINE;
         else if (target==s->mapper_pc) r=THERON_NATIVE_REFERENCE_MAPPER;
         else if (target==s->lookup_pc) r=THERON_NATIVE_REFERENCE_LOOKUP;
+        else if (target==s->other_trampoline_pc) r=THERON_NATIVE_REFERENCE_OTHER_TRAMPOLINE;
         break;
     }
     case 0x60: REQ(pop(b,&c,&l) && pop(b,&c,&h));
@@ -79,12 +80,50 @@ TheronV1NativeSceneReferenceResult theron_v1_native_scene_reference_step(
     case 0xe4: case 0xc4:
         F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v)); cmp(&c,op==0xe4 ? c.x : c.y,v);
         n=4; break;
-    case 0x30: case 0xb0: case 0xd0: {
-        F(l); bool take=op==0x30 ? !!(c.p&0x80u) : op==0xb0 ? !!(c.p&1u) : !(c.p&2u);
+    case 0x10: case 0x80: case 0xf0: case 0x30: case 0xb0: case 0xd0: {
+        F(l); bool take=op==0x10 ? !(c.p&0x80u) : op==0x80 ? true : op==0xf0 ? !!(c.p&2u) :
+            op==0x30 ? !!(c.p&0x80u) : op==0xb0 ? !!(c.p&1u) : !(c.p&2u);
         if (take) c.pc=(uint16_t)(c.pc+(int8_t)l);
         n=take?4:2; break;
     }
+    case 0x18: c.p&=(uint8_t)~1u; n=2; break;
     case 0x38: c.p|=1u; n=2; break;
+    case 0xc2: c.y=0; n=2; break; /* CLY preserves flags */
+    case 0x8a: c.a=c.x; nz(&c,c.a); n=2; break;
+    case 0x98: c.a=c.y; nz(&c,c.a); n=2; break;
+    case 0xaa: c.x=c.a; nz(&c,c.x); n=2; break;
+    case 0xa8: c.y=c.a; nz(&c,c.y); n=2; break;
+    case 0x0a: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1; nz(&c,c.a); n=2; break;
+    case 0x2a: {
+        uint8_t carry=c.p&1u; c.p=(uint8_t)((c.p&~1u)|(c.a>>7));
+        c.a=(uint8_t)((c.a<<1)|carry); nz(&c,c.a); n=2; break;
+    }
+    case 0xc8: ++c.y; nz(&c,c.y); n=2; break;
+    case 0x1a: ++c.a; nz(&c,c.a); n=2; break;
+    case 0x29: F(l); c.a&=l; nz(&c,c.a); n=2; break;
+    case 0x69: case 0xe9: {
+        F(l); uint8_t rhs=op==0xe9 ? (uint8_t)~l : l;
+        unsigned sum=c.a+rhs+(c.p&1u); uint8_t out=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+            ((~(c.a^rhs)&(c.a^out)&0x80u)?0x40u:0u));
+        c.a=out; nz(&c,c.a); n=2; break;
+    }
+    case 0xa5: case 0xa4: case 0xa6:
+        F(l); REQ(rd(b,(uint16_t)(0x2000u|l),&v));
+        if (op==0xa5) c.a=v; else if (op==0xa4) c.y=v; else c.x=v;
+        nz(&c,v); n=4; break;
+    case 0x85: F(l); REQ(wr(b,(uint16_t)(0x2000u|l),c.a)); n=4; break;
+    case 0xe6: case 0xc6: {
+        F(l); uint16_t a=(uint16_t)(0x2000u|l); REQ(rd(b,a,&v));
+        v=(uint8_t)(v+(op==0xe6 ? 1u : 255u)); REQ(wr(b,a,v)); nz(&c,v); n=6; break;
+    }
+    case 0xb1: {
+        F(l); uint8_t lo,hi;
+        REQ(rd(b,(uint16_t)(0x2000u|l),&lo) &&
+            rd(b,(uint16_t)(0x2000u|(uint8_t)(l+1u)),&hi) &&
+            rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a));
+        nz(&c,c.a); n=7; break;
+    }
     case 0xa2: case 0xa0: case 0xa9:
         F(l); if (op==0xa2) c.x=l; else if (op==0xa0) c.y=l; else c.a=l;
         nz(&c,l); n=2; break;

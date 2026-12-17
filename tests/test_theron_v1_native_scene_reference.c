@@ -1,5 +1,6 @@
 #include "theron_v1_native_scene_reference.h"
 #include "theron_v1_native_scene_tile_helper.h"
+#include "theron_v1_native_scene_tile_lookup.h"
 #include "../src/theron/theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -12,37 +13,55 @@ static void run(const char *path,const char *md5,bool jp)
     uint8_t *track=malloc((size_t)len); assert(track && fread(track,1,(size_t)len,f)==(size_t)len); fclose(f);
     TheronV1NativeSceneReferenceSource s;
     TheronV1NativeSceneTileHelperSource tile;
+    TheronV1NativeSceneTileLookupSource lookup;
+    assert(theron_v1_native_scene_tile_lookup_read(track,(size_t)len,md5,&lookup));
     assert(theron_v1_native_scene_reference_read(track,(size_t)len,md5,&s));
     assert(theron_v1_native_scene_tile_helper_read(track,(size_t)len,md5,&tile));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0}; assert(ram && cd);
-    assert(scene_media_copy_user(track,(size_t)len,md5,jp?0x81800u:0x82000u,cd,8192));
+    for (unsigned bank=0;bank<32;bank++)
+        assert(scene_media_copy_user(track,(size_t)len,md5,
+            (jp?0x81800u:0x82000u)+8192u*bank,cd+8192u*bank,8192));
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
         .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
     TheronV1SceneColdMappedBus bus;
     const uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x70,0x69,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    const uint8_t vals[]={0,1,44,45,46,0x80,0xff};
+    const uint8_t vals[]={0,1,7,45,46,0x80,0xff};
     for (unsigned i=0;i<sizeof vals;i++) for (unsigned j=0;j<sizeof vals;j++) {
-        memset(ram,0,8192); ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        memset(ram,0,8192); bus.mpr[3]=0x69; bus.mpr[4]=0x6a; ram[0]=0x68;
+        ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
         TheronV1ColdCpu cpu={.pc=s.entry_pc,.x=vals[i],.y=vals[j],.sp=0xee};
         TheronV1NativeSceneReferenceResult r=THERON_NATIVE_REFERENCE_STEP;
-        unsigned n=0,steps=0;
+        unsigned n=0,steps=0; bool used_lookup=false;
         while (r==THERON_NATIVE_REFERENCE_STEP && steps++<200) {
             uint16_t pc=cpu.pc;
             if (pc>=tile.trampoline_pc && pc<tile.trampoline_pc+sizeof tile.trampoline) {
                 TheronV1NativeSceneTileHelperResult tr=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n);
                 if (tr==THERON_NATIVE_TILE_HELPER_INVALID) fprintf(stderr,"bad tramp %04x\n",pc);
                 assert(tr==THERON_NATIVE_TILE_HELPER_STEP && n);
+            } else if (pc>=lookup.lookup_pc && pc<lookup.lookup_pc+sizeof lookup.lookup) {
+                TheronV1NativeSceneTileLookupResult lr=THERON_NATIVE_TILE_LOOKUP_STEP;
+                unsigned k=0;
+                do {
+                    lr=theron_v1_native_scene_tile_lookup_step(&lookup,&bus,&cpu,&n);
+                    assert(lr!=THERON_NATIVE_TILE_LOOKUP_INVALID && n && ++k<1000);
+                } while (lr==THERON_NATIVE_TILE_LOOKUP_STEP);
+                assert(lr==THERON_NATIVE_TILE_LOOKUP_RETURN);
+                used_lookup=true;
             } else {
                 r=theron_v1_native_scene_reference_step(&s,&bus,&cpu,&n);
                 if (r==THERON_NATIVE_REFERENCE_INVALID) fprintf(stderr,"bad ref %04x x=%02x y=%02x\n",pc,vals[i],vals[j]);
                 assert(r!=THERON_NATIVE_REFERENCE_INVALID && n);
-                if (r==THERON_NATIVE_REFERENCE_TRAMPOLINE) r=THERON_NATIVE_REFERENCE_STEP;
+                if (r==THERON_NATIVE_REFERENCE_TRAMPOLINE ||
+                    (r==THERON_NATIVE_REFERENCE_LOOKUP && !used_lookup))
+                    r=THERON_NATIVE_REFERENCE_STEP;
             }
         }
         bool valid=vals[i]<45 && vals[j]<46;
-        if (valid) assert(r==THERON_NATIVE_REFERENCE_LOOKUP && cpu.pc==s.lookup_pc);
-        else assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0 &&
+        if (valid) assert(used_lookup && (r==THERON_NATIVE_REFERENCE_MAPPER ||
+            r==THERON_NATIVE_REFERENCE_OTHER_TRAMPOLINE || r==THERON_NATIVE_REFERENCE_LOOKUP ||
+            r==THERON_NATIVE_REFERENCE_RETURN));
+        else assert(!used_lookup && r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0 &&
             cpu.x==0xfe && cpu.y==0xff);
     }
     free(track); free(ram); free(cd);

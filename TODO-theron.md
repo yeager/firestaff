@@ -3388,3 +3388,5 @@ Connect the tile helper's next call and remaining wrapper continuations.
 Continue the scene reference after its live lookup call.
 
 Continue the loaded startup bank helper after the setup handoff.
+
+Continue the scene reference mapper and remaining trampoline boundaries.

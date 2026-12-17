@@ -14163,3 +14163,6 @@ reference bounds check through the live lookup call. JP and US tests cover
 
 The loaded startup executes the regional setup and preserves the live
 call frames through the bank helper handoff. The JP boot bridge test passes.
+
+The scene reference executes its live lookup and restores the trampoline
+through the next mapper, trampoline, lookup or return boundary.
