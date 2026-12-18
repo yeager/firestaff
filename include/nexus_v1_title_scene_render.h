@@ -68,6 +68,9 @@ typedef struct {
     /* Optional Saturn bus-order VRAM containing the uploaded menu sprites. */
     const uint8_t *vram_bus;
     size_t vram_size;
+    /* Rebuild NBG0 and its first CRAM bank from the Japanese TITLE.BIN.
+     * Other display memory and registers remain caller-bound. */
+    int source_nbg0;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

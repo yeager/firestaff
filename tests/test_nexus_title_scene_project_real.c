@@ -2,7 +2,6 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title_scene_render.h"
-#include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_flat_grid_geometry.h"
@@ -2286,23 +2285,7 @@ int main(int argc, char **argv)
                                     menu.layout = layout; menu.count = 5; menu.descriptors = desc;
                                     menu.descriptor_size = 50; menu.descriptors_verified = 1;
                                     menu.title_bin = title; menu.title_size = (size_t)title_size;
-                                    {
-                                        static uint8_t source_vram[0x80000], source_cram[0x1000];
-                                        static Nexus_V1_Vdp2SceneInput source_display;
-                                        memcpy(source_vram, base.vram, sizeof(source_vram));
-                                        memcpy(source_cram, base.cram, sizeof(source_cram));
-                                        if (!nexus_v1_title_nbg0_build_bitmap(title, (size_t)title_size,
-                                                source_vram, sizeof(source_vram)) ||
-                                            !nexus_v1_title_nbg0_build_palette(title, (size_t)title_size,
-                                                source_cram, sizeof(source_cram)) ||
-                                            memcmp(source_vram, base.vram, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) ||
-                                            memcmp(source_cram, base.cram, NEXUS_V1_TITLE_NBG0_PALETTE_BYTES))
-                                            return 117;
-                                        source_display = base;
-                                        source_display.vram = source_vram;
-                                        source_display.cram = source_cram;
-                                        scene.display = &source_display;
-                                    }
+                                    menu.source_nbg0 = 1;
                                     menu.raster = &menu_raster;
                                     menu.vram_bus = video;
                                     menu.vram_size = (size_t)video_size;
@@ -2325,6 +2308,22 @@ int main(int argc, char **argv)
                                             memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
                                             memcmp(&menu_receipt, &saved_receipt, sizeof(saved_receipt))) return 116;
                                         video[address] ^= 1U;
+                                        title[0] ^= 1U;
+                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                            nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                &work, &menu, &menu_receipt) ||
+                                            memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                            memcmp(&menu_receipt, &saved_receipt, sizeof(saved_receipt))) return 119;
+                                        title[0] ^= 1U;
+                                        menu.source_nbg0 = 2;
+                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                            nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                &work, &menu, &menu_receipt) ||
+                                            memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                            memcmp(&menu_receipt, &saved_receipt, sizeof(saved_receipt))) return 118;
+                                        menu.source_nbg0 = 1;
                                     }
                                     {
                                         static Nexus_V1_Vdp2SceneFrame static_frame;

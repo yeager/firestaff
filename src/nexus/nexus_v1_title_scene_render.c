@@ -1,4 +1,6 @@
 #include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_nbg0_source.h"
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct {
@@ -167,9 +169,37 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneMenuReceipt *receipt)
 {
     Nexus_V1_TitleSceneMenuReceipt result;
-    if (!menu || !receipt) return 0;
-    if (!render_scene(frame, input, workspace, &result.scene, NULL, NULL, NULL,
-            menu, &result.menu)) return 0;
+    Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_Vdp2SceneInput display;
+    uint8_t *memory = NULL;
+    int ok;
+    if (!menu || !receipt || (menu->source_nbg0 != 0 && menu->source_nbg0 != 1)) return 0;
+    if (menu->source_nbg0) {
+        if (!input || !input->display || !input->display->vram || !input->display->cram ||
+            input->display->vram_size != 0x80000U || input->display->cram_size != 0x1000U)
+            return 0;
+        memory = malloc(0x81000U);
+        if (!memory) return 0;
+        display = *input->display;
+        memcpy(memory, display.vram, 0x80000U);
+        memcpy(memory + 0x80000U, display.cram, 0x1000U);
+        if (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
+                memory, 0x80000U) ||
+            !nexus_v1_title_nbg0_build_palette(menu->title_bin, menu->title_size,
+                memory + 0x80000U, 0x1000U)) {
+            free(memory);
+            return 0;
+        }
+        display.vram = memory;
+        display.cram = memory + 0x80000U;
+        scene = *input;
+        scene.display = &display;
+        input = &scene;
+    }
+    ok = render_scene(frame, input, workspace, &result.scene, NULL, NULL, NULL,
+        menu, &result.menu);
+    free(memory);
+    if (!ok) return 0;
     *receipt = result;
     return 1;
 }

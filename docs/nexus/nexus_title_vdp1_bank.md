@@ -181,6 +181,8 @@ renders the bytes from VRAM. It also checks the active CRAM palette. The
 pinned title regression verifies the complete frame and rejects a modified
 upload while preserving the frame and receipt.
 
-The same title regression rebuilds the NBG0 bitmap and its first CRAM bank
-from TITLE.BIN before composing the scene. The remaining VDP2 memory and
-registers still come from the pinned display fixture.
+The title menu input can request reconstruction of NBG0 and the first CRAM
+bank from TITLE.BIN. The renderer stages those changes in a copy of the
+supplied display memory. The regression checks the complete frame and rejects
+a modified source without publishing a frame or receipt. The remaining VDP2
+memory and registers still come from the pinned display fixture.
