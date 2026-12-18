@@ -44332,6 +44332,16 @@ add_executable(test_nexus_v1_dgn_material_raster
         LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77
     )
+    add_test(NAME nexus_v1_vdp2_scene_viewport_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_scene_movement_pair_real.py
+            $<TARGET_FILE:test_nexus_v1_vdp2_scene_gameplay_real>
+            ${CMAKE_CURRENT_BINARY_DIR} --viewport
+    )
+    set_tests_properties(nexus_v1_vdp2_scene_viewport_real PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77
+    )
     add_test(NAME nexus_v1_vdp2_scene_gameplay_source_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_scene_gameplay_real.py

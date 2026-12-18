@@ -3009,3 +3009,15 @@ Set `FIRESTAFF_NEXUS_MOVEMENT_WRITER_CAPTURE_DIR` to the external
 capture directory and run `nexus_v1_vdp2_scene_movement_pair_real`
 with CTest. The test checks the screenshot and memory hashes, decodes
 the exact 2x PNG pixels, and compares both frames.
+
+A separate Ymir debug run captured a 30-frame forward input and a
+30-frame left input at frame 1605. Both screenshots match the native
+compositor at all 71,680 RGB pixels. The forward screenshot also matches
+the earlier Up capture. The turn screenshot provides a distinct viewport
+comparison. These checks use the captured VDP1 and VDP2 state and do not
+establish native ownership of that state.
+
+Set `FIRESTAFF_NEXUS_VIEWPORT_SCREENSHOT_DIR` to the external directory
+`nexus_viewport_screenshots_20261218` and run
+`nexus_v1_vdp2_scene_viewport_real` with CTest. The test checks the
+screenshot and memory hashes before comparing the frames.

@@ -24,6 +24,16 @@ PAIRS = {
         "476f02c719d49f7f7bd22e43d477345b77dc1929534932ec19ba176e97476fcc",
     ),
 }
+VIEWPORTS = {
+    "travel": (
+        "fd11814996ee6c15dd363963771c839eee84396e5bbcdefbadcf513147f8af66",
+        "476f02c719d49f7f7bd22e43d477345b77dc1929534932ec19ba176e97476fcc",
+    ),
+    "turn": (
+        "215ca1814a21e4d053dde7f6b0417469f5f09a78d8d314bb2ca04e2832e6ac63",
+        "5ec8f592c40987d15bc369f44bec2ad98e2bb331467c97fc7e2254fa764ff2a4",
+    ),
+}
 
 
 def pinned(path, digest):
@@ -91,30 +101,39 @@ def screenshot_rgba(data):
 
 
 def main():
-    root = os.environ.get("FIRESTAFF_NEXUS_MOVEMENT_WRITER_CAPTURE_DIR")
+    viewport = len(sys.argv) > 3 and sys.argv[3] == "--viewport"
+    pairs = VIEWPORTS if viewport else PAIRS
+    root = os.environ.get("FIRESTAFF_NEXUS_VIEWPORT_SCREENSHOT_DIR" if viewport
+                          else "FIRESTAFF_NEXUS_MOVEMENT_WRITER_CAPTURE_DIR")
     if not root:
         print("SKIP: paired Ymir movement capture unavailable")
         return 77
     root = Path(root)
-    for name in PAIRS:
-        paths = [root / name / "screenshot.png", root / name / "dumps/vdp1-fbs.bin"]
-        paths.extend(root / name / "dumps" / f for f in COMMON)
+    def dumps(name):
+        return root / name if viewport else root / name / "dumps"
+
+    common = dict(COMMON)
+    if viewport:
+        common["vdp2-cram.bin"] = "83b32a3a620e189144fe5369af228931fb403fb3b5651e545693b1ea924aa7c7"
+    for name in pairs:
+        paths = [root / name / "screenshot.png", dumps(name) / "vdp1-fbs.bin"]
+        paths.extend(dumps(name) / f for f in common)
         if not all(p.is_file() for p in paths):
             print("SKIP: paired Ymir movement files unavailable")
             return 77
     with tempfile.TemporaryDirectory(dir=sys.argv[2]) as temporary:
-        for name, (png_hash, fbs_hash) in PAIRS.items():
+        for name, (png_hash, fbs_hash) in pairs.items():
             directory = root / name
             image = screenshot_rgba(pinned(directory / "screenshot.png", png_hash))
-            fbs = directory / "dumps/vdp1-fbs.bin"
+            fbs = dumps(name) / "vdp1-fbs.bin"
             pinned(fbs, fbs_hash)
-            for filename, digest in COMMON.items():
-                pinned(directory / "dumps" / filename, digest)
+            for filename, digest in common.items():
+                pinned(dumps(name) / filename, digest)
             reference = Path(temporary) / (name + ".rgba")
             reference.write_bytes(image)
             result = subprocess.run([
                 sys.argv[1], str(fbs),
-                *(str(directory / "dumps" / f) for f in COMMON),
+                *(str(dumps(name) / f) for f in common),
                 str(reference), "--reference",
             ], check=False)
             if result.returncode:
