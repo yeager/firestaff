@@ -2,11 +2,38 @@
 #include "m11_csb_amiga_credits_fade.h"
 #include <stdio.h>
 #include <string.h>
+
+/* VDEOAMIG.C G3248 and PALETTE.C F1127. Each bit records the
+ * source VBlank on which a component advances toward the target. */
+static int check_amiga_credit_palette_steps(void)
+{
+    static const unsigned masks[16] = {
+        0x0000, 0x0080, 0x0410, 0x1084, 0x4442, 0x4891, 0x4949, 0x4aa9,
+        0x5555, 0x55d5, 0x6db5, 0x5ddd, 0x6f7b, 0x7bef, 0x7f7f, 0x7fff
+    };
+    int failures = 0;
+    for (unsigned value = 0; value < 16; ++value) {
+        unsigned delta = 0;
+        for (unsigned step = 0; step <= 15; ++step) {
+            uint16_t color = (uint16_t)(value * 0x111u);
+            uint16_t in = (uint16_t)(delta * 0x111u);
+            uint16_t out = (uint16_t)((value - delta) * 0x111u);
+            if (m11_csb_amiga_credits_fade_rgb4(color, M11_CSB_ST_FADE_IN, step) != in ||
+                m11_csb_amiga_credits_fade_rgb4(color, M11_CSB_ST_FADE_OUT, step) != out)
+                ++failures;
+            if (step < 15) delta += (masks[value] >> step) & 1u;
+        }
+        if (delta != value) ++failures;
+    }
+    return failures;
+}
+
 int main(void) {
     static M11_GameViewState view;
     static CSB_V1_BootProfile profile;
     M12_MenuInput input = M12_MENU_INPUT_NONE;
     int failures = 0;
+    failures += check_amiga_credit_palette_steps();
 #define CHECK(e) do { if (!(e)) { fprintf(stderr,"FAIL line %d\n",__LINE__); ++failures; } } while (0)
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
