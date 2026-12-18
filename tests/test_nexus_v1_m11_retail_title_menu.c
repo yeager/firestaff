@@ -270,8 +270,8 @@ static int check_live_layout_pointer(M11_GameViewState *state, Nexus_TitleScreen
 
 /* Exercise the host draw route using the title loaded by the real launcher.
  * Compare its indexed pixels with the source-bound menu renderer. */
-static int check_live_japanese_menu_draw(M11_GameViewState *state,
-                                         const Nexus_TitleScreen *title)
+static int check_live_retail_menu_draw(M11_GameViewState *state,
+                                       const Nexus_TitleScreen *title)
 {
     Nexus_Framebuffer *expected = malloc(sizeof(*expected));
     uint8_t *actual = malloc(NEXUS_FB_W * NEXUS_FB_H);
@@ -279,12 +279,6 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
     Nexus_V1_RetailTitleMenuState saved = state->nexusState.retail_title_menu;
     unsigned row;
     int ok = expected && actual && native;
-    if (ok && title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
-        free(native);
-        free(actual);
-        free(expected);
-        return 1;
-    }
     for (row = 0; ok && row < 13U; ++row) {
         Nexus_V1_RetailTitleMenuState *menu = &state->nexusState.retail_title_menu;
         *menu = saved;
@@ -714,8 +708,8 @@ int main(void)
                     fprintf(stderr, "FAIL: host retail pointer uses decoded menu geometry\n");
                     ++failures;
                 }
-                if (!check_live_japanese_menu_draw(&live_state, live_title)) {
-                    fprintf(stderr, "FAIL: host Japanese title menu composition\n");
+                if (!check_live_retail_menu_draw(&live_state, live_title)) {
+                    fprintf(stderr, "FAIL: host retail title menu composition\n");
                     ++failures;
                 }
                 if (input_kind == 0) {
