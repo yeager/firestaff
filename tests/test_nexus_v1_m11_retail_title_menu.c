@@ -3,6 +3,7 @@
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title.h"
+#include "nexus_v1_title_nbg0_source.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,19 +63,38 @@ static int check_western_native_menu(const char *environment_name, int region)
         title.retail_menu_source_size = bin_size;
         title.retail_menu_source_region = region;
         bin = NULL;
+        title.retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+        ok = title.retail_menu_nbg0_bitmap && nexus_v1_title_nbg0_build_bitmap(
+            title.retail_menu_source_bytes, title.retail_menu_source_size,
+            title.retail_menu_nbg0_bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+        title.retail_menu_layout_valid = ok;
         nexus_v1_retail_title_menu_init(&menu);
         menu.menu_active = 1;
     }
     for (row = 0; ok && row < 8U; ++row) {
         int animation = (int)row * 7;
+        size_t transparent = (size_t)NEXUS_FB_W * NEXUS_FB_H;
+        uint32_t underlay = 0;
         menu.selection = (Nexus_V1_RetailTitleMenuSelection)(row < 3U ? row : 2U);
         menu.configuration_active = row >= 3U;
         menu.configuration_row = (Nexus_V1_RetailConfigurationRow)(row >= 3U ? row - 3U : 0U);
         nexus_fb_init(frame);
         if (!menu.configuration_active) nexus_render_title(&title, frame, animation);
-        ok = nexus_v1_retail_title_menu_render(&title, &menu, frame, animation) &&
+        if (!menu.configuration_active) {
+            for (pixel = 0; pixel < (size_t)120U * NEXUS_FB_W; ++pixel) {
+                if (!title.retail_menu_nbg0_bitmap[(pixel / NEXUS_FB_W) * 512U + pixel % NEXUS_FB_W]) {
+                    transparent = pixel;
+                    underlay = frame->palette[frame->color_buffer[pixel]];
+                    break;
+                }
+            }
+            if (transparent == (size_t)NEXUS_FB_W * NEXUS_FB_H) ok = 0;
+        }
+        ok = ok && nexus_v1_retail_title_menu_render(&title, &menu, frame, animation) &&
              nexus_v1_retail_title_menu_render_native_rgba(&title, &menu, animation,
                  rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
+        if (ok && !menu.configuration_active &&
+            frame->palette[frame->color_buffer[transparent]] != underlay) ok = 0;
         for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
             uint32_t color = frame->palette[frame->color_buffer[pixel]];
             ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
@@ -102,14 +122,13 @@ static int check_western_native_menu(const char *environment_name, int region)
                 unsigned index = (dot & 1U) ? packed & 15U : packed >> 4U;
                 size_t dest = (144U + y) * NEXUS_FB_W + (side ? 191U : 104U) + x;
                 if (!index || (side && 191U + x < 193U)) continue;
-                if (frame->color_buffer[dest] != 224U + index) { ok = 0; break; }
                 {
                     const uint8_t *p = title.retail_menu_source_bytes + palette + index * 2U;
                     unsigned word = ((unsigned)p[0] << 8U) | p[1];
                     unsigned r = ((word & 31U) * 8U * 31U) / 32U;
                     unsigned g = (((word >> 5U) & 31U) * 8U * 31U) / 32U;
                     unsigned b = (((word >> 10U) & 31U) * 8U * 31U) / 32U;
-                    if (frame->palette[224U + index] !=
+                    if (frame->palette[frame->color_buffer[dest]] !=
                         (UINT32_C(0xff000000) | (r << 16U) | (g << 8U) | b)) ok = 0;
                 }
             }

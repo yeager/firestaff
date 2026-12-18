@@ -3,6 +3,7 @@
 
 #include <string.h>
 #include <limits.h>
+#include <stdlib.h>
 
 enum {
     NEXUS_TITLE_BIN_BYTES = 112216,
@@ -364,58 +365,68 @@ static uint32_t title_colour(uint16_t word)
         blend_channel_over_black(word, 10);
 }
 
-static int render_japanese_nbg0_menu(const Nexus_TitleScreen *title,
+static int render_nbg0_menu(const Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuSprite *sprites, size_t count,
     Nexus_Framebuffer *framebuffer)
 {
+    enum { UNDERLAY = 256, SPRITES = 512, TOKENS = 512 + 16 * NEXUS_V1_TITLE_MENU_SPRITE_COUNT };
     uint8_t cram[NEXUS_V1_TITLE_NBG0_PALETTE_BYTES];
-    uint8_t background_map[256] = {0}, seen[256] = {0};
-    uint8_t sprite_map[NEXUS_V1_TITLE_MENU_SPRITE_COUNT][16] = {{0}};
-    uint32_t palette[256] = {0};
+    uint8_t mapped[TOKENS] = {0}, seen[TOKENS] = {0};
+    uint32_t colours[TOKENS] = {0}, palette[256] = {0};
+    uint16_t *tokens;
     size_t used = 0, x, y, i;
-    unsigned colour;
-    uint8_t black;
-    if (!title->retail_menu_nbg0_bitmap ||
-        count > NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+    int ok = 0;
+    if (!title->retail_menu_nbg0_bitmap || count > NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
         !nexus_v1_title_nbg0_build_palette(title->retail_menu_source_bytes,
-            title->retail_menu_source_size, cram, sizeof(cram)) ||
-        !intern_title_colour(UINT32_C(0xff000000), palette, &used, &black))
-        return 0;
-    background_map[0] = black;
-    seen[0] = 1;
-    for (y = 0; y < NEXUS_FB_H; ++y) {
-        for (x = 0; x < NEXUS_FB_W; ++x) {
-            uint8_t texel = title->retail_menu_nbg0_bitmap[y * 512U + x];
-            if (!seen[texel]) {
-                if (!intern_title_colour(title_colour(read_be16(cram + texel * 2U)),
-                        palette, &used, &background_map[texel])) return 0;
-                seen[texel] = 1;
-            }
-        }
+            title->retail_menu_source_size, cram, sizeof(cram))) return 0;
+    tokens = malloc((size_t)NEXUS_FB_W * NEXUS_FB_H * sizeof(*tokens));
+    if (!tokens) return 0;
+    colours[0] = UINT32_C(0xff000000);
+    for (i = 1; i < 256U; ++i)
+        colours[i] = title_colour(read_be16(cram + i * 2U));
+    memcpy(colours + UNDERLAY, framebuffer->palette, sizeof(framebuffer->palette));
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        size_t pixel = y * NEXUS_FB_W + x;
+        uint8_t texel = title->retail_menu_nbg0_bitmap[y * 512U + x];
+        tokens[pixel] = texel ? texel :
+            title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE
+                ? (uint16_t)(UNDERLAY + framebuffer->color_buffer[pixel]) : 0;
     }
     for (i = 0; i < count; ++i) {
         const Nexus_V1_RetailTitleMenuSprite *sprite = &sprites[i];
-        if ((size_t)sprite->source_offset +
-                (size_t)sprite->width * sprite->height / 2U >
+        unsigned colour, sy, sx;
+        if ((size_t)sprite->source_offset + (size_t)sprite->width * sprite->height / 2U >
                 title->retail_menu_source_size ||
-            (size_t)sprite->palette_offset + 32U > title->retail_menu_source_size)
-            return 0;
-        for (colour = 1; colour < 16; ++colour) {
-            uint16_t word = read_be16(title->retail_menu_source_bytes +
-                sprite->palette_offset + colour * 2U);
-            if (!intern_title_colour(title_colour(word), palette, &used,
-                                     &sprite_map[i][colour])) return 0;
+            (size_t)sprite->palette_offset + 32U > title->retail_menu_source_size) goto done;
+        for (colour = 1; colour < 16U; ++colour)
+            colours[SPRITES + i * 16U + colour] = title_colour(read_be16(
+                title->retail_menu_source_bytes + sprite->palette_offset + colour * 2U));
+        for (sy = 0; sy < sprite->height; ++sy) for (sx = 0; sx < sprite->width; ++sx) {
+            int dx = sprite->x + (int)sx, dy = sprite->y + (int)sy;
+            size_t dot;
+            unsigned packed, index;
+            if (dx < 0 || dx >= NEXUS_FB_W || dy < 0 || dy >= NEXUS_FB_H) continue;
+            dot = (size_t)sy * sprite->width + (sprite->flip_x ? sprite->width - 1U - sx : sx);
+            packed = title->retail_menu_source_bytes[sprite->source_offset + dot / 2U];
+            index = (dot & 1U) ? packed & 15U : packed >> 4U;
+            if (index) tokens[(size_t)dy * NEXUS_FB_W + (size_t)dx] =
+                (uint16_t)(SPRITES + i * 16U + index);
+        }
+    }
+    for (i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        unsigned token = tokens[i];
+        if (!seen[token]) {
+            if (!intern_title_colour(colours[token], palette, &used, &mapped[token])) goto done;
+            seen[token] = 1;
         }
     }
     memcpy(framebuffer->palette, palette, sizeof(palette));
-    for (y = 0; y < NEXUS_FB_H; ++y)
-        for (x = 0; x < NEXUS_FB_W; ++x)
-            framebuffer->color_buffer[y * NEXUS_FB_W + x] =
-                background_map[title->retail_menu_nbg0_bitmap[y * 512U + x]];
-    for (i = 0; i < count; ++i)
-        if (!draw_sprite(title->retail_menu_source_bytes, title->retail_menu_source_size,
-                         &sprites[i], framebuffer, sprite_map[i])) return 0;
-    return 1;
+    for (i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i)
+        framebuffer->color_buffer[i] = mapped[tokens[i]];
+    ok = 1;
+done:
+    free(tokens);
+    return ok;
 }
 
 int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
@@ -525,21 +536,9 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         resolved[first + 1U].flip_x = 1;
         sprites = resolved;
     }
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
-        title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap &&
-        sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT)
-        return render_japanese_nbg0_menu(title, sprites, sprite_count, framebuffer);
-    for (index = 0; index < sprite_count; ++index) {
-        if (source_size < (size_t)sprites[index].palette_offset + 32U) {
-            return 0;
-        }
-        load_capture_palette(source, sprites[index].palette_offset,
-                             sprites[index].colour_base, framebuffer->palette);
-        if (!draw_sprite(source, source_size, &sprites[index], framebuffer, NULL)) {
-            return 0;
-        }
-    }
-    return 1;
+    if (!title->retail_menu_layout_valid || !title->retail_menu_nbg0_bitmap ||
+        sprite_count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT) return 0;
+    return render_nbg0_menu(title, sprites, sprite_count, framebuffer);
 }
 
 static void framebuffer_to_rgba(const Nexus_Framebuffer *frame, uint8_t *rgba)

@@ -297,25 +297,28 @@ static int nexus_title_retain_verified_menu_source(Nexus_TitleScreen *title,
     return 1;
 }
 
-static void nexus_title_load_japanese_menu_layout(
+static void nexus_title_load_menu_layout(
     Nexus_TitleScreen *title, Nexus_V1_Engine *engine)
 {
     Nexus_V1_TitleMenuLayoutSprite layout[3][NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
     uint8_t *dm;
     int size = 0;
     unsigned int row;
-    if (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE)
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_NONE)
         return;
-    dm = nexus_v1_read_file(engine, "DM.BIN", &size);
-    if (!dm || size <= 0) { free(dm); return; }
-    for (row = 0; row < 3; ++row) {
-        if (!nexus_v1_title_menu_layout(dm, (size_t)size, row, 0,
-                                         layout[row], NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) {
-            free(dm);
-            return;
+    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+        dm = nexus_v1_read_file(engine, "DM.BIN", &size);
+        if (!dm || size <= 0) { free(dm); return; }
+        for (row = 0; row < 3; ++row) {
+            if (!nexus_v1_title_menu_layout(dm, (size_t)size, row, 0,
+                                             layout[row], NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) {
+                free(dm);
+                return;
+            }
         }
+        memcpy(title->retail_menu_layout, layout, sizeof(layout));
+        free(dm);
     }
-    memcpy(title->retail_menu_layout, layout, sizeof(layout));
     title->retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
     if (title->retail_menu_nbg0_bitmap) {
         if (nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
@@ -327,7 +330,6 @@ static void nexus_title_load_japanese_menu_layout(
             title->retail_menu_nbg0_bitmap = NULL;
         }
     }
-    free(dm);
 }
 
 int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
@@ -372,7 +374,7 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
                 title, data, size > 0 ? (size_t)size : 0U)) {
             free(data);
         }
-        nexus_title_load_japanese_menu_layout(title, engine);
+        nexus_title_load_menu_layout(title, engine);
         return 0;
     }
 
@@ -432,7 +434,7 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
         }
     }
 
-    nexus_title_load_japanese_menu_layout(title, engine);
+    nexus_title_load_menu_layout(title, engine);
     nexus_ui_manager_free(&mgr);
     free(data);
     return 0;

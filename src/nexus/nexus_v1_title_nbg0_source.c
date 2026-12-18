@@ -14,6 +14,20 @@ static int title_source_valid(const uint8_t *title_bin, size_t title_size)
     return fingerprint == UINT64_C(0x064414f722d0409c);
 }
 
+static int title_menu_source_valid(const uint8_t *title_bin, size_t title_size)
+{
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t i;
+    if (!title_bin || title_size != 112216U) return 0;
+    for (i = 0; i < title_size; ++i) {
+        fingerprint ^= title_bin[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    return fingerprint == UINT64_C(0x064414f722d0409c) ||
+           fingerprint == UINT64_C(0xf512153befe61770) ||
+           fingerprint == UINT64_C(0xf65c7ba80016f715);
+}
+
 int nexus_v1_title_nbg0_copy_source(const uint8_t *title_bin, size_t title_size,
                                     uint8_t *vram, size_t vram_size)
 {
@@ -42,7 +56,7 @@ int nexus_v1_title_nbg0_build_bitmap(const uint8_t *title_bin, size_t title_size
     uintptr_t source_address, destination_address;
     size_t i, row;
     if (!bitmap || bitmap_size < NEXUS_V1_TITLE_NBG0_BITMAP_BYTES ||
-        !title_source_valid(title_bin, title_size)) return 0;
+        !title_menu_source_valid(title_bin, title_size)) return 0;
     source_address = (uintptr_t)title_bin;
     destination_address = (uintptr_t)bitmap;
     if ((source_address <= destination_address &&
@@ -64,7 +78,7 @@ int nexus_v1_title_nbg0_build_palette(const uint8_t *title_bin, size_t title_siz
                                       uint8_t *palette, size_t palette_size)
 {
     if (!palette || palette_size < NEXUS_V1_TITLE_NBG0_PALETTE_BYTES ||
-        !title_source_valid(title_bin, title_size)) return 0;
+        !title_menu_source_valid(title_bin, title_size)) return 0;
     memmove(palette, title_bin + 0x2326U, NEXUS_V1_TITLE_NBG0_PALETTE_BYTES);
     return 1;
 }

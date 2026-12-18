@@ -945,9 +945,25 @@ English and French title-menu markers now resolve their texture and palette
 from the live marker clock. The right marker follows the mirrored layout used
 by the shared start program. The English New Game and Continue Ymir command
 captures confirm the right sprite's horizontal-flip bit. The regional real-media test checks all 15 frames
-against the corresponding retail texture and palette. The full Western title
-background and VDP composition remain separately verified work.
+against the corresponding retail texture and palette. The Western title background is described below. Full VDP composition remains separately verified work.
 
 The host already requests a redraw for each title idle tick. Title and champion
 idle counters now saturate at the maximum signed integer, keeping long-running
 startup screens from overflowing the counters.
+
+### Regional title background
+
+The Japanese, English and French title resources supply the NBG0 bitmap and
+palette used by the retail menu renderer. The English visible 320×224 bitmap
+and first 256 palette entries match the retained Ymir VRAM and CRAM capture.
+The French bitmap uses its own authenticated title bytes and the same observed
+transfer spans. An independent French VRAM capture remains outstanding.
+The reconstructed 512×256 storage outside the visible area does not establish
+ownership of other VRAM contents.
+
+The renderer preserves the existing host scene beneath transparent Western
+background pixels. It collects visible colors before constructing the indexed
+palette and leaves the destination unchanged if the palette cannot represent
+them. The host underlay and blending against black remain approximations of
+the Saturn VDP1/VDP2 composition. Source-owned composition is still required
+for full parity.
