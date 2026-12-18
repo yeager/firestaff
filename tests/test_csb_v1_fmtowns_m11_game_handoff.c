@@ -5004,7 +5004,17 @@ int main(void)
                                                            0xdceefc60u),
           "verified F31 profile resolves its language-owned C06 menu bytes");
     if (language == CSB_FMTOWNS_SWITCH_JAPANESE) {
+        static const uint16_t expected_offsets[6] = {0u, 12u, 28u, 40u, 48u, 56u};
+        static const uint8_t revert[] = {0x95, 0x9c, 0x8c, 0xb3, 0};
+        static const uint8_t undo[] = {0x8e, 0xe6, 0x8f, 0xc1, 0};
+        static const uint8_t quit[] = {0x8f, 0x49, 0x97, 0xb9, 0};
         CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+        CHECK(memcmp(utility_menu.label_offsets, expected_offsets,
+                     sizeof(expected_offsets)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 40u, revert, sizeof(revert)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 48u, undo, sizeof(undo)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 56u, quit, sizeof(quit)) == 0,
+              "F31J C06 menu offsets point to complete native labels");
         CHECK(csb_v1_fmtowns_utility_missing_csb_open(&utility_handoff, &missing) &&
                   missing.valid && missing.source_fnv1a == (0x44f6fe45u ^ 0xea72c7bdu),
               "F31J C06 missing CSB and retry labels bind verified UTILJ spans");

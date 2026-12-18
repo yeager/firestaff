@@ -2937,7 +2937,7 @@ int csb_v1_fmtowns_utility_menu_open(
     static const uint16_t k_english_offsets[
         CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 16u, 32u, 52u, 60u, 68u};
     static const uint16_t k_japanese_offsets[
-        CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 12u, 28u, 44u, 52u, 60u};
+        CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 12u, 28u, 40u, 48u, 56u};
     const uint16_t *offsets;
 
     if (!out_receipt) return 0;
