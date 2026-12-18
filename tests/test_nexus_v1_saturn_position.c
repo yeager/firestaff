@@ -35,6 +35,16 @@ int main(void)
             CHECK(angle == expected[4] && scale == 0x9e66);
             CHECK(nexus_v1_saturn_collision_probe_parameters(0, 0, 0, &angle, &scale));
             CHECK(angle == 0xd556 && scale == 0);
+            {
+                uint8_t record[16] = {0}, output[16] = {0};
+                output[0] = 7;
+                CHECK(nexus_v1_saturn_collision_probe_placement(record, sizeof(record),
+                    64, 64, NULL, 0, 0, 0, 0, output, sizeof(output)) == -1);
+                CHECK(output[0] == 7);
+                CHECK(nexus_v1_saturn_collision_probe_placement(record, sizeof(record),
+                    64, 64, NULL, 0, 0, 0, 5, output, sizeof(output)) == -1);
+                CHECK(output[0] == 7);
+            }
         }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));

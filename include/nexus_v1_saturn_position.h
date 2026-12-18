@@ -121,6 +121,13 @@ int nexus_v1_saturn_move_scaled_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
     uint16_t angle, int32_t scale, uint8_t *output, size_t capacity);
 
+/* Build one normalized source collision probe from the same origin.
+ * The angle and scale are the inputs to 06019100. Return the placement
+ * normalizer status, or -1 without changing output on failure. */
+int nexus_v1_saturn_collision_probe_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, unsigned index, uint8_t *output, size_t capacity);
+
 typedef struct {
     int32_t remaining;
     int32_t scale;

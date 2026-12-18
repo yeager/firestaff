@@ -3184,3 +3184,19 @@ python3 -B scripts/verify_nexus_ymir_collision_probes.py <capture> <library>
 
 The helper does not yet execute the complete collision response or commit
 a movement. Those operations still require the source's other branches.
+
+The native `nexus_v1_saturn_collision_probe_placement` combines these
+arguments with the source's scaled placement vector and normalization.
+Each probe starts from the same placement. The caller still owns collision
+lookup and response handling.
+
+A paired Ymir write capture verifies the grid and offset fields of 25
+normalized probe placements against the original retail DM.BIN. The
+capture and checksums are retained outside Git in
+`nexus_collision_vector_20261218`. Run the comparison with the native
+library and the original DM.BIN.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_collision_probe_placements.py \
+  <capture> <dm-bin> <native-library>
+```

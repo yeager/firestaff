@@ -76,6 +76,18 @@ int nexus_v1_saturn_move_scaled_placement(const uint8_t *record, size_t size,
         angle, scale, output, capacity, nexus_v1_sh2_move_scaled_horizontal);
 }
 
+int nexus_v1_saturn_collision_probe_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, unsigned index, uint8_t *output, size_t capacity)
+{
+    uint16_t probe_angle;
+    int32_t probe_scale;
+    if (!nexus_v1_saturn_collision_probe_parameters(angle, scale, index,
+            &probe_angle, &probe_scale)) return -1;
+    return nexus_v1_saturn_move_scaled_placement(record, size, map_width,
+        map_height, dm, dm_size, probe_angle, probe_scale, output, capacity);
+}
+
 int nexus_v1_saturn_travel_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
     uint16_t angle, int32_t remaining, int32_t rate, int32_t ticks,
