@@ -57,7 +57,6 @@ bool theron_v1_incremental_scanout_begin(TheronV1IncrementalScanout *s,
         .first_line=line->master.completed_lines,.original_fb=v->fb.data,
         .original_w=v->fb.w,.original_h=v->fb.h,.original_stride=v->fb.stride};
     for (unsigned i=0;i<5;++i) result.timing[i]=d->ports.registers[0x0au+i];
-    result.suppressed=d->unavailable_words!=0;
     *s=result;
     return true;
 }
@@ -80,18 +79,19 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
         unsigned dc=scan->display_counter;
         if (ok && dc>=first && dc-first<height) {
             Theron_V1_VdcDevice *d=clock->device;
-            /* A source-driven display disable during VRAM initialization
-             * makes this frame unsuitable for the enabled-display renderer.
-             * Keep clocking hardware and discard the whole partial frame. */
-            if (d->unavailable_words || !(d->ports.registers[5]&0xc0u))
+            /* Disabled layers emit the VCE backdrop without reading VRAM.
+             * Keep unknown boot VRAM guarded when either layer is enabled. */
+            if (d->unavailable_words && (d->ports.registers[5]&0xc0u))
                 s->suppressed=true;
             if (s->suppressed) {
                 /* No partial frame is ever published while boot VRAM is unknown. */
             } else if (clock->vblank_phase || height!=s->input.height ||
                 first+height!=scan->vblank_counter ||
-                dc-first!=s->frame.next_line || !(d->ports.registers[5]&0xc0u))
+                dc-first!=s->frame.next_line)
                 ok=false;
-            for (unsigned i=0;ok && !s->suppressed && i<5;++i)
+            /* Vertical timing is latched at frame origin by the scan clock.
+             * HSR/HDR remain live at the draw boundary. */
+            for (unsigned i=0;ok && !s->suppressed && i<2;++i)
                 if (d->ports.registers[0x0au+i]!=s->timing[i]) ok=false;
             if (ok && !s->suppressed) {
                 uint8_t control=*s->input.vce_control & 7u;

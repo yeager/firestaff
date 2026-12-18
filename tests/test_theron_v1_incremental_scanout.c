@@ -14,7 +14,7 @@ static uint16_t bg_y;
 static uint8_t control;
 static uint32_t staging[32], reference_staging[32];
 static unsigned rows;
-static bool fail, change, check_reentry, disable_display;
+static bool fail, change, change_vertical, check_reentry, disable_display;
 
 static bool producer(void *ctx,TheronV1HostScanEvent event,unsigned physical,int flags)
 {
@@ -34,6 +34,7 @@ static bool producer(void *ctx,TheronV1HostScanEvent event,unsigned physical,int
             vce.colors[1]=row?0x38:7;
             if (disable_display && row==1) vdc.ports.registers[5]&=(uint16_t)~0xc0u;
             if (change && row==1) ++vdc.ports.registers[0x0b];
+            if (change_vertical && row==1) vdc.ports.registers[0x0e]=4;
             ++rows;
         }
     }
@@ -50,7 +51,7 @@ static void init(void)
     theron_v1_vdc_device_init(&vdc); theron_v1_vce_palette_init(&vce);
     memset(&display,0,sizeof display); memset(&line,0,sizeof line);
     memset(&scanout,0,sizeof scanout);
-    control=0; bg_y=0; rows=0; fail=change=check_reentry=disable_display=false;
+    control=0; bg_y=0; rows=0; fail=change=change_vertical=check_reentry=disable_display=false;
     vdc.ports.registers[5]=0x80; vdc.ports.registers[0x0b]=1;
     vdc.ports.registers[0x0d]=1; vdc.ports.registers[0x0c]=0x2302;
     vdc.ports.registers[0x0e]=0xe2; vdc.vram[0]=4;
@@ -146,22 +147,53 @@ static void display_disabled(void)
     TheronV1HostScanout s=input(&vp,staging);
     uint8_t *old=vp.fb.data;
     assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
-    disable_display=true;
+    disable_display=true; change_vertical=true;
+    vce.colors[0]=0x1c0u;
     uint64_t used=0;
     assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
-    assert(scanout.suppressed && !scanout.failed);
-    assert(theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data==old);
+    assert(!scanout.suppressed && !scanout.failed);
+    assert(theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data!=old);
+    for (unsigned x=0;x<16;++x) {
+        unsigned slot=vp.fb.data[vp.fb.stride+x];
+        assert(slot<vp.host_palette_source_count);
+        assert(vp.palette.entries[vp.host_palette_source_indices[slot]].rgba==
+            tqr_bgr333_to_rgba(vce.colors[0]));
+    }
+    old=vp.fb.data;
+    /* Restore the next frame's vertical timing before it is latched. */
+    vdc.ports.registers[0x0e]=0xe2;
     assert(theron_v1_host_line_clock_next_frame(&line));
-    disable_display=false; vdc.ports.registers[5]|=0x80u;
+    disable_display=false; change_vertical=false; vdc.ports.registers[5]|=0x80u;
     assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
     assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
     assert(theron_v1_incremental_scanout_finish(&scanout) && vp.fb.data!=old);
     free(vp.fb.data);
 }
+static void blank_unknown_vram(void)
+{
+    viewport_init(&vp); init();
+    TheronV1HostScanout s=input(&vp,staging);
+    assert(theron_v1_vdc_device_mark_unavailable(&vdc,0,THERON_V1_VDC_VRAM_WORDS));
+    vdc.ports.registers[5]=0;
+    vce.colors[0]=0x1c0u;
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(!scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
+    for (unsigned i=0;i<32;++i) {
+        unsigned slot=vp.fb.data[i];
+        assert(slot<vp.host_palette_source_count &&
+            vp.palette.entries[vp.host_palette_source_indices[slot]].rgba==
+                tqr_bgr333_to_rgba(vce.colors[0]));
+    }
+    free(vp.fb.data);
+}
 int main(void)
 {
     success(); failure(false); failure(true); omitted_vram(); display_disabled();
+    blank_unknown_vram();
     puts("Incremental scanout passed"); return 0;
 }

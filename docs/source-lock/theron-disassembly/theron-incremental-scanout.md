@@ -24,3 +24,14 @@ This adapter does not generate CPU work, background Y updates, IRQ
 delivery, display timing, or source scene selection. It samples at the
 existing line-start boundary and does not model subline changes.
 The indexed viewport publisher admits at most 256 distinct colors.
+
+When both VDC layers are disabled, the line uses VCE color $000 and does
+not read VRAM. A frame can contain enabled and disabled lines. Unknown
+VRAM still suppresses publication if an enabled layer is sampled. This
+matches the PCE Fast MixNone backdrop path and the observed Theron US
+display-control transitions during cold startup.
+
+Vertical timing registers are latched by the scan clock at frame origin.
+Changes to VSR, VDR or VCR take effect on the following frame. HSR and HDR
+remain guarded during active lines. The US replay changed VCR from $F6 to
+$04 while both layers were disabled.

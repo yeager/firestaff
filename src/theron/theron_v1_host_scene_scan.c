@@ -102,9 +102,9 @@ static bool scanout_event(void *opaque,TheronV1HostScanEvent event,
             if (ctx->clock->device!=ctx->device || !scan->line_started ||
                 ctx->clock->vblank_phase || height!=s->height ||
                 first+height!=scan->vblank_counter ||
-                row!=ctx->frame.next_line ||
-                !(ctx->device->ports.registers[5]&0xc0u)) return false;
-            for (unsigned i=0;i<5;++i)
+                row!=ctx->frame.next_line) return false;
+            /* The scan clock latched VSR/VDR/VCR at frame origin. */
+            for (unsigned i=0;i<2;++i)
                 if (ctx->device->ports.registers[0x0au+i]!=ctx->timing[i])
                     return false;
             if (!ctx->started) {

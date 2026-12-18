@@ -528,3 +528,7 @@ the banked $4629 handoff. The sprite tick also accepts the popped loop-count
 stack state at $5D82.
 The IRQ graphics dispatcher executes the $49FA/$4A01 flag checks and preserves
 both JSR frames. The $4A09 and $4A84 callees remain explicit handoffs.
+The repeated idle transfer accepts the selected CD RAM source bank. The IRQ
+scene callee at $4A09 executes its live VDC writes and pointer helper.
+The held-Run bank selector and $4DBB slot command reach the source far-call
+handoff at $6E3E. The selected CD RAM bank remains live across transfers.

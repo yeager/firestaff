@@ -51,7 +51,8 @@ bool theron_v1_native_transfer_37d8_step(TheronV1SceneColdMappedBus *b,
         return false;
     uint16_t pc=cpu->pc;
     bool sub=pc>=0x3806;
-    bool stage_call=b->mpr[3]==0x68 &&
+    /* The stage caller can select any CD RAM bank as the live source. */
+    bool stage_call=b->mpr[3]>=0x68 && b->mpr[3]<=0x87 &&
         frame(b,cpu->sp,sub ? 2u : 0u,0xf3,0x32);
     if ((sub && !frame(b,cpu->sp,0,0xda,0x37)) ||
         (!stage_call && (b->mpr[3]!=0x81 ||

@@ -14508,3 +14508,8 @@ The $4984 scroll caller and $4BB0 counter update now reach the banked $4629
 handoff on original JP and US media.
 The IRQ scene dispatcher now selects its two source callees independently
 from the live flags, preserving their source return frames.
+Repeated idle transfers accept the live CD RAM source bank and return to
+$32F4. The $4A09 IRQ scene callee now executes its source VDC and pointer
+operations, including nested port setup.
+The held-Run path executes the $4629 bank selector and $4DBB slot command
+through its far-call handoff at $6E3E.

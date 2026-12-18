@@ -10,10 +10,14 @@ static bool read_io(void *ctx,uint32_t address,uint8_t *v)
     if ((address>>13)!=0xff || (address&0x1fffu)!=0) return false;
     *v=*(uint8_t *)ctx; return true;
 }
+static unsigned vdc_writes;
 static bool write_io(void *ctx,uint32_t address,uint8_t v)
 {
     (void)ctx; (void)v;
-    return (address>>13)==0xff && (address&0x1fffu)<4;
+    if ((address>>13)==0xff && (address&0x1fffu)<4) {
+        ++vdc_writes; return true;
+    }
+    return false;
 }
 static void check(const char *path,const char *md5,unsigned sector)
 {
@@ -27,8 +31,14 @@ static void check(const char *path,const char *md5,unsigned sector)
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     memcpy(cd+(0x82u-0x68u)*8192u+0x943u,
         raw+(size_t)sector*2352u+0x153u,183);
-    memcpy(cd+(0x82u-0x68u)*8192u+0x9fau,
-        raw+(size_t)sector*2352u+0x153u+183u,15);
+    /* Map the original instruction windows, including the port setup,
+     * scene dispatcher and nested scene helper. */
+    for (unsigned a=0x4932;a<=0x4b3b;a++) {
+        size_t u=(size_t)((long)sector*2048+0x143+(long)a-0x4943);
+        size_t pos=(u/2048u)*2352u+16u+u%2048u;
+        assert(pos<(size_t)len);
+        cd[(0x82u-0x68u)*8192u+(a&0x1fffu)]=raw[pos];
+    }
     TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
         backup,sizeof backup,NULL,0,read_io,write_io,&status};
     uint8_t mpr[]={0xff,0xf8,0x82,0x81,0x84,0x85,0x86,0};
@@ -89,6 +99,34 @@ static void check(const char *path,const char *md5,unsigned sector)
         }
         assert(cpu.pc==0x49cc && cpu.sp==0xff &&
             calls_seen==(unsigned)((mask&1u)!=0)+(unsigned)((mask&2u)!=0));
+    }
+    /* $4A09 can skip the update or run the live VDC loops and
+     * $4B24 helper. The sibling $4A84 remains a separate owner. */
+    memcpy(bus.mpr,mpr,8);
+    for (unsigned enabled=0;enabled<2;enabled++) {
+        assert(theron_v1_scene_cold_bus_write(&bus,0x47d3,(uint8_t)enabled));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x47bc,2));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x47bd,0));
+        ram[0x1fe]=0x00; ram[0x1ff]=0x4a;
+        cpu=(TheronV1ColdCpu){.pc=0x4a09,.sp=0xfd,.p=4};
+        ram[0x1fe]^=1u;
+        assert(!theron_v1_native_irq_scene_owns(&bus,&cpu));
+        ram[0x1fe]^=1u;
+        vdc_writes=0; steps=0;
+        bool port=false,helper=false;
+        while (cpu.pc!=0x4a01 && steps++<100000u) {
+            if (cpu.pc==0x4932) port=true;
+            if (cpu.pc==0x4b24) helper=true;
+            assert(theron_v1_native_irq_scene_owns(&bus,&cpu));
+            if (!theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles)) {
+                fprintf(stderr,"scene failed at %04x sp=%02x\n",cpu.pc,cpu.sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(steps<100000u && cpu.pc==0x4a01 && cpu.sp==0xff);
+        assert(port==(enabled!=0) && helper==(enabled!=0) && (vdc_writes!=0)==(enabled!=0));
+        uint8_t flag;
+        assert(theron_v1_scene_cold_bus_read(&bus,0x47d3,&flag) && flag==0);
     }
     free(cd); free(raw);
 }

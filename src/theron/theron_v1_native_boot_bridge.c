@@ -502,7 +502,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         uint8_t p=h->cpu.p;
         unsigned cycles=0;
         if (b->ram_graphics && h->cpu.pc!=0x3b47u) {
-            if (h->cpu.pc>=0x4943u && h->cpu.pc<=0x4a08u) {
+            if ((h->cpu.pc>=0x4943u && h->cpu.pc<=0x4a08u) ||
+                theron_v1_native_irq_scene_owns(&h->bus,&h->cpu)) {
                 if (!theron_v1_native_irq_graphics_step(&h->bus,&h->cpu,&cycles))
                     return boundary(b,0);
             } else {

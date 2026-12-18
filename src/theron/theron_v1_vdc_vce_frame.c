@@ -50,6 +50,15 @@ bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
     if (!scan_layout_valid(frame) || !frame->active || frame->finished || !vdc || !vce ||
         frame->next_line >= frame->height) return false;
     unsigned y=frame->next_line;
+    if (!(vdc->ports.registers[5]&0xc0u)) {
+        /* With both layers disabled the VDC emits background color $000.
+         * No BAT, pattern or SAT fetch is required for this line. */
+        uint32_t *out=frame->pixels+(size_t)y*frame->stride;
+        uint32_t backdrop=tqr_bgr333_to_rgba(vce->colors[0]);
+        for (unsigned x=0;x<frame->width;++x) out[x]=backdrop;
+        ++frame->next_line;
+        return true;
+    }
     /* The device renderer adds y for the background and uses y for SAT
      * selection. Cancel that addition when the caller supplies live BG Y. */
     if (!theron_v1_vdc_device_render_line(vdc,y,background_x,
