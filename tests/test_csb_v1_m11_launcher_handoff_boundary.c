@@ -3374,6 +3374,33 @@ static void expect_amiga_language_statistics(M11_GameViewState *view)
                         != (pixel ? 13u : 12u)) matches = 0;
                 }
             }
+            if (english_only) {
+                static const char *const ranks[15] = {
+                    "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+                    "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+                    "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+                };
+                char line[40];
+                int level = csb_v1_runtime_get_champion_skill_level(
+                    &profile->runtime, 0, 0x8000);
+                int rank_matches = level >= 2 && level <= 16;
+                if (rank_matches) {
+                    unsigned int fg = profile->runtime.skill_recently_upgraded[0][0]
+                                          ? 7u : 13u;
+                    /* LANGUAGE.C F0758 returns the unpadded C700 rank.
+                     * PANEL.C F0351 appends exactly one space and the skill. */
+                    (void)snprintf(line, sizeof(line), "%s FIGHTER", ranks[level - 2]);
+                    for (size_t c = 0; line[c]; ++c)
+                        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+                            unsigned int bit = (unsigned char)line[c] * 8u + 3u + (unsigned)x;
+                            unsigned int ink = (font[y * 128u + bit / 8u] >>
+                                                (7u - bit % 8u)) & 1u;
+                            if ((framebuffer[(87 + y) * 320 + 108 + (int)c * 6 + x] & 15u)
+                                != (ink ? fg : 12u)) rank_matches = 0;
+                        }
+                }
+                expect_true(rank_matches, "Amiga English F0351 uses unpadded C700 ranks");
+            }
         }
         expect_true(matches, "Amiga F0351 draws the selected C700 statistic label with M653");
     }
