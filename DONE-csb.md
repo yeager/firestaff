@@ -1,8 +1,9 @@
 ## CSB Amiga wall-click fixture follow-up (2026-12-18)
 
-The focused F0664 fixture passes when linked with the current M11 and
-inscription objects. The mixed-library probe does not establish a passing
-complete original-media HUD test.
+The focused F0664 fixture passes with current M11 and inscription objects.
+The complete CSBWin original-media HUD test also passes after linking current
+CSB boot, runtime, HUD, startup and input objects against older libraries.
+A clean full build remains unverified.
 
 ## CSB Atari inventory verification (2026-12-18)
 

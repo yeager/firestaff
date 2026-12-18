@@ -1,9 +1,8 @@
 ## CSB Atari rest-view verification
 
-Run the complete CSBWin HUD test with a freshly linked runtime. The focused
-F1/F2 original-media checks pass after correcting the inventory-owner oracle.
-The Amiga F0664 fixture passes with current M11 and inscription objects linked
-against older libraries. The full original-media test still needs a fresh build.
+Run the complete CSBWin HUD test with a clean build. The original-media test
+passes with current CSB, startup, input and M11 objects linked against older
+libraries. The mixed-library probe does not replace a clean build.
 
 Compare the complete Atari rest screen, including the overlapping HUD,
 against a matching original capture. The focused original-media check covers
