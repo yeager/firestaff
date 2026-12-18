@@ -1,3 +1,11 @@
+## CSB A31M consistent original-media integration
+
+A clean target-limited M11 build on trv2 recognized the original A31M
+media and reached the startup handoff. Its full test reported 277 passes
+and 41 failures, beginning at the live C127 mirror handoff. Investigate
+that first failure before interpreting the later inventory and viewport
+assertions. These results do not establish A31M parity.
+
 ## CSB Atari rest-view verification
 
 Run the complete CSBWin HUD test with a clean build. The original-media test

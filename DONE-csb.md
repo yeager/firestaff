@@ -3988,3 +3988,12 @@ The held-name clear rectangle is read from the native C696 layout.
 F0635/F0644 clipping gives the Japanese glyph its source baseline.
 A focused original-media geometry probe and unit tests passed. The full
 M11 original-media integration test remains unrun.
+
+
+## CSB FM Towns switch and inventory text
+
+SWITCHTW retains the previous page during the sixty-VBlank language wait.
+A focused original-media probe covered the wait and both language pages.
+F31J inventory ASCII uses the source Y-minus-four baseline. F31E/J armour
+uses the DEFS.H broken bit. Focused red/green tests passed. Full linked
+FM Towns original-media integration remains open.

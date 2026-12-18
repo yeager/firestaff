@@ -12578,7 +12578,10 @@ static void m11_draw_csb_fmtowns_english_item_description(
     flags = (unsigned)record[2] | ((unsigned)record[3] << 8);
     burnt_out = type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 && (flags & 0x3c00u) == 0;
     if (type == THING_TYPE_WEAPON && (flags & 0x0200u)) attributes[count++] = "POISONED";
-    if (type != THING_TYPE_JUNK && (flags & 0x4000u)) attributes[count++] = "BROKEN";
+    /* ARMOUR.Broken is bit 13 in the native F31 record (DEFS.H). */
+    if (type != THING_TYPE_JUNK &&
+        (flags & (type == THING_TYPE_ARMOUR ? 0x2000u : 0x4000u)))
+        attributes[count++] = "BROKEN";
     if (type != THING_TYPE_JUNK && (flags & 0x0100u)) attributes[count++] = "CURSED";
     name = bp->runtime.object_names[icon];
     if (type == THING_TYPE_JUNK && icon == 147) {

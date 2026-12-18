@@ -1988,10 +1988,12 @@ static void check_f31_english_equipment_description(M11_GameViewState *view, int
               "F31 weapon fixture sets the native leader hand");
         for (int t = 0; t < 5; ++t) {
             if (type == THING_TYPE_ARMOUR && t == 1) continue;
-            unsigned f = ((unsigned)lo | ((unsigned)hi << 8)) & ~0x4300u;
+            unsigned f = ((unsigned)lo | ((unsigned)hi << 8)) &
+                ~(type == THING_TYPE_ARMOUR ? 0x2100u : 0x4300u);
             char weight[32];
             int pixels = 0, wrong = 0;
-            f |= t == 4 ? (type == THING_TYPE_ARMOUR ? 0x4100u : 0x4300u) : flags[t];
+            f |= t == 4 ? (type == THING_TYPE_ARMOUR ? 0x2100u : 0x4300u) :
+                (type == THING_TYPE_ARMOUR && t == 2 ? 0x2000u : flags[t]);
             record[2] = (uint8_t)f; record[3] = (uint8_t)(f >> 8);
             CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==

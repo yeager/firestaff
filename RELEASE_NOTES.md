@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve the CSB FM Towns switch page during its language wait.
+- Correct CSB F31J inventory ASCII baselines and F31E/J armour attributes.
+
 - Preserve CSB Atari ST top and bottom palette banks during gameplay.
 - Preserve the exact Paula clock ratio for CSB Amiga stereo playback.
 - Correct CSB F31J held-object name geometry.
