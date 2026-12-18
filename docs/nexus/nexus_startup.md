@@ -1897,8 +1897,8 @@ Gauge ON, with Music focused. Up/down changes the focused row; A/Right changes
 the selected value; A on Exit and B return to the title menu. The captured
 Ymir foreground has 189 VDP1 commands and zero dropped rows. Its text, values,
 and animated focus markers join to authentic `TITLE.BIN`; the production C
-renderer probe reproduces the complete 320x224 indexed foreground and all 256
-palette entries for seven captured states. Run
+renderer probe reproduces the complete 320x224 RGBA foreground over black
+for seven captured states. Run
 `python3 scripts/verify_nexus_english_configuration_page.py <evidence-dir> <TITLE.BIN>`
 to repeat the byte-level checks.
 
@@ -2541,8 +2541,9 @@ letter transitions against the loaded title renderer.
 ### Native English menu presentation
 
 The English menu uses the native 320x224 host presentation and native
-pointer coordinates. Its ordinary menu retains the existing source-bound
-MAPD base and its Configuration page retains the separate foreground route.
+pointer coordinates. The ordinary menu composes the regional NBG0 source
+and decoded shared menu geometry. Configuration hides NBG0 and uses the
+host underlay with its source-bound foreground.
 The retail test can check every output pixel for all menu selections and
 Configuration rows with `FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR` pointing to the
 original English TITLE.BIN and TITLE.CG. This check covers host composition

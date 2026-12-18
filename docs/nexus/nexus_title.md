@@ -776,9 +776,11 @@ source-bound focus marker animates from the retail sprite frames. Production
 renderer output is checked against authentic Ymir `--debug` captures by
 `scripts/verify_nexus_english_configuration_page.py`.
 
-Only the foreground and menu input behavior are established. The page's 3D/DGN
-background, settings persistence and actual audio/difficulty/HUD effects are
-not yet bound; Japanese page parity and full startup composition remain open.
+The live Configuration route retains the host title underlay with NBG0 hidden
+at priority zero. All seven English captures retain the same VRAM and CRAM as
+the main menu. The host underlay is an approximation of the unbound 3D/DGN
+scene. Settings persistence and actual audio, difficulty and HUD effects remain
+separate work. Japanese and French foregrounds use their own retail resources.
 
 ### 2026-10-30 — Authentic Japanese title-frame capture
 
