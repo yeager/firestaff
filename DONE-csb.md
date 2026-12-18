@@ -4050,3 +4050,15 @@ The full F31 handoff suite remains non-green.
 
 The A35M automatic language marker behavior is documented in
 [CSB Amiga startup language](docs/csb/csb_amiga_startup_language.md).
+
+## CSB FM Towns CDDA and Atari portrait ownership
+
+Loose FM Towns CDDA playback reads only the selected source track.
+The file-range test covers bounded and final tracks and rejects invalid
+ranges. The original CUE/BIN passed live CDDA handoff checks for F31E/J.
+The first and final tracks also matched their original file boundaries.
+
+Atari inventory portraits now come from the live champion bitmap, including
+zero pixels. Original-media A/B testing removed two portrait failures and
+added no new failure lines. Four unrelated HUD and palette failures remain
+in the focused baseline.

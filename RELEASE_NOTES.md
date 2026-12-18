@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Read CSB FM Towns loose CDDA tracks without loading the complete disc image.
+- Use the live champion portrait for the CSB Atari inventory panel.
+
 - Restore the CSB FM Towns rest viewport and disabled-menu hatching.
 - Use source character spacing for CSB Latin messages.
 - Document the remaining CSB Amiga automatic language-selection gap.
