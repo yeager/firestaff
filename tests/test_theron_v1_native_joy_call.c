@@ -22,14 +22,27 @@ int main(void)
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x84,0x85,0x86,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    ram[0x1fe]=0xd1; ram[0x1ff]=0x40;
-    TheronV1ColdCpu cpu={.pc=0xe063,.sp=0xfd,.p=0,.x=4};
-    unsigned steps=0,cycles=0;
-    while (cpu.pc!=0x40d2 && steps++<1000)
-        assert(theron_v1_native_joy_call_step(&bus,&cpu,&cycles) && cycles);
-    assert(steps<1000 && cpu.sp==0xff && cpu.a==0 && cpu.x==4 && cpu.y==5);
-    assert((cpu.p&0x83u)==3 && ram[0x228]==8);
-    for (unsigned i=1;i<5;i++) assert(ram[0x228+i]==0);
+    static const uint16_t returns[]={0x40d1,0x6e43,0x5d37,0x5cb5};
+    for (unsigned i=0;i<sizeof returns/sizeof returns[0];i++) {
+        theron_v1_scene_physical_pad_bind(&pad,8,NULL,NULL,NULL);
+        memset(ram,0,sizeof ram);
+        ram[0x1fe]=(uint8_t)returns[i]; ram[0x1ff]=(uint8_t)(returns[i]>>8);
+        TheronV1ColdCpu cpu={.pc=0xe063,.sp=0xfd,.p=0,.x=4};
+        unsigned steps=0,cycles=0;
+        while (cpu.pc!=(uint16_t)(returns[i]+1u) && steps++<1000)
+            assert(theron_v1_native_joy_call_step(&bus,&cpu,&cycles) && cycles);
+        assert(steps<1000 && cpu.sp==0xff && cpu.a==0 && cpu.x==4 && cpu.y==5);
+        assert((cpu.p&0x83u)==3 && ram[0x228]==8);
+        for (unsigned j=1;j<5;j++) assert(ram[0x228+j]==0);
+    }
+    /* A return outside the authenticated callers must leave the CPU alone. */
+    ram[0x1fe]=0x34; ram[0x1ff]=0x12;
+    TheronV1ColdCpu rejected={.pc=0xe063,.sp=0xfd,.p=0,.x=4};
+    TheronV1ColdCpu before=rejected;
+    unsigned cycles=123;
+    assert(!theron_v1_native_joy_call_step(&bus,&rejected,&cycles));
+    assert(rejected.pc==before.pc && rejected.a==before.a && rejected.x==before.x &&
+        rejected.y==before.y && rejected.p==before.p && rejected.sp==before.sp && cycles==123u);
     free(cd); free(rom);
     puts("PASS: System Card five-port joy scan");
     return 0;

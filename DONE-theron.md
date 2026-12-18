@@ -14736,3 +14736,15 @@ account for the HuC6280 I/O wait cycle.
 The native pad retains a short key press until its source nibble is read.
 The regional record path now follows the saved pointer and list selection
 through the next source subroutine call.
+
+## 2026-12-18 — follow the selected record service
+
+The source saves the live work fields and waits on the pad service.
+The native owner preserves the source register and stack transitions
+across the regional callers.
+
+## 2026-12-18 — dispatch the selected list record
+
+The native list service preserves the live fields, decodes record pointers,
+copies permitted bytes, and restores the saved fields at the terminator.
+Paired tests check the nested source return frames.
