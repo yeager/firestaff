@@ -102,3 +102,19 @@ cardinal values. The respective trace CSV SHA-256 hashes are
 and `cdfca05aeb8eed26c4418a31e9a9c6ff37a82ae1a2cdc0cfc18c42981fd8a746`.
 The verifier also rejects a modified placement write in the earlier
 `0x3543` run's trace. The raw captures remain outside Git.
+
+## Continuous scene pose binding
+
+`nexus_v1_game_bind_saturn_pose` binds a normalized source placement,
+independently supplied height and full 16-bit heading to the current game
+grid pose. The scene transform path consumes these values, including
+noncardinal headings. A grid, level or direction change invalidates the
+binding. A mismatched or unnormalized placement is rejected without changing
+the game state. The caller must supply the live source state and bind it after
+each change. Input scheduling and collision ownership remain unbound in the
+retail game loop.
+
+The retail dungeon-start test compares this route with the direct live scene
+transform route. Set `FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE` to an 18-byte file
+containing a paired 16-byte Ymir placement and its big-endian heading to
+exercise a noncardinal captured pose. The file stays outside Git.

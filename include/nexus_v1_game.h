@@ -70,6 +70,12 @@ typedef struct {
     /* Once the party leaves the initial cell, its initial subcell pose no
      * longer describes the live party, even if it later returns there. */
     int saturn_start_cell_departed;
+    /* A source-owned continuous pose, bound only while the grid pose agrees. */
+    int saturn_live_pose_bound;
+    int saturn_live_level, saturn_live_direction;
+    uint8_t saturn_live_placement[16];
+    int32_t saturn_live_height;
+    uint16_t saturn_live_heading;
     Nexus_V1_SaturnEventQueue saturn_events;
 } Nexus_V1_GameState;
 
@@ -104,6 +110,11 @@ int nexus_v1_game_apply_dungeon_start(
  * subcell placement after a departure. Turning preserves that placement. */
 void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
                             int x, int y, int direction);
+/* Bind a source placement and its independently owned height and heading to
+ * the current grid pose. The caller supplies source state. Invalid input
+ * leaves the game unchanged. Grid or direction changes invalidate the bind. */
+int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
+    const uint8_t *placement, size_t size, int32_t height, uint16_t heading);
 const char *nexus_v1_dungeon_start_status_name(
     Nexus_V1_DungeonStartStatus status);
 

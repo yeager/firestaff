@@ -15,11 +15,26 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
     if (!game || !tilt || dgn_level < NEXUS_V1_FIRST_PLAYABLE_LEVEL ||
         dgn_level >= 16 || game->current_level != dgn_level ||
         game->party_x < 0 || game->party_x >= 64 ||
-        game->party_y < 0 || game->party_y >= 64 ||
-        !nexus_v1_saturn_direction_heading(game->party_dir, &angles[1]))
+        game->party_y < 0 || game->party_y >= 64)
         return 0;
     angles[0] = tilt[0];
     angles[2] = tilt[2];
+    if (game->saturn_live_pose_bound) {
+        const uint8_t *placement = game->saturn_live_placement;
+        int32_t position[3];
+        if (game->saturn_live_level != dgn_level ||
+            game->saturn_live_direction != game->party_dir ||
+            ((unsigned)placement[0] << 8 | placement[1]) != (unsigned)game->party_x ||
+            ((unsigned)placement[2] << 8 | placement[3]) != (unsigned)game->party_y ||
+            !nexus_v1_saturn_placement_position(placement, 16,
+                game->saturn_live_height, position))
+            return 0;
+        angles[1] = game->saturn_live_heading;
+        return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+            angles, height_offset, vertical_step, dm, dm_size, camera_parent,
+            scene_parent, camera, window, output, capacity, count);
+    }
+    if (!nexus_v1_saturn_direction_heading(game->party_dir, &angles[1])) return 0;
     if (!game->saturn_start_cell_departed &&
         game->dungeon_start.saturn_initial_placement_bound &&
         game->dungeon_start.status == NEXUS_V1_DUNGEON_START_READY &&

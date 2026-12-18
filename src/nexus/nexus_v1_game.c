@@ -213,6 +213,7 @@ int nexus_v1_game_apply_dungeon_start(
     state->party_dir = receipt->party_dir & 3;
     state->dungeon_start = *receipt;
     state->saturn_start_cell_departed = 0;
+    state->saturn_live_pose_bound = 0;
     return 1;
 }
 
@@ -220,6 +221,9 @@ void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
                             int x, int y, int direction)
 {
     if (!state) return;
+    if (level != state->current_level || x != state->party_x ||
+        y != state->party_y || direction != state->party_dir)
+        state->saturn_live_pose_bound = 0;
     if (state->dungeon_start.saturn_initial_placement_bound &&
         (level != state->dungeon_start.level ||
          x != state->dungeon_start.party_x || y != state->dungeon_start.party_y))
@@ -228,6 +232,30 @@ void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
     state->party_x = x;
     state->party_y = y;
     state->party_dir = direction;
+}
+
+int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
+    const uint8_t *placement, size_t size, int32_t height, uint16_t heading)
+{
+    uint8_t normalized[16];
+    if (!state || !placement || size < sizeof(normalized) ||
+        state->current_level < NEXUS_V1_FIRST_PLAYABLE_LEVEL ||
+        state->current_level >= NEXUS_MAX_LEVELS ||
+        state->party_x < 0 || state->party_x >= NEXUS_MAX_MAP_SIZE ||
+        state->party_y < 0 || state->party_y >= NEXUS_MAX_MAP_SIZE ||
+        state->party_dir < NEXUS_DIR_NORTH || state->party_dir > NEXUS_DIR_WEST ||
+        (((unsigned)placement[0] << 8) | placement[1]) != (unsigned)state->party_x ||
+        (((unsigned)placement[2] << 8) | placement[3]) != (unsigned)state->party_y ||
+        nexus_v1_saturn_normalize_placement(placement, size, NEXUS_MAX_MAP_SIZE,
+            NEXUS_MAX_MAP_SIZE, normalized, sizeof(normalized)) != 0)
+        return 0;
+    memcpy(state->saturn_live_placement, normalized, sizeof(normalized));
+    state->saturn_live_height = height;
+    state->saturn_live_heading = heading;
+    state->saturn_live_level = state->current_level;
+    state->saturn_live_direction = state->party_dir;
+    state->saturn_live_pose_bound = 1;
+    return 1;
 }
 
 const char *nexus_v1_dungeon_start_status_name(

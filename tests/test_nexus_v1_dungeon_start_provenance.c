@@ -164,13 +164,26 @@ static int verify_retail_start_scene(const char *level_path,
     {
         Nexus_V1_GameState moved = game;
         uint16_t turned[3] = {angles[0], 0, angles[2]};
+        /* Bind the authentic New Game placement through the live pose route. */
+        if (!nexus_v1_game_bind_saturn_pose(&moved, receipt->saturn_initial_placement,
+                16, center[1], angles[1]) ||
+            !nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0,
+                angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                &b, &wb, actual, 128, &nb) || nb != na ||
+            memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa)) ||
+            memcmp(actual, expected, na * sizeof(*actual))) goto done;
+        nexus_v1_game_sync_pose(&moved, 1, game.party_x, game.party_y, game.party_dir);
+        if (!moved.saturn_live_pose_bound ||
+            nexus_v1_game_bind_saturn_pose(&moved, receipt->saturn_initial_placement,
+                15, center[1], angles[1]) || !moved.saturn_live_pose_bound)
+            goto done;
         moved.tick_count = 100;
         if (!nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0xe666,
                 angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
                 &b, &wb, actual, 128, &nb) || nb != na ||
             memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa))) goto done;
         nexus_v1_game_sync_pose(&moved, 1, game.party_x, game.party_y, NEXUS_DIR_EAST);
-        if (moved.saturn_start_cell_departed ||
+        if (moved.saturn_start_cell_departed || moved.saturn_live_pose_bound ||
             !nexus_v1_saturn_direction_heading(NEXUS_DIR_EAST, &turned[1]) ||
             !nexus_v1_scene_live_transforms(level, size, 5, &previous, position,
                 turned, 0, 0, dm_bin, dm_bin_size, parent, parent, &b, &wb,
@@ -191,6 +204,43 @@ static int verify_retail_start_scene(const char *level_path,
                 &a, &wa, actual, 128, &na) || na != nb ||
             memcmp(&a, &b, sizeof(a)) || memcmp(actual, expected, na * sizeof(*actual)))
             goto done;
+    }
+    /* Optional paired retail placement and heading from a Ymir write trace.
+     * The file contains the 16 source bytes followed by a big-endian angle. */
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE");
+        if (path && *path) {
+            size_t pose_size = 0;
+            uint8_t *pose = read_file(path, &pose_size);
+            Nexus_V1_GameState live = game;
+            uint16_t live_angles[3] = {angles[0], 0, angles[2]};
+            int matches = pose && pose_size == 18;
+            if (matches) {
+                live_angles[1] = (uint16_t)((unsigned)pose[16] << 8 | pose[17]);
+                matches = (live_angles[1] & 0x3fffU) != 0 &&
+                    nexus_v1_saturn_placement_position(pose, 16, center[1], position);
+                nexus_v1_game_sync_pose(&live, 1, (int)((unsigned)pose[0] << 8 | pose[1]),
+                    (int)((unsigned)pose[2] << 8 | pose[3]), NEXUS_DIR_NORTH);
+                matches = matches && nexus_v1_game_bind_saturn_pose(&live, pose, 16,
+                    center[1], live_angles[1]) &&
+                    nexus_v1_scene_live_transforms(level, size, 5, &previous, position,
+                        live_angles, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                        &b, &wb, expected, 128, &nb) &&
+                    nexus_v1_game_scene_transforms(&live, 1, level, size, 5, 0,
+                        angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                        &a, &wa, actual, 128, &na) && na == nb &&
+                    !memcmp(&a, &b, sizeof(a)) && !memcmp(&wa, &wb, sizeof(wa)) &&
+                    !memcmp(actual, expected, na * sizeof(*actual));
+                if (matches) {
+                    live.saturn_live_level = 2;
+                    matches = !nexus_v1_game_scene_transforms(&live, 1, level, size,
+                        5, 0, angles, &previous, 0, 0, dm_bin, dm_bin_size,
+                        parent, parent, &a, &wa, actual, 128, &na);
+                }
+            }
+            free(pose);
+            if (!matches) goto done;
+        }
     }
     /* A corrupted bound record must not silently select another scene. */
     game.dungeon_start.saturn_initial_placement[1] ^= 1U;
