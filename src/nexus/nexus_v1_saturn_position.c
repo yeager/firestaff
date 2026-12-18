@@ -570,10 +570,12 @@ int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *lev
     x = placement_word(proposed);
     z = placement_word(proposed + 2);
     /* The source can return before entering the bounded-cell branch. */
-    if (nexus_v1_level_saturn_source_cell(level, x, z, cell) != 0 ||
-        nexus_v1_saturn_collision_cell_rejected(cell, sizeof(cell),
-            proposed, proposed_size, previous, previous_size) != 0 ||
+    if (!level || !level->saturn_source_cells_bound ||
         nexus_v1_level_saturn_cell_bounds(level, x, z, &bounds) != 0)
+        return -1;
+    memcpy(cell, level->saturn_source_cells[z][x], sizeof(cell));
+    if (nexus_v1_saturn_collision_cell_rejected(cell, sizeof(cell),
+            proposed, proposed_size, previous, previous_size) != 0)
         return -1;
     return nexus_v1_saturn_cell_motion_collision(proposed, proposed_size,
         previous, previous_size, &bounds);
