@@ -1067,6 +1067,12 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (cpu->pc<g->scene_tile_helper.trampoline_pc ||
                 cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
                 g->scene_init_subphase=1;
+        } else if (g->scene_init_subphase==5u) {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_INVALID) goto fault;
+            if (cpu->pc==g->scene_init.external_resume_pc && cpu->sp==g->scene_init_nested_sp)
+                g->scene_init_subphase=0;
         } else if (g->scene_init_subphase==3u || g->scene_init_subphase==4u) {
             TheronV1NativeSceneTileLookupResult r=theron_v1_native_scene_tile_lookup_step(
                 &g->scene_lookup,bus,cpu,&cycles);
@@ -1081,6 +1087,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
                 cpu->pc==g->scene_reference.entry_pc) {
                 g->scene_init_subphase=1;
+                g->scene_init_nested_sp=sp;
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
+                (cpu->pc==g->scene_tile_helper.pointer_pc ||
+                 cpu->pc==g->scene_tile_helper.type_pc ||
+                 cpu->pc==g->scene_tile_helper.facing_pc ||
+                 cpu->pc==g->scene_tile_helper.direction_pc ||
+                 cpu->pc==g->scene_tile_helper.direction_pc+8u)) {
+                /* Draw calls bank-$68 scene helpers with the live JSR frame.
+                 * The helper owns nested calls until the caller resumes. */
+                g->scene_init_subphase=5;
                 g->scene_init_nested_sp=sp;
             } else if (r==THERON_MAIN_INIT_FAR_CHILD) {
                 g->scene_main_waiting=true;

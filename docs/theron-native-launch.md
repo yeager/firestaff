@@ -454,3 +454,7 @@ The CD_PAUSE continuation executes the $EA3B data-in loop and stops at $EFDF
 status handling. A focused test uses an authenticated US track 13 Q record
 with a test-only device handshake. Native subchannel delivery and the status
 and error paths remain open.
+
+The timed initializer routes the draw helper through the live tile owner and
+returns to $D5A1 with the saved stack. The next $CD73 far call still needs
+its inline trampoline and nested target.

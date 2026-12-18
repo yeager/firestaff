@@ -3428,3 +3428,5 @@ native gameplay with original JP and US media and keyboard and mouse input.
 
 Bind authenticated subchannel data and device timing to CD_PAUSE, then
 continue its $EFDF status handling and error recovery. Verify native routing.
+
+Continue the initializer's $CD73 far call through its inline trampoline.

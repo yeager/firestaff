@@ -733,7 +733,12 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x68,reference.bounds_pc,sizeof reference.bounds,2);
     project(&host->bus,t2,n2,jp,iso,0x68,reference.bank_query_pc,sizeof reference.bank_query,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.trampoline_pc,sizeof helper.trampoline,2);
-    compares=0; bool draw_call=false,trampoline=false;
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.pointer_pc,sizeof helper.pointer,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.builder_pc,sizeof helper.builder,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.map3_pc,sizeof helper.map3,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.type_pc,sizeof helper.type,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.product_pc,sizeof helper.product,2);
+    compares=0; bool draw_call=false,trampoline=false,helper_call=false;
     for(unsigned i=0;i<20000;i++) {
         uint16_t vector=0;
         TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
@@ -741,7 +746,8 @@ int main(int argc,char **argv)
         if(host->cpu.pc==main_gate.wait_pc+5u && ++compares==3u)
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
         if(game.scene_init_subphase==2u) trampoline=true;
-        if(trampoline && game.scene_init_subphase==0u && host->cpu.pc==0xd59eu) {
+        if(game.scene_init_subphase==5u && host->cpu.pc==helper.type_pc) helper_call=true;
+        if(trampoline && helper_call && game.scene_init_subphase==0u && host->cpu.pc==0xd5a1u) {
             uint8_t patched;
             assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(helper.trampoline_pc+0x37u),&patched));
             assert(patched==3u && host->cpu.sp==game.scene_init_nested_sp);

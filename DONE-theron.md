@@ -14436,3 +14436,6 @@ Paired full RAM captures verify the four trampoline scratch bytes at entry.
 CD_PAUSE now executes its data-in loop through $EFDF with a live ten-byte
 transfer. The focused test passes with the authenticated US track 13 Q record
 and a test-only device handshake. Firmware window checks pass on trv2.
+
+The timed initializer now routes the regional draw helper and its nested
+calls through the live tile owner. JP/US tests verify the return at $D5A1.
