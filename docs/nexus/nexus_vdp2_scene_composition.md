@@ -67,11 +67,14 @@ offset in 1024-word and 2048-word CRAM modes. Special bitmap priority and
 color-calculation modes remain unsupported.
 NBG1 and NBG2 support integer scroll and select the corresponding A/B/C/D map before fetching the pattern
 name and its priority metadata. The NBG1 layer decoder supports 4bpp and 8bpp.
+NBG1 also supports fractional scroll and zoom with the same static-register
+assumption as NBG0. Its priority lookup uses the zoomed source coordinates.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
-offset combinations, all four map selectors and both NBG1 formats.
+offset combinations, all four map selectors and both NBG1 formats with
+fractional zoom. The tile count records distinct visited cells.
 These perturbed states are diagnostic cases, not captured frames.
 Unsupported color calculation and shadow cases are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does

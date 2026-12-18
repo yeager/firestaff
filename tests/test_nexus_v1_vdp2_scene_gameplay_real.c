@@ -146,7 +146,7 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
     Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
     Nexus_V1_Vdp2SceneInput input = {0};
     uint8_t regs[512];
-    unsigned x, y, bpp;
+    unsigned x, y, bpp, mode;
     int ok = 0;
     if (!plane) return 0;
     memcpy(regs, registers, sizeof(regs));
@@ -159,14 +159,22 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
     input.display_state_verified = 1;
-    for (bpp = 4; bpp <= 8; bpp += 4) {
+    for (mode = 0; mode < 4U; ++mode) {
         unsigned visible = 0;
+        unsigned dx = (mode & 2U) ? 0x180U : 0x100U;
+        unsigned dy = (mode & 2U) ? 0x0c0U : 0x100U;
+        unsigned fraction = (mode & 2U) ? 0x80U : 0U;
+        bpp = (mode & 1U) ? 8U : 4U;
+        regs[0x82] = regs[0x86] = (uint8_t)fraction;
+        regs[0x89] = (uint8_t)(dx >> 8U); regs[0x8a] = (uint8_t)dx;
+        regs[0x8d] = (uint8_t)(dy >> 8U); regs[0x8e] = (uint8_t)dy;
         regs[0x28] = (uint8_t)((regs[0x28] & 0xcfU) | (bpp == 8 ? 0x10U : 0U));
         if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt) ||
             receipt.bits_per_pixel != (int)bpp || receipt.original_ymir_capture_verified)
             goto done;
         for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
-            unsigned sx = x + 400U, sy = y + 400U;
+            unsigned sx = (400U * 256U + fraction + x * dx) >> 8U;
+            unsigned sy = (400U * 256U + fraction + y * dy) >> 8U;
             unsigned pi = ((sx / 512U) & 1U) + 2U * ((sy / 512U) & 1U);
             unsigned map = word_at(regs + 0x44U + 2U * (pi / 2U));
             unsigned base, pnd, tile, attr, ch, px = sx & 7U, py = sy & 7U, index;
