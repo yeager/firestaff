@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB DSA cell and extension handling, terminal timers and F31 panel text geometry.
+
 - Correct CSB native timer retirement, DSA text and random ordering, and generator delays.
 
 - Correct CSB FM Towns inventory visibility and F31E message layout.

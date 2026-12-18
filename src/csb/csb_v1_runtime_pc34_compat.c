@@ -37363,11 +37363,11 @@ static int csb_v1_runtime_dsa_get_cell_info(void *user,
     case 1: /* roomOPEN */
         if ((raw_square & 0x08) != 0) out_values[1] |= 0x01u;
         break;
-    case 2: /* roomSTAIRS */
+    case 3: /* roomSTAIRS */
         if ((raw_square & 0x04) != 0) out_values[1] |= 0x04u;
         if ((raw_square & 0x08) != 0) out_values[1] |= 0x08u;
         break;
-    case 3: /* roomPIT */
+    case 2: /* roomPIT */
         if ((raw_square & 0x01) != 0) out_values[1] |= 0x01u;
         if ((raw_square & 0x04) != 0) out_values[1] |= 0x04u;
         if ((raw_square & 0x08) != 0) out_values[1] |= 0x08u;
@@ -37692,7 +37692,7 @@ static int csb_v1_runtime_dsa_set_cell_info(void *user,
                 ((values[1] & 0x01u) != 0u ? 0x08 : 0);
         }
         break;
-    case 3:
+    case 2:
         if ((write_mask & (1u << 1)) != 0u) {
             raw_square &= 0xf2;
             if ((values[1] & 0x01u) != 0u) raw_square |= 0x01;
@@ -38766,8 +38766,8 @@ static int csb_v1_runtime_dsa_execution_receipt_current(
         if (receipt->false_pit_count != 1u || receipt->cell_store_count != 1u ||
             receipt->last_false_pit_location !=
                 receipt->last_cell_store_location ||
-            receipt->last_false_pit_before[0] != 3u ||
-            receipt->last_false_pit_after[0] != 3u ||
+            receipt->last_false_pit_before[0] != 2u ||
+            receipt->last_false_pit_after[0] != 2u ||
             receipt->last_cell_store_write_mask != (1u << 1) ||
             memcmp(receipt->last_false_pit_before,
                    receipt->last_cell_store_before,
@@ -39943,6 +39943,17 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 }
             }
         }
+        /* ProcessTT_ReactivateGenerator has no successor. The source
+         * TIMER is already deleted even when no actuator remains. */
+        if (timer->valid && !timer->truncated &&
+            timer->source_index == timer_index &&
+            record->eventType == timer->function &&
+            record->mapIndex == timer->level &&
+            record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
+            record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
+            record->aux0 == timer->ubyte5)
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         /* C65 aliases generic M10 generator handling. Always consume an
          * imported TT_65 here so malformed saved data cannot reach that
          * broader first-disabled-sensor route without CSBWin identity proof. */
@@ -40265,17 +40276,30 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->aux0 == timer->ubyte5 && profile->dungeon_handle) {
             timer_object = (uint16_t)timer->ubyte8 |
                 ((uint16_t)timer->ubyte9 << 8);
-            if (timer_object == 0xfffeu || timer_object == 0xffffu) return 1;
+            if (timer_object == 0xfffeu || timer_object == 0xffffu) goto tt24_done;
             saved_dungeon = profile->dungeon_handle;
             object_record = csb_v1_runtime_mutable_thing_record(
                 saved_dungeon, timer_object, NULL, &object_size);
-            if (!object_record || object_size < 2) return 1;
+            if (!object_record || object_size < 2) goto tt24_done;
             if (csb_v1_runtime_unlink_thing_from_square(
                     saved_dungeon, timer_object, record->mapIndex,
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_write_u16(object_record, 0xffffu);
             }
         }
+    tt24_done:
+        /* GetNextTimerEntry deletes TT_24 before ProcessTimers checks
+         * whether object removal can proceed (Timer.cpp:1188-1199,
+         * CSBCode.cpp:6830-6843). Keep the payload for the handler. */
+        if (timer->valid && !timer->truncated &&
+            timer->source_index == timer_index &&
+            record->eventType == timer->function &&
+            record->mapIndex == timer->level &&
+            record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
+            record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
+            record->aux0 == timer->ubyte5)
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         /* TT_24 has no generic timeline equivalent with this object lifetime.
          * Invalid receipts remain source-owned and cannot fall through. */
         return 1;
@@ -40293,6 +40317,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
             record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
             record->aux0 == timer->ubyte5) {
+            /* GetNextTimerEntry deletes even a no-op TT_22
+             * (Timer.cpp:1188-1199). */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
             return 1;
         }
         return 0;
@@ -40746,11 +40774,22 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile, timer->level, timer->ubyte6, timer->ubyte7, &square_type);
         if (!square || square_type != 4) return 1;
         door_state = *square & 0x07u;
-        if (door_state == 5) return 1;
+        /* A terminal TT_DOOR never calls SetTimer. GetNextTimerEntry
+         * already released its handle, including when the door is bashed.
+         * Limit this path to a complete DSA-free square traversal. */
+        if (door_state == 5) {
+            if (dsa_count == 0 && guard < 1024)
+                csb_v1_runtime_retire_csbwin_dispatched_timer(
+                    profile, queue_slot, timer_index);
+            return 1;
+        }
         door_action = (int)timer->ubyte9;
         if (door_action == 2) door_action = door_state == 0 ? 1 : 0;
         if ((door_action == 0 && door_state == 0) ||
             (door_action == 1 && door_state == 4)) {
+            if (dsa_count == 0 && guard < 1024)
+                csb_v1_runtime_retire_csbwin_dispatched_timer(
+                    profile, queue_slot, timer_index);
             return 1;
         }
         memset(&next, 0, sizeof(next));
@@ -42041,8 +42080,8 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
             candidate.last_execution.cell_store_count != 1u ||
             candidate.last_execution.last_false_pit_location !=
                 candidate.last_execution.last_cell_store_location ||
-            candidate.last_execution.last_false_pit_before[0] != 3u ||
-            candidate.last_execution.last_false_pit_after[0] != 3u ||
+            candidate.last_execution.last_false_pit_before[0] != 2u ||
+            candidate.last_execution.last_false_pit_after[0] != 2u ||
             candidate.last_execution.last_cell_store_write_mask != (1u << 1) ||
             memcmp(candidate.last_execution.last_false_pit_before,
                    cell_store_before,

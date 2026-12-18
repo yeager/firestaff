@@ -290,7 +290,7 @@ static int get_excell_flags(void *user, uint32_t location,
                             uint32_t out_words[8])
 {
     (void)user;
-    if (!excell_flags_enabled || location != 0x0c82u || !out_words) return -1;
+    if (!excell_flags_enabled || ((location >> 5) & 0x7ffu) != (0x0c82u >> 5) || !out_words) return -1;
     memset(out_words, 0, 8u * sizeof(out_words[0]));
     out_words[0] = 1u << 2;
     out_words[3] = 1u << 2;
@@ -301,7 +301,7 @@ static int get_excell_flags(void *user, uint32_t location,
 static int set_excell_flags(void *user, uint32_t location, uint32_t flags)
 {
     (void)user;
-    if (!excell_flags_enabled || location != 0x0c82u) return -1;
+    if (!excell_flags_enabled || ((location >> 5) & 0x7ffu) != (0x0c82u >> 5)) return -1;
     excell_flags_stored = flags;
     ++excell_flags_store_count;
     return 1;
@@ -327,7 +327,7 @@ static int set_generator_delay(void *user, uint32_t location, int delay)
 static int get_skin(void *user, uint32_t location, uint8_t *out_skin)
 {
     (void)user;
-    if (!skin_owner_enabled || !out_skin || location != 0x0c82u) return 0;
+    if (!skin_owner_enabled || !out_skin || (location & 0xffffu) != 0x0c82u) return 0;
     *out_skin = skin_owner_value;
     return 1;
 }
@@ -335,7 +335,7 @@ static int get_skin(void *user, uint32_t location, uint8_t *out_skin)
 static int set_skin(void *user, uint32_t location, uint8_t skin)
 {
     (void)user;
-    if (!skin_owner_enabled || location != 0x0c82u) return 0;
+    if (!skin_owner_enabled || (location & 0xffffu) != 0x0c82u) return 0;
     skin_owner_value = skin;
     ++skin_owner_store_count;
     return 1;
@@ -389,7 +389,7 @@ static int get_cell_info(void *user, uint32_t location,
     memset(out_values, 0, 5u * sizeof(out_values[0]));
     if (location == 0x0c82u) {
         if (false_pit_enabled) {
-            out_values[0] = 3u;
+            out_values[0] = 2u;
             out_values[1] = 0x0cu;
         } else {
             out_values[0] = 4u;
@@ -408,7 +408,7 @@ static int resolve_cell_store(void *user, uint32_t location,
     (void)user;
     if (!cell_info_enabled) return -1;
     return location == 0x0c82u &&
-        (expected_room_type == (false_pit_enabled ? 3u : 4u)) ? 1 : 0;
+        (expected_room_type == (false_pit_enabled ? 2u : 4u)) ? 1 : 0;
 }
 
 static int set_cell_info(void *user, uint32_t location,
@@ -1073,6 +1073,11 @@ int main(void)
     uint16_t excell_flags_store[] = {
         0x0686u, 0x89u, 0x0686u, 0x0c82u, 0x0b4bu
     };
+    uint16_t excell_flags_store_two_bits[] = {
+        0x0686u, 0u, 0x0686u, 0x0c82u, 0x0b4bu,
+        0x0686u, 2u, 0x0686u, 0x0c83u, 0x0b4bu,
+        0x0786u, 0x0c82u, 1u, 0x0b0bu, 0x000du
+    };
     uint16_t excell_flags_store_then_bad[] = {
         0x0686u, 0x89u, 0x0686u, 0x0c82u, 0x0b4bu, 0x0000u
     };
@@ -1112,6 +1117,11 @@ int main(void)
     uint16_t skin_store[] = {
         0x0686u, 42u, 0x0686u, 0x0c82u, 0x0115u
     };
+    /* SETSKIN and GETSKIN ignore LOCATIONREL's position bits. */
+    uint16_t skin_store_then_fetch_alias[] = {
+        0x0686u, 42u, 0x0686u, 0x0c82u, 0x0115u,
+        0x0786u, 0x0c82u, 1u, 0x00d5u, 0x000du
+    };
     uint16_t skin_store_then_bad[] = {
         0x0686u, 42u, 0x0686u, 0x0c82u, 0x0115u, 0x0000u
     };
@@ -1138,6 +1148,10 @@ int main(void)
         0x0686u, 0x0c82u, 0x0686u, 0u, 0x0686u, 5u, 0x0e4bu,
         0x0686u, 4u, 0x098bu, 0x000du
     };
+    uint16_t cell_fetch_bad_span_stack[] = {
+        0x0686u, 0x0c82u, 0x0686u, 99u, 0x0686u, 2u,
+        0x0e4bu, 0x000du
+    };
     uint16_t cell_fetch_bad_span[] = {
         0x0686u, 0x0c82u, 0x0686u, 99u, 0x0686u, 2u, 0x0e4bu,
         0x0686u, 99u, 0x098bu, 0x000du
@@ -1151,6 +1165,14 @@ int main(void)
         0x0686u, 0x0c82u, 0x0686u, 0u, 0x0686u, 5u, 0x0e8bu,
         0x0686u, 0x0c82u, 0x0686u, 0u, 0x0686u, 5u, 0x0e4bu,
         0x0686u, 2u, 0x098bu, 0x000du
+    };
+    /* Cell@ and Cell! discard LOCATIONREL's position bits. */
+    uint16_t cell_store_then_fetch_alias[] = {
+        0x0686u, 4u, 0x0686u, 0u, 0x09cbu,
+        0x0686u, 0x1eu, 0x0686u, 1u, 0x09cbu,
+        0x0686u, 0x0c82u, 0x0686u, 0u, 0x0686u, 2u, 0x0e8bu,
+        0x0786u, 0x0c82u, 1u, 0x0686u, 0u, 0x0686u, 2u, 0x0e4bu,
+        0x0686u, 1u, 0x098bu, 0x000du
     };
     uint16_t cell_store_then_bad[] = {
         0x0686u, 4u, 0x0686u, 0u, 0x09cbu,
@@ -1673,11 +1695,22 @@ int main(void)
               &execution) == CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED &&
               skin_owner_store_count == 0 && skin_owner_value == 4u,
           "SETSKIN rejects a later unsupported opcode before EXPOOL publication");
+    skin_owner_value = 4u;
+    skin_owner_store_count = 0;
+    parameters[0] = 77u;
+    check(run(&state, &action, skin_store_then_fetch_alias,
+              (int)(sizeof(skin_store_then_fetch_alias) /
+                    sizeof(skin_store_then_fetch_alias[0])), parameters,
+              &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 42u && skin_owner_value == 42u &&
+              skin_owner_store_count == 1,
+          "GETSKIN observes a staged SETSKIN through an equivalent position");
+    skin_owner_store_count = 0;
     skin_owner_enabled = 0;
     check(run(&state, &action, skin_store,
               (int)(sizeof(skin_store) / sizeof(skin_store[0])), parameters,
               &execution) == CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED &&
-              skin_owner_store_count == 0 && skin_owner_value == 4u,
+              skin_owner_store_count == 0 && skin_owner_value == 42u,
           "SETSKIN rejects a missing authenticated EXPOOL owner before staging");
 
     monster_info_enabled = 1;
@@ -1726,8 +1759,15 @@ int main(void)
               (int)(sizeof(cell_fetch_bad_span) /
                     sizeof(cell_fetch_bad_span[0])), parameters,
               &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
-              parameters[0] == 0u && execution.stack_depth == 0u,
-          "Cell@ retains CSBWin's out-of-bank local span as an undefined zero");
+              parameters[0] == 0u && execution.stack_depth == 1u,
+          "Cell@ retains CSBWin's out-of-bank local span and leaves the location on the stack");
+    parameters[0] = 77u;
+    check(run(&state, &action, cell_fetch_bad_span_stack,
+              (int)(sizeof(cell_fetch_bad_span_stack) /
+                    sizeof(cell_fetch_bad_span_stack[0])), parameters,
+              &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 0x0c82u,
+          "Cell@ rejects an invalid span without consuming the location");
     cell_info_store_count = 0;
     cell_info_store_mask = 0u;
     memset(cell_info_stored, 0, sizeof(cell_info_stored));
@@ -1741,6 +1781,14 @@ int main(void)
               cell_info_stored[3] == 1u && cell_info_stored[4] == 12u &&
               cell_info_store_mask == 0x1eu,
           "Cell! stages DB0 door fields, exposes them to same-action Cell@, and commits once");
+    cell_info_store_count = 0;
+    parameters[0] = 77u;
+    check(run(&state, &action, cell_store_then_fetch_alias,
+              (int)(sizeof(cell_store_then_fetch_alias) /
+                    sizeof(cell_store_then_fetch_alias[0])), parameters,
+              &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 0x1fu && cell_info_store_count == 1,
+          "Cell@ sees staged Cell! through another position on the same square");
     cell_info_store_count = 0;
     check(run(&state, &action, cell_store_then_bad,
               (int)(sizeof(cell_store_then_bad) /
@@ -1882,7 +1930,7 @@ int main(void)
     check(run(&state, &action, false_pit_set,
               (int)(sizeof(false_pit_set) / sizeof(false_pit_set[0])),
               parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
-              cell_info_store_count == 1 && cell_info_stored[0] == 3u &&
+              cell_info_store_count == 1 && cell_info_stored[0] == 2u &&
               cell_info_stored[1] == 0x0du &&
               cell_info_store_mask == (1u << 1),
           "FALSEPIT writes only the source roomPIT false bit");
@@ -2422,6 +2470,17 @@ int main(void)
               execution.last_excell_store_after[3] == (1u << 2) &&
               execution.last_excell_store_after[7] == (1u << 2),
           "ECF! commits the source flag byte only after complete execution");
+    excell_flags_stored = 0u;
+    excell_flags_store_count = 0;
+    parameters[0] = 77u;
+    check(run(&state, &action, excell_flags_store_two_bits,
+              (int)(sizeof(excell_flags_store_two_bits) /
+                    sizeof(excell_flags_store_two_bits[0])),
+              parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 0u && excell_flags_store_count == 2 &&
+              execution.last_excell_store_before[0] == 0u &&
+              execution.last_excell_store_after[1] == (1u << 3),
+          "Extended-cell writes share their source column before later reads and receipts");
     excell_flags_stored = 0u;
     excell_flags_store_count = 0;
     check(run(&state, &action, excell_flags_store_then_bad,

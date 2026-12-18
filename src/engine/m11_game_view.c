@@ -12114,6 +12114,8 @@ static void m11_draw_csb_fmtowns_english_scroll(
     for (p = text; *p; ++p)
         if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u))
             return;
+    int center_lines = csb_v1_f31e_scroll_center_lines_pc34(text);
+    if (!center_lines) return;
     for (p = text; *p && count < 200; ) {
         lines[count++] = p;
         while (*p && *p != '\n') ++p;
@@ -12128,7 +12130,8 @@ static void m11_draw_csb_fmtowns_english_scroll(
     for (i = 0; i < count; ++i) {
         size_t len = strlen(lines[i]);
         int x = vx + anchor_x - (int)((6 * len - (len != 0)) >> 1);
-        int y = vy + anchor_y - (((7 * count - 2) >> 1)) + 6 - 5 + i * 7;
+        if (!len) continue;
+        int y = vy + csb_v1_f31e_scroll_line_top_pc34(anchor_y, center_lines, i);
         for (size_t c = 0; c < len; ++c) {
             unsigned char glyph = (unsigned char)lines[i][c];
             /* PANEL.C F0340:760-782 selects the scroll glyphs in M653.
@@ -12348,12 +12351,6 @@ static void m11_draw_csb_fmtowns_object_surfaces(
 static void m11_draw_csb_fmtowns_english_statistics(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
-    static const char *const ranks[15] = {
-        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
-        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
-        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
-    };
-    static const char *const skills[4] = {"FIGHTER", "NINJA", "PRIEST", "WIZARD"};
     static const char *const names[6] = {
         "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
     };
@@ -12393,7 +12390,8 @@ static void m11_draw_csb_fmtowns_english_statistics(
         int level = csb_v1_runtime_get_champion_skill_level(&bp->runtime, owner, i | 0x8000);
         if (level <= 1) continue;
         if (level > 16) level = 16;
-        snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
+        if (!CSB_ChampionPanel_FormatF0351Skill(level, i, line, sizeof(line)))
+            continue;
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                 vx + sx + c * 6, vy + y - 4, (unsigned char)line[c],

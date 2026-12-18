@@ -1323,6 +1323,50 @@ int main(void)
                   "F31 F0635 aligns parent-relative types 10 through 18");
         }
     }
+    {
+        /* C101 top=52, C560=(0,101,84,35), F0636 anchor=86.
+         * F0341 adds six to its centered baseline and F0644 starts
+         * four pixels above it. */
+        check(csb_v1_f31e_scroll_line_top_pc34(86, 1, 0) == 86 &&
+              csb_v1_f31e_scroll_line_top_pc34(86, 2, 0) == 82 &&
+              csb_v1_f31e_scroll_line_top_pc34(86, 2, 1) == 89 &&
+              csb_v1_f31e_scroll_line_top_pc34(86, 3, 0) == 79,
+              "F31E F0341 centered scroll baselines");
+        check(csb_v1_f31e_scroll_line_top_pc34(86, 0, 0) == -1 &&
+              csb_v1_f31e_scroll_line_top_pc34(86, 2, 2) == -1,
+              "F31E invalid scroll line rejected");
+    }
+    {
+        check(csb_v1_f31e_scroll_center_lines_pc34("ONE") == 1 &&
+              csb_v1_f31e_scroll_center_lines_pc34("ONE\n") == 1 &&
+              csb_v1_f31e_scroll_center_lines_pc34("ONE\n\n") == 1 &&
+              csb_v1_f31e_scroll_center_lines_pc34("ONE\nTWO\n\n") == 2 &&
+              csb_v1_f31e_scroll_center_lines_pc34("ONE\n\nTWO") == 3,
+              "F31E F0341 counts trailing blank lines for centering");
+    }
+    {
+        /* TEXT2.C F0644 uses bottom + 1 - (6 - 1). C553 in the
+         * retail F31 C696 is bottom-left (3,7), so the first glyph
+         * row is y=3. F0645 measures five rows for F0635. */
+        unsigned char layout[100] = {0};
+        int x = -1, y = -1;
+        put16(layout, 0xfc0d); put16(layout + 2, 2);
+        put16(layout + 4, 3); put16(layout + 6, 4);
+        put16(layout + 8, 547); put16(layout + 10, 555);
+        put16(layout + 12, 9); put16(layout + 16, 224); put16(layout + 18, 136);
+        put16(layout + 20, 1); put16(layout + 22, 3);
+        for (int i = 0; i < 9; ++i) {
+            unsigned off = 28u + 8u * (unsigned)i;
+            put16(layout + off, 4); put16(layout + off + 2, 4);
+            put16(layout + off + 4, 3); put16(layout + off + 6, 7);
+        }
+        check(csb_v1_media720_f0292_identity_origin(layout, sizeof(layout), 0, 7, &x, &y)
+              && x == 3 && y == 3, "F0292 identity uses F0644 glyph top");
+        check(csb_v1_media720_f0355_label_origin(layout, sizeof(layout), 0, 0, &x, &y)
+              && x == 3 && y == 3, "F0355 label uses F0644 glyph top");
+        check(csb_v1_media720_f0648_text_origin(layout, sizeof(layout), 0, 555, 10, &x, &y)
+              && x == 3 && y == 3, "F0648 load uses F0644 glyph top");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

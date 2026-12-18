@@ -3124,8 +3124,10 @@ static void check_f31_english_scroll(M11_GameViewState *view)
     for (char *p = text; *p; ++p) if (*p == '\n') ++count;
     if (text[strlen(text) - 1] != '\n') ++count;
     while (text[first_len] && text[first_len] != '\n') ++first_len;
+    if (strlen(text) >= 2 && text[strlen(text)-1] == '\n' &&
+        text[strlen(text)-2] == '\n') --count;
     first_x = 163 - ((6 * first_len - 1) >> 1);
-    first_y = 33 + 87 - ((7 * count - 2) >> 1);
+    first_y = 33 + 88 - ((7 * count - 2) >> 1);
     memset(frame, 0x5a, sizeof(frame));
     f31_draw_source_frame(view, frame, 320, 200);
     for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
@@ -3394,6 +3396,14 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
         for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
             int bit = M11_Font_GetPixel(&view->originalFont, 'N' * 8 + 3 + x, y);
             int px = vx + sx + x, py = vy + sy - 4 + y;
+            if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
+                frame[py * 320 + px] != (bit ? (pass ? 13u : 7u) : 12u)) ++wrong;
+        }
+        /* G0428 has 11 padded characters plus the F0351 separator.
+         * The skill begins at column 12, even for the short NEOPHYTE. */
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            int bit = M11_Font_GetPixel(&view->originalFont, 'F' * 8 + 3 + x, y);
+            int px = vx + sx + 12 * 6 + x, py = vy + sy - 4 + y;
             if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
                 frame[py * 320 + px] != (bit ? (pass ? 13u : 7u) : 12u)) ++wrong;
         }

@@ -327,6 +327,8 @@ int CSB_ChampionPanel_BuildStatisticTextRunModel(
 #define CSB_ZONE_CHAMPION_LOAD_VALUE 555
 
 int CSB_ChampionPanel_LoadColor(int load, int maximumLoad);
+/* F31E/J F0351 uses the 11-character padded G0428 rank table. */
+int CSB_ChampionPanel_FormatF0351Skill(int level, int skill, char *out, size_t outSize);
 int CSB_ChampionPanel_FormatLoadValue(int load, int maximumLoad,
                                       char *out, size_t outSize);
 int CSB_ChampionPanel_LoadValueZone(void);

@@ -1,3 +1,13 @@
+## CSB DSA, timer retirement and F31 panel parity (2026-12-18)
+
+DSA cell aliases, extended cell writes, room types and stack validation follow
+the original location and word semantics. Extended STORE and JUMP values
+remain unsigned. Terminal native door timers release their handles.
+
+F31 scroll centering, skill labels and message glyph positions follow the
+source geometry. Focused synthetic regressions passed on trv2. Original-media
+pixel parity remains incomplete.
+
 ## CSB timer, DSA and FM Towns text parity (2026-12-18)
 
 Restored native timers release their handles after dispatch, including sound,

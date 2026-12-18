@@ -1399,6 +1399,32 @@ int main(void)
               profile.champion_display_damage[0] == 23u,
           "stale hide-damage timer identity cannot clear a champion receipt");
 
+    {
+        static CSB_V1_RuntimeProfile saved;
+        uint8_t saved_square = raw[80], saved_head[2] = {raw[62], raw[63]};
+        saved = profile;
+        raw[80] = 0x80u; /* Door already open, SET is terminal. */
+        put_le16(raw, 62u, 0xfffeu);
+        profile.csbwin_timers[0].function = 10u;
+        profile.csbwin_timers[0].ubyte5 = 0u;
+        profile.csbwin_timers[0].ubyte6 = 0u;
+        profile.csbwin_timers[0].ubyte7 = 0u;
+        profile.csbwin_timers[0].ubyte8 = 0u;
+        profile.csbwin_timers[0].ubyte9 = 0u;
+        profile.csbwin_timers[0].level = 0u;
+        profile.csbwin_timers[0].source_index = 0u;
+        profile.csbwin_timers[0].time = profile.game_time;
+        restore_single_timer_fixture(&profile);
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x80u &&
+                  profile.csbwin_num_timer == 0 &&
+                  profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+              "terminal TT_DOOR releases its native TIMER without requeue");
+        profile = saved;
+        raw[80] = saved_square;
+        raw[62] = saved_head[0]; raw[63] = saved_head[1];
+    }
+
     raw[80] = 0x81u; /* Source byte-map door, terminal closing step. */
     profile.csbwin_timers[0].function = 1u;
     profile.csbwin_timers[0].ubyte5 = 0u;
@@ -1877,8 +1903,15 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               (raw[92u] & 0x7fu) == 6u,
           "restored generator timer reactivates its exact saved actuator");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "TT_65 releases the consumed native TIMER");
+
 
     put_le16(raw, 92u, 0u);
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 65u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
@@ -1981,6 +2014,7 @@ int main(void)
               (raw[92u] & 0x7fu) == 6u,
           "old-save generator timer uses CSBWin first-disabled fallback");
 
+    restore_single_timer_fixture(&profile);
     raw[80u] = 0x10u;
     put_le16(raw, 62u, (uint16_t)(CSB_V1_THING_TYPE_ACTUATOR << 10));
     put_le16(raw, 90u, 0xfffeu);
@@ -1999,11 +2033,18 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[62u] == 0xfeu &&
               raw[63u] == 0xffu && raw[90u] == 0xffu && raw[91u] == 0xffu,
           "restored TT_24 removes and frees its exact saved object");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "TT_24 releases its consumed native TIMER");
+
 
     raw[80u] = 0x10u;
     put_le16(raw, 62u, (uint16_t)(CSB_V1_THING_TYPE_ACTUATOR << 10));
     put_le16(raw, 90u, 0xfffeu);
     put_le16(raw, 92u, 0x012fu);
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 24u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
@@ -2144,6 +2185,11 @@ int main(void)
                   DM1_EVENT_NONE &&
               profile.timeline_queue.eventCount == 0,
           "restored TT_22 keeps CSBWin's queue-owned restart no-op");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "TT_22 no-op releases its consumed native TIMER");
+
 
     /* Timer.cpp DeleteTimer clears the dispatched handle and replaces its
      * queue entry with the final handle. SetTimer then uses firstAvailTimer,

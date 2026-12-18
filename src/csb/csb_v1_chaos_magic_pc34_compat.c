@@ -307,7 +307,8 @@ csb_v1_csbwin_dsa_resolve_authenticated_jump_dispatch(
         if (cursor >= action->program_word_count) {
             return CSB_V1_CSBWIN_DSA_JUMP_MALFORMED;
         }
-        relative_state = (int)(int16_t)action->program_words[cursor++];
+        /* EX_JUMP assigns the ui16 MAXSTATE word directly to i32. */
+        relative_state = (int)action->program_words[cursor++];
     }
     target_state = (uint32_t)((command >> 6) & 0x3fu);
     if (target_state == 63u) {
@@ -1355,7 +1356,8 @@ csb_v1_csbwin_dsa_execute_authenticated_load_store_action(
         if (cursor >= action->program_word_count) {
             return CSB_V1_CSBWIN_DSA_LOAD_STORE_MALFORMED;
         }
-        store_next_state = (int)(int16_t)action->program_words[cursor++];
+        /* EX_STORE reads MAXSTATE as an unsigned source word. */
+        store_next_state = (int)action->program_words[cursor++];
     }
     if (cursor != action->program_word_count) {
         return CSB_V1_CSBWIN_DSA_LOAD_STORE_UNSUPPORTED;
@@ -1622,6 +1624,28 @@ static int csb_v1_csbwin_dsa_pending_object_property_lookup(
     return 0;
 }
 
+/* An extended-cell record contains eight 32-bit words for one level/X
+ * column. Each write changes only the Y bit in those words. */
+static void csb_v1_csbwin_dsa_apply_pending_excell(
+    const CSB_V1_CSBWinDSAPendingExCellWrite *writes, int write_count,
+    uint32_t location, uint32_t words[8])
+{
+    int i;
+    for (i = 0; i < write_count; ++i) {
+        uint32_t flags, mask;
+        unsigned int word;
+        if (((writes[i].location >> 5) & 0x7ffu) !=
+            ((location >> 5) & 0x7ffu)) continue;
+        flags = writes[i].flags;
+        mask = 1u << (writes[i].location & 31u);
+        for (word = 0u; word < 8u; ++word) {
+            words[word] &= ~mask;
+            if (flags & 1u) words[word] |= mask;
+            flags >>= 1;
+        }
+    }
+}
+
 static int csb_v1_csbwin_dsa_pending_skin_lookup(
     const CSB_V1_CSBWinDSAPendingSkinWrite *writes,
     int write_count,
@@ -1632,7 +1656,7 @@ static int csb_v1_csbwin_dsa_pending_skin_lookup(
 
     if (!writes || !out_skin || write_count < 0) return 0;
     for (i = write_count - 1; i >= 0; --i) {
-        if (writes[i].location == location) {
+        if ((writes[i].location & 0xffffu) == (location & 0xffffu)) {
             *out_skin = writes[i].skin;
             return 1;
         }
@@ -2577,7 +2601,7 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             int pending = -1;
             int resolved;
             for (sv = 0; sv < *pending_cell_write_count; ++sv) {
-                if (pending_cell_writes[sv].location == w) pending = sv;
+                if ((pending_cell_writes[sv].location & 0xffffu) == (w & 0xffffu)) pending = sv;
             }
             if (pending >= 0) {
                 memcpy(cell_values, pending_cell_writes[pending].values,
@@ -2592,7 +2616,7 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
             }
             resolved = context->resolve_cell_store(context->dungeon_user, w,
-                                                   3u /* roomPIT */);
+                                                   2u /* roomPIT */);
             if (resolved < 0) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
             if (resolved == 0) break;
             cell_values[1] = (cell_values[1] & ~1u) | (v != 0u ? 1u : 0u);
@@ -2892,12 +2916,14 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
          * The runtime supplies only an original byte-map cell and its first
          * matching record; no inferred room or object layout is accepted. */
         if (!csb_v1_csbwin_dsa_stack_pop(stack, depth, &count) ||
-            !csb_v1_csbwin_dsa_stack_pop(stack, depth, &v) ||
-            !csb_v1_csbwin_dsa_stack_pop(stack, depth, &w)) goto underflow;
+            !csb_v1_csbwin_dsa_stack_pop(stack, depth, &v)) goto underflow;
+        /* CSBWin validates the DSAVARS span before consuming LOCATIONREL.
+         * An invalid span leaves that word on the source stack. */
         if ((int32_t)v < 0 || v > CSB_V1_CSBWIN_DSA_VARIABLE_COUNT ||
             count > CSB_V1_CSBWIN_DSA_VARIABLE_COUNT - v) {
             break;
         }
+        if (!csb_v1_csbwin_dsa_stack_pop(stack, depth, &w)) goto underflow;
         for (sv = 0; sv < (int32_t)count; ++sv) {
             variables[v + (uint32_t)sv] = 0u;
             variable_state[v + (uint32_t)sv] = 1u;
@@ -2907,7 +2933,7 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             uint32_t cell_values[5] = { 0u, 0u, 0u, 0u, 0u };
             int pending = -1;
             for (sv = 0; sv < *pending_cell_write_count; ++sv) {
-                if (pending_cell_writes[sv].location == w) pending = sv;
+                if ((pending_cell_writes[sv].location & 0xffffu) == (w & 0xffffu)) pending = sv;
             }
             if (pending >= 0) {
                 memcpy(cell_values, pending_cell_writes[pending].values,
@@ -2944,7 +2970,7 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             uint32_t i;
 
             for (i = 0u; i < (uint32_t)*pending_cell_write_count; ++i) {
-                if (pending_cell_writes[i].location == w) pending = (int)i;
+                if ((pending_cell_writes[i].location & 0xffffu) == (w & 0xffffu)) pending = (int)i;
             }
             if (pending >= 0) {
                 memcpy(cell_values, pending_cell_writes[pending].values,
@@ -2976,9 +3002,9 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 cell_values[1] = input_values[1] & 0x01u;
                 write_mask = 1u << 1;
                 break;
-            case 2u: /* roomSTAIRS: source no-op */
+            case 3u: /* roomSTAIRS: source no-op */
                 break;
-            case 3u: /* roomPIT */
+            case 2u: /* roomPIT */
                 cell_values[1] = input_values[1] & 0x0du;
                 write_mask = 1u << 1;
                 break;
@@ -3109,26 +3135,13 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             uint32_t cell_words[8];
             uint32_t flags = 0u;
 
-            int pending = -1;
-            for (count = 0u; count < (uint32_t)*pending_excell_write_count;
-                 ++count) {
-                if (pending_excell_writes[count].location == v) {
-                    pending = (int)count;
-                }
-            }
-            if (pending >= 0) {
-                uint32_t staged_flags = pending_excell_writes[pending].flags;
-                memset(cell_words, 0, sizeof(cell_words));
-                for (count = 0u; count < 8u; ++count) {
-                    if ((staged_flags & 1u) != 0u) {
-                        cell_words[count] = 1u << (v & 31u);
-                    }
-                    staged_flags >>= 1;
-                }
-            } else if (context->get_excell_flags(context->excell_user, v,
-                                                  cell_words) <= 0) {
+            if (context->get_excell_flags(context->excell_user, v,
+                                         cell_words) <= 0) {
                 return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
             }
+            csb_v1_csbwin_dsa_apply_pending_excell(
+                pending_excell_writes, *pending_excell_write_count,
+                v, cell_words);
             for (count = 0u; count < 8u; ++count) {
                 if ((cell_words[count] & (1u << (v & 31u))) != 0u) {
                     flags |= 0x100u;
@@ -3158,6 +3171,9 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                                           *pending_excell_write_count].before) <= 0) {
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         }
+        csb_v1_csbwin_dsa_apply_pending_excell(
+            pending_excell_writes, *pending_excell_write_count, v,
+            pending_excell_writes[*pending_excell_write_count].before);
         ++*pending_excell_write_count;
         break;
     case 46u: /* STKOP_ChPoss */

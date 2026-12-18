@@ -476,6 +476,24 @@ int CSB_ChampionPanel_LoadColor(int load, int maximumLoad)
     return CSB_COLOR_LIGHTEST_GRAY;
 }
 
+/* PANEL.C F0351 and CEDTDATA.C G0428/G0417 (F31E/J):
+ * append one space to the padded 11-character rank, then the skill. */
+int CSB_ChampionPanel_FormatF0351Skill(int level, int skill, char *out, size_t outSize)
+{
+    static const char *const ranks[15] = {
+        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+    };
+    static const char *const skills[4] = { "FIGHTER", "NINJA", "PRIEST", "WIZARD" };
+    int written;
+    if (!out || !outSize) return 0;
+    out[0] = '\0';
+    if (level < 2 || level > 16 || skill < 0 || skill >= 4) return 0;
+    written = snprintf(out, outSize, "%-11s %s", ranks[level - 2], skills[skill]);
+    return written >= 0 && (size_t)written < outSize;
+}
+
 int CSB_ChampionPanel_FormatLoadValue(int load, int maximumLoad,
                                       char *out, size_t outSize)
 {

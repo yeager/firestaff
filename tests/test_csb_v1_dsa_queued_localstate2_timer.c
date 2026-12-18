@@ -1152,7 +1152,7 @@ static void test_false_pit_runtime_receipt(void)
     memset(&dungeon, 0, sizeof(dungeon));
     memset(&binding, 0, sizeof(binding));
     make_imported_false_pit_tail(tail);
-    raw[66] = 0x60u; /* roomPIT, false-pit flag clear. */
+    raw[66] = 0x40u; /* roomPIT, false-pit flag clear. */
     dungeon.raw_data = raw;
     dungeon.raw_size = (int)sizeof(raw);
     dungeon.level_count = 1;
@@ -1178,18 +1178,18 @@ static void test_false_pit_runtime_receipt(void)
               csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
                   &profile, &receipt) == 1 && receipt.false_pit_count == 1u &&
               receipt.last_false_pit_location == 0u &&
-              receipt.last_false_pit_before[0] == 3u &&
+              receipt.last_false_pit_before[0] == 2u &&
               receipt.last_false_pit_before[1] == 0u &&
-              receipt.last_false_pit_after[1] == 1u && raw[66] == 0x61u,
+              receipt.last_false_pit_after[1] == 1u && raw[66] == 0x41u,
           "FalsePit publishes only the authenticated roomPIT CELLFLAG bit");
-    raw[66] = 0x41u;
+    raw[66] = 0x61u;
     check(csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
               &profile, &receipt) == 0,
           "FalsePit receipt rejects cross-state room-type drift");
-    raw[66] = 0x60u;
+    raw[66] = 0x40u;
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, action, NULL, 0, NULL) == 1 &&
-              raw[66] == 0x61u,
+              raw[66] == 0x41u,
           "FalsePit restores only through its imported roomPIT owner");
     raw[66] ^= 0x04u;
     check(csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(

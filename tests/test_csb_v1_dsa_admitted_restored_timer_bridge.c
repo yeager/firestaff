@@ -57,7 +57,7 @@ int main(void)
         0x0686u, 0u, 0x0686u, 1u, 0x084bu
     };
     uint16_t dynamic_jump_gear[] = {
-        0x0686u, 0u, 0x0686u, 9u, 0x188bu
+        0x0686u, 0u, 0x0686u, 3u, 0x188bu
     };
     uint16_t comparison_store[] = {
         0x0686u, 0x55aau, 0x0686u, 0x55aau, 0x014bu, 0x0054u
@@ -65,9 +65,9 @@ int main(void)
     uint16_t arithmetic_global_store[] = {
         0x0686u, 17u, 0x0686u, 5u, 0x060bu, 0x0054u
     };
-    /* Target state 9 returns to source state 1: the real LocalState=2 save
-     * route therefore has no invented persistent-state write to perform. */
-    uint16_t direct_jump[] = { 0x814cu, 0xfff8u };
+    /* State 3 uses a compact -2 continuation to source state 1. MAXSTATE
+     * extensions on JUMP are unsigned and cannot encode a negative delta. */
+    uint16_t direct_jump[] = { 0xc14cu };
     uint16_t direct_gosub[] = { 0x0145u };
     const uint32_t global_record_id = (5u << 24) | (4u << 16);
     const uint32_t parameter_record_id = (1u << 24);
@@ -157,10 +157,10 @@ int main(void)
     actions[0].program_words = store_global;
     actions[0].program_word_count = 3;
     actions[1].dsa_id = 7u;
-    actions[1].state_index = 9u;
+    actions[1].state_index = 3u;
     actions[1].column = 0u;
     actions[1].program_words = direct_jump;
-    actions[1].program_word_count = 2;
+    actions[1].program_word_count = 1;
     boot.runtime.csbwin_extended_dsa_state.imported_actions = actions;
     boot.runtime.csbwin_extended_dsa_state.imported_action_count = 2;
     boot.runtime.csbwin_extended_dsa_state.imported_headers[7].valid = 1;
@@ -554,7 +554,7 @@ int main(void)
     check(csb_v1_csbwin_dsa_execute_restored_timer_pc34(
               &boot, &handoff, &session, &location, 0u, &bridge) &&
               bridge.dynamic_transfer_count == 1u &&
-              bridge.dynamic_transfer_state == 9u &&
+              bridge.dynamic_transfer_state == 3u &&
               bridge.dynamic_transfer_column == 0u &&
               !bridge.dynamic_transfer_gosub &&
               csb_v1_csbwin_dsa_restored_timer_receipt_current_pc34(
@@ -564,7 +564,7 @@ int main(void)
     check(!csb_v1_csbwin_dsa_restored_timer_receipt_current_pc34(
               &boot, &handoff, &session, &bridge),
           "dynamic transfer target drift invalidates the restored save receipt");
-    direct_jump[0] = 0x814cu;
+    direct_jump[0] = 0xc14cu;
     actions[0].program_words = store_global;
     actions[0].program_word_count = (int)(sizeof(store_global) /
                                           sizeof(store_global[0]));
@@ -573,14 +573,14 @@ int main(void)
               &boot, &handoff, &session, &location, 0u, &bridge) &&
               boot.runtime.csbwin_global_variables[1] == 0u,
           "unknown opcode body cannot cross the restored-timer admission bridge");
-    raw[80] = 0x60u; /* CSBWin roomPIT with false-pit flag clear. */
+    raw[80] = 0x40u; /* CSBWin roomPIT with false-pit flag clear. */
     actions[0].program_words = false_pit;
     actions[0].program_word_count = (int)(sizeof(false_pit) / sizeof(false_pit[0]));
     check(csb_v1_csbwin_dsa_execute_restored_timer_pc34(
               &boot, &handoff, &session, &location, 0u, &bridge) &&
               bridge.dungeon_mutation_core && bridge.runtime_dungeon_changed &&
               bridge.cell_store_count == 1u && bridge.false_pit_count == 1u &&
-              bridge.last_false_pit_location == 0u && raw[80] == 0x61u &&
+              bridge.last_false_pit_location == 0u && raw[80] == 0x41u &&
               csb_v1_csbwin_dsa_restored_timer_receipt_current_pc34(
                   &boot, &handoff, &session, &bridge),
           "restored timer binds CSBWin FalsePit CELLFLAG mutation to loaded dungeon");

@@ -1142,6 +1142,31 @@ int csb_v1_media720_f0292_status_name_origin(
            *out_y >= 0 && *out_y + 6 <= 200;
 }
 
+/* PANEL.C F0341:984-1004 counts lines before centering. */
+int csb_v1_f31e_scroll_center_lines_pc34(const char *text)
+{
+    size_t length;
+    int count = 1;
+    if (!text || !(length = strlen(text)) || length > 511u) return 0;
+    for (size_t i = 0; i + 1u < length; ++i)
+        if (text[i] == '\n') ++count;
+    /* PANEL.C F0341:984-1004 decrements its count when the
+     * final two characters are line feeds. */
+    if (length >= 2u && text[length - 1u] == '\n' &&
+        text[length - 2u] == '\n') --count;
+    return count;
+}
+
+/* PANEL.C F0341:1010-1029 computes the F31E baseline from
+ * C560's one-pixel-margin anchor. TEXT2.C F0644:128-130 puts
+ * the six-row cell at baseline + 1 - (6 - 1). */
+int csb_v1_f31e_scroll_line_top_pc34(int anchor_y, int line_count, int line_index)
+{
+    if (line_count < 1 || line_count > 200 ||
+        line_index < 0 || line_index >= line_count) return -1;
+    return anchor_y - ((7 * line_count - 2) >> 1) + 2 + 7 * line_index;
+}
+
 int csb_v1_media720_f0292_identity_origin(
     const uint8_t *layout, size_t size, int be, size_t text_length,
     int *out_x, int *out_y)
@@ -1153,7 +1178,7 @@ int csb_v1_media720_f0292_identity_origin(
         !media720_f0635_bitmap_anchor(layout, size, be, 553,
             (int)text_length * 6 - 1, 5, &x, &y)) return 0;
     *out_x = x;
-    *out_y = y - 1;
+    *out_y = y;
     return 1;
 }
 
@@ -1246,7 +1271,7 @@ int csb_v1_media720_f0648_text_origin(
         !media720_f0635_bitmap_anchor(layout, size, be, zone,
             (int)text_length * 6 - 1, 5, &x, &y)) return 0;
     *out_x = x;
-    *out_y = y - 1;
+    *out_y = y;
     return 1;
 }
 
@@ -1261,7 +1286,7 @@ int csb_v1_media720_f0355_label_origin(
                                      lengths[label_index] * 6 - 1, 5,
                                      &x, &y)) return 0;
     *out_x = x;
-    *out_y = y - 1; /* F0644's six-row glyph starts at bottom minus five. */
+    *out_y = y;
     return 1;
 }
 

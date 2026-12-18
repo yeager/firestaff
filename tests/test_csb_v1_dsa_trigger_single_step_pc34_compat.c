@@ -962,6 +962,21 @@ static void test_csbwin_authenticated_stack_opcode_family(void)
               execution.next_state == 65532,
           "CSBWin/DSA.cpp:1317-1385 EX_STORE",
           "STORE -16 sentinel preserves its raw unsigned extension word");
+    {
+        CSB_V1_CSBWinDSALoadStoreContext load_store_context;
+        CSB_V1_CSBWinDSALoadStoreExecution load_store_execution;
+        memset(&load_store_context, 0, sizeof(load_store_context));
+        memset(&load_store_execution, 0, sizeof(load_store_execution));
+        load_store_context.parameters = parameters;
+        load_store_context.parameter_count = 1;
+        parameters[0] = 77u;
+        check(csb_v1_csbwin_dsa_execute_authenticated_load_store_action(
+                  &state, 7, 1u, 0, &load_store_context,
+                  &load_store_execution) == CSB_V1_CSBWIN_DSA_LOAD_STORE_OK &&
+                  parameters[0] == 1u && load_store_execution.next_state == 65532,
+              "CSBWin/DSA.cpp EX_STORE",
+              "load/store helper preserves unsigned STORE MAXSTATE extension");
+    }
 
     parameters[0] = 77u;
     action.program_words = unsupported;
@@ -1472,10 +1487,10 @@ static void test_csbwin_authenticated_state_column_jump_dispatch(void)
           "compact JUMP keeps its implicit column zero and source continuation");
     check(csb_v1_csbwin_dsa_resolve_authenticated_jump_dispatch(
               &state, 7, 7u, 3u, &dispatch) == CSB_V1_CSBWIN_DSA_JUMP_OK &&
-              dispatch.continuation_state == 5 && dispatch.target_state == 300u &&
+              dispatch.continuation_state == 65541 && dispatch.target_state == 300u &&
               dispatch.target_column == 9u && dispatch.words_consumed == 4u,
           "CSBWin/Data.h:2090-2116 + DSA.cpp:812-849 EX_JUMP",
-          "JUMP decodes state and column extensions in source order without execution");
+          "JUMP preserves unsigned MAXSTATE and decodes target extensions in source order");
     dispatch.target_state = 77u;
     check(csb_v1_csbwin_dsa_resolve_authenticated_jump_dispatch(
               &state, 7, 8u, 3u, &dispatch) ==
