@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve Atari CSB credits input through palette fades and correct rest HUD composition.
+- Add source-bound Japanese CSB utility dialogs and editor rendering components; the full editor handoff remains incomplete.
+
 - Correct CSB FM Towns credits timing and show native Japanese utility file-error dialogs.
 
 - Preserve CSB FM Towns gameplay timer fractions and source CDDA fades across animation handoffs.
