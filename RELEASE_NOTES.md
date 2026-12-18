@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB Amiga scroll text baseline.
+
 - Clear expired CSB message rows at the source tick.
 
 - Correct the CSB F31J direct ASCII message baseline.

@@ -15652,7 +15652,9 @@ int m11_csb_draw_amiga_scroll_panel(
     M11_AssetLoader_Blit(panel, fb, width, height, 80, 33 + 52, 8);
     for (int i = 0; i < count; ++i) {
         size_t len = strlen(lines[i]);
-        int x, y = anchor_y - (((7 * line_count) - 2) >> 1) - 6 - 4 + 7 * i;
+        /* PANEL.C F0341 computes the baseline with +G2083 (6).
+         * TEXT2.C F0644 starts the six-pixel glyph four pixels above it. */
+        int x, y = anchor_y - (((7 * line_count) - 2) >> 1) + 6 - 4 + 7 * i;
         if (!len || len > 36 ||
             !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
             560, 0, (int)len * 6 - 1, 5, &x, &anchor_x)) continue;

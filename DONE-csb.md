@@ -4173,3 +4173,10 @@ The shared CSB C015 receipt now clears each expired row on the source
 tick, following TEXT.C F0044. A cleared row cannot reappear after a
 clock restore. Focused runtime tests cover Atari, Amiga and FM Towns
 English variants, including paused ticks and independent row deadlines.
+
+## CSB Amiga scroll text baseline
+
+The active scroll panel now places text at the PANEL.C F0341 baseline
+and TEXT2.C F0644 glyph origin. Six focused raster assertions changed
+from failing to passing. The other 15 inventory fixture failures were
+unchanged. A matching original scroll capture remains unavailable.

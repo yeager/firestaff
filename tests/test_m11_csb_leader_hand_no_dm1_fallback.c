@@ -646,8 +646,8 @@ static void check_amiga_scroll_panel(void)
           "draw action-hand scroll");
     check(frame[85*320+80] == 3 && frame[85*320+81] == 0xee,
           "C023 transparent red");
-    check(frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
-          frame[110*320+161] == 0 && frame[110*320+162] == 15,
+    check(frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
+          frame[122*320+161] == 0 && frame[122*320+162] == 15,
           "C560 centered A/B glyphs use black on white, seven-pixel leading");
     /* F0168 G0255 entry 9 emits 0x7f. F0340 subtracts 96, yielding
      * native font glyph 31. The byte is not a terminator. */
@@ -655,8 +655,8 @@ static void check_amiga_scroll_panel(void)
     write_u16(raw + 42, (0u << 10) | (31u << 5));
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
-          frame[110*320+161] == 0,
+          frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
+          frame[122*320+161] == 0,
           "F0168 escape 30,9 draws F0340 native glyph 31");
     write_u16(raw + 40, (28u << 5) | 1u);
     write_u16(raw + 42, 31u << 10);
@@ -667,7 +667,7 @@ static void check_amiga_scroll_panel(void)
     view->v1EyePressActive = 1;
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[103*320+161] == 0, "eye-held scroll uses native panel");
+          frame[115*320+161] == 0, "eye-held scroll uses native panel");
     view->v1EyePressActive = 0;
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = scroll;
     profile->runtime.party_dir = 1;
@@ -680,12 +680,12 @@ static void check_amiga_scroll_panel(void)
     write_u16(raw + 44, (12u << 10) | (4u << 5) | 31u);
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[107*320+140] == 0,
+          frame[119*320+140] == 0,
           "F0805 resolves the adjacent Screamer before centering");
     raw[69] &= (unsigned char)~0x10u;
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[107*320+131] == 0,
+          frame[119*320+131] == 0,
           "F0805 substitutes NO CREATURE for an empty square");
     {
         unsigned char language[512];
@@ -701,7 +701,7 @@ static void check_amiga_scroll_panel(void)
         raw[69] |= 0x10u;
         memset(frame, 0xee, sizeof(frame));
         check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-              frame[107*320+149] == 0,
+              frame[119*320+149] == 0,
               "F0805 uses the selected Amiga C700 creature name");
     }
     {
