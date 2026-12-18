@@ -8,6 +8,11 @@ The Japanese utility now presents source-bound file-not-found, loading and
 invalid-save dialogs. Native save validation is read-only. A valid save
 still returns to the chooser until the Japanese editor handoff is recovered.
 
+The Japanese utility now waits five VBlanks after acknowledging a damaged
+save. Source-bound editor helpers draw the native buttons, initial panels,
+palette and portrait preview. The editor remains gated until its complete
+text and input handoff is available.
+
 ## CSB FM Towns startup and Timer A (2026-12-18)
 
 The F31 STORY input path respects the source BR1 marker and returns to the
