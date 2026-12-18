@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB FM Towns entrance uses the source startup floor and ceiling set independently of the preloaded campaign map.
+
 - Correct CSB FM Towns entrance layout and closed-door viewport composition.
 
 - Correct the CSB Amiga scroll text baseline.

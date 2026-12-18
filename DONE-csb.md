@@ -4189,3 +4189,12 @@ original layout, including the English and Japanese vertical offsets.
 The layout test passed against both original graphics files. The
 F31E/J ISO handoff introduced no new failures, and the A31E smoke test
 passed. Matching emulator captures remain necessary for full pixel parity.
+
+## CSB FM Towns startup floor ownership
+
+The F0797 entrance now uses the initial floor and ceiling set alongside
+its startup wall set. A focused original-media test varies the preloaded
+campaign set and checks that the unobstructed entrance remains unchanged.
+The F31E/J ISO handoff introduces no new failures against the prior baseline.
+The test establishes isolation from host campaign state, not a matching
+emulator capture of every entrance pixel.
