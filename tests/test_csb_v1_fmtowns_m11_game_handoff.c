@@ -6010,6 +6010,32 @@ int main(void)
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
             view.csbFmtownsEntranceFinalFrame) {
+            /* F0797 precedes F0435. At the final opening frame the entire
+             * C432 aperture is visible, including the floor and ceiling. */
+            if (!final_unobstructed_frame_seen) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)view.csbBootProfile;
+                CSB_V1_DungeonData *dungeon = profile
+                    ? profile->runtime.dungeon_handle : NULL;
+                int level = profile ? profile->runtime.current_level : -1;
+                unsigned char *reference = malloc(sizeof(framebuffer));
+                int matches = 0;
+                if (dungeon && level >= 0 && level < dungeon->level_count &&
+                    reference) {
+                    int saved_set = dungeon->map_floor_set[level];
+                    dungeon->map_floor_set[level] = 0;
+                    memset(reference, 0, sizeof(framebuffer));
+                    f31_draw_source_frame(&view, reference, 320, 200);
+                    dungeon->map_floor_set[level] = 1;
+                    memset(framebuffer, 0, sizeof(framebuffer));
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    matches = memcmp(reference, framebuffer,
+                                     sizeof(framebuffer)) == 0;
+                    dungeon->map_floor_set[level] = saved_set;
+                }
+                free(reference);
+                CHECK(matches, "F31 F0797 entrance retains startup floor set zero independent of campaign map");
+            }
             const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
                 (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
                     view.csbStartupRuntimeAssetSession;

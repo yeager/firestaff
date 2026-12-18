@@ -5853,8 +5853,11 @@ static int m11_csb_fmtowns_viewport_graphic_provider(
     wall_set = profile->runtime.dungeon_handle->map_wall_set[
         profile->runtime.current_level];
     if (state->csbFmtownsStartupWallSetActive) {
-        /* F0797's C255 is not the loaded campaign map.  Its F0128
-         * material cache is explicitly the source startup wall-set zero. */
+        /* STARTUP2.C initializes G2108/G2109 to floor set 0 and
+         * F0797 draws C255 before F0435 loads the campaign. The host
+         * already has a campaign profile, but its floor and wall sets
+         * do not own this startup viewport. */
+        floor_set = 0;
         wall_set = 0;
     }
     if (floor_set < 0 || floor_set > 15 || wall_set < 0 || wall_set > 15)
