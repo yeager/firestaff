@@ -104,6 +104,34 @@ int main(void)
               profile.timeline_queue.eventCount == 0,
           "PartySquare suppresses C001 during a source F0284 turn");
 
+    /* F0276 party addition -> F0272/F0270 C10 -> F0269/F0304.
+     * Divide by all champions, then skip the dead, and apply level-up
+     * effects to the living champion. */
+    make_dungeon(&dungeon, raw, 0, 1);
+    put_le16(raw, 72, (unsigned short)(1u << 11));
+    put_le16(raw, 74, (unsigned short)(10u << 4));
+    prepare_party(&profile, &dungeon, 0, 0, CSB_V1_DIR_SOUTH);
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.party_state.Champions[0].SkillExperienceValid = 1;
+    profile.party_state.Champions[0].SkillExperience[1] = 499u;
+    profile.party_state.Champions[1].SkillExperienceValid = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1;
+    profile.csbwin_last_monster_attack_time = (uint32_t)-50;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1 &&
+          csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.movement_step_applied == 1 &&
+          profile.party_state.Champions[0].SkillExperience[8] == 150u &&
+          profile.party_state.Champions[0].SkillExperience[1] == 649u &&
+          profile.party_state.Champions[1].SkillExperience[8] == 0u &&
+          profile.csbwin_random_seed != 1 &&
+          (profile.party_state.Champions[0].Attributes &
+           CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+          "C10 party award divides by party count and runs F0304 level-up");
+
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;
 }

@@ -97,6 +97,12 @@ static int test_runtime(void)
     profile.party_state.Champions[0].CurrentHealth = 80;
     profile.party_state.Champions[1].CurrentHealth = 80;
     profile.leader_index = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1;
+    profile.party_state.Champions[0].SkillExperienceValid = 1;
+    profile.party_state.Champions[1].SkillExperienceValid = 1;
+    /* F0304 must detect a Ninja level crossing on this C10 award. */
+    profile.party_state.Champions[0].SkillExperience[1] = 499u;
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_WALL;
     event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
@@ -107,6 +113,10 @@ static int test_runtime(void)
     if (csb_v1_runtime_add_timeline_event(&profile, &event) < 0 ||
         csb_v1_runtime_tick_v1(&profile) != 1 ||
         profile.party_state.Champions[0].SkillExperience[8] != 300u ||
+        profile.party_state.Champions[0].SkillExperience[1] != 799u ||
+        profile.csbwin_random_seed == 1 ||
+        !(profile.party_state.Champions[0].Attributes &
+          CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS) ||
         profile.party_state.Champions[1].SkillExperience[8] != 0u ||
         get_le16(raw, 68) != (unsigned short)((3u << 10) | 1u) ||
         get_le16(raw, 76) != (unsigned short)((3u << 10) | 2u) ||

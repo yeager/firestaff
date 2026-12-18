@@ -27004,89 +27004,27 @@ static void csb_v1_runtime_add_party_steal_skill_experience(
     CSB_V1_RuntimeProfile *profile,
     int leader_only)
 {
-    /* ReDMCSB: MOVESENS.C F0270_SENSOR_TriggerLocalEffect C10
-     * (C10_EFFECT_ADD_300XP_STEAL_SKILL) calls F0269_SENSOR_AddSkillExperience
-     * (C08_SKILL_STEAL, 300, cell != CM1_CELL_ANY).  F0269 lines 1058-1075
-     * divides the 300 by G0305_ui_PartyChampionCount once and credits every
-     * living champion (or the full 300 to G0411_i_LeaderIndex when
-     * leader-only).  CHAMPION.C F0304 lines 865-893 then credits the hidden
-     * C08 skill, grows its TemporaryExperience by F0026-bounded share/8
-     * (cap 32000), and credits the same share to base skill
-     * C01 = (C08-C04)>>2 because Steal is a Ninja hidden skill. */
-    enum {
-        CSB_V1_SKILL_STEAL_C08 = 8,
-        CSB_V1_STEAL_XP_TOTAL_C10 = 300,
-        CSB_V1_TEMPORARY_EXPERIENCE_CAP = 32000
-    };
-    int champion_index;
-    int champion_count;
-    int first_index = 0;
-    int last_index;
-    uint32_t share;
-
+    /* MOVESENS.C F0270/F0269 awards C08 through CHAMPION.C F0304.
+     * Use the same level-up, temporary XP, RNG and message path as other
+     * skill awards. F0269 divides by total party count before filtering
+     * dead champions. A wall sensor awards the entire amount to the leader. */
+    int count, index, first, last, share;
     if (!profile || !profile->party_state_valid) return;
-    champion_count = profile->party_state.ChampionCount;
-    if (champion_count > CSB_V1_MAX_CHAMPIONS) {
-        champion_count = CSB_V1_MAX_CHAMPIONS;
-    }
-    if (champion_count <= 0) return;
-    last_index = champion_count;
-    share = (uint32_t)CSB_V1_STEAL_XP_TOTAL_C10 / (uint32_t)champion_count;
+    count = profile->party_state.ChampionCount;
+    if (count <= 0 || count > CSB_V1_MAX_CHAMPIONS) return;
+    first = 0;
+    last = count;
+    share = 300 / count;
     if (leader_only) {
-        /* F0269:1060-1063 — full 300 to the leader, no division, no
-         * CurrentHealth guard. */
-        if (profile->leader_index < 0 ||
-            profile->leader_index >= champion_count) {
-            return;
-        }
-        first_index = profile->leader_index;
-        last_index = first_index + 1;
-        share = (uint32_t)CSB_V1_STEAL_XP_TOTAL_C10;
+        first = profile->leader_index;
+        if (first < 0 || first >= count) return;
+        last = first + 1;
+        share = 300;
     }
-    if (share == 0) return;
-    {
-        const CSB_V1_DungeonData *dungeon =
-            (const CSB_V1_DungeonData *)profile->dungeon_handle;
-        int difficulty = 0;
-        /* F0304 compares G0361 with G0313-150 and G0313-25.
-         * Use a modular elapsed interval to retain the 32-bit clock
-         * across rollover and the initial -200 attack timestamp. */
-        int32_t elapsed = (int32_t)(profile->game_time -
-                                    profile->csbwin_last_monster_attack_time);
-        if (elapsed > 150) share >>= 1;
-        if (dungeon && profile->current_level >= 0 &&
-            profile->current_level < dungeon->level_count)
-            difficulty = dungeon->map_difficulty[profile->current_level];
-        if (difficulty > 0 && difficulty <= 15)
-            share *= (uint32_t)difficulty;
-        if (share == 0) return;
-        if (elapsed < 25) share <<= 1;
-    }
-    for (champion_index = first_index;
-         champion_index < last_index;
-         ++champion_index) {
-        CSB_V1_Champion *champion =
-            &profile->party_state.Champions[champion_index];
-        unsigned int base_skill;
-        uint32_t temp_gain;
-
-        if (!leader_only && champion->CurrentHealth == 0) {
-            continue; /* F0269:1071-1073 CurrentHealth guard */
-        }
-        champion->SkillExperience[CSB_V1_SKILL_STEAL_C08] += share;
-        if (champion->SkillTemporaryExperience[CSB_V1_SKILL_STEAL_C08] <
-            CSB_V1_TEMPORARY_EXPERIENCE_CAP) {
-            /* F0304:888-890 F0026 bounded (1, share>>3, 100) */
-            temp_gain = share >> 3;
-            if (temp_gain < 1u) temp_gain = 1u;
-            if (temp_gain > 100u) temp_gain = 100u;
-            champion->SkillTemporaryExperience[CSB_V1_SKILL_STEAL_C08] +=
-                (int16_t)temp_gain;
-        }
-        /* F0304:875-877,891-893 — hidden skill C08 credits base skill
-         * (C08-C04)>>2 = C01 Ninja with the same share. */
-        base_skill = (unsigned int)(CSB_V1_SKILL_STEAL_C08 - 4) >> 2;
-        champion->SkillExperience[base_skill] += share;
+    for (index = first; index < last; ++index) {
+        if (!leader_only && !profile->party_state.Champions[index].CurrentHealth)
+            continue;
+        (void)csb_v1_runtime_add_skill_experience_pc34(profile, index, 8, share);
     }
 }
 
