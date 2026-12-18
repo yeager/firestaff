@@ -16,6 +16,103 @@ static bool record_vdc_write(void *ctx,uint32_t port,uint8_t value)
     return true;
 }
 
+/* $4253 is reached through the panel's $40CC dispatcher. The saved
+ * stream pointer is data, and varies with the preceding command. */
+static void check_panel_return(const uint8_t *media,size_t size,const char *md5,bool jp)
+{
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    assert(scene_media_copy_user(media,size,md5,jp ? 0x263800u : 0x264000u,
+        cd+24u*8192u,8192u));
+    assert(scene_media_copy_user(media,size,md5,jp ? 0x265800u : 0x266000u,
+        cd+25u*8192u,8192u));
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+        .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    const uint16_t pcs[]={0x4253,0x42bd,0x429d,0x429e,0x42a0,0x42a1,0x42a3,0x40f5};
+    const unsigned ticks[]={7,7,4,4,4,4,4};
+    const uint16_t pointers[]={0x4d60,0x856d,0x826d};
+    for (unsigned p=0;p<sizeof pointers/sizeof pointers[0];p++) {
+        ram[0x1fa]=0xbc; ram[0x1fb]=0x42;
+        ram[0x1fc]=0x9c; ram[0x1fd]=0x42;
+        ram[0x1fe]=(uint8_t)(pointers[p]>>8); ram[0x1ff]=(uint8_t)pointers[p];
+        ram[0x1c]=0; ram[0x1d]=0;
+        TheronV1ColdCpu cpu={.pc=0x4253,.sp=0xf9,.p=0};
+        unsigned cycles;
+        ram[0x1fa]^=1;
+        assert(!theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+        ram[0x1fa]^=1;
+        for (unsigned i=0;i<7;i++) {
+            assert(cpu.pc==pcs[i]);
+            assert(theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+            assert(cycles==ticks[i] && cpu.pc==pcs[i+1]);
+        }
+        assert(cpu.sp==0xff && ram[0x1c]==(uint8_t)pointers[p] &&
+            ram[0x1d]==(uint8_t)(pointers[p]>>8));
+    }
+    /* The older $42C7 caller still returns through $42CA. */
+    ram[0x1fa]=0xc9; ram[0x1fb]=0x42;
+    ram[0x1fc]=0x85; ram[0x1fd]=0x6d;
+    ram[0x1fe]=0x1d; ram[0x1ff]=0x40;
+    TheronV1ColdCpu cpu={.pc=0x4253,.sp=0xf9,.p=0};
+    unsigned cycles;
+    assert(theron_v1_native_stage_install_step(&bus,&cpu,&cycles) &&
+        cpu.pc==0x42ca && cpu.sp==0xfb && cycles==7);
+    ram[0x1fa]=0xbc; ram[0x1fb]=0x42; ram[0x1fc]=0x9c; ram[0x1fd]=0x42;
+    cd[24u*8192u+0x253u]^=1;
+    assert(!theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+    cd[24u*8192u+0x253u]^=1;
+    bus.mpr[2]=0x82;
+    assert(!theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+    free(cd); free(ram);
+}
+
+/* $615B installs a different retry target after the cursor-reader
+ * trampoline. The source stream pointer below the return frame is live data. */
+static void check_alternate_install(const uint8_t *media,size_t size,const char *md5,bool jp)
+{
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    assert(scene_media_copy_user(media,size,md5,jp ? 0x263800u : 0x264000u,
+        cd+24u*8192u,8192u));
+    assert(scene_media_copy_user(media,size,md5,jp ? 0x265800u : 0x266000u,
+        cd+25u*8192u,8192u));
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+        .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    ram[0x1fc]=0x2a; ram[0x1fd]=0x43;
+    ram[0x1fe]=0x6d; ram[0x1ff]=0x85;
+    TheronV1ColdCpu cpu={.pc=0x615b,.sp=0xfb,.a=0x2a,.x=0x5b,.y=2};
+    unsigned cycles;
+    cd[25u*8192u+0x15bu]^=1;
+    assert(!theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+    cd[25u*8192u+0x15bu]^=1;
+    ram[0x1fc]^=1;
+    assert(!theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+    ram[0x1fc]^=1;
+    const uint16_t pcs[]={0x615b,0x615d,0x6160,0x6162,0x6165,0x6167,0x616a,0x432b};
+    const unsigned ticks[]={2,5,2,5,2,5,7};
+    for (unsigned i=0;i<7;i++) {
+        assert(cpu.pc==pcs[i]);
+        assert(theron_v1_native_stage_install_step(&bus,&cpu,&cycles));
+        assert(cycles==ticks[i] && cpu.pc==pcs[i+1]);
+    }
+    const uint8_t vector[]={0x4c,0x6b,0x61};
+    assert(!memcmp(cd+24u*8192u+0xd9u,vector,sizeof vector) && cpu.sp==0xfd);
+    assert(theron_v1_native_joy_dispatch_step(&bus,&(TheronV1ColdCpu){0},&cycles)==false);
+    cpu=(TheronV1ColdCpu){.pc=0x40d9,.sp=0xff};
+    assert(theron_v1_native_joy_dispatch_step(&bus,&cpu,&cycles) &&
+        cpu.pc==0x616b && cycles==4);
+    cd[24u*8192u+0xdau]=0x6c;
+    cpu=(TheronV1ColdCpu){.pc=0x40d9,.sp=0xff};
+    assert(!theron_v1_native_joy_dispatch_step(&bus,&cpu,&cycles));
+    free(cd); free(ram);
+}
+
 static void test(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -36,6 +133,8 @@ static void test(const char *path,const char *md5,bool jp)
     /* Bank $82 is loaded from a later CD extent in each regional image. */
     assert(scene_media_copy_user(media,(size_t)len,md5,jp?0x267800u:0x268000u,
         cd+26u*8192u,8192u));
+    check_panel_return(media,(size_t)len,md5,jp);
+    check_alternate_install(media,(size_t)len,md5,jp);
     free(media);
     memcpy(cd+0x11f,s.main,sizeof s.main);
     memcpy(cd+(s.palette_pc&8191u),s.palette,sizeof s.palette);

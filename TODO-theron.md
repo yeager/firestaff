@@ -3642,7 +3642,6 @@ against original media.
 
 ## 2026-12-18 — continue beyond the panel directory
 
-The paired native probe reaches $4253 after the panel write. Add a
-permanent ordered regression using full original disc transport, then
-continue from $4253 and verify native dungeon scanout and interactive
-keyboard and mouse play against original media.
+The ordered original ZIP replay reaches $48AE after the panel return and
+VBlank wait. Continue the following System Card transfer and verify native
+dungeon scanout and interactive keyboard and mouse play against original media.

@@ -303,8 +303,44 @@ static uint8_t world_pad_sample(void *context,uint8_t held)
     }
     return actual;
 }
+#ifdef THERON_ZIP_STAGE_PROBE
+#include "theron_v1_native_jp_zip.h"
+#include "theron_v1_native_zip.h"
+static TheronV1NativeJpZip stage_jp_zip;
+static TheronV1NativeZip stage_us_zip;
+static void close_stage_zips(void)
+{
+    theron_v1_native_jp_zip_close(&stage_jp_zip);
+    theron_v1_native_zip_close(&stage_us_zip);
+}
+#endif
 int main(int argc,char **argv)
 {
+#ifdef THERON_ZIP_STAGE_PROBE
+    /* Reuse the same source-ordered assertions with the actual archive
+     * transport. All projections remain in memory until frontend close. */
+    if(argc!=2 && argc!=3) return 2;
+    bool zip_jp=!strcmp(argv[1],"jp");
+    if(!zip_jp && strcmp(argv[1],"us")) return 2;
+    const char *archive=argc==3 ? argv[2] :
+        getenv(zip_jp ? "FIRESTAFF_THERON_JP_ZIP" : "FIRESTAFF_THERON_US_ZIP");
+    if(!archive || !archive[0] ||
+        (zip_jp && !getenv("FIRESTAFF_THERON_SYSCARD3_RAW"))) return 77;
+    assert(zip_jp ? theron_v1_native_jp_zip_open(archive,&stage_jp_zip) :
+                    theron_v1_native_zip_open_us(archive,&stage_us_zip));
+    assert(!atexit(close_stage_zips));
+    size_t n2=zip_jp ? stage_jp_zip.size02 : stage_us_zip.size02;
+    size_t n19=zip_jp ? stage_jp_zip.size19 : stage_us_zip.size19;
+    uint8_t *t2=malloc(n2),*t19=malloc(n19);
+    assert(t2 && t19);
+    memcpy(t2,zip_jp ? stage_jp_zip.track02 : stage_us_zip.track02,n2);
+    memcpy(t19,zip_jp ? stage_jp_zip.track19 : stage_us_zip.track19,n19);
+    TheronV1CdToc toc=zip_jp ? stage_jp_zip.toc : stage_us_zip.toc;
+    char *zip_args[]={"native-zip-stage",NULL,
+        zip_jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_ISO,
+        NULL,zip_jp ? THERON_V1_TRACK19_JP_REV1_RAW_MD5 : "51b40a17b92a30339957ba564aa0015c",NULL};
+    argv=zip_args; argc=6;
+#else
     assert(argc==6);
     size_t n2,n19;
     uint8_t *t2=load(argv[1],&n2),*t19=load(argv[3],&n19);
@@ -315,6 +351,7 @@ int main(int argc,char **argv)
         toc.tracks[i]=(TheronV1CdTocTrack){n,c,l};
     }
     fclose(f);
+#endif
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
     Theron_V1_Viewport vp={0}; vp.initialized=1;
@@ -326,6 +363,13 @@ int main(int argc,char **argv)
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
         .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
     };
+#ifdef THERON_ZIP_STAGE_PROBE
+    bool stage_record=false,stage_stream=false,font_bind=false,small_font_bind=false;
+    bool list_service=false,panel_write=false,panel_probe=false,key_edges=false;
+    bool pointer_short=false,pointer_stage=false,record_path=true,initializer_probe=true,run_stage=true;
+    bool idle_long=false,idle_extended=false,idle_stage=false;
+    const char *corrupt_pad=NULL,*corrupt_stage=NULL;
+#else
     bool stage_record=getenv("FIRESTAFF_THERON_VERIFY_STAGE_RECORD")!=NULL;
     bool stage_stream=stage_record || getenv("FIRESTAFF_THERON_VERIFY_STAGE_STREAM")!=NULL;
     bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
@@ -345,6 +389,7 @@ int main(int argc,char **argv)
     bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
     const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
+#endif
     if (stage_stream || font_bind || small_font_bind || list_service || panel_probe || run_stage || idle_stage || corrupt_pad || corrupt_stage ||
         getenv("FIRESTAFF_THERON_WORLD_PROBE") ||
         getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM") ||
@@ -356,22 +401,39 @@ int main(int argc,char **argv)
         const char *card=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
         const char *world=getenv("FIRESTAFF_THERON_WORLD_PROBE");
         bool world_script=world && !strcmp(world,"script");
-        if ((!jp && !panel_probe && !world_script && !initializer_probe) || !card) return 77;
-        size_t size=0;
-        font_card=load(card,&size);
-        assert(size==262656u);
-        c.jp_font=font_card+512u+0x10000u;
-        c.jp_font_size=THERON_V1_JP_FONT_BYTES;
-        if (stage_stream || run_stage || idle_stage || initializer_probe || small_font_bind || list_service || panel_probe || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
-            c.jp_font_small=font_card+512u+0x30000u;
-            c.jp_font_small_size=THERON_V1_JP_SMALL_FONT_BYTES;
+        if (!jp && !panel_probe && !world_script && !initializer_probe) return 77;
+#ifndef THERON_ZIP_STAGE_PROBE
+        if (!card) return 77;
+#endif
+        if (card) {
+            size_t size=0;
+            font_card=load(card,&size);
+            assert(size==262656u);
+            c.jp_font=font_card+512u+0x10000u;
+            c.jp_font_size=THERON_V1_JP_FONT_BYTES;
+            if (stage_stream || run_stage || idle_stage || initializer_probe || small_font_bind || list_service || panel_probe || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
+                c.jp_font_small=font_card+512u+0x30000u;
+                c.jp_font_small_size=THERON_V1_JP_SMALL_FONT_BYTES;
+        }
         }
     }
+#ifdef THERON_ZIP_STAGE_PROBE
+    if (jp) {
+        c.jp_audio13=stage_jp_zip.audio13; c.jp_size13=stage_jp_zip.size13;
+        c.jp_audio17=stage_jp_zip.audio17; c.jp_size17=stage_jp_zip.size17;
+        c.jp_zip_path=archive;
+    } else {
+        c.ccd_bytes=stage_us_zip.ccd; c.ccd_size=stage_us_zip.ccd_size;
+        c.img_bytes=stage_us_zip.img; c.img_size=stage_us_zip.img_size;
+        c.subchannel=stage_us_zip.sub; c.subchannel_size=stage_us_zip.sub_size;
+    }
+#else
     if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
     else {
         c.ccd=getenv("FIRESTAFF_THERON_US_CCD"); c.img=getenv("FIRESTAFF_THERON_US_IMG");
         if (c.ccd) assert(theron_v1_cd_toc_resolve_us_clonecd(c.ccd,&toc));
     }
+#endif
     TheronV1NativeFrontendConfig invalid=c; invalid.md5_02="invalid";
     assert(!theron_v1_native_frontend_open(&invalid));
     uint8_t invalid_subchannel=0;
@@ -384,11 +446,13 @@ int main(int argc,char **argv)
     invalid.subchannel_size=0;
     assert(!theron_v1_native_frontend_open(&invalid));
     uint8_t *subchannel=NULL;
+#ifndef THERON_ZIP_STAGE_PROBE
     const char *subpath=getenv("FIRESTAFF_THERON_US_SUB_RAW");
     if (!jp && subpath) {
         subchannel=load(subpath,&c.subchannel_size);
         c.subchannel=subchannel;
     }
+#endif
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
     check_live_snapshot(s);
     free(subchannel);
@@ -1538,7 +1602,11 @@ panel_continue:
         bool stage_item_inner=false,stage_item_service=false,stage_item_scale=false;
         bool stage_item_service_return=false,stage_item_callback=false;
         unsigned initializer_phase=0;
+        #ifdef THERON_ZIP_STAGE_PROBE
+        enum { RECORD_PATH_COUNT=174 };
+#else
         enum { RECORD_PATH_COUNT=141 };
+#endif
         size_t record_index=0;
         uint8_t initializer_sp=0;
         unsigned stage_callback_index=0;
@@ -1648,14 +1716,22 @@ panel_continue:
                     0x448f,0x4491,0x4494,0x4496,0x4481,0x443f,0x45eb,
                     0x4483,0x4484,0x4486,0x4489,0x4ec9,0x4ed1,0x4f31,0x4ed4,0x3a2e,
                     0x448c,0x448f,0x4491,0x4494,0x4496,0x45ee,0x45d7,
-                    0x75c8,0x432b,0x6da4,0x6dab,0x6dad,0x6db0,0x6db2,0x6e80,0x3ab7,0x6e87,0x6db5,0x6db7,0x6e88,0x3ab7,0x6e8f,0x6dba,0xe063,0x6dbd,0x6dc0,0x6dc2,0x6dc4,0x6dc6,0x6dc8,0x6dca,0x6df5,0x6df8,0x6df9,0x6dfc,0x6dfd,0x6e00,0x6e02,0x6e09,0x432b,0x6d89,0x6d8b,0xe02d,0x6d8e,0x432b,0x4328};
+                    0x75c8,0x432b,0x6da4,0x6dab,0x6dad,0x6db0,0x6db2,0x6e80,0x3ab7,0x6e87,0x6db5,0x6db7,0x6e88,0x3ab7,0x6e8f,0x6dba,0xe063,0x6dbd,0x6dc0,0x6dc2,0x6dc4,0x6dc6,0x6dc8,0x6dca,0x6df5,0x6df8,0x6df9,0x6dfc,0x6dfd,0x6e00,0x6e02,0x6e09,0x432b,0x6d89,0x6d8b,0xe02d,0x6d8e,0x432b,0x4328
+#ifdef THERON_ZIP_STAGE_PROBE
+                    ,0x7de5,0xe051,0x432b,0x4253,0x42bd,0x429d,0x429e,
+                    0x42a0,0x42a1,0x42a3,0x40f5,
+                    0x615b,0x615d,0x6160,0x6162,0x6165,0x6167,0x616a,
+                    0x432b,0x432c,0x432e,0x432f,0x4331,0x40f9,0x40fb,
+                    0x48a6,0x48a9,0x48ac,0xe870,0x3b36,0x4943,0x49ea,0x48ae
+#endif
+                };
                 _Static_assert(sizeof path/sizeof path[0]==RECORD_PATH_COUNT,
                     "record path count");
                 for (unsigned j=0;j<sizeof path/sizeof path[0];j++) {
-                    if (pc!=(j==102 && !jp ? 0x75c6u : path[j]) || j!=record_index) continue;
+                    if (pc!=(j==102 && !jp ? 0x75c6u : j==141 && !jp ? 0x7de3u : path[j]) || j!=record_index) continue;
                     TheronV1NativeSnapshot snap={0};
                     assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
-                    if (snap.mpr[2]!=0x80) continue;
+                    if (snap.mpr[2]!=(j>=166 ? 0x82u : 0x80u)) continue;
                     if (j==0 || j==1 || j==2) {
                         assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
                             snap.mpr[3]==0x81 && snap.mpr[4]==0x69 &&
@@ -1936,7 +2012,7 @@ panel_continue:
                         for (unsigned n=0;n<expected[k].length;n++)
                             assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==expected[k].stack[n]);
                     }
-                    if (j>=118) {
+                    if (j>=118 && j<=140) {
                         /* The live pad edge selects a slot. The indexed lookup
                          * returns before the next dispatch and CDDA fade. */
                         static const struct {
@@ -1977,6 +2053,123 @@ panel_continue:
                         for (unsigned n=0;n<expected[k].length;n++)
                             assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==expected[k].stack[n]);
                     }
+#ifdef THERON_ZIP_STAGE_PROBE
+                    if (j>=141 && j<=144) {
+                        /* The nonempty panel updates the final byte of the
+                         * existing slot before the stage returns. */
+                        static const struct {
+                            uint8_t a,x,y,p,sp,length,stack[12];
+                        } expected[]={
+                            {0x2a,0xe5,0x02,0x00,0xf5,10,{0x2a,0x43,0x6d,0x85,0xbc,0x42,0x9c,0x42,0x60,0x4d}},
+                            {0x01,0xe5,0x02,0x00,0xf3,12,{0x0d,0x7e,0x2a,0x43,0x6d,0x85,0xbc,0x42,0x9c,0x42,0x60,0x4d}},
+                            {0x00,0x03,0x03,0x02,0xf7,8,{0x6d,0x85,0xbc,0x42,0x9c,0x42,0x60,0x4d}},
+                            {0x12,0x12,0x00,0x00,0xf9,6,{0xbc,0x42,0x9c,0x42,0x60,0x4d}},
+                        };
+                        const unsigned k=j-141;
+                        assert(k<sizeof expected/sizeof expected[0]);
+                        assert(snap.cpu.a==expected[k].a &&
+                            snap.cpu.x==(jp || k>=2 ? expected[k].x : 0xe3) &&
+                            snap.cpu.y==expected[k].y && snap.cpu.p==expected[k].p &&
+                            snap.cpu.sp==expected[k].sp);
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[3]==0x81 && snap.mpr[4]==0x69 &&
+                            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        for (unsigned n=0;n<expected[k].length;n++)
+                            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==
+                                (j==142 && n==0 && !jp ? 0x0b : expected[k].stack[n]));
+                        if (j==142) {
+                            const uint8_t zp[]={jp ? 0x74 : 0x72,0x7c,jp ? 0x4b : 0x49,
+                                0x7e,0x01,0x00,0x98,0x01};
+                            assert(!memcmp(ram+0xf8,zp,sizeof zp));
+                        }
+                    }
+                    if (j>=145 && j<=151) {
+                        /* The panel RTS unwinds two source calls, then restores
+                         * the saved stream pointer. These are live stack bytes. */
+                        static const struct {
+                            uint8_t a,sp,length,stack[6];
+                        } expected[]={
+                            {0x12,0xfb,4,{0x9c,0x42,0x60,0x4d}},
+                            {0x12,0xfd,2,{0x60,0x4d}},
+                            {0x60,0xfe,1,{0x4d}},
+                            {0x60,0xfe,1,{0x4d}},
+                            {0x4d,0xff,0,{0}},
+                            {0x4d,0xff,0,{0}},
+                            {0x4d,0xff,0,{0}},
+                        };
+                        const unsigned k=j-145;
+                        assert(k<sizeof expected/sizeof expected[0]);
+                        assert(snap.cpu.a==expected[k].a && snap.cpu.x==0x12 &&
+                            snap.cpu.y==0 && snap.cpu.p==0 && snap.cpu.sp==expected[k].sp);
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[3]==0x81 && snap.mpr[4]==0x69 &&
+                            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        for (unsigned n=0;n<expected[k].length;n++)
+                            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==expected[k].stack[n]);
+                        if (j>=148) assert(ram[0x1d]==0x60);
+                        if (j>=150) assert(ram[0x1c]==0x4d);
+                    }
+                    if (j>=152 && j<=165) {
+                        /* The source installs JMP $616B, restores the live
+                         * stream pointer and advances it. The vector is in
+                         * the mapped bank $80, not a host-side callback. */
+                        static const struct {
+                            uint8_t a,sp,zp0,zp1,vector[3];
+                        } expected[]={
+                            {0x2a,0xfb,0x5b,0x61,{0xea,0xea,0xea}},
+                            {0x4c,0xfb,0x5b,0x61,{0xea,0xea,0xea}},
+                            {0x4c,0xfb,0x5b,0x61,{0x4c,0xea,0xea}},
+                            {0x6b,0xfb,0x5b,0x61,{0x4c,0xea,0xea}},
+                            {0x6b,0xfb,0x5b,0x61,{0x4c,0x6b,0xea}},
+                            {0x61,0xfb,0x5b,0x61,{0x4c,0x6b,0xea}},
+                            {0x61,0xfb,0x5b,0x61,{0x4c,0x6b,0x61}},
+                            {0x61,0xfd,0x5b,0x61,{0x4c,0x6b,0x61}},
+                            {0x60,0xfe,0x5b,0x61,{0x4c,0x6b,0x61}},
+                            {0x60,0xfe,0x5b,0x60,{0x4c,0x6b,0x61}},
+                            {0x5a,0xff,0x5b,0x60,{0x4c,0x6b,0x61}},
+                            {0x5a,0xff,0x5a,0x60,{0x4c,0x6b,0x61}},
+                            {0x5a,0xff,0x5a,0x60,{0x4c,0x6b,0x61}},
+                            {0x03,0xff,0x5a,0x60,{0x4c,0x6b,0x61}},
+                        };
+                        const unsigned k=j-152;
+                        assert(k<sizeof expected/sizeof expected[0]);
+                        assert(snap.cpu.a==expected[k].a && snap.cpu.x==0x5b &&
+                            snap.cpu.y==2 && snap.cpu.p==0 && snap.cpu.sp==expected[k].sp);
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[3]==0x81 && snap.mpr[4]==0x69 &&
+                            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        assert(ram[0x1c]==expected[k].zp0 && ram[0x1d]==expected[k].zp1);
+                        if (k<=6) {
+                            const uint8_t frame[]={0x2a,0x43,0x60,0x5a};
+                            assert(!memcmp(ram+0x1fc,frame,sizeof frame));
+                        } else if (k==7) {
+                            assert(ram[0x1fe]==0x60 && ram[0x1ff]==0x5a);
+                        } else if (k==8 || k==9) assert(ram[0x1ff]==0x5a);
+                        /* Read the executable bytes through the actual mapping. */
+                        TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+                            .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+                        TheronV1SceneColdMappedBus bus;
+                        assert(theron_v1_scene_cold_bus_bind(&bus,&storage,snap.mpr,false));
+                        for (unsigned n=0;n<3;n++) {
+                            uint8_t v=0;
+                            assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x40d9u+n),&v));
+                            assert(v==expected[k].vector[n]);
+                        }
+                    }
+                    if (j>=166) {
+                        /* The game's wait clears $3B33, then the live VBlank
+                         * IRQ increments it before the polling branch exits. */
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[3]==0x68 && snap.mpr[4]==0x69 &&
+                            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        if (j>=167 && j<=171) assert(ram[0x1b33]==0);
+                        if (j>=172) assert(ram[0x1b33]==1);
+                        if (j==167 || j==168 || j==173) assert(snap.cpu.sp==0xee);
+                        if (j==169 || j==170) assert(snap.cpu.sp==0xeb && (snap.cpu.p&4u));
+                        if (j==171) assert(snap.cpu.sp==0xe5 && (snap.cpu.p&4u));
+                        if (j==172) assert(snap.cpu.sp==0xe1 && (snap.cpu.p&4u));
+                    }
+#endif
                     ++record_index;
                 }
                 if (record_index==RECORD_PATH_COUNT) break;
@@ -2416,7 +2609,11 @@ panel_continue:
             fprintf(stderr,"Record path index=%zu pc=%04x frames=%u result=%d\n",
                 record_index,theron_v1_native_frontend_pc(s),frames,result);
             assert(record_index==RECORD_PATH_COUNT && result==THERON_FRONTEND_STEP &&
+#ifdef THERON_ZIP_STAGE_PROBE
+                theron_v1_native_frontend_pc(s)==0x48aeu);
+#else
                 theron_v1_native_frontend_pc(s)==0x4328u);
+#endif
             theron_v1_native_frontend_close(s);
             free(font_card);
             free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);

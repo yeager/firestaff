@@ -1049,7 +1049,7 @@ bool theron_v1_native_joy_dispatch_step(TheronV1SceneColdMappedBus *b,
     uint8_t retry[3];
     for (unsigned i=0;i<3;i++)
         if (!rd(b,(uint16_t)(0x40d9u+i),&retry[i])) return false;
-    installed=retry[0]==0x4c && retry[1]==0x48 && retry[2]==0x61;
+    installed=retry[0]==0x4c && (retry[1]==0x48 || retry[1]==0x6b) && retry[2]==0x61;
     if (!installed && (retry[0]!=0xea || retry[1]!=0xea || retry[2]!=0xea))
         return false;
     TheronV1ColdCpu c=*cpu;
@@ -1061,7 +1061,7 @@ bool theron_v1_native_joy_dispatch_step(TheronV1SceneColdMappedBus *b,
     case 0x40d5: c.a&=0x0c; nz(&c,c.a); c.pc=0x40d7; n=2; break;
     case 0x40d7: c.pc=(c.p&2u) ? 0x40dc : 0x40d9; n=(c.p&2u) ? 4 : 2; break;
     case 0x40d9:
-        if (installed) { c.pc=0x6148; n=4; break; }
+        if (installed) { c.pc=(uint16_t)(0x6100u|retry[1]); n=4; break; }
         ++c.pc; n=2; break;
     case 0x40da: case 0x40db:
         if (installed) return false;
@@ -1317,9 +1317,10 @@ bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
 bool theron_v1_native_stage_install_owns(uint16_t pc)
 {
     switch(pc) {
-    case 0x4253: case 0x42ca: case 0x42cb: case 0x42cd: case 0x42ce: case 0x42d0:
+    case 0x4253: case 0x42bd: case 0x429d: case 0x429e: case 0x42a0: case 0x42a1: case 0x42a3: case 0x42ca: case 0x42cb: case 0x42cd: case 0x42ce: case 0x42d0:
     case 0x6138: case 0x613a: case 0x613d: case 0x613f: case 0x6142:
-    case 0x6144: case 0x6147: case 0x432b: case 0x432c: case 0x432e:
+    case 0x6144: case 0x6147: case 0x615b: case 0x615d: case 0x6160:
+    case 0x6162: case 0x6165: case 0x6167: case 0x616a: case 0x432b: case 0x432c: case 0x432e:
     case 0x432f: case 0x4331: case 0x40f9: case 0x40fb: return true;
     default: return false;
     }
@@ -1328,6 +1329,8 @@ bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     static const uint8_t code[]={0xa9,0x4c,0x8d,0xd9,0x40,0xa9,0x48,
+        0x8d,0xda,0x40,0xa9,0x61,0x8d,0xdb,0x40,0x60};
+    static const uint8_t alternate[]={0xa9,0x4c,0x8d,0xd9,0x40,0xa9,0x6b,
         0x8d,0xda,0x40,0xa9,0x61,0x8d,0xdb,0x40,0x60};
     static const uint8_t resume[]={0x68,0x85,0x1d,0x68,0x85,0x1c,0x4c,0xf9,0x40};
     static const uint8_t advance[]={0xa9,0x03,0x80,0xe7};
@@ -1343,15 +1346,34 @@ bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *b,
     for (unsigned i=0;i<sizeof advance;i++)
         if (!rd(b,(uint16_t)(0x40f9u+i),&v) || v!=advance[i]) return false;
     static const uint8_t nested[]={0x68,0x85,0x1d,0x68,0x85,0x1c,0x4c,0xf9,0x40};
+    if (cpu->pc>=0x615bu && cpu->pc<=0x616au)
+        for (unsigned i=0;i<sizeof alternate;i++)
+            if (!rd(b,(uint16_t)(0x615bu+i),&v) || v!=alternate[i]) return false;
     TheronV1ColdCpu c=*cpu;
-    if (c.pc==0x4253u || (c.pc>=0x42cau && c.pc<=0x42d0u)) {
+    /* $4253 RTS can also unwind the $42BA/$429B cursor-reader path.
+     * Its two return words precede the saved, variable stream pointer. */
+    if (c.pc==0x42bdu || c.pc==0x429du || c.pc==0x429eu ||
+        c.pc==0x42a0u || c.pc==0x42a1u || c.pc==0x42a3u) {
+        static const uint8_t restore[]={0x68,0x85,0x1d,0x68,0x85,0x1c,0x4c,0xf5,0x40};
+        for (unsigned i=0;i<sizeof restore;i++)
+            if (!rd(b,(uint16_t)(0x429du+i),&v) || v!=restore[i]) return false;
+        if (!rd(b,0x42bd,&v) || v!=0x60) return false;
+        if (c.pc==0x42bdu) {
+            if (!stage_zero_frame(b,c.sp,0,0x9c,0x42) ||
+                !theron_v1_native_stage_root_frame(b,c.sp,4)) return false;
+        } else {
+            unsigned off=c.pc==0x429du ? 2u : c.pc==0x429eu || c.pc==0x42a0u ? 1u : 0u;
+            if (!theron_v1_native_stage_root_frame(b,c.sp,off)) return false;
+        }
+    } else if (c.pc==0x4253u || (c.pc>=0x42cau && c.pc<=0x42d0u)) {
         uint8_t rts;
         if (!rd(b,0x4253,&rts) || rts!=0x60) return false;
         for (unsigned i=0;i<sizeof nested;i++)
             if (!rd(b,(uint16_t)(0x42cau+i),&v) || v!=nested[i]) return false;
         unsigned off=c.pc==0x42cau ? 2u : c.pc==0x42cbu || c.pc==0x42cdu ? 1u : 0u;
         if (c.pc==0x4253u) {
-            if (!stage_zero_frame(b,c.sp,0,0xc9,0x42) ||
+            if ((!stage_zero_frame(b,c.sp,0,0xc9,0x42) &&
+                 !stage_zero_frame(b,c.sp,0,0xbc,0x42)) ||
                 !theron_v1_native_stage_root_frame(b,c.sp,0)) return false;
         } else if (!theron_v1_native_stage_root_frame(b,c.sp,off)) return false;
     } else if (c.pc>=0x6138u) {
@@ -1364,8 +1386,19 @@ bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *b,
     unsigned n=0;
     switch(c.pc) {
     case 0x4253:
-        if (!boot_return(b,&c,0x42c9)) return false;
+        if (!boot_return(b,&c,stage_zero_frame(b,c.sp,0,0xbc,0x42) ? 0x42bc : 0x42c9))
+            return false;
         n=7; break;
+    case 0x42bd:
+        if (!boot_return(b,&c,0x429c)) return false;
+        n=7; break;
+    case 0x429d: case 0x42a0:
+        if (!boot_pop(b,&c,&c.a)) return false;
+        nz(&c,c.a); ++c.pc; n=4; break;
+    case 0x429e: case 0x42a1:
+        if (!wr(b,c.pc==0x429e ? 0x201d : 0x201c,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0x42a3: c.pc=0x40f5; n=4; break;
     case 0x42ca: case 0x42cd:
         if (!boot_pop(b,&c,&c.a)) return false;
         nz(&c,c.a); ++c.pc; n=4; break;
@@ -1380,7 +1413,14 @@ bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *b,
         if (!wr(b,c.pc==0x613a ? 0x40d9 : c.pc==0x613f ? 0x40da : 0x40db,c.a))
             return false;
         c.pc+=3; n=5; break;
-    case 0x6147:
+    case 0x615b: case 0x6160: case 0x6165:
+        c.a=c.pc==0x615b ? 0x4c : c.pc==0x6160 ? 0x6b : 0x61;
+        nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x615d: case 0x6162: case 0x6167:
+        if (!wr(b,c.pc==0x615d ? 0x40d9 : c.pc==0x6162 ? 0x40da : 0x40db,c.a))
+            return false;
+        c.pc+=3; n=5; break;
+    case 0x6147: case 0x616a:
         if (!boot_return(b,&c,0x432a)) return false;
         n=7; break;
     case 0x432b: case 0x432e:

@@ -14977,3 +14977,11 @@ one-byte tail update at offset $0198. The original JP and US native
 probes reach $4253 through $E051 and $432B with the saved pointer intact.
 The actual loaded-entry dispatcher is checked separately against original
 tracks, including the regional $759A/$7598 poll frames and crossed callers.
+
+## 2026-12-18 — verify the original disc transport through the panel wait
+
+The optional ZIP pair and stage tests exercise the original JP and US archives
+with their native TOC, subchannel and audio ownership. The ordered ZIP replay
+reaches $48AE after the $4253 return, $615B retry-vector installation and
+$432B pointer advance. The live VBlank IRQ increments $3B33 and releases the
+$48A9/$48AC wait. The legacy loose-media replay retains its $4328 endpoint.

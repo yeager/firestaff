@@ -941,3 +941,9 @@ parity. The legacy ordered replay ends at $4328. The paired native probe
 with full original disc transport reaches $4253 through the nonempty panel
 write. Its $E051 request updates one byte at offset $0198. The loaded-entry
 dispatcher checks the paired regional poll and directory frames separately.
+
+The optional ZIP pair and stage tests bind the original regional archive
+transport in memory. The ordered ZIP stage replay reaches $48AE after
+the $4253 return and the $615B retry-vector installation. The live VBlank
+IRQ increments $3B33 and releases the $48A9/$48AC wait. The loose-media
+replay still ends at $4328. These tests do not establish dungeon play.

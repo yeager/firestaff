@@ -72373,6 +72373,36 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_${zip_test} PROPERTIES
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native")
     endforeach()
+    # Exercise original archive TOC, subchannel and CDDA ownership together.
+    add_executable(test_theron_v1_native_zip_pair tests/test_theron_v1_native_zip_pair.c)
+    target_link_libraries(test_theron_v1_native_zip_pair PRIVATE
+        firestaff_theron firestaff_zip_extract)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_zip_pair PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_zip_pair PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_zip_pair_${region}
+            COMMAND test_theron_v1_native_zip_pair ${region})
+        set_tests_properties(theron_v1_native_zip_pair_${region} PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;audio")
+    endforeach()
+    # Run the existing ordered native input path with original ZIP media.
+    add_executable(test_theron_v1_native_zip_stage tests/test_theron_v1_native_frontend.c)
+    target_compile_definitions(test_theron_v1_native_zip_stage PRIVATE THERON_ZIP_STAGE_PROBE=1)
+    target_link_libraries(test_theron_v1_native_zip_stage PRIVATE firestaff_theron firestaff_zip_extract)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_zip_stage PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_zip_stage PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_zip_stage_${region}
+            COMMAND test_theron_v1_native_zip_stage ${region})
+        set_tests_properties(theron_v1_native_zip_stage_${region} PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
+    endforeach()
     add_test(NAME theron_v1_native_pointer_fallback
         COMMAND test_theron_v1_native_jp_zip_frontend --pointer-only)
     set_tests_properties(theron_v1_native_pointer_fallback PROPERTIES LABELS "theron;input")
