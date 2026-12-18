@@ -27,6 +27,12 @@ static uint32_t expanded_rgb555(unsigned word)
         ((g * 8U + g / 4U) << 8U) | (b * 8U + b / 4U);
 }
 
+static uint32_t shifted_rgb555(unsigned word)
+{
+    return UINT32_C(0xff000000) | ((word & 31U) << 19U) |
+        (((word >> 5U) & 31U) << 11U) | (((word >> 10U) & 31U) << 3U);
+}
+
 /* Check bitmap wrapping against authentic VRAM with diagnostic scroll values. */
 static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
                             const uint8_t *registers,
@@ -108,6 +114,7 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
     regs[0x84] = 1; regs[0x85] = 0x90;
     regs[0x44] = 0x3e; regs[0x45] = 0x17;
     regs[0x46] = 0x18; regs[0x47] = 0x17;
+    regs[0xe5] = (uint8_t)((regs[0xe5] & 0x8fU) | 0x50U);
     input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
@@ -134,6 +141,13 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
                           (bpp == 4 ? px / 2U : px)) & 0x7ffffU];
             if (bpp == 4) index = (px & 1U) ? index & 15U : index >> 4U;
             if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
+            if (index) {
+                unsigned color = (0x500U + (bpp == 4 ? (attr & 0x7fU) * 16U + index :
+                    ((attr & 0x70U) << 4U) | index)) &
+                    (((word_at(regs + 0x0eU) >> 12U) & 3U) ? 0x7ffU : 0x3ffU);
+                if (plane->rgba_buffer[y * NEXUS_FB_W + x] !=
+                    shifted_rgb555(word_at(cram + color * 2U))) goto done;
+            }
             if (index) ++visible;
         }
         if (!visible || receipt.written_pixels != visible) goto done;
@@ -169,6 +183,7 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
     memcpy(regs, registers, sizeof(regs));
     regs[0x90] = 1; regs[0x91] = 0x90; /* 400 */
     regs[0x92] = 1; regs[0x93] = 0x90;
+    regs[0xe4] = (uint8_t)((regs[0xe4] & 0xf8U) | 6U);
     input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
@@ -189,7 +204,14 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
         if (attr & 0x8000U) py = 7U - py;
         if (plane->index_buffer[y * NEXUS_FB_W + x] !=
             vram[((character * 32U) + py * 8U + px) & 0x7ffffU]) goto done;
-        if (plane->index_buffer[y * NEXUS_FB_W + x]) ++visible;
+        if (plane->index_buffer[y * NEXUS_FB_W + x]) {
+            unsigned index = plane->index_buffer[y * NEXUS_FB_W + x];
+            unsigned color = (0x600U + (((attr & 0x70U) << 4U) | index)) &
+                (((word_at(regs + 0x0eU) >> 12U) & 3U) ? 0x7ffU : 0x3ffU);
+            if (plane->rgba_buffer[y * NEXUS_FB_W + x] !=
+                shifted_rgb555(word_at(cram + color * 2U))) goto done;
+            ++visible;
+        }
     }
     ok = receipt.valid && visible > 0 && receipt.written_pixels == visible;
 done:

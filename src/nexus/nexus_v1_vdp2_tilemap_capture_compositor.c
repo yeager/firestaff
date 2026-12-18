@@ -544,7 +544,6 @@ static int decode_verified_nbg2_tilemap_plane(
     if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
         chctlb != 0x0002U || pncnc != 0x0000U || cram_mode >= 2U ||
         (plsz & 0x0030U) != 0U ||
-        ((craofa >> 8U) & 7U) != 0U ||
         (NBG2_REG(0xfaU) & 7U) != 4U) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
@@ -592,7 +591,8 @@ static int decode_verified_nbg2_tilemap_plane(
             } else {
                 /* Ymir's Palette256 path combines PND palette bits with the
                  * dot index, then wraps by the active CRAM word mode. */
-                cram_index = (((uint32_t)(attr & 0x70U) << 4U) + index) &
+                cram_index = ((((uint32_t)craofa >> 8U & 7U) << 8U) +
+                    (((uint32_t)(attr & 0x70U) << 4U) | index)) &
                     (cram_mode == 0U ? 0x3ffU : 0x7ffU);
                 plane->rgba_buffer[destination] = ymir_rgb555_shift(
                     read_vram16_ordered(
@@ -783,7 +783,7 @@ static int decode_verified_nbg1_tilemap_plane(
         (bgon & 0x0030U) == 0x0030U || (scrctl & 0x0f00U) != 0U ||
         (chctla & 0x0100U) != 0U || bpp == 0 || cram_mode >= 2 ||
         pncn1 != 0U || (plsz & 0x000cU) != 0U ||
-        (craofa & 0x70U) != 0U || (NBG1_REG(0xf8U) & 0x0700U) != 0x0400U ||
+        (NBG1_REG(0xf8U) & 0x0700U) != 0x0400U ||
         (NBG1_REG(0x80U) & 0xf800U) || NBG1_REG(0x82U) ||
         (NBG1_REG(0x84U) & 0xf800U) ||
         NBG1_REG(0x86U) || NBG1_REG(0x88U) != 1U ||
@@ -824,7 +824,8 @@ static int decode_verified_nbg1_tilemap_plane(
             uint32_t cram_index = bpp == 4
                 ? ((uint32_t)(attr & 0x7fU) * 16U + index)
                 : (((uint32_t)(attr & 0x70U) << 4U) + index);
-            cram_index &= cram_mode == 0 ? 0x3ffU : 0x7ffU;
+            cram_index = (cram_index + (((uint32_t)craofa >> 4U & 7U) << 8U)) &
+                (cram_mode == 0 ? 0x3ffU : 0x7ffU);
             uint16_t color555 = read_vram16_ordered(
                 vdp2_cram + (size_t)cram_index * 2U, register_byte_order);
             plane->index_buffer[dst] = index;
@@ -1056,7 +1057,7 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x2cU) & ~7U) != 0U || STACK_REG(0x32U) != 0U ||
         STACK_REG(0x34U) != 0U || STACK_REG(0x3aU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
-        STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~7U) != 0U ||
+        STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
         STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||
         STACK_REG(0x11aU) || STACK_REG(0x11cU) || STACK_REG(0x11eU) ||
@@ -1151,7 +1152,8 @@ static int compose_verified_priority_stack(
                 ((sfprmd & 0x0030U) == 0x0010U ? ((nbg2_meta >> 13U) & 1U) : 0U));
             {
                 uint32_t cram_index =
-                    (((uint32_t)(nbg2_meta & 0x70U) << 4U) + i2) &
+                    ((((uint32_t)STACK_REG(0xe4U) >> 8U & 7U) << 8U) +
+                     (((uint32_t)(nbg2_meta & 0x70U) << 4U) | i2)) &
                     (cram_mode == 0U ? 0x3ffU : 0x7ffU);
                 ymir_stack_consider(plane, pixel, priority, 2U,
                     NEXUS_V1_VDP2_STACK_LAYER_NBG2,
