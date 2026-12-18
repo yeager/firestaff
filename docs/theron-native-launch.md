@@ -1,5 +1,24 @@
 # Theron native launch ownership
 
+## Resumed callbacks and frame diagnostics
+
+The held-Run path reaches JP $5630 and US $55B6 with the resumed
+callback stack. The alternate $57C2 / $586E sprite path is checked
+using original bytes and constructed machine state. Its live
+reachability remains unverified.
+
+For private diagnostics, set `FIRESTAFF_THERON_NATIVE_FRAME_PPM` to a
+new output path and `FIRESTAFF_THERON_NATIVE_FRAME` to the desired native
+frame from 1 through 450. The frontend test uses the same held-Run and
+periodic Accept input as the stage tests and writes a receipt beside
+the PPM. Capture stops with an error at an unsupported boundary.
+
+Compare a capture with `scripts/compare_theron_scanout_frames.py` using
+the region, reference prefix, reference frame and native PPM. An optional
+reference RGB SHA-256 pins the reference pixels. Frame numbers alone
+do not establish matching input or phase. The tool reports the mismatch
+count and bounds for independently aligned captures.
+
 ## Idle palette handoff
 
 The live VBlank service queues the palette update at $5785 and returns

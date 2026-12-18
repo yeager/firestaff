@@ -58,6 +58,71 @@ static void check_sprite(FILE *f,unsigned sector)
     }
     free(cd);
 }
+/* Exercise the alternate source branch with constructed machine state.
+ * This verifies the transformation and call frames, not live reachability. */
+static void check_alt(FILE *f,unsigned sector)
+{
+    uint8_t code[87],service[47],irqcall[3],input[128];
+    struct { unsigned addr; uint8_t *dst; unsigned size; } spans[]={
+        {0x586e,code,sizeof code},{0x57c2,service,sizeof service},
+        {0x49cf,irqcall,sizeof irqcall},{0x5823,input,sizeof input}};
+    for (unsigned j=0;j<sizeof spans/sizeof spans[0];j++)
+        for (unsigned i=0;i<spans[j].size;i++) {
+            unsigned u=sector*2048u+0x143u+spans[j].addr+i-0x4943u;
+            assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+            assert(fread(spans[j].dst+i,1,1,f)==1);
+        }
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x82-0x68)*8192;
+    memcpy(cd+base+0x186e,code,sizeof code);
+    memcpy(cd+base+0x17c2,service,sizeof service);
+    memcpy(cd+base+0x9cf,irqcall,sizeof irqcall);
+    memcpy(cd+base+0x1be0,input,sizeof input);
+    cd[base+0x18dc]=3;
+    cd[base+0x18de]=0xe0; cd[base+0x18df]=0x5b;
+    ram[0x1fe]=0xd1; ram[0x1ff]=0x49;
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x82,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu cpu={.pc=0x57c2,.sp=0xfd,.p=4};
+    unsigned cycles,steps=0;
+    cd[base+0x17c2]^=1;
+    assert(!theron_v1_native_irq_palette_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x57c2 && cpu.sp==0xfd);
+    cd[base+0x17c2]^=1;
+    bool corrupted=false;
+    while(cpu.pc!=0x49d2 && steps++<10000) {
+        if (cpu.pc==0x586e && !corrupted) {
+            cd[base+0x186e]^=1;
+            assert(!theron_v1_native_irq_sprite_alt_step(&bus,&cpu,&cycles));
+            assert(cpu.pc==0x586e && cpu.sp==0xfb);
+            cd[base+0x186e]^=1; corrupted=true;
+        }
+        bool sprite=cpu.pc>=0x586e && cpu.pc<=0x58c4;
+        assert((sprite ? theron_v1_native_irq_sprite_alt_step(&bus,&cpu,&cycles) :
+            theron_v1_native_irq_palette_step(&bus,&cpu,&cycles)) && cycles);
+    }
+    assert(corrupted && steps<10000 && cpu.pc==0x49d2 && cpu.sp==0xff);
+    assert(cd[base+0x18dc]==2 && cd[base+0x18de]==0x60 && cd[base+0x18df]==0x5c);
+    for (unsigned i=0;i<sizeof input;i+=2) {
+        uint8_t low=input[i],high=input[i+1];
+        uint8_t packed=((low+1u)&7u) ? (uint8_t)((low+1u)&7u) : 0xffu;
+        uint8_t middle=(uint8_t)((low+8u)&0x38u);
+        if (middle) packed|=middle;
+        uint8_t shifted=(uint8_t)((low>>1)|((high&1u)<<7));
+        uint8_t top=(uint8_t)(shifted+0x20u)&0xe0u, out_hi;
+        if (top) {
+            packed|=(uint8_t)(top<<1);
+            out_hi=(uint8_t)((shifted<<1)|(top>>7));
+        } else { packed|=0xc0u; out_hi=1; }
+        assert(cd[base+0x1be0+i]==packed);
+        assert(cd[base+0x1be0+i+1]==out_hi);
+    }
+    free(cd);
+}
 /* Exercise both palette-pending branches with the original service bytes. */
 static void check_palette(FILE *f,unsigned sector)
 {
@@ -101,6 +166,7 @@ static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     check_sprite(f,sector);
+    check_alt(f,sector);
     check_palette(f,sector);
     assert(!fseek(f,(long)sector*2352+960,SEEK_SET));
     uint8_t bytes[96],selector[8]; assert(fread(bytes,1,sizeof bytes,f)==sizeof bytes);

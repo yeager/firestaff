@@ -1,3 +1,9 @@
+## 2026-12-18 — continue callback reentry and verify scanout timing
+
+Continue after the resumed JP $5630 / US $55B6 callback. Verify live
+reachability of the alternate sprite path and resolve the measured
+subline IRQ difference before declaring dungeon parity.
+
 ## 2026-12-18 — continue after the palette handoff
 
 Continue the idle IRQ return after $49D2 and verify the alternate sprite

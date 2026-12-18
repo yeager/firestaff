@@ -1,6 +1,9 @@
 # Unreleased development notes
 
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
+- Advance resumed Theron callbacks and verify the alternate sprite source path.
+- Add private frame capture receipts and paired scanout diagnostics.
+
 - Advance the Theron VBlank palette queue and verify both counter branches.
 
 - Advance Theron callback reentry and the idle VBlank sprite generator.

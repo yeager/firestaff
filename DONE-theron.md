@@ -1,3 +1,11 @@
+## 2026-12-18 — resume nested callbacks and verify alternate sprites
+
+The held-Run path reaches the repeated JP $5630 / US $55B6 callback
+with the resumed source stack. The alternate $57C2 and $586E paths have
+original-byte tests with constructed machine state. Live reachability
+of the alternate branch remains unverified. A frame exporter and paired
+scanout diagnostic support investigation of the measured IRQ difference.
+
 ## 2026-12-18 — execute the idle palette handoff
 
 The live VBlank path executes the $5785 palette queue and returns to

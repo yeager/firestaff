@@ -59,7 +59,8 @@ int main(int argc,char **argv)
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
     const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
     if (run_stage || idle_stage || corrupt_pad || corrupt_stage ||
-        getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM")) c.mouse=false;
+        getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM") ||
+        getenv("FIRESTAFF_THERON_NATIVE_FRAME_PPM")) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
     if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
     else {
@@ -85,12 +86,23 @@ int main(int argc,char **argv)
     /* Optional private title export. The normal live frontend owns all pixels.
      * This mode is never enabled by the test suite. */
     const char *title_path=getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM");
+    const char *frame_path=getenv("FIRESTAFF_THERON_NATIVE_FRAME_PPM");
+    assert(!title_path || !frame_path);
+    if (frame_path) title_path=frame_path;
     if (title_path) {
         assert(*title_path && !run_stage && !idle_stage && !corrupt_pad && !corrupt_stage && !c.mouse);
         const char *stage=getenv("FIRESTAFF_THERON_NATIVE_TITLE_STAGE");
         assert(!stage || !strcmp(stage,"title") || !strcmp(stage,"selected"));
-        bool selected=stage && !strcmp(stage,"selected");
+        bool selected=frame_path || (stage && !strcmp(stage,"selected"));
         unsigned target=selected ? 301u : 270u;
+        if (frame_path) {
+            const char *number=getenv("FIRESTAFF_THERON_NATIVE_FRAME");
+            assert(!stage && number && *number);
+            char *end=NULL;
+            unsigned long value=strtoul(number,&end,10);
+            assert(end && !*end && value>=1u && value<=450u);
+            target=(unsigned)value;
+        }
         unsigned frames=0,game_frames=0,steps=0;
         while (steps++<50000000u && frames<target) {
             TheronV1NativeFrontendResult result=theron_v1_native_frontend_step(s,200);
@@ -107,6 +119,12 @@ int main(int argc,char **argv)
                     held=THERON_PAD_I;
                 assert(theron_v1_native_frontend_pad(s,held,true));
                 assert(theron_v1_native_frontend_next_frame(s));
+            } else if (frame_path && result==THERON_FRONTEND_BOUNDARY) {
+                fprintf(stderr,"Native frame capture stopped at frame=%u pc=%04x\n",
+                    frames,theron_v1_native_frontend_pc(s));
+                theron_v1_native_frontend_close(s);
+                free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                return 1;
             } else assert(result==THERON_FRONTEND_STEP || result==THERON_FRONTEND_AUDIO);
         }
         assert(frames==target && vp.native_vdc_frame_ready && vp.fb.w==256 && vp.fb.h==240);
@@ -120,7 +138,18 @@ int main(int argc,char **argv)
             assert(fwrite(rgb,1,3,out)==3);
         }
         assert(!fclose(out));
-        fprintf(stderr,"native title export: frame=%u game_frame=%u\n",frames,game_frames);
+        if (frame_path) {
+            size_t size=strlen(frame_path)+sizeof ".receipt";
+            char *path=malloc(size); assert(path);
+            assert(snprintf(path,size,"%s.receipt",frame_path)>0);
+            FILE *receipt=fopen(path,"wbx"); assert(receipt);
+            assert(fprintf(receipt,"FIRESTAFF_THERON_NATIVE_FRAME_RECEIPT_V1\n"
+                "region=%s\nnative_frame=%u\ngame_frame=%u\n"
+                "input_profile=run240_then_accept20_every60\n",
+                jp ? "JP" : "US",frames,game_frames)>0);
+            assert(!fclose(receipt)); free(path);
+        }
+        fprintf(stderr,"native frame export: frame=%u game_frame=%u\n",frames,game_frames);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -250,7 +279,8 @@ int main(int argc,char **argv)
             jp ? 0x5649 : 0x55cf,jp ? 0x5669 : 0x55ef,
             jp ? 0x5670 : 0x55f6,jp ? 0x551a : 0x54a0,
             jp ? 0x5675 : 0x55fb,jp ? 0x560b : 0x5591,
-            jp ? 0x5251 : 0x5213,jp ? 0x5630 : 0x55b6};
+            jp ? 0x5251 : 0x5213,jp ? 0x55d2 : 0x5558,
+            jp ? 0x5609 : 0x558f,jp ? 0x5630 : 0x55b6};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
