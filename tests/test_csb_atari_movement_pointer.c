@@ -32,5 +32,17 @@ int main(void)
         if (CSB_V1_AtariMovementFromPointer(x,146,2,&r)) return 3;
     if (CSB_V1_AtariMovementFromPointer(262,130,2,&r) ||
         CSB_V1_AtariMovementFromPointer(290,130,2,&r)) return 4;
+    /* Every other screen pixel must remain unclaimed by G0448. */
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            int expected = 0;
+            for (i = 0; i < sizeof(boxes)/sizeof(boxes[0]); ++i)
+                if (x >= boxes[i].left && x <= boxes[i].right &&
+                    y >= boxes[i].top && y <= boxes[i].bottom)
+                    expected = 1;
+            if (!!CSB_V1_AtariMovementFromPointer(x,y,2,&r) != expected)
+                return fprintf(stderr,"unexpected hit at %d,%d\n",x,y), 5;
+        }
+    }
     return 0;
 }

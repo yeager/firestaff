@@ -27894,6 +27894,10 @@ endif()
     # CSB live pointer-command geometry: G0448's actual C068..C073 movement
     # zones resolve through the shared F0358 route and then enter the same
     # C001..C006 input tokens used by keyboard and controller dispatch.
+    add_executable(test_csb_atari_movement_inventory_gate tests/test_csb_atari_movement_inventory_gate.c)
+    target_include_directories(test_csb_atari_movement_inventory_gate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_atari_movement_inventory_gate PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_atari_movement_inventory_gate COMMAND test_csb_atari_movement_inventory_gate)
     add_executable(test_csb_atari_movement_pointer tests/test_csb_atari_movement_pointer.c)
     target_include_directories(test_csb_atari_movement_pointer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_atari_movement_pointer PRIVATE firestaff_m10)

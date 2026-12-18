@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Hold the final CSB FM Towns entrance frame and correct Atari movement click routing.
+
 - Preserve source spacing in CSB English statistics panels.
 
 - Correct CSB FM Towns entrance door offsets and Amiga stair graphics.

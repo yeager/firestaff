@@ -3929,3 +3929,16 @@ edition-aware host receipt, including the strip redraw after the viewport.
 A private original-media pixel assertion was added. The startup API tests
 and M11 syntax checks passed on trv2. The full original-media integration
 test remains unrun because a clean linked build needs more disk space.
+
+## CSB F31 final entrance frame and Atari movement input
+
+F31 retains the final unobstructed C004/C432 page for the source's
+three Timer-A ticks before handoff. Focused timing checks passed on
+trv2. The original-media frame assertion is present but has not been
+run in a clean linked build.
+
+Atari S20/S21 movement clicks use the inclusive G0448 rectangles and
+no longer fall through to generic movement when inventory owns input.
+A targeted M11 probe passed for both variants using current M11 and
+older libraries with unrelated stop stubs. A clean full-runtime test
+remains necessary.

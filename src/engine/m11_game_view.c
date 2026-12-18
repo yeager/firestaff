@@ -56148,7 +56148,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
          * matching M12_MENU_INPUT_* so keyboard and mouse share the
          * same switch-case pipeline (m11_apply_dm1_v1_pipeline_tick
          * or m11_apply_tick). */
-        if (command >= 1 && command <= 6) {
+        /* ST's G0448 was resolved at the CSB ingress above. In particular,
+         * G0449 owns the pointer while inventory is open. Do not let a
+         * missed ST click fall through to the generic PC movement boxes. */
+        const CSB_V1_BootProfile *movement_profile =
+            state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+        const int atari_movement_owned = movement_profile &&
+            (movement_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             movement_profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+        if (!atari_movement_owned && command >= 1 && command <= 6) {
             M12_MenuInput arrowInput;
             switch (command) {
                 case 1: arrowInput = M12_MENU_INPUT_TURN_LEFT;    break;
