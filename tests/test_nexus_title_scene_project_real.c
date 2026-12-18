@@ -1317,6 +1317,61 @@ int main(int argc, char **argv)
                                     Nexus_V1_SceneCamera live_camera;
                                     Nexus_V1_SceneWindow live_window;
                                     direct_frame = pipeline_frame;
+                                    {
+                                        const char *menu_path = getenv("FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE");
+                                        const char *stabg_path = getenv("FIRESTAFF_NEXUS_STABG_FILE");
+                                        if (menu_path && stabg_path) {
+                                            uint8_t *menu, *stabg;
+                                            int menu_size, stabg_size;
+                                            Nexus_UI_Manager ui;
+                                            Nexus_V1_HudLeaderMarker marker;
+                                            Nexus_V1_HudSceneInput hud = {0};
+                                            Nexus_V1_HudSceneReceipt hud_receipt, saved_hud;
+                                            Nexus_V1_Vdp2SceneInput rendered_display = game_display;
+                                            static Nexus_V1_Vdp2SceneFrame expected_hud;
+                                            menu = load(menu_path, &menu_size);
+                                            stabg = load(stabg_path, &stabg_size);
+                                            if (!menu || !stabg || menu_size != 89060 ||
+                                                stabg_size != 53744 ||
+                                                !nexus_v1_hud_leader_marker_load(menu, (size_t)menu_size, 1, &marker))
+                                                return 120;
+                                            nexus_ui_manager_init(&ui);
+                                            if (nexus_ui_load_stabg(&ui, stabg, stabg_size, NULL) <= 0)
+                                                return 121;
+                                            rendered_display.display = work.surface;
+                                            hud.scene = &rendered_display; hud.ui = &ui; hud.marker = &marker;
+                                            hud.party_count = 2; hud.leader_slot = 0;
+                                            hud.character_base = 0x20000; hud.name_page_base = 0x60000;
+                                            hud.marker_state.display_state_verified = 1;
+                                            hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
+                                            hud.marker_command_index = 80;
+                                            if (!nexus_v1_hud_scene_compose(&expected_hud, &hud, &hud_receipt))
+                                                return 122;
+                                            memset(a.camera, 0, sizeof(a.camera));
+                                            memset(a.screen, 0, sizeof(a.screen));
+                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                !nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                    &work, &hud, &gameplay, &hud_receipt) ||
+                                                !hud_receipt.marker.valid || !gameplay.composition.valid ||
+                                                memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                return 123;
+                                            saved_hud = hud_receipt;
+                                            hud.name_page_base = 0x40000;
+                                            memset(a.camera, 0, sizeof(a.camera));
+                                            memset(a.screen, 0, sizeof(a.screen));
+                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                    &work, &hud, &gameplay, &hud_receipt) ||
+                                                memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)) ||
+                                                memcmp(&hud_receipt, &saved_hud, sizeof(saved_hud))) return 124;
+                                            nexus_ui_manager_free(&ui);
+                                            free(stabg); free(menu);
+                                            puts("PASS source HUD integrated with the gameplay scene");
+                                            pipeline_frame = direct_frame;
+                                        }
+                                    }
                                     memset(a.camera, 0, sizeof(a.camera));
                                     memset(a.screen, 0, sizeof(a.screen));
                                     if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,

@@ -4,6 +4,7 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_hud_scene.h"
 
 typedef struct {
     const Nexus_V1_TitleSceneTransform *nodes;
@@ -68,6 +69,17 @@ int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *input,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_GameplaySceneRenderReceipt *receipt);
+
+/* Render the source scene and compose the source HUD in the same frame.
+ * The HUD's scene pointer is replaced with the rendered VDP1 surface.
+ * The caller supplies the remaining HUD state and memory reservations.
+ * Frame and receipts change only on success. */
+int nexus_v1_gameplay_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_HudSceneInput *hud,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt,
+    Nexus_V1_HudSceneReceipt *hud_receipt);
 
 /* Select the source graph and camera from the same entity pose, then
  * render with the gameplay compositor. The caller supplies the verified

@@ -3069,3 +3069,10 @@ The `nexus_v1_hud_scene_real` test reconstructs the frame-300 HUD from
 retail assets and compares every composed pixel with the captured display.
 It uses the same evidence variables as the marker and STABG tests.
 The live game still needs to supply the matching VDP state and reservations.
+
+`nexus_v1_gameplay_scene_render_hud` also binds the HUD to the VDP1
+surface produced by the source scene queue. The title-scene projection
+test exercises this route with authentic assets and an independent captured
+display fixture, comparing it with explicit two-stage composition.
+Rejected HUD state leaves the frame and receipts unchanged. This test
+checks the pipeline binding and does not establish same-frame scene parity.
