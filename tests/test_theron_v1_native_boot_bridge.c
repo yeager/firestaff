@@ -55,7 +55,7 @@ static bool probe_vdc_read(void *context,uint32_t address,uint8_t *value)
 static bool probe_vdc_write(void *context,uint32_t address,uint8_t value)
 {
     (void)context; (void)value;
-    return address==0x1fe002u || address==0x1fe003u;
+    return address==0x1fe000u || address==0x1fe002u || address==0x1fe003u;
 }
 
 static unsigned psg_balance_writes;
@@ -1208,6 +1208,47 @@ int main(int argc,char **argv)
     }
     assert(stage->runtime.host.cpu.pc==(jp ? 0x551a : 0x54a0) &&
         stage->runtime.host.cpu.sp==0xda && ram[0x5a]==(uint8_t)(prior_5a-1u));
+    /* Follow the actual callback and tail on private RAM. PCE Fast's
+     * IOWrite steals one cycle on absolute VDC stores, while ST0 calls
+     * VDC_Write_ST directly. Check both opcodes and their timing. */
+    {
+        TheronV1SceneColdMappedBus probe=*bus;
+        TheronV1ColdCpu c=stage->runtime.host.cpu;
+        uint8_t *copy=malloc(probe.storage.main_size);
+        TheronV1ColdMemoryValidity validity;
+        assert(copy);
+        memcpy(copy,probe.storage.main_ram,probe.storage.main_size);
+        probe.storage.main_ram=copy;
+        if (probe.validity) { validity=*probe.validity; probe.validity=&validity; }
+        probe.storage.read_other=probe_vdc_read;
+        probe.storage.write_other=probe_vdc_write;
+        probe.storage.other_context=NULL;
+        const uint16_t pcs[]={jp ? 0x551a : 0x54a0, jp ? 0x551e : 0x54a4,
+            jp ? 0x5523 : 0x54a9, jp ? 0x5526 : 0x54ac,
+            jp ? 0x567c : 0x5602, jp ? 0x5681 : 0x5607};
+        unsigned seen=0;
+        for (unsigned j=0;j<40 && seen!=0x3fu;j++) {
+            for (unsigned i=0;i<6;i++) if (c.pc==pcs[i]) {
+                uint8_t opcode;
+                assert(theron_v1_scene_cold_bus_read(&probe,c.pc,&opcode));
+                assert(opcode==((i==0 || i==3) ? 0x03 : 0x8d));
+                unsigned cycles=0;
+                assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+                assert(c.pc==(uint16_t)(pcs[i]+(opcode==0x03 ? 2u : 3u)));
+                assert(cycles==(opcode==0x03 ? 4u : 6u));
+                seen|=1u<<i;
+                goto next_tile_io;
+            }
+            {
+                unsigned cycles=0;
+                assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            }
+            next_tile_io:;
+        }
+        assert(seen==0x3fu);
+        free(copy);
+    }
+
     assert(ram[0x1db]==(uint8_t)(jp ? 0x5674 : 0x55fa) &&
         ram[0x1dc]==(jp ? 0x56 : 0x55));
     assert(ram[0x1dd]==(uint8_t)(jp ? 0x563d : 0x55c3) &&

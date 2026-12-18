@@ -277,14 +277,29 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         if (left && (!s->pointer_seen || !s->pointer_left)) s->pointer_pending|=THERON_PAD_I;
         if (right && (!s->pointer_seen || !s->pointer_right)) s->pointer_pending|=THERON_PAD_II;
     }
-    /* Moving after a released click supersedes its pending target. */
-    if (moved && !s->pointer_left && !s->pointer_right && !left && !right)
-        s->pointer_pending=0;
+    /* Each released click owns its old target independently. Moving while
+     * the other button is held must not retarget that released click. */
+    if (moved) {
+        if (!s->pointer_left && !left) s->pointer_pending&=(uint8_t)~THERON_PAD_I;
+        if (!s->pointer_right && !right) s->pointer_pending&=(uint8_t)~THERON_PAD_II;
+    }
     s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
     s->pointer_left=left; s->pointer_right=right;
     if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,
         left || (s->pointer_pending&THERON_PAD_I),
         right || (s->pointer_pending&THERON_PAD_II));
+}
+
+bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
+    bool right,bool down,bool focused)
+{
+    if (!s || !s->bridge || s->mouse) return false;
+    bool left_held=s->pointer_seen && s->pointer_left;
+    bool right_held=s->pointer_seen && s->pointer_right;
+    if (right) right_held=down;
+    else left_held=down;
+    theron_v1_native_frontend_pointer(s,x,y,left_held,right_held,focused);
+    return true;
 }
 
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,

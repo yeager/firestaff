@@ -14723,3 +14723,10 @@ The native service follows the source's packed 12-by-12 glyph expansion
 and restores its mapped banks. The bitmap-only asset is authenticated
 separately. The live JP test checks the expanded destination bytes against
 the original card's bitmap data.
+
+## 2026-12-18 — advance selected records and preserve input edges
+
+The selected record counter and pointer helper follow the regional source
+caller. Native standard-pad input retains ordered SDL button edges and
+discards a released click when its target moves. Absolute VDC stores
+account for the HuC6280 I/O wait cycle.

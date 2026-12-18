@@ -1,5 +1,6 @@
 #include "theron_v1_native_frontend.h"
 #include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_host_pointer_pad.h"
 #include "theron_v1_cd_toc.h"
 #include "theron_v1_track19_inventory.h"
 #include "theron_v1_track02.h"
@@ -772,6 +773,26 @@ int main(int argc,char **argv)
                         pointer_probe.context=pointer_probe.port->sample_context;
                         pointer_probe.port->sample_held=probe_pointer_sample;
                         pointer_probe.port->sample_context=&pointer_probe;
+                        /* Exercise independent pending edges against the live
+                         * standard pad before the game cursor is active. */
+                    }
+                    if (pointer_short && game_frames==1u) {
+                        TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
+                        TheronV1HostPointerCursor cursor=
+                            theron_v1_host_pointer_cursor(ram,8192u,jp,true);
+                        assert(port && port->sample_held && !cursor.valid);
+                        uint8_t select=port->select;
+                        port->select=1; /* Observe without consuming button edges. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        uint8_t both=pointer_probe.sample(pointer_probe.context,0);
+                        assert((both&(THERON_PAD_I|THERON_PAD_II))==(THERON_PAD_I|THERON_PAD_II));
+                        theron_v1_native_frontend_pointer(s,101,100,false,true,true);
+                        uint8_t moved=pointer_probe.sample(pointer_probe.context,0);
+                        assert((moved&(THERON_PAD_I|THERON_PAD_II))==THERON_PAD_II);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        port->select=select;
                     }
                     if (run_stage) {
                         if (game_frames<=240) held=THERON_PAD_RUN;
@@ -794,9 +815,13 @@ int main(int argc,char **argv)
                         (tick-240u)%60u<20u ? THERON_PAD_I : 0;
                 }
                 if (pointer_stage) {
-                    theron_v1_native_frontend_pointer(s,160,100,pointer_click,false,true);
-                    if (pointer_short && pointer_click)
-                        theron_v1_native_frontend_pointer(s,160,100,false,false,true);
+                    if (pointer_short && pointer_click) {
+                        /* Both host edges arrive before the next pad sample. */
+                        assert(theron_v1_native_frontend_pointer_button(s,160,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,160,100,false,false,true));
+                    } else {
+                        theron_v1_native_frontend_pointer(s,160,100,pointer_click,false,true);
+                    }
                 }
                 assert(theron_v1_native_frontend_pad(s,held,true));
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -835,7 +860,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x50dfu));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x56e7u));
         }
         if (idle_stage) {
 

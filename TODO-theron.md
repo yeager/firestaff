@@ -3575,3 +3575,8 @@ and interactive play against original media.
 
 Verify subsequent record processing after the native JP $F1C8 return and
 compare dungeon scanout and interactive play against original media.
+
+## 2026-12-18 — continue the selected-record caller
+
+Trace the next regional record selection after JP $575E / US $56E7 and
+verify native dungeon scanout and interactive keyboard and mouse play.

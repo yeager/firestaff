@@ -13175,7 +13175,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     if (mode<THERON_HOST_PAD_TITLE_RUN || mode>THERON_HOST_PAD_DUNGEON ||
         !m11_game_view_is_theron(view) || view->pauseReasons || view->gameWon ||
         view->dialogOverlayActive || view->mapOverlayActive ||
-        view->inventoryPanelActive || view->graphicsPopupActive || !SDL_GetKeyboardFocus()) {
+        view->inventoryPanelActive || view->graphicsPopupActive || !SDL_GetKeyboardFocus() ||
+        (view->theronNativeFrontend && SDL_GetKeyboardFocus()!=M11_Render_GetWindow())) {
         (void)theron_v1_host_physical_pad_publish(port,0,false);
         if (port->mouse_clock)
             (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
@@ -13233,7 +13234,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         }
     }
     if (port->mouse_clock) {
-        if (!SDL_GetMouseFocus())
+        if (!SDL_GetMouseFocus() || (view->theronNativeFrontend &&
+            SDL_GetMouseFocus()!=M11_Render_GetWindow()))
             return theron_v1_scene_physical_pad_mouse_update(port,0,0,
                 theron_v1_host_mouse_buttons(held,false,false));
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -13254,7 +13256,7 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
          * available as physical buttons alongside keyboard/gamepad motion. */
         held=theron_v1_host_native_direction_chord(held,
             (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
-            SDL_GetMouseFocus()!=NULL);
+            SDL_GetMouseFocus()!=NULL && SDL_GetMouseFocus()==M11_Render_GetWindow());
         return theron_v1_host_physical_pad_publish(port,held,true);
     }
     if (view->theronNativeFrontend) {
@@ -13262,7 +13264,7 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             M11_GameView_TheronNativePanelBitsAt(view->pointerX,view->pointerY) : 0;
         held=theron_v1_host_native_mouse_pad(mode,held,panel,
             (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
-            SDL_GetMouseFocus()!=NULL);
+            SDL_GetMouseFocus()!=NULL && SDL_GetMouseFocus()==M11_Render_GetWindow());
         return theron_v1_host_physical_pad_publish(port,held,true);
     }
     if (mouse&SDL_BUTTON_RMASK) held|=THERON_PAD_II;
@@ -13291,6 +13293,31 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
         theron_v1_native_cold_runtime_pad(runtime));
 }
 
+/* Preserve SDL button edges in event order for the native standard-pad
+ * pointer. SDL_GetMouseState reflects the final state after event pumping. */
+static bool m11_theron_native_pointer_button(M11_GameViewState *view,
+    int window_x,int window_y,bool right,bool down)
+{
+    TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
+    if (!native) return false;
+    int px=-1,py=-1,nx,ny,w=0,h=0;
+    if (M11_Render_MapWindowToFramebuffer(window_x,window_y,&px,&py) &&
+        M11_Render_GetContentSize(&w,&h) &&
+        theron_v1_host_pointer_presented_point(px,py,w,h,&nx,&ny)) {
+        px=nx; py=ny;
+    } else { px=-1; py=-1; }
+    SDL_Window *window=M11_Render_GetWindow();
+    return theron_v1_native_frontend_pointer_button(native,px,py,right,down,
+        window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window);
+}
+
+static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
+{
+    return view && view->active && !view->pauseReasons && !view->gameWon &&
+        !view->dialogOverlayActive && !view->mapOverlayActive &&
+        !view->inventoryPanelActive && !view->graphicsPopupActive;
+}
+
 /* Observe held host controls. Host loop iterations are not source IRQs.
  * Sampling is unavailable while the SDL window lacks focus. */
 static void m11_theron_observe_host_motion(M11_GameViewState *view,
@@ -13302,8 +13329,9 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
         TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
             THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,port);
-        if (port) (void)theron_v1_native_frontend_pad(native,port->held,
-            SDL_GetKeyboardFocus()!=NULL);
+        SDL_Window *window=M11_Render_GetWindow();
+        bool focused=window && SDL_GetKeyboardFocus()==window;
+        if (port) (void)theron_v1_native_frontend_pad(native,port->held,focused);
         /* Map through the actual presenter, bypassing legacy control-panel
          * hit testing. The native presenter scales the full VDC raster. */
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -13323,7 +13351,8 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
         }
         theron_v1_native_frontend_pointer(native,px,py,
             (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0,
-            SDL_GetMouseFocus()!=NULL && SDL_GetKeyboardFocus()!=NULL);
+            focused && SDL_GetMouseFocus()==window &&
+                m11_theron_native_pointer_available(view));
         return;
     }
     if (!m11_game_view_is_theron(view)) {
@@ -13994,6 +14023,23 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
     g_m11_debug_polled_event_counter = 0;
     g_m11_debug_polled_at_counter = 0;
     while (SDL_PollEvent(&ev)) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        bool native_button_down=ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN;
+        bool native_button_up=ev.type==SDL_EVENT_MOUSE_BUTTON_UP;
+#else
+        bool native_button_down=ev.type==SDL_MOUSEBUTTONDOWN;
+        bool native_button_up=ev.type==SDL_MOUSEBUTTONUP;
+#endif
+        if ((native_button_down || native_button_up) &&
+            m11_theron_native_pointer_available(gameView) &&
+            M11_GameView_TheronNative(gameView) &&
+            (ev.button.button==SDL_BUTTON_LEFT || ev.button.button==SDL_BUTTON_RIGHT)) {
+            SDL_Window *window=M11_Render_GetWindow();
+            /* Events from another SDL window cannot target this game. */
+            if (!window || ev.button.windowID!=SDL_GetWindowID(window)) continue;
+            if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down)) continue;
+        }
         Uint32 rawWindow;
         unsigned rawUsb;
         int rawDown;

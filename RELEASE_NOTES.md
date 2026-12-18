@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve quick Theron mouse clicks and account for absolute VDC write waits.
+
 - Support the Theron JP alternate glyph transfer using an authenticated,
   user-local bitmap asset.
 

@@ -76,6 +76,11 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool fo
  * ownership after keyboard/gamepad takeover. Unfocused samples release it. */
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *,int x,int y,
     bool left,bool right,bool focused);
+/* Publish an ordered host button edge even when a full click occurs between
+ * pointer polls. Coordinates use the same presented raster as pointer().
+ * Returns false when this session does not own standard-pad pointer input. */
+bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *,int x,int y,
+    bool right,bool down,bool focused);
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused);
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */
