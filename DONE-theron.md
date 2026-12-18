@@ -14842,3 +14842,10 @@ Paired live probes check the record name, 409-byte payload, checksum and
 return frames. The panel then resets its state and returns to the stage.
 The selected-list path also follows the pointer adjustment and nested
 decode through the next source call.
+
+## 2026-12-18 — resume the stage stream after the backup panel
+
+The System Card and VDC wait accept the source-defined mixed-bank caller
+layout. The stage-root walker validates the frames beyond the saved stream
+pointer. The stream reader transfers the live bytes and calls the RAM
+dispatcher, which follows the live $0E table entry to $35F6.

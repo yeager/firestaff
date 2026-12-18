@@ -429,6 +429,8 @@ def compile_owner(source, work, cc):
     for name in ("loaded_loop_list_choice_adjust","loaded_stage_panel_flags"):
         if f"static TheronV1LoadedEntryResult {name}(" in source:
             names += (name,)
+    if "static TheronV1LoadedEntryResult loaded_stage_stream_49bb(" in source:
+        names += ("loaded_stage_stream_49bb",)
     code = SHIM + "\n".join(extract(source, n) for n in names)
     if "cpu->pc==0x4316u" in source:
         begin = source.index("    if (b && b->bound && cpu && cycles && cpu->pc==0x4316u")
@@ -442,12 +444,13 @@ memcpy(bus.mem,mem,65536);
 uint8_t mpr[8]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
 memcpy(bus.mpr,mpr,8);
 if (owner==52 || owner==53 || owner==54) bus.mpr[3]=0x81;
-if (owner==54 || owner==56 || owner==58) bus.mpr[4]=0x69;
-if (owner==56 || owner==58) bus.mpr[3]=0x81;
+if (owner==54 || owner==56 || owner==58 || owner==59) bus.mpr[4]=0x69;
+if (owner==56 || owner==58 || owner==59) bus.mpr[3]=0x81;
 bus.bound=true;
 TheronV1SceneColdMappedBus *b=&bus;
 int result;
-if (owner == 57) result=CHOICE_ADJUST;
+if (owner == 59) result=STAGE_STREAM_49BB;
+else if (owner == 57) result=CHOICE_ADJUST;
 else if (owner == 58) result=STAGE_FLAGS;
 else if (owner == 56) result=STAGE_SLOTS;
 else if (owner == 54) result=STAGE_DIRECTORY;
@@ -516,6 +519,7 @@ return result;
                       ("LOOP_GATE", "loaded_loop_resumed_gate"),
                       ("LOOP_ADVANCE", "loaded_loop_nested_advance")):
         code = code.replace(key, f"{name}(b,cpu,cycles,jp!=0)" if name in names else "-1")
+    code = code.replace("STAGE_STREAM_49BB", "loaded_stage_stream_49bb(b,cpu,cycles)" if "loaded_stage_stream_49bb" in names else "-1")
     code = code.replace("CHOICE_ADJUST", "loaded_loop_list_choice_adjust(b,cpu,cycles,jp!=0)" if "loaded_loop_list_choice_adjust" in names else "-1")
     code = code.replace("STAGE_FLAGS", "loaded_stage_panel_flags(b,cpu,cycles)" if "loaded_stage_panel_flags" in names else "-1")
     code = code.replace("STAGE_SLOTS", "loaded_stage_panel_slots(b,cpu,cycles)" if "loaded_stage_panel_slots" in names else "-1")
@@ -630,6 +634,10 @@ def resume_frames(owner, jp, off):
     if owner == "loop-pair-nested":
         return [(0, 0x5564 if jp else 0x54ea), (2, 0x590d if jp else 0x5893),
                 (6, 0x579c if jp else 0x5722), (11, root)]
+    if owner == "stage-stream-49bb":
+        # Two saved stream-pointer bytes follow the stage call frames.
+        return ([(0,0x49bc),(2,0x42bc),(4,0x429c),(8,0x401d)] if off>=0x26 else
+                [(0,0x42bc),(2,0x429c),(6,0x401d)])
     if owner == "choice-adjust":
         return [(2,0x578a if jp else 0x5710),(8,0x7777)]
     if owner == "stage-flags":
@@ -713,7 +721,7 @@ def resume_frames(owner, jp, off):
 RESUME_OWNERS = ("loop-resume", "loop-handler", "loop-pair", "loop-dispatch",
                  "loop-dispatch-resumed", "loop-swap", "loop-swap-resumed",
                  "loop-word", "loop-word-nested", "loop-handler-second", "loop-pair-nested",
-                 "loop-gate", "loop-advance-resumed", "loop-index", "item-advance-resumed", "loop-callback", "loop-delay", "loop-vdc", "loop-stream", "loop-word-advance", "loop-scale", "stage-jump", "stage-request", "stage-panel", "stage-directory", "scan-choice", "stage-slots", "choice-adjust", "stage-flags")
+                 "loop-gate", "loop-advance-resumed", "loop-index", "item-advance-resumed", "loop-callback", "loop-delay", "loop-vdc", "loop-stream", "loop-word-advance", "loop-scale", "stage-jump", "stage-request", "stage-panel", "stage-directory", "scan-choice", "stage-slots", "choice-adjust", "stage-flags", "stage-stream-49bb")
 
 def verify(dll, track, edition, owners, steps):
     jp = edition == "jp"
@@ -767,7 +775,7 @@ def verify(dll, track, edition, owners, steps):
             base = 0x54fc if jp else 0x5482
             spans = [(base, base + 10)]
         elif owner in RESUME_OWNERS:
-            bases = {"choice-adjust":(0x5af6,0x5a74), "stage-flags":(0x75b2,0x75b0), "stage-slots":(0x7d76,0x7d74), "scan-choice":(0x5df3,0x5d71), "loop-resume": (0x578b,0x5711), "loop-handler": (0x58dc,0x5862),
+            bases = {"stage-stream-49bb":(0x49bb,0x49bb), "choice-adjust":(0x5af6,0x5a74), "stage-flags":(0x75b2,0x75b0), "stage-slots":(0x7d76,0x7d74), "scan-choice":(0x5df3,0x5d71), "loop-resume": (0x578b,0x5711), "loop-handler": (0x58dc,0x5862),
                      "loop-pair": (0x553f,0x54c5), "loop-dispatch": (0x57f8,0x577e),
                      "loop-dispatch-resumed": (0x57f8,0x577e), "loop-swap": (0x57a6,0x572c),
                      "loop-swap-resumed": (0x57a6,0x572c), "loop-word": (0x57b9,0x573f),
@@ -784,7 +792,9 @@ def verify(dll, track, edition, owners, steps):
                      "loop-swap-resumed":19, "loop-word":12, "loop-word-nested":29,
                      "loop-handler-second":10, "loop-pair-nested":22, "loop-gate":12,
                      "loop-advance-resumed":19, "loop-index":60, "item-advance-resumed":12, "loop-callback":13, "loop-delay":16, "loop-vdc":15, "loop-stream":16, "loop-word-advance":14, "loop-scale":12, "stage-jump":3, "stage-request":0,"stage-panel":0,"stage-directory":0}
-            if owner == "choice-adjust":
+            if owner == "stage-stream-49bb":
+                spans=[(base,base+22),(0x49e1,0x49e8)]
+            elif owner == "choice-adjust":
                 spans=[(base,base+78)]
             elif owner == "stage-flags":
                 spans=[(base,base+22)]
@@ -877,7 +887,7 @@ def verify(dll, track, edition, owners, steps):
                         "loop-handler-second":39, "loop-pair-nested":40, "loop-gate":41,
                         "loop-advance-resumed":42, "loop-index":43, "item-advance-resumed":44, "loop-callback":45,
                         "loop-delay":46, "loop-vdc":47, "loop-stream":48,
-                        "loop-word-advance":49, "loop-scale":50, "stage-jump":51, "stage-request":52,"stage-panel":53,"stage-directory":54,"scan-choice":55,"stage-slots":56,"choice-adjust":57,"stage-flags":58}[owner]
+                        "loop-word-advance":49, "loop-scale":50, "stage-jump":51, "stage-request":52,"stage-panel":53,"stage-directory":54,"scan-choice":55,"stage-slots":56,"choice-adjust":57,"stage-flags":58,"stage-stream-49bb":59}[owner]
         pcs = []
         for begin, end in spans:
             pc = begin
@@ -893,6 +903,7 @@ def verify(dll, track, edition, owners, steps):
                          (owner == "loop-word" and target == base+34))) and
                     not (owner == "loop-advance-resumed" and op == 0x80 and target == base-44) and
                     not (owner == "stage-jump" and op == 0x4c and target == 0x40f5) and
+                    not (owner == "stage-stream-49bb" and op == 0x20 and target == 0x4f5e) and
                     not (owner == "choice-adjust" and target == base+78) and
                     not (owner == "stage-directory" and ((op == 0xf0 and target == base+88) or
                          (op == 0x44 and target == (0x7d21 if jp else 0x7d1f)) or
@@ -942,6 +953,12 @@ def verify(dll, track, edition, owners, steps):
                 frame(mem, sp, 7, 0x578a if jp else 0x5710)
                 frame(mem, sp, 13, 0x7777)
                 mem[0x2004], mem[0x2005] = rng.randrange(256), rng.randrange(256)
+            elif owner == "stage-stream-49bb":
+                frames=resume_frames(owner,jp,pc-base)
+                for off,value in frames: frame(mem,sp,off,value)
+                ptr=0x5000 if i%2 else 0x50f0
+                mem[0x201c],mem[0x201d]=ptr&255,ptr>>8
+                for a in range(ptr,ptr+256): mem[a]=rng.randrange(256)
             elif owner in ("choice-adjust","stage-flags"):
                 frames=resume_frames(owner,jp,pc-base)
                 for off,value in frames: frame(mem,sp,off,value)
@@ -1361,7 +1378,7 @@ def verify(dll, track, edition, owners, steps):
                      "list-choice", "list-flag-test", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
             for pc in pcs:
                 off = pc - base
-                if owner in ("stage-directory","scan-choice","stage-slots","choice-adjust","stage-flags"):
+                if owner in ("stage-directory","scan-choice","stage-slots","choice-adjust","stage-flags","stage-stream-49bb"):
                     chain = resume_frames(owner,jp,off)
                 elif owner == "list-choice":
                     depth=0 if off<=12 else 1 if off<=15 else 2
@@ -1439,6 +1456,30 @@ def verify(dll, track, edition, owners, steps):
                     if result != -1 or state(cpu) != original or cycles.value != 999 or mem != before:
                         raise AssertionError(f"{edition}/{owner}: failed to reject frame at {pc:04x}")
                     unwind_checks += 1
+        if owner == "stage-stream-49bb":
+            # Follow the real BSR reader and descriptor setup to the
+            # external $4F5E call, retaining its source return frames.
+            mem=image.copy()
+            sp=0xe0
+            for depth,ret in resume_frames(owner,jp,0): frame(mem,sp,depth,ret)
+            mem[0x201c],mem[0x201d]=0xf0,0x50
+            expected=mem.copy()
+            cpu=CPU(base,0x33,0x44,0xfe,0,sp)
+            ref=CPU.from_buffer_copy(cpu)
+            for step_no in range(32):
+                wanted=reference(expected,ref)
+                cycles=C.c_uint(999)
+                result=dll.step((C.c_uint8 * 65536).from_buffer(mem),C.byref(cpu),
+                                C.byref(cycles),jp,owner_id)
+                if result!=1 or state(cpu)!=state(ref) or cycles.value!=wanted or mem!=expected:
+                    raise AssertionError(f"{edition}/{owner}: stream sequence at {cpu.pc:04x}")
+                if cpu.pc==0x4f5e:
+                    break
+            else:
+                raise AssertionError(f"{edition}/{owner}: stream did not reach service")
+            assert mem[0x4ec2:0x4ec6]==bytes((mem[0x51ef],mem[0x50f0],mem[0x50f1],0))
+            assert mem[0x2100|((cpu.sp+1)&255)]==0xd0
+            assert mem[0x2100|((cpu.sp+2)&255)]==0x49
         if owner == "choice-adjust":
             # Pin the two carry-control regressions independently of the
             # random instruction sweep. Both BCC outcomes must be observed.

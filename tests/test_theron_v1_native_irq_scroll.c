@@ -144,6 +144,45 @@ static void check_palette(FILE *f,unsigned sector)
     uint8_t mpr[]={0xff,0xf8,0x82,0x68,0x69,0x6a,0x6b,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* The far-call trampoline saves five MPRs. The caller saves the
+     * variable stream pointer between its two return frames and the
+     * actual stage root. Exercise that layout with original service code. */
+    {
+        static const uint8_t prefix[]={0xd4,0x3a,0x6b,0x6a,0x69,0x81,0x80,
+            0xd1,0x44,0xbc,0x42,0x9c,0x42};
+        const uint8_t pointers[][2]={{0x60,0x3e},{0x61,0x4d},{0x60,0xa2}};
+        const unsigned sp=0xe0, start=0x100u+sp+1u;
+        memcpy(ram+start,prefix,sizeof prefix);
+        ram[start+15]=0x1d; ram[start+16]=0x40;
+        for (unsigned j=0;j<sizeof pointers/sizeof pointers[0];j++) {
+            memcpy(ram+start+13,pointers[j],2);
+            TheronV1ColdCpu cpu={.pc=0x5732,.sp=sp,.p=4};
+            unsigned cycles=0;
+            assert(theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+            assert(cpu.pc==0x5734 && cpu.sp==sp && cycles==2);
+        }
+        for (unsigned i=0;i<sizeof prefix;i++) {
+            ram[start+i]^=1;
+            TheronV1ColdCpu cpu={.pc=0x5732,.sp=sp,.p=4};
+            unsigned cycles=0;
+            assert(!theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+            assert(cpu.pc==0x5732 && cpu.sp==sp);
+            ram[start+i]^=1;
+        }
+        ram[start+15]^=1;
+        TheronV1ColdCpu cpu={.pc=0x5732,.sp=sp,.p=4};
+        unsigned cycles=0;
+        assert(!theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+        ram[start+15]^=1;
+        /* A nested source stage call has the same saved pointer layout. */
+        ram[start+15]=0xc9; ram[start+16]=0x42;
+        ram[start+17]=0x60; ram[start+18]=0x3e;
+        ram[start+19]=0x1d; ram[start+20]=0x40;
+        assert(theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+        ram[start+19]^=1;
+        cpu.pc=0x5732; cpu.sp=sp;
+        assert(!theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+    }
     for (unsigned count=1;count<=2;count++) {
         ram[0x1fe]=0xd1; ram[0x1ff]=0x49;
         cd[base+0x18db]=0x05; cd[base+0x18dd]=(uint8_t)count;
@@ -159,6 +198,69 @@ static void check_palette(FILE *f,unsigned sector)
         assert(cd[base+0x18de]==0xe0 && cd[base+0x18df]==0x58);
         assert(cd[base+0x18dc]==9 && cd[base+0x18dd]==count-1);
         assert(cd[base+0x18db]==(count==1 ? 0 : 0x45));
+    }
+    free(cd);
+}
+/* Structural regression for source-defined $313F dispatch frames. */
+static void check_stage_dispatch(void)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    ram[0x113f]=0x7c; ram[0x1140]=0x56; ram[0x1141]=0x31;
+    static const uint8_t entries[][3]={{4,0x9b,0x32},{6,0xe7,0x32},
+        {0x0e,0xf6,0x35},{0x10,0x9f,0x36},{0x12,0xcc,0x36}};
+    for (unsigned i=0;i<sizeof entries/sizeof entries[0];i++) {
+        unsigned a=0x1156u+entries[i][0];
+        ram[a]=entries[i][1]; ram[a+1]=entries[i][2];
+    }
+    static const uint8_t stack[]={0x41,0x31,0,0,0x17,0x31,0x64,0x4f,
+        0xd0,0x49,0xbc,0x42,0x9c,0x42,0,0,0x1d,0x40};
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    TheronV1ColdCpu initial={.pc=0x313f,.sp=0xe0,.x=0x0e,.p=0};
+    TheronV1ColdCpu cpu=initial;
+    unsigned cycles=0;
+    assert(theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x35f6 && cpu.sp==0xe0 && cycles==7);
+    for (unsigned x=0;x<256;x++) if (x!=0x0e) {
+        cpu=initial; cpu.x=(uint8_t)x;
+        assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==initial.pc && cpu.sp==initial.sp && cpu.x==x);
+    }
+    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,13,16,17};
+    for (unsigned i=0;i<sizeof fixed/sizeof fixed[0];i++) {
+        unsigned a=0x1e1u+fixed[i]; ram[a]^=1; cpu=initial;
+        assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==initial.pc && cpu.sp==initial.sp); ram[a]^=1;
+    }
+    for (unsigned a=0x113f;a<=0x1141;a++) {
+        ram[a]^=1; cpu=initial;
+        assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles)); ram[a]^=1;
+    }
+    for (unsigned a=0x1164;a<=0x1165;a++) {
+        ram[a]^=1; cpu=initial;
+        assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles)); ram[a]^=1;
+    }
+    for (unsigned page=2;page<=6;page++) {
+        bus.mpr[page]^=1; cpu=initial;
+        assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles)); bus.mpr[page]^=1;
+    }
+    /* Legacy dispatches retain their own calling contexts. */
+    static const unsigned legacy[]={0,1,3,4};
+    for (unsigned i=0;i<sizeof legacy/sizeof legacy[0];i++) {
+        unsigned j=legacy[i]; memset(ram+0x1e1,0,32);
+        if (entries[j][0]==0x10) {
+            static const uint8_t frame[]={0x41,0x31,0,0,0x17,0x31,0x64,0x4f,
+                0xb1,0x49,0x1d,0x40};
+            memcpy(ram+0x1e1,frame,sizeof frame);
+        }
+        cpu=initial; cpu.x=entries[j][0];
+        assert(theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==(uint16_t)(entries[j][1]|(entries[j][2]<<8)) && cycles==7);
     }
     free(cd);
 }
@@ -219,6 +321,7 @@ int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp || !us) return 77;
+    check_stage_dispatch();
     check(jp,0x4d0); check(us,0x4d1);
     puts("PASS JP/US authentic scroll early/full and selector entry"); return 0;
 }

@@ -695,6 +695,23 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         nz(&c,c.a); ++c.pc; n=2; break;
     case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
     case 0x7c:
+        /* $49BB's stage stream calls $4F5E, which invokes this RAM
+         * dispatcher. The live $0E index selects the $35F6 entry. */
+        if (c.pc==0x313fu && frame(b,c.sp,4,0x17,0x31) &&
+            frame(b,c.sp,6,0x64,0x4f) && frame(b,c.sp,8,0xd0,0x49)) {
+            BREQ(c.x==0x0eu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+                b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+                frame(b,c.sp,0,0x41,0x31) &&
+                frame(b,c.sp,4,0x17,0x31) &&
+                frame(b,c.sp,6,0x64,0x4f) &&
+                frame(b,c.sp,8,0xd0,0x49) &&
+                frame(b,c.sp,10,0xbc,0x42) &&
+                frame(b,c.sp,12,0x9c,0x42) &&
+                theron_v1_native_stage_root_frame(b,c.sp,16) &&
+                rd(b,(uint16_t)(addr+c.x),&lo) &&
+                rd(b,(uint16_t)(addr+c.x+1u),&hi) && lo==0xf6 && hi==0x35);
+            c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7; break;
+        }
         BREQ((c.x==4 || c.x==6 || c.x==0x10 || c.x==0x12) && rd(b,(uint16_t)(addr+c.x),&lo) &&
             rd(b,(uint16_t)(addr+c.x+1u),&hi));
         BREQ(c.x==4 ? (lo==0x9b && hi==0x32) :

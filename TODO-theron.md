@@ -3616,3 +3616,7 @@ $E033 in the stage caller. Extend the source-owned transfer for this
 mapping and return frame, then continue toward dungeon scanout and
 interactive movement. The selected-list scripted path reaches JP $5B44 /
 US $5AC2 before its next unsupported call.
+
+The stage stream now reaches $35F6 through the RAM dispatcher. Continue
+from this source target and verify native dungeon scanout and interactive
+movement with original media.

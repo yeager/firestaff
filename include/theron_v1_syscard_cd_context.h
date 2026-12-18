@@ -27,7 +27,12 @@ static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
     uint8_t op,lo,hi;
     return b && b->mpr[2]==0x80 &&
         ((b->mpr[3]==0x81 && b->mpr[4]==0x79 && b->mpr[5]==0x7a && b->mpr[6]==0x7b) ||
-         (theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68)) &&
+         (theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68) ||
+         /* The panel returns through the mixed CD RAM window. Its outer
+          * stage frames distinguish it from the contiguous bank case. */
+         (b->mpr[3]==0x81 && b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+          theron_v1_syscard_ad_frame(b,sp,off+12u,0x42bc) &&
+          theron_v1_syscard_ad_frame(b,sp,off+14u,0x429c))) &&
         theron_v1_syscard_ad_frame(b,sp,off,0x36be) &&
         theron_v1_syscard_ad_frame(b,sp,off+2u,0x3141) &&
         theron_v1_syscard_ad_frame(b,sp,off+6u,0x3117) &&

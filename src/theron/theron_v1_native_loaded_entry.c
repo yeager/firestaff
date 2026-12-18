@@ -7089,6 +7089,59 @@ static TheronV1LoadedEntryResult loaded_vector_install(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* $49BB reads the stage stream before calling $4F5E. This invocation
+ * retains the stage caller's $42BC/$429C frames and a saved stream pointer. */
+static TheronV1LoadedEntryResult loaded_stage_stream_49bb(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0x44,0x24,0xc8,0xb1,0x1c,0x8d,0xc3,0x4e,0xc8,0xb1,0x1c,0x8d,
+        0xc4,0x4e,0x9c,0xc5,0x4e,0xa9,0x07,0x20,0x5e,0x4f};
+    static const uint8_t reader[]={0xc8,0xb1,0x1c,0x8d,0xc2,0x4e,0x60};
+    uint8_t lo,hi,v;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+      b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x80 &&
+      b->mpr[3]==0x81 && b->mpr[4]==0x69 && b->mpr[5]==0x6a &&
+      b->mpr[6]==0x6b && b->mpr[7]==0);
+    bool sub=cpu->pc>=0x49e1u && cpu->pc<=0x49e7u;
+    G(dir_frame(b,cpu->sp,sub ? 2u : 0u,0x42bc) &&
+      dir_frame(b,cpu->sp,sub ? 4u : 2u,0x429c) &&
+      (!sub || dir_frame(b,cpu->sp,0,0x49bc)) &&
+      theron_v1_native_stage_root_frame(b,cpu->sp,sub ? 8u : 6u));
+    for (unsigned i=0;i<sizeof code;i++) G(R((uint16_t)(0x49bbu+i),&v) && v==code[i]);
+    for (unsigned i=0;i<sizeof reader;i++) G(R((uint16_t)(0x49e1u+i),&v) && v==reader[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x49bb:
+        G(push(b,&c,0x49) && push(b,&c,0xbc)); c.pc=0x49e1; n=8; break;
+    case 0x49bd: case 0x49c3: case 0x49e1:
+        ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x49be: case 0x49c4: case 0x49e2:
+        G(R(0x201c,&lo) && R(0x201d,&hi) &&
+          R((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a));
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x49c0: case 0x49c6: case 0x49e4:
+        G(W(c.pc==0x49c0 ? 0x4ec3 : c.pc==0x49c6 ? 0x4ec4 : 0x4ec2,c.a));
+        c.pc+=3; n=5; break;
+    case 0x49c9: G(W(0x4ec5,0)); c.pc+=3; n=5; break;
+    case 0x49cc: c.a=7; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x49ce:
+        G(push(b,&c,0x49) && push(b,&c,0xd0)); c.pc=0x4f5e; n=7; break;
+    case 0x49e7:
+        G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi) && lo==0xbc && hi==0x49);
+        c.pc=0x49bd; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef W
+#undef R
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 /* IRQ graphics calls the $563D selector in bank $82. The same logical
  * address in bank $80 belongs to the loaded tile helper. */
 static TheronV1LoadedEntryResult loaded_irq_selector(TheronV1SceneColdMappedBus *b,
@@ -13104,6 +13157,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_4433_owns(cpu->pc))
         return theron_v1_native_stage_4433_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        ((cpu->pc>=0x49bbu && cpu->pc<=0x49ceu) ||
+         (cpu->pc>=0x49e1u && cpu->pc<=0x49e7u && dir_frame(b,cpu->sp,0,0x49bc))))
+        return loaded_stage_stream_49bb(b,cpu,cycles);
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_49d3_owns(cpu->pc) &&
         (cpu->pc<0x4f31u || cpu->pc>=0x4f48u || dir_frame(b,cpu->sp,0,0x4f49) ||
          dir_frame(b,cpu->sp,0,0x4f0a) || dir_frame(b,cpu->sp,0,0x4304)))

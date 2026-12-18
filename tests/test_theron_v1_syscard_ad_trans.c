@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_ad_trans.h"
+#include "theron_v1_syscard_cd_context.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,6 +34,50 @@ static void setup(TheronV1SceneColdMappedBus *b)
     ram[0xf8]=5; ram[0xfa]=0; ram[0xfb]=0x20;
     ram[0xfc]=0x12; ram[0xfd]=0x34; ram[0xfe]=0x56;
 }
+
+/* $4297/$429A save the stream pointer, in high/low stack order, after
+ * $42BC/$429C. The pointer is data and can vary across iterations. */
+static void test_outer_context(void)
+{
+    TheronV1SceneColdMappedBus b;
+    setup(&b);
+    const uint8_t mixed[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    memcpy(b.mpr,mixed,sizeof mixed);
+    ram[0x1ec+12]=0xbc; ram[0x1ec+13]=0x42;
+    ram[0x1ec+14]=0x9c; ram[0x1ec+15]=0x42;
+    const uint16_t pointers[]={0x604d,0x614d,0x60a2,0x7f01};
+    for (unsigned i=0;i<sizeof pointers/sizeof pointers[0];++i) {
+        /* PHA $1C followed by PHA $1D puts the high byte on top. */
+        ram[0x1ec+16]=(uint8_t)(pointers[i]>>8);
+        ram[0x1ec+17]=(uint8_t)pointers[i];
+        assert(theron_v1_syscard_ad_outer(&b,0xeb,0));
+    }
+    const unsigned frame_offsets[]={0,2,6,8,10,12,14};
+    for (unsigned i=0;i<sizeof frame_offsets/sizeof frame_offsets[0];++i) {
+        for (unsigned j=0;j<2;++j) {
+            unsigned off=0x1ec+frame_offsets[i]+j;
+            ram[off]^=1;
+            assert(!theron_v1_syscard_ad_outer(&b,0xeb,0));
+            ram[off]^=1;
+        }
+    }
+    for (unsigned i=2;i<=6;++i) {
+        b.mpr[i]^=1;
+        assert(!theron_v1_syscard_ad_outer(&b,0xeb,0));
+        b.mpr[i]^=1;
+    }
+    ram[0x16bd]^=1;
+    assert(!theron_v1_syscard_ad_outer(&b,0xeb,0));
+    ram[0x16bd]^=1;
+    /* Existing alternate mixed and contiguous stage mappings still work. */
+    b.mpr[4]=0x79; b.mpr[5]=0x7a; b.mpr[6]=0x7b;
+    assert(theron_v1_syscard_ad_outer(&b,0xeb,0));
+    for (unsigned first=0x6c;first<=0x84;first+=4) {
+        for (unsigned j=0;j<4;++j) b.mpr[3+j]=(uint8_t)(first+j);
+        assert(theron_v1_syscard_ad_outer(&b,0xeb,0));
+    }
+}
+
 static void run(void)
 {
     TheronV1SceneColdMappedBus b; setup(&b);
@@ -70,4 +115,4 @@ static void run(void)
     }
     assert(c.pc==0x36bf && c.a==4);
 }
-int main(void) { run(); puts("AD_TRANS source boundaries passed"); }
+int main(void) { test_outer_context(); run(); puts("AD_TRANS source boundaries passed"); }

@@ -1,4 +1,5 @@
 #include "theron_v1_native_irq_scroll.h"
+#include "theron_v1_native_boot_pointer.h"
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 {
     if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c->sp),v)) return false;
@@ -91,13 +92,17 @@ bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *b,
     bool irq=cpu->pc>=0x5756u && cpu->pc<=0x57a4u;
     if (!fg && !irq) return false;
     if (fg) {
+        /* The two bytes after $42BC/$429C are the saved $1D/$1C
+         * stream pointer, not a return address. The stage-root walker
+         * validates the genuine frames beyond that variable pointer. */
         static const uint8_t stack[]={0xd4,0x3a,0x6b,0x6a,0x69,0x81,0x80,
-            0xd1,0x44,0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40};
+            0xd1,0x44,0xbc,0x42,0x9c,0x42};
         uint8_t v;
         if (b->mpr[3]!=0x68) return false;
         for (unsigned i=0;i<sizeof stack;i++)
             if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+i+1u)),&v) ||
                 v!=stack[i]) return false;
+        if (!theron_v1_native_stage_root_frame(b,cpu->sp,15)) return false;
     } else {
         if (!frame(b,cpu->sp,0,0x49d1) ||
             !bytes(b,0x49cf,caller,sizeof caller)) return false;

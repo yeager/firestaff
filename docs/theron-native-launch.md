@@ -839,3 +839,8 @@ slot transfer and write. They compare the written record with the live
 source payload and verify its checksum. The populated delete tests also
 cover the first, middle, last and missing names. The current write
 projection supports an empty directory or an exact-length overwrite.
+
+The stage-stream continuation follows the mixed-bank System Card and VDC
+wait callers. The saved stream pointer may vary. The stage-root walker
+checks the source return frames beyond it. The live dispatcher entry $0E
+selects $35F6. Reaching that target does not establish dungeon gameplay.
