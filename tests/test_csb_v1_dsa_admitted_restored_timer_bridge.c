@@ -343,10 +343,14 @@ int main(void)
     actions[0].program_word_count = 3;
     actions[0].program_words = sound;
     actions[0].program_word_count = (int)(sizeof(sound) / sizeof(sound[0]));
-    check(!csb_v1_csbwin_dsa_execute_restored_timer_pc34(
+    check(csb_v1_csbwin_dsa_execute_restored_timer_pc34(
               &boot, &handoff, &session, &location, 0u, &bridge) &&
-              !boot.runtime.csbwin_dsa_sound_receipt.valid,
-          "CSBWin SOUND stays fail-closed without an original custom-sound backend");
+              bridge.sound_core && bridge.sound_notification_count == 1u &&
+              boot.runtime.csbwin_dsa_sound_receipt.valid &&
+              boot.runtime.csbwin_dsa_sound_receipt.sound_number == 7 &&
+              boot.runtime.csbwin_dsa_sound_receipt.volume == 100 &&
+              boot.runtime.csbwin_dsa_sound_receipt.flags == 3,
+          "CSBWin SOUND records the source request without claiming playback");
     actions[0].program_words = discard_text;
     actions[0].program_word_count = (int)(sizeof(discard_text) /
                                           sizeof(discard_text[0]));

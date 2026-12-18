@@ -3769,6 +3769,60 @@ static int csb_v1_runtime_dispatch_saved_csbwin_falsewall_clear(
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 
+/* CSBWin DisplayCharacterDamage (CSBCode.cpp:7533-7559) stores a
+ * TIMER pool index in the champion. A restored TIMER index is distinct
+ * from the runtime event index. Refresh both representations in place. */
+static int csb_v1_runtime_refresh_csbwin_damage_timer(
+    CSB_V1_RuntimeProfile *profile, int timer_index, int champion_index)
+{
+    CSB_V1_CSBWin512TimerSummary *timer;
+    struct DM1_EventQueue_V1 *queue = &profile->timeline_queue;
+    uint32_t old_time, old_map_time;
+    uint8_t old_level;
+    int ordinal, event_index = -1;
+
+    if (!profile->csbwin_body_runtime_summary_valid || timer_index < 0 ||
+        timer_index >= profile->csbwin_timer_summary_count ||
+        profile->game_time > 0x00fffffau ||
+        profile->current_level < 0 || profile->current_level > 255) return 0;
+    timer = &profile->csbwin_timers[timer_index];
+    if (!timer->valid || timer->truncated || timer->source_index != timer_index ||
+        timer->function != DM1_EVENT_HIDE_DAMAGE_RECEIVED ||
+        timer->ubyte5 != champion_index) return 0;
+    for (ordinal = 0; ordinal < queue->eventCount; ++ordinal) {
+        int candidate = queue->timeline[ordinal];
+        uint16_t slot;
+        if (candidate < 0 || candidate >= DM1_EVENT_MAX_COUNT) return 0;
+        slot = profile->csbwin_timeline_event_queue_slot[candidate];
+        if (slot < profile->csbwin_timer_queue_summary_count &&
+            profile->csbwin_timer_queue[slot] == timer_index) {
+            if (event_index >= 0) return 0;
+            event_index = candidate;
+        }
+    }
+    if (event_index < 0 ||
+        queue->events[event_index].type != timer->function ||
+        queue->events[event_index].priority != timer->ubyte5 ||
+        queue->events[event_index].map_time != DM1_MAP_TIME_MAKE(timer->level, timer->time))
+        return 0;
+
+    old_time = timer->time;
+    old_level = timer->level;
+    old_map_time = queue->events[event_index].map_time;
+    timer->time = profile->game_time + 5u;
+    timer->level = (uint8_t)profile->current_level;
+    queue->events[event_index].map_time = DM1_MAP_TIME_MAKE(timer->level, timer->time);
+    if (!dm1v1_event_fix_existing_placement(queue, event_index) ||
+        !csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile)) {
+        timer->time = old_time;
+        timer->level = old_level;
+        queue->events[event_index].map_time = old_map_time;
+        (void)dm1v1_event_fix_existing_placement(queue, event_index);
+        return 0;
+    }
+    return 1;
+}
+
 static void csb_v1_runtime_apply_pending_champion_damage(
     CSB_V1_RuntimeProfile *profile)
 {
@@ -3804,6 +3858,8 @@ static void csb_v1_runtime_apply_pending_champion_damage(
         {
             int existing = champion->HideDamageReceivedEventIndex;
             struct DM1_EventQueue_V1 *queue = &profile->timeline_queue;
+            if (csb_v1_runtime_refresh_csbwin_damage_timer(
+                    profile, existing, champion_index)) continue;
             if (existing >= 0 && existing < queue->maxEvents &&
                 existing < DM1_EVENT_MAX_COUNT &&
                 queue->events[existing].type == DM1_EVENT_HIDE_DAMAGE_RECEIVED &&
@@ -12271,7 +12327,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
     return moved_count;
 }
 
-int csb_v1_runtime_f0267_move_original_object(
+static int csb_v1_runtime_f0267_move_original_object_with_cell(
     CSB_V1_RuntimeProfile *profile,
     uint16_t thing,
     int source_level,
@@ -12279,7 +12335,8 @@ int csb_v1_runtime_f0267_move_original_object(
     int source_map_y,
     int destination_level,
     int destination_map_x,
-    int destination_map_y)
+    int destination_map_y,
+    int destination_cell)
 {
     CSB_V1_DungeonData *dungeon;
     uint16_t moved_thing;
@@ -12310,7 +12367,8 @@ int csb_v1_runtime_f0267_move_original_object(
 
     /* F0267 resolves the complete transit chain before either F0276 call.
      * Only the source and final destination participate in sensor processing. */
-    moved_thing = thing;
+    moved_thing = (uint16_t)((thing & 0x3fffu) |
+                             ((destination_cell & 3) << 14));
     (void)csb_v1_runtime_resolve_object_transit_chain(
         profile, dungeon, source_map_x, &destination_level,
         &destination_map_x, &destination_map_y, &moved_thing, 0, 0);
@@ -12325,9 +12383,9 @@ int csb_v1_runtime_f0267_move_original_object(
     {
         int same_square = source_level == destination_level &&
             source_map_x == destination_map_x && source_map_y == destination_map_y;
-        csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
-            profile, dungeon, thing, source_level, source_map_x, source_map_y,
-            0, same_square ? 1 : -1);
+        if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, thing, source_level, source_map_x, source_map_y,
+                0, same_square ? 1 : -1)) return 0;
         if (!csb_v1_runtime_unlink_thing_from_square(
                 dungeon, thing, source_level, source_map_x, source_map_y)) return 0;
         if (!csb_v1_runtime_append_thing_to_square_tail(
@@ -12337,11 +12395,21 @@ int csb_v1_runtime_f0267_move_original_object(
                 dungeon, thing, source_level, source_map_x, source_map_y);
             return 0;
         }
-        csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
-            profile, dungeon, moved_thing, destination_level,
-            destination_map_x, destination_map_y, 1, same_square ? 1 : -1);
+        if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, moved_thing, destination_level,
+                destination_map_x, destination_map_y, 1, same_square ? 1 : -1)) return 0;
     }
     return 1;
+}
+
+int csb_v1_runtime_f0267_move_original_object(
+    CSB_V1_RuntimeProfile *profile, uint16_t thing,
+    int source_level, int source_map_x, int source_map_y,
+    int destination_level, int destination_map_x, int destination_map_y)
+{
+    return csb_v1_runtime_f0267_move_original_object_with_cell(
+        profile, thing, source_level, source_map_x, source_map_y,
+        destination_level, destination_map_x, destination_map_y, (thing >> 14) & 3);
 }
 
 /* CSBWin MoveObject.cpp::FindCellSource/FindCellDestination, restricted to
@@ -12358,12 +12426,9 @@ static int csb_v1_runtime_dsa_move_object(
 {
     CSB_V1_RuntimeProfile *profile = (CSB_V1_RuntimeProfile *)user;
     CSB_V1_DungeonData *dungeon;
-    CSB_V1_F0163F0164ObjectMoveReceiptPc34 receipt;
+    CSB_V1_F0141G0209ObjectInfoReceiptPc34 object_info;
     uint16_t selected = THING_NONE;
     uint16_t current;
-    uint16_t moved;
-    uint8_t *destination_first;
-    uint8_t *destination_tail = NULL;
     int source_level = (int)((source_location >> 10) & 0x3fu);
     int source_x = (int)((source_location >> 5) & 0x1fu);
     int source_y = (int)(source_location & 0x1fu);
@@ -12389,11 +12454,7 @@ static int csb_v1_runtime_dsa_move_object(
                                       destination_y) < 0) {
         return 1; /* MoveObject returns an ignored source/destination error. */
     }
-    if (destination_depth != 0u ||
-        (source_level == destination_level && source_x == destination_x &&
-         source_y == destination_y)) {
-        return 1;
-    }
+    if (destination_depth != 0u) return 1;
     if (source_position_bits == UINT32_MAX) {
         source_position_bits = 1u << ((source_location >> 16) & 3u);
     }
@@ -12426,26 +12487,36 @@ static int csb_v1_runtime_dsa_move_object(
     }
     if (guard == 128) return 0;
     if (selected == THING_NONE || selected == THING_ENDOFLIST) return 1;
-    if (!csb_v1_runtime_f0163_f0164_object_move_receipt_pc34(
-            dungeon, selected, source_level, source_x, source_y,
-            destination_level, destination_x, destination_y, &receipt)) {
-        return 0;
+    if (!csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+            dungeon, selected, &object_info)) return 0;
+    if (source_level == destination_level && source_x == destination_x &&
+        source_y == destination_y) {
+        int square = csb_v1_dungeon_get_raw_square(
+            dungeon, source_level, source_x, source_y);
+        uint16_t moved = selected;
+        /* FindCellSource and FindCellDestination issue separate MoveObject
+         * calls even for the same square. Restrict this path to corridors:
+         * transit squares require the placement's F0267 transit resolution. */
+        if (square < 0 || ((square >> 5) & 7) != DM1_SQUARE_CORRIDOR ||
+            destination_position != ((selected >> 14) & 3)) return 1;
+        if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, selected, source_level, source_x, source_y,
+                0, -1) ||
+            !csb_v1_runtime_unlink_thing_from_square(
+                dungeon, selected, source_level, source_x, source_y) ||
+            !csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, moved, destination_level, destination_x, destination_y) ||
+            !csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                profile, dungeon, moved, destination_level, destination_x,
+                destination_y, 1, -1)) return 0;
+        return 1;
     }
-    moved = (uint16_t)((selected & 0x3fffu) |
-                       ((uint16_t)destination_position << 14));
-    destination_first = csb_v1_runtime_square_first_thing_ptr(
-        dungeon, destination_level, destination_x, destination_y);
-    if (!destination_first) return 0;
-    if (receipt.destination_tail_thing != THING_NONE &&
-        receipt.destination_tail_thing != THING_ENDOFLIST) {
-        destination_tail = csb_v1_runtime_mutable_thing_record(
-            dungeon, receipt.destination_tail_thing, NULL, &size);
-        if (!destination_tail || size < 2) return 0;
-        csb_v1_runtime_write_u16(destination_tail, moved);
-    } else {
-        csb_v1_runtime_write_u16(destination_first, moved);
-    }
-    return 1;
+    /* CSBWin MoveObject.cpp FindCellSource/FindCellDestination calls
+     * MoveObject for removal and placement. F0267 resolves transit and
+     * F0276 handles the source and final destination floor sensors. */
+    return csb_v1_runtime_f0267_move_original_object_with_cell(
+        profile, selected, source_level, source_x, source_y,
+        destination_level, destination_x, destination_y, destination_position);
 }
 
 /* CSBWin DSA.cpp EX_DEL deletes only cell-resident actuators and ordinary
@@ -33010,13 +33081,14 @@ static int csb_v1_runtime_reheapify_live_csbwin_timer_queue(
     uint16_t staged_queue[CSB_V1_CSBWIN_MAX_TIMER_QUEUE_SUMMARIES];
     uint16_t staged_slots[DM1_EVENT_MAX_COUNT];
     uint8_t seen_timers[CSB_V1_CSBWIN_MAX_TIMER_SUMMARIES] = { 0 };
+    uint8_t seen_slots[CSB_V1_CSBWIN_MAX_TIMER_QUEUE_SUMMARIES] = { 0 };
+    unsigned int mapped_count = 0u;
     int event_ordinal;
     uint16_t i;
 
     if (!csb_v1_runtime_csbwin_timer_pool_counts_valid(profile) ||
         profile->timeline_queue.eventCount < 0 ||
-        profile->timeline_queue.eventCount !=
-            (int)profile->csbwin_timer_queue_summary_count) {
+        profile->timeline_queue.eventCount > DM1_EVENT_MAX_COUNT) {
         return 0;
     }
 
@@ -33079,7 +33151,12 @@ static int csb_v1_runtime_reheapify_live_csbwin_timer_queue(
 
         if (event_index < 0 || event_index >= DM1_EVENT_MAX_COUNT) return 0;
         previous_slot = profile->csbwin_timeline_event_queue_slot[event_index];
-        if (previous_slot >= profile->csbwin_timer_queue_summary_count) return 0;
+        /* Runtime-created events need not own a restored TIMER slot. */
+        if (previous_slot == CSB_V1_CSBWIN_TIMER_QUEUE_NONE) continue;
+        if (previous_slot >= profile->csbwin_timer_queue_summary_count ||
+            seen_slots[previous_slot]) return 0;
+        seen_slots[previous_slot] = 1u;
+        ++mapped_count;
         timer_index = profile->csbwin_timer_queue[previous_slot];
         if (timer_index >= profile->csbwin_timer_summary_count) return 0;
         for (queue_slot = 0u;
@@ -33106,6 +33183,7 @@ static int csb_v1_runtime_reheapify_live_csbwin_timer_queue(
         staged_slots[event_index] = queue_slot;
     }
 
+    if (mapped_count != profile->csbwin_timer_queue_summary_count) return 0;
     memcpy(profile->csbwin_timer_queue, staged_queue,
            (size_t)profile->csbwin_timer_queue_summary_count *
                sizeof(staged_queue[0]));
@@ -40109,32 +40187,46 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             if (csb_v1_runtime_read_u16(text_record) != 0xfffeu) {
                 uint8_t *records[128];
                 uint16_t things[128];
-                int count = 0;
-                /* ProcessTT_OPENROOM clears each DB2 in list order.
-                 * Validate a text-only chain first. Mixed lists and
-                 * visibility-raising actions require separate message/DSA
-                 * ownership and remain outside this narrow path. */
-                if (timer->ubyte9 != 1u) return 1;
-                while (thing != 0xfffe && thing != 0xffff && thing >= 0) {
-                    if (count >= 128) return 1;
-                    text_record = csb_v1_runtime_mutable_thing_record(
-                        profile->dungeon_handle, (uint16_t)thing,
-                        &thing_type, &thing_size);
-                    if (!text_record || thing_type != CSB_THING_TYPE_TEXTSTRING ||
-                        thing_size < 4) return 1;
-                    records[count] = text_record;
-                    things[count++] = (uint16_t)thing;
-                    thing = csb_v1_runtime_read_u16(text_record);
-                }
-                if (thing != 0xfffe) return 1;
+                int count = 0, visited = 0;
+                /* ProcessTT_OPENROOM visits every DB2 and prints newly
+                 * visible messages under the party in list order.
+                 * Validate the text-only chain before publishing anything. */
                 target_is_party_square = timer->level == profile->current_level &&
                     profile->party_x == timer->ubyte6 &&
                     profile->party_y == timer->ubyte7;
+                while (thing != 0xfffe && thing != 0xffff && thing >= 0) {
+                    if (visited++ >= 128) return 1;
+                    text_record = csb_v1_runtime_mutable_thing_record(
+                        profile->dungeon_handle, (uint16_t)thing,
+                        &thing_type, &thing_size);
+                    /* Other Things are ignored by ProcessTT_OPENROOM.
+                     * Actuators may run DSA, counters or generators and
+                     * require their own owner before any text mutation. */
+                    if (!text_record || thing_size < 2 ||
+                        thing_type == CSB_V1_THING_TYPE_ACTUATOR) return 1;
+                    if (thing_type == CSB_THING_TYPE_TEXTSTRING) {
+                        if (thing_size < 4 || count >= 128) return 1;
+                        records[count] = text_record;
+                        things[count++] = (uint16_t)thing;
+                    }
+                    thing = csb_v1_runtime_read_u16(text_record);
+                }
+                if (thing != 0xfffe) return 1;
                 for (int i = 0; i < count; ++i) {
+                    memset(&message_receipt, 0, sizeof(message_receipt));
                     text_word = csb_v1_runtime_read_u16(records[i] + 2);
-                    next_text_word = csb_v1_runtime_text_apply_effect(text_word, 1u);
-                    csb_v1_runtime_write_u16(records[i] + 2, next_text_word);
+                    next_text_word = csb_v1_runtime_text_apply_effect(
+                        text_word, timer->ubyte9);
                     if (target_is_party_square &&
+                        !(text_word & CSB_V1_TEXT_VISIBLE) &&
+                        (next_text_word & CSB_V1_TEXT_VISIBLE))
+                        (void)csb_v1_runtime_stage_openroom_text_message(
+                            profile, things[i], next_text_word, &message_receipt);
+                    csb_v1_runtime_write_u16(records[i] + 2, next_text_word);
+                    if (message_receipt.valid)
+                        csb_v1_runtime_publish_party_text_message(profile, &message_receipt);
+                    else if (target_is_party_square &&
+                        !(next_text_word & CSB_V1_TEXT_VISIBLE) &&
                         profile->csbwin_text_message_receipt.valid &&
                         profile->csbwin_text_message_receipt.text_thing == things[i])
                         memset(&profile->csbwin_text_message_receipt, 0,

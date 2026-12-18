@@ -305,38 +305,42 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
  * Keep both operations under the shared per-door frame callback so a button
  * cannot be replayed after its panel. F31 supplies original IMG2 item 453
  * through the active viewport provider. */
-/* F31 C696: C3740..C3749 are children of C133 (150,29),
+/* F31 C696: C3720..C3729 and C3740..C3749 are children of
+ * C131 (30,29) and C133 (150,29), respectively.
  * clipped by C126 (44x40). F0111 uses the base zone for closed and
  * destroyed doors, +state for vertical openings, and +state/+state+3
  * for horizontal halves. The latter uses F0635's half-width input and
  * F0654's additional source/destination shift. CDATA and CJDATA agree. */
-static int csb_v1_viewport_f31_d3r_door_blits_pc34(
-    int state, int vertical, int width, int height, DM1_SideDoorBlitPc34 out[2])
+static int csb_v1_viewport_f31_side_door_blits_pc34(
+    int right, int state, int vertical, int width, int height,
+    DM1_SideDoorBlitPc34 out[2])
 {
     int half;
-    if (!out || width != 44 || height != 38 || state < 0 || state > 5)
+    if (!out || (right != 0 && right != 1) || width != 44 || height != 38 ||
+        state < 0 || state > 5)
         return 0;
     if (state == 0) return 0;
     if (state >= 4) {
-        /* C3740, type 1, (1,0) relative to C133. */
-        out[0] = (DM1_SideDoorBlitPc34){0, 0, 0, 151, 29, 43, 38};
+        /* C3720/C3740, type 1, (-1,0)/(1,0) relative to the parent. */
+        out[0] = (DM1_SideDoorBlitPc34){
+            0, right ? 0 : 1, 0, right ? 151 : 30, 29, 43, 38};
         return 1;
     }
     if (vertical) {
-        /* C3741..43, type 4, bottom anchors 10,20,30. */
+        /* C3721..23/C3741..43, type 4, bottom anchors 10,20,30. */
         int visible = state * 10 + 1;
         out[0] = (DM1_SideDoorBlitPc34){
-            0, 0, height - visible, 150, 29, width, visible};
+            0, 0, height - visible, right ? 150 : 30, 29, width, visible};
         return 1;
     }
     half = width >> 1;
-    /* C3744..46, type 2, right anchors 6,12,18. */
+    /* C3724..26/C3744..46, type 2, right anchors 6,12,18. */
     out[0] = (DM1_SideDoorBlitPc34){
         0, half - 1 - 6 * state + half, 0,
-        150 + half, 29, 6 * state + 1, height};
-    /* C3747..49, type 1, left anchors 42,36,30. */
+        (right ? 150 : 30) + half, 29, 6 * state + 1, height};
+    /* C3727..29/C3747..49, type 1, left anchors 42,36,30. */
     out[1] = (DM1_SideDoorBlitPc34){
-        0, half, 0, 198 - 6 * state, 29, 6 * state - 4, height};
+        0, half, 0, (right ? 198 : 78) - 6 * state, 29, 6 * state - 4, height};
     return 2;
 }
 
@@ -411,7 +415,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
     if (!record || thing_type != 0 || thing_size < 4) return;
     door_word = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
     door_state = raw & 7;
-    if (door_word & 0x0040u) {
+    if (view_index != DM1_VIEW_DOOR_TRANSACTION_D3L && (door_word & 0x0040u)) {
         /* F0110 is optional surface art. A missing or malformed button must
          * not suppress F0111's actual door panel for this square. */
         if (cfg->graphic_provider_callback &&
@@ -422,7 +426,8 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 cfg->viewport_pixels, cfg->viewport_stride);
         }
     }
-    if (view_index == DM1_VIEW_DOOR_BUTTON_D3R) {
+    if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];
         const uint8_t *panel_pixels = NULL;
         int panel_width = 0, panel_height = 0, consumed = 0;
@@ -441,8 +446,9 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
             !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 panel_graphic, &panel_pixels, &panel_width, &panel_height) ||
             !panel_pixels) return;
-        count = csb_v1_viewport_f31_d3r_door_blits_pc34(
-            door_state, (door_word & 0x0020u) != 0u,
+        count = csb_v1_viewport_f31_side_door_blits_pc34(
+            view_index == DM1_VIEW_DOOR_BUTTON_D3R, door_state,
+            (door_word & 0x0020u) != 0u,
             panel_width, panel_height, blits);
         if (count <= 0 ||
             !csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,

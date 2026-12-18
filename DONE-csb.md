@@ -1,3 +1,13 @@
+## CSB movement sensors, side doors and damage timers (2026-12-18)
+
+DSA moves use the original object cell and source/destination sensor routes.
+Open-room timers process text visibility across inert object lists, while
+actuator chains remain guarded. F31 D3L side doors use their native
+ornament geometry. Restored CSBWin damage timers refresh their original
+TIMER slot even when runtime events share the queue. Focused runtime and
+viewport suites passed on trv2. Newly generated damage timers still use
+the existing runtime event path.
+
 ## CSB open-room text clearing (2026-12-18)
 
 A CSBWin CLEAR timer hides each DB2 in a validated text-only square

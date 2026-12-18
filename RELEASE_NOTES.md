@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB DSA move sensors, open-room text, F31 side-door ornaments and restored damage timer refreshes.
+
 - Clear all matching CSB open-room text records without displaying them.
 
 - Update all matching CSB stone-room text records during timer dispatch.

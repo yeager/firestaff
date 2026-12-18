@@ -152,21 +152,62 @@ int main(void)
             ++failures;
         }
     }
+    /* F0116 uses C3720..29 under C131 (30,29). Both editions
+     * store the same anchors as C3740..49 under C133 (150,29). */
+    {
+        DM1_SideDoorBlitPc34 b[2];
+        if (csb_v1_viewport_f31_side_door_blits_pc34(0, 4, 0, 44, 38, b) != 1 ||
+            b[0].srcX != 1 || b[0].dstX != 30 || b[0].dstY != 29 ||
+            b[0].width != 43 || b[0].height != 38) ++failures;
+        for (int state = 1; state <= 3; ++state) {
+            if (csb_v1_viewport_f31_side_door_blits_pc34(0, state, 1, 44, 38, b) != 1 ||
+                b[0].srcY != 37 - state*10 || b[0].dstX != 30 ||
+                b[0].dstY != 29 || b[0].height != state*10+1) ++failures;
+            if (csb_v1_viewport_f31_side_door_blits_pc34(0, state, 0, 44, 38, b) != 2 ||
+                b[0].dstX != 52 || b[0].width != state*6+1 ||
+                b[1].dstX != 78-state*6 || b[1].width != state*6-4) ++failures;
+        }
+    }
     /* C696 C3740..49 and F0635/F0654 clipping and shifts. */
     {
         DM1_SideDoorBlitPc34 b[2];
-        if (csb_v1_viewport_f31_d3r_door_blits_pc34(4, 0, 44, 38, b) != 1 ||
+        if (csb_v1_viewport_f31_side_door_blits_pc34(1, 4, 0, 44, 38, b) != 1 ||
             b[0].dstX != 151 || b[0].dstY != 29 || b[0].width != 43 ||
             b[0].height != 38) ++failures;
         for (int state = 1; state <= 3; ++state) {
-            if (csb_v1_viewport_f31_d3r_door_blits_pc34(state, 1, 44, 38, b) != 1 ||
+            if (csb_v1_viewport_f31_side_door_blits_pc34(1, state, 1, 44, 38, b) != 1 ||
                 b[0].srcY != 37 - state*10 || b[0].height != state*10 + 1 ||
                 b[0].dstX != 150 || b[0].dstY != 29) ++failures;
-            if (csb_v1_viewport_f31_d3r_door_blits_pc34(state, 0, 44, 38, b) != 2 ||
+            if (csb_v1_viewport_f31_side_door_blits_pc34(1, state, 0, 44, 38, b) != 2 ||
                 b[0].srcX != 43 - 6*state || b[0].dstX != 172 ||
                 b[0].width != 6*state + 1 || b[1].srcX != 22 ||
                 b[1].dstX != 198 - 6*state || b[1].width != 6*state - 4)
                 ++failures;
+        }
+    }
+    /* F0116 draws a D3L panel and never calls F0110 for its button. */
+    {
+        uint8_t side_raw[256] = {0};
+        side_raw[70] = 0x9c; /* side door, closed */
+        side_raw[92] = 0x40; /* button bit belongs to the door */
+        dungeon->raw_data = side_raw;
+        dungeon->raw_size = sizeof(side_raw);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        dungeon->map_door_set0[0] = 0;
+        runtime->party_dir = 0;
+        memset(panel, 3, sizeof(panel));
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, -1);
+        if (page[29*DM1_VIEWPORT_WIDTH+30] != 3 ||
+            page[29*DM1_VIEWPORT_WIDTH+29] != 0xee ||
+            page[29*DM1_VIEWPORT_WIDTH+73] != 0xee) {
+            fprintf(stderr, "F31 D3L panel clipping mismatch\n");
+            ++failures;
         }
     }
     /* Active D3R side-door transaction, F0111 destroyed mask after flip. */

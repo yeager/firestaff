@@ -2884,6 +2884,165 @@ static void test_move_runtime_cell_owner(void)
           "STKOP_Move commits a loaded PC3.4 cell object with the requested position");
 }
 
+static void test_move_runtime_cell_sensors(void)
+{
+    for (int transit = 0; transit < 2; ++transit) {
+    uint8_t raw[160] = { 0 };
+    uint16_t words[] = {
+        0x0686u, 1u, 0x0686u, 1u << 5, 0x0686u, 4u,
+        0x0686u, 0u, 0x0686u, 0u,
+        0x0686u, 1u, 0x0686u, 0u, 0x0686u, 4u,
+        0x0686u, 0x0020u, 0x0686u, 0u, 0x124bu
+    };
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    CSB_V1_CSBWinDSACoreProgramReceipt core;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    /* F0267/F0276: move a cell weapon off one HOLD floor sensor
+     * onto another. The sensors target distinct fakewalls. */
+    put_le16(raw, 62u, 1u);
+    put_le16(raw, 64u, 2u);
+    raw[72] = 0x30u;
+    raw[73] = transit ? 0xb8u : 0x30u;
+    raw[74] = transit ? 0x30u : 0x20u;
+    raw[75] = raw[76] = 0xc0u;
+    raw[77] = 0x20u;
+    put_le16(raw, 80u, 3u << 10);
+    put_le16(raw, 82u, transit ? (1u << 10) : ((3u << 10) | 1u));
+    put_le16(raw, 84u, (3u << 10) | 1u);
+    put_le16(raw, 96u, 0x9400u); /* source sensor -> weapon cell 2 */
+    put_le16(raw, 98u, 1u);
+    put_le16(raw, 100u, 3u << 3);
+    put_le16(raw, 102u, 3u << 6);
+    put_le16(raw, 104u, THING_ENDOFLIST);
+    put_le16(raw, 106u, 1u);
+    put_le16(raw, 108u, 3u << 3);
+    put_le16(raw, 110u, 4u << 6); /* target square 4 */
+    put_le16(raw, 120u, THING_ENDOFLIST);
+    raw[122] = 23;
+    put_le16(raw, 136u, THING_ENDOFLIST);
+    put_le16(raw, 138u, (2u << 13) | 2u); /* Object/party scope, target x=2. */
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 6;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 72;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 80;
+    dungeon.square_first_thing_count = transit ? 3 : 2;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = transit ? 1 : 0;
+    dungeon.thing_data_bases[3] = 96;
+    dungeon.thing_type_counts[3] = 2;
+    dungeon.thing_data_bases[5] = 120;
+    dungeon.thing_type_counts[5] = 1;
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 5;
+    profile.party_y = 0;
+    profile.csbwin_extended_features_valid = 1;
+    configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id;
+    runner.state_index = action.state_index;
+    memset(&core, 0, sizeof(core));
+    check(csb_v1_csbwin_dsa_verify_authenticated_core_program(
+              &profile.csbwin_extended_dsa_state, action.dsa_id,
+              action.state_index, 0, &core) == CSB_V1_CSBWIN_DSA_CORE_OK &&
+              core.valid && core.requires_runtime_owner &&
+              csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+              raw[96] == 0xfeu && raw[97] == 0xffu &&
+              raw[104] == 0x00u && raw[105] == 0x94u &&
+              profile.timeline_queue.eventCount == 2 &&
+              /* Source CLEAR and destination SET survive the MOVE. */
+              ((profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 3 &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[0]].c_effect == DM1_EFFECT_CLEAR &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[1]].b_mapX == 4 &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[1]].c_effect == DM1_EFFECT_SET) ||
+               (profile.timeline_queue.events[profile.timeline_queue.timeline[1]].b_mapX == 3 &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[1]].c_effect == DM1_EFFECT_CLEAR &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 4 &&
+                profile.timeline_queue.events[profile.timeline_queue.timeline[0]].c_effect == DM1_EFFECT_SET)),
+          "STKOP_Move processes source and destination floor sensors");
+    }
+}
+
+static void test_move_runtime_same_square_sensor(void)
+{
+    uint8_t raw[160] = { 0 };
+    uint16_t words[] = {
+        0x0686u, 1u, 0x0686u, 1u << 5, 0x0686u, 4u,
+        0x0686u, 0u, 0x0686u, 0u, 0x0686u, 1u,
+        0x0686u, 0u, 0x0686u, 4u, 0x0686u, 0u, 0x0686u, 0u, 0x124bu
+    };
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    CSB_V1_CSBWinDSACoreProgramReceipt core;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    /* CSBWin MoveObject.cpp FindCellSource/FindCellDestination remove
+     * then place even within one cell-list. F0267/F0276 observes the
+     * removal before the once-only HOLD sensor disables itself. */
+    raw[72] = 0x30u;
+    raw[73] = 0xc0u;
+    raw[74] = 0x20u;
+    put_le16(raw, 80u, 3u << 10);
+    put_le16(raw, 96u, 0x9400u);
+    put_le16(raw, 98u, 1u);
+    put_le16(raw, 100u, (3u << 3) | 4u);
+    put_le16(raw, 102u, 1u << 6);
+    put_le16(raw, 120u, THING_ENDOFLIST);
+    raw[122] = 23;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 3;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 72;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 80;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 96;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[5] = 120;
+    dungeon.thing_type_counts[5] = 1;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 2;
+    profile.csbwin_extended_features_valid = 1;
+    configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id;
+    runner.state_index = action.state_index;
+    memset(&core, 0, sizeof(core));
+    check(csb_v1_csbwin_dsa_verify_authenticated_core_program(
+              &profile.csbwin_extended_dsa_state, action.dsa_id,
+              action.state_index, 0, &core) == CSB_V1_CSBWIN_DSA_CORE_OK &&
+              core.valid && core.requires_runtime_owner &&
+              csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+              raw[96] == 0x00u && raw[97] == 0x94u &&
+              (raw[98] & 0x7fu) == 0 &&
+              profile.timeline_queue.eventCount == 1 &&
+              profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 1 &&
+              profile.timeline_queue.events[profile.timeline_queue.timeline[0]].c_effect == DM1_EFFECT_CLEAR,
+          "STKOP_Move within square removes and places across floor sensor");
+}
+
 static void test_delete_runtime_cell_owner(void)
 {
     uint8_t raw[80] = { 0 };
@@ -3302,6 +3461,8 @@ int main(void)
     test_delete_transaction();
     test_move_transaction();
     test_move_runtime_cell_owner();
+    test_move_runtime_cell_sensors();
+    test_move_runtime_same_square_sensor();
     test_delete_runtime_cell_owner();
     const uint16_t source = (uint16_t)(CSB_V1_THING_TYPE_ACTUATOR << 10);
     const uint16_t destination = (uint16_t)(source | 1u);

@@ -240,8 +240,79 @@ static void test_materialized_altar_start(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+
+/* CSBWin CSBCode.cpp:7533-7559 keeps the TIMER index on the champion
+ * and adjusts that timer in place on a second damage display. Timer pool
+ * indices and Firestaff event indices need not be equal. */
+static void check_damage_timer_refresh(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    int event_index, ordinal;
+    struct DM1_Event_V1 unrelated = {0};
+    csb_v1_runtime_init(&p, NULL);
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 4;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_max_timers = 4;
+    p.csbwin_num_timer = 2;
+    p.csbwin_first_avail_timer = 0;
+    p.csbwin_timer_queue[0] = 3;
+    p.csbwin_timer_queue[1] = 1;
+    p.csbwin_timers[1].valid = 1;
+    p.csbwin_timers[1].source_index = 1;
+    p.csbwin_timers[1].function = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    p.csbwin_timers[1].ubyte5 = 1;
+    p.csbwin_timers[1].level = 2;
+    p.csbwin_timers[1].time = 10;
+    p.csbwin_timers[3].valid = 1;
+    p.csbwin_timers[3].source_index = 3;
+    p.csbwin_timers[3].function = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    p.csbwin_timers[3].level = 2;
+    p.csbwin_timers[3].time = 9;
+    p.current_level = 2;
+    p.game_time = 6;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].MaximumHealth = 100;
+    p.party_state.Champions[0].HideDamageReceivedEventIndex = 3;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 2,
+          "materialize damage TIMER at source slot 3");
+    unrelated.type = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    unrelated.priority = 1;
+    unrelated.map_time = DM1_MAP_TIME_MAKE(2, 30);
+    check(dm1v1_event_add(&p.timeline_queue, &unrelated) >= 0,
+          "add independent runtime event beside restored TIMER");
+    p.champion_pending_damage[0] = 4;
+    check(csb_v1_runtime_tick_v1(&p) == 1,
+          "apply repeated damage");
+    event_index = -1;
+    for (ordinal = 0; ordinal < p.timeline_queue.eventCount; ++ordinal) {
+        int candidate = p.timeline_queue.timeline[ordinal];
+        unsigned int slot = p.csbwin_timeline_event_queue_slot[candidate];
+        if (slot < p.csbwin_timer_queue_summary_count &&
+            p.csbwin_timer_queue[slot] == 3) event_index = candidate;
+    }
+    check(event_index >= 0 && p.timeline_queue.eventCount == 3 &&
+              p.csbwin_timer_queue[0] == 1 &&
+              p.party_state.Champions[0].HideDamageReceivedEventIndex == 3 &&
+              p.csbwin_timers[3].time == 11 &&
+              p.csbwin_timers[3].level == 2 &&
+              event_index >= 0 && p.timeline_queue.events[event_index].map_time == DM1_MAP_TIME_MAKE(2, 11),
+          "refresh original source TIMER and its mapped event without duplication");
+    p.game_time = 9;
+    check(csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.champion_display_damage[0] == 4,
+          "damage display remains until refreshed time");
+    p.game_time = 11;
+    check(csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.champion_display_damage[0] == 0,
+          "refreshed damage display expires");
+}
+
 int main(void)
 {
+    check_damage_timer_refresh();
     test_csbwin_clock_boundary();
     test_materialized_altar_start();
     test_rebirth_cloud_advance();
@@ -465,6 +536,66 @@ int main(void)
               raw[102] == 0u && raw[106] == 0u &&
               !profile.csbwin_text_message_receipt.valid,
           "TT_OPENROOM clears every listed DB2 and retires its receipt");
+    /* Away from the party SET and TOGGLE need no print receipt. */
+    profile.party_x = 1;
+    for (int action_index = 0; action_index <= 2; action_index += 2) {
+        memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+        memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+               sizeof(profile.csbwin_timeline_event_queue_slot));
+        profile.csbwin_timers[0].ubyte9 = (uint8_t)action_index;
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  raw[102] == (action_index == 0 ? 1u : 0u) &&
+                  raw[106] == (action_index == 0 ? 1u : 0u) &&
+                  !profile.csbwin_text_message_receipt.valid,
+              "TT_OPENROOM sets and toggles every off-party DB2");
+    }
+    /* Two newly visible texts print in source list order. */
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    memset(&profile.csb_party_text_rows_receipt, 0,
+           sizeof(profile.csb_party_text_rows_receipt));
+    dungeon.text_data_base = 120;
+    dungeon.text_word_count = 4;
+    put_le16(raw, 102u, 0u);
+    put_le16(raw, 106u, 16u); /* text word offset 2 */
+    put_le16(raw, 120u, (uint16_t)((7u << 10) | (4u << 5) | 11u));
+    put_le16(raw, 122u, (uint16_t)(31u << 10));
+    put_le16(raw, 124u, (uint16_t)((0u << 10) | (1u << 5) | 2u));
+    put_le16(raw, 126u, (uint16_t)(31u << 10));
+    profile.party_x = profile.party_y = 0;
+    profile.csbwin_timers[0].ubyte9 = 0u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              raw[102] == 1u && raw[106] == 17u &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "ABC") == 0 &&
+              profile.csbwin_text_message_receipt.text_thing ==
+                  (uint16_t)((CSB_TEST_THING_TYPE_TEXTSTRING << 10) | 1u),
+          "TT_OPENROOM prints newly visible DB2s in list order");
+
+    /* A group after the text is inert to OPENROOM. It must not
+     * prevent the text's CLEAR, or have its own record changed. */
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    dungeon.thing_data_bases[CSB_V1_THING_TYPE_GROUP] = 112;
+    dungeon.thing_type_counts[CSB_V1_THING_TYPE_GROUP] = 1;
+    put_le16(raw, 100u, (uint16_t)(CSB_V1_THING_TYPE_GROUP << 10));
+    put_le16(raw, 112u, 0xfffeu);
+    put_le16(raw, 114u, 0x1234u);
+    profile.csbwin_timers[0].ubyte9 = 1u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              raw[102] == 0u && raw[114] == 0x34u && raw[115] == 0x12u,
+          "TT_OPENROOM ignores an inert group while clearing text");
+    dungeon.thing_type_counts[CSB_V1_THING_TYPE_GROUP] = 0;
+    dungeon.text_data_base = 104;
+    dungeon.text_word_count = 2;
     dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 1;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.party_x = 1;

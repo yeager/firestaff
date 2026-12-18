@@ -4838,10 +4838,9 @@ static void dm1_viewport_3d_draw_d3_side_square(
         if (dm1_viewport_3d_draw_source_door_frame(
                 state, 90, right ? dm1_v1_g0165_table_pc34()
                                 : dm1_v1_g0164_table_pc34(), right)) {
-            if (right) {
-                dm1_viewport_3d_notify_door_front_transaction(
-                    state, map_x, map_y, DM1_VIEW_DOOR_BUTTON_D3R);
-            }
+            dm1_viewport_3d_notify_door_front_transaction(
+                state, map_x, map_y, right ? DM1_VIEW_DOOR_BUTTON_D3R
+                                         : DM1_VIEW_DOOR_TRANSACTION_D3L);
             return;
         }
         if (state->source_graphics_required || !wall_base) return;
