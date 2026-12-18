@@ -438,3 +438,8 @@ The normal CD_PLAY path now returns to its live caller after D8/D9 and
 status handling. Error recovery and C0 addressing remain explicit boundaries.
 
 The $3A2E record scan and field copy now reach $4497 on JP and US.
+
+The bounded CD_PAUSE prefix reaches the System Card $E900 subchannel request
+with its original stack and elapsed cycles. Its paired regional caller tests
+and private firmware window verification cover the prefix. The subchannel
+transaction and return remain unimplemented.

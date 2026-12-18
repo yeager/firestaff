@@ -14423,3 +14423,7 @@ JP/US keyboard and mouse Debug bridge tests pass on trv2.
 
 Loaded item geometry dispatch now enters the next live source call.
 JP/US keyboard and mouse Debug bridge tests pass on trv2.
+
+The System Card CD_PAUSE prefix now executes through the $DD subchannel
+request with live stack frames and source timing. Paired JP/US Track 02 tests
+and the private firmware window check pass. Subchannel execution remains open.
