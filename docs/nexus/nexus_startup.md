@@ -2984,3 +2984,11 @@ compares the native startup camera with the captured camera when
 `FIRESTAFF_NEXUS_NEW_GAME_PLACEMENT_WRAM` points to the retained
 hash-verified WRAM image. All three origin coordinates, angles and camera
 order are compared.
+
+A separate Ymir run retained the complete camera-write trace. Its last
+eight writes at VDP1 frame 1605 agree with final WRAM and with the
+source-derived start geometry. Earlier trace rows include title and
+transition values. Verify this evidence with
+`python3 scripts/verify_nexus_new_game_camera.py CAPTURE DM.BIN LEV01.DGN`.
+The verifier checks the trace bundle, writer PCs, values and retail media
+identities.
