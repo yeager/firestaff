@@ -463,3 +463,12 @@ verifier checks the runtime vector table and multiply helper, then compares
 every native update with the recorded stores. Run
 `python3 scripts/verify_nexus_saturn_cursor.py <DM.BIN> <capture-directory>`.
 The capture is retained on the external evidence disk.
+
+The M11 hand-pointer keyboard route now uses the bound direction vectors and
+the observed normal scalar of two pixels. It retains fractional coordinates
+between steps and resets them when desktop pointer input supplies an absolute
+position. The initial center uses the retail 160,112 coordinates when they
+are inside the host surface. The host still clips to its current 320×200
+game surface and uses its existing keyboard repeat schedule. The retail
+capture's bounds extend to 313,219, so full coordinate parity awaits a
+verified host presentation mapping. Pointer actions remain gated.

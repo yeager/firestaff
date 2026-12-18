@@ -188,6 +188,8 @@ M12_MenuInput M11_NexusStartupMenuInputFromScancode(int scancode,
                                                     int title_active);
 M12_MenuInput M11_NexusLeaderInputFromScancode(int scancode, int shift_down);
 M12_MenuInput M11_NexusPointerInputFromScancode(int scancode);
+/* Map a host pointer direction to the retail cursor vector index. */
+int M11_NexusPointerDirectionFromInput(M12_MenuInput input, unsigned *direction);
 M12_MenuInput M11_NexusPointerInputFromDirections(int up, int down,
                                                   int left, int right);
 M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode);

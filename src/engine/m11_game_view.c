@@ -50652,10 +50652,18 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 const Nexus_HitRect *game_screen =
                     &state->nexusEngine->hud_hit_rects[
                         NEXUS_HIT_FULL_GAME_SCREEN];
-                state->nexusState.hand_pointer_x =
-                    game_screen->x1 + (game_screen->x2 - game_screen->x1) / 2;
-                state->nexusState.hand_pointer_y =
-                    game_screen->y1 + (game_screen->y2 - game_screen->y1) / 2;
+                if (NEXUS_V1_SATURN_CURSOR_CENTER_X < game_screen->x1 ||
+                    NEXUS_V1_SATURN_CURSOR_CENTER_X >= game_screen->x2 ||
+                    NEXUS_V1_SATURN_CURSOR_CENTER_Y < game_screen->y1 ||
+                    NEXUS_V1_SATURN_CURSOR_CENTER_Y >= M11_FB_HEIGHT ||
+                    NEXUS_V1_SATURN_CURSOR_CENTER_Y >= game_screen->y2)
+                    return M11_GAME_INPUT_IGNORED;
+                state->nexusState.hand_pointer_x = NEXUS_V1_SATURN_CURSOR_CENTER_X;
+                state->nexusState.hand_pointer_y = NEXUS_V1_SATURN_CURSOR_CENTER_Y;
+                state->nexusState.hand_pointer_fixed_x =
+                    state->nexusState.hand_pointer_x * 65536;
+                state->nexusState.hand_pointer_fixed_y =
+                    state->nexusState.hand_pointer_y * 65536;
                 state->nexusState.hand_pointer_position_known = 1;
             }
             return M11_GAME_INPUT_REDRAW;
@@ -50707,9 +50715,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              input == M12_MENU_INPUT_NEXUS_POINTER_UP_RIGHT ||
              input == M12_MENU_INPUT_NEXUS_POINTER_DOWN_LEFT ||
              input == M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT)) {
-            const Nexus_HitRect *game_screen = NULL;
+            const Nexus_HitRect *game_screen;
+            Nexus_V1_SaturnCursor cursor;
+            Nexus_V1_SaturnCursorBounds bounds;
+            unsigned direction;
             int screen_bottom;
-            int x, y;
             if (state->nexusEngine->hud_hit_rect_count !=
                     NEXUS_HIT_RECT_COUNT ||
                 !state->nexusState.hand_pointer_position_known) {
@@ -50719,25 +50729,31 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 NEXUS_HIT_FULL_GAME_SCREEN];
             screen_bottom = game_screen->y2 < M11_FB_HEIGHT
                 ? game_screen->y2 : M11_FB_HEIGHT;
-            x = state->nexusState.hand_pointer_x;
-            y = state->nexusState.hand_pointer_y;
-            switch (input) {
-                case M12_MENU_INPUT_UP: --y; break;
-                case M12_MENU_INPUT_DOWN: ++y; break;
-                case M12_MENU_INPUT_LEFT: --x; break;
-                case M12_MENU_INPUT_RIGHT: ++x; break;
-                case M12_MENU_INPUT_NEXUS_POINTER_UP_LEFT: --x; --y; break;
-                case M12_MENU_INPUT_NEXUS_POINTER_UP_RIGHT: ++x; --y; break;
-                case M12_MENU_INPUT_NEXUS_POINTER_DOWN_LEFT: --x; ++y; break;
-                case M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT: ++x; ++y; break;
-                default: break;
-            }
-            if (x < game_screen->x1 || x >= game_screen->x2 ||
-                y < game_screen->y1 || y >= screen_bottom) {
+            if (game_screen->x1 < 0 || game_screen->y1 < 0 ||
+                game_screen->x2 > M11_FB_WIDTH ||
+                screen_bottom > M11_FB_HEIGHT ||
+                game_screen->x1 >= game_screen->x2 ||
+                game_screen->y1 >= screen_bottom) return M11_GAME_INPUT_IGNORED;
+            bounds.min_x = game_screen->x1 * 65536;
+            bounds.min_y = game_screen->y1 * 65536;
+            bounds.max_x = (game_screen->x2 - 1) * 65536;
+            bounds.max_y = (screen_bottom - 1) * 65536;
+            if (!M11_NexusPointerDirectionFromInput(input, &direction))
                 return M11_GAME_INPUT_IGNORED;
+            cursor.x = state->nexusState.hand_pointer_fixed_x;
+            cursor.y = state->nexusState.hand_pointer_fixed_y;
+            if (!state->nexusState.hand_pointer_fixed_valid) {
+                cursor.x = state->nexusState.hand_pointer_x * 65536;
+                cursor.y = state->nexusState.hand_pointer_y * 65536;
             }
-            state->nexusState.hand_pointer_x = x;
-            state->nexusState.hand_pointer_y = y;
+            if (!nexus_v1_hud_cursor_step(state->nexusEngine, direction,
+                    NEXUS_V1_SATURN_CURSOR_NORMAL_SCALAR, &bounds, &cursor, NULL))
+                return M11_GAME_INPUT_IGNORED;
+            state->nexusState.hand_pointer_fixed_x = cursor.x;
+            state->nexusState.hand_pointer_fixed_y = cursor.y;
+            state->nexusState.hand_pointer_fixed_valid = 1;
+            state->nexusState.hand_pointer_x = cursor.x / 65536;
+            state->nexusState.hand_pointer_y = cursor.y / 65536;
             return M11_GAME_INPUT_REDRAW;
         }
         if (state->nexusState.hand_pointer_active &&
@@ -54840,6 +54856,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->nexusState.hand_pointer_x = x;
             state->nexusState.hand_pointer_y = y;
             state->nexusState.hand_pointer_position_known = 1;
+            state->nexusState.hand_pointer_fixed_valid = 0;
             if (state->nexusState.hand_pointer_active) {
                 return M11_GAME_INPUT_REDRAW;
             }

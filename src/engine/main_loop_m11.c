@@ -14236,6 +14236,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         gameView->nexusState.hand_pointer_x = mappedX;
                         gameView->nexusState.hand_pointer_y = mappedY;
                         gameView->nexusState.hand_pointer_position_known = 1;
+                        gameView->nexusState.hand_pointer_fixed_valid = 0;
                         *gameViewResult = M11_GAME_INPUT_REDRAW;
                         return M12_MENU_INPUT_NONE;
                     }
@@ -15121,6 +15122,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         gameView->nexusState.hand_pointer_x = mappedX;
                         gameView->nexusState.hand_pointer_y = mappedY;
                         gameView->nexusState.hand_pointer_position_known = 1;
+                        gameView->nexusState.hand_pointer_fixed_valid = 0;
                         *gameViewResult = M11_GAME_INPUT_REDRAW;
                         return M12_MENU_INPUT_NONE;
                     }

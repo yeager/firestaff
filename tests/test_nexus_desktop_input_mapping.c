@@ -141,6 +141,27 @@ int main(void) {
                 "opposite vertical inputs should cancel for pointer movement"))
         return 1;
 
+    {
+        static const struct { M12_MenuInput input; unsigned direction; } cases[] = {
+            {M12_MENU_INPUT_UP, 1}, {M12_MENU_INPUT_DOWN, 2},
+            {M12_MENU_INPUT_LEFT, 4}, {M12_MENU_INPUT_RIGHT, 8},
+            {M12_MENU_INPUT_NEXUS_POINTER_UP_LEFT, 5},
+            {M12_MENU_INPUT_NEXUS_POINTER_UP_RIGHT, 9},
+            {M12_MENU_INPUT_NEXUS_POINTER_DOWN_LEFT, 6},
+            {M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT, 10}
+        };
+        size_t i;
+        unsigned direction = 99;
+        for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            if (!expect(M11_NexusPointerDirectionFromInput(cases[i].input, &direction) &&
+                        direction == cases[i].direction, "retail cursor direction"))
+                return 1;
+        }
+        if (!expect(!M11_NexusPointerDirectionFromInput(M12_MENU_INPUT_NONE, &direction) &&
+                    !M11_NexusPointerDirectionFromInput(M12_MENU_INPUT_UP, NULL),
+                    "invalid cursor directions are rejected")) return 1;
+    }
+
     /* These bounds are the verified retail DM.BIN movement-pad rectangle,
      * (27,142)-(129,207), parsed by nexus_v1_hud_hit_rects_parse_dm_bin. */
     if (!expect(M11_NexusMovementPadInputAt(35, 150, 27, 142, 129, 207) ==

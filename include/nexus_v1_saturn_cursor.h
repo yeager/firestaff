@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define NEXUS_V1_SATURN_CURSOR_CENTER_X 160
+#define NEXUS_V1_SATURN_CURSOR_CENTER_Y 112
+#define NEXUS_V1_SATURN_CURSOR_NORMAL_SCALAR INT32_C(0x00020000)
+
 typedef struct {
     int32_t direction[16][2];
     int bound;

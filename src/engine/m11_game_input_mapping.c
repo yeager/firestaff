@@ -231,6 +231,25 @@ M12_MenuInput M11_NexusPointerInputFromScancode(int scancode)
     }
 }
 
+int M11_NexusPointerDirectionFromInput(M12_MenuInput input, unsigned *direction)
+{
+    unsigned value;
+    if (!direction) return 0;
+    switch (input) {
+        case M12_MENU_INPUT_UP: value = 1; break;
+        case M12_MENU_INPUT_DOWN: value = 2; break;
+        case M12_MENU_INPUT_LEFT: value = 4; break;
+        case M12_MENU_INPUT_RIGHT: value = 8; break;
+        case M12_MENU_INPUT_NEXUS_POINTER_UP_LEFT: value = 5; break;
+        case M12_MENU_INPUT_NEXUS_POINTER_UP_RIGHT: value = 9; break;
+        case M12_MENU_INPUT_NEXUS_POINTER_DOWN_LEFT: value = 6; break;
+        case M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT: value = 10; break;
+        default: return 0;
+    }
+    *direction = value;
+    return 1;
+}
+
 M12_MenuInput M11_NexusPointerInputFromDirections(int up, int down,
                                                    int left, int right)
 {

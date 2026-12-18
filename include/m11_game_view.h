@@ -1456,6 +1456,9 @@ typedef struct M11_GameViewState {
         int hand_pointer_active;
         int hand_pointer_x;
         int hand_pointer_y;
+        int hand_pointer_fixed_x;
+        int hand_pointer_fixed_y;
+        int hand_pointer_fixed_valid;
         int hand_pointer_position_known;
         int hand_pointer_repeat_ticks;
         int startup_save_select_active;
