@@ -1,9 +1,17 @@
+## 2026-12-18 — advance regional address stepping
+
+The held-Run path executes the source-owned address step and nested scale
+and VDC calls through JP $5471 and US $53F7. Original-media tests also
+retain the idle CD path coverage.
+
 ## 2026-12-18 — advance regional field iteration and idle dispatch
 
 The live JP and US held-Run paths execute the regional scale, transfer,
 advance and iteration setup. The idle path dispatches the indexed stage
 and returns from its live CD transfer. The CD bank predicate also rejects
 misaligned and incomplete bank windows. Dungeon play remains unverified.
+The aligned native title image matches private JP and US reference captures
+within the documented crop.
 
 ## 2026-12-18 — advance the startup record scan
 

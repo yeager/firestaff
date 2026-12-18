@@ -1,3 +1,8 @@
+## 2026-12-18 — continue after the regional field iteration
+
+Extend the held-Run path after JP $5471 and US $53F7. Continue the idle
+ADPCM transfer and verify native scene scanout and interactive play.
+
 ## 2026-12-18 — continue after regional iteration setup
 
 Extend the held-Run path beyond JP $550C and US $5492, and the idle

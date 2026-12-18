@@ -1,5 +1,12 @@
 # Theron native launch ownership
 
+## Regional address stepping
+
+The source-owned held-Run path now returns from the nested address and
+VDC operations to JP $5471 and US $53F7. The live idle path still stops
+at $36A8. Original-media tests cover both paths.
+The live CD source checks preserve byte validity and reject changed spans.
+
 ## Regional field iteration and idle dispatch
 
 The source-owned held-Run path reaches JP $550C and US $5492 after the

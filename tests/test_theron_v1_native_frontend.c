@@ -57,7 +57,9 @@ int main(int argc,char **argv)
     bool run_stage=getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
     bool idle_stage=getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
-    if (run_stage || idle_stage || corrupt_pad) c.mouse=false;
+    const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
+    if (run_stage || idle_stage || corrupt_pad || corrupt_stage ||
+        getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM")) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
     if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
     else {
@@ -80,6 +82,43 @@ int main(int argc,char **argv)
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
     check_live_snapshot(s);
     free(subchannel);
+    /* Optional private title export. The normal live frontend owns all pixels.
+     * This mode is never enabled by the test suite. */
+    const char *title_path=getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM");
+    if (title_path) {
+        assert(*title_path && !run_stage && !idle_stage && !corrupt_pad && !corrupt_stage && !c.mouse);
+        unsigned frames=0,game_frames=0,steps=0;
+        while (steps++<50000000u && frames<270u) {
+            TheronV1NativeFrontendResult result=theron_v1_native_frontend_step(s,200);
+            if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+            }
+            if (result==THERON_FRONTEND_FRAME) {
+                ++frames;
+                if (theron_v1_native_frontend_game_started(s)) ++game_frames;
+                if (frames==270u) break;
+                assert(theron_v1_native_frontend_pad(s,
+                    game_frames && game_frames<=240u ? THERON_PAD_RUN : 0,true));
+                assert(theron_v1_native_frontend_next_frame(s));
+            } else assert(result==THERON_FRONTEND_STEP || result==THERON_FRONTEND_AUDIO);
+        }
+        assert(frames==270u && vp.native_vdc_frame_ready && vp.fb.w==256 && vp.fb.h==240);
+        FILE *out=fopen(title_path,"wbx"); assert(out);
+        assert(fprintf(out,"P6\n%d %d\n255\n",vp.fb.w,vp.fb.h)>0);
+        for (int y=0;y<vp.fb.h;y++) for (int x=0;x<vp.fb.w;x++) {
+            unsigned index=vp.fb.data[(size_t)y*vp.fb.stride+x];
+            assert(index<vp.host_palette_source_count);
+            uint32_t color=vp.palette.entries[vp.host_palette_source_indices[index]].rgba;
+            uint8_t rgb[3]={(uint8_t)(color>>16),(uint8_t)(color>>8),(uint8_t)color};
+            assert(fwrite(rgb,1,3,out)==3);
+        }
+        assert(!fclose(out));
+        fprintf(stderr,"native title export: frame=%u game_frame=%u\n",frames,game_frames);
+        theron_v1_native_frontend_close(s);
+        free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+        return 0;
+    }
     if (corrupt_pad) {
         /* Corrupt only the live RAM copy after authenticated boot. The
          * source media remains untouched. Both regional signatures and
@@ -121,6 +160,48 @@ int main(int argc,char **argv)
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
     }
+    if (corrupt_stage) {
+        /* Change the final byte of a live source span. Its owner must
+         * reject the span before executing the first instruction. */
+        assert(!strcmp(corrupt_stage,"service") || !strcmp(corrupt_stage,"vdc"));
+        bool service=!strcmp(corrupt_stage,"service"),corrupted=false;
+        uint16_t entry=service ? (jp ? 0x5419u : 0x539fu) :
+            (jp ? 0x5498u : 0x541eu);
+        unsigned last=service ? 36u : 14u;
+        unsigned frames=0,game_frames=0,steps=0,after=0;
+        TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
+        while (steps++<50000000u && frames<360u) {
+            if (!corrupted && theron_v1_native_frontend_pc(s)==entry) {
+                TheronV1NativeSnapshot snap={0};
+                assert(theron_v1_native_frontend_snapshot(s,&snap));
+                if (snap.phase==THERON_NATIVE_PHASE_LOADED &&
+                    snap.cpu_valid && snap.mpr[2]==0x80u && snap.mpr[3]==0x68u) {
+                    cd[(0x80u-0x68u)*8192u+((entry+last)&0x1fffu)]^=1u;
+                    corrupted=true;
+                }
+            }
+            if (corrupted) assert(++after<10000u);
+            result=theron_v1_native_frontend_step(s,200);
+            if (result==THERON_FRONTEND_BOUNDARY) break;
+            if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+            }
+            if (result==THERON_FRONTEND_FRAME) {
+                ++frames;
+                if (theron_v1_native_frontend_game_started(s)) ++game_frames;
+                uint8_t held=game_frames && game_frames<=240 ? THERON_PAD_RUN :
+                    game_frames>270 && (game_frames-271)%60<20 ? THERON_PAD_I : 0;
+                assert(theron_v1_native_frontend_pad(s,held,true));
+                assert(theron_v1_native_frontend_next_frame(s));
+            } else assert(result==THERON_FRONTEND_STEP || result==THERON_FRONTEND_AUDIO);
+        }
+        assert(corrupted && result==THERON_FRONTEND_BOUNDARY);
+        assert(theron_v1_native_frontend_pc(s)==entry);
+        theron_v1_native_frontend_close(s);
+        free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+        return 0;
+    }
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;
@@ -137,6 +218,7 @@ int main(int argc,char **argv)
         bool stage_region_service_loop=false;
         bool stage_region_scale=false;
         bool stage_region_vdc=false;
+        bool stage_region_address=false,stage_region_returned=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -322,8 +404,12 @@ int main(int argc,char **argv)
             }
             if (stage_region_service_loop && pc==(jp ? 0x5498u : 0x541eu))
                 stage_region_scale=true;
-            if (stage_region_scale && pc==(jp ? 0x550cu : 0x5492u)) {
-                stage_region_vdc=true; break;
+            if (stage_region_scale && pc==(jp ? 0x550cu : 0x5492u))
+                stage_region_vdc=true;
+            if (stage_region_vdc && pc==(jp ? 0x5251u : 0x5213u))
+                stage_region_address=true;
+            if (stage_region_address && pc==(jp ? 0x5471u : 0x53f7u)) {
+                stage_region_returned=true; break;
             }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
@@ -368,7 +454,7 @@ int main(int argc,char **argv)
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return && stage_record_dispatch && stage_pad_far && stage_pad_slot && stage_sprite_search && stage_sprite_clear && stage_vblank && stage_next_bank && stage_bank_clear && stage_bank_return && stage_parameters && stage_parameter_lookup && stage_parameter_return && stage_parameter_palette_call && stage_parameter_palette_return && stage_parameter_scene_return && stage_compare_return && stage_dispatch_call && stage_dispatch_region && stage_region_return && stage_region_next && stage_region_indexed && stage_region_nested_call && stage_region_nested_indexed && stage_region_nested_fields && stage_region_nested_service && stage_region_service_target && stage_region_service_prefix && stage_region_service_loop && stage_region_scale && stage_region_vdc);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return && stage_record_dispatch && stage_pad_far && stage_pad_slot && stage_sprite_search && stage_sprite_clear && stage_vblank && stage_next_bank && stage_bank_clear && stage_bank_return && stage_parameters && stage_parameter_lookup && stage_parameter_return && stage_parameter_palette_call && stage_parameter_palette_return && stage_parameter_scene_return && stage_compare_return && stage_dispatch_call && stage_dispatch_region && stage_region_return && stage_region_next && stage_region_indexed && stage_region_nested_call && stage_region_nested_indexed && stage_region_nested_fields && stage_region_nested_service && stage_region_service_target && stage_region_service_prefix && stage_region_service_loop && stage_region_scale && stage_region_vdc && stage_region_address && stage_region_returned);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

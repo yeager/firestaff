@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Advance native Theron regional address stepping and nested VDC iteration.
+  Speed up live CD source checks while retaining memory validity checks.
+- Add an opt-in native Theron title capture and reference comparison tool.
+
 - Advance native Theron regional field iteration and idle indexed CD
   transfer, with original-media JP/US regression coverage.
 

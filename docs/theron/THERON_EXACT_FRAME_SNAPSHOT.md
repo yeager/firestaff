@@ -154,3 +154,63 @@ Keep negative or unjoined observations explicitly bounded to that capture.
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),
 [capture readiness record](THERON_CAPTURE_READINESS.md), and
 [source-locked disassembly reports](../source-lock/theron-disassembly/).
+
+## Native title comparison
+
+A separate private PCE Fast replay used original JP and US media, the
+Japanese System Card 3 firmware, and `run@400:240` with no other input.
+The reference snapshot at rendered frame 800 matched the native live
+frontend at frame 270 in both regions. The native session used direct start,
+held Run for the first 240 game frames, then released it. These are
+independently timed sessions with a matching title image.
+
+The comparison uses the reference display rectangle (0,4,256,232) and
+native rows 1 through 232 inclusive. Both regions had 0 mismatches of
+59,392 pixels. Each image contained 13 colors and 11,025 nonblack pixels.
+The normalized RGB SHA-256 values were
+
+- US `9c8ad69a371a1fbe070fbef92b84ab902b1766361be6b9d6796a77c0ae9843a1`
+- JP `9e7df7c20ce1503228a24b786f351a628b7b07c5bbb2a037c4a6c0bfeb463c51`
+
+The native raster is 256×240 and the reference surface is 512×242.
+The crop aligns the visible title for this comparison. It does not
+establish identical boot timing, border output, later menu behavior,
+dungeon rendering, or input response.
+
+With a privately built PCE Fast binary containing the scripted-input and
+frame-snapshot hooks described above, set `MEDNAFEN_BIN`, `SYSTEM_CARD`,
+`CUE`, and `PRIVATE_DIR` to local paths. Use a fresh private directory and
+the authentic CUE for the selected region. For example, on Linux
+
+```bash
+mkdir -p "$PRIVATE_DIR/mednafen-home"
+HOME="$PRIVATE_DIR/mednafen-home" MEDNAFEN_HOME="$PRIVATE_DIR/mednafen-home" \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+FIRESTAFF_THERON_REPLAY_INPUT_SCRIPT=run@400:240 \
+FIRESTAFF_THERON_REPLAY_INPUT_PORT=0 \
+FIRESTAFF_THERON_PCE_FAST_FRAME_SNAPSHOT_FRAME=800 \
+FIRESTAFF_THERON_PCE_FAST_FRAME_SNAPSHOT_PREFIX="$PRIVATE_DIR/title" \
+timeout -s TERM 25 "$MEDNAFEN_BIN" -autosave 0 -force_module pce_fast \
+  -sound 0 -video.driver softfb -pce.input.multitap 0 -pce_fast.arcadecard 0 \
+  -pce_fast.cdbios "$SYSTEM_CARD" -pce_fast.input.port1 gamepad "$CUE"
+```
+
+A timeout exit is expected after the snapshot. Confirm the receipt exists
+and its frame and format fields match. Set up the authentic-media test
+environment as for `run_theron_v1_cd_drive_test.py`. With
+`NATIVE_TEST` pointing to the built `test_theron_v1_native_frontend`
+executable, export and compare the selected region
+
+```bash
+FIRESTAFF_THERON_NATIVE_TITLE_PPM="$PRIVATE_DIR/native.ppm" \
+  python3 scripts/run_theron_v1_cd_drive_test.py --kind handoff-us \
+  --test "$NATIVE_TEST" --scratch "$PRIVATE_DIR/scratch"
+python3 scripts/compare_theron_title_scanout.py --region US \
+  --reference-prefix "$PRIVATE_DIR/title" --native-ppm "$PRIVATE_DIR/native.ppm"
+```
+
+Use `--kind handoff` and `--region JP` for Japanese media. The exporter
+creates its output exclusively. The comparator checks the reference receipt,
+format, frame and region-specific RGB identity before comparing pixels.
+The private capture and native export are not required by CI. A changed
+reference format or title image requires a fresh evidence review.
