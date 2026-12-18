@@ -9288,7 +9288,9 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 unsigned char v = M11_Font_GetPixel(&view->originalFont,
                     (unsigned char)'H' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                 ++samples;
-                bad += frame[(145 + row) * 320 + 53 + col] != v;
+                /* PANEL.C F0355:2397 prints HEALTH at viewport x=5.
+                 * BASE.C presents the Atari viewport at screen x=0. */
+                bad += frame[(145 + row) * 320 + 5 + col] != v;
             }
         for (int i = 0; i < 6; ++i) {
             char current[4], maximum[5] = "/ 20";
