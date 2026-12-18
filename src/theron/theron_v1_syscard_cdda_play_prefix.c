@@ -47,7 +47,10 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
     uint16_t a=(uint16_t)(lo|((uint16_t)hi<<8));
     /* Only the two authenticated regional track-13/17 setup calls. */
-    if (b->mpr[2]!=0x68u || (a!=0x440du && a!=0x4411u)) return false;
+    if (b->mpr[2]==0x80u && a==0x4411u) {
+        if (!frame(b,sp,off+2u,0x42bcu) || !frame(b,sp,off+4u,0x429cu) ||
+            !frame(b,sp,off+8u,0x401du)) return false;
+    } else if (b->mpr[2]!=0x68u || (a!=0x440du && a!=0x4411u)) return false;
     return rd(b,(uint16_t)(a-2u),&op) && rd(b,(uint16_t)(a-1u),&l) &&
         rd(b,a,&h) && op==0x20u && l==0x12u && h==0xe0u;
 }

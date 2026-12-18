@@ -545,7 +545,26 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
-        if (b->play_done) return boundary(b,0);
+        if (b->play_done) {
+            /* The $440F caller resumes at its original $4412 JMP after
+             * CD_PLAY. Other callers retain their explicit boundary. */
+            static const uint8_t code[]={0x4c,0xf5,0x40};
+            static const uint8_t frame[]={0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40};
+            bool resume=b->phase==BOOT_LOADED && h->cpu.pc==0x4412u &&
+                h->bus.mpr[0]==0xffu && h->bus.mpr[1]==0xf8u &&
+                h->bus.mpr[2]==0x80u && h->bus.mpr[3]==0x81u &&
+                h->bus.mpr[4]==0x69u && h->bus.mpr[5]==0x6au &&
+                h->bus.mpr[6]==0x6bu && h->bus.mpr[7]==0;
+            uint8_t v;
+            for (unsigned j=0;resume && j<sizeof code;j++)
+                resume=theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x4412u+j),&v) &&
+                    v==code[j];
+            for (unsigned j=0;resume && j<sizeof frame;j++)
+                resume=theron_v1_scene_cold_bus_read(&h->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+j)),&v) && v==frame[j];
+            if (!resume) return boundary(b,0);
+            b->play_done=false;
+        }
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
@@ -706,7 +725,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && (b->play_active ||
-            (h->cpu.pc==0xe012u && h->bus.mpr[2]==0x68u))) {
+            (h->cpu.pc==0xe012u && (h->bus.mpr[2]==0x68u ||
+             (h->bus.mpr[2]==0x80u &&
+              theron_v1_syscard_cdda_play_caller(&h->bus,h->cpu.sp,0)))))) {
             unsigned cycles=0;
             TheronV1CddaPlayPrefixResult r=theron_v1_syscard_cdda_play_prefix_step(
                 &h->bus,&h->cpu,&cycles);

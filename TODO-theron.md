@@ -3522,3 +3522,8 @@ and keyboard and mouse interaction before declaring native play complete.
 Continue the held-Run service after JP $5419 and US $539F and the idle
 $49AB dispatch. Verify dungeon scanout and keyboard and mouse interaction
 on original media.
+
+## 2026-12-18 — continue after record comparisons and CD_PLAY
+
+Continue after JP $50DF / US $50B3 and the idle $40F5 return.
+Resolve device timing and verify native dungeon scanout and interactive play.

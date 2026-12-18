@@ -14643,3 +14643,9 @@ Original-media held-Run tests reach JP $5419 and US $539F through the
 nested item service. Idle tests traverse aligned CD RAM windows to $49AB.
 The live pad signature checks reject corrupted RAM in both regions, and
 the contiguous comparison reduces repeated bus lookup overhead.
+
+## 2026-12-18 — resume CD_PLAY and extend record comparisons
+
+The held-Run path reaches JP $50DF / US $50B3 through the source
+pointer comparisons and increment. The idle $4409 path resumes the
+authenticated CD_PLAY caller at $4412 and returns to $40F5.

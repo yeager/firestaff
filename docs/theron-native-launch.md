@@ -1,5 +1,11 @@
 # Theron native launch ownership
 
+## Record comparisons and CD_PLAY return
+
+The held-Run path reaches JP $50DF and US $50B3 after the source
+pointer comparisons and increment. The idle $4409 path resumes the
+authenticated CD_PLAY caller at $4412 and returns to $40F5.
+
 ## Regional record and idle upload return
 
 The held-Run path reaches JP $5097 and US $5085 through the selected

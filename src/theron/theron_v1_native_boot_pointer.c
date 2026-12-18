@@ -4307,3 +4307,85 @@ bool theron_v1_native_stage_4cbf_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+
+/* The $4409 path sets the CDDA fade, derives the live track selector,
+ * then calls System Card CD_PLAY. The helper uses decimal ADC. */
+bool theron_v1_native_stage_4409_owns(uint16_t pc)
+{
+    switch(pc) {
+    case 0x4409: case 0x440a: case 0x440d: case 0x440f: case 0x4412:
+    case 0x4415: case 0x4417: case 0x4419: case 0x441a: case 0x441d:
+    case 0x441f: case 0x4420: case 0x4421: case 0x4423: case 0x4425:
+    case 0x4426: case 0x4428: case 0x442a: case 0x442c: case 0x442e:
+        return true;
+    default: return false;
+    }
+}
+bool theron_v1_native_stage_4409_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0x62,0x20,0x2d,0xe0,0x44,0x06,0x20,0x12,0xe0,0x4c,0xf5,0x40,
+        0xa0,0x01,0xb1,0x1c,0xaa,0xbd,0x3c,0x4b,0x85,0xf8,0x18,0xf8,
+        0x69,0x01,0x85,0xfc,0xd8,0xa9,0x80,0x85,0xfb,0xa9,0x83,0x85,
+        0xff,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x20u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !theron_v1_native_stage_4409_owns(cpu->pc)) return false;
+    bool decimal=cpu->pc==0x4421 || cpu->pc==0x4423 || cpu->pc==0x4425;
+    if (((cpu->p&8u)!=0)!=decimal) return false;
+    bool sub=cpu->pc>=0x4415;
+    unsigned off=sub ? 2u : 0u;
+    if ((sub && !stage_zero_frame(b,cpu->sp,0,0x0e,0x44)) ||
+        !stage_zero_frame(b,cpu->sp,off,0xbc,0x42) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off)) return false;
+    uint8_t v;
+    for (unsigned j=0;j<sizeof code;j++)
+        if (!rd(b,(uint16_t)(0x4409u+j),&v) || v!=code[j]) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x4409: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags */
+    case 0x440a: if (!boot_call(b,&c,0x440c,0xe02d)) return false;
+        n=7; break;
+    case 0x440d: if (!boot_call(b,&c,0x440e,0x4415)) return false;
+        n=8; break;
+    case 0x440f: if (!boot_call(b,&c,0x4411,0xe012)) return false;
+        n=7; break;
+    case 0x4412: c.pc=0x40f5; n=4; break;
+    case 0x4415: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0x4417:
+        if (!indirect(b,0x1c,c.y,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x4419: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x441a:
+        if (!rd(b,(uint16_t)(0x4b3cu+c.x),&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x441d: case 0x4423: case 0x4428: case 0x442c: {
+        uint16_t a=c.pc==0x441d ? 0x20f8 : c.pc==0x4423 ? 0x20fc :
+            c.pc==0x4428 ? 0x20fb : 0x20ff;
+        if (!wr(b,a,c.a)) return false;
+        c.pc+=2; n=4; break;
+    }
+    case 0x441f: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x4420: c.p|=8u; ++c.pc; n=2; break;
+    case 0x4421: {
+        /* HuC6280 decimal ADC #$01. Overflow is preserved in decimal mode. */
+        unsigned t=(c.a&15u)+1u+(c.p&1u);
+        if (t>=10u) t+=6u;
+        t+=(c.a&0xf0u);
+        if (t>=0xa0u) t+=0x60u;
+        c.p=(uint8_t)((c.p&~1u)|(t>255u ? 1u : 0u));
+        c.a=(uint8_t)t; nz(&c,c.a); c.pc+=2; n=3; break;
+    }
+    case 0x4425: c.p&=(uint8_t)~8u; ++c.pc; n=2; break;
+    case 0x4426: c.a=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x442a: c.a=0x83; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x442e: if (!boot_return(b,&c,0x440e)) return false;
+        n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
