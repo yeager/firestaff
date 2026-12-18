@@ -3813,3 +3813,17 @@ writing pixels. It retains only the calculated heights and avoids a
 destination unchanged. A trv2 differential check compared 600 synthetic
 frames against the previous painter, including failure cases. The focused
 bar test also passed. This does not establish original-frame parity.
+
+## CSB foreground ceilings and F31J text baselines
+
+ReDMCSB DUNVIEW.C F0122–F0127 orders foreground ceiling pits after
+their respective floor passes. The CSB renderer now uses square callbacks
+for D0/D1. The focused viewport regression passed 6,302 checks, including
+an overlapping floor and ceiling fixture that failed before the change.
+D2 ceiling and dynamic Thing ordering still need a separate comparison.
+
+TEXT.C F0046 and TEXT2.C F0644 place the F31J ASCII cell one pixel
+lower than the previous direct and scrolling message-area model.
+The focused test failed six checks before the correction and passed on
+trv2 afterward. Japanese glyph placement is unchanged. Matching original
+frames remain necessary for full raster verification.

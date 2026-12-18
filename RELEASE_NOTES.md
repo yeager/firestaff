@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Correct CSB D0/D1 ceiling ordering and the F31J ASCII message baseline.
+
+- Correct the CSB F31J message area's ASCII baseline in direct and scrolling
+  drawing using the ReDMCSB text routines.
+
 - Preserve CSB D1C front inscriptions without an invalid plaque offset.
 - Reduce CSB Atari HUD bar stack usage while preserving atomic validation.
 
