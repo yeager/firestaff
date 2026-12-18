@@ -14768,3 +14768,10 @@ frames through the regional address and scale helpers. Paired tests check
 the live registers and stack at JP $5471 / US $53F7. The offline checker
 also compares the service call's source instructions and stack writes.
 Live tests reject changes to either byte of the checked caller frames.
+
+## 2026-12-18 — resume the list and enter graphics
+
+The list resumes after the shared item service, applies the source-selected
+OR or AND to live bytes, restores its registers and calls the graphics
+service at JP $54B3 / US $5439. The offline checker covers the mutable
+instruction and the return and stream operations.

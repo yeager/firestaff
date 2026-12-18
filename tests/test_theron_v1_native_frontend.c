@@ -420,6 +420,31 @@ int main(int argc,char **argv)
             assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
         }
         assert(nested && checked_frames==0x3fu);
+        bool streamed=false, graphics_call=false;
+        for (steps=0;steps<100000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5d0au : 0x5c88u) && !streamed) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe8u && snap.cpu.p==1u && snap.cpu.x==0u &&
+                    snap.cpu.a==(jp ? 0x0cu : 0x06u) && snap.cpu.y==(jp ? 0x18u : 0x0cu));
+                assert(cd[cd_bank+((jp ? 0x5d00u : 0x5c7eu)&0x1fffu)]==0x2du);
+                streamed=true;
+            }
+            if (pc==(jp ? 0x54b3u : 0x5439u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe9u && snap.cpu.a==1u &&
+                    snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==0u &&
+                    snap.cpu.p==(jp ? 0x01u : 0x40u));
+                const uint8_t expected_jp[]={0xe5,0x5c,0x30,0x56,0x5c,0x00,0xe2,0x59};
+                const uint8_t expected_us[]={0x63,0x5c,0x30,0xd4,0x5b,0x00,0x60,0x59};
+                const uint8_t *expected=jp ? expected_jp : expected_us;
+                for (unsigned i=0;i<sizeof expected_jp;i++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]==expected[i]);
+                graphics_call=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(streamed && graphics_call);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1187,7 +1212,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x53f7u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5439u));
         }
         if (idle_stage) {
 
