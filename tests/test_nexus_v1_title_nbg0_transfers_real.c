@@ -49,6 +49,45 @@ static int check_english_visible_bitmap(void)
         !nexus_v1_title_nbg0_build_bitmap(title, 112216U, bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) goto done;
     for (y = 0; y < 224U; ++y) for (x = 0; x < 320U; ++x)
         if (bitmap[y * 512U + x] != vram[y * 512U + x]) goto done;
+    {
+        const char *configuration = getenv("FIRESTAFF_NEXUS_ENGLISH_CONFIGURATION_CAPTURE_DIR");
+        static const char *const states[] = {
+            "initial", "music_off", "sound_selected", "mono_selected", "easy_level",
+            "monster_gauge_off", "exit_selected"
+        };
+        size_t i;
+        if (configuration && configuration[0]) {
+            for (i = 0; i < sizeof(states) / sizeof(states[0]); ++i) {
+                n = snprintf(path, sizeof(path), "%s/%s/dumps/vdp2-vram.bin",
+                             configuration, states[i]);
+                if (n < 0 || (size_t)n >= sizeof(path) ||
+                    !read_exact(path, vram, 0x80000U) ||
+                    !hash_matches(vram, 0x80000U, "16ccb0336e23eb80c169cdd34489ace726114134548a88aceb8ce9183083ed58"))
+                    goto done;
+                {
+                    uint8_t registers[512];
+                    const char *sha = i == 0 ? "59526788584623290751c90ddb576d9669628185a3f3e9842945cebf5a07252d" :
+                        i == 3 ? "a0e606bdd46b258e8be0610933b992dde33d18259819f8c18a546ad114ff1214" :
+                                 "ad1e24fb189c365c8c89f83da5f3ce90875d4e88f9040c931dd3d87ed39bf2bc";
+                    n = snprintf(path, sizeof(path), "%s/%s/dumps/vdp2-registers.bin",
+                                 configuration, states[i]);
+                    if (n < 0 || (size_t)n >= sizeof(path) ||
+                        !read_exact(path, registers, sizeof(registers)) ||
+                        !hash_matches(registers, sizeof(registers), sha) ||
+                        (registers[0xf9U] & 7U) != 0U) goto done;
+                }
+                n = snprintf(path, sizeof(path), "%s/%s/dumps/vdp2-cram.bin",
+                             configuration, states[i]);
+                if (n < 0 || (size_t)n >= sizeof(path) ||
+                    !read_exact(path, cram, sizeof(cram)) ||
+                    !hash_matches(cram, sizeof(cram), "db282593790dec4a2bf8f76293c0458a1a140adc3351650bd56a417f0359e0de") ||
+                    memcmp(palette, cram, sizeof(palette))) goto done;
+                for (y = 0; y < 224U; ++y)
+                    if (memcmp(bitmap + y * 512U, vram + y * 512U, 320U)) goto done;
+            }
+            puts("PASS: seven English configuration captures retain NBG0 memory with priority zero");
+        }
+    }
     puts("PASS: all 71680 visible English NBG0 indices match Ymir");
     ok = 1;
 done:

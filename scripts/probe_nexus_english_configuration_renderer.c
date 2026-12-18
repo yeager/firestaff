@@ -1,4 +1,5 @@
 #include "nexus_v1_retail_title_menu_renderer.h"
+#include "nexus_v1_title_nbg0_source.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -29,6 +30,7 @@ int main(int argc, char **argv)
     Nexus_TitleScreen title;
     Nexus_V1_RetailTitleMenuState state;
     Nexus_Framebuffer *framebuffer = NULL;
+    uint8_t *rgba = NULL;
     int row;
     int music;
     int stereo;
@@ -78,6 +80,11 @@ int main(int argc, char **argv)
     input = NULL;
     title.retail_menu_source_size = TITLE_BIN_BYTES;
     title.retail_menu_source_region = source_region;
+    title.retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+    if (!title.retail_menu_nbg0_bitmap ||
+        !nexus_v1_title_nbg0_build_bitmap(title.retail_menu_source_bytes, TITLE_BIN_BYTES,
+            title.retail_menu_nbg0_bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) goto cleanup;
+    title.retail_menu_layout_valid = 1;
 
     nexus_v1_retail_title_menu_init(&state);
     state.menu_active = 1;
@@ -89,9 +96,10 @@ int main(int argc, char **argv)
     state.easy_level_enabled = easy;
     state.monster_gauge_enabled = gauge;
     framebuffer = calloc(1, sizeof(*framebuffer));
-    if (!framebuffer ||
-        !nexus_v1_retail_title_menu_render(&title, &state, framebuffer,
-                                           animation_frame)) {
+    rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    if (!framebuffer || !rgba ||
+        !nexus_v1_retail_title_menu_render_rgba(&title, &state, framebuffer,
+            animation_frame, rgba, NEXUS_FB_W * NEXUS_FB_H * 4U)) {
         fprintf(stderr, "retail Configuration renderer rejected the input\n");
         goto cleanup;
     }
@@ -101,11 +109,8 @@ int main(int argc, char **argv)
         perror("open renderer output");
         goto cleanup;
     }
-    if (fwrite(framebuffer->color_buffer, 1,
-               sizeof(framebuffer->color_buffer), output) !=
-            sizeof(framebuffer->color_buffer) ||
-        fwrite(framebuffer->palette, sizeof(framebuffer->palette[0]), 256,
-               output) != 256) {
+    if (fwrite(rgba, 1, NEXUS_FB_W * NEXUS_FB_H * 4U, output) !=
+            NEXUS_FB_W * NEXUS_FB_H * 4U) {
         perror("write renderer output");
         goto cleanup;
     }
@@ -118,7 +123,9 @@ cleanup:
     if (input) {
         fclose(input);
     }
+    free(rgba);
     free(framebuffer);
+    free(title.retail_menu_nbg0_bitmap);
     free(title.retail_menu_source_bytes);
     return result;
 }

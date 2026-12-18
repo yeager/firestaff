@@ -3,7 +3,7 @@
 
 The verifier reads retail TITLE.BIN, complete Ymir VDP1/VDP2 captures, and
 paired screenshots. It also compiles the production renderer probe and checks
-its complete indexed framebuffer and palette against pixels decoded directly
+its complete RGBA composition against pixels decoded directly
 from the retail resource. No generated or substitute game data is used.
 """
 
@@ -13,7 +13,6 @@ import argparse
 import csv
 import hashlib
 import os
-import struct
 import subprocess
 import sys
 import tempfile
@@ -271,13 +270,9 @@ def verify_production_renderer(root: Path, title: bytes, title_path: Path,
                 source_region,
             ], check=True, cwd=root)
             rendered = output.read_bytes()
-            expected = expected_index_map(title, case)
-            if len(rendered) != SCREEN_W * SCREEN_H + 256 * 4:
+            foreground = expected_index_map(title, case)
+            if len(rendered) != SCREEN_W * SCREEN_H * 4:
                 raise ValueError(f"{name}: renderer probe output size is invalid")
-            if rendered[:SCREEN_W * SCREEN_H] != expected:
-                different = sum(a != b for a, b in zip(
-                    rendered[:SCREEN_W * SCREEN_H], expected))
-                raise ValueError(f"{name}: production index map differs at {different} pixels")
 
             expected_palette = [0] * 256
             for source_offset, width, height, x, y, role in TEXT_SPRITES:
@@ -286,10 +281,17 @@ def verify_production_renderer(root: Path, title: bytes, title_path: Path,
                     expected_text_base(role, case), expected_palette)
             marker_palette_offset = MARKER_FRAMES[case.marker_frame][1]
             load_capture_palette(title, marker_palette_offset, 224, expected_palette)
-            actual_palette = struct.unpack("=256I", rendered[SCREEN_W * SCREEN_H:])
-            if tuple(expected_palette) != actual_palette:
-                raise ValueError(f"{name}: production palette differs from retail CRAM source")
-            print(f"renderer={name} indexed_pixels=71680 palette=256/256")
+            different = 0
+            for pixel, index in enumerate(foreground):
+                # The probe supplies a black underlay. NBG0 priority is zero
+                # on Configuration even though its VRAM contents are retained.
+                expected = expected_palette[index] if index else 0
+                actual = int.from_bytes(rendered[pixel * 4:pixel * 4 + 3], "big")
+                different += (expected & 0xffffff) != actual
+            if different:
+                raise ValueError(f"{name}: production composition differs at {different} pixels")
+            print(f"renderer={name} composed_pixels=71680")
+
 
 
 def verify_capture(name: str, case: PageCase, folder: Path, title: bytes) -> None:

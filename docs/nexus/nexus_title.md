@@ -982,3 +982,21 @@ The live pointer route uses the decoded regional menu rectangles when the
 layout is available. The host regression temporarily shifts one decoded label
 to distinguish layout-based hit testing from fixed screen coordinates and
 restores the original layout before continuing.
+
+### Configuration background composition
+
+All seven retained English Configuration states have the same VDP2 VRAM and
+CRAM snapshots as the English New Game menu. Their NBG0 priority is zero,
+so the retained bitmap is hidden. The real-data test checks the pinned
+snapshots and priority when `FIRESTAFF_NEXUS_ENGLISH_CONFIGURATION_CAPTURE_DIR`
+points to the directory containing the seven state directories.
+
+Configuration composes its source sprites over the host title underlay with
+NBG0 hidden. The host underlay and unbound VDP1 scene remain approximations.
+French and Japanese Configuration captures have not been independently
+matched to this register state. Native RGBA output preserves visible colours
+when they exceed the 256-entry indexed framebuffer. The indexed API rejects
+such frames without modifying its destination.
+
+The standalone Configuration verifier compares every RGBA pixel over a black
+underlay against independently decoded retail source spans for all seven states.

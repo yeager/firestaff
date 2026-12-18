@@ -85417,20 +85417,17 @@ static void m11_nexus_startup_exec_boot_title_frame(
     int y;
     int copyW;
     int copyH;
-    if (!context || !context->framebuffer || !command) {
+    if (!context || !context->framebuffer || !context->state || !command) {
         return;
     }
     if (!m11_nexus_startup_title_receipt_ready(context, command)) {
         return;
     }
     nexus_fb_init(&nexusFb);
-    if (!context->state ||
-        !context->state->nexusState.retail_title_menu.configuration_active) {
-        (void)nexus_render_boot_title_frame(
-            (const Nexus_TitleScreen*)context->state->nexusTitleScreen,
-            &nexusFb,
-            context->state->nexusState.title_frame);
-    }
+    (void)nexus_render_boot_title_frame(
+        (const Nexus_TitleScreen*)context->state->nexusTitleScreen,
+        &nexusFb,
+        context->state->nexusState.title_frame);
     if (context->state && context->state->nexusState.retail_title_menu.menu_active) {
         (void)nexus_v1_retail_title_menu_render(
             (const Nexus_TitleScreen*)context->state->nexusTitleScreen,

@@ -79,12 +79,13 @@ static int check_western_native_menu(const char *environment_name, int region)
     for (row = 0; ok && row < 8U; ++row) {
         int animation = (int)row * 7;
         size_t transparent = (size_t)NEXUS_FB_W * NEXUS_FB_H;
-        uint32_t underlay = 0;
+        uint32_t underlay = 0, config_underlay = 0;
         menu.selection = (Nexus_V1_RetailTitleMenuSelection)(row < 3U ? row : 2U);
         menu.configuration_active = row >= 3U;
         menu.configuration_row = (Nexus_V1_RetailConfigurationRow)(row >= 3U ? row - 3U : 0U);
         nexus_fb_init(frame);
-        if (!menu.configuration_active) nexus_render_title(&title, frame, animation);
+        nexus_render_title(&title, frame, animation);
+        config_underlay = frame->palette[frame->color_buffer[200U * NEXUS_FB_W]];
         if (!menu.configuration_active) {
             for (pixel = 0; pixel < (size_t)120U * NEXUS_FB_W; ++pixel) {
                 if (!title.retail_menu_nbg0_bitmap[(pixel / NEXUS_FB_W) * 512U + pixel % NEXUS_FB_W]) {
@@ -95,18 +96,30 @@ static int check_western_native_menu(const char *environment_name, int region)
             }
             if (transparent == (size_t)NEXUS_FB_W * NEXUS_FB_H) ok = 0;
         }
-        ok = ok && nexus_v1_retail_title_menu_render(&title, &menu, frame, animation) &&
-             nexus_v1_retail_title_menu_render_native_rgba(&title, &menu, animation,
-                 rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
+        {
+            int indexed = ok && nexus_v1_retail_title_menu_render(&title, &menu, frame, animation);
+            ok = ok && (indexed || menu.configuration_active) &&
+                 nexus_v1_retail_title_menu_render_native_rgba(&title, &menu, animation,
+                     rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
+            for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                uint32_t color = frame->palette[frame->color_buffer[pixel]];
+                ok = rgba[pixel * 4U + 3U] == 255U;
+                if (indexed)
+                    ok = ok && rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
+                         rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
+                         rgba[pixel * 4U + 2U] == (uint8_t)color;
+            }
+        }
         if (ok && !menu.configuration_active &&
             frame->palette[frame->color_buffer[transparent]] != underlay) ok = 0;
-        for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-            uint32_t color = frame->palette[frame->color_buffer[pixel]];
-            ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
-                 rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
-                 rgba[pixel * 4U + 2U] == (uint8_t)color &&
-                 rgba[pixel * 4U + 3U] == 255U;
+        if (ok && menu.configuration_active) {
+            /* NBG0 has priority zero. This pixel lies outside all sprites. */
+            size_t sample = 200U * NEXUS_FB_W;
+            ok = rgba[sample * 4U] == (uint8_t)(config_underlay >> 16) &&
+                 rgba[sample * 4U + 1U] == (uint8_t)(config_underlay >> 8) &&
+                 rgba[sample * 4U + 2U] == (uint8_t)config_underlay;
         }
+
     }
     /* Check every live marker frame against the regional retail texture and
      * palette, including the mirrored right-hand sprite. */
@@ -252,25 +265,35 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
             }
         }
         nexus_fb_init(expected);
+        if (!nexus_render_boot_title_frame(title, expected,
+                                          state->nexusState.title_frame)) {
+            ok = 0;
+            break;
+        }
         memset(actual, 0x5a, NEXUS_FB_W * NEXUS_FB_H);
-        ok = nexus_v1_retail_title_menu_render(title,
-            &state->nexusState.retail_title_menu, expected,
-            state->nexusState.title_frame - nexus_title_boot_warning_frames());
-        if (ok) {
-            size_t pixel;
-            int frame = state->nexusState.title_frame - nexus_title_boot_warning_frames();
-            memset(native, 0x5a, NEXUS_FB_W * NEXUS_FB_H * 4U);
-            ok = !nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
-                     native, NEXUS_FB_W * NEXUS_FB_H * 4U - 1U) && native[0] == 0x5a &&
-                 nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
-                     native, NEXUS_FB_W * NEXUS_FB_H * 4U);
-            for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-                uint32_t color = expected->palette[expected->color_buffer[pixel]];
-                ok = native[pixel * 4U] == (uint8_t)(color >> 16) &&
-                     native[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
-                     native[pixel * 4U + 2U] == (uint8_t)color &&
-                     native[pixel * 4U + 3U] == 255U;
+        {
+            int indexed = nexus_v1_retail_title_menu_render(title,
+                &state->nexusState.retail_title_menu, expected,
+                state->nexusState.title_frame - nexus_title_boot_warning_frames());
+            ok = indexed || menu->configuration_active;
+            if (ok) {
+                size_t pixel;
+                int frame = state->nexusState.title_frame - nexus_title_boot_warning_frames();
+                memset(native, 0x5a, NEXUS_FB_W * NEXUS_FB_H * 4U);
+                ok = !nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
+                         native, NEXUS_FB_W * NEXUS_FB_H * 4U - 1U) && native[0] == 0x5a &&
+                     nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
+                         native, NEXUS_FB_W * NEXUS_FB_H * 4U);
+                for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                    uint32_t color = expected->palette[expected->color_buffer[pixel]];
+                    ok = native[pixel * 4U + 3U] == 255U;
+                    if (indexed)
+                        ok = ok && native[pixel * 4U] == (uint8_t)(color >> 16) &&
+                             native[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
+                             native[pixel * 4U + 2U] == (uint8_t)color;
+                }
             }
+            if (!indexed) continue;
         }
         if (ok) {
             M11_GameView_Draw(state, actual, NEXUS_FB_W, NEXUS_FB_H);
