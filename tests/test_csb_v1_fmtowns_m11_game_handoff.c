@@ -5026,6 +5026,15 @@ int main(void)
                           pixels[28u * 640u + 22u] == portrait_pixels[0] &&
                           pixels[300u * 640u + 10u] == 0xaau,
                       "F31J F7032/F7033 draw ASCII name and native top portrait");
+                memset(roster_party.Champions[0].Title, 0, sizeof(roster_party.Champions[0].Title));
+                roster_party.Champions[0].Title[0] = 'B';
+                if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+                CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                          &utility_handoff, &utility_font, &roster_party, 0u, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                          pixels[180u * 640u + 30u] == 1u &&
+                          pixels[300u * 640u + 10u] == 0xaau,
+                      "F31J F7038 draws native name/title fields without changing other areas");
                 roster_party.Champions[0].Name[0] = (char)0x82;
                 roster_party.Champions[0].Name[1] = (char)0xa0;
                 roster_party.Champions[0].Name[2] = 0;

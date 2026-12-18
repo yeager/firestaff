@@ -126,6 +126,14 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7038 draws the selected champion's name/title editing fields and
+ * underscores. Cursor drawing remains owned by F7027. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity);
+
 /* F7032/F7033 top-row portraits and native names. Japanese names use
  * F0952/TBIOS glyphs; ASCII names use the C06 interface font. */
 int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
