@@ -1,3 +1,8 @@
+## 2026-12-18 — execute the idle palette handoff
+
+The live VBlank path executes the $5785 palette queue and returns to
+$49D2. Original-media tests exercise both pending-count branches.
+
 ## 2026-12-18 — advance callback reentry and sprite generation
 
 The held-Run path reaches the repeated regional callback at JP $5630

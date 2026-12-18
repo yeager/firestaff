@@ -1,5 +1,11 @@
 # Theron native launch ownership
 
+## Idle palette handoff
+
+The live VBlank service queues the palette update at $5785 and returns
+to $49D2. Tests cover both pending-count branches. The measured VDC
+subline IRQ timing difference remains under investigation.
+
 ## Callback reentry and sprite generation
 
 The held-Run path reaches the repeated regional callback at JP $5630

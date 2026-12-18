@@ -265,7 +265,7 @@ int main(int argc,char **argv)
         bool idle_next_index=false,idle_next_return=false,idle_dispatch_target=false;
         bool idle_far_call=false,idle_far_target=false;
         unsigned idle_wait_index=0;
-        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,0x5785};
+        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,0x5785,0x57a4,0x49d2};
         unsigned idle_windows=0;
         uint8_t idle_count_before=0;
         unsigned frames=0,game_frames=0,steps=0;

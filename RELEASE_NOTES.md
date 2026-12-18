@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
+- Advance the Theron VBlank palette queue and verify both counter branches.
+
 - Advance Theron callback reentry and the idle VBlank sprite generator.
 
 - Correct CSB Amiga action-menu labels and compass, water-skin and bones panels.

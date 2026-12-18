@@ -58,10 +58,50 @@ static void check_sprite(FILE *f,unsigned sector)
     }
     free(cd);
 }
+/* Exercise both palette-pending branches with the original service bytes. */
+static void check_palette(FILE *f,unsigned sector)
+{
+    uint8_t code[0x73],caller[3],ram[8192]={0},backup[2048]={0};
+    struct { unsigned addr; uint8_t *dst; unsigned size; } spans[]={
+        {0x5732,code,sizeof code},{0x49cf,caller,sizeof caller}};
+    for (unsigned j=0;j<sizeof spans/sizeof spans[0];j++)
+        for (unsigned i=0;i<spans[j].size;i++) {
+            unsigned u=sector*2048u+0x143u+spans[j].addr+i-0x4943u;
+            assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+            assert(fread(spans[j].dst+i,1,1,f)==1);
+        }
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x82-0x68)*8192;
+    memcpy(cd+base+0x1732,code,sizeof code);
+    memcpy(cd+base+0x9cf,caller,sizeof caller);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x82,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    for (unsigned count=1;count<=2;count++) {
+        ram[0x1fe]=0xd1; ram[0x1ff]=0x49;
+        cd[base+0x18db]=0x05; cd[base+0x18dd]=(uint8_t)count;
+        TheronV1ColdCpu cpu={.pc=0x5785,.sp=0xfd,.p=4};
+        unsigned cycles,steps=0;
+        cd[base+0x17a4]^=1;
+        assert(!theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==0x5785 && cpu.sp==0xfd);
+        cd[base+0x17a4]^=1;
+        while (cpu.pc!=0x49d2 && steps++<32)
+            assert(theron_v1_native_vdc_wait_step(&bus,&cpu,&cycles) && cycles);
+        assert(steps<32 && cpu.sp==0xff);
+        assert(cd[base+0x18de]==0xe0 && cd[base+0x18df]==0x58);
+        assert(cd[base+0x18dc]==9 && cd[base+0x18dd]==count-1);
+        assert(cd[base+0x18db]==(count==1 ? 0 : 0x45));
+    }
+    free(cd);
+}
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     check_sprite(f,sector);
+    check_palette(f,sector);
     assert(!fseek(f,(long)sector*2352+960,SEEK_SET));
     uint8_t bytes[96],selector[8]; assert(fread(bytes,1,sizeof bytes,f)==sizeof bytes);
     assert(!fseek(f,(long)(sector-8)*2352+0x76e,SEEK_SET));

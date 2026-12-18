@@ -1,3 +1,8 @@
+## 2026-12-18 — continue after the palette handoff
+
+Continue the idle IRQ return after $49D2 and verify the alternate sprite
+path. Resolve the measured VDC subline IRQ timing difference.
+
 ## 2026-12-18 — continue repeated callbacks and IRQ delivery
 
 Continue after the regional callback reentry at JP $5630 / US $55B6 and

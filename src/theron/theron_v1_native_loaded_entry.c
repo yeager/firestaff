@@ -7206,7 +7206,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x82 &&
         ((cpu->pc>=0x5732u && cpu->pc<=0x574cu) ||
-         (cpu->pc>=0x5756u && cpu->pc<=0x5784u)))
+         (cpu->pc>=0x5756u && cpu->pc<=0x57a4u)))
         return theron_v1_native_vdc_wait_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x570au && cpu->pc<=0x5719u)
