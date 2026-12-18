@@ -2547,6 +2547,10 @@ int M11_GameView_RenderDm1FmtownsMenu(
     uint8_t            label_fg,
     uint8_t            label_bg);
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
+/* Advance the CSB Atari ST PAL interrupt clock from host elapsed time.
+ * Gameplay input and simulation ticks do not own this clock. */
+void M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(
+    M11_GameViewState* state, uint32_t elapsed_ms);
 /* Actual current-frame host acknowledgement for authentic C006 or native
  * Restart/Quit Draw. Call only after successful present; starts that frame's
  * Delay300 or899/list owner. Does not advance World/GameTime. */

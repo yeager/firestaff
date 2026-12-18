@@ -40,4 +40,9 @@ void csb_v1_atari_st_vblank_init(
  * and drained by the outer call; no VBlank is silently discarded. */
 int csb_v1_atari_st_vblank_deliver(CSB_V1_AtariStVBlank *state);
 
+/* Advance the PAL interrupt clock independently of game-time steps.
+ * remainder is in thousandths of a VBlank and must persist across calls. */
+void csb_v1_atari_st_vblank_advance_ms(CSB_V1_AtariStVBlank *state,
+                                     uint16_t *remainder, uint32_t elapsed_ms);
+
 #endif

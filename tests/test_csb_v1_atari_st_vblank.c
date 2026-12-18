@@ -30,6 +30,7 @@ int main(void)
 {
     CSB_V1_AtariStVBlank vblank;
     TestState state = { &vblank, 0u, 0u, 1 };
+    uint16_t remainder = 0u;
 
     csb_v1_atari_st_vblank_init(&vblank, palette_start, original_handler,
                                  &state);
@@ -42,6 +43,24 @@ int main(void)
         return 1;
     }
     if (csb_v1_atari_st_vblank_deliver(NULL)) return 1;
+    state.palette_calls = state.original_calls = 0u;
+    state.inject_two_vblanks = 0;
+    csb_v1_atari_st_vblank_init(&vblank, palette_start, original_handler,
+                                 &state);
+    /* A 220 ms idle wait and the same elapsed time split by early input
+     * must deliver the same eleven PAL interrupts. */
+    csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder, 220u);
+    if (vblank.received_count != 11u || remainder != 0u) return 1;
+    csb_v1_atari_st_vblank_init(&vblank, palette_start, original_handler,
+                                 &state);
+    csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder, 19u);
+    if (vblank.received_count != 0u || remainder != 950u) return 1;
+    csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder, 1u);
+    csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder, 37u);
+    csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder, 163u);
+    if (vblank.received_count != 11u || remainder != 0u ||
+        vblank.palette_start_count != 11u ||
+        vblank.original_handler_count != 11u) return 1;
     csb_v1_atari_st_vblank_init(&vblank, NULL, NULL, NULL);
     if (csb_v1_atari_st_vblank_deliver(&vblank)) return 1;
     puts("csb_atari_vblank: retained concurrent VBlanks and palette starts");

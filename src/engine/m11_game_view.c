@@ -13884,16 +13884,23 @@ static void m11_csb_atari_st_vblank_original_handler(void *context)
 static void m11_csb_advance_atari_st_vblank(M11_GameViewState *state,
                                              uint32_t elapsed_ms)
 {
-    uint32_t units;
-    uint32_t count;
-
     if (state == NULL) return;
-    units = (uint32_t)state->csbAtariStAnimationVblRemainder +
-        elapsed_ms * 50u;
-    count = units / 1000u;
-    state->csbAtariStAnimationVblRemainder = (uint16_t)(units % 1000u);
-    while (count-- != 0u) {
-        if (!csb_v1_atari_st_vblank_deliver(&state->csbAtariStVBlank)) break;
+    csb_v1_atari_st_vblank_advance_ms(&state->csbAtariStVBlank,
+        &state->csbAtariStAnimationVblRemainder, elapsed_ms);
+}
+
+void M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(
+    M11_GameViewState *state, uint32_t elapsed_ms)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || !state->active ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile || state->csbState.startup_title_active ||
+        state->csbState.startup_entrance_active) return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        m11_csb_advance_atari_st_vblank(state, elapsed_ms);
     }
 }
 
@@ -45091,18 +45098,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (!state->csbBootProfile) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
-        if (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-            csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
-            /* BASE.C:E0017 / CHANGE7_01_FIX is a machine VBlank handler,
-             * not an ANIM.C-only title effect. Keep its no-lost-VBlank
-             * discipline alive after FTLCODE enters the dungeon too. This
-             * owns only palette-switch scheduling; the regular CSB runtime
-             * tick below remains the sole owner of game simulation. */
-            m11_csb_advance_atari_st_vblank(
-                state,
-                state->csbState.startup_title_active ||
-                        state->csbState.startup_entrance_active
-                    ? 20u : csb_profile->tick_ms);
+        if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            (state->csbState.startup_title_active ||
+             state->csbState.startup_entrance_active)) {
+            /* Startup steps use the source's 20 ms PAL VBlank. Gameplay
+             * delivers these interrupts from elapsed host time instead. */
+            m11_csb_advance_atari_st_vblank(state, 20u);
         }
         if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&

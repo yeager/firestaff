@@ -17082,6 +17082,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int timerPauseBefore = gameView.sessionTimerForcedPauseDialogActive;
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
+            /* Atari ST's level-4 interrupt follows elapsed PAL time even
+             * when input closes a game-loop wait early. */
+            M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(&gameView, loopDeltaMs);
             int foodCommandWasPending = gameView.v1FoodCommandPending;
             if (M11_GameView_PollDm1SourceHoldClock(&gameView) ==
                 M11_GAME_INPUT_REDRAW) {

@@ -52,3 +52,16 @@ int csb_v1_atari_st_vblank_deliver(CSB_V1_AtariStVBlank *state)
     state->handling = 0;
     return 1;
 }
+
+void csb_v1_atari_st_vblank_advance_ms(CSB_V1_AtariStVBlank *state,
+                                     uint16_t *remainder, uint32_t elapsed_ms)
+{
+    uint64_t units, count;
+    if (!state || !remainder) return;
+    units = (uint64_t)*remainder + (uint64_t)elapsed_ms * 50u;
+    count = units / 1000u;
+    *remainder = (uint16_t)(units % 1000u);
+    while (count-- != 0u) {
+        if (!csb_v1_atari_st_vblank_deliver(state)) break;
+    }
+}
