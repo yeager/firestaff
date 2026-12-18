@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Advance native Theron startup through the timed pad and banked sprite handoffs, and check only the VRAM fetched by visible layers. Full dungeon play remains under development.
+
 - Correct CSB FM Towns rear and side walls and Atari food/water panel selection.
 
 - Correct CSB native wall, background and side-door composition, and inventory chest and slot presentation.

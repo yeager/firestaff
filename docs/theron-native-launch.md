@@ -542,3 +542,7 @@ $58C5 and returns to $49BD with the original stack frame.
 The $528E adjusted record executes through its indexed dispatch. Incremental
 scanout admits unknown VRAM outside the visible fetch set and suppresses a
 frame when an enabled layer requires an unknown word.
+
+The native held-Run and Button I path executes the $6E80 pad wrapper and
+its $3AB7 bank trampoline through the $52F2 handoff on JP and US media.
+Full dungeon play remains under development.

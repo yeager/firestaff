@@ -14521,3 +14521,6 @@ $49BD with its original caller frame.
 The $528E adjusted sprite record now reaches its next indexed dispatch.
 Scanout checks the VRAM words actually fetched by visible layers, and the
 original US frame 2951 remains pixel-identical with unrelated words unknown.
+
+The held-Run then Button I path executes the $6E80 pad wrapper and banked
+$3AB7 trampoline through $52F2 on original JP and US media.
