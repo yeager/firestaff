@@ -2705,7 +2705,7 @@ int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
     const uint64_t amigaClockHz = 3579545u;
     const uint64_t periodNumerator = 72800u;
     uint64_t devicePeriod;
-    uint64_t sourceRate;
+    uint64_t frameDenominator;
     size_t frames;
     size_t frame;
     if (outFrames) *outFrames = 0u;
@@ -2715,15 +2715,16 @@ int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
         !outFrames) return 0;
     devicePeriod = periodNumerator / (unsigned)sourcePeriod;
     if (devicePeriod == 0u) return 0;
-    sourceRate = amigaClockHz / devicePeriod;
-    if (sourceRate == 0u) return 0;
-    frames = (size_t)(((uint64_t)sourceBytes * M11_AUDIO_SAMPLE_RATE +
-                       sourceRate - 1u) / sourceRate);
+    /* Paula advances one byte per device period. Keep the clock ratio
+     * intact so fractional Hz do not accumulate into sample-time drift. */
+    frameDenominator = devicePeriod * M11_AUDIO_SAMPLE_RATE;
+    frames = (size_t)(((uint64_t)sourceBytes * frameDenominator +
+                       amigaClockHz - 1u) / amigaClockHz);
     if (frames == 0u || frames > frameCapacity || frames > 262144u ||
         frames > SIZE_MAX / (2u * sizeof(float))) return 0;
     for (frame = 0u; frame < frames; ++frame) {
-        size_t sourceIndex = (size_t)((uint64_t)frame * sourceRate /
-                                       M11_AUDIO_SAMPLE_RATE);
+        size_t sourceIndex = (size_t)((uint64_t)frame * amigaClockHz /
+                                       frameDenominator);
         float sample;
         if (sourceIndex >= sourceBytes) sourceIndex = sourceBytes - 1u;
         sample = (float)(int8_t)source[sourceIndex] / 128.0f;
@@ -2741,7 +2742,7 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
 {
     const uint64_t sourceClockHz = 3579545u;
     uint64_t devicePeriod;
-    uint64_t sourceRate;
+    uint64_t frameDenominator;
     size_t capacity;
     size_t frames = 0u;
     float* stereo;
@@ -2755,13 +2756,13 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
         return 0;
     }
     devicePeriod = 72800u / (unsigned)sourcePeriod;
-    sourceRate = devicePeriod != 0u ? sourceClockHz / devicePeriod : 0u;
-    if (sourceRate == 0u) {
+    if (devicePeriod == 0u) {
         state->csbAmigaRuntimeSoundAccepted = 0;
         return 0;
     }
-    capacity = (size_t)(((uint64_t)sourceBytes * M11_AUDIO_SAMPLE_RATE +
-                         sourceRate - 1u) / sourceRate);
+    frameDenominator = devicePeriod * M11_AUDIO_SAMPLE_RATE;
+    capacity = (size_t)(((uint64_t)sourceBytes * frameDenominator +
+                         sourceClockHz - 1u) / sourceClockHz);
     if (capacity == 0u || capacity > 262144u ||
         capacity > SIZE_MAX / (2u * sizeof(float))) {
         state->csbAmigaRuntimeSoundAccepted = 0;

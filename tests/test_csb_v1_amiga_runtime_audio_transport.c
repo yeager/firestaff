@@ -27,6 +27,52 @@ static int expect(int condition, const char* message)
     return 0;
 }
 
+static int test_exact_paula_period_ratio(void)
+{
+    static const int periods[] = { 79, 112, 138, 150 };
+    unsigned char source[4096];
+    float *stereo;
+    size_t i;
+    int ok = 1;
+    for (i = 0u; i < sizeof(source); ++i)
+        source[i] = (unsigned char)(i % 127u);
+    stereo = (float *)malloc(262144u * 2u * sizeof(float));
+    if (!stereo) return 0;
+    for (i = 0u; i < sizeof(periods) / sizeof(periods[0]); ++i) {
+        const uint64_t denominator =
+            (72800u / (unsigned)periods[i]) * (uint64_t)M11_AUDIO_SAMPLE_RATE;
+        const size_t expected = (size_t)(
+            (sizeof(source) * denominator + 3579545u - 1u) / 3579545u);
+        size_t frames = 0u;
+        size_t frame;
+        ok &= expect(M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                         source, sizeof(source), periods[i], 64u, 32u,
+                         stereo, expected, &frames) && frames == expected,
+                     "CSB stereo duration follows the exact Paula clock ratio");
+        if (frames != expected) continue;
+        for (frame = 0u; frame < frames; ++frame) {
+            size_t index = (size_t)((uint64_t)frame * 3579545u / denominator);
+            float value;
+            if (index >= sizeof(source)) {
+                ok &= expect(0, "CSB stereo source index stays in range");
+                break;
+            }
+            value = (float)source[index] / 128.0f;
+            if (stereo[frame * 2u] != value ||
+                stereo[frame * 2u + 1u] != value * 0.5f) {
+                ok &= expect(0, "CSB stereo retains fractional source time");
+                break;
+            }
+        }
+        ok &= expect(!M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                         source, sizeof(source), periods[i], 64u, 32u,
+                         stereo, expected - 1u, &frames) && frames == 0u,
+                     "CSB stereo rejects a buffer shorter than the source duration");
+    }
+    free(stereo);
+    return ok;
+}
+
 static int test_two_runtime_pairs(void)
 {
 #ifndef FIRESTAFF_NO_SDL_AUDIO
@@ -220,6 +266,7 @@ int main(void)
                            (int)sizeof(endaSource)) ^ 1u),
                  "ENDA rejects a mismatched authenticated source hash");
     M11_Audio_Shutdown(&state);
+    ok &= test_exact_paula_period_ratio();
     ok &= test_two_runtime_pairs();
     return ok ? 0 : 1;
 }
