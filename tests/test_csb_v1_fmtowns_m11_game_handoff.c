@@ -2336,6 +2336,31 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
             }
         }
         CHECK(pixels > 0 && !wrong, "F31J bones uses native F0952 glyphs without a suffix");
+        {
+            int tx, ty;
+            int weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+            char text[32];
+            wrong = 0;
+            CHECK(weight >= 0 && csb_v1_media720_f0635_object_origin(
+                bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                556, 1, 1, 0, 0, &tx, &ty), "F31J bones resolves weight origin");
+            if (weight >= 0 && csb_v1_media720_f0635_object_origin(
+                bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                556, 1, 1, 0, 0, &tx, &ty)) {
+                (void)snprintf(text, sizeof(text), " %d.%d KG.", weight / 10, weight % 10);
+                /* F0335/F0052/F0644: ASCII source Y=98, F31J
+                 * G2086_=1 and G2083_=6, six rows begin at Y-4. */
+                for (size_t i = 0; text[i]; ++i)
+                    for (int row = 0; row < 6; ++row)
+                        for (int col = 0; col < 6; ++col) {
+                            int expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)text[i] * 8 + M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                            if (frame[(vy + 94 + row) * 320 + vx + tx + (int)i * 6 + col] != expected)
+                                ++wrong;
+                        }
+                CHECK(!wrong, "F31J bones weight uses native M653 baseline");
+            }
+        }
         (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
             vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
         record[2] = lo;

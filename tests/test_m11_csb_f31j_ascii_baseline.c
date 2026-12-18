@@ -1,4 +1,5 @@
-/* TEXT2.C F0644, COORD.C G2341_: F31J M653 cells start at Y - 5. */
+/* TEXT2.C F0644, COORD.C G2086_=1 and G2083_=6:
+ * the M653 cell starts at Y + 1 - (6 - 1). */
 #include "m11_game_view.h"
 #include <stdio.h>
 #include <string.h>
@@ -22,8 +23,8 @@ int main(void)
     for (int y = 0; y < 40; ++y) {
         for (int x = 0; x < 40; ++x) {
             unsigned char expected = 9;
-            if (y >= 15 && y <= 20 && x >= 2 && x < 14)
-                expected = y == 15 && (x == 2 || x == 8) ? 13 : 12;
+            if (y >= 16 && y <= 21 && x >= 2 && x < 14)
+                expected = y == 16 && (x == 2 || x == 8) ? 13 : 12;
             if (pixels[y * 40 + x] != expected) {
                 fprintf(stderr, "F31J ASCII pixel mismatch at %d,%d\n", x, y);
                 return 1;

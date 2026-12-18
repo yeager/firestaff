@@ -12711,22 +12711,22 @@ static void m11_draw_csb_fmtowns_japanese_champion_bones(
     if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
             vx + nx, vy + ny, name, 0, 13u, 12u)) return;
     (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
-    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+    (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
         vx + tx, vy + 98, weight_text, 13u, 12u);
 }
 
 /* PANEL.C F0342:1153-1211,1295-1320. F31J prints the M564
  * primary name, the optional secondary name (G2230), then the Japanese
  * direction and weight. F0031 sets G2230 only if every name has a suffix. */
-/* TEXT2.C F0644: F31J G2341_ is zero. Its six-row M653
- * cell starts at source Y - 5; the shared PC34 helper starts at Y - 4. */
+/* TEXT2.C F0644: the ASCII cell starts at Y + G2086 - (G2083 - 1).
+ * COORD.C sets these values to 1 and 6, giving Y - 4. */
 int M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(
     const M11_FontState *font, unsigned char *fb, int width, int height,
     int x, int source_y, const char *text, unsigned char foreground,
     unsigned char background)
 {
     return m11_draw_dm1_pc34_interface_text(font, fb, width, height,
-        x, source_y - 1, text, foreground, background);
+        x, source_y, text, foreground, background);
 }
 
 static void m11_draw_csb_fmtowns_japanese_compass(
