@@ -453,9 +453,18 @@ static void test_amiga_stereo_queue(void)
               CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
               runtime.amigaPendingSoundIndex[0] == 3,
           "F0502 equal-volume class tie uses higher source priority");
+    CHECK(!csb_v1_audio_runtime_request_amiga(&runtime, 4, 11u, 12u, 120u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+              runtime.amigaPendingSoundIndex[0] == 3 &&
+              runtime.amigaPendingSoundIndex[1] == 2,
+          "F0064 retains distinct stereo pairs in the same F0502 class");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 4, 12u, 12u, 120u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+              runtime.amigaPendingSoundIndex[0] == 4,
+          "F0064 replaces an identical stereo pair by priority");
     CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 3, 64u, 64u, 99u,
               CSB_V1_MODE_PLAY_IMMEDIATELY) &&
-          runtime.amigaPendingSoundIndex[0] == 3 &&
+          runtime.amigaPendingSoundIndex[0] == 4 &&
           runtime.amigaPendingSoundIndex[1] == 2,
           "immediate Amiga sound leaves both pending slots intact");
 }

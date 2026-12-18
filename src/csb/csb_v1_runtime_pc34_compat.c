@@ -12336,7 +12336,8 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
     int destination_level,
     int destination_map_x,
     int destination_map_y,
-    int destination_cell)
+    int destination_cell,
+    int dsa_move_second_random)
 {
     CSB_V1_DungeonData *dungeon;
     uint16_t moved_thing;
@@ -12388,6 +12389,9 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
                 0, same_square ? 1 : -1)) return 0;
         if (!csb_v1_runtime_unlink_thing_from_square(
                 dungeon, thing, source_level, source_map_x, source_map_y)) return 0;
+        /* CSBWin FindCellDestination runs STRandom again on the
+         * committing pass, after FindCellSource has removed the object. */
+        if (dsa_move_second_random) (void)csb_v1_runtime_main_random16(profile);
         if (!csb_v1_runtime_append_thing_to_square_tail(
                 dungeon, moved_thing, destination_level,
                 destination_map_x, destination_map_y)) {
@@ -12409,7 +12413,7 @@ int csb_v1_runtime_f0267_move_original_object(
 {
     return csb_v1_runtime_f0267_move_original_object_with_cell(
         profile, thing, source_level, source_map_x, source_map_y,
-        destination_level, destination_map_x, destination_map_y, (thing >> 14) & 3);
+        destination_level, destination_map_x, destination_map_y, (thing >> 14) & 3, 0);
 }
 
 /* CSBWin MoveObject.cpp::FindCellSource/FindCellDestination, restricted to
@@ -12441,6 +12445,7 @@ static int csb_v1_runtime_dsa_move_object(
     int type;
     int size;
     int guard;
+    int draw_random = 0;
 
     (void)destination_object_mask; /* CSBWin's cell destination ignores it. */
     if (!profile || !(dungeon = profile->dungeon_handle) ||
@@ -12489,6 +12494,20 @@ static int csb_v1_runtime_dsa_move_object(
     if (selected == THING_NONE || selected == THING_ENDOFLIST) return 1;
     if (!csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
             dungeon, selected, &object_info)) return 0;
+    /* FindCellDestination draws even for a one-bit mask, on both
+     * validation and commit. Limit this ordering to non-transit corridors.
+     * The floor sensor paths here schedule timers without drawing random
+     * numbers. The outer DSA transaction rejects conflicting VM draws. */
+    if (destination_position_bits != 0u &&
+        (destination_position_bits & (destination_position_bits - 1u)) == 0u) {
+        int source_square = csb_v1_dungeon_get_raw_square(
+            dungeon, source_level, source_x, source_y);
+        int destination_square = csb_v1_dungeon_get_raw_square(
+            dungeon, destination_level, destination_x, destination_y);
+        draw_random = source_square >= 0 && destination_square >= 0 &&
+            ((source_square >> 5) & 7) == DM1_SQUARE_CORRIDOR &&
+            ((destination_square >> 5) & 7) == DM1_SQUARE_CORRIDOR;
+    }
     if (source_level == destination_level && source_x == destination_x &&
         source_y == destination_y) {
         int square = csb_v1_dungeon_get_raw_square(
@@ -12499,12 +12518,18 @@ static int csb_v1_runtime_dsa_move_object(
          * transit squares require the placement's F0267 transit resolution. */
         if (square < 0 || ((square >> 5) & 7) != DM1_SQUARE_CORRIDOR ||
             destination_position != ((selected >> 14) & 3)) return 1;
+        if (draw_random) {
+            if (!profile->csbwin_random_seed_valid ||
+                !profile->csbwin_gameblock2_summary_valid) return 0;
+            (void)csb_v1_runtime_main_random16(profile);
+        }
         if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                 profile, dungeon, selected, source_level, source_x, source_y,
                 0, -1) ||
             !csb_v1_runtime_unlink_thing_from_square(
-                dungeon, selected, source_level, source_x, source_y) ||
-            !csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, selected, source_level, source_x, source_y)) return 0;
+        if (draw_random) (void)csb_v1_runtime_main_random16(profile);
+        if (!csb_v1_runtime_append_thing_to_square_tail(
                 dungeon, moved, destination_level, destination_x, destination_y) ||
             !csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                 profile, dungeon, moved, destination_level, destination_x,
@@ -12514,9 +12539,15 @@ static int csb_v1_runtime_dsa_move_object(
     /* CSBWin MoveObject.cpp FindCellSource/FindCellDestination calls
      * MoveObject for removal and placement. F0267 resolves transit and
      * F0276 handles the source and final destination floor sensors. */
+    if (draw_random) {
+        if (!profile->csbwin_random_seed_valid ||
+            !profile->csbwin_gameblock2_summary_valid) return 0;
+        (void)csb_v1_runtime_main_random16(profile);
+    }
     return csb_v1_runtime_f0267_move_original_object_with_cell(
         profile, selected, source_level, source_x, source_y,
-        destination_level, destination_x, destination_y, destination_position);
+        destination_level, destination_x, destination_y, destination_position,
+        draw_random);
 }
 
 /* CSBWin DSA.cpp EX_DEL deletes only cell-resident actuators and ordinary
@@ -39394,6 +39425,42 @@ static int csb_v1_runtime_f0259_saved_slot_pc34(
     return 1;
 }
 
+/* CSBWin GameTimers::GetNextTimerEntry / DeleteTimer
+ * (Timer.cpp:1188-1199, 912-941) releases the source handle before
+ * processing it. The materialized event has already been extracted and
+ * its receipt cleared when this is called. The caller rebuilds the heap. */
+static void csb_v1_runtime_retire_csbwin_damage_timer(
+    CSB_V1_RuntimeProfile *profile, uint16_t queue_slot, uint16_t timer_index)
+{
+    uint16_t last;
+    int i;
+    if (!csb_v1_runtime_csbwin_timer_pool_counts_valid(profile) ||
+        !profile->csbwin_num_timer ||
+        profile->csbwin_num_timer != profile->csbwin_timer_queue_summary_count ||
+        queue_slot >= profile->csbwin_num_timer ||
+        timer_index >= profile->csbwin_timer_summary_count ||
+        profile->csbwin_timer_queue[queue_slot] != timer_index) return;
+    last = (uint16_t)(profile->csbwin_num_timer - 1u);
+    for (i = 0; i < DM1_EVENT_MAX_COUNT; ++i) {
+        if (profile->csbwin_timeline_event_queue_slot[i] == queue_slot)
+            return;
+    }
+    profile->csbwin_timers[timer_index].function = DM1_EVENT_NONE;
+    if (queue_slot != last) {
+        profile->csbwin_timer_queue[queue_slot] = profile->csbwin_timer_queue[last];
+        for (i = 0; i < DM1_EVENT_MAX_COUNT; ++i) {
+            if (profile->csbwin_timeline_event_queue_slot[i] == last)
+                profile->csbwin_timeline_event_queue_slot[i] = queue_slot;
+        }
+    }
+    --profile->csbwin_num_timer;
+    --profile->csbwin_timer_queue_summary_count;
+    profile->csbwin_timer_queue_summary_total =
+        profile->csbwin_timer_queue_summary_count;
+    if (timer_index < profile->csbwin_first_avail_timer)
+        profile->csbwin_first_avail_timer = timer_index;
+}
+
 static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -40401,6 +40468,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             /* The live F0623 damage receipt is the M11 raster owner.
              * TT_12 hides it when the authenticated timer expires. */
             profile->champion_display_damage[timer->ubyte5] = 0u;
+            csb_v1_runtime_retire_csbwin_damage_timer(
+                profile, queue_slot, timer_index);
         }
         /* TT_12 aliases the shared hide-damage event. Keep every restored
          * function-12 receipt out of any generic path, including malformed

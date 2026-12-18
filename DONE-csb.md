@@ -1,3 +1,11 @@
+## CSB restored damage timers and Amiga sound arbitration (2026-12-18)
+
+Expired CSBWin TT_12 timers release their native handles after dispatch.
+Bounded DSA object moves preserve the source random draws for single-cell
+corridor moves. Amiga sound priority ties require identical stereo pairs.
+Focused runtime and audio regressions passed on trv2. Transit and multi-cell
+DSA moves remain outside the bounded random-order correction.
+
 ## CSB movement sensors, side doors and damage timers (2026-12-18)
 
 DSA moves use the original object cell and source/destination sensor routes.

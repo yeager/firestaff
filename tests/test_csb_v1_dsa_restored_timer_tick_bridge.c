@@ -272,7 +272,9 @@ static void check_damage_timer_refresh(void)
     p.current_level = 2;
     p.game_time = 6;
     p.party_state_valid = 1;
-    p.party_state.ChampionCount = p.champion_count = 1;
+    p.party_state.ChampionCount = p.champion_count = 2;
+    p.party_state.Champions[1].CurrentHealth = 100;
+    p.party_state.Champions[1].HideDamageReceivedEventIndex = 1;
     p.party_state.Champions[0].CurrentHealth = 100;
     p.party_state.Champions[0].MaximumHealth = 100;
     p.party_state.Champions[0].HideDamageReceivedEventIndex = 3;
@@ -308,6 +310,13 @@ static void check_damage_timer_refresh(void)
     check(csb_v1_runtime_tick_v1(&p) == 1 &&
               p.champion_display_damage[0] == 0,
           "refreshed damage display expires");
+    check(p.csbwin_num_timer == 0 &&
+              p.csbwin_timer_queue_summary_count == 0 &&
+              p.csbwin_timers[1].function == DM1_EVENT_NONE &&
+              p.csbwin_timers[3].function == DM1_EVENT_NONE &&
+              p.csbwin_first_avail_timer == 0 &&
+              p.timeline_queue.eventCount == 1,
+          "expired TT_12 releases both source TIMER handles, preserving unrelated event");
 }
 
 int main(void)
@@ -1096,6 +1105,9 @@ int main(void)
     dungeon.thing_type_counts[5] = 0;
     profile.csbwin_timers[0].ubyte6 = 0u;
 
+    {
+    static CSB_V1_RuntimeProfile before_damage_expiry;
+    before_damage_expiry = profile;
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
     profile.champion_display_damage[0] = 23u;
     profile.csbwin_timers[0].function = 12u;
@@ -1108,6 +1120,8 @@ int main(void)
               profile.party_state.Champions[0].HideDamageReceivedEventIndex == -1 &&
               profile.champion_display_damage[0] == 0u,
           "restored hide-damage timer clears the authenticated source receipt");
+    profile = before_damage_expiry;
+    }
 
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
     profile.champion_display_damage[0] = 23u;

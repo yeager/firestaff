@@ -2944,6 +2944,9 @@ static void test_move_runtime_cell_sensors(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     profile.party_x = 5;
+    profile.csbwin_gameblock2_summary_valid = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x1234u;
     profile.party_y = 0;
     profile.csbwin_extended_features_valid = 1;
     configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
@@ -2973,6 +2976,11 @@ static void test_move_runtime_cell_sensors(void)
                 profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 4 &&
                 profile.timeline_queue.events[profile.timeline_queue.timeline[0]].c_effect == DM1_EFFECT_SET)),
           "STKOP_Move processes source and destination floor sensors");
+    if (!transit) {
+        check(profile.csbwin_random_seed ==
+                  (uint32_t)((uint32_t)(0x1234u * 0xbb40e62du + 11u) * 0xbb40e62du + 11u),
+              "STKOP_Move corridor destination consumes two STRandom draws");
+    }
     }
 }
 
@@ -3020,6 +3028,9 @@ static void test_move_runtime_same_square_sensor(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     profile.party_x = 2;
+    profile.csbwin_gameblock2_summary_valid = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x1234u;
     profile.csbwin_extended_features_valid = 1;
     configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
     profile.csbwin_extended_dsa_state.imported_actions = &action;
@@ -3041,6 +3052,18 @@ static void test_move_runtime_same_square_sensor(void)
               profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 1 &&
               profile.timeline_queue.events[profile.timeline_queue.timeline[0]].c_effect == DM1_EFFECT_CLEAR,
           "STKOP_Move within square removes and places across floor sensor");
+    check(profile.csbwin_random_seed ==
+              (uint32_t)((uint32_t)(0x1234u * 0xbb40e62du + 11u) * 0xbb40e62du + 11u),
+          "STKOP_Move valid one-bit destination checks consume two STRandom draws");
+    {
+        uint32_t before = profile.csbwin_random_seed;
+        words[3] = 1u << 7; /* No such object at the source. */
+        configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csbwin_random_seed == before,
+              "STKOP_Move missing source consumes no destination STRandom draws");
+    }
 }
 
 static void test_delete_runtime_cell_owner(void)
