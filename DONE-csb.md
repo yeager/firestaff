@@ -4227,3 +4227,11 @@ Temporary CSB probes and startup receipts now release their scanned native
 media after copying the metadata. Receipt creation rejects paths and hashes
 that cannot fit without truncation. The boundary test fails on the previous
 implementation and passes with the fix. Original-media checks remain separate.
+
+## CSB native entrance input and sound
+
+The F31 entrance reads the English or Japanese C696 bounds for Enter and
+Quit. The focused original-layout probe passes nine checks per language.
+The Amiga door rattle repeats at source steps 1, 21, 41 and 61. The timing
+test fails on the prior implementation and passes with the correction.
+Full interactive entrance verification remains open.

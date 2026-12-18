@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use native F31 entrance click bounds and restore recurring CSB Amiga door sounds.
+
 - Release temporary CSB scan media and reject truncated startup identities.
 
 - Restore the CSB FM Towns entrance Control-Q shortcut.
