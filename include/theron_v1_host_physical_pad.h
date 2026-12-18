@@ -13,10 +13,18 @@ typedef enum {
  * out unchanged. */
 bool theron_v1_host_physical_pad_add(TheronV1HostPadMode,M12_MenuInput,
     uint8_t held,uint8_t *out);
+/* Native standard-pad bindings treat desktop Accept as physical I in the
+ * dungeon. Keep the legacy semantic Accept behavior in the generic adapter. */
+bool theron_v1_host_native_pad_add(TheronV1HostPadMode,M12_MenuInput,
+    uint8_t held,uint8_t *out);
 /* Mouse port buttons use the same low nibble as the source pad. Only
  * explicit button tokens are accepted; directional tokens remain motion.
  * In title mode ACCEPT supplies the physical Run bit. */
 bool theron_v1_host_mouse_button_add(TheronV1HostPadMode,M12_MenuInput,
+    uint8_t held,uint8_t *out);
+/* Native mouse-port keyboard/gamepad buttons use the same Accept
+ * translation while leaving direction tokens to the mouse device. */
+bool theron_v1_host_native_mouse_button_add(TheronV1HostPadMode,M12_MenuInput,
     uint8_t held,uint8_t *out);
 uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right);
 /* Merge desktop mouse controls into a standard pad without losing held

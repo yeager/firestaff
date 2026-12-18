@@ -1,5 +1,20 @@
 # Theron native launch ownership
 
+## Regional callbacks and VDC waits
+
+The held-Run path reaches JP $563E and US $55C4 after the regional
+item callback and nested operations. The idle path reaches $5823 through
+the live $44BD dispatch and VDC wait service. Dungeon scanout and
+interactive gameplay remain unverified.
+
+## Regional rows and native input
+
+The held-Run path reaches JP $55AD and US $5533 after geometry,
+row composition, plane operations, VDC transfers and row service. The idle path reaches
+$5732 through $44BD after indexed record processing. The subsequent callback and idle wait are covered below. Native keyboard and gamepad Accept supply
+Button I in the dungeon and Run at the title, including with a mouse
+port selected.
+
 ## Indexed stage and ADPCM transfer
 
 The held-Run path reaches JP $5685 and US $560B after the regional

@@ -3,6 +3,9 @@
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
 
 - Correct CSB Amiga action-menu labels and compass, water-skin and bones panels.
+- Advance Theron regional callbacks and the live idle VDC wait to $5823.
+- Verify native Accept input for keyboard and gamepad with either port type.
+- Advance Theron regional row composition and idle indexed dispatch.
 
 - Advance native Theron regional indexed operations and live ADPCM transfers.
 - Add comparison of the selected New Game title state against reference captures.

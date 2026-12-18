@@ -13178,7 +13178,10 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         return false;
     }
     bool (*add)(TheronV1HostPadMode,M12_MenuInput,uint8_t,uint8_t *)=
-        port->mouse_clock ? theron_v1_host_mouse_button_add :
+        port->mouse_clock ?
+            (view->theronNativeFrontend ? theron_v1_host_native_mouse_button_add :
+                theron_v1_host_mouse_button_add) :
+            view->theronNativeFrontend ? theron_v1_host_native_pad_add :
             theron_v1_host_physical_pad_add;
     for (int sc=0;sc<count;++sc) if (keys[sc]) {
         /* The native bridge exists before the game samples Run. Keep
@@ -13192,10 +13195,6 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             }
         }
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
-        /* In the native pad route Return/Space are Button I once the game
-         * owns the port. Title Run retains its separate source bit. */
-        if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON &&
-            input==M12_MENU_INPUT_ACCEPT) input=M12_MENU_INPUT_ACTION;
         if (add(mode,input,held,&next)) held=next;
     }
     if (gamepad && gamepad->handle && map && map->enabled) {

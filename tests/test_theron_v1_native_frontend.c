@@ -169,11 +169,17 @@ int main(int argc,char **argv)
     if (corrupt_stage) {
         /* Change the final byte of a live source span. Its owner must
          * reject the span before executing the first instruction. */
-        assert(!strcmp(corrupt_stage,"service") || !strcmp(corrupt_stage,"vdc"));
-        bool service=!strcmp(corrupt_stage,"service"),corrupted=false;
+        bool service=!strcmp(corrupt_stage,"service");
+        bool vdc=!strcmp(corrupt_stage,"vdc");
+        bool plane=!strcmp(corrupt_stage,"plane");
+        bool row=!strcmp(corrupt_stage,"row");
+        bool item=!strcmp(corrupt_stage,"item"),corrupted=false;
+        assert(service || vdc || plane || row || item);
         uint16_t entry=service ? (jp ? 0x5419u : 0x539fu) :
-            (jp ? 0x5498u : 0x541eu);
-        unsigned last=service ? 36u : 14u;
+            vdc ? (jp ? 0x5498u : 0x541eu) :
+            plane ? (jp ? 0x537cu : 0x5302u) :
+            item ? (jp ? 0x5599u : 0x551fu) : (jp ? 0x53b2u : 0x5338u);
+        unsigned last=service ? 36u : vdc ? 14u : item ? 18u : 53u;
         unsigned frames=0,game_frames=0,steps=0,after=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<50000000u && frames<360u) {
@@ -226,6 +232,17 @@ int main(int argc,char **argv)
         bool stage_region_vdc=false;
         bool stage_region_address=false,stage_region_returned=false;
         bool stage_region_guard=false,stage_region_index=false,stage_region_next_call=false;
+        bool stage_item_geometry=false,stage_item_row=false,stage_item_row_call=false;
+        bool stage_item_fill=false,stage_item_plane=false,stage_item_vdc=false;
+        bool stage_item_row_return=false,stage_item_advance=false,stage_item_branch=false,stage_item_done=false;
+        bool stage_item_inner=false,stage_item_service=false,stage_item_scale=false;
+        bool stage_item_service_return=false,stage_item_callback=false;
+        unsigned stage_callback_index=0;
+        const uint16_t callback_path[]={jp ? 0x55ad : 0x5533,0x4f7a,
+            jp ? 0x55d0 : 0x5556,jp ? 0x5609 : 0x558f,
+            jp ? 0x5630 : 0x55b6,jp ? 0x5670 : 0x55f6,
+            jp ? 0x551a : 0x54a0,jp ? 0x5675 : 0x55fb,
+            jp ? 0x563e : 0x55c4};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -237,11 +254,15 @@ int main(int argc,char **argv)
         bool idle_later_stage=false;
         bool idle_dispatch=false,idle_indexed_transfer=false,idle_transfer_return=false;
         bool idle_ad_call=false,idle_ad_return=false;
+        bool idle_next_index=false,idle_next_return=false,idle_dispatch_target=false;
+        bool idle_far_call=false,idle_far_target=false;
+        unsigned idle_wait_index=0;
+        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823};
         unsigned idle_windows=0;
         uint8_t idle_count_before=0;
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<50000000u && frames<360 && result==THERON_FRONTEND_STEP) {
+        while (steps++<50000000u && frames<450 && result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (idle_stage) {
                 if (pc==0x4291u) idle_call=true;
@@ -295,7 +316,17 @@ int main(int argc,char **argv)
                 if (idle_indexed_transfer && pc==0x36a8u) idle_transfer_return=true;
                 if (idle_transfer_return && pc==0x36bcu) idle_ad_call=true;
                 if (idle_ad_call && pc==0x36bfu) idle_ad_return=true;
-                if (idle_ad_return && pc==0x36c3u) { idle_later_stage=true; break; }
+                if (idle_ad_return && pc==0x36c3u) idle_later_stage=true;
+                if (idle_later_stage && pc==0x3876u) idle_next_index=true;
+                if (idle_next_index && pc==0x3692u) idle_next_return=true;
+                if (idle_next_return && pc==0x44bdu) idle_dispatch_target=true;
+                if (idle_dispatch_target && pc==0x3ad2u) idle_far_call=true;
+                if (idle_far_call && pc==0x5732u) idle_far_target=true;
+                if (idle_far_target && idle_wait_index<sizeof idle_wait_path/sizeof idle_wait_path[0] &&
+                    pc==idle_wait_path[idle_wait_index]) {
+                    ++idle_wait_index;
+                    if (idle_wait_index==sizeof idle_wait_path/sizeof idle_wait_path[0]) break;
+                }
             }
             if (pc==0x4910u) selected=true;
             if (selected && pc==0x40e4u) cleared=true;
@@ -423,8 +454,42 @@ int main(int argc,char **argv)
                 stage_region_guard=true;
             if (stage_region_guard && pc==(jp ? 0x5529u : 0x54afu))
                 stage_region_index=true;
-            if (stage_region_index && pc==(jp ? 0x5685u : 0x560bu)) {
-                stage_region_next_call=true; break;
+            if (stage_region_index && pc==(jp ? 0x5685u : 0x560bu))
+                stage_region_next_call=true;
+            if (stage_region_next_call && pc==(jp ? 0x5318u : 0x52a2u))
+                stage_item_geometry=true;
+            if (stage_item_geometry && pc==(jp ? 0x533eu : 0x52c8u))
+                stage_item_row=true;
+            if (stage_item_row && pc==(jp ? 0x5377u : 0x52fdu))
+                stage_item_row_call=true;
+            if (stage_item_row_call && pc==(jp ? 0x5354u : 0x52dau))
+                stage_item_fill=true;
+            if (stage_item_fill && pc==(jp ? 0x537cu : 0x5302u))
+                stage_item_plane=true;
+            if (stage_item_plane && pc==(jp ? 0x53b2u : 0x5338u))
+                stage_item_vdc=true;
+            if (stage_item_vdc && pc==(jp ? 0x534fu : 0x52d9u))
+                stage_item_row_return=true;
+            if (stage_item_row_return && pc==(jp ? 0x56adu : 0x5633u))
+                stage_item_advance=true;
+            if (stage_item_advance && pc==(jp ? 0x56ceu : 0x5654u))
+                stage_item_branch=true;
+            if (stage_item_branch && pc==(jp ? 0x5599u : 0x551fu))
+                stage_item_done=true;
+            if (stage_item_done && pc==(jp ? 0x559du : 0x5523u))
+                stage_item_inner=true;
+            if (stage_item_inner && pc==(jp ? 0x52c6u : 0x526du))
+                stage_item_service=true;
+            if (stage_item_service && pc==(jp ? 0x5237u : 0x51f9u))
+                stage_item_scale=true;
+            if (stage_item_scale && pc==(jp ? 0x52d8u : 0x527fu))
+                stage_item_service_return=true;
+            if (stage_item_service_return &&
+                stage_callback_index<sizeof callback_path/sizeof callback_path[0] &&
+                pc==callback_path[stage_callback_index]) {
+                stage_item_callback=true;
+                ++stage_callback_index;
+                if (stage_callback_index==sizeof callback_path/sizeof callback_path[0]) break;
             }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
@@ -462,14 +527,20 @@ int main(int argc,char **argv)
                 idle_scene_return && idle_scene_sub && idle_sprite_palette && idle_sprite_return &&
                 idle_repeat_transfer && idle_repeat_return && idle_repeat_cd &&
                 idle_repeat_cd_return && idle_repeat_done && idle_bank_call &&
-                idle_indexed && idle_next_cd && idle_dispatch && idle_indexed_transfer && idle_transfer_return && idle_ad_call && idle_ad_return && idle_later_stage);
+                idle_indexed && idle_next_cd && idle_dispatch && idle_indexed_transfer && idle_transfer_return && idle_ad_call && idle_ad_return && idle_later_stage &&
+                idle_next_index && idle_next_return && idle_dispatch_target && idle_far_call && idle_far_target && idle_wait_index==sizeof idle_wait_path/sizeof idle_wait_path[0]);
             assert((idle_windows&7u)==7u);
             assert(ram[0x5a]==0);
             assert(idle_return_index==sizeof idle_return_path/sizeof idle_return_path[0]);
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return && stage_record_dispatch && stage_pad_far && stage_pad_slot && stage_sprite_search && stage_sprite_clear && stage_vblank && stage_next_bank && stage_bank_clear && stage_bank_return && stage_parameters && stage_parameter_lookup && stage_parameter_return && stage_parameter_palette_call && stage_parameter_palette_return && stage_parameter_scene_return && stage_compare_return && stage_dispatch_call && stage_dispatch_region && stage_region_return && stage_region_next && stage_region_indexed && stage_region_nested_call && stage_region_nested_indexed && stage_region_nested_fields && stage_region_nested_service && stage_region_service_target && stage_region_service_prefix && stage_region_service_loop && stage_region_scale && stage_region_vdc && stage_region_address && stage_region_returned && stage_region_guard && stage_region_index && stage_region_next_call);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return && stage_record_dispatch && stage_pad_far && stage_pad_slot && stage_sprite_search && stage_sprite_clear && stage_vblank && stage_next_bank && stage_bank_clear && stage_bank_return && stage_parameters && stage_parameter_lookup && stage_parameter_return && stage_parameter_palette_call && stage_parameter_palette_return && stage_parameter_scene_return && stage_compare_return && stage_dispatch_call && stage_dispatch_region && stage_region_return && stage_region_next && stage_region_indexed && stage_region_nested_call && stage_region_nested_indexed && stage_region_nested_fields && stage_region_nested_service && stage_region_service_target && stage_region_service_prefix && stage_region_service_loop && stage_region_scale && stage_region_vdc && stage_region_address && stage_region_returned && stage_region_guard && stage_region_index && stage_region_next_call &&
+            stage_item_geometry && stage_item_row && stage_item_row_call && stage_item_fill &&
+            stage_item_plane && stage_item_vdc && stage_item_row_return && stage_item_advance &&
+            stage_item_branch && stage_item_done && stage_item_inner && stage_item_service &&
+            stage_item_scale && stage_item_service_return && stage_item_callback &&
+            stage_callback_index==sizeof callback_path/sizeof callback_path[0]);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

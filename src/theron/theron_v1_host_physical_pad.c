@@ -25,12 +25,26 @@ bool theron_v1_host_physical_pad_add(TheronV1HostPadMode mode,M12_MenuInput inpu
     }
     *out=(uint8_t)(held|bit); return true;
 }
+bool theron_v1_host_native_pad_add(TheronV1HostPadMode mode,M12_MenuInput input,
+    uint8_t held,uint8_t *out)
+{
+    if (mode==THERON_HOST_PAD_DUNGEON && input==M12_MENU_INPUT_ACCEPT)
+        input=M12_MENU_INPUT_ACTION;
+    return theron_v1_host_physical_pad_add(mode,input,held,out);
+}
 bool theron_v1_host_mouse_button_add(TheronV1HostPadMode mode,M12_MenuInput input,
     uint8_t held,uint8_t *out)
 {
     if (input!=M12_MENU_INPUT_ACCEPT && input!=M12_MENU_INPUT_ACTION &&
         input!=M12_MENU_INPUT_BACK) return false;
     return theron_v1_host_physical_pad_add(mode,input,held,out);
+}
+bool theron_v1_host_native_mouse_button_add(TheronV1HostPadMode mode,M12_MenuInput input,
+    uint8_t held,uint8_t *out)
+{
+    if (mode==THERON_HOST_PAD_DUNGEON && input==M12_MENU_INPUT_ACCEPT)
+        input=M12_MENU_INPUT_ACTION;
+    return theron_v1_host_mouse_button_add(mode,input,held,out);
 }
 uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right)
 {

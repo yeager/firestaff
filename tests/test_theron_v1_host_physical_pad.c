@@ -12,6 +12,26 @@ int main(void)
     assert(out==(THERON_PAD_RUN|THERON_PAD_I));
     assert(theron_v1_host_physical_pad_add(THERON_HOST_PAD_STARTUP_SELECT,M12_MENU_INPUT_ACCEPT,0,&out));
     assert(out==THERON_PAD_I);
+    /* Native keyboard and gamepad Accept share the same standard-pad
+     * translation. Preserve Run at title and merge I with held motion. */
+    assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_TITLE_RUN,
+        M12_MENU_INPUT_ACCEPT,0,&out) && out==THERON_PAD_RUN);
+    assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_STARTUP_SELECT,
+        M12_MENU_INPUT_ACCEPT,0,&out) && out==THERON_PAD_I);
+    assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_ACCEPT,THERON_PAD_LEFT,&out) &&
+        out==(THERON_PAD_LEFT|THERON_PAD_I));
+    assert(!theron_v1_host_native_pad_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_NONE,out,&out) && out==(THERON_PAD_LEFT|THERON_PAD_I));
+    assert(theron_v1_host_native_mouse_button_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_ACCEPT,0,&out) && out==THERON_PAD_I);
+    assert(theron_v1_host_native_mouse_button_add(THERON_HOST_PAD_TITLE_RUN,
+        M12_MENU_INPUT_ACCEPT,0,&out) && out==THERON_PAD_RUN);
+    assert(!theron_v1_host_native_mouse_button_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_LEFT,out,&out) && out==THERON_PAD_RUN);
+    assert(!theron_v1_host_mouse_button_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_ACCEPT,out,&out) && out==THERON_PAD_RUN);
+    out=THERON_PAD_I;
     assert(!theron_v1_host_physical_pad_add(THERON_HOST_PAD_DUNGEON,M12_MENU_INPUT_ACCEPT,out,&out));
     assert(out==THERON_PAD_I);
     assert(theron_v1_host_physical_pad_add(THERON_HOST_PAD_DUNGEON,M12_MENU_INPUT_TURN_LEFT,out,&out));

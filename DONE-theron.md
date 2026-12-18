@@ -1,3 +1,17 @@
+## 2026-12-18 — advance regional callbacks and VDC waits
+
+The held-Run path executes the source-owned callback and nested regional
+operations through JP $563E and US $55C4. The idle path reaches $5823
+through the live $44BD dispatch and VDC wait service. Original-media tests
+check both paths through these boundaries. Dungeon gameplay remains unverified.
+
+## 2026-12-18 — compose regional rows and advance idle dispatch
+
+The held-Run path reaches JP $55AD and US $5533 after the source-owned
+geometry, row fill, plane, VDC transfers and row service. The idle path reaches $5732 through $44BD
+after repeated indexed record operations. Native Accept maps to Button I
+for keyboard and gamepad input with either pad or mouse ports.
+
 ## 2026-12-18 — execute indexed ADPCM transfer
 
 The idle path returns from the live System Card AD_TRANS command at $36C3.

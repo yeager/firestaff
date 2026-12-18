@@ -71884,7 +71884,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
                 ENVIRONMENT "FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION=${pad_byte}"
                 LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
         endforeach()
-        foreach(stage IN ITEMS service vdc)
+        foreach(stage IN ITEMS service vdc plane row item)
             add_test(NAME theron_v1_native_stage_corruption_${region}_${stage} COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
                 --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"

@@ -1,3 +1,14 @@
+## 2026-12-18 — continue regional callbacks and sprite generation
+
+Continue after JP $563E / US $55C4 and implement the idle $5823
+service. Verify dungeon scanout and interactive play against original media.
+
+## 2026-12-18 — continue VDC rows and idle dispatch
+
+Continue the source-owned item path after JP $55AD / US $5533
+and the idle VDC wait at $5732. Verify gameplay and controls against
+original media through dungeon entry.
+
 ## 2026-12-18 — continue indexed scene and ADPCM paths
 
 Continue the held-Run path beyond JP $5685 and US $560B and the idle

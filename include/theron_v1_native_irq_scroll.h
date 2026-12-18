@@ -5,4 +5,7 @@
  * at $5756 or $57C2 with the source call frame still live. */
 bool theron_v1_native_irq_scroll_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* Foreground $5732 transfer setup and IRQ $5756 service. */
+bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif
