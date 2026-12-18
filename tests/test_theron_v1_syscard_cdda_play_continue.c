@@ -53,7 +53,7 @@ int main(int argc,char **argv)
     const uint8_t regs[]={0x13,0,0,0x80,0x14,0,0,0x83};
     memcpy(main+0xf8,regs,8);
     TheronV1ColdCpu cpu={0xe012,0x83,0x03,0x02,0x41,0xfd};
-    unsigned cycles; bool selected=false,first=false,returned=false,sent=false,second=false;
+    unsigned cycles; bool selected=false,first=false,returned=false,sent=false,second=false,saw_second_return=false;
     TheronV1CddaPlayContinuation continuation={0};
     for (unsigned i=0;i<1000000;i++) {
         if (!selected) {
@@ -72,6 +72,7 @@ int main(int argc,char **argv)
             if (drive.command_size && drive.command[0]==0xd8) sent=true;
             first=r==THERON_CDDA_PLAY_HANDSHAKE_RETURN;
         } else {
+            if (cpu.pc==0xeec1) saw_second_return=true;
             TheronV1CddaPlayContinueResult r=theron_v1_syscard_cdda_play_continue_step(
                 &continuation,&bus,&cpu,&cycles);
             if (r==THERON_CDDA_CONTINUE_INVALID || r==THERON_CDDA_CONTINUE_BOUNDARY)
@@ -83,9 +84,11 @@ int main(int argc,char **argv)
         assert(cycles && theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
         if (returned) break;
     }
-    assert(selected && sent && first && second && returned && cpu.pc==0xeec1 && cpu.sp==0xfd);
+    assert(selected && sent && first && second && saw_second_return && returned);
+    assert(cpu.pc==(uint16_t)(frame+1u) && cpu.sp==0xff);
+    assert(main[0x29c]==0 && main[0x24c]==0xd9 && main[0x24d]==3);
     assert(audio.cd_active && audio.live.mode==THERON_CDDA_SEEK_PLAY);
     theron_v1_native_cdda_close(&audio); theron_v1_cd_media_close(media);
     free(raw); free(main); free(cd);
-    puts("PASS: authentic CD_PLAY status and second live CD command"); return 0;
+    puts("PASS: authentic CD_PLAY status, second command and source RTS"); return 0;
 }

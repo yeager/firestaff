@@ -50,18 +50,19 @@ TheronV1CddaPlayContinueResult theron_v1_syscard_cdda_play_continue_step(
     if (!s || !b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xffu ||
         b->mpr[1]!=0xf8u || b->mpr[7]!=0 || (cpu->p&0x28u))
         return THERON_CDDA_CONTINUE_INVALID;
-    if (s->phase==1 && cpu->pc!=0xee46u) {
+    if (s->phase==1 && cpu->pc!=0xee46u && cpu->pc!=0xeef2u) {
         TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,cpu,cycles);
         if (r==THERON_CD_FINISH_BOUNDARY) { *cycles=0; return THERON_CDDA_CONTINUE_BOUNDARY; }
         return r==THERON_CD_FINISH_STEP ? THERON_CDDA_CONTINUE_STEP : THERON_CDDA_CONTINUE_INVALID;
     }
     if (s->phase==2) {
         TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(b,cpu,cycles);
-        if (r==THERON_CDDA_PLAY_HANDSHAKE_RETURN && cpu->pc==0xeec1u)
-            return THERON_CDDA_CONTINUE_DONE;
+        if (r==THERON_CDDA_PLAY_HANDSHAKE_RETURN && cpu->pc==0xeec1u) {
+            s->phase=3; return THERON_CDDA_CONTINUE_STEP;
+        }
         return r==THERON_CDDA_PLAY_HANDSHAKE_STEP ? THERON_CDDA_CONTINUE_STEP : THERON_CDDA_CONTINUE_INVALID;
     }
-    if (s->phase>1) return THERON_CDDA_CONTINUE_INVALID;
+    if (s->phase>3) return THERON_CDDA_CONTINUE_INVALID;
     uint16_t pc=cpu->pc;
     bool valid;
     if (pc>=0xf0eeu && pc<=0xf0f8u) {
@@ -125,6 +126,44 @@ TheronV1CddaPlayContinueResult theron_v1_syscard_cdda_play_continue_step(
     case 0xeebe:
         if (!call(b,&c,0xe900)) return THERON_CDDA_CONTINUE_INVALID;
         s->phase=2; n=7; break;
+    case 0xeec1: cmp(&c,0xd8); c.pc=0xeec3; n=2; break;
+    case 0xeec3: c.pc=(c.p&2u) ? 0xeee5 : 0xeec5; n=(c.p&2u) ? 4 : 2; break;
+    case 0xeec5: case 0xeee5:
+        if (!rd(b,0x224d,&c.a)) return THERON_CDDA_CONTINUE_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xeec8: case 0xeee8: cmp(&c,4); c.pc+=2; n=2; break;
+    case 0xeeca: case 0xeeea:
+        c.pc=(c.p&2u) ? (c.pc==0xeeca ? 0xeecc : 0xeeec) :
+            (c.pc==0xeeca ? 0xeecf : 0xeeef);
+        n=(c.p&2u) ? 2 : 4; break;
+    case 0xeecc:
+        if (!rd(b,0x229c,&c.a)) return THERON_CDDA_CONTINUE_INVALID;
+        nz(&c,c.a); c.pc=0xeecf; n=5; break;
+    case 0xeecf: case 0xeeec:
+        if (!wr(b,0x229c,c.a)) return THERON_CDDA_CONTINUE_INVALID;
+        c.pc+=3; n=5; break;
+    case 0xeed2: case 0xeed6: cmp(&c,c.pc==0xeed2 ? 1 : 2); c.pc+=2; n=2; break;
+    case 0xeed4: c.pc=(c.p&2u) ? 0xee5b : 0xeed6; n=(c.p&2u) ? 4 : 2; break;
+    case 0xeed8: c.pc=(c.p&2u) ? 0xeeda : 0xeee5; n=(c.p&2u) ? 2 : 4; break;
+    case 0xeeda:
+        if (!wr(b,0x22a4,0)) return THERON_CDDA_CONTINUE_INVALID;
+        c.pc=0xeedd; n=5; break;
+    case 0xeedd: c.a=0x20; nz(&c,c.a); c.pc=0xeedf; n=2; break;
+    case 0xeedf:
+        if (!rd(b,0x1802,&v) || !wr(b,0x1802,(uint8_t)(v|c.a)))
+            return THERON_CDDA_CONTINUE_INVALID;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v|c.a) ? 0u : 2u));
+        c.pc=0xeee2; n=7; break;
+    case 0xeee2: c.pc=0xee5b; n=4; break;
+    case 0xeeef:
+        if (!call(b,&c,0xe9c5)) return THERON_CDDA_CONTINUE_INVALID;
+        s->phase=1; n=7; break;
+    case 0xeef2: cmp(&c,0); c.pc=0xeef4; s->phase=3; n=2; break;
+    case 0xeef4: c.pc=(c.p&2u) ? 0xef01 : 0xeef6; n=(c.p&2u) ? 4 : 2; break;
+    case 0xeef6: *cycles=0; return THERON_CDDA_CONTINUE_BOUNDARY;
+    case 0xef01:
+        if (!rts(b,&c)) return THERON_CDDA_CONTINUE_INVALID;
+        *cpu=c; *cycles=7; return THERON_CDDA_CONTINUE_DONE;
     case 0xf0ee: if (!push(b,&c,c.x)) return THERON_CDDA_CONTINUE_INVALID; ++c.pc; n=3; break;
     case 0xf0ef: c.x=9; nz(&c,c.x); c.pc=0xf0f1; n=2; break;
     case 0xf0f1:

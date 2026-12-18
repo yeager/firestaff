@@ -1,3 +1,7 @@
+## 2026-12-18 — complete the normal CD_PLAY return
+
+- Execute the source-timed status and RTS through the original caller after D8/D9. Verify both regional media and alternate playback modes. Error recovery and C0 addressing remain open.
+
 ## 2026-12-17 — advance the dynamic banked startup helper
 
 - Verify $4259 and the regional $78EC/$78EA helper through $3A2E on live JP/US state.

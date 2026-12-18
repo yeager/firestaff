@@ -49,7 +49,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool statusframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return (frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x45,0xee) || frame(b,sp,off,0xe6,0xec) ||
+{ return (frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x45,0xee) || frame(b,sp,off,0xf1,0xee) || frame(b,sp,off,0xe6,0xec) ||
     frame(b,sp,off,0x18,0xf0)) && outer(b,sp,off+2u); }
 static bool waitframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 { return frame(b,sp,off,0xd5,0xe9) && statusframe(b,sp,off+2u); }

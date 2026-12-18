@@ -433,3 +433,6 @@ $5034/$5039 call. Its nested service remains an explicit boundary.
 
 The $4259 command now executes the regional bank-$81 helper and lookup
 through $3A2E on JP and US.
+
+The normal CD_PLAY path now returns to its live caller after D8/D9 and
+status handling. Error recovery and C0 addressing remain explicit boundaries.
