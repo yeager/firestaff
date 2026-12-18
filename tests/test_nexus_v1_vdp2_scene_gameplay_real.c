@@ -75,6 +75,21 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
     }
     if (!total_visible || !total_composed) goto done;
     regs[0x3d] &= 0xf8U;
+    regs[0x70] = 3; regs[0x71] = 0x84; /* 900 */
+    regs[0x74] = 1; regs[0x75] = 0xcc; /* 460 */
+    for (base = 0; base < 4U; ++base) {
+        unsigned width = (base & 2U) ? 1024U : 512U;
+        unsigned height = (base & 1U) ? 512U : 256U;
+        regs[0x29] = (uint8_t)((regs[0x29] & 0xf3U) | (base << 2U));
+        if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+            !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed)) goto done;
+        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+            unsigned address = (((y + 460U) & (height - 1U)) * width +
+                ((x + 900U) & (width - 1U))) & 0x7ffffU;
+            if (plane->index_buffer[y * NEXUS_FB_W + x] != vram[address]) goto done;
+        }
+    }
+    regs[0x29] &= 0xf3U;
     for (base = 0; base < 16U; ++base) {
         unsigned palette = base & 7U, offset = (palette * 3U) & 7U;
         unsigned mask = base < 8U ? 0x3ffU : 0x7ffU;
