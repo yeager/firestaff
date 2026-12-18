@@ -21,7 +21,7 @@ import tempfile
 TRACK_SIZE = {"jp": 8102640, "us": 8104992}
 TRACK_MD5 = {"jp": "b7afb338ad31be1025b53f9aff12d73a",
              "us": "f23601102138f87c33025877767ebf76"}
-OPS = {0xc2: ("CLY", 1, 2), 0xd1: ("CMP (zp),Y", 2, 7),
+OPS = {0x03: ("ST0 #", 2, 4), 0xc2: ("CLY", 1, 2), 0xd1: ("CMP (zp),Y", 2, 7),
        0xf0: ("BEQ", 2, 2), 0xc8: ("INY", 1, 2),
        0xc6: ("DEC zp", 2, 6), 0xd0: ("BNE", 2, 2),
        0x98: ("TYA", 1, 2), 0x18: ("CLC", 1, 2),
@@ -111,6 +111,8 @@ def reference(mem, c):
         if mem[zp(arg)] & (1 << (6 if op == 0xef else 4)):
             c.pc = target
             cycles += 2
+    elif op == 0x03:
+        mem[0] = arg
     elif op == 0xc2:
         c.y = 0
     elif op == 0xd1:
@@ -379,6 +381,11 @@ def compile_owner(source, work, cc):
         names += ("loaded_loop_resumed_index",)
     if "static TheronV1LoadedEntryResult loaded_item_advance(" in source:
         names += ("loaded_item_advance",)
+    if "static TheronV1LoadedEntryResult loaded_loop_resumed_callback(" in source:
+        names += ("loaded_loop_resumed_callback",)
+    for name in ("loaded_loop_resumed_delay", "loaded_loop_resumed_vdc", "loaded_loop_resumed_stream"):
+        if f"static TheronV1LoadedEntryResult {name}(" in source:
+            names += (name,)
     code = SHIM + "\n".join(extract(source, n) for n in names)
     code += """
 int step(uint8_t *mem,TheronV1ColdCpu *cpu,unsigned *cycles,int jp,int owner) {
@@ -389,7 +396,11 @@ uint8_t mpr[8]={0xff,0xf8,0x80,0x68,0x84,0x85,0x86,0};
 memcpy(bus.mpr,mpr,8);
 TheronV1SceneColdMappedBus *b=&bus;
 int result;
-if (owner == 44) result=ITEM_ADVANCE;
+if (owner == 46) result=LOOP_DELAY;
+else if (owner == 47) result=LOOP_VDC;
+else if (owner == 48) result=LOOP_STREAM;
+else if (owner == 45) result=LOOP_CALLBACK;
+else if (owner == 44) result=ITEM_ADVANCE;
 else if (owner == 43) result=LOOP_INDEX;
 else if (owner == 39) result=LOOP_HANDLER;
 else if (owner == 40) result=LOOP_PAIR;
@@ -444,6 +455,11 @@ return result;
                       ("LOOP_GATE", "loaded_loop_resumed_gate"),
                       ("LOOP_ADVANCE", "loaded_loop_nested_advance")):
         code = code.replace(key, f"{name}(b,cpu,cycles,jp!=0)" if name in names else "-1")
+    for key, name in (("LOOP_DELAY", "loaded_loop_resumed_delay"),
+                      ("LOOP_VDC", "loaded_loop_resumed_vdc"),
+                      ("LOOP_STREAM", "loaded_loop_resumed_stream")):
+        code = code.replace(key, f"{name}(b,cpu,cycles,jp!=0)" if name in names else "-1")
+    code = code.replace("LOOP_CALLBACK", "loaded_loop_resumed_callback(b,cpu,cycles,jp!=0)" if "loaded_loop_resumed_callback" in names else "-1")
     code = code.replace("ITEM_ADVANCE", "loaded_item_advance(b,cpu,cycles)" if "loaded_item_advance" in names else "-1")
     code = code.replace("LOOP_WORD", "loaded_loop_list_word(b,cpu,cycles,jp!=0,owner==38)" if "loaded_loop_list_word" in names else "-1")
     for key, name in (("SELECTED_SERVICE", "loaded_loop_selected_service_call"),
@@ -544,6 +560,19 @@ def resume_frames(owner, jp, off):
     if owner == "loop-pair-nested":
         return [(0, 0x5564 if jp else 0x54ea), (2, 0x590d if jp else 0x5893),
                 (6, 0x579c if jp else 0x5722), (11, root)]
+    if owner in ("loop-delay", "loop-vdc", "loop-stream"):
+        if owner == "loop-delay":
+            saved = 0 if off == 0 or off >= 13 else 1
+            return [(saved, 0x54f5 if jp else 0x547b), (saved+4, 0x5567 if jp else 0x54ed),
+                    (saved+6, 0x590d if jp else 0x5893), (saved+10, 0x579c if jp else 0x5722),
+                    (saved+15, root)]
+        return [(0, (0x5502 if jp else 0x5488) if owner == "loop-vdc" else (0x5505 if jp else 0x548b)),
+                (3, 0x54f5 if jp else 0x547b), (7, 0x5567 if jp else 0x54ed),
+                (9, 0x590d if jp else 0x5893), (13, 0x579c if jp else 0x5722), (18, root)]
+    if owner == "loop-callback":
+        saved = 0 if off == 0 or off >= 9 else 1 if off in (1, 8) else 2
+        return [(saved, 0x5567 if jp else 0x54ed), (saved+2, 0x590d if jp else 0x5893),
+                (saved+6, 0x579c if jp else 0x5722), (saved+11, root)]
     if owner == "item-advance-resumed":
         return [(0, 0x54ee if jp else 0x5474), (2, 0x5567 if jp else 0x54ed),
                 (4, 0x590d if jp else 0x5893), (8, 0x579c if jp else 0x5722), (13, root)]
@@ -573,7 +602,7 @@ def resume_frames(owner, jp, off):
 RESUME_OWNERS = ("loop-resume", "loop-handler", "loop-pair", "loop-dispatch",
                  "loop-dispatch-resumed", "loop-swap", "loop-swap-resumed",
                  "loop-word", "loop-word-nested", "loop-handler-second", "loop-pair-nested",
-                 "loop-gate", "loop-advance-resumed", "loop-index", "item-advance-resumed")
+                 "loop-gate", "loop-advance-resumed", "loop-index", "item-advance-resumed", "loop-callback", "loop-delay", "loop-vdc", "loop-stream")
 
 def verify(dll, track, edition, owners, steps):
     jp = edition == "jp"
@@ -628,13 +657,15 @@ def verify(dll, track, edition, owners, steps):
                      "loop-word-nested": (0x57db,0x5761),
                      "loop-handler-second": (0x590b,0x5891), "loop-pair-nested": (0x553f,0x54c5),
                      "loop-gate": (0x555d,0x54e3), "loop-advance-resumed": (0x582c,0x57b2),
-                     "loop-index": (0x54b3,0x5439), "item-advance-resumed": (0x54a7,0x542d)}
+                     "loop-index": (0x54b3,0x5439), "item-advance-resumed": (0x54a7,0x542d), "loop-callback": (0x54ef,0x5475),
+                     "loop-delay": (0x54fc,0x5482), "loop-vdc": (0x551a,0x54a0),
+                     "loop-stream": (0x53d8,0x535e)}
             base = bases[owner][0 if jp else 1]
             sizes = {"loop-resume":27, "loop-handler":10, "loop-pair":22,
                      "loop-dispatch":24, "loop-dispatch-resumed":24, "loop-swap":19,
                      "loop-swap-resumed":19, "loop-word":12, "loop-word-nested":29,
                      "loop-handler-second":10, "loop-pair-nested":22, "loop-gate":12,
-                     "loop-advance-resumed":19, "loop-index":60, "item-advance-resumed":12}
+                     "loop-advance-resumed":19, "loop-index":60, "item-advance-resumed":12, "loop-callback":13, "loop-delay":16, "loop-vdc":15, "loop-stream":16}
             spans = [(base, base+sizes[owner])]
         elif owner == "selected-service":
             base = 0x5a6a if jp else 0x59e8
@@ -705,7 +736,8 @@ def verify(dll, track, edition, owners, steps):
                         "loop-dispatch":33, "loop-dispatch-resumed":34, "loop-swap":35,
                         "loop-swap-resumed":36, "loop-word":37, "loop-word-nested":38,
                         "loop-handler-second":39, "loop-pair-nested":40, "loop-gate":41,
-                        "loop-advance-resumed":42, "loop-index":43, "item-advance-resumed":44}[owner]
+                        "loop-advance-resumed":42, "loop-index":43, "item-advance-resumed":44, "loop-callback":45,
+                        "loop-delay":46, "loop-vdc":47, "loop-stream":48}[owner]
         pcs = []
         for begin, end in spans:
             pc = begin
@@ -720,6 +752,9 @@ def verify(dll, track, edition, owners, steps):
                          (owner == "loop-resume" and target in (base+46, base+27)) or
                          (owner == "loop-word" and target == base+34))) and
                     not (owner == "loop-advance-resumed" and op == 0x80 and target == base-44) and
+                    not (owner == "loop-delay" and op == 0x44 and target == base+16) and
+                    not (owner == "loop-callback" and ((op == 0x20 and target == 0x4f7a) or
+                         (op == 0x44 and target == base+13))) and
                     not (owner == "loop-index" and ((op == 0xd0 and target == base+28) or
                          (op == 0x44 and target == base-12))) and not
                     (owner == "graphics-row" and op == 0xd0 and target == base - 5) and
@@ -905,6 +940,13 @@ def verify(dll, track, edition, owners, steps):
                     mem[0x2100 | ((sp+1) & 255)] = rng.randrange(256)
                 if owner == "item-advance-resumed":
                     mem[0x2004], mem[0x2005] = rng.randrange(256), rng.randrange(256)
+                if owner in ("loop-delay", "loop-vdc", "loop-stream"):
+                    mem[0x200e], mem[0x200f], mem[0x205a] = (rng.randrange(256) for _ in range(3))
+                if owner == "loop-stream":
+                    ptr = 0x60f0 if i % 2 else 0x7000
+                    mem[0x2004], mem[0x2005] = ptr & 255, ptr >> 8
+                    for addr in range(ptr, ptr+256):
+                        mem[addr] = rng.randrange(256)
                 mem[0x4fd4] = rng.randrange(256)
             elif owner in ("stream-call", "stream"):
                 off = pc - base
@@ -990,6 +1032,15 @@ def verify(dll, track, edition, owners, steps):
             wanted = reference(expected, ref)
             buf = (C.c_uint8 * 65536).from_buffer(mem)
             result = dll.step(buf, C.byref(cpu), C.byref(cycles), jp, owner_id)
+            if owner in ("loop-vdc", "loop-stream"):
+                op, _, _, _, arg, _ = decode(image, pc)
+                addr, value = C.c_uint16(), C.c_uint8()
+                count = dll.last_write(C.byref(addr), C.byref(value))
+                expected_address = 0 if op == 0x03 else arg if op == 0x8d else None
+                if count != int(expected_address is not None) or (
+                    expected_address is not None and
+                    (addr.value != expected_address or value.value != expected[expected_address])):
+                    raise AssertionError(f"{edition}/{owner}: VDC write mismatch at {pc:04x}")
             if owner == "graphics-upload":
                 addr, value = C.c_uint16(), C.c_uint8()
                 count = dll.last_write(C.byref(addr), C.byref(value))

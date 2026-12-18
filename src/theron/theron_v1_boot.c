@@ -6648,6 +6648,7 @@ int theron_v1_boot_runtime_render_frame(Theron_V1_World *world,
     if (!authenticated_viewport_capture && viewport->native_cold_pose_bound &&
         !theron_vp_native_cold_pose_current(viewport,world)) {
         viewport->native_vdc_frame_ready=0;
+        viewport->native_vdc_frame_current=0;
         return 0;
     }
     /* A caller can present a viewport-only indexed frame without asking for

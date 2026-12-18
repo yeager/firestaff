@@ -206,14 +206,29 @@ static void partial_vram(void)
     assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
     assert(!scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
-    assert(vp.fb.data!=old); old=vp.fb.data;
+    assert(vp.fb.data!=old && vp.native_vdc_frame_ready && vp.native_vdc_frame_current);
+    old=vp.fb.data;
     assert(theron_v1_host_line_clock_next_frame(&line));
     assert(theron_v1_vdc_device_mark_unavailable(&vdc,0,1));
     assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
     assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
     assert(scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
-    assert(vp.fb.data==old); free(vp.fb.data);
+    assert(vp.fb.data==old && vp.native_vdc_frame_ready && !vp.native_vdc_frame_current);
+    /* A real VWR restores availability; the next complete scan is current. */
+    (void)theron_v1_vdc_device_write(&vdc,0,0,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,3,0,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,0,2,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,3,0,NULL);
+    assert(theron_v1_host_line_clock_next_frame(&line));
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(!scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.native_vdc_frame_ready && vp.native_vdc_frame_current);
+    free(vp.fb.data);
 }
 static void grayscale_rows(void)
 {

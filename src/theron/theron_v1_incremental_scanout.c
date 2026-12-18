@@ -122,11 +122,18 @@ bool theron_v1_incremental_scanout_finish(TheronV1IncrementalScanout *s)
         s->line->display->scan.active || s->line->master.phase || (!s->started && !s->suppressed) ||
         s->line->master.completed_lines<s->first_line ||
         s->line->master.completed_lines-s->first_line!=s->lines) return false;
-    if (s->suppressed) { *s=(TheronV1IncrementalScanout){0}; return true; }
     Theron_V1_Viewport *v=s->input.viewport;
     if (!viewport_valid(v) || v->fb.data!=s->original_fb || v->fb.w!=s->original_w ||
-        v->fb.h!=s->original_h || v->fb.stride!=s->original_stride ||
-        !theron_v1_vce_scan_finish(&s->frame)) { s->failed=true; return false; }
+        v->fb.h!=s->original_h || v->fb.stride!=s->original_stride) {
+        s->failed=true; return false;
+    }
+    if (s->suppressed) {
+        /* Retain the last complete image for presentation. Its pixels no
+         * longer describe the current scan, so it cannot guide input. */
+        v->native_vdc_frame_current=0;
+        *s=(TheronV1IncrementalScanout){0}; return true;
+    }
+    if (!theron_v1_vce_scan_finish(&s->frame)) { s->failed=true; return false; }
     if (!theron_vp_publish_native_scanout(v,s->frame.pixels,s->frame.stride,
             s->frame.capacity,s->frame.width,s->frame.height)) {
         s->failed=true; return false;

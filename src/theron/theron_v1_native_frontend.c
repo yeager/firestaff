@@ -254,13 +254,31 @@ static uint8_t sample_pointer_pad_read(TheronV1NativeFrontend *s,uint8_t held,
     return value;
 }
 
+static bool pointer_frame_stale(const TheronV1NativeFrontend *s)
+{
+    return s->viewport && s->viewport->native_vdc_frame_ready &&
+        !s->viewport->native_vdc_frame_current;
+}
+
+static void block_stale_pointer(TheronV1NativeFrontend *s)
+{
+    s->pointer_pending=0;
+    s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
+    theron_v1_host_pointer_pad_release(&s->pointer);
+}
+
 static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
 {
     TheronV1NativeFrontend *s=ctx;
     if (!s || !s->bridge) return held;
     TheronV1HostPointerCursor cursor={0};
-    if (s->viewport && s->viewport->native_vdc_frame_ready)
+    if (pointer_frame_stale(s)) {
+        /* A click against the retained image must not become a direct click
+         * or steer the live cursor. Require release before accepting it. */
+        block_stale_pointer(s);
+    } else if (s->viewport && s->viewport->native_vdc_frame_ready) {
         cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
+    }
     TheronV1ScenePhysicalPad *port=pad(s);
     bool buttons=port && !(port->select&1u);
     uint8_t value=sample_pointer_pad_read(s,(uint8_t)(held|s->key_pending),cursor,buttons);
@@ -279,6 +297,12 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         return;
     }
+    /* Host events can arrive between physical pad reads. Discard edges
+     * against a retained frame even if a newer frame arrives before a read. */
+    if (pointer_frame_stale(s)) block_stale_pointer(s);
+    else if (s->pointer_button_mode==POINTER_BUTTON_BLOCKED &&
+        !s->pointer_left && !s->pointer_right && !s->pointer_pending)
+        s->pointer_button_mode=POINTER_BUTTON_IDLE;
     bool moved=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y);
     bool changed=s->pointer_seen && (moved ||
         s->pointer_left!=left || s->pointer_right!=right);
@@ -400,6 +424,7 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
     if (r==THERON_BOOT_BRIDGE_STEP) return THERON_FRONTEND_STEP;
     if (r==THERON_BOOT_BRIDGE_FRAME) {
         if (s->scan && !theron_v1_native_boot_bridge_scanout_finish(s->bridge)) return failed(s);
+        if (pointer_frame_stale(s)) block_stale_pointer(s);
         s->scan=false; s->frame=true; return THERON_FRONTEND_FRAME;
     }
     if (r==THERON_BOOT_BRIDGE_BOUNDARY) {

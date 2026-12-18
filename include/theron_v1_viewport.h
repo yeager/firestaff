@@ -127,7 +127,8 @@ typedef struct {
     uint16_t             vdc_source_input_mask;
     uint16_t             vdc_source_input_result;
     uint16_t             vdc_source_input_hold_frames;
-    int                  native_vdc_frame_ready; /* published native device frame */
+    int                  native_vdc_frame_ready; /* last published native device frame */
+    int                  native_vdc_frame_current; /* latest scanout completed */
     /* Cold scene snapshots are valid only for the pose that produced them.
      * The world must outlive the binding. Other native producers clear it. */
     int                  native_cold_pose_bound;

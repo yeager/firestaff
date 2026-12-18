@@ -14807,3 +14807,10 @@ regional dispatch, word access, handler and indexed update. The native owner
 recognizes the nested advance return frame. Paired frontend checks follow the
 live path through the update and the offline checker compares each owner
 against the authenticated instructions.
+
+## 2026-12-18 — follow the item callback and protect pointer input
+
+The live callback now follows the source delay and VDC stream. Native scanout
+tracks whether the last presented image describes the latest scan. Pointer
+steering and clicks require a current image after a suppressed scan, while
+the last complete framebuffer remains available for presentation.

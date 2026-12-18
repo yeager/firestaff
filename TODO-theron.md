@@ -3581,7 +3581,11 @@ compare dungeon scanout and interactive play against original media.
 Trace the next regional record selection after JP $575E / US $56E7 and
 verify native dungeon scanout and interactive keyboard and mouse play.
 
-## 2026-12-18 — continue after the nested list advance
+## 2026-12-18 — verify the live scene after the item callback
 
-Continue from JP $54EF / US $5475 and verify native dungeon scanout and
-interactive keyboard and mouse play against original media.
+Continue beyond JP $550C / US $5492 and verify native dungeon scanout and
+interactive keyboard and mouse play against original media. The optional
+world probe still needs a bank-qualified movement and no-input comparison.
+At native frame 4430, the JP control and II+up runs reported no coordinate
+changes or sampled world-route boundaries. The native and reference frame
+origins and physical-pad consumption still need to be aligned.

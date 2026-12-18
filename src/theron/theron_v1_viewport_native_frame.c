@@ -39,6 +39,7 @@ bool theron_vp_publish_native_frame(Theron_V1_Viewport *vp,
     vp->native_cold_pose_bound = 0;
     vp->native_cold_world = NULL;
     vp->native_vdc_frame_ready = 1;
+    vp->native_vdc_frame_current = 1;
     return true;
 }
 
@@ -124,6 +125,7 @@ bool theron_vp_publish_native_scanout(Theron_V1_Viewport *vp,
     }
     vp->native_cold_pose_bound=0; vp->native_cold_world=NULL;
     vp->native_vdc_frame_ready=1;
+    vp->native_vdc_frame_current=1;
     return true;
 }
 

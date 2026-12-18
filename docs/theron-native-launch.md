@@ -779,6 +779,9 @@ before returning its result to the outer caller.
 The resumed list loop follows the source dispatch, word access, handler,
 indexed update and nested advance return. The offline checker covers their
 caller frames and instruction effects.
+The callback, delay, VDC writes and source stream have paired instruction
+checks. A suppressed scan retains the last complete image and blocks pointer
+steering and clicks until a current frame and button release are observed.
 It requires Python 3 and a C compiler on Linux or macOS.
 
 ```sh
@@ -791,3 +794,10 @@ It verifies instruction results, cycle counts and rejection of altered source
 or stack frames. It does not establish gameplay or hardware timing parity.
 Media remains in memory. The temporary compiled checker is removed on exit.
 Use `--build-root` to select an existing task-specific temporary directory.
+
+The optional native frontend world diagnostic accepts
+`FIRESTAFF_THERON_WORLD_PROBE=control` or `iiup` and
+`FIRESTAFF_THERON_WORLD_PROBE_FRAME` as an absolute native frame count.
+It requires the original JP media and System Card font source. The diagnostic
+reports bank-qualified boundaries and coordinate changes. A shared routine or
+an isolated coordinate change does not establish dungeon movement parity.
