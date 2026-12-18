@@ -688,11 +688,9 @@ int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
         runtime->amigaPendingPriority[replace] = priority;
         return 1;
     }
-    /* F0064 compares the actual channel pair before using priority.
-     * Equal F0502 classes alone do not make two requests identical. */
+    /* ReDMCSB SOUND.C F0064 MEDIA746:1751-1761 uses F0502's
+     * volume class, then the source priority, even for different pairs. */
     if (incomingClass == firstClass &&
-        leftVolume == runtime->amigaPendingLeftVolume[0] &&
-        rightVolume == runtime->amigaPendingRightVolume[0] &&
         priority > runtime->amigaPendingPriority[0]) {
         runtime->amigaPendingSoundIndex[0] = soundIndex;
         runtime->amigaPendingLeftVolume[0] = leftVolume;
@@ -701,8 +699,6 @@ int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
         return 1;
     }
     if (incomingClass == secondClass &&
-        leftVolume == runtime->amigaPendingLeftVolume[1] &&
-        rightVolume == runtime->amigaPendingRightVolume[1] &&
         priority > runtime->amigaPendingPriority[1]) {
         runtime->amigaPendingSoundIndex[1] = soundIndex;
         runtime->amigaPendingLeftVolume[1] = leftVolume;

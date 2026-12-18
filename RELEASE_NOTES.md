@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB side-stair ceiling coverage and Amiga sound priority by source volume class.
+
 - Skip the D1C ceiling pit for CSB side doors and cover D2 field occlusion.
 
 - Reuse the CSB viewport Thing plan and correct empty D2 ceiling ordering.

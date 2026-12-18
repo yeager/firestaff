@@ -3865,3 +3865,14 @@ precedes nearer D1 composition and advances the field random state once.
 F0124 returns for a side door before F0112, so the D1C side-door path
 no longer draws a ceiling pit. The source-shaped tests passed 6,315 checks
 on trv2. Matching original-frame comparisons remain open.
+
+## CSB stair ceilings and Amiga sound priority
+
+F0122/F0123 and F0119/F0120 permit both stair orientations to reach
+F0112 in side squares. Focused viewport checks passed 6,319 assertions on
+trv2 after reproducing the missing ceiling cases.
+
+ReDMCSB SOUND.C F0064 compares F0502 volume classes before priority
+even when the stereo channel pairs differ. The focused Amiga arbitration
+test passed 14 checks on trv2 after one baseline failure. Audio hardware
+output remains unverified.
