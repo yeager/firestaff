@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "nexus_v1_dgn_face_material_provenance.h"
+#include "nexus_v1_saturn_position.h"
 
 /* DM Nexus dungeon level format (.DGN files).
  * Source-lock: DMWeb "Dungeon Master Nexus DGN files", fetched 2026-05-28.
@@ -1402,6 +1403,10 @@ typedef struct {
     int width, height;
     uint8_t squares[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
     uint16_t collision_refs[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
+    /* Saturn's cell-bound selector and bounded Structure1C bytes. */
+    uint8_t saturn_cell_flags[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
+    uint8_t saturn_cell_bounds_table[NEXUS_DGN_MAX_COLLISION_SECTORS * 4];
+    size_t saturn_cell_bounds_table_size;
     uint8_t floor_material_refs[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
     uint8_t floor_animation_ids[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
     uint8_t ceiling_material_refs[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
@@ -2312,6 +2317,10 @@ int nexus_v1_level_get_material_ref(const Nexus_V1_Level *level, int x, int y,
                                     int wall_dir);
 int nexus_v1_level_get_cell_geometry(const Nexus_V1_Level *level, int x, int y,
                                      Nexus_V1_DgnCellGeometry *out_cell);
+/* Return the Saturn bounds selection for a loaded cell. Return values and
+ * output rules match nexus_v1_saturn_cell_bounds. */
+int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
+                                      Nexus_V1_SaturnCellBounds *bounds);
 int nexus_v1_level_structure1f_spatial_receipt(
     const Nexus_V1_Level *level,
     Nexus_V1_DgnStructure1FSpatialReceipt *out_receipt);

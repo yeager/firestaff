@@ -2882,3 +2882,8 @@ python3 scripts/verify_nexus_saturn_cell_bounds.py \
 
 The capture directory contains the trace, register snapshots, bundle
 metadata and WRAM dump. The verifier checks their SHA-256 identities.
+
+The DGN loader retains the bounded Structure1C table and the cell's
+selector bit in memory. `nexus_v1_level_saturn_cell_bounds` resolves a
+loaded cell through the same source routine. The retail-level test compares
+the loaded query with the original cell and table for every cell.

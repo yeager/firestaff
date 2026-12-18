@@ -1,4 +1,5 @@
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_dungeon.h"
 #include "nexus_v1_movement.h"
 
 #include <limits.h>
@@ -258,4 +259,23 @@ int nexus_v1_saturn_direction_heading(int direction, uint16_t *heading)
         return 0;
     *heading = values[direction];
     return 1;
+}
+
+int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
+                                      Nexus_V1_SaturnCellBounds *bounds)
+{
+    uint8_t cell[8] = {0};
+    unsigned ref;
+    if (!level || !bounds || x < 0 || y < 0 || x >= level->width || y >= level->height ||
+        x >= NEXUS_MAX_MAP_SIZE || y >= NEXUS_MAX_MAP_SIZE ||
+        !level->saturn_cell_bounds_table_size ||
+        level->saturn_cell_bounds_table_size > sizeof(level->saturn_cell_bounds_table))
+        return -1;
+    ref = level->collision_refs[y][x];
+    if (ref > 0xfffU) return -1;
+    cell[4] = level->saturn_cell_flags[y][x];
+    cell[6] = (uint8_t)(ref >> 8);
+    cell[7] = (uint8_t)ref;
+    return nexus_v1_saturn_cell_bounds(cell, sizeof(cell), level->saturn_cell_bounds_table,
+        level->saturn_cell_bounds_table_size, bounds);
 }

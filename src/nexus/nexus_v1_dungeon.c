@@ -2561,6 +2561,7 @@ int nexus_v1_level_load_with_debug(Nexus_V1_Level *level, const uint8_t *data,
                     int ref = nexus_v1_decode_structure1b_collision_ref(data + off);
                     level->squares[y][x] = (uint8_t)nexus_v1_decode_structure1b_cell(data + off);
                     level->collision_refs[y][x] = (uint16_t)ref;
+                    level->saturn_cell_flags[y][x] = data[off + 4] & 8U;
                     level->floor_material_refs[y][x] =
                         nexus_v1_decode_structure1b_floor_material(data + off);
                     level->floor_animation_ids[y][x] = 0xffU;
@@ -2608,6 +2609,12 @@ int nexus_v1_level_load_with_debug(Nexus_V1_Level *level, const uint8_t *data,
             level->geometry_size = info.geometry_size;
             level->geometry_info = info;
             if (nexus_v1_dgn_structure1_layout(&layout, data, size) == 0) {
+                if (layout.structure1c.valid && layout.structure1c.size > 0 &&
+                    (size_t)layout.structure1c.size <= sizeof(level->saturn_cell_bounds_table)) {
+                    level->saturn_cell_bounds_table_size = (size_t)layout.structure1c.size;
+                    memcpy(level->saturn_cell_bounds_table, data + layout.structure1_offset +
+                        layout.structure1c.relative_offset, level->saturn_cell_bounds_table_size);
+                }
                 if (nexus_v1_level_copy_structure2_textures(level, data, size) != 0) {
                     level->structure2_texture_count = 0;
                     level->structure2_texture_table_valid = 0;

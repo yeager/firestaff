@@ -91,11 +91,16 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
                 layout.structure1b_relative_offset + (y * 64 + x) * 8;
             const uint8_t *table = bytes + layout.structure1_offset +
                 layout.structure1c.relative_offset;
-            Nexus_V1_SaturnCellBounds bounds;
+            Nexus_V1_SaturnCellBounds bounds, loaded_bounds;
             unsigned ref = ((unsigned)cell[6] & 15U) << 8 | cell[7];
             int kind = nexus_v1_saturn_cell_bounds(cell, 8, table,
                 (size_t)layout.structure1c.size, &bounds);
             if (kind < 0 || kind != ((cell[4] & 8U) || ref == 0U ? 1 : 0))
+                goto done;
+            if (nexus_v1_level_saturn_cell_bounds(&engine->current_level, x, y,
+                    &loaded_bounds) != kind || (kind == 0 &&
+                (bounds.x1 != loaded_bounds.x1 || bounds.z1 != loaded_bounds.z1 ||
+                 bounds.x2 != loaded_bounds.x2 || bounds.z2 != loaded_bounds.z2)))
                 goto done;
             /* These two records were read by SH-2 0x0601b224..0x0601b230
              * during the retained LEV01 backward-movement capture. */
