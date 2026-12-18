@@ -11173,6 +11173,22 @@ static void m11_phase_a_advance_boot_probe_frames(M11_GameViewState* gameView,
         return;
     }
     for (i = 0; i < frameCount; ++i) {
+        /* Interactive time is delivered through TickSessionTimerMs before
+         * each idle step. F31's F2262 CDDA interrupt also uses that clock.
+         * Advance the same scheduler quantum in deterministic boot probes,
+         * including while SWITCHTW owns the screen. */
+        if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            gameView->csbBootProfile) {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+            if ((profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                 profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                (gameView->csbState.startup_title_active ||
+                 gameView->csbState.startup_entrance_active ||
+                 gameView->csbFmtownsEndingActive)) {
+                (void)M11_GameView_TickSessionTimerMs(gameView, 16u);
+            }
+        }
         M11_GameInputResult result = m11_current_mouse_AdvanceIdleTick(gameView);
         m11_debug_game_events(gameView);
         if ((result == M11_GAME_INPUT_REDRAW &&
