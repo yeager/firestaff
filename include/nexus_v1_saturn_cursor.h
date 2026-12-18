@@ -34,4 +34,12 @@ int nexus_v1_saturn_cursor_step(const Nexus_V1_SaturnCursorTable *table,
                                 const Nexus_V1_SaturnCursorBounds *bounds,
                                 Nexus_V1_SaturnCursor *cursor, int *x_clamped);
 
+/* Apply signed relative deltas from an already validated retail mouse packet.
+ * The caller owns device selection and packet validation. The clamp behavior
+ * matches the pad path. Return 0 without changing the cursor on invalid input. */
+int nexus_v1_saturn_cursor_mouse_step(const Nexus_V1_SaturnCursorTable *table,
+                                      int8_t delta_x, int8_t delta_y,
+                                      const Nexus_V1_SaturnCursorBounds *bounds,
+                                      Nexus_V1_SaturnCursor *cursor, int *x_clamped);
+
 #endif

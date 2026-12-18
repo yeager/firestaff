@@ -492,3 +492,20 @@ The evidence is retained in `nexus/ymir_mouse_ports_20261218` on the
 external evidence disk. Run
 `python3 scripts/verify_nexus_ymir_mouse_ports.py <capture-directory>`
 to check the reports and trace completeness.
+
+## Retail mouse cursor arithmetic
+
+The class-2 branch of `FUN_06034f1c` checks the packet's first byte for
+`0x20`, sign-extends bytes 3 and 4, shifts each by 16, and adds them to
+the cursor coordinates. It then calls `FUN_06034e74` to clamp the result.
+The native mouse-step helper accepts signed deltas after packet validation
+and uses the same bounds handling as the pad path. Its binding checks the
+relevant retail instructions.
+
+The Ymir port captures provide two real peripheral-report deltas for an
+arithmetic comparison. Run
+`python3 scripts/verify_nexus_saturn_cursor_mouse.py <DM.BIN> <capture-directory>`.
+The comparison checks the conditional arithmetic using those values. It
+does not establish the game packet's byte mapping or prove that Nexus selected
+the mouse branch. A paired run from a pad-initialized gameplay state
+continued executing the pad branch even with a Shuttle Mouse configured.

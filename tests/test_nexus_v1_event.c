@@ -184,6 +184,22 @@ int main(void) {
             expect(nexus_v1_saturn_cursor_step(&table, 2, 2 * 65536,
                        &bounds, &cursor, &clipped) && cursor.y == bounds.max_y &&
                        clipped == 0, "vertical clamp leaves horizontal flag clear");
+            cursor.x = 160 * 65536;
+            cursor.y = 112 * 65536;
+            expect(nexus_v1_saturn_cursor_mouse_step(&table, 20, -12, &bounds,
+                       &cursor, &clipped) && cursor.x == 180 * 65536 &&
+                       cursor.y == 100 * 65536 && clipped == 0,
+                   "retail mouse signed relative deltas");
+            expect(nexus_v1_saturn_cursor_mouse_step(&table, -8, 4, &bounds,
+                       &cursor, &clipped) && cursor.x == 172 * 65536 &&
+                       cursor.y == 104 * 65536 && clipped == 0,
+                   "retail mouse negative horizontal delta");
+            cursor.x = bounds.max_x;
+            expect(nexus_v1_saturn_cursor_mouse_step(&table, 20, 0, &bounds,
+                       &cursor, &clipped) && cursor.x == bounds.max_x && clipped == 1,
+                   "retail mouse horizontal clipping");
+            expect(!nexus_v1_saturn_cursor_mouse_step(NULL, 0, 0, &bounds,
+                       &cursor, &clipped), "unbound mouse path rejected");
             expect(!nexus_v1_saturn_cursor_step(&table, 16, 0, &bounds,
                                                 &cursor, &clipped),
                    "invalid cursor direction rejected");

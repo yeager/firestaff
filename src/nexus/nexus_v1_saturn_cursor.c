@@ -26,7 +26,12 @@ int nexus_v1_saturn_cursor_bind(Nexus_V1_SaturnCursorTable *table,
     static const struct { size_t offset; uint16_t word; } code[] = {
         {0x24f9c, 0xd326}, {0x24fa8, 0x4b0b}, {0x24faa, 0x6442},
         {0x24fb0, 0x2e32}, {0x24fb6, 0x4b0b}, {0x24fb8, 0x5441},
-        {0x24fbe, 0x1e31}, {0x24fc0, 0xbf58}
+        {0x24fbe, 0x1e31}, {0x24fc0, 0xbf58},
+        /* FUN_06034f1c class-2 mouse path: signed byte deltas, stores, clamp. */
+        {0x250a6, 0x6043}, {0x250a8, 0x8802}, {0x250b0, 0x8820},
+        {0x250b8, 0x84c3}, {0x250ba, 0x4028}, {0x250be, 0x330c},
+        {0x250c0, 0x2e32}, {0x250c2, 0x84c4}, {0x250c6, 0x4028},
+        {0x250c8, 0x330c}, {0x250ca, 0x1e31}, {0x250cc, 0xbed2}
     };
     Nexus_V1_SaturnCursorTable result = {{{0}}, 0};
     size_t i;
@@ -45,19 +50,15 @@ int nexus_v1_saturn_cursor_bind(Nexus_V1_SaturnCursorTable *table,
     return 1;
 }
 
-int nexus_v1_saturn_cursor_step(const Nexus_V1_SaturnCursorTable *table,
-                                unsigned direction, int32_t scalar,
-                                const Nexus_V1_SaturnCursorBounds *bounds,
-                                Nexus_V1_SaturnCursor *cursor, int *x_clamped) {
+static int cursor_add(const Nexus_V1_SaturnCursorBounds *bounds,
+                      Nexus_V1_SaturnCursor *cursor, uint32_t dx, uint32_t dy,
+                      int *x_clamped) {
     int32_t x, y;
     int clipped = 0;
-    if (!table || !table->bound || direction >= 16 || !bounds || !cursor ||
-        bounds->min_x > bounds->max_x || bounds->min_y > bounds->max_y)
-        return 0;
-    x = signed_word((uint32_t)cursor->x +
-                    fixed_product(table->direction[direction][0], scalar));
-    y = signed_word((uint32_t)cursor->y +
-                    fixed_product(table->direction[direction][1], scalar));
+    if (!bounds || !cursor || bounds->min_x > bounds->max_x ||
+        bounds->min_y > bounds->max_y) return 0;
+    x = signed_word((uint32_t)cursor->x + dx);
+    y = signed_word((uint32_t)cursor->y + dy);
     if (x < bounds->min_x) { x = bounds->min_x; clipped = 1; }
     if (x > bounds->max_x) { x = bounds->max_x; clipped = 1; }
     if (y < bounds->min_y) y = bounds->min_y;
@@ -66,4 +67,25 @@ int nexus_v1_saturn_cursor_step(const Nexus_V1_SaturnCursorTable *table,
     cursor->y = y;
     if (x_clamped) *x_clamped = clipped;
     return 1;
+}
+
+int nexus_v1_saturn_cursor_step(const Nexus_V1_SaturnCursorTable *table,
+                                unsigned direction, int32_t scalar,
+                                const Nexus_V1_SaturnCursorBounds *bounds,
+                                Nexus_V1_SaturnCursor *cursor, int *x_clamped) {
+    if (!table || !table->bound || direction >= 16) return 0;
+    return cursor_add(bounds, cursor,
+                      fixed_product(table->direction[direction][0], scalar),
+                      fixed_product(table->direction[direction][1], scalar),
+                      x_clamped);
+}
+
+int nexus_v1_saturn_cursor_mouse_step(const Nexus_V1_SaturnCursorTable *table,
+                                      int8_t delta_x, int8_t delta_y,
+                                      const Nexus_V1_SaturnCursorBounds *bounds,
+                                      Nexus_V1_SaturnCursor *cursor, int *x_clamped) {
+    if (!table || !table->bound) return 0;
+    /* SH-2 MOV.B sign extends before SHLL16 and ADD. */
+    return cursor_add(bounds, cursor, (uint32_t)(int32_t)delta_x * UINT32_C(65536),
+                      (uint32_t)(int32_t)delta_y * UINT32_C(65536), x_clamped);
 }
