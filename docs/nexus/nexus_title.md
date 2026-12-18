@@ -967,3 +967,13 @@ palette and leaves the destination unchanged if the palette cannot represent
 them. The host underlay and blending against black remain approximations of
 the Saturn VDP1/VDP2 composition. Source-owned composition is still required
 for full parity.
+
+### Shared regional menu geometry
+
+The Japanese, English and French retail DM.BIN files have the same SHA-256
+`3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124`.
+The title loader now decodes their shared SH-2 menu table for every region.
+Sprite positions, emission order and horizontal flip flags come from the
+decoded records. Each region still supplies its own authenticated TITLE.BIN
+pixels and palettes. The regional test requires DM.BIN alongside TITLE.BIN
+and TITLE.CG in its staged title directory.

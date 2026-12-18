@@ -306,19 +306,17 @@ static void nexus_title_load_menu_layout(
     unsigned int row;
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_NONE)
         return;
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
-        dm = nexus_v1_read_file(engine, "DM.BIN", &size);
-        if (!dm || size <= 0) { free(dm); return; }
-        for (row = 0; row < 3; ++row) {
-            if (!nexus_v1_title_menu_layout(dm, (size_t)size, row, 0,
-                                             layout[row], NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) {
-                free(dm);
-                return;
-            }
+    dm = nexus_v1_read_file(engine, "DM.BIN", &size);
+    if (!dm || size <= 0) { free(dm); return; }
+    for (row = 0; row < 3; ++row) {
+        if (!nexus_v1_title_menu_layout(dm, (size_t)size, row, 0,
+                                         layout[row], NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) {
+            free(dm);
+            return;
         }
-        memcpy(title->retail_menu_layout, layout, sizeof(layout));
-        free(dm);
     }
+    memcpy(title->retail_menu_layout, layout, sizeof(layout));
+    free(dm);
     title->retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
     if (title->retail_menu_nbg0_bitmap) {
         if (nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,

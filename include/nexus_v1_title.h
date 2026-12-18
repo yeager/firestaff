@@ -78,7 +78,7 @@ typedef struct {
     uint8_t *retail_menu_source_bytes;
     size_t retail_menu_source_size;
     int retail_menu_source_region;
-    /* Japanese menu geometry decoded from the authenticated DM.BIN table. */
+    /* Menu geometry decoded from the authenticated shared DM.BIN table. */
     Nexus_V1_TitleMenuLayoutSprite
         retail_menu_layout[3][NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
     int retail_menu_layout_valid;

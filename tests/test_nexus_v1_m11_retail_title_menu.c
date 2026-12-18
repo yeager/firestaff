@@ -4,6 +4,7 @@
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_menu_layout.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,16 +47,17 @@ static int check_western_native_menu(const char *environment_name, int region)
     Nexus_TitleScreen title = {0};
     Nexus_V1_RetailTitleMenuState menu;
     Nexus_Framebuffer *frame;
-    uint8_t *bin, *cg, *rgba;
-    size_t bin_size = 0, cg_size = 0, pixel;
+    uint8_t *bin, *cg, *rgba, *dm;
+    size_t bin_size = 0, cg_size = 0, dm_size = 0, pixel;
     unsigned row;
     int ok;
     if (!root || !root[0]) return 1;
     bin = read_title_asset(root, "TITLE.BIN", &bin_size);
     cg = read_title_asset(root, "TITLE.CG", &cg_size);
+    dm = read_title_asset(root, "DM.BIN", &dm_size);
     frame = malloc(sizeof(*frame));
     rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
-    ok = bin && cg && frame && rgba && bin_size == 112216U &&
+    ok = bin && cg && dm && frame && rgba && bin_size == 112216U &&
          nexus_v1_title_decode_mapd(bin + 0xe278U, bin_size - 0xe278U,
                                    cg, cg_size, &title);
     if (ok) {
@@ -67,6 +69,9 @@ static int check_western_native_menu(const char *environment_name, int region)
         ok = title.retail_menu_nbg0_bitmap && nexus_v1_title_nbg0_build_bitmap(
             title.retail_menu_source_bytes, title.retail_menu_source_size,
             title.retail_menu_nbg0_bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+        for (row = 0; ok && row < 3U; ++row)
+            ok = nexus_v1_title_menu_layout(dm, dm_size, row, 0,
+                title.retail_menu_layout[row], NEXUS_V1_TITLE_MENU_SPRITE_COUNT);
         title.retail_menu_layout_valid = ok;
         nexus_v1_retail_title_menu_init(&menu);
         menu.menu_active = 1;
@@ -147,6 +152,7 @@ static int check_western_native_menu(const char *environment_name, int region)
     nexus_title_free(&title);
     free(bin);
     free(cg);
+    free(dm);
     free(frame);
     free(rgba);
     return ok;

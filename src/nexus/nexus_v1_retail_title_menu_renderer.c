@@ -7,8 +7,6 @@
 
 enum {
     NEXUS_TITLE_BIN_BYTES = 112216,
-    NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE = 0x1486,
-    NEXUS_TITLE_MENU_TEXT_PALETTE = 0x02f6,
     NEXUS_TITLE_MENU_ICON_COLOR_BASE = 224,
     NEXUS_TITLE_MENU_INACTIVE_TEXT_COLOR_BASE = 208,
     NEXUS_TITLE_MENU_TEXT_COLOR_BASE = 240
@@ -54,30 +52,6 @@ static const Nexus_V1_RetailMenuMarkerFrame k_english_configuration_marker_frame
 
 static const int k_english_configuration_marker_frame_start[] = {
     0, 2, 4, 7, 9, 12, 14, 17, 19, 22, 24, 27, 29, 32, 34
-};
-
-static const Nexus_V1_RetailTitleMenuSprite k_new_game_sprites[] = {
-    {0x14a6, 24, 24, 104, 144, NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x14a6, 24, 24, 191, 144, NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x0446, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x0576, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x07d6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
-};
-
-static const Nexus_V1_RetailTitleMenuSprite k_english_continue_sprites[] = {
-    {0x0316, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x14a6, 24, 24, 104, 156, NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x14a6, 24, 24, 191, 156, NEXUS_TITLE_MENU_ENGLISH_ICON_PALETTE, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x06a6, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x07d6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
-};
-
-static const Nexus_V1_RetailTitleMenuSprite k_english_configuration_sprites[] = {
-    {0x0316, 64,  8, 129, 153, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x0576, 64,  8, 128, 165, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0},
-    {0x1dd6, 24, 24,  85, 168, 0x1db6, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 0},
-    {0x1dd6, 24, 24, 211, 168, 0x1db6, NEXUS_TITLE_MENU_ICON_COLOR_BASE, 1},
-    {0x09a6,104,  8, 109, 177, NEXUS_TITLE_MENU_TEXT_PALETTE, NEXUS_TITLE_MENU_TEXT_COLOR_BASE, 0}
 };
 
 static int render_retail_configuration_page(
@@ -463,12 +437,14 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         return render_retail_configuration_page(source, source_size, state,
                                                  framebuffer, animation_frame);
     }
-    if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+    if (!((title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+           source_hash == NEXUS_TITLE_BIN_JAPANESE_FNV1A64) ||
+          western_title_source_matches(title->retail_menu_source_region, source_hash)))
+        return 0;
+    {
         unsigned int labels = 0, markers = 0;
         const Nexus_V1_TitleMenuLayoutSprite *layout;
-        if (!title->retail_menu_layout_valid ||
-            !title->retail_menu_nbg0_bitmap ||
-            source_hash != NEXUS_TITLE_BIN_JAPANESE_FNV1A64 ||
+        if (!title->retail_menu_layout_valid || !title->retail_menu_nbg0_bitmap ||
             (unsigned int)state->selection >= 3U ||
             state->marker_clock.frame >= NEXUS_V1_TITLE_MENU_MARKER_FRAMES)
             return 0;
@@ -504,37 +480,6 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
         if (labels != 7U || markers != 2U) return 0;
         sprites = resolved;
         sprite_count = NEXUS_V1_TITLE_MENU_SPRITE_COUNT;
-    } else if (!western_title_source_matches(title->retail_menu_source_region,
-                                              source_hash)) {
-        return 0;
-    } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
-        sprites = k_new_game_sprites;
-        sprite_count = sizeof(k_new_game_sprites) / sizeof(k_new_game_sprites[0]);
-    } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE) {
-        sprites = k_english_continue_sprites;
-        sprite_count = sizeof(k_english_continue_sprites) /
-                       sizeof(k_english_continue_sprites[0]);
-    } else if (state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
-        sprites = k_english_configuration_sprites;
-        sprite_count = sizeof(k_english_configuration_sprites) /
-                       sizeof(k_english_configuration_sprites[0]);
-    } else {
-        return 0;
-    }
-    /* The shared Western start program uses the same cyclic marker spans as
-     * the Japanese layout. Resolve both markers from the live menu clock. */
-    if (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
-        size_t image, palette, first;
-        if (sprite_count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
-            !nexus_v1_title_menu_marker_span(state->marker_clock.frame, &image, &palette))
-            return 0;
-        first = state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ? 0U :
-                state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE ? 1U : 2U;
-        memcpy(resolved, sprites, sizeof(resolved));
-        resolved[first].source_offset = resolved[first + 1U].source_offset = (uint32_t)image;
-        resolved[first].palette_offset = resolved[first + 1U].palette_offset = (uint32_t)palette;
-        resolved[first + 1U].flip_x = 1;
-        sprites = resolved;
     }
     if (!title->retail_menu_layout_valid || !title->retail_menu_nbg0_bitmap ||
         sprite_count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT) return 0;

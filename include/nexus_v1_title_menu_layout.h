@@ -14,7 +14,7 @@ typedef struct {
     uint16_t control_flags;
 } Nexus_V1_TitleMenuLayoutSprite;
 
-/* Decode the Japanese DM.BIN's three-row menu table in SH-2 emission order.
+/* Decode the shared retail DM.BIN's three-row menu table in SH-2 emission order.
  * selected_row and marker_frame must come from the caller's live menu state.
  * Marker dimensions are the observed 24x24 descriptor dimensions. The result
  * identifies sprite IDs, not their runtime VDP1 allocations. Failure leaves
