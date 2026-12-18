@@ -73,21 +73,21 @@ static void test_f31_music_fade(void) {
            "F31 fade fixture initializes");
     ASSERT(csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
                                           &frame) == 0 &&
-           playback.cdda_fade_active && playback.cdda_source_volume == 100,
+           playback.cdda_fade.active && playback.cdda_fade.volume == 100,
            "F31 MI arms the source fade after TR");
     for (int i = 99; i >= 0; --i) {
-        ASSERT(csb_v1_fmtowns_anm_music_tick(&playback) &&
-               playback.cdda_source_volume == i,
+        ASSERT(csb_v1_fmtowns_cdda_fade_tick(&playback.cdda_fade) &&
+               playback.cdda_fade.volume == i,
                "F31 F2262 lowers CDDA volume once per source tick");
     }
-    ASSERT(!csb_v1_fmtowns_anm_music_tick(&playback) &&
-           !playback.cdda_fade_active && playback.cdda_source_volume == 0,
+    ASSERT(!csb_v1_fmtowns_cdda_fade_tick(&playback.cdda_fade) &&
+           !playback.cdda_fade.active && playback.cdda_fade.volume == 0,
            "F31 F2262 completes the fade without underflow");
     ASSERT(csb_v1_fmtowns_anm_playback_init(cancel, sizeof(cancel), &playback) == 0 &&
            csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
                                           &frame) == 0 &&
-           !playback.cdda_fade_active && playback.cdda_source_volume == 100 &&
-           !csb_v1_fmtowns_anm_music_tick(&playback),
+           !playback.cdda_fade.active && playback.cdda_fade.volume == 100 &&
+           !csb_v1_fmtowns_cdda_fade_tick(&playback.cdda_fade),
            "F31 F2258 cancels an earlier MI when a new track starts");
 }
 

@@ -21987,10 +21987,16 @@ static int m11_csb_bind_fmtowns_title(M11_GameViewState *state,
     state->csbFmtownsTitleByteCount = (size_t)file_size;
     memset(state->csbFmtownsTitlePixels, 0,
            sizeof(state->csbFmtownsTitlePixels));
+    if (!state->csbFmtownsCddaFadeInitialized) {
+        state->csbFmtownsCddaFade.volume = 100;
+        state->csbFmtownsCddaFadeInitialized = 1;
+    }
+    state->csbFmtownsTitlePlayback.cdda_fade = state->csbFmtownsCddaFade;
     step_result = csb_v1_fmtowns_anm_playback_step(
         &state->csbFmtownsTitlePlayback, state->csbFmtownsTitlePixels,
         sizeof(state->csbFmtownsTitlePixels),
         &state->csbFmtownsTitleFrameReceipt);
+    state->csbFmtownsCddaFade = state->csbFmtownsTitlePlayback.cdda_fade;
     if (step_result != 1 || !state->csbFmtownsTitleFrameReceipt.valid ||
         !state->csbFmtownsTitleFrameReceipt.palette_applied) {
         m11_csb_release_fmtowns_title(state);
@@ -22154,15 +22160,14 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
     while (accumulator >= M11_CSB_FMTOWNS_TIMER_A_TICK_US &&
            !state->csbFmtownsTitleFinished) {
         accumulator -= M11_CSB_FMTOWNS_TIMER_A_TICK_US;
-        if (csb_v1_fmtowns_anm_music_tick(&state->csbFmtownsTitlePlayback))
-            (void)M11_Audio_SetCddaSourceVolume(&state->audioState,
-                state->csbFmtownsTitlePlayback.cdda_source_volume);
         if (state->csbFmtownsFrameTimerARemaining > 0u)
             --state->csbFmtownsFrameTimerARemaining;
         if (state->csbFmtownsFrameTimerARemaining != 0u) continue;
+        state->csbFmtownsTitlePlayback.cdda_fade = state->csbFmtownsCddaFade;
         step_result = csb_v1_fmtowns_anm_playback_step(
             &state->csbFmtownsTitlePlayback, state->csbFmtownsTitlePixels,
             sizeof(state->csbFmtownsTitlePixels), &next_frame);
+        state->csbFmtownsCddaFade = state->csbFmtownsTitlePlayback.cdda_fade;
         if (step_result == 1) {
             state->csbFmtownsTitleFrameReceipt = next_frame;
             state->csbFmtownsFrameTimerARemaining = next_frame.timer_a_ticks;
@@ -23286,6 +23291,10 @@ static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
      * another platform's music. */
     if (state->dm1MusicOn &&
         csb_v1_fmtowns_game_entrance_music_track(&handoff, &entrance_track)) {
+        /* F0719 resets the source volume and cancels F0814. */
+        state->csbFmtownsCddaFade.volume = 100;
+        state->csbFmtownsCddaFade.active = 0;
+        state->csbFmtownsCddaFadeInitialized = 1;
         m11_csb_dispatch_fmtowns_cdda_track(state, entrance_track);
     }
     m11_csb_release_fmtowns_switch(state);
@@ -44503,12 +44512,40 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimer(
     return event;
 }
 
+/* F2263 installs F2262 independently of F2275. The interrupt continues
+ * across SWITCHTW, inventory and gameplay, including while CDDA is paused.
+ * Retain its fractional phase even when no fade is armed. */
+static void m11_csb_advance_fmtowns_cdda_fade_ms(M11_GameViewState *state,
+                                                 uint32_t elapsedMs)
+{
+    uint64_t elapsed;
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile) return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_fmtowns_profile(profile)) return;
+    elapsed = (uint64_t)state->csbFmtownsCddaFadeAccumulatorUs +
+              (uint64_t)elapsedMs * 1000u;
+    if (state->csbFmtownsCddaFade.active) {
+        while (elapsed >= M11_CSB_FMTOWNS_TIMER_A_TICK_US &&
+               state->csbFmtownsCddaFade.active) {
+            elapsed -= M11_CSB_FMTOWNS_TIMER_A_TICK_US;
+            if (csb_v1_fmtowns_cdda_fade_tick(&state->csbFmtownsCddaFade))
+                (void)M11_Audio_SetCddaSourceVolume(&state->audioState,
+                    state->csbFmtownsCddaFade.volume);
+        }
+    }
+    state->csbFmtownsCddaFadeAccumulatorUs =
+        (uint32_t)(elapsed % M11_CSB_FMTOWNS_TIMER_A_TICK_US);
+}
+
 SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
     M11_GameViewState* state, uint32_t elapsedMs) {
     uint64_t totalMs;
     if (!state) return SESSION_TIMER_RUNTIME_EVENT_RUNNING;
     if (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)
         return SessionTimerRuntime_Poll(&state->sessionTimerRuntime);
+    m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
     if (state->sessionTimerRuntime.limitSeconds <= 0 ||
         state->sessionTimerRuntime.forcedPauseLatched) {
         state->sessionTimerRemainderMs = 0;

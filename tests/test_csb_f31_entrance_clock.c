@@ -45,6 +45,26 @@ int main(void)
         }
         if (!finished) ++failures;
     }
+    /* F2262 remains installed after F2275 returns, even if CDDA is paused.
+     * Drive the shared elapsed-time owner with no title animation bound. */
+    s->csbFmtownsTitleBound = 0;
+    s->csbFmtownsCddaFade.volume = 100;
+    s->csbFmtownsCddaFade.active = 1;
+    s->csbFmtownsCddaFadeAccumulatorUs = 0;
+    s->csbFmtownsCddaPaused = 1;
+    s->pauseReasons = 0;
+    (void)M11_GameView_TickSessionTimerMs(s, 16);
+    if (s->csbFmtownsCddaFade.volume != 100) ++failures;
+    (void)M11_GameView_TickSessionTimerMs(s, 1);
+    if (s->csbFmtownsCddaFade.volume != 99 ||
+        s->csbFmtownsCddaFadeAccumulatorUs != 368) ++failures;
+    s->pauseReasons = M11_GAME_PAUSE_REASON_FOCUS;
+    (void)M11_GameView_TickSessionTimerMs(s, 1000);
+    if (s->csbFmtownsCddaFade.volume != 99) ++failures;
+    s->pauseReasons = 0;
+    (void)M11_GameView_TickSessionTimerMs(s, 10000);
+    if (s->csbFmtownsCddaFade.volume != 0 ||
+        s->csbFmtownsCddaFade.active) ++failures;
     fprintf(stderr, "F31 entrance clock failures: %d\n", failures);
     free(p); free(s);
     return failures ? 1 : 0;

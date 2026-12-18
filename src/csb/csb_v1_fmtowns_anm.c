@@ -360,17 +360,17 @@ int csb_v1_fmtowns_anm_playback_init(const uint8_t *data, size_t size,
     out->width = width;
     out->height = height;
     out->valid = 1;
-    out->cdda_source_volume = 100;
+    out->cdda_fade.volume = 100;
     return 0;
 }
 
-int csb_v1_fmtowns_anm_music_tick(CSB_V1_FmtownsAnmPlayback *playback) {
-    if (!playback || !playback->valid || !playback->cdda_fade_active) return 0;
-    if (playback->cdda_source_volume > 0) {
-        --playback->cdda_source_volume;
+int csb_v1_fmtowns_cdda_fade_tick(CSB_V1_FmtownsCddaFade *fade) {
+    if (!fade || !fade->active) return 0;
+    if (fade->volume > 0) {
+        --fade->volume;
         return 1;
     }
-    playback->cdda_fade_active = 0;
+    fade->active = 0;
     return 0;
 }
 
@@ -486,14 +486,14 @@ int csb_v1_fmtowns_anm_playback_step(CSB_V1_FmtownsAnmPlayback *playback,
             playback->pending_cdda_track =
                 playback->cdda_track_table[attributes - 1u];
             playback->cdda_track_pending = 1;
-            playback->cdda_source_volume = 100;
-            playback->cdda_fade_active = 0;
+            playback->cdda_fade.volume = 100;
+            playback->cdda_fade.active = 0;
             playback->offset = next;
             break;
         case CSB_FMTOWNS_ANM_CHUNK_MI:
             /* F2275 calls F0814. F2262 lowers the source CDDA volume
              * once per Timer A interrupt; F2258 cancels the fade. */
-            playback->cdda_fade_active = 1;
+            playback->cdda_fade.active = 1;
             playback->offset = next;
             break;
         case CSB_FMTOWNS_ANM_CHUNK_EN:

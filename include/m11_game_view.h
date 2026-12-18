@@ -1872,6 +1872,10 @@ typedef struct M11_GameViewState {
     int csbFmtownsCddaPlaying;
     int csbFmtownsCddaPaused;
     uint32_t csbFmtownsCddaSourceTicksRemaining;
+    /* F2262 is an interrupt owner independent of the current ANM. */
+    CSB_V1_FmtownsCddaFade csbFmtownsCddaFade;
+    uint32_t csbFmtownsCddaFadeAccumulatorUs;
+    int csbFmtownsCddaFadeInitialized;
     CSB_V1_FmtownsAnmPlayback csbFmtownsTitlePlayback;
     CSB_V1_FmtownsAnmFrameReceipt csbFmtownsTitleFrameReceipt;
     uint8_t csbFmtownsTitlePixels[CSB_FMTOWNS_ANM_FRAME_PIXELS];
