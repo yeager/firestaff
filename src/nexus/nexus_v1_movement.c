@@ -202,18 +202,14 @@ void nexus_turn(int *in_out_dir, int turn_right) {
  *   cross-map new-party-map deferral.
  * ═══════════════════════════════════════════════════════════════════ */
 
-int nexus_try_move(int dir, int forward,
+static int nexus_try_move_target(int target_x, int target_y,
                    const uint8_t squares[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE],
                    int *in_out_map_x, int *in_out_map_y,
                    int *out_result,
                    int *out_new_map_x, int *out_new_map_y) {
-    int target_x, target_y, sq;
+    int sq;
 
-    if (!in_out_map_x || !in_out_map_y) return 0;
-
-    /* Compute target square based on direction and forward/backward */
-    nexus_target_square(*in_out_map_x, *in_out_map_y, dir,
-                         forward, 0, 0, &target_x, &target_y);
+    if (!squares || !in_out_map_x || !in_out_map_y) return 0;
 
     sq = nexus_get_square(squares, target_x, target_y);
 
@@ -295,6 +291,17 @@ int nexus_try_move(int dir, int forward,
     return 1;
 }
 
+int nexus_try_move(int dir, int forward,
+                   const uint8_t squares[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE],
+                   int *in_out_map_x, int *in_out_map_y,
+                   int *out_result, int *out_new_map_x, int *out_new_map_y) {
+    int x, y;
+    if (!in_out_map_x || !in_out_map_y) return 0;
+    nexus_target_square(*in_out_map_x, *in_out_map_y, dir, forward, 0, 0, &x, &y);
+    return nexus_try_move_target(x, y, squares, in_out_map_x, in_out_map_y,
+                                 out_result, out_new_map_x, out_new_map_y);
+}
+
 /* DM.BIN 0x02A93A: tiered stamina cost per movement step.
  * Light (<62.5%): 2, Medium (>=62.5%): 3, Overloaded: (excess*4)/max+4. */
 int nexus_movement_stamina_cost(int load, int max_load) {
@@ -369,15 +376,10 @@ int nexus_movement_step(Nexus_MovementState *ms,
                         const uint8_t squares[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE],
                         int cmd,
                         Nexus_MoveResultData *out_result) {
-    int dir, forward, success;
+    int x, y, success;
 
     if (!ms || !out_result) return 0;
     memset(out_result, 0, sizeof(*out_result));
-
-    dir = ms->party_dir;
-    forward = (cmd == NEXUS_CMD_FORWARD) ? 1 : 0;
-
-    if (cmd == NEXUS_CMD_BACKWARD) forward = 0;
 
     out_result->result = NEXUS_MOVE_BLOCKED_WALL;
     out_result->new_map_x = ms->party_x;
@@ -385,7 +387,14 @@ int nexus_movement_step(Nexus_MovementState *ms,
     out_result->new_dir = ms->party_dir;
     out_result->new_map_index = ms->level_index;
 
-    success = nexus_try_move(dir, forward, squares,
+    if (cmd != NEXUS_CMD_FORWARD && cmd != NEXUS_CMD_BACKWARD &&
+        cmd != NEXUS_CMD_STRAFE_LEFT && cmd != NEXUS_CMD_STRAFE_RIGHT)
+        return 0;
+    nexus_target_square(ms->party_x, ms->party_y, ms->party_dir,
+                        cmd == NEXUS_CMD_FORWARD,
+                        cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT,
+                        cmd == NEXUS_CMD_STRAFE_LEFT, &x, &y);
+    success = nexus_try_move_target(x, y, squares,
                               &ms->party_x, &ms->party_y,
                               &out_result->result,
                               &out_result->new_map_x, &out_result->new_map_y);

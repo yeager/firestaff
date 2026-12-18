@@ -92,6 +92,56 @@ static void test_movement_step_blocked(void) {
            "forward into wall is blocked");
 }
 
+static void test_relative_steps(void) {
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    static const int commands[4] = {NEXUS_CMD_FORWARD, NEXUS_CMD_STRAFE_RIGHT,
+                                    NEXUS_CMD_BACKWARD, NEXUS_CMD_STRAFE_LEFT};
+    uint8_t squares[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
+    int direction, step;
+    memset(squares, NEXUS_SQUARE_FLOOR, sizeof(squares));
+    for (direction = 0; direction < 4; direction++) {
+        for (step = 0; step < 4; step++) {
+            Nexus_MovementState ms;
+            Nexus_MoveResultData result;
+            int target_direction = (direction + step) & 3;
+            int x = 5 + dx[target_direction], y = 5 + dy[target_direction];
+            nexus_movement_init(&ms, 5, 5, direction);
+            expect(nexus_movement_step(&ms, squares, commands[step], &result) == 1,
+                   "relative step succeeds");
+            expect(ms.party_x == x && ms.party_y == y && ms.party_dir == direction &&
+                   result.new_map_x == x && result.new_map_y == y &&
+                   result.result == NEXUS_MOVE_OK, "relative step preserves facing");
+            squares[y][x] = NEXUS_SQUARE_WALL;
+            nexus_movement_init(&ms, 5, 5, direction);
+            expect(nexus_movement_step(&ms, squares, commands[step], &result) == 0 &&
+                   ms.party_x == 5 && ms.party_y == 5 &&
+                   result.result == NEXUS_MOVE_BLOCKED_WALL, "relative wall blocks");
+            squares[y][x] = NEXUS_SQUARE_FLOOR;
+        }
+    }
+    {
+        Nexus_MovementState ms;
+        Nexus_MoveResultData result;
+        nexus_movement_init(&ms, 5, 5, NEXUS_DIR_NORTH);
+        expect(nexus_movement_step(&ms, squares, NEXUS_CMD_OPEN_DOOR, &result) == 0 &&
+               ms.party_x == 5 && ms.party_y == 5 && ms.move_cooldown_ticks == 0,
+               "nonmovement command cannot move backward");
+        squares[5][4] = NEXUS_SQUARE_DOOR;
+        expect(nexus_movement_step(&ms, squares, NEXUS_CMD_STRAFE_LEFT, &result) == 0 &&
+               result.result == NEXUS_MOVE_BLOCKED_DOOR, "strafe respects door");
+        {
+            int command = -1;
+            squares[5][4] = NEXUS_SQUARE_FLOOR;
+            nexus_input_queue_push(&ms.queue, NEXUS_CMD_STRAFE_RIGHT);
+            nexus_movement_tick(&ms, squares, &command, &result);
+            expect(command == NEXUS_CMD_STRAFE_RIGHT && ms.party_x == 6 &&
+                   ms.party_y == 5 && ms.party_dir == NEXUS_DIR_NORTH &&
+                   result.result == NEXUS_MOVE_OK, "queued strafe preserves facing");
+        }
+    }
+}
+
 static void test_turn_left_right(void) {
     Nexus_MovementState ms;
     nexus_movement_init(&ms, 5, 5, NEXUS_DIR_NORTH);
@@ -132,6 +182,7 @@ int main(void) {
     test_input_queue_overflow();
     test_movement_step_valid();
     test_movement_step_blocked();
+    test_relative_steps();
     test_turn_left_right();
     test_movement_cooldown();
 
