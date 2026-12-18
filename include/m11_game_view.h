@@ -2676,6 +2676,10 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight);
+/* The desktop cursor may be hidden only while the native overlay is drawable. */
+int M11_GameView_NexusPointerOverlayReady(const M11_GameViewState* state,
+                                             int framebufferWidth,
+                                             int framebufferHeight);
 void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
                                           unsigned char* framebuffer,
                                           int framebufferWidth,

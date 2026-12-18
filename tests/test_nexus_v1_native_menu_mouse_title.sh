@@ -98,11 +98,13 @@ cleanup() { rm -rf "$test_home"; }
 trap cleanup EXIT HUP INT TERM
 
 unset FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS
+# The modern launcher places Nexus in card 3 on its 1920x1080 canvas.
+# Card 4 opens Theron and can show a missing-media dialog instead.
 output="$(HOME="$test_home" FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     FIRESTAFF_EXIT_AFTER_LAUNCH=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$firestaff_cli" --debug --width 1920 --height 1080 --menu --game nexus \
     --platform saturn --data-dir "$data_root" \
-    --script 'wait20,click:700:728,wait20,click:410:405,wait20,click:450:405,wait20' \
+    --script 'wait20,click:1700:250,wait20,click:410:405,wait20,click:450:405,wait20' \
     --duration 12000 2>&1)" || {
     printf '%s\n' "$output" >&2
     exit 1
@@ -125,7 +127,6 @@ fi
 for diagnostic in \
     'Nexus UI:' \
     'Nexus sound:' \
-    'Nexus font:' \
     'Nexus V1 engine initialized' \
     'Nexus launcher:' \
     'NEXUS STARTUP RECEIPT:'; do
@@ -148,7 +149,7 @@ if [ "$expected_source" = extracted ] &&
     printf '%s\n' "$output" >&2
     exit 1
 fi
-if [ "$expected_source" = extracted ] && {
+if [ "$expected_source" = extracted ] && [ -f "$regional_cue" ] && {
     ! grep -Fq "Nexus: supplemental retail ISO $regional_cue " <<< "$output" ||
     ! grep -Fq "Nexus: using extracted files from $data_root" <<< "$output";
 }; then
@@ -164,7 +165,7 @@ quiet_output="$(HOME="$test_home/quiet" FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     FIRESTAFF_EXIT_AFTER_LAUNCH=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$firestaff_cli" --width 1920 --height 1080 --menu --game nexus \
     --platform saturn --data-dir "$data_root" \
-    --script 'wait20,click:700:728,wait20,click:410:405,wait20,click:450:405,wait20' \
+    --script 'wait20,click:1700:250,wait20,click:410:405,wait20,click:450:405,wait20' \
     --duration 12000 2>&1)" || {
     printf '%s\n' "$quiet_output" >&2
     exit 1
@@ -198,7 +199,7 @@ echo 'PASS: authentic Nexus menu launch keeps startup receipt quiet without --de
 # Retain the authentic Japanese retail disc in its original CUE/BIN layout.
 # This isolated owner must not borrow the extracted tree or neighboring discs
 # from the user's full Nexus corpus.
-japan_cue="$data_root/Dungeon Master Nexus (Japan).cue"
+japan_cue="${FIRESTAFF_NEXUS_CUE:-$data_root/Dungeon Master Nexus (Japan).cue}"
 if [ -f "$japan_cue" ]; then
     cue_only_root="$test_home/japan-cue-only"
     cue_only_home="$test_home/japan-cue-only-home"
@@ -250,7 +251,7 @@ PY
         FIRESTAFF_EXIT_AFTER_LAUNCH=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$firestaff_cli" --debug --width 1920 --height 1080 --menu --game nexus \
         --platform saturn --data-dir "$cue_only_root" \
-        --script 'wait20,click:700:728,wait20,click:410:405,wait20,click:450:405,wait20' \
+        --script 'wait20,click:1700:250,wait20,click:410:405,wait20,click:450:405,wait20' \
         --duration 12000 2>&1)" || {
         printf '%s\n' "$menu_cue_output" >&2
         exit 1

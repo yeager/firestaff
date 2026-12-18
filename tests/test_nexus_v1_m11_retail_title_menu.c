@@ -686,6 +686,45 @@ int main(void)
                                live_state.nexusState.startup_dgn_viewport_host_rasterized_commands,
                                live_state.nexusState.startup_dgn_viewport_host_written_pixels);
                 }
+                /* Use the loaded retail IBS and HUD to check when the host
+                 * cursor can safely be replaced by the native overlay. */
+                if (engine) {
+                    int title_active = live_state.nexusState.title_active;
+                    int save_active = live_state.nexusState.startup_save_select_active;
+                    int champion_active = live_state.nexusState.champion_select_active;
+                    int source_bound = engine->item_ibs_runtime_source.source_bound;
+                    live_state.nexusState.title_active = 0;
+                    live_state.nexusState.startup_save_select_active = 0;
+                    live_state.nexusState.champion_select_active = 0;
+                    live_state.nexusState.hand_pointer_active = 1;
+                    live_state.nexusState.hand_pointer_position_known = 1;
+                    live_state.nexusState.hand_pointer_x = 313;
+                    live_state.nexusState.hand_pointer_y = 219;
+                    if (!M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                        fprintf(stderr, "FAIL: retail Nexus pointer overlay unavailable\n");
+                        ++failures;
+                    }
+                    engine->item_ibs_runtime_source.source_bound = 0;
+                    if (M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                        fprintf(stderr, "FAIL: missing IBS may hide the host cursor\n");
+                        ++failures;
+                    }
+                    engine->item_ibs_runtime_source.source_bound = source_bound;
+                    live_state.nexusState.hand_pointer_x = 314;
+                    if (M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                        fprintf(stderr, "FAIL: clipped Nexus pointer accepted\n");
+                        ++failures;
+                    }
+                    live_state.nexusState.hand_pointer_x = 313;
+                    live_state.nexusState.title_active = 1;
+                    if (M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                        fprintf(stderr, "FAIL: title may hide the host cursor\n");
+                        ++failures;
+                    }
+                    live_state.nexusState.title_active = title_active;
+                    live_state.nexusState.startup_save_select_active = save_active;
+                    live_state.nexusState.champion_select_active = champion_active;
+                }
                 M11_GameView_Shutdown(&live_state);
                 nexus_v1_launcher_shutdown();
                 if (input_kind == 0 &&

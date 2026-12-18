@@ -98779,49 +98779,59 @@ void M11_GameView_Draw(M11_GameViewState* state,
                                    framebufferWidth, framebufferHeight);
 }
 
-void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
-                                          unsigned char* framebuffer,
-                                          int framebufferWidth,
-                                          int framebufferHeight) {
-    unsigned char rgba[16 * 16 * 4];
+int M11_GameView_NexusPointerOverlayReady(const M11_GameViewState* state,
+                                             int framebufferWidth,
+                                             int framebufferHeight) {
     const Nexus_V1_Engine *engine;
     Nexus_V1_SaturnCursorBounds bounds;
-    const uint8_t *texels;
-    const uint16_t *palette;
-    int x0, y0, y, x;
 
-    if (!state || !framebuffer || framebufferWidth <= 0 ||
-        framebufferHeight <= 0 ||
+    if (!state || !state->active || framebufferWidth <= 0 || framebufferHeight <= 0 ||
         state->sourceKind != M11_GAME_SOURCE_NEXUS_DGN ||
+        state->nexusState.title_active ||
+        state->nexusState.startup_save_select_active ||
+        state->nexusState.champion_select_active ||
         !state->nexusState.hand_pointer_active ||
         !state->nexusState.hand_pointer_position_known ||
         !(engine = state->nexusEngine) ||
         !engine->item_ibs_runtime_source.source_bound ||
         !engine->item_ibs_runtime_source.parsed_bank_valid ||
         engine->item_ibs_runtime_source.fallback_visuals_permitted ||
-        state->nexusState.hand_pointer_x < 0 ||
-        state->nexusState.hand_pointer_x >= framebufferWidth ||
-        state->nexusState.hand_pointer_y < 0 ||
-        state->nexusState.hand_pointer_y >= framebufferHeight) {
-        return;
+        NEXUS_V1_ITEM_IBS_BYTES != 0x18800 ||
+        NEXUS_V1_ITEM_IBS_REGULAR_IMAGE_COUNT <= 65 ||
+        NEXUS_V1_ITEM_IBS_PALETTE_COUNT <= 6 ||
+        !engine->hud_geometry_bound ||
+        engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT ||
+        !nexus_v1_saturn_cursor_screen_bounds(
+            framebufferHeight == NEXUS_FB_H ? NEXUS_FB_H : M11_FB_HEIGHT,
+            &bounds)) {
+        return 0;
     }
+    return state->nexusState.hand_pointer_x >= 0 &&
+        state->nexusState.hand_pointer_x < framebufferWidth &&
+        state->nexusState.hand_pointer_y >= 0 &&
+        state->nexusState.hand_pointer_y < framebufferHeight &&
+        state->nexusState.hand_pointer_x <= bounds.max_x / 65536 &&
+        state->nexusState.hand_pointer_y <= bounds.max_y / 65536;
+}
+
+void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
+                                          unsigned char* framebuffer,
+                                          int framebufferWidth,
+                                          int framebufferHeight) {
+    unsigned char rgba[16 * 16 * 4];
+    const Nexus_V1_Engine *engine;
+    const uint8_t *texels;
+    const uint16_t *palette;
+    int x0, y0, y, x;
+
+    if (!framebuffer ||
+        !M11_GameView_NexusPointerOverlayReady(
+            state, framebufferWidth, framebufferHeight)) return;
+    engine = state->nexusEngine;
 
     /* Ymir `--debug` VDP1 capture: command at VRAM 0x12e0 reads 128 bytes
      * from 0x7df00, exactly matching hash-verified retail ITEM.IBS image 65
      * at 0x5380. Ymir's command resolves its source CLUT to retail palette 6. */
-    if (NEXUS_V1_ITEM_IBS_BYTES != 0x18800 ||
-        NEXUS_V1_ITEM_IBS_REGULAR_IMAGE_COUNT <= 65 ||
-        NEXUS_V1_ITEM_IBS_PALETTE_COUNT <= 6 ||
-        !engine->hud_geometry_bound ||
-        engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) {
-        return;
-    }
-    if (!nexus_v1_saturn_cursor_screen_bounds(
-            framebufferHeight == NEXUS_FB_H ? NEXUS_FB_H : M11_FB_HEIGHT,
-            &bounds) ||
-        state->nexusState.hand_pointer_x > bounds.max_x / 65536 ||
-        state->nexusState.hand_pointer_y > bounds.max_y / 65536)
-        return;
     memset(rgba, 0, sizeof(rgba));
     texels = engine->item_ibs_bank.regular_image_texels[65];
     palette = engine->item_ibs_bank.palette_bgr555[6];
