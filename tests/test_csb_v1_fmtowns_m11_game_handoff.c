@@ -649,12 +649,14 @@ static int check_f31_original_c15_water(M11_GameViewState *view)
     }
     CHECK(M11_GameView_SetActingChampion(view, leader_index),
           "F31 inventory selects the authentic leader for C070");
-    /* F0349 with an empty leader hand opens C565 food/water.
-     * A later retained drink updates that panel without closing it. */
+    /* F0355/F0347 already selects F0345 for an empty action hand.
+     * F0349:1792-1795 returns immediately if C565 is already displayed. */
+    CHECK(view->v1FoodWaterPanelActive,
+          "F31 inventory selects the native food/water panel");
     CHECK(M11_GameView_HandlePointerButton(
               view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-              M11_GAME_INPUT_REDRAW && view->v1FoodWaterPanelActive,
-          "F31 C545 opens the food/water panel with an empty hand");
+              M11_GAME_INPUT_IGNORED && view->v1FoodWaterPanelActive,
+          "F31 C545 leaves the already displayed food/water panel unchanged");
     leader->Load = (uint16_t)(load_before + (unsigned int)old_weight);
     runtime->party_state.LeaderHandThing = potion;
     CHECK(M11_GameView_HandlePointerButton(
