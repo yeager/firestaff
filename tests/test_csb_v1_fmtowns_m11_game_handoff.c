@@ -3959,6 +3959,7 @@ int main(void)
     int native_door_offset_seen = 0;
     int final_unobstructed_frame_seen = 0;
     int entrance_micro_viewport_seen = 0;
+    int entrance_top;
     int live_frame_nonblack = 0;
     uint32_t live_viewport_hash = 0u;
     int game_music_started = 0;
@@ -5933,6 +5934,7 @@ int main(void)
               view.csbFmtownsEntrancePaletteRgb6[8][2] !=
                   view.csbFmtownsSwitchReceipt.palette[8].blue6,
           "F31 Game replaces SWITCHTW C26 with source C28_ENTRANCE_CSB");
+    entrance_top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 28 : 30;
     live_frame_nonblack = 0;
     memset(framebuffer, 0, sizeof(framebuffer));
     f31_draw_source_frame(&view, framebuffer, 320, 200);
@@ -5961,10 +5963,27 @@ int main(void)
                   closed_surface.raster.entrance_composited &&
                   closed_surface.raster.door_composited &&
                   closed_surface.raster.source_surface_count == 3 &&
-                  closed_surface.raster.pixels &&
-                  memcmp(framebuffer, closed_surface.raster.pixels,
-                         sizeof(framebuffer)) == 0,
-              "F31 Game handoff composites authenticated C004 with C002/C003 closed doors");
+                  closed_surface.raster.pixels,
+              "F31 Game handoff retains authenticated entrance source surfaces");
+        if (closed_surface.frame.left_door_surface &&
+            closed_surface.frame.right_door_surface) {
+            const CSB_V1_StartupRuntimeSurface_PC34 *left =
+                closed_surface.frame.left_door_surface;
+            const CSB_V1_StartupRuntimeSurface_PC34 *right =
+                closed_surface.frame.right_door_surface;
+            int matches = left->pixels && right->pixels;
+            for (int y = 0; matches && y < 161; ++y)
+                for (int x = 0; x < 232; ++x) {
+                    unsigned char expected = x < 104
+                        ? left->pixels[y * 105 + x]
+                        : right->pixels[y * 128 + x - 104];
+                    if (framebuffer[(entrance_top + y) * 320 + x] != expected) {
+                        matches = 0;
+                        break;
+                    }
+                }
+            CHECK(matches, "F31 closed C430/C431 use native C427 origin and right overlap");
+        } else CHECK(0, "F31 closed door source surfaces");
         csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
             &closed_surface);
     }
@@ -5998,8 +6017,8 @@ int main(void)
                 const uint8_t *entrance = session->surfaces.surfaces[
                     CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34].pixels;
                 if (entrance &&
-                    memcmp(framebuffer + 30 * 320 + 229,
-                           entrance + 30 * 320 + 229, 3) == 0)
+                    memcmp(framebuffer + entrance_top * 320 + 229,
+                           entrance + entrance_top * 320 + 229, 3) == 0)
                     final_unobstructed_frame_seen = 1;
             }
         }
@@ -6012,11 +6031,11 @@ int main(void)
                 session ? &session->surfaces.surfaces[
                     CSB_V1_STARTUP_RUNTIME_SURFACE_OPENING_LEFT_PC34] : NULL;
             int matches = left && left->pixels && left->width >= 40 && left->height >= 161;
-            /* Outside C432, compare the live F31 strip with C002 at the
+            /* Compare the live F31 strip with C002 at the
              * source offset 2 * M075_BITMAP_BYTE_COUNT(2, 4). */
             for (int y = 0; matches && y < 161; ++y)
                 for (int x = 0; x < 32; ++x)
-                    if ((framebuffer[(30 + y) * 320 + x] & 15u) !=
+                    if ((framebuffer[(entrance_top + y) * 320 + x] & 15u) !=
                         (left->pixels[y * left->width + x + 8] & 15u)) {
                         matches = 0;
                         break;
@@ -6049,8 +6068,8 @@ int main(void)
             int x;
             for (row = 0; c004 && c004->pixels && row < 136; ++row) {
                 for (x = 96; x < 128; ++x) {
-                    if (framebuffer[(size_t)(33 + row) * 320u + (size_t)x] !=
-                        c004->pixels[(size_t)(33 + row) * 320u + (size_t)x]) {
+                    if (framebuffer[(size_t)(entrance_top + 3 + row) * 320u + (size_t)x] !=
+                        c004->pixels[(size_t)(entrance_top + 3 + row) * 320u + (size_t)x]) {
                         entrance_micro_viewport_seen = 1;
                         break;
                     }

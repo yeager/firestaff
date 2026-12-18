@@ -4180,3 +4180,12 @@ The active scroll panel now places text at the PANEL.C F0341 baseline
 and TEXT2.C F0644 glyph origin. Six focused raster assertions changed
 from failing to passing. The other 15 inventory fixture failures were
 unchanged. A matching original scroll capture remains unavailable.
+
+## CSB FM Towns entrance layout
+
+The entrance now composes the native C432 viewport on the closed page
+and beneath the moving doors. C427/C430/C431 origins come from the
+original layout, including the English and Japanese vertical offsets.
+The layout test passed against both original graphics files. The
+F31E/J ISO handoff introduced no new failures, and the A31E smoke test
+passed. Matching emulator captures remain necessary for full pixel parity.

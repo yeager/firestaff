@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns entrance layout and closed-door viewport composition.
+
 - Correct the CSB Amiga scroll text baseline.
 
 - Clear expired CSB message rows at the source tick.

@@ -1728,32 +1728,47 @@ int csb_v1_fmtowns_f0377_door_button_contains(
     return csb_v1_media720_f0377_door_button_contains(layout, size, 0, x, y);
 }
 
+int csb_v1_media720_f0635_entrance_origin(
+    const uint8_t *layout, size_t size, int be, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView screen, canvas, parent, zone;
+    int x, y;
+    if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
+        (zone_index != 430 && zone_index != 431 && zone_index != 432) ||
+        !layout_record(layout, size, be, 427, &screen) ||
+        screen.type != 1 || screen.parent != 2 ||
+        !layout_record(layout, size, be, 428, &canvas) ||
+        canvas.type != 9 || canvas.parent != 0 ||
+        !layout_record(layout, size, be, 429, &parent) ||
+        parent.type != 1 || parent.parent != 428 ||
+        !layout_record(layout, size, be, (uint16_t)zone_index, &zone) ||
+        zone.parent != 429 ||
+        zone.type != (zone_index == 430 ? 11 : zone_index == 431 ? 12 : 1))
+        return 0;
+    /* F0635 aligns C431 against C429's right edge. C432 is a
+     * top-left zone. F0439 adds the C427 screen origin. */
+    x = parent.data1 + zone.data1 +
+        (zone.type == 12 ? canvas.data1 - bitmap_width : 0);
+    y = parent.data2 + zone.data2;
+    if (x < 0 || y < 0 || x + bitmap_width > canvas.data1 ||
+        y + bitmap_height > canvas.data2) return 0;
+    x += screen.data1;
+    y += screen.data2;
+    if (x < 0 || y < 0 || x + bitmap_width > 320 ||
+        y + bitmap_height > 200) return 0;
+    *out_x = x;
+    *out_y = y;
+    return 1;
+}
+
 int csb_v1_media720_f0635_amiga_entrance_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    CSB_V1_LayoutRecordView screen, canvas, parent, zone;
-    if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
-        (zone_index != 430 && zone_index != 431) ||
-        !layout_record(layout, size, 1, 427, &screen) ||
-        screen.type != 1 || screen.parent != 2 ||
-        !layout_record(layout, size, 1, 428, &canvas) ||
-        canvas.type != 9 || canvas.parent != 0 ||
-        !layout_record(layout, size, 1, 429, &parent) ||
-        parent.type != 1 || parent.parent != 428 ||
-        !layout_record(layout, size, 1, (uint16_t)zone_index, &zone) ||
-        zone.parent != 429 || zone.type != (zone_index == 430 ? 11 : 12))
-        return 0;
-    /* F0788 resolves each bitmap's own size. C431 is right-aligned
-     * inside C429, including its source-defined horizontal inset. */
-    *out_x = parent.data1 + zone.data1 +
-        (zone.type == 12 ? canvas.data1 - bitmap_width : 0);
-    *out_y = parent.data2 + zone.data2;
-    if (*out_x < 0 || *out_y < 0 || *out_x + bitmap_width > canvas.data1 ||
-        bitmap_height > canvas.data2) return 0;
-    *out_x += screen.data1;
-    *out_y += screen.data2;
-    return 1;
+    if (zone_index != 430 && zone_index != 431) return 0;
+    return csb_v1_media720_f0635_entrance_origin(layout, size, 1, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
 }
 
 int csb_v1_media720_f0635_amiga_object_origin(

@@ -22470,6 +22470,53 @@ static int m11_csb_blit_entrance_door_strip(
     return 1;
 }
 
+/* F0439/F0438 copy C004, draw F0797 in C432, then draw C002/C003
+ * in C430/C431. F31J's C427 is two rows above F31E's; the right
+ * bitmap is anchored to the 232-pixel C429 canvas. */
+static int m11_csb_compose_fmtowns_entrance(
+    M11_GameViewState *state, const CSB_V1_StartupRuntimeSurface_PC34 *screen,
+    const CSB_V1_StartupRuntimeSurface_PC34 *left,
+    const CSB_V1_StartupRuntimeSurface_PC34 *right, int step, int final_frame,
+    uint8_t *pixels)
+{
+    const CSB_V1_BootProfile *profile;
+    const uint8_t *layout;
+    size_t size;
+    uint8_t viewport[224 * 136];
+    int lx, ly, rx, ry, vx, vy, lw, rw;
+    if (!state || !pixels || !screen || !left || !right ||
+        !screen->pixels || !left->pixels || !right->pixels ||
+        screen->width != 320 || screen->height != 200 ||
+        left->width != 105 || right->width != 128 ||
+        left->height != 161 || right->height != 161 ||
+        step < 0 || step > 31 ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !(layout = profile->fmtowns_layout696_bytes)) return 0;
+    size = profile->fmtowns_layout696_size;
+    if (!csb_v1_media720_f0635_entrance_origin(layout, size, 0, 430,
+            left->width, left->height, &lx, &ly) ||
+        !csb_v1_media720_f0635_entrance_origin(layout, size, 0, 431,
+            right->width, right->height, &rx, &ry) ||
+        !csb_v1_media720_f0635_entrance_origin(layout, size, 0, 432,
+            224, 136, &vx, &vy) ||
+        !m11_render_csb_fmtowns_entrance_micro_viewport(state, viewport))
+        return 0;
+    memcpy(pixels, screen->pixels, 320u * 200u);
+    for (int row = 0; row < 136; ++row)
+        memcpy(pixels + (size_t)(vy + row) * 320u + (size_t)vx,
+               viewport + (size_t)row * 224u, 224u);
+    if (final_frame) return 1;
+    lw = (int)left->width - 4 * step;
+    rw = (int)right->width - 4 * step;
+    if (lw > 0 && !m11_csb_blit_entrance_door_strip(
+            pixels, 320, 200, left, 4 * step, 0, lw, 161, lx, ly))
+        return 0;
+    if (rw > 0 && !m11_csb_blit_entrance_door_strip(
+            pixels, 320, 200, right, 0, 0, rw, 161, rx + 4 * step, ry))
+        return 0;
+    return 1;
+}
+
 static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                                           unsigned char *framebuffer,
                                           int framebufferWidth,
@@ -22512,7 +22559,6 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
             entrance->height != 200 || !entrance->decode_receipt.valid ||
             !entrance->decode_receipt.ended_at_record_boundary) return;
         if (state->csbState.startup_entrance_opening_active) {
-            uint8_t micro_viewport[224 * 136];
             csb_v1_startup_host_facts_init_pc34(&render_facts);
             memset(&render_plan, 0, sizeof(render_plan));
             memset(&opening, 0, sizeof(opening));
@@ -22544,52 +22590,14 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                     &opening);
                 return;
             }
-            /* F0438 starts every moving-door page from C004, but F0439 has
-             * already replaced C004's C432 rectangle with F0797/F0128's
-             * C255 micro-dungeon.  The old F31 shortcut skipped this exact
-             * operation and consequently revealed C004's red placeholder in
-             * the widening doorway.  Put the real F0128 aperture in first,
-             * then restore C002/C003's source strips above it. */
-            if (!m11_render_csb_fmtowns_entrance_micro_viewport(
-                    state, micro_viewport) ||
-                !opening.raster.pixels || opening.raster.width != 320 ||
-                opening.raster.height != 200) {
-                csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
-                    &opening);
-                return;
-            }
-            if (state->csbFmtownsEntranceFinalFrame) {
-                /* F0438's final iteration copies C004 and draws C432
-                 * without either door strip. The terminal session remains
-                 * at its last strip-bearing step until F0710 returns. */
-                memcpy(opening.raster.pixels, entrance->pixels, 320u * 200u);
-            }
-            for (int row = 0; row < 136; ++row) {
-                memcpy(opening.raster.pixels + (size_t)(33 + row) * 320u,
-                       micro_viewport + (size_t)row * 224u, 224u);
-            }
-            /* The strips sit above the C432 viewport, just as F0438 does.
-             * Re-apply them after the aperture write; a zero-width final
-             * strip is a source no-op rather than a failed composition. */
-            if (!state->csbFmtownsEntranceFinalFrame &&
-                ((render_plan.opening_left_w > 0 &&
-                 !m11_csb_blit_entrance_door_strip(
-                    opening.raster.pixels, 320, 200,
+            if (!opening.raster.pixels || opening.raster.width != 320 ||
+                opening.raster.height != 200 ||
+                !m11_csb_compose_fmtowns_entrance(state, entrance,
                     opening.frame.left_door_surface,
-                    render_plan.opening_left_source_x,
-                    render_plan.opening_left_source_y,
-                    render_plan.opening_left_w, render_plan.opening_left_h,
-                    render_plan.opening_left_dest_x,
-                    render_plan.opening_left_dest_y)) ||
-                (render_plan.opening_right_w > 0 &&
-                 !m11_csb_blit_entrance_door_strip(
-                    opening.raster.pixels, 320, 200,
                     opening.frame.right_door_surface,
-                    render_plan.opening_right_source_x,
-                    render_plan.opening_right_source_y,
-                    render_plan.opening_right_w, render_plan.opening_right_h,
-                    render_plan.opening_right_dest_x,
-                    render_plan.opening_right_dest_y)))) {
+                    state->csbState.startup_entrance_opening_step,
+                    state->csbFmtownsEntranceFinalFrame != 0,
+                    opening.raster.pixels)) {
                 csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
                     &opening);
                 return;
@@ -22628,6 +22636,12 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
             !opening.raster.pixels) {
             csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
                 &opening);
+            return;
+        }
+        if (!m11_csb_compose_fmtowns_entrance(state, entrance,
+                opening.frame.left_door_surface,
+                opening.frame.right_door_surface, 0, 0, opening.raster.pixels)) {
+            csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(&opening);
             return;
         }
         m11_csb_present_startup_raster(opening.raster.pixels, framebuffer,

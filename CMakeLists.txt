@@ -62497,6 +62497,14 @@ if(BUILD_TESTING)
     endif()
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_entrance_layout.c")
+    add_executable(test_csb_fmtowns_entrance_layout
+        tests/test_csb_fmtowns_entrance_layout.c)
+    target_include_directories(test_csb_fmtowns_entrance_layout PRIVATE include)
+    target_link_libraries(test_csb_fmtowns_entrance_layout PRIVATE firestaff_m10)
+    add_test(NAME csb_fmtowns_entrance_layout COMMAND test_csb_fmtowns_entrance_layout)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_switch.c")
     add_executable(test_csb_v1_fmtowns_switch
         tests/test_csb_v1_fmtowns_switch.c
