@@ -22483,38 +22483,6 @@ static void test_atari_level_rank_highlight(void)
     free(p);
 }
 
-static void test_f20j_level_message(void)
-{
-    static const char *const expected[4] = {
-        "\033ARI\202\315\220\355\216m\202\314\213Z\217p\202\252\214\374\217\343!",
-        "\033ARI\202\315\224E\216\322\202\314\213Z\217p\202\252\214\374\217\343!",
-        "\033ARI\202\315\221m\227\265\202\314\213Z\217p\202\252\214\374\217\343!",
-        "\033ARI\202\315\226\202\217p\216t\202\314\213Z\217p\202\252\214\374\217\343!"
-    };
-    for (int base = 0; base < 4; ++base) {
-        CSB_V1_RuntimeProfile p;
-        csb_v1_runtime_init(&p, NULL);
-        p.variant_id = CSB_V1_VARIANT_ST_F20J;
-        p.party_state_valid = 1;
-        p.party_state.ChampionCount = p.champion_count = 1;
-        p.game_time = 200;
-        p.csbwin_last_monster_attack_time = 190;
-        p.csbwin_random_seed_valid = 1;
-        p.csbwin_random_seed = 0x12345678u;
-        CSB_V1_Champion *c = &p.party_state.Champions[0];
-        c->SkillExperienceValid = 1;
-        memcpy(c->Name, "ARI", 4);
-        c->MaximumHealth = c->MaximumStamina = 100;
-        c->SkillExperience[base] = c->SkillExperience[4 + 4 * base] = 490;
-        CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 4 + 4 * base, 8) == 1 &&
-              p.csb_party_text_rows_receipt.valid &&
-              !strcmp(p.csb_party_text_rows_receipt.rows[3], expected[base]) &&
-              p.csb_party_text_row_colors[3] == 7,
-              "F20J F0304 publishes the native unbroken Japanese suffix");
-        csb_v1_runtime_cleanup(&p);
-    }
-}
-
 static void test_f31j_level_message(void)
 {
     static const char *const expected[4] = {
@@ -22606,7 +22574,6 @@ int main(void)
 {
     test_csbwin_st_delayed_sound_boundary();
     test_atari_level_rank_highlight();
-    test_f20j_level_message();
     test_f31j_level_message();
     test_stair_departure_skips_source_sensor();
     test_party_teleporter_group_handoff();

@@ -2126,6 +2126,27 @@ int main(void)
                  "ENTRANCE.C") != NULL,
           "source evidence cites ENTRANCE.C");
 
+    {
+        static CSB_V1_BootProfile profile;
+        memset(&profile, 0, sizeof(profile));
+        memset(&host_facts, 0, sizeof(host_facts));
+        host_facts.entrance_active = 1;
+        host_facts.entrance_source_step = CSB_V1_STARTUP_STAGE_ENTRANCE_WAIT_PC34;
+        host_facts.boot_profile = &profile;
+        host_facts.opening_active = 1;
+        host_facts.opening_step = 2;
+        for (int japanese = 0; japanese < 2; ++japanese) {
+            profile.runtime.variant_id = japanese ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                                   CSB_V1_VARIANT_FMTOWNS_EN;
+            check(csb_v1_startup_presentation_receipt_from_host_facts_pc34(
+                      &host_facts, &presentation_receipt) &&
+                  presentation_receipt.render_plan.opening_left_source_x == 8 &&
+                  presentation_receipt.render_plan.opening_right_source_x == 0 &&
+                  presentation_receipt.render_plan.opening_composite_left_source_x == 8 &&
+                  presentation_receipt.render_plan.opening_composite_right_source_x == 0,
+                  "F31 doors use the native source offsets");
+        }
+    }
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed ? 1 : 0;
 }

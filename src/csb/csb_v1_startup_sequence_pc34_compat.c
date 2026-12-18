@@ -1487,8 +1487,24 @@ static int csb_v1_startup_build_render_plan_from_host_facts_struct_pc34(
         request.runtime_start_y = profile->runtime.party_y;
         request.runtime_start_dir = profile->runtime.party_dir;
     }
-    return csb_v1_startup_build_render_plan_from_request_pc34(&request,
-                                                              out_plan);
+    if (!csb_v1_startup_build_render_plan_from_request_pc34(&request,
+                                                            out_plan)) return 0;
+    if (facts->boot_profile && out_plan && out_plan->opening_door_valid) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)facts->boot_profile;
+        if (profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+            profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+            /* ENTRANCE.C F0438 (MEDIA748) advances L3365 by
+             * M075_BITMAP_BYTE_COUNT(2, 4) before each F31 composite.
+             * The right door always starts at source X zero. */
+            out_plan->opening_left_source_x = 4 * out_plan->opening_door_step;
+            out_plan->opening_right_source_x = 0;
+            out_plan->opening_composite_left_source_x =
+                out_plan->opening_left_source_x;
+            out_plan->opening_composite_right_source_x = 0;
+        }
+    }
+    return 1;
 }
 
 static int csb_v1_startup_command_state_from_request_pc34(

@@ -23019,19 +23019,6 @@ static void csb_v1_runtime_level_message_pc34(
         length = snprintf(line, sizeof(line), "%.*s JUST GAINED A %s LEVEL!",
             (int)sizeof(champion->Name), champion->Name, names[base_skill]);
         break;
-    case CSB_V1_VARIANT_ST_F20J: {
-        /* CHAMPION.C F0304 uses F0819 for the name and a separate
-         * F20J suffix. Unlike F31J, these strings contain no '|'. */
-        static const char *const suffix[4] = {
-            "\202\315\220\355\216m\202\314\213Z\217p\202\252\214\374\217\343!",
-            "\202\315\224E\216\322\202\314\213Z\217p\202\252\214\374\217\343!",
-            "\202\315\221m\227\265\202\314\213Z\217p\202\252\214\374\217\343!",
-            "\202\315\226\202\217p\216t\202\314\213Z\217p\202\252\214\374\217\343!"
-        };
-        length = snprintf(line, sizeof(line), "\033%.*s%s",
-            (int)sizeof(champion->Name), champion->Name, suffix[base_skill]);
-        break;
-    }
     case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_AMIGA35_MULTI:
         /* LANGUAGE.C F0758: C61/C62 through C67/C68, selected C700. */

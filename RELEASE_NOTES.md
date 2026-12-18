@@ -2,7 +2,7 @@
 
 - Correct native CSB F31/Amiga HUD bar shadows.
 
-- Correct CSB Japanese text placement and level messages, and guard ceiling rendering against mismatched view coordinates.
+- Correct CSB Japanese text placement and guard ceiling rendering against mismatched view coordinates.
 
 - Restore CSB side-stair ceiling coverage and Amiga sound priority by source volume class.
 

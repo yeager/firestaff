@@ -3881,7 +3881,6 @@ output remains unverified.
 
 F31J F0805 preserves the source font controls across wrapped creature names.
 F31J message baselines follow F0046/F0644 for ASCII and Japanese fragments.
-Atari F20J F0304 uses the native unbroken level-announcement suffixes.
 Focused source regressions passed on trv2. The F20J runtime integration
 test was added but the full runtime suite and Japanese raster remain
 unverified.
@@ -3902,3 +3901,11 @@ offset on both axes. The focused inscription test passed on trv2.
 An additional Amiga audio audit confirmed the previously corrected
 F0502 volume-class tie behavior. Full visual and audio hardware
 comparisons remain open.
+
+## CSB FM Towns entrance source offsets
+
+F31E/J opening doors now use the F0438 source offsets. A focused startup
+API regression passed on trv2. F20E/J are DM1 FM Towns executables and
+do not establish a CSB Atari variant. The earlier F20J-only level-message
+branch and its synthetic test were removed. Full original-frame timing
+comparison remains open.
