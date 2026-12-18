@@ -165,6 +165,8 @@ table and the existing VDP1 polygon rasterizer. The SH-2 color calculation
 at 0608f5a0 through 0608f5f6 scales each five-bit channel by the shade and
 shifts right by five. The title regression checks 28 flat polygons, 132
 textured faces and all 71,680 RGBA pixels against the matching Ymir frame.
+The comparison also checks every VDP1 word and verifies that the pose-selected
+scene produces the same frame as the directly bound scene.
 
 The flat path is opt-in. The regression uses pinned scene and display
 fixtures and does not authorize runtime presentation. Other polygon modes

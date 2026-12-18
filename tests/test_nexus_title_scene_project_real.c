@@ -2269,6 +2269,22 @@ int main(int argc, char **argv)
                                             queue_tails, 512, queue_links, queued_faces, 8192) ||
                                         !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
                                             &work, &menu, &menu_receipt)) return 108;
+                                    {
+                                        static Nexus_V1_Vdp2SceneFrame static_frame;
+                                        static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                        Nexus_V1_SceneCamera live_camera;
+                                        Nexus_V1_SceneWindow live_window;
+                                        Nexus_V1_TitleSceneMenuReceipt live_receipt;
+                                        static_frame = pipeline_frame;
+                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                            !nexus_v1_live_title_scene_render_menu(&pipeline_frame, &scene,
+                                                &work, &camera, camera.origin_translation, camera.angles,
+                                                0, 0, dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                &live_camera, &live_window, &menu, &live_receipt) ||
+                                            memcmp(&pipeline_frame, &static_frame, sizeof(static_frame)) ||
+                                            live_receipt.scene.queued != 160) return 112;
+                                    }
                                     bank_state.flat_enabled = 0;
                                     for (j = 0; j < NEXUS_FB_W * NEXUS_FB_H; ++j) {
                                         matching += pipeline_frame.rgba[j] == reference_frame.rgba[j];
@@ -2277,6 +2293,14 @@ int main(int argc, char **argv)
                                             ++owned;
                                             if (work.surface->words[j] != reference.words[j]) return 109;
                                         }
+                                    }
+                                    {
+                                        size_t word_matches = 0;
+                                        for (j = 0; j < NEXUS_FB_W * NEXUS_FB_H; ++j)
+                                            word_matches += work.surface->words[j] == reference.words[j];
+                                        printf("Title VDP1: %zu / %u words match\n", word_matches,
+                                               NEXUS_FB_W * NEXUS_FB_H);
+                                        if (word_matches != NEXUS_FB_W * NEXUS_FB_H) return 113;
                                     }
                                     printf("Title scene with menu: %zu display matches, %zu menu words\n", matching, owned);
                                     {
