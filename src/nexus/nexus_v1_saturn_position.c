@@ -194,6 +194,27 @@ int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mo
     return (response & 0x12U) == 0x12U && actor_mode == 0;
 }
 
+int nexus_v1_saturn_collision_retry_parameters(uint32_t response,
+    uint8_t actor_mode, uint16_t heading, uint16_t heading_offset, int32_t scale,
+    uint16_t *angle_out, int32_t *scale_out)
+{
+    uint16_t angle, difference;
+    uint32_t product;
+    if (!angle_out || !scale_out ||
+        !nexus_v1_saturn_collision_retry_required(response, actor_mode)) return 0;
+    /* SH-2 06018d94..06018dba chooses the closer of the two edge angles.
+     * 06018dc0..06018dce multiplies the step by 0x0000d999 in 16.16. */
+    angle = (uint16_t)(response >> 16);
+    difference = (uint16_t)(angle - heading - heading_offset);
+    if (difference > 0x4000U && difference < 0xc000U)
+        angle = (uint16_t)(angle + 0x8000U);
+    product = (uint32_t)((uint64_t)((int64_t)scale * INT64_C(0xd999)) >> 16);
+    *angle_out = angle;
+    *scale_out = product <= INT32_MAX ? (int32_t)product :
+        (int32_t)((int64_t)product - INT64_C(4294967296));
+    return 1;
+}
+
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3])
 {

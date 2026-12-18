@@ -59,6 +59,13 @@ int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
  * remains owned by the caller. */
 int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode);
 
+/* Resolve the source's retry angle and 0xd999-scaled movement step.
+ * heading and heading_offset are source actor words 16 and 18.
+ * Return zero without changing outputs when the retry is unavailable. */
+int nexus_v1_saturn_collision_retry_parameters(uint32_t response,
+    uint8_t actor_mode, uint16_t heading, uint16_t heading_offset, int32_t scale,
+    uint16_t *angle_out, int32_t *scale_out);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

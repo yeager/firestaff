@@ -22,6 +22,22 @@ int main(void)
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x10, 0));
+        {
+            uint16_t angle = 0x1234;
+            int32_t scale = 123;
+            CHECK(!nexus_v1_saturn_collision_retry_parameters(0x40010012, 1,
+                0, 0, 0x400, &angle, &scale));
+            CHECK(angle == 0x1234 && scale == 123);
+            CHECK(nexus_v1_saturn_collision_retry_parameters(0x40000012, 0,
+                0, 0, 0x400, &angle, &scale));
+            CHECK(angle == 0x4000 && scale == 0x366);
+            CHECK(nexus_v1_saturn_collision_retry_parameters(0x40010012, 0,
+                0, 0, 0x400, &angle, &scale));
+            CHECK(angle == 0xc001 && scale == 0x366);
+            CHECK(nexus_v1_saturn_collision_retry_parameters(0xc0000012, 0,
+                0, 0, -1, &angle, &scale));
+            CHECK(angle == 0xc000 && scale == -1);
+        }
     }
     {
         const Nexus_V1_SaturnPoint a[2] = {{0, 0}, {10, 10}};
