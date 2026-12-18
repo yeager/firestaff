@@ -45250,7 +45250,6 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             Nexus_V1_LauncherRuntimeStartupSnapshot snapshot;
             Nexus_V1_StartupIdleReceipt receipt;
             M11_GameInputResult result;
-            int marker_redraw = 0;
 
             m11_nexus_runtime_startup_snapshot(state, &snapshot);
             if (!nexus_v1_launcher_startup_advance_idle_from_snapshot(
@@ -45268,13 +45267,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 /* The retained Ymir cadence matches two timer units per
                  * host idle frame. The opening phase is initialized on
                  * menu entry. */
-                Nexus_V1_TitleMenuMarkerClock *clock =
-                    &state->nexusState.retail_title_menu.marker_clock;
-                unsigned int previous_frame = clock->frame;
-                if (nexus_v1_title_menu_marker_advance(clock, 2U))
-                    marker_redraw = clock->frame != previous_frame;
+                (void)nexus_v1_title_menu_marker_advance(
+                    &state->nexusState.retail_title_menu.marker_clock, 2U);
             }
-            if (marker_redraw) return M11_GAME_INPUT_REDRAW;
             return result == M11_GAME_INPUT_IGNORED
                        ? (mouthRedraw ? M11_GAME_INPUT_REDRAW
                                       : M11_GAME_INPUT_IGNORED)

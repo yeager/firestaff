@@ -3,6 +3,7 @@
 #include "nexus_v1_title_sequence.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
 static int nexus_v1_startup_row_count(unsigned int slot_mask)
@@ -285,7 +286,7 @@ int nexus_v1_startup_advance_idle_from_host_facts_with_receipt(
     if (facts->title_active) {
         out_receipt->host_receipt.mode_update.set_title_frame = 1;
         out_receipt->host_receipt.mode_update.title_frame =
-            facts->title_frame + 1;
+            facts->title_frame < INT_MAX ? facts->title_frame + 1 : INT_MAX;
         out_receipt->host_receipt.input_result =
             NEXUS_V1_STARTUP_HOST_INPUT_REDRAW;
         out_receipt->host_receipt.status_scope = "STARTUP";
@@ -300,7 +301,7 @@ int nexus_v1_startup_advance_idle_from_host_facts_with_receipt(
     if (facts->champion_select_active) {
         out_receipt->host_receipt.mode_update.set_champion_frame = 1;
         out_receipt->host_receipt.mode_update.champion_frame =
-            facts->champion_frame + 1;
+            facts->champion_frame < INT_MAX ? facts->champion_frame + 1 : INT_MAX;
         out_receipt->host_receipt.input_result =
             NEXUS_V1_STARTUP_HOST_INPUT_REDRAW;
         out_receipt->host_receipt.status_scope = "STARTUP";

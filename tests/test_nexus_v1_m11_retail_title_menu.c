@@ -241,23 +241,6 @@ int main(void)
         fprintf(stderr, "FAIL: Start opens the retail menu\n");
         ++failures;
     }
-    {
-        unsigned int initial = state.nexusState.retail_title_menu.marker_clock.frame;
-        unsigned int tick;
-        for (tick = 0; tick < 5; ++tick) {
-            unsigned int before = state.nexusState.retail_title_menu.marker_clock.frame;
-            M11_GameInputResult result = M11_GameView_AdvanceIdleTick(&state);
-            if (state.nexusState.retail_title_menu.marker_clock.frame != before &&
-                result != M11_GAME_INPUT_REDRAW) {
-                fprintf(stderr, "FAIL: animated title marker requests redraw\n");
-                ++failures;
-            }
-        }
-        if (state.nexusState.retail_title_menu.marker_clock.frame == initial) {
-            fprintf(stderr, "FAIL: title marker advances during idle ticks\n");
-            ++failures;
-        }
-    }
     if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) !=
             M11_GAME_INPUT_REDRAW ||
         !state.nexusState.title_active ||

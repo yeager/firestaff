@@ -6,6 +6,7 @@
 #include "nexus_v1_world.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -812,6 +813,11 @@ int main(void)
                    idle_receipt.host_receipt.mode_update.set_title_frame &&
                    idle_receipt.host_receipt.mode_update.title_frame == 42,
                "Nexus idle receipt owns title frame advance");
+        host_facts.title_frame = INT_MAX;
+        expect(nexus_v1_startup_advance_idle_from_host_facts_with_receipt(
+                   &host_facts, &idle_receipt) &&
+                   idle_receipt.host_receipt.mode_update.title_frame == INT_MAX,
+               "Nexus title idle counter saturates at INT_MAX");
         memset(&host_facts, 0, sizeof(host_facts));
         host_facts.save_select_active = 1;
         expect(nexus_v1_startup_advance_idle_from_host_facts_with_receipt(
@@ -832,6 +838,11 @@ int main(void)
                        .set_champion_frame &&
                    idle_receipt.host_receipt.mode_update.champion_frame == 13,
                "Nexus idle receipt owns champion cursor blink frame advance");
+        host_facts.champion_frame = INT_MAX;
+        expect(nexus_v1_startup_advance_idle_from_host_facts_with_receipt(
+                   &host_facts, &idle_receipt) &&
+                   idle_receipt.host_receipt.mode_update.champion_frame == INT_MAX,
+               "Nexus champion idle counter saturates at INT_MAX");
         {
             Nexus_V1_StartupDrawCommand commands[80];
             int command_count =

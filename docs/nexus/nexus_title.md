@@ -939,9 +939,8 @@ retail resource across all seven configuration states. This compares the
 renderer with the decoded French source pixels. A paired French Ymir screenshot
 is still needed for an independent visual comparison.
 
-### Animated title marker presentation
+### Startup idle counters
 
-The M11 idle path requests a redraw whenever the retail marker clock changes
-its frame. The clock continues to use the Ymir-observed cadence, including
-when other startup state remains unchanged. The M11 retail title regression
-checks both frame advancement and the redraw result.
+The host already requests a redraw for each title idle tick. Title and champion
+idle counters now saturate at the maximum signed integer, keeping long-running
+startup screens from overflowing the counters.
