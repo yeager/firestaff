@@ -1587,7 +1587,7 @@ static int f31_check_inventory_load(M11_GameViewState *view)
     uint8_t expected[320 * 200], actual[320 * 200];
     char value[40], current[16], maximum_text[16];
     unsigned int maximum;
-    int owner, vx, vy, x, color, english;
+    int owner, vx, vy, x, y, color, english, label_x = 0, label_y = 0;
     if (!view || !view->inventoryPanelActive || !view->csbBootProfile) return 0;
     profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
     owner = view->dm1InventoryChampionOrdinal - 1;
@@ -1604,24 +1604,27 @@ static int f31_check_inventory_load(M11_GameViewState *view)
         (unsigned)champ->Load * 8u > maximum * 5u ? 11 : 13;
     english = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN;
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
-    x = vx + 220 - (int)strlen(value) * 6;
-    if (x < vx || x + (int)strlen(value) * 6 > vx + 224 ||
-        vy + 132 >= 200) return 0;
+    if (!csb_v1_media720_f0648_text_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, 555, strlen(value), &x, &y) ||
+        (english && !csb_v1_media720_f0648_text_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, 554, 5u, &label_x, &label_y))) return 0;
+    x += vx; y += vy; label_x += vx; label_y += vy;
     memset(expected, 12, sizeof(expected));
     memset(actual, 0, sizeof(actual));
     for (size_t i = 0; value[i]; ++i)
         (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
-            x + (int)i * 6, vy + 127, (unsigned char)value[i], color, 12, 1);
+            x + (int)i * 6, y, (unsigned char)value[i], color, 12, 1);
     if (english) for (int i = 0; i < 5; ++i)
         (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
-            vx + 104 + i * 6, vy + 127, (unsigned char)"LOAD "[i], color, 12, 1);
+            label_x + i * 6, label_y, (unsigned char)"LOAD "[i], color, 12, 1);
     f31_draw_source_frame(view, actual, 320, 200);
-    for (int row = vy + 127; row <= vy + 132; ++row) {
+    for (int row = y; row < y + 6; ++row) {
         if (memcmp(expected + row * 320 + x, actual + row * 320 + x,
                    strlen(value) * 6u)) return 0;
-        if (english && memcmp(expected + row * 320 + vx + 104,
-                              actual + row * 320 + vx + 104, 30u)) return 0;
     }
+    if (english) for (int row = label_y; row < label_y + 6; ++row)
+        if (memcmp(expected + row * 320 + label_x,
+                   actual + row * 320 + label_x, 30u)) return 0;
     return 1;
 }
 
