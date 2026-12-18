@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Keep CSB FM Towns inventory values off the dungeon viewport when the inventory is closed.
+
 - Correct CSB TT_12 timer retirement, single-cell DSA move random ordering and Amiga stereo sound priority ties.
 
 - Correct CSB DSA move sensors, open-room text, F31 side-door ornaments and restored damage timer refreshes.

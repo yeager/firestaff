@@ -62586,6 +62586,15 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_archive_launch_
         ENVIRONMENT
             "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=ja")
 
+    add_executable(test_csb_f31_inventory_gate
+        tests/test_csb_f31_inventory_gate.c)
+    target_include_directories(test_csb_f31_inventory_gate PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_csb_f31_inventory_gate PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME csb_f31_inventory_gate COMMAND test_csb_f31_inventory_gate)
+
     add_executable(test_csb_v1_fmtowns_packed_m11_real
         tests/test_csb_v1_fmtowns_packed_m11_real.c)
     target_include_directories(test_csb_v1_fmtowns_packed_m11_real PRIVATE

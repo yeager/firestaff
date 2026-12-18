@@ -11849,7 +11849,8 @@ static void m11_draw_csb_fmtowns_inventory_values(
     int owner, viewport_x, viewport_y, x[3], y[3];
     char values[3][16];
 
-    if (!state || !framebuffer || state->candidateMirrorPanelActive ||
+    if (!state || !framebuffer || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive ||
         !state->originalFontAvailable ||
         !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
@@ -11988,6 +11989,13 @@ identity_done:;
                     viewport_y + ly, (unsigned char)load_value[c], color, 12, 1);
     }
 }
+/* Data-free regression entry point for the native CSB inventory compositor. */
+void M11_GameView_TestDrawCsbFmtownsInventoryValues(
+    const M11_GameViewState *state, unsigned char *pixels, int width, int height)
+{
+    m11_draw_csb_fmtowns_inventory_values(state, pixels, width, height);
+}
+
 
 #include "m11_csb_magic_map.inc"
 

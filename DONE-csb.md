@@ -1,3 +1,9 @@
+## CSB FM Towns inventory visibility (2026-12-18)
+
+The native F31 inventory values are drawn only while the inventory panel is
+open. A portable regression covers English and Japanese variants with a
+synthetic font and party state. The focused renderer check passed on trv2.
+
 ## CSB restored damage timers and Amiga sound arbitration (2026-12-18)
 
 Expired CSBWin TT_12 timers release their native handles after dispatch.
