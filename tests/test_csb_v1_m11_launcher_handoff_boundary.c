@@ -25,6 +25,7 @@
 
 #include "m11_game_view.h"
 #include "../src/engine/m11_csb_amiga_credits_input.h"
+#include "../src/engine/m11_csb_amiga_credits_fade.h"
 #include "asset_loader_m11.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_atari_save_decode_pc34_compat.h"
@@ -1929,11 +1930,21 @@ static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
                                                 c005->pixels, 320u, 200u) &&
                     palette_matches,
                 label);
+    /* F0442 returns to F0439, whose F0436 fades the credits to black
+     * before replacing the page. Dismissal owns input during the fade. */
     expect_true(M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) ==
                     M11_GAME_INPUT_REDRAW &&
-                    !view->csbState.startup_entrance_credits_active &&
-                    view->csbState.startup_entrance_credits_remaining_ticks == 0,
+                    view->csbState.startup_entrance_credits_active &&
+                    view->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_OUT,
                 "Amiga C005 consumes dismissal before live C080 input");
+    for (int tick = 0; tick < 15; ++tick) (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(!view->csbState.startup_entrance_credits_active &&
+                    view->csbState.startup_entrance_credits_remaining_ticks == 0 &&
+                    view->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_IN,
+                "Amiga C005 replaces credits at the black curtain");
+    for (int tick = 0; tick < 15; ++tick) (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(view->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE,
+                "Amiga C005 restores entrance input after the fade");
 }
 
 /* Independent F0797 graphics binding for the source-defined 5x5 map. */
