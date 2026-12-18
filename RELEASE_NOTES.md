@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore native CSB FM Towns leader-hand labels and verify F31E/J rendering.
+
 - Preserve the CSB FM Towns source random seed while previewing the inventory.
 
 - Align CSB FM Towns food, item, compass and formation pixel checks with native source state.

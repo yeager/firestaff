@@ -4112,3 +4112,17 @@ CDDA, palette and inventory checks against original CUE/BIN media.
 Compared with the preceding build, the handoff failures fell from
 37 to 33 for English and 17 to 13 for Japanese, with no new failure
 lines. Full F31 handoff parity remains open.
+
+## CSB FM Towns held-object label and inventory timing
+
+The F31 HUD now renders the leader's held-object label from native CSB
+state before returning from the FM Towns drawing path. The source font
+is used for Japanese glyphs. The focused F0034 checks passed for F31E/J
+with original ISO media. The ISO-only handoff baseline retains the
+expected missing-CDDA failure.
+
+Inventory previews preserve the live source random seed, matching the
+source game loop's pause of dungeon processing while the inventory is
+open. The F0029 checks passed for both languages with original CUE/BIN
+media. Full source-tick ownership during repeated host paints remains
+under review.
