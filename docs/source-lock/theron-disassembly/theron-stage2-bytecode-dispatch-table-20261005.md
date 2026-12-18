@@ -1506,3 +1506,32 @@ alone does not prove which indices occur in valid stream data, the meaning of
 any handler, operand/stream advancement for every entry, or which real
 level/resource uses the interpreter. It does not authorize a host bytecode
 interpreter or gameplay semantics.
+
+## ID $47 tail and ID $4C entry
+
+Both original Track 02 editions contain `80 08 44 0C 20 D2 4B 4C F5 40
+4C FD 40` at stage-two addresses `$49D1..$49DD`. The ID `$47` path
+branches from `$49D1` to `$49DB`, which jumps to the four-byte cursor
+advance at `$40FD`. The intervening ID `$4C` entry at `$49D3` calls
+the stream reader and `$4BD2` before jumping to `$40F5`.
+
+The same editions contain `44 CB 20 17 4C 80 BD` at `$4A14..$4A1A`.
+The ID `$47` entry calls `$49E1` before handing off to `$4C17`, then
+branches to `$49D8`. The `$4C17..$4C2F` source loads the selected value,
+sets the command field, calls `$4F48` and `$4F5E`, and conditionally
+calls `$4EF4` before returning. The native owners cover the lookup,
+conditional restoration and return to `$4A19`. The `$4F5E` call reaches
+the RAM dispatcher and selects `$34E1`. The new caller checks the same bank
+mapping in the reader, lookup and conditional restoration.
+This does not assign gameplay meaning to the stream byte.
+
+The focused `theron_v1_native_irq_scroll` test reads the original stage-two
+bank directly from each supplied Track 02. It exercises the native tail and
+reader through the next boundary with controlled CPU frames and rejects
+mutated code, fixed return frames and reader bank mappings. The saved stream
+pointer remains data. The test does not require a captured save.
+
+`tools/theron/verify_huc6280_stage.py` compares these bounded owners against
+the original Track 02 instruction semantics using a flat test bus. The
+constructed stack and RAM trampoline exercise both carry outcomes. Device
+timing and live IRQ delivery remain outside this comparison.

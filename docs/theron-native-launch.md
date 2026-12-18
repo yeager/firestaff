@@ -852,3 +852,10 @@ the observed VDC destination. The optional System Card ROM test verifies
 its pinned instruction spans when the private firmware is available.
 The timed ADPCM bus reads physical RAM with the reference power-on state.
 Logical media reads retain their separate validity checks.
+# Stage descriptor continuation
+
+The native source owner follows the $49D1 and $4A14 paths through the
+$4C17 initializer, the $4F48 pointer lookup and the conditional $4EF4
+restoration. The $4F5E call dispatches through the live RAM table to $34E1.
+The bounded instruction verifier is `tools/theron/verify_huc6280_stage.py`.
+The stage dispatcher boundary remains open for gameplay and dungeon scanout.

@@ -14861,3 +14861,12 @@ System Card verifier checks the pinned firmware source spans.
 The timed ADPCM bus reads physical RAM using the reference power-on state.
 The separate media validity map remains in force for logical playback.
 Command reset preserves the read buffer and pending RAM operations.
+
+## 2026-12-18 — follow stage descriptor and conditional restoration
+
+The native stage owners follow the $49D1 tail, $4A14 entry, $4C17
+initializer, pointer lookup and both outcomes of the $4C2A carry branch.
+The conditional restoration follows $4EF4 and its nested $3879 call before
+returning to $4A19. The $4F5E dispatcher checks the live $0A table entry.
+Original-track tests and the independent instruction checker cover the
+bounded paths and reject corrupted frames and bank mappings.
