@@ -55416,31 +55416,21 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
-            CsbTouchClickZonePc34Compat entrance_zone;
-
-            /* CHTWE/CHTWJ hands C004 to the same F0806 Entrance wait loop
-             * after its native Game program has loaded MINI.DAT.  The
-             * program boundary is Towns-specific, but C200 remains the
-             * source C407 primary-mouse command: COMMAND.C:342 and
-             * layout-696 fix it at (244,45), 55x14.  Previously this
-             * verified Towns C004 surface accepted only keyboard Return.
-             * Consume only C407 with a real left button through the same
-             * source-owned pointer dispatcher used by the PC entrance;
-             * F0806 owns the resulting handoff. Other C004 clicks remain
-             * inert until their native command owner is recovered. */
-            if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
-                CSB_TOUCHCLICK_Compat_HitTestInView(
-                    CSB_TOUCH_CLICK_VIEW_ENTRANCE_PC34_COMPAT, x, y,
-                    (unsigned int)buttonMask, &entrance_zone) &&
-                entrance_zone.commandId == 200u) {
-                if (m11_csb_boot_runtime_startup_pointer_dispatch(
-                        state, x, y, ENTRANCE_MOUSE_BUTTON_LEFT_COMPAT,
-                        &dispatch_receipt) && dispatch_receipt.valid &&
-                    dispatch_receipt.startup_active &&
-                    dispatch_receipt.pointer_button_relevant) {
-                    return m11_csb_startup_apply_host_input_dispatch_receipt(
-                        state, &dispatch_receipt);
-                }
+            /* F31 C004 uses the native C696 C407/C434 boxes, whose
+             * coordinates differ between English and Japanese. COMMAND.C
+             * G0445 owns the primary-button command mapping. Resume and
+             * Credits remain separate until their native flows are bound. */
+            if (!state->csbState.startup_entrance_opening_active &&
+                !state->csbState.startup_entrance_credits_active &&
+                (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
+                int command = csb_v1_fmtowns_entrance_primary_command_at_point(
+                    csb_profile->fmtowns_layout696_bytes,
+                    csb_profile->fmtowns_layout696_size, x, y);
+                if (command == 200)
+                    return m11_csb_handle_fmtowns_game_entrance_input(
+                        state, M12_MENU_INPUT_ACCEPT);
+                if (command == 216)
+                    return M11_GAME_INPUT_RETURN_TO_MENU;
             }
             return M11_GAME_INPUT_IGNORED;
         }

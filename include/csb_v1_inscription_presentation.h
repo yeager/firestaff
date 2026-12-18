@@ -466,4 +466,9 @@ typedef struct CSB_V1_F31HandNameGeometry {
 int csb_v1_media720_f31_hand_name_geometry(const uint8_t *layout, size_t size,
     int big_endian, CSB_V1_F31HandNameGeometry *out);
 
+/* F31 C407/C434 primary entrance mouse commands, resolved from native
+ * C696 layout records. Returns 200 or 216 for a hit, zero otherwise. */
+int csb_v1_fmtowns_entrance_primary_command_at_point(
+    const uint8_t *layout, size_t size, int x, int y);
+
 #endif

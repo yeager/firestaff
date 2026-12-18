@@ -752,11 +752,23 @@ int main(void)
               view.csbFmtownsGameHandoffReceipt.valid &&
               view.csbState.startup_entrance_active,
           "SWITCHTW Game enters the selected language-owned CHTWE/CHTWJ route");
-    check(M11_GameView_HandlePointerButton(&view, 250, 50,
+    /* C696 C407/C434 differ between CHTWE and CHTWJ. Verify the
+     * actual input boundary before entering the MINI.DAT handoff. */
+    check(M11_GameView_HandlePointerButton(&view, 244, japanese ? 41 : 44,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_IGNORED &&
+              !view.csbState.startup_entrance_opening_active,
+          "F31 C004 ignores the row above the native Enter box");
+    check(M11_GameView_HandlePointerButton(&view, 243, japanese ? 107 : 110,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_RETURN_TO_MENU &&
+              !view.csbState.startup_entrance_opening_active,
+          "F31 C004 routes the native Quit box to the launcher");
+    check(M11_GameView_HandlePointerButton(&view, 244, japanese ? 42 : 45,
                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW &&
               view.csbState.startup_entrance_opening_active,
-          "C004 Prison command starts the native F31 entrance transition");
+          "C004 native Enter edge starts the F31 entrance transition");
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
