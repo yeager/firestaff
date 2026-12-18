@@ -472,3 +472,23 @@ are inside the host surface. The host still clips to its current 320×200
 game surface and uses its existing keyboard repeat schedule. The retail
 capture's bounds extend to 313,219, so full coordinate parity awaits a
 verified host presentation mapping. Pointer actions remain gated.
+
+## Ymir scheduled mouse port verification
+
+The Yeager Ymir fork at commit `7379e37` adds
+`--capture-mouse-port 1|2` to select the Saturn port for scheduled
+`--capture-mouse-input` reports. Port 1 remains the default. Scheduled
+reports are isolated from the frontend's physical input updates during
+the synchronous capture interval.
+
+Two debug runs from the same authentic Nexus save state scheduled
+`5:40:0:left:3` on each port. Each complete SMPC trace reports X=40
+once and the left button for three frames. A third run on port 2
+scheduled `5:-15:7:right:2` and recorded the signed movement and right
+button. The traces establish delivery to the emulated peripheral.
+They do not establish that Nexus consumed the reports as menu actions.
+
+The evidence is retained in `nexus/ymir_mouse_ports_20261218` on the
+external evidence disk. Run
+`python3 scripts/verify_nexus_ymir_mouse_ports.py <capture-directory>`
+to check the reports and trace completeness.
