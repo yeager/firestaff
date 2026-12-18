@@ -20972,6 +20972,7 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     p.champion_count = p.party_state.ChampionCount = 1;
     p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
     p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].SkillExperienceValid = 1u;
     p.csbwin_last_monster_attack_time = 0;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
     if (sensor_type == -2) {
@@ -21023,10 +21024,11 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     if (sensor_type == DM1_SENSOR_FLOOR_CREATURE)
         quiet_requests = p.audio_runtime.totalRequests;
     if (sensor_type == -3)
-        CHECK(p.party_state.Champions[0].SkillExperience[8] == 300 &&
-              p.party_state.Champions[0].SkillExperience[1] == 300 &&
-              p.party_state.Champions[0].SkillTemporaryExperience[8] == 37,
-              "F0270 C10 immediately awards Steal and Ninja XP through F0304");
+        /* F0304 compares unsigned (100 - 150), which wraps at startup. */
+        CHECK(p.party_state.Champions[0].SkillExperience[8] == 150 &&
+              p.party_state.Champions[0].SkillExperience[1] == 150 &&
+              p.party_state.Champions[0].SkillTemporaryExperience[8] == 18,
+              "F0270 C10 awards source-scaled Steal and Ninja XP through F0304");
     if (sensor_type == -1)
         CHECK(p.audio_runtime.totalRequests == quiet_requests + 1,
               "F0276 requests one additional switch sound for an audible C007");
