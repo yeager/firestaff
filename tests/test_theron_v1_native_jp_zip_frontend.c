@@ -107,8 +107,30 @@ static void check_jp_q(const TheronV1CdToc *toc)
 }
 
 #include "firestaff_theron_media_classify.h"
+/* Exercise the host fallback without inventing a source cursor. No
+ * instruction or bus operation is performed by this test. */
+static void check_pointer_without_cursor(void)
+{
+    Theron_V1_Viewport vp={0};
+    TheronV1NativeFrontend s={0};
+    s.viewport=&vp;
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad(&s,THERON_PAD_UP)==(THERON_PAD_UP|THERON_PAD_I));
+    theron_v1_native_frontend_pointer(&s,150,100,false,true,true);
+    assert(sample_pointer_pad(&s,0)==THERON_PAD_II);
+    theron_v1_native_frontend_pointer(&s,-1,-1,true,true,true);
+    assert(sample_pointer_pad(&s,0)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,true,true,false);
+    assert(sample_pointer_pad(&s,0)==0);
+    s.bridge=NULL;
+    assert(sample_pointer_pad(&s,THERON_PAD_RUN)==THERON_PAD_RUN);
+}
+
 int main(int argc,char **argv)
 {
+    check_pointer_without_cursor();
+    if (argc==2 && !strcmp(argv[1],"--pointer-only")) return 0;
     const char *zip=argc==2 ? argv[1] : getenv("FIRESTAFF_THERON_JP_ZIP");
     if (!zip || !zip[0]) return 77;
     FirestaffTheronMediaStatus status;

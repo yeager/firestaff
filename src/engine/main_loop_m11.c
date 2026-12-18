@@ -96,6 +96,7 @@
 #include "theron_v1_host_held_direction.h"
 #include "m11_theron_physical_pad.h"
 #include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pointer_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
@@ -13306,9 +13307,13 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
 #endif
         unsigned buttons=SDL_GetMouseState(&mx,&my);
         int px=-1,py=-1;
+        int content_w=0,content_h=0;
         if (M11_Render_MapWindowToFramebuffer((int)mx,(int)my,&px,&py)) {
-            (void)M11_MapPresentedGamePointToSourceForPresentation(
-                view->presentationMode,view->presentationWidth,view->presentationHeight,&px,&py);
+            int nx,ny;
+            if (M11_Render_GetContentSize(&content_w,&content_h) &&
+                theron_v1_host_pointer_presented_point(px,py,content_w,content_h,&nx,&ny)) {
+                px=nx; py=ny;
+            } else { px=-1; py=-1; }
         }
         theron_v1_native_frontend_pointer(native,px,py,
             (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0,

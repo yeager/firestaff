@@ -25,6 +25,12 @@ typedef struct {
 TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     const uint8_t *ram,size_t size,bool jp,bool sprite_owner_active);
 
+/* The native presenter scales the complete VDC raster to the host content
+ * rectangle. Convert a mapped content point to the 320x200 input space.
+ * This is independent of the legacy viewport presentation mode. */
+bool theron_v1_host_pointer_presented_point(int x,int y,int width,int height,
+    int *out_x,int *out_y);
+
 /* Call on a real pointer motion or button transition, not every host poll.
  * Coordinates are in the same raster as the presented image. */
 void theron_v1_host_pointer_pad_event(TheronV1HostPointerPad *,int x,int y,

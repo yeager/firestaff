@@ -3437,27 +3437,16 @@ path. No authenticated Japanese subchannel image has been located.
 Continue native startup from $4250 and verify playable gameplay with original
 media and keyboard and mouse. Implement CD_PAUSE error recovery at $EFB9/$EFE6.
 
-Continue the $CD73 nested $5D91/$5DA9 targets and verify their live return.
-
-Continue the held-Run native startup from $4267.
-
-Continue the held-Run native startup from $4278.
-
-Implement the $E213 request-sense branch for CD_PAUSE error recovery.
-
-Continue the held-Run native startup from $427B.
+## Current native boundaries
 
 Connect the $E213 REQUEST SENSE response to the timed BIOS handshake and verify
 the remaining CD error paths against the reference.
 
-Verify original JP/US ZIP launches through playable native gameplay. Japanese
-physical subchannel data is unavailable. The native drive derives protocol Q from the pinned CUE.
+Verify original JP/US ZIP launches through playable native gameplay with
+keyboard and mouse input. Japanese physical subchannel data remains unavailable.
+The native drive derives protocol Q from the pinned CUE.
 
-Continue the held-Run native startup from $4621.
-
-Continue the $466B VDC transfer owner.
-
-Continue native startup from $5D1C after the $5214 sprite pointer update.
+Continue native startup from the $5D93 sprite subcall.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.

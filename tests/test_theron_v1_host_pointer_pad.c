@@ -4,6 +4,19 @@
 #include <stdio.h>
 #include <string.h>
 
+static void check_presented_point(void)
+{
+    int x,y;
+    assert(theron_v1_host_pointer_presented_point(0,0,320,200,&x,&y) && x==0 && y==0);
+    assert(theron_v1_host_pointer_presented_point(479,299,960,600,&x,&y) && x==159 && y==99);
+    assert(theron_v1_host_pointer_presented_point(959,599,960,600,&x,&y) && x==319 && y==199);
+    assert(theron_v1_host_pointer_presented_point(127,99,256,200,&x,&y) && x==158 && y==99);
+    assert(!theron_v1_host_pointer_presented_point(-1,0,320,200,&x,&y));
+    assert(!theron_v1_host_pointer_presented_point(320,0,320,200,&x,&y));
+    assert(!theron_v1_host_pointer_presented_point(0,0,0,200,&x,&y));
+    assert(!theron_v1_host_pointer_presented_point(0,0,320,200,NULL,&y));
+}
+
 static void check_cursor(void)
 {
     uint8_t ram[8192]={0};
@@ -105,7 +118,7 @@ static void check_bounds(void)
 
 int main(void)
 {
-    check_cursor(); check_controls(); check_bounds();
+    check_presented_point(); check_cursor(); check_controls(); check_bounds();
     puts("PASS: bounded Theron host pointer to physical pad");
     return 0;
 }

@@ -349,7 +349,8 @@ remains under development.
 When a direction is held, the left and right mouse buttons supply Button I
 and Button II alongside the movement. This allows the native pad's turn
 chord and actions during movement. Without a held direction, pointer
-steering retains its normal mouse behavior.
+steering retains its normal mouse behavior. When the source has no steerable cursor,
+mouse buttons supply physical I and II at the current source selection.
 
 The held-Run path also completes the $32F8 CD call and returns to
 $32FB in both regions. The native CLI debug test checks session activation
@@ -513,3 +514,6 @@ The $5CE4 sprite initializer executes its mapped work-area copy and returns to $
 The $5280 sprite-list caller and pointer writer reach $5246 in both regions.
 The $5246 sprite record builder reaches $5214 on JP and US.
 The $5214 sprite pointer update reaches $5D1C on JP and US.
+The $5D1C countdown and sprite initialization now reach the $5DDB call on both Run paths.
+The $5DDB sprite counter loop returns to $5D4F on both Run paths.
+The $5D4F sprite tick loop reaches the live $5D93 subcall on both Run paths.

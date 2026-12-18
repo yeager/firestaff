@@ -72128,6 +72128,9 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_${zip_test} PROPERTIES
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native")
     endforeach()
+    add_test(NAME theron_v1_native_pointer_fallback
+        COMMAND test_theron_v1_native_jp_zip_frontend --pointer-only)
+    set_tests_properties(theron_v1_native_pointer_fallback PROPERTIES LABELS "theron;input")
     add_executable(test_theron_v1_native_zip_scan tests/test_theron_v1_native_zip_scan.c)
     target_link_libraries(test_theron_v1_native_zip_scan PRIVATE firestaff_theron)
     if(MSVC)

@@ -43,7 +43,7 @@ struct TheronV1NativeFrontend {
     uint16_t vector;
     uint8_t control;
     TheronV1HostPointerPad pointer;
-    bool mouse,frame,scan,boundary,failed,pointer_seen;
+    bool mouse,frame,scan,boundary,failed,pointer_seen,pointer_buttons_direct;
     int pointer_x,pointer_y;
     bool pointer_left,pointer_right;
 };
@@ -186,11 +186,24 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
 static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
 {
     TheronV1NativeFrontend *s=ctx;
-    if (!s || !s->bridge || !s->viewport || !s->viewport->native_vdc_frame_ready) {
-        if (s) theron_v1_host_pointer_pad_release(&s->pointer);
+    if (!s || !s->bridge) return held;
+    TheronV1HostPointerCursor cursor={0};
+    if (s->viewport && s->viewport->native_vdc_frame_ready)
+        cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
+    bool buttons=s->pointer_seen && (s->pointer_left || s->pointer_right);
+    if (!buttons) s->pointer_buttons_direct=false;
+    else if (!cursor.valid) s->pointer_buttons_direct=true;
+    if (!cursor.valid || s->pointer_buttons_direct) {
+        /* Menus and other source modes may not have a steerable cursor.
+         * Keep a press that began there physical until it is released,
+         * even if the source cursor becomes steerable in the meantime. */
+        theron_v1_host_pointer_pad_release(&s->pointer);
+        if (s->pointer_seen) {
+            if (s->pointer_left) held|=THERON_PAD_I;
+            if (s->pointer_right) held|=THERON_PAD_II;
+        }
         return held;
     }
-    TheronV1HostPointerCursor cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
     return theron_v1_host_pointer_pad_sample(&s->pointer,cursor,
         s->viewport->fb.w,s->viewport->fb.h,held);
 }
@@ -199,9 +212,9 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     bool left,bool right,bool focused)
 {
     if (!s) return;
-    if (!focused || !s->bridge || s->mouse) {
+    if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
-        s->pointer_seen=false;
+        s->pointer_seen=false; s->pointer_buttons_direct=false;
         return;
     }
     bool changed=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y ||

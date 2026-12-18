@@ -14495,3 +14495,6 @@ The $5CE4 sprite work-area initializer now executes through $5280 on JP and US.
 The $5280 sprite-list caller and pointer writer now reach $5246 on JP and US.
 The $5246 sprite record builder reaches $5214 on JP and US.
 The $5214 sprite pointer update reaches $5D1C on JP and US.
+The $5D1C countdown and sprite initialization now reach the $5DDB call on both Run paths.
+The $5DDB sprite counter loop returns to $5D4F on both Run paths.
+The $5D4F sprite tick loop reaches the live $5D93 subcall on both Run paths.

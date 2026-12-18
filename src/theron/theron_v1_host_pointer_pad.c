@@ -1,6 +1,16 @@
 #include "theron_v1_host_pointer_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 
+bool theron_v1_host_pointer_presented_point(int x,int y,int width,int height,
+    int *out_x,int *out_y)
+{
+    if (!out_x || !out_y || width<=0 || height<=0 ||
+        x<0 || y<0 || x>=width || y>=height) return false;
+    *out_x=(int)((uint64_t)(unsigned)x*320u/(unsigned)width);
+    *out_y=(int)((uint64_t)(unsigned)y*200u/(unsigned)height);
+    return true;
+}
+
 TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     const uint8_t *ram,size_t size,bool jp,bool sprite_owner_active)
 {
