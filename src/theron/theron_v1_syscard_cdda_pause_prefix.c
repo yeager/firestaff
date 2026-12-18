@@ -33,18 +33,24 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t
         rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
         (uint16_t)(lo|((uint16_t)hi<<8))==raw;
 }
-static bool caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+bool theron_v1_syscard_cdda_pause_caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     /* These two CD_PAUSE calls occur in the authenticated regional bank $68. */
     uint16_t raw;
     uint8_t lo,hi,op,l,h;
-    if (b->mpr[2]!=0x68u ||
+    if (!b || !b->bound || b->mpr[2]!=0x68u ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
     raw=(uint16_t)(lo|((uint16_t)hi<<8));
     if (raw!=0x4452u && raw!=0x44a8u && raw!=0x4458u && raw!=0x44aeu) return false;
     return rd(b,(uint16_t)(raw-2u),&op) && rd(b,(uint16_t)(raw-1u),&l) &&
         rd(b,raw,&h) && op==0x20 && l==0x18 && h==0xe0;
+}
+bool theron_v1_syscard_cdda_pause_context(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off)
+{
+    return b && b->bound && frame(b,sp,off,0xef9du) &&
+        theron_v1_syscard_cdda_pause_caller(b,sp,off+2u);
 }
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
@@ -60,14 +66,14 @@ TheronV1CddaPausePrefixResult theron_v1_syscard_cdda_pause_prefix_step(
         unsigned off=(pc==0xf309u || pc==0xf317u) ? 0u :
             (pc==0xf30au || pc==0xf316u) ? 1u : 2u;
         valid=frame(b,cpu->sp,off,0xefc1u) &&
-            frame(b,cpu->sp,off+2u,0xef9du) && caller(b,cpu->sp,off+4u);
+            frame(b,cpu->sp,off+2u,0xef9du) && theron_v1_syscard_cdda_pause_caller(b,cpu->sp,off+4u);
     } else if (pc>=0xf0eeu && pc<=0xf0f8u) {
         unsigned off=(pc==0xf0eeu || pc==0xf0f8u) ? 0u : 1u;
         valid=frame(b,cpu->sp,off,0xefc4u) &&
-            frame(b,cpu->sp,off+2u,0xef9du) && caller(b,cpu->sp,off+4u);
+            frame(b,cpu->sp,off+2u,0xef9du) && theron_v1_syscard_cdda_pause_caller(b,cpu->sp,off+4u);
     } else if (pc>=0xefbfu && pc<=0xefcfu) {
-        valid=frame(b,cpu->sp,0,0xef9du) && caller(b,cpu->sp,2);
-    } else valid=caller(b,cpu->sp,0);
+        valid=frame(b,cpu->sp,0,0xef9du) && theron_v1_syscard_cdda_pause_caller(b,cpu->sp,2);
+    } else valid=theron_v1_syscard_cdda_pause_caller(b,cpu->sp,0);
     if (!valid) return THERON_CDDA_PAUSE_PREFIX_INVALID;
     TheronV1ColdCpu c=*cpu;
     unsigned n=0;

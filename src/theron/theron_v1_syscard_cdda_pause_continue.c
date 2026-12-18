@@ -1,4 +1,6 @@
 #include "theron_v1_syscard_cdda_pause_continue.h"
+#include "theron_v1_syscard_cdda_pause_prefix.h"
+#include "theron_v1_syscard_cd_finish.h"
 
 /* System Card 3 CD_PAUSE $EFD2..$EFDE. The live $E900 result
  * selects the data-in phase. $EA3B owns the actual transfer. */
@@ -6,17 +8,6 @@ static bool read8(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
 static bool write8(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
 { return theron_v1_scene_cold_bus_write(b,a,v); }
-static bool caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{
-    uint8_t lo,hi,op,l,h;
-    if (b->mpr[2]!=0x68u ||
-        !read8(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
-        !read8(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
-    uint16_t raw=(uint16_t)(lo|((uint16_t)hi<<8));
-    if (raw!=0x4452u && raw!=0x44a8u && raw!=0x4458u && raw!=0x44aeu) return false;
-    return read8(b,(uint16_t)(raw-2u),&op) && read8(b,(uint16_t)(raw-1u),&l) &&
-        read8(b,raw,&h) && op==0x20u && l==0x18u && h==0xe0u;
-}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
@@ -44,16 +35,33 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
     if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xffu ||
         b->mpr[1]!=0xf8u || b->mpr[7]!=0 || (cpu->p&0x28u)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
     uint16_t pc=cpu->pc;
+    /* $EFDF calls $E9C5. Reuse the live status/message handshake with
+     * the $EFE1 return frame. The same helper owns its nested BSRs. */
+    if ((pc>=0xe9c5u && pc<=0xea26u) ||
+        (pc>=0xea2fu && pc<=0xea3au &&
+         (frame(b,cpu->sp,0,0xe9f2u) || frame(b,cpu->sp,0,0xe9fau) ||
+          frame(b,cpu->sp,0,0xea14u) || frame(b,cpu->sp,0,0xea1cu)))) {
+        TheronV1CdFinishResult f=theron_v1_syscard_cd_finish_step(b,cpu,cycles);
+        if (f==THERON_CD_FINISH_BOUNDARY) return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
+        return f==THERON_CD_FINISH_STEP ? THERON_CDDA_PAUSE_CONTINUE_STEP :
+            THERON_CDDA_PAUSE_CONTINUE_INVALID;
+    }
     bool valid;
-    if (pc>=0xea35u && pc<=0xea3au)
+    if (pc>=0xf0eeu && pc<=0xf0f8u) {
+        unsigned off=(pc==0xf0eeu || pc==0xf0f8u) ? 0u : 1u;
+        valid=frame(b,cpu->sp,off,0xefa9u) &&
+            theron_v1_syscard_cdda_pause_caller(b,cpu->sp,off+2u);
+    } else if (pc>=0xea35u && pc<=0xea3au)
         valid=frame(b,cpu->sp,0,0xea28u) && frame(b,cpu->sp,2,0xea53u) &&
-            frame(b,cpu->sp,4,0xefdeu) && caller(b,cpu->sp,6);
+            frame(b,cpu->sp,4,0xefdeu) && theron_v1_syscard_cdda_pause_context(b,cpu->sp,6);
     else if (pc>=0xea27u && pc<=0xea34u)
         valid=frame(b,cpu->sp,0,0xea53u) && frame(b,cpu->sp,2,0xefdeu) &&
-            caller(b,cpu->sp,4);
+            theron_v1_syscard_cdda_pause_context(b,cpu->sp,4);
     else if (pc>=0xea3bu && pc<=0xea78u)
-        valid=frame(b,cpu->sp,0,0xefdeu) && caller(b,cpu->sp,2);
-    else valid=caller(b,cpu->sp,0);
+        valid=frame(b,cpu->sp,0,0xefdeu) && theron_v1_syscard_cdda_pause_context(b,cpu->sp,2);
+    else if (pc>=0xef9eu && pc<=0xefbeu)
+        valid=theron_v1_syscard_cdda_pause_caller(b,cpu->sp,0);
+    else valid=theron_v1_syscard_cdda_pause_context(b,cpu->sp,0);
     if (!valid) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
@@ -73,7 +81,57 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
     case 0xefdc:
         if (!push(b,&c,0xef) || !push(b,&c,0xde)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
         c.pc=0xea3b; n=7; r=THERON_CDDA_PAUSE_CONTINUE_INPUT; break;
-    case 0xefdf: case 0xea75:
+    case 0xefdf:
+        if (!push(b,&c,0xef) || !push(b,&c,0xe1)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xe9c5; n=7; break;
+    case 0xefe2:
+        c.p=(uint8_t)((c.p&~1u)|1u); nz(&c,c.a); c.pc=0xefe4; n=2; break;
+    case 0xefe4: c.pc=(c.p&2u) ? 0xeff0 : 0xefe6; n=(c.p&2u) ? 4 : 2; break;
+    case 0xeff0:
+        if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        n=7; break;
+    case 0xef9e:
+        if (!read8(b,0x2256,&c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        nz(&c,c.a); c.pc=0xefa1; n=5; break;
+    case 0xefa1:
+        c.p=(uint8_t)((c.p&~1u)|1u); nz(&c,c.a); c.pc=0xefa3; n=2; break;
+    case 0xefa3: c.pc=(c.p&2u) ? 0xefa7 : 0xefa5; n=(c.p&2u) ? 4 : 2; break;
+    case 0xefa5: c.a=0; c.pc=0xefa6; n=2; break; /* CLA preserves P. */
+    case 0xefa6:
+        if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        n=7; r=THERON_CDDA_PAUSE_CONTINUE_DONE; break;
+    case 0xefa7:
+        if (!push(b,&c,0xef) || !push(b,&c,0xa9)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xf0ee; n=7; break;
+    case 0xefaa: c.a=0xda; nz(&c,c.a); c.pc=0xefac; n=2; break;
+    case 0xefac:
+        if (!write8(b,0x224c,c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xefaf; n=5; break;
+    case 0xefaf:
+        if (!push(b,&c,0xef) || !push(b,&c,0xb1)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xe900; n=7; break;
+    case 0xefb2:
+        if (!push(b,&c,0xef) || !push(b,&c,0xb4)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xe9c5; n=7; break;
+    case 0xefb5:
+        c.p=(uint8_t)((c.p&~1u)|1u); nz(&c,c.a); c.pc=0xefb7; n=2; break;
+    case 0xefb7: c.pc=(c.p&2u) ? 0xefbe : 0xefb9; n=(c.p&2u) ? 4 : 2; break;
+    case 0xefbe:
+        if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        n=7; r=THERON_CDDA_PAUSE_CONTINUE_DONE; break;
+    case 0xf0ee: if (!push(b,&c,c.x)) return THERON_CDDA_PAUSE_CONTINUE_INVALID; ++c.pc; n=3; break;
+    case 0xf0ef: c.x=9; nz(&c,c.x); c.pc=0xf0f1; n=2; break;
+    case 0xf0f1:
+        if (c.x>9 || !write8(b,(uint16_t)(0x224cu+c.x),0)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=0xf0f4; n=5; break;
+    case 0xf0f4: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xf0f5: c.pc=(c.p&2u) ? 0xf0f7 : 0xf0f1; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf0f7:
+        if (!read8(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&c.x))
+            return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        ++c.sp; nz(&c,c.x); ++c.pc; n=4; break;
+    case 0xf0f8: if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID; n=7; break;
+    case 0xefb9: case 0xefe6: case 0xea75:
         *cycles=0; return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
     case 0xea3b: case 0xea67:
         if (!read8(b,0x1800,&c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;

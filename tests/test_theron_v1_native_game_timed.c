@@ -733,6 +733,7 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x68,reference.bounds_pc,sizeof reference.bounds,2);
     project(&host->bus,t2,n2,jp,iso,0x68,reference.bank_query_pc,sizeof reference.bank_query,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.trampoline_pc,sizeof helper.trampoline,2);
+    project(&host->bus,t2,n2,jp,iso,0x6f,init.sprite_pc,sizeof init.sprite,6);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.pointer_pc,sizeof helper.pointer,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.builder_pc,sizeof helper.builder,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.map3_pc,sizeof helper.map3,2);
@@ -760,6 +761,38 @@ int main(int argc,char **argv)
         while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(draw_call);
+    /* Enter the separately authenticated $CD73 caller with an explicit
+     * stack and scratch fixture. The trampoline executes its live writes. */
+    host->cpu=(TheronV1ColdCpu){.pc=init.sprite_pc,.p=4,.sp=0xf0,.x=3,.y=2};
+    host->bus.mpr[6]=0x6f;
+    game.scene_init_subphase=0;
+    game.scene_init.active=true;
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20d6,0));
+    /* Explicit scratch fixture for this isolated trampoline test. */
+    for(unsigned k=0;k<4;k++)
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x20b8u+k),(uint8_t)(0x11u+k)));
+    bool sprite_trampoline=false,sprite_entered=false;
+    for(unsigned i=0;i<1000;i++) {
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if(game.scene_init_subphase==6u) sprite_trampoline=true;
+        if(sprite_trampoline && game.scene_init_subphase==0u && host->cpu.pc==init.sprite_pc+4u) {
+            assert(host->cpu.sp==0xee);
+            for(unsigned k=0;k<4;k++) {
+                uint8_t v;
+                assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x2300u+k),&v));
+                assert(v==0x11u+k);
+            }
+            sprite_entered=true; break;
+        }
+        if(r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(sprite_entered);
     /* Restore the independent scene fixture after executing the initializer. */
     memcpy(ram,saved_main_ram,sizeof saved_main_ram);
     host->bus.mpr[3]=0x70;

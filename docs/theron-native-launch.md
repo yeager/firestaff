@@ -439,30 +439,21 @@ status handling. Error recovery and C0 addressing remain explicit boundaries.
 
 The $3A2E record scan and field copy now reach $4497 on JP and US.
 
-The bounded CD_PAUSE prefix reaches the System Card $E900 subchannel request
-with its original stack and elapsed cycles. Its paired regional caller tests
-and private firmware window verification cover the prefix. The subchannel
-transaction and return remain unimplemented.
-
-The held-Run native startup now reaches bank-$82 $424B after the live $4497,
-$45B1, $4552, $4932 and $45E9 routines. The timed scene initializer resumes the nested
+The held-Run native startup now reaches bank-$82 $4250 after the live $4497,
+$45B1, $4552, $4932, $45E9 and $43D6 routines. The timed scene initializer resumes the nested
 trampoline using its saved stack frame. The four initially zero scratch bytes
 are supported by paired full entry RAM captures. These bounded paths do not yet
 establish a complete playable session.
 
-The CD_PAUSE continuation executes the $EA3B data-in loop and stops at $EFDF
-status handling. A focused test uses an authenticated US track 13 Q record
-with a test-only device handshake. Native subchannel delivery and the status
-and error paths remain open.
-
-The timed initializer routes the draw helper through the live tile owner and
-returns to $D5A1 with the saved stack. The next $CD73 far call still needs
-its inline trampoline and nested target.
-
 For US CloneCD media, the frontend reads the adjacent `.sub` file when
 available. The drive verifies the complete image and retains CRC-valid time Q
 records from sectors actually read. It serves the $DD request from that state.
-The loaded bridge routes CD_PAUSE through its data-in loop and stops at $EFDF.
+The loaded bridge routes CD_PAUSE through data-in, status, and the normal $DA
+pause command when playback is active.
 Japanese subchannel data remains unavailable in the examined original media.
 The optional test accepts `FIRESTAFF_THERON_US_SUB_RAW` or
 `FIRESTAFF_THERON_US_SUB_ZIP` and verifies the original image identity.
+
+The timed initializer also executes the $CD73 body and its $453A trampoline
+with guarded return frames. Focused JP/US tests verify its writes; the scene
+fixture takes the other branch. The $5D91/$5DA9 targets remain boundaries.

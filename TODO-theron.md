@@ -3433,3 +3433,8 @@ Continue the initializer's $CD73 far call through its inline trampoline.
 
 Complete CD_PAUSE status handling after $EFDF and verify the full live command
 path. No authenticated Japanese subchannel image has been located.
+
+Continue native startup from $4250 and verify playable gameplay with original
+media and keyboard and mouse. Implement CD_PAUSE error recovery at $EFB9/$EFE6.
+
+Continue the $CD73 nested $5D91/$5DA9 targets and verify their live return.

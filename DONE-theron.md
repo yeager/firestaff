@@ -14444,3 +14444,11 @@ The native CD drive accepts the authenticated US CloneCD subchannel image,
 retains valid time Q records during real sector reads and audio playback, and
 serves $DD. The frontend binds the adjacent .sub when present. Original US
 subchannel and paired track tests pass on trv2.
+
+The held-Run startup now executes $424B and the $43D6 product routine through
+$4250 on authentic JP and US media. CD_PAUSE executes status handling and the
+normal $DA command for active playback, using the live device handshake.
+
+The $CD73 body and $453A trampoline now execute with live stack and mapped
+memory. Focused JP/US tests verify the writes. The scene fixture takes a
+different branch, so the complete nested return remains unverified.

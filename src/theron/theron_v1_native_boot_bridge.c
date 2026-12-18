@@ -593,12 +593,19 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
-                if (h->cpu.pc==0xefd2u) b->pause_phase=3;
+                if (h->cpu.pc==0xefd2u || h->cpu.pc==0xefb2u) b->pause_phase=3;
+            } else if (b->pause_phase==4) {
+                TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
+                if (h->cpu.pc==0xefb2u) b->pause_phase=3;
             } else {
                 TheronV1CddaPauseContinueResult r=theron_v1_syscard_cdda_pause_continue_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
+                if (r==THERON_CDDA_PAUSE_CONTINUE_DONE) b->pause_phase=0;
+                else if (h->cpu.pc==0xe900u) b->pause_phase=4;
             }
             if (!cycles) return fail(b);
             b->previous=p;

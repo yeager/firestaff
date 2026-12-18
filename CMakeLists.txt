@@ -70999,6 +70999,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_syscard_cdda_pause_continue PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_test(NAME theron_v1_syscard_cdda_pause_device COMMAND "${CMAKE_COMMAND}" -E env
+        FIRESTAFF_THERON_SUB_DEVICE=1 "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_subchannel_test.py"
+        --mode device --test "$<TARGET_FILE:test_theron_v1_syscard_cdda_pause_continue>")
+    set_tests_properties(theron_v1_syscard_cdda_pause_device PROPERTIES
+        LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_cdda_pause_continue COMMAND test_theron_v1_syscard_cdda_pause_continue)
     set_tests_properties(theron_v1_syscard_cdda_pause_continue PROPERTIES
         LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)

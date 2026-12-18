@@ -313,7 +313,9 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         F(l); F(sh); uint16_t src=(uint16_t)(l|((unsigned)sh<<8));
         F(l); F(dh); uint16_t dst=(uint16_t)(l|((unsigned)dh<<8));
         F(dl); F(lh); unsigned len=dl|((unsigned)lh<<8);
-        REQ(op==0x73 ? len==2u : (len==3u || len==6u));
+        REQ(op==0x73 ? len==2u : (len==3u || len==6u ||
+            (at==s->trampoline_pc+0x32u && len==4u) ||
+            (at==s->trampoline_pc+0x53u && len==4u)));
         REQ(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
         for (unsigned i=0;i<len;i++)
             REQ(rd(b,(uint16_t)(src+(op==0x73 ? i : -i)),&v) &&
