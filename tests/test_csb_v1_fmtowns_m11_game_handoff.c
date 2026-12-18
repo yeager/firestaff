@@ -6588,6 +6588,17 @@ int main(void)
                             } else if (actual != expected) ++bad;
                             ink += actual == 4u;
                         }
+                    /* F0456/F0136 hatches C009, C011 and C013 at
+                     * screen-anchored EGB checker positions. */
+                    for (int row = jp ? 50 : 42; row < 200; ++row) {
+                        int in_box = jp ? ((row >= 50 && row < 83) ||
+                                            (row >= 85 && row < 157) || row >= 159) :
+                                           ((row >= 42 && row < 75) || row >= 77);
+                        if (!in_box) continue;
+                        for (int col = 233; col < 320; ++col)
+                            if (((col ^ row) & 1) == 0 && (rest[row * 320 + col] & 15u))
+                                ++bad;
+                    }
                 }
                 CHECK(rest && valid && !bad && (jp || ink > 0) &&
                           bp->runtime.csbwin_random_seed == seed,

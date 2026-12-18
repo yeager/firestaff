@@ -10982,6 +10982,25 @@ static int m11_csb_viewport_floor_ornament_ordinal(
     return ordinal;
 }
 
+static void m11_hatch_rect(unsigned char *framebuffer, int width, int height,
+                           int x, int y, int w, int h,
+                           unsigned char sourceColor, int sourceColorPattern);
+
+/* STARTUP2.C F0456 -> BLITFILL.C F0136. C009/C013/C011
+ * use the native F31 screen rectangles and the screen-anchored EGB pattern. */
+static void m11_csb_fmtowns_hatch_disabled_menus(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *frame, int width, int height)
+{
+    const int jp = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    if (!state->inventoryPanelActive)
+        m11_hatch_rect(frame, width, height, 233, jp ? 159 : 124,
+                       87, jp ? 41 : 45, 0, 1);
+    m11_hatch_rect(frame, width, height, 233, jp ? 50 : 42, 87, 33, 0, 1);
+    m11_hatch_rect(frame, width, height, 233, jp ? 85 : 77,
+                   87, jp ? 72 : 45, 0, 1);
+}
+
 static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                                         unsigned char *framebuffer,
                                         int framebufferWidth,
@@ -98138,6 +98157,12 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                 m11_draw_csb_fmtowns_movement(state, framebuffer,
                     framebufferWidth, framebufferHeight);
             }
+            if (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                (state->resting || ((const CSB_V1_BootProfile *)state->csbBootProfile)
+                                       ->runtime.csbwin_party_sleeping))
+                m11_csb_fmtowns_hatch_disabled_menus(state,
+                    (const CSB_V1_BootProfile *)state->csbBootProfile,
+                    framebuffer, framebufferWidth, framebufferHeight);
             if (m11_csb_is_fmtowns_profile(
                     (const CSB_V1_BootProfile *)state->csbBootProfile) &&
                 state->csbFmtownsDungeonPalettesValid) {
@@ -99603,13 +99628,7 @@ static void m11_draw_csb_fmtowns_frozen(M11_GameViewState *state,
     /* F0456 -> F0136 uses C009/C013/C011. F31 C696 resolves
      * the 87-pixel right column to these native screen rectangles.
      * F0697 writes black only at the EGB hatch pattern's set bits. */
-    const int jp = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
-    if (!state->inventoryPanelActive)
-        m11_hatch_rect(frame, width, height, 233, jp ? 159 : 124,
-                       87, jp ? 41 : 45, 0, 1);
-    m11_hatch_rect(frame, width, height, 233, jp ? 50 : 42, 87, 33, 0, 1);
-    m11_hatch_rect(frame, width, height, 233, jp ? 85 : 77,
-                   87, jp ? 72 : 45, 0, 1);
+    m11_csb_fmtowns_hatch_disabled_menus(state, profile, frame, width, height);
     m11_fill_rect(frame, width, height, vx, vy, 224, 136, 0);
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         /* F31J source literal: half-width ANK B9 DE B0 D1,
