@@ -4969,11 +4969,12 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
             if (forward == 2) {
                 /* F0119/F0120 include side stairs and either door
                  * orientation. F0121 skips F0112 for a front door. */
-                if (type == 3 && (side ? orientation != (runtime->party_dir & 1)
-                                       : orientation == (runtime->party_dir & 1))) return;
+                if (type == 3 && !side && orientation == (runtime->party_dir & 1)) return;
                 if (!side && type == 4) return;
             } else if (forward == 1) {
-                if (type == 3 && (side || orientation == (runtime->party_dir & 1))) return;
+                /* F0122/F0123 route both stair orientations through
+                 * F0112. Only D1C omits the side-stair branch. */
+                if (type == 3 && !side && orientation == (runtime->party_dir & 1)) return;
                 /* F0124 has no side-door branch. Its front-door branch
                  * jumps directly to F0115, bypassing F0112. */
                 if (type == 4 && (!side || orientation != (runtime->party_dir & 1))) return;

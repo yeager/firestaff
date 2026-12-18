@@ -1379,7 +1379,16 @@ static void test_native_d2_side_ceiling_pits(void)
         check_int("ceiling.d2_sides.visible_field_keeps_other_squares", calls, 2);
         raw[4 * 7 + 1] = 0x20;
     }
+    /* F0119/F0120 both route front and side stairs through F0112. */
+    for (int orientation = 0; orientation <= 1; ++orientation) {
+        raw[2 * 7 + 1] = raw[4 * 7 + 1] =
+            (uint8_t)(0x60 | (orientation << 3));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d2_side_stairs.include_both", calls, 3);
+    }
     raw[2 * 7 + 1] = 0x00;
+    raw[4 * 7 + 1] = 0x20;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d2_wall_keeps_other_squares", calls, 2);
@@ -1562,6 +1571,16 @@ static void test_native_d1_side_ceiling_pits(void)
         check_int("ceiling.d1_sides.visible_field_keeps_other_squares", calls, 2);
         raw[4 * 7 + 2] = 0x20;
     }
+    /* F0122/F0123 fall through from side stairs to the side-door
+     * label, which calls F0112 before F0115. Both stair axes reach it. */
+    for (int orientation = 0; orientation <= 1; ++orientation) {
+        raw[2 * 7 + 2] = raw[4 * 7 + 2] =
+            (uint8_t)(0x60 | (orientation << 3));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d1_side_stairs.include_both", calls, 3);
+    }
+    raw[4 * 7 + 2] = 0x20;
     raw[2 * 7 + 2] = 0x00;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
