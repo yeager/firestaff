@@ -977,3 +977,8 @@ Sprite positions, emission order and horizontal flip flags come from the
 decoded records. Each region still supplies its own authenticated TITLE.BIN
 pixels and palettes. The regional test requires DM.BIN alongside TITLE.BIN
 and TITLE.CG in its staged title directory.
+
+The live pointer route uses the decoded regional menu rectangles when the
+layout is available. The host regression temporarily shifts one decoded label
+to distinguish layout-based hit testing from fixed screen coordinates and
+restores the original layout before continuing.

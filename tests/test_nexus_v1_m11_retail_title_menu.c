@@ -190,6 +190,33 @@ static int check_live_native_boot(const Nexus_TitleScreen *title)
     return ok;
 }
 
+/* A diagnostic shift distinguishes decoded hit testing from fixed rectangles.
+ * Restore the authenticated layout and menu state after the check. */
+static int check_live_layout_pointer(M11_GameViewState *state, Nexus_TitleScreen *title)
+{
+    Nexus_V1_RetailTitleMenuState saved = state->nexusState.retail_title_menu;
+    Nexus_V1_TitleMenuLayoutSprite *label = NULL;
+    int16_t original_x;
+    size_t i;
+    int ok;
+    if (!title->retail_menu_layout_valid || !saved.menu_active ||
+        saved.configuration_active || saved.selection != NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME)
+        return 0;
+    for (i = 0; i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+        Nexus_V1_TitleMenuLayoutSprite *sprite = &title->retail_menu_layout[saved.selection][i];
+        if (sprite->sprite_id == 0x334U) label = sprite;
+    }
+    if (!label || label->x != 109 || label->y != 177) return 0;
+    original_x = label->x;
+    label->x = 140;
+    ok = M11_GameView_HandlePointerButton(state, 110, 181, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+             M11_GAME_INPUT_IGNORED &&
+         !state->nexusState.retail_title_menu.configuration_active;
+    label->x = original_x;
+    state->nexusState.retail_title_menu = saved;
+    return ok;
+}
+
 /* Exercise the host draw route using the title loaded by the real launcher.
  * Compare its indexed pixels with the source-bound menu renderer. */
 static int check_live_japanese_menu_draw(M11_GameViewState *state,
@@ -622,6 +649,10 @@ int main(void)
                 live_state.nexusTitleScreen = live_title;
                 (void)M11_GameView_HandleInput(
                     &live_state, M12_MENU_INPUT_ACTION);
+                if (!check_live_layout_pointer(&live_state, live_title)) {
+                    fprintf(stderr, "FAIL: host retail pointer uses decoded menu geometry\n");
+                    ++failures;
+                }
                 if (!check_live_japanese_menu_draw(&live_state, live_title)) {
                     fprintf(stderr, "FAIL: host Japanese title menu composition\n");
                     ++failures;
