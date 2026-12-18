@@ -29,4 +29,16 @@ int nexus_v1_title_menu_vdp1_draw_words(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1BatchReceipt *receipt);
 
+/* Draw from uploaded Saturn bus-order VRAM after checking each image against
+ * its authenticated TITLE.BIN span and its palette against CRAM. Failure
+ * leaves the surface and receipt unchanged. */
+int nexus_v1_title_menu_vdp1_draw_vram_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt);
+
 #endif

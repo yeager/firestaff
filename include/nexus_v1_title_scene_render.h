@@ -65,6 +65,9 @@ typedef struct {
     const uint8_t *title_bin;
     size_t title_size;
     const Nexus_V1_SceneVdp1RasterState *raster;
+    /* Optional Saturn bus-order VRAM containing the uploaded menu sprites. */
+    const uint8_t *vram_bus;
+    size_t vram_size;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

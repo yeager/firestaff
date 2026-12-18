@@ -5,11 +5,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-int nexus_v1_title_vdp1_bank_words(
+static int title_vdp1_bank_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t packet[32], size_t packet_size,
     const uint8_t *title_bin, size_t title_size,
-    size_t source_offset, int source_join_verified,
+    size_t source_offset, int source_join_verified, const uint8_t *uploaded_image,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterReceipt *receipt)
 {
@@ -45,7 +45,7 @@ int nexus_v1_title_vdp1_bank_words(
     memset(&input, 0, sizeof(input));
     input.command = command;
     input.command_size = sizeof(command);
-    input.texture_bytes = title_bin + source_offset;
+    input.texture_bytes = uploaded_image ? uploaded_image : title_bin + source_offset;
     input.texture_size = (int)length;
     input.source_image_join_verified = 1;
     input.command_index = state->command_index;
@@ -76,11 +76,24 @@ int nexus_v1_title_vdp1_bank_words(
     return 1;
 }
 
-int nexus_v1_title_menu_vdp1_draw_words(
+int nexus_v1_title_vdp1_bank_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t packet[32], size_t packet_size,
+    const uint8_t *title_bin, size_t title_size,
+    size_t source_offset, int source_join_verified,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    return title_vdp1_bank_words(surface, packet, packet_size, title_bin, title_size,
+        source_offset, source_join_verified, NULL, state, receipt);
+}
+
+static int title_menu_vdp1_draw_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
     const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
     const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const uint8_t *vram, size_t vram_size,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1BatchReceipt *receipt)
 {
@@ -92,6 +105,7 @@ int nexus_v1_title_menu_vdp1_draw_words(
         !descriptors || descriptor_size < count * 10U || !descriptors_verified ||
         !title_bin || title_size != 112216U || !cram || cram_size != 0x1000U ||
         !state || !state->state_verified || !receipt ||
+        ((vram != NULL) != (vram_size != 0)) || (vram && vram_size != 0x80000U) ||
         state->command_index > UINT16_MAX - count) return 0;
     staged = malloc(sizeof(*staged));
     if (!staged) return 0;
@@ -102,6 +116,8 @@ int nexus_v1_title_menu_vdp1_draw_words(
         Nexus_V1_SceneVdp1RasterState draw = *state;
         Nexus_V1_SceneVdp1RasterReceipt raster;
         uint8_t packet[32] = {0};
+        const uint8_t *uploaded = NULL;
+        size_t address, bytes;
         unsigned colour = ((unsigned)descriptor[6] << 8U) | descriptor[7];
         size_t palette = (size_t)(colour & 0x03f0U) * 2U;
         if ((colour & 0xfc0fU) != 0x5000U ||
@@ -110,9 +126,17 @@ int nexus_v1_title_menu_vdp1_draw_words(
             memcmp(cram + palette, title_bin + source.palette_offset, 32U) ||
             !nexus_v1_title_menu_command_prefix(&layout[i], descriptor, 10U, 1,
                 0, packet, 16U)) goto done;
+        if (vram) {
+            address = (size_t)(((unsigned)descriptor[0] << 8U) | descriptor[1]) * 8U;
+            bytes = (size_t)source.width * source.height / 2U;
+            if (address > vram_size || bytes > vram_size - address ||
+                source.image_offset > title_size || bytes > title_size - source.image_offset ||
+                memcmp(vram + address, title_bin + source.image_offset, bytes)) goto done;
+            uploaded = vram + address;
+        }
         draw.command_index = (uint16_t)(state->command_index + i);
-        if (!nexus_v1_title_vdp1_bank_words(staged, packet, sizeof(packet), title_bin,
-                title_size, source.image_offset, 1, &draw, &raster)) goto done;
+        if (!title_vdp1_bank_words(staged, packet, sizeof(packet), title_bin,
+                title_size, source.image_offset, 1, uploaded, &draw, &raster)) goto done;
         ++result.commands;
         result.pixels_written += (size_t)raster.pixels_written;
         result.transparent_texels += (size_t)raster.transparent_texels;
@@ -124,4 +148,31 @@ int nexus_v1_title_menu_vdp1_draw_words(
 done:
     free(staged);
     return ok;
+}
+
+int nexus_v1_title_menu_vdp1_draw_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    return title_menu_vdp1_draw_words(surface, layout, count, descriptors, descriptor_size,
+        descriptors_verified, title_bin, title_size, cram, cram_size, NULL, 0, state, receipt);
+}
+
+int nexus_v1_title_menu_vdp1_draw_vram_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    if (!vram_bus || vram_size != 0x80000U) return 0;
+    return title_menu_vdp1_draw_words(surface, layout, count, descriptors, descriptor_size,
+        descriptors_verified, title_bin, title_size, cram, cram_size, vram_bus, vram_size,
+        state, receipt);
 }

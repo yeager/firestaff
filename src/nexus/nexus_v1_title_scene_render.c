@@ -117,10 +117,18 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             ws->raster, &result.draws)) return 0;
     display = *in->display;
     display.display = ws->surface;
-    if (menu && !nexus_v1_title_menu_vdp1_draw_words(ws->surface,
-            menu->layout, menu->count, menu->descriptors, menu->descriptor_size,
-            menu->descriptors_verified, menu->title_bin, menu->title_size,
-            display.cram, display.cram_size, menu->raster, menu_receipt)) return 0;
+    if (menu) {
+        if (menu->vram_bus || menu->vram_size) {
+            if (!nexus_v1_title_menu_vdp1_draw_vram_words(ws->surface,
+                    menu->layout, menu->count, menu->descriptors, menu->descriptor_size,
+                    menu->descriptors_verified, menu->title_bin, menu->title_size,
+                    display.cram, display.cram_size, menu->vram_bus, menu->vram_size,
+                    menu->raster, menu_receipt)) return 0;
+        } else if (!nexus_v1_title_menu_vdp1_draw_words(ws->surface,
+                menu->layout, menu->count, menu->descriptors, menu->descriptor_size,
+                menu->descriptors_verified, menu->title_bin, menu->title_size,
+                display.cram, display.cram_size, menu->raster, menu_receipt)) return 0;
+    }
     if (gameplay_receipt) {
         Nexus_V1_GameplaySceneRenderReceipt gameplay;
         if (hud) {

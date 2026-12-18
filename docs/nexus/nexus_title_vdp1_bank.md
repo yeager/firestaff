@@ -174,3 +174,9 @@ palette uploads preserve the matching CRAM state.
 The flat path is opt-in. The regression uses pinned scene and display
 fixtures and does not authorize runtime presentation. Other polygon modes
 and live state admission remain separate work.
+
+The title scene menu input can also bind Saturn bus-order VDP1 VRAM.
+This route checks each descriptor's uploaded image against TITLE.BIN and
+renders the bytes from VRAM. It also checks the active CRAM palette. The
+pinned title regression verifies the complete frame and rejects a modified
+upload while preserving the frame and receipt.

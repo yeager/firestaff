@@ -2286,12 +2286,28 @@ int main(int argc, char **argv)
                                     menu.descriptor_size = 50; menu.descriptors_verified = 1;
                                     menu.title_bin = title; menu.title_size = (size_t)title_size;
                                     menu.raster = &menu_raster;
+                                    menu.vram_bus = video;
+                                    menu.vram_size = (size_t)video_size;
                                     bank_state.flat_enabled = 1;
                                     memset(a.camera, 0, sizeof(a.camera)); memset(a.screen, 0, sizeof(a.screen));
                                     if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                             queue_tails, 512, queue_links, queued_faces, 8192) ||
                                         !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
                                             &work, &menu, &menu_receipt)) return 108;
+                                    {
+                                        static Nexus_V1_Vdp2SceneFrame saved_frame;
+                                        Nexus_V1_TitleSceneMenuReceipt saved_receipt = menu_receipt;
+                                        size_t address = (size_t)(((unsigned)desc[0] << 8U) | desc[1]) * 8U;
+                                        saved_frame = pipeline_frame;
+                                        video[address] ^= 1U;
+                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                            nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                &work, &menu, &menu_receipt) ||
+                                            memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                            memcmp(&menu_receipt, &saved_receipt, sizeof(saved_receipt))) return 116;
+                                        video[address] ^= 1U;
+                                    }
                                     {
                                         static Nexus_V1_Vdp2SceneFrame static_frame;
                                         static Nexus_V1_TitleSceneTransform live_nodes[128];
