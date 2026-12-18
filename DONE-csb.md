@@ -4014,3 +4014,12 @@ separate overlay checks. Inventory checks run after recruitment, as F0355
 requires a living champion. C545 verifies the no-op for an already active
 food panel and checks a transition from a native scroll when available.
 These checks do not establish complete visual parity.
+
+
+## CSB Atari ST startup fade test boundaries
+
+The original-media harness checks the title fade-out, the handoff at
+eight VBlanks, and the entrance fade-in before sending input. The
+consistent trv2 test reached 21,557 passes with 12 failures and one
+skip after this correction. The remaining F0438 and HUD/rest checks
+are still under investigation.
