@@ -87640,18 +87640,17 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
             : sourceState->world.party.champions[caster].name;
         japaneseName = csbTownsSpellPanel && spellYOffset &&
             csb_v1_f31j_f0818_is_japanese(name, CHAMPION_NAME_LENGTH);
-        /* F0393 calls F0650 on C228+5*caster. C696 CJDATA puts
-         * these left-aligned anchors at (235+14*slot,55).
-         * F0645/F0635 use the Japanese 16px height; F0644 adds
-         * G2341_=1 to the resolved bottom. The resulting top is 48.
-         * The ROM glyph owner is independent of the M653 interface font. */
+        /* F0393 calls F0650 on C228+5*caster. In CJDATA C222 is
+         * 45x8 at y=50; F0635 clips the 16px Japanese measurement
+         * to its bottom at 57. F0644 with G2341_=0 then blits the
+         * full glyph at 57-15=42, including rows above C222. */
         if (japaneseName) {
             unsigned char bounded[CHAMPION_NAME_LENGTH + 1];
             memcpy(bounded, name, CHAMPION_NAME_LENGTH);
             bounded[CHAMPION_NAME_LENGTH] = 0u;
             (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
                 framebufferWidth, framebufferHeight, 235 + 14 * caster,
-                48, bounded, 0, 0, 4);
+                42, bounded, 0, 0, 4);
         } else if (m11_dm1_pc34_hud_font_is_source_bound(state)) {
             for (i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i) {
                 (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
@@ -93143,17 +93142,13 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                                 unsigned char bounded_name[CHAMPION_NAME_LENGTH + 1];
                                 memcpy(bounded_name, native_name, CHAMPION_NAME_LENGTH);
                                 bounded_name[CHAMPION_NAME_LENGTH] = 0;
-                                /* CHAMDRAW.C F0292 -> F0650/F0818 selects
-                                 * F0952 for the entire Japanese string.
-                                 * F0635 clips C163's zone to C159 and F0650
-                                 * passes the resulting bottom (name_y+5)
-                                 * to F0644. TEXT2.C F0644 then blits a full
-                                 * 16px glyph at bottom-16, with only screen
-                                 * clipping, not C159 clipping. Missing ROM
-                                 * leaves the cleared name area. */
+                                /* C155 is 43x7, so F0635 clips the
+                                 * Japanese measurement to bottom 6.
+                                 * F0644 uses G2341_=0 on F31J and
+                                 * blits at bottom-15 = -9. */
                                 (void)m11_draw_csb_fmtowns_japanese_label(
                                     state, framebuffer, framebufferWidth,
-                                    framebufferHeight, name_x, name_y - 11,
+                                    framebufferHeight, name_x, name_y - 10,
                                     bounded_name, 0, nameColor, 1);
                             } else {
                                 for (int i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)

@@ -8213,17 +8213,21 @@ int main(void)
                         memset(native->Name, 0, sizeof(native->Name));
                         native->Name[0] = (char)0xb9;
                         native->Name[1] = 'A';
-                        rom[0x3d800u + 0xb9u * 16u] = 0x80u;
-                        rom[0x3d800u + (unsigned)'A' * 16u] = 0x40u;
+                        /* Rows 8 and 9 survive the source's clipped
+                         * C222 and C155 measurements respectively. */
+                        for (int row = 8; row <= 9; ++row) {
+                            rom[0x3d800u + 0xb9u * 16u + row] = 0x80u;
+                            rom[0x3d800u + (unsigned)'A' * 16u + row] = 0x40u;
+                        }
                         CHECK(fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u),
                               "F31J synthetic ANK ROM binds");
                         f31_draw_source_frame(&view, framebuffer, 320, 200);
                         {
                             int x = 235 + 14 * caster;
-                            CHECK(framebuffer[48 * 320 + x] == 0 &&
-                                  framebuffer[48 * 320 + x + 1] == 4 &&
-                                  framebuffer[48 * 320 + x + 8] == 4 &&
-                                  framebuffer[48 * 320 + x + 9] == 0,
+                            CHECK(framebuffer[50 * 320 + x] == 0 &&
+                                  framebuffer[50 * 320 + x + 1] == 4 &&
+                                  framebuffer[50 * 320 + x + 8] == 4 &&
+                                  framebuffer[50 * 320 + x + 9] == 0,
                                   "F31J F0393 reads native high-byte and ASCII ANK name");
                             {
                                 int sx, sy;
@@ -8231,11 +8235,11 @@ int main(void)
                                     live_profile->fmtowns_layout696_bytes,
                                     live_profile->fmtowns_layout696_size, 0,
                                     caster, &sx, &sy);
-                                CHECK(resolved && sy >= 11 &&
-                                      framebuffer[(sy - 11) * 320 + sx] != 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 1] == 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 8] == 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 9] != 1,
+                                CHECK(resolved && sy == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx] != 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 1] == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 8] == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 9] != 1,
                                       "F31J F0292 reads native high-byte and ASCII ANK name");
                             }
                         }
@@ -8253,7 +8257,7 @@ int main(void)
                                 for (int gx = 0; gx < 16; ++gx) {
                                     int expected = (pattern[gy * 2 + gx / 8] &
                                                     (0x80u >> (gx & 7))) ? 0 : 4;
-                                    if (framebuffer[(48 + gy) * 320 + x + gx] != expected)
+                                    if (framebuffer[(42 + gy) * 320 + x + gx] != expected)
                                         ++bad;
                                 }
                             CHECK(bad == 0, "F31J F0393 uses embedded GAME JIS 7423");
