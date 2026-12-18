@@ -1,5 +1,13 @@
 # Theron native launch ownership
 
+## Regional field iteration and idle dispatch
+
+The source-owned held-Run path reaches JP $550C and US $5492 after the
+regional field scale, transfer and advance. The idle path reaches $36A8
+after the indexed stage's live CD transfer. Original-media tests check
+both paths and the CD bank-window predicate. Scene scanout and playable
+dungeon interaction remain under development.
+
 The native power-on owner binds the reset CPU, mapped memory, physical pad,
 video, audio and an authenticated CD drive to a shared clock epoch. The
 caller owns the hardware, storage, remaining I/O callbacks and media.

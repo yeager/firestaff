@@ -1,3 +1,9 @@
+## 2026-12-18 — continue after regional iteration setup
+
+Extend the held-Run path beyond JP $550C and US $5492, and the idle
+path beyond $36A8. Verify subsequent source calls, scene scanout and
+interactive gameplay with original media.
+
 ## 2026-12-17 — connect the scene main gate
 
 The bounded $4050 to $A097 gate is verified against regional source. Connect it to the live timed owner and verify actual service returns, IRQs and scene entry from startup.

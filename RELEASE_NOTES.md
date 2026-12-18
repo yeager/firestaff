@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Advance native Theron regional field iteration and idle indexed CD
+  transfer, with original-media JP/US regression coverage.
+
 - Advance the native Theron nested field-copy path and reduce repeated pad
   signature lookup overhead.
 

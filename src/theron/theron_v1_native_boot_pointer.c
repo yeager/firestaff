@@ -239,6 +239,10 @@ static const BootInstruction boot_return_code[]={
     {0x3698,0xad,0xd1,0x37},
     {0x369b,0x8d,0x07,0x30},
     {0x369e,0x60,0x00,0x00},
+    /* $369F is the indexed stage $08 entry. */
+    {0x369f,0xad,0x01,0x30},
+    {0x36a2,0x8d,0xcc,0x37},
+    {0x36a5,0x20,0xd8,0x37},
     {0x36cc,0xad,0x01,0x30},
     {0x36cf,0x8d,0xcc,0x37},
     {0x36d2,0x20,0xd8,0x37},
@@ -396,6 +400,13 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         b->mpr[0]==0xff && b->mpr[1]==0xf8 && (b->mpr[2]==0x80 || b->mpr[2]==0x82) && b->mpr[7]==0);
     const BootInstruction *ins=boot_return_find(cpu->pc);
     BREQ(ins);
+    if (cpu->pc>=0x369fu && cpu->pc<=0x36a5u) {
+        BREQ(frame(b,cpu->sp,0,0x41,0x31) &&
+            frame(b,cpu->sp,4,0x17,0x31) &&
+            frame(b,cpu->sp,6,0x64,0x4f) &&
+            frame(b,cpu->sp,8,0xb1,0x49) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,10));
+    }
     if (cpu->pc>=0x4ef4u && cpu->pc<=0x4f10u) {
         uint8_t sl,sh,ol,oh;
         BREQ(b->mpr[2]==0x80 &&
@@ -578,10 +589,15 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         nz(&c,c.a); ++c.pc; n=2; break;
     case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
     case 0x7c:
-        BREQ((c.x==4 || c.x==6 || c.x==0x12) && rd(b,(uint16_t)(addr+c.x),&lo) &&
+        BREQ((c.x==4 || c.x==6 || c.x==0x10 || c.x==0x12) && rd(b,(uint16_t)(addr+c.x),&lo) &&
             rd(b,(uint16_t)(addr+c.x+1u),&hi));
         BREQ(c.x==4 ? (lo==0x9b && hi==0x32) :
-            c.x==6 ? (lo==0xe7 && hi==0x32) : (lo==0xcc && hi==0x36));
+            c.x==6 ? (lo==0xe7 && hi==0x32) :
+            c.x==0x10 ? (lo==0x9f && hi==0x36 &&
+                frame(b,c.sp,0,0x41,0x31) && frame(b,c.sp,4,0x17,0x31) &&
+                frame(b,c.sp,6,0x64,0x4f) && frame(b,c.sp,8,0xb1,0x49) &&
+                theron_v1_native_stage_root_frame(b,c.sp,10)) :
+                (lo==0xcc && hi==0x36));
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7; break;
     case 0xb1: {
         uint8_t h;
@@ -1834,6 +1850,7 @@ static bool stage49_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
 bool theron_v1_native_stage_49d3_owns(uint16_t pc)
 {
     switch(pc) {
+    case 0x49ab: case 0x49ad: case 0x49af: case 0x49b2:
     case 0x49d3: case 0x49d5: case 0x49d8:
     case 0x49e1: case 0x49e2: case 0x49e4: case 0x49e7:
     case 0x4bd2: case 0x4bd5: case 0x4bd8: case 0x4bdb:
@@ -1916,10 +1933,19 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
                  stream_parent(b,cpu->sp,2)) off=4;
         else return false;
     } else if (pc>=0x49e1u && pc<=0x49e7u) {
-        if (!stage49_frame(b,cpu->sp,0,0x49d4)) return false;
+        if (!stage49_frame(b,cpu->sp,0,0x49d4) &&
+            !stage49_frame(b,cpu->sp,0,0x49ac)) return false;
         off=2;
     }
     if (!theron_v1_native_stage_root_frame(b,cpu->sp,off)) return false;
+    if (pc>=0x49abu && pc<=0x49b2u) {
+        /* Dispatch ID $45 reads one stream byte and calls stage service $08. */
+        static const uint8_t root[]={0x44,0x34,0xa9,0x08,0x20,0x5e,0x4f,0x80,0x24};
+        for (unsigned i=0;i<sizeof root;i++) {
+            uint8_t v;
+            if (!rd(b,(uint16_t)(0x49abu+i),&v) || v!=root[i]) return false;
+        }
+    }
     struct {uint16_t addr; const uint8_t *bytes; size_t len;} blocks[]={
         {0x49d3,stream,sizeof stream},{0x49e1,reader,sizeof reader},
         {0x4bd2,service,sizeof service},{0x4f31,table,sizeof table}};
@@ -1933,6 +1959,10 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
     unsigned n=0;
     uint8_t lo,hi;
     switch(pc) {
+    case 0x49ab: if (!boot_call(b,&c,0x49ac,0x49e1)) return false; n=8; break;
+    case 0x49ad: c.a=8; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x49af: if (!boot_call(b,&c,0x49b1,0x4f5e)) return false; n=7; break;
+    case 0x49b2: c.pc=0x49d8; n=4; break;
     case 0x49d3: if (!boot_call(b,&c,0x49d4,0x49e1)) return false; n=8; break;
     case 0x49d5: if (!boot_call(b,&c,0x49d7,0x4bd2)) return false; n=7; break;
     case 0x49d8: c.pc=0x40f5; n=4; break;
@@ -1946,7 +1976,10 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
         nz(&c,c.a); c.pc+=2; n=7; break;
     }
     case 0x49e4: if (!wr(b,0x4ec2,c.a)) return false; c.pc+=3; n=5; break;
-    case 0x49e7: if (!boot_return(b,&c,0x49d4)) return false; n=7; break;
+    case 0x49e7:
+        if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x49ac) ? 0x49ac : 0x49d4))
+            return false;
+        n=7; break;
     case 0x4bd2: if (!boot_call(b,&c,0x4bd4,0x4f48)) return false; n=7; break;
     case 0x4bd5: if (!rd(b,0x4d7b,&c.a)) return false; nz(&c,c.a); c.pc+=3; n=5; break;
     case 0x4bd8: if (!wr(b,0x4ec1,c.a)) return false; c.pc+=3; n=5; break;

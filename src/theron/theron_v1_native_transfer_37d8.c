@@ -54,13 +54,19 @@ bool theron_v1_native_transfer_37d8_step(TheronV1SceneColdMappedBus *b,
     /* The stage caller can select any CD RAM bank as the live source. */
     bool stage_call=b->mpr[3]>=0x68 && b->mpr[3]<=0x87 &&
         frame(b,cpu->sp,sub ? 2u : 0u,0xf3,0x32);
+    bool indexed_call=b->mpr[3]==0x81 &&
+        frame(b,cpu->sp,sub ? 2u : 0u,0xa7,0x36) &&
+        frame(b,cpu->sp,sub ? 4u : 2u,0x41,0x31) &&
+        frame(b,cpu->sp,sub ? 8u : 6u,0x17,0x31) &&
+        frame(b,cpu->sp,sub ? 10u : 8u,0x64,0x4f) &&
+        frame(b,cpu->sp,sub ? 12u : 10u,0xb1,0x49);
     if ((sub && !frame(b,cpu->sp,0,0xda,0x37)) ||
-        (!stage_call && (b->mpr[3]!=0x81 ||
+        (!stage_call && !indexed_call && (b->mpr[3]!=0x81 ||
             !frame(b,cpu->sp,sub ? 2u : 0u,0xd4,0x36))) ||
         !frame(b,cpu->sp,sub ? 4u : 2u,0x41,0x31)) return false;
     /* Both callers execute the same RAM transfer routine. */
     uint8_t v;
-    uint16_t call=stage_call ? 0x32f1 : 0x36d2;
+    uint16_t call=stage_call ? 0x32f1 : indexed_call ? 0x36a5 : 0x36d2;
     if (!rd(b,call,&v) || v!=0x20 || !rd(b,call+1u,&v) || v!=0xd8 ||
         !rd(b,call+2u,&v) || v!=0x37) return false;
     for (unsigned i=0;i<sizeof code;i++)

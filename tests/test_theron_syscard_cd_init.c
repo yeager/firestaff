@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cd_init.h"
+#include "theron_v1_syscard_cd_context.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,4 +28,21 @@ static void run(bool nested)
     ram[0x1f8]^=1;
     assert(theron_v1_syscard_cd_init_step(&b,&c,&n)==THERON_CD_INIT_INVALID);
 }
-int main(void) { run(false); run(true); puts("CD initialization source passed"); }
+static void stage_banks(void)
+{
+    TheronV1SceneColdMappedBus b={0};
+    b.mpr[2]=0x80; b.mpr[3]=0x68;
+    assert(theron_v1_syscard_cd_stage_bank(&b));
+    for (unsigned first=0x6c;first<=0x84;first+=4) {
+        for (unsigned i=0;i<4;i++) b.mpr[3+i]=(uint8_t)(first+i);
+        assert(theron_v1_syscard_cd_stage_bank(&b));
+        b.mpr[5]^=1; assert(!theron_v1_syscard_cd_stage_bank(&b));
+    }
+    b.mpr[3]=0x88; b.mpr[4]=0x89; b.mpr[5]=0x8a; b.mpr[6]=0x8b;
+    assert(!theron_v1_syscard_cd_stage_bank(&b));
+    b.mpr[3]=0x6d; b.mpr[4]=0x6e; b.mpr[5]=0x6f; b.mpr[6]=0x70;
+    assert(!theron_v1_syscard_cd_stage_bank(&b));
+    b.mpr[2]=0x81; b.mpr[3]=0x6c;
+    assert(!theron_v1_syscard_cd_stage_bank(&b));
+}
+int main(void) { stage_banks(); run(false); run(true); puts("CD initialization source passed"); }

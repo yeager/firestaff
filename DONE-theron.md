@@ -1,3 +1,10 @@
+## 2026-12-18 — advance regional field iteration and idle dispatch
+
+The live JP and US held-Run paths execute the regional scale, transfer,
+advance and iteration setup. The idle path dispatches the indexed stage
+and returns from its live CD transfer. The CD bank predicate also rejects
+misaligned and incomplete bank windows. Dungeon play remains unverified.
+
 ## 2026-12-18 — advance the startup record scan
 
 - Verify $3A2E, $3965 and $3A5F through $4497 on live JP/US state.
