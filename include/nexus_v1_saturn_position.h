@@ -113,6 +113,20 @@ int nexus_v1_saturn_collision_retry_parameters(uint32_t response,
     uint8_t actor_mode, uint16_t heading, uint16_t heading_offset, int32_t scale,
     uint16_t *angle_out, int32_t *scale_out);
 
+typedef struct {
+    uint16_t angle;
+    int32_t scale;
+    int32_t probe_scale;
+} Nexus_V1_SaturnCollisionRetryCall;
+
+/* Prepare the source's second 06019100 call at 06018dd6. The actor
+ * contains the source bytes through offset 19, in Saturn byte order.
+ * Both calls use the actor's original placement at offset 40. Return
+ * zero without changing output when the retry is unavailable. */
+int nexus_v1_saturn_collision_retry_call(uint32_t response,
+    const uint8_t *actor, size_t actor_size, int32_t scale,
+    Nexus_V1_SaturnCollisionRetryCall *output);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

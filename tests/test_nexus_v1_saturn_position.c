@@ -137,6 +137,26 @@ int main(void)
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x10, 0));
         {
+            uint8_t actor[20] = {0};
+            Nexus_V1_SaturnCollisionRetryCall call = {0};
+            actor[14] = 0x00; actor[15] = 0x24;
+            CHECK(nexus_v1_saturn_collision_retry_call(0x40000012, actor,
+                sizeof(actor), 0x400, &call));
+            CHECK(call.angle == 0x4000 && call.scale == 0x366 &&
+                call.probe_scale == 0x9000);
+            actor[1] = 1;
+            CHECK(!nexus_v1_saturn_collision_retry_call(0x40000012, actor,
+                sizeof(actor), 0x400, &call));
+            CHECK(!nexus_v1_saturn_collision_retry_call(0x40000012, actor,
+                19, 0x400, &call));
+            CHECK(!nexus_v1_saturn_collision_retry_call(0x40000012, NULL,
+                sizeof(actor), 0x400, &call));
+            CHECK(!nexus_v1_saturn_collision_retry_call(0x40000012, actor,
+                sizeof(actor), 0x400, NULL));
+            CHECK(call.angle == 0x4000 && call.scale == 0x366 &&
+                call.probe_scale == 0x9000);
+        }
+        {
             uint16_t angle = 0x1234;
             int32_t scale = 123;
             CHECK(!nexus_v1_saturn_collision_retry_parameters(0x40010012, 1,

@@ -3034,6 +3034,12 @@ native helper matches the angle and scale passed to the source caller in
 all 155 cases. This capture covers one edge angle. The source interpreter
 checks the wider range of angle and scale inputs.
 
+`nexus_v1_saturn_collision_retry_call` also reads the source actor's
+heading, heading offset, mode and probe scale. The retry uses the original
+actor placement at offset 40. The paired output trace verifies that pointer
+and the probe scale in all 155 calls. The helper prepares the call only.
+Collision resolution and any further response remain with the caller.
+
 Run `scripts/verify_nexus_ymir_collision_retry.py <response> <input>
 <output> <native-library>` against the paired trace directories. The
 captures and checksum manifest are retained outside Git in

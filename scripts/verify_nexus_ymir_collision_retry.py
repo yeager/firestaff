@@ -9,6 +9,11 @@ import hashlib
 from pathlib import Path
 
 
+class RetryCall(ctypes.Structure):
+    _fields_ = [("angle", ctypes.c_uint16), ("scale", ctypes.c_int32),
+                ("probe_scale", ctypes.c_int32)]
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -89,6 +94,10 @@ def main():
         ctypes.POINTER(ctypes.c_int32),
     ]
     retry.restype = ctypes.c_int
+    call = lib.nexus_v1_saturn_collision_retry_call
+    call.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t,
+                     ctypes.c_int32, ctypes.POINTER(RetryCall)]
+    call.restype = ctypes.c_int
     count = 0
     for frame in sorted(expected, key=int):
         require(
@@ -126,6 +135,15 @@ def main():
                 and angle_out.value == (number(after, "r6") & 0xFFFF)
                 and scale_out.value == ctypes.c_int32(number(after, "r5")).value,
                 f"Retry parameters differ at frame {frame}",
+            )
+            actor_bytes = (ctypes.c_uint8 * 20).from_buffer_copy(ram[actor:actor + 20])
+            result = RetryCall()
+            require(
+                call(response, actor_bytes, len(actor_bytes), scale, ctypes.byref(result)) == 1
+                and result.angle == angle_out.value and result.scale == scale_out.value
+                and number(after, "r4") == number(before, "r14") + 40
+                and result.probe_scale == ctypes.c_int32(number(after, "r7")).value,
+                f"Retry call differs at frame {frame}",
             )
             count += 1
     require(count, "No live retry calls")
