@@ -20577,6 +20577,7 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
     state->csbFmtownsUtilityCsbDialogStage = 0;
     state->csbFmtownsUtilityJapaneseEditorActive = 0;
+    state->csbFmtownsUtilityStrokeActive = 0;
     state->csbFmtownsUtilityAckVblanksRemaining = 0u;
     state->csbFmtownsUtilityAckVblankPhase = 0u;
     state->csbFmtownsUtilitySaveDialogActive = 0;
@@ -20770,7 +20771,7 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
 }
 
 static int m11_csb_fmtowns_utility_draw_portrait_pixel(
-    M11_GameViewState *state, int source_x, int source_y)
+    M11_GameViewState *state, int source_x, int source_y, int update_undo)
 {
     uint8_t chunky[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
     uint16_t champion;
@@ -20787,12 +20788,14 @@ static int m11_csb_fmtowns_utility_draw_portrait_pixel(
     }
     /* ReDMCSB CEDT006.C F7037/F7044: retain one source-format undo copy,
      * change the selected indexed pixel, then return through F7252. */
-    memcpy(state->csbFmtownsUtilityUndoPortrait,
-           state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
-           sizeof(state->csbFmtownsUtilityUndoPortrait));
-    state->csbFmtownsUtilityUndoModified =
-        state->csbFmtownsUtilityPortraitModified[champion];
-    state->csbFmtownsUtilityUndoAvailable = 1;
+    if (update_undo) {
+        memcpy(state->csbFmtownsUtilityUndoPortrait,
+               state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
+               sizeof(state->csbFmtownsUtilityUndoPortrait));
+        state->csbFmtownsUtilityUndoModified =
+            state->csbFmtownsUtilityPortraitModified[champion];
+        state->csbFmtownsUtilityUndoAvailable = 1;
+    }
     {
         uint8_t color = state->csbFmtownsUtilitySelectedColor;
         if (state->csbFmtownsUtilityJapaneseEditorActive &&
@@ -21368,6 +21371,8 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                         DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0 ||
         !state->csbBootProfile) return M11_GAME_INPUT_REDRAW;
     memset(&hit, 0, sizeof(hit));
+    if (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)
+        state->csbFmtownsUtilityStrokeActive = 0;
     if (state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage) {
         char path[FSP_PATH_MAX];
@@ -21832,9 +21837,12 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
         if (!m11_csb_fmtowns_utility_draw_portrait_pixel(
-                state, (x - 157) / 3, (y - 60) / 3)) {
+                state, (x - 157) / 3, (y - 60) / 3, 1)) {
             return M11_GAME_INPUT_IGNORED;
         }
+        state->csbFmtownsUtilityStrokeActive = 1;
+        state->csbFmtownsUtilityStrokeX = (x - 157) / 3;
+        state->csbFmtownsUtilityStrokeY = (y - 60) / 3;
         return M11_GAME_INPUT_REDRAW;
     }
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0 ||
@@ -44645,8 +44653,10 @@ void M11_GameView_SetPauseReason(M11_GameViewState* state,
     previous = state->pauseReasons;
     if (enabled) state->pauseReasons |= reason;
     else state->pauseReasons &= ~reason;
-    if (state->pauseReasons & ~previous)
+    if (state->pauseReasons & ~previous) {
+        state->csbFmtownsUtilityStrokeActive = 0;
         fs_gesture_recognizer_reset();
+    }
     paused = state->pauseReasons != 0u;
     if (!previous && paused) {
         state->hostPauseStartedUs = SDL_GetTicksNS() / UINT64_C(1000);
@@ -54397,6 +54407,30 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityStrokeActive) {
+        /* CEDT006.C F7050/F7045 samples the held pointer while it stays
+         * inside the zoom box. F7037 snapshots once before the stroke. */
+        int scale = state->csbFmtownsUtilityJapaneseEditorActive ? 2 : 1;
+        int logical_x = x < 0 ? -1 : x / scale;
+        int logical_y = y < 0 ? -1 : y / scale;
+        int px, py;
+        if (logical_x < 157 || logical_x > 252 ||
+            logical_y < 60 || logical_y > 146) {
+            state->csbFmtownsUtilityStrokeActive = 0;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        px = (logical_x - 157) / 3;
+        py = (logical_y - 60) / 3;
+        if (px == state->csbFmtownsUtilityStrokeX &&
+            py == state->csbFmtownsUtilityStrokeY) return M11_GAME_INPUT_IGNORED;
+        if (!m11_csb_fmtowns_utility_draw_portrait_pixel(state, px, py, 0)) {
+            state->csbFmtownsUtilityStrokeActive = 0;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        state->csbFmtownsUtilityStrokeX = px;
+        state->csbFmtownsUtilityStrokeY = py;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
         state->nexusState.hand_pointer_active) {
         int cursor_x, cursor_y;
@@ -54473,6 +54507,10 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     if (state && state->v1FoodCommandPending) return M11_GAME_INPUT_IGNORED;
     if (!state || !state->active ||
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityStrokeActive) {
+        state->csbFmtownsUtilityStrokeActive = 0;
         return M11_GAME_INPUT_IGNORED;
     }
     /* Theron Button I is an instantaneous controller event.  There is no

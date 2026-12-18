@@ -6112,6 +6112,28 @@ int main(void)
                               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
                           decoded[0] == 2u,
                       "F31J portrait input uses the source swatch mapping");
+                result = M11_GameView_HandlePointerMove(&view, 320, 120);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          csb_v1_fmtowns_portrait_decode_planar(
+                              view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
+                          decoded[1] == 2u &&
+                          memcmp(view.csbFmtownsUtilityUndoPortrait, mini_portraits.source_bytes[0],
+                                 sizeof(view.csbFmtownsUtilityUndoPortrait)) == 0,
+                      "F31J F7045 held motion paints without replacing the stroke undo");
+                CHECK(M11_GameView_HandlePointerMove(&view, 321, 121) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 ignores motion within the same source pixel");
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 320, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(!view.csbFmtownsUtilityStrokeActive &&
+                          M11_GameView_HandlePointerMove(&view, 326, 120) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 stops painting after release");
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 314, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_HandlePointerMove(&view, 0, 0);
+                CHECK(!view.csbFmtownsUtilityStrokeActive &&
+                          M11_GameView_HandlePointerMove(&view, 326, 120) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 ends the stroke when the pointer leaves the zoom box");
                 view.csbFmtownsUtilityEditCharacterIndex = 3u;
                 (void)M11_GameView_HandleCsbFmtownsUtilityTextKey(
                     &view, M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_LEFT);

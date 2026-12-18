@@ -1940,6 +1940,9 @@ typedef struct M11_GameViewState {
     uint8_t csbFmtownsUtilityPortraitModified[CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT];
     int csbFmtownsUtilityUndoModified;
     int csbFmtownsUtilityUndoAvailable;
+    int csbFmtownsUtilityStrokeActive;
+    int csbFmtownsUtilityStrokeX;
+    int csbFmtownsUtilityStrokeY;
     uint16_t csbFmtownsUtilitySelectedChampion;
     uint8_t csbFmtownsUtilitySelectedColor;
     CSB_V1_FmtownsUtilityFilePicker csbFmtownsUtilityFilePicker;
