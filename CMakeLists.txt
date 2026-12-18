@@ -71865,6 +71865,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_frontend_${region} PROPERTIES
             LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+        foreach(pad_byte IN ITEMS 6e40 7550)
+            add_test(NAME theron_v1_native_pad_corruption_${region}_${pad_byte} COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+                --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+                --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+            set_tests_properties(theron_v1_native_pad_corruption_${region}_${pad_byte} PROPERTIES
+                ENVIRONMENT "FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION=${pad_byte}"
+                LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        endforeach()
         add_test(NAME theron_v1_native_run_stage_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"

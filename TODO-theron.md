@@ -3461,3 +3461,8 @@ keyboard and mouse interaction on original JP and US media.
 The held-Run path reaches JP $5800 and US $5786 on original media. Continue
 the live regional loop and the next idle-bank $E009 return. Verify dungeon scanout
 and keyboard and mouse interaction before declaring native play complete.
+## 2026-12-18 — continue the regional service and idle dispatch
+
+Continue the held-Run service after JP $5419 and US $539F and the idle
+$49AB dispatch. Verify dungeon scanout and keyboard and mouse interaction
+on original media.

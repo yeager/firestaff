@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Advance the native Theron nested field-copy path and reduce repeated pad
+  signature lookup overhead.
+
 - Advance native Theron regional scene dispatch and correct repeated CD reads
   on the idle bank. Add native frame timing diagnostics. Dungeon play remains
   under development.

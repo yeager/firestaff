@@ -1,4 +1,5 @@
 #include "theron_v1_native_boot_pointer.h"
+#include "theron_v1_syscard_cd_context.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -404,10 +405,9 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+4u)),&oh) &&
             sl==0xe4 && sh==0x4b);
         if (ol==0xd7 && oh==0x49) {
-            /* The idle scene has the same command frame in the $6C RAM
-             * bank. Its enclosing stage stack still owns the return. */
-            bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
-                b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+            /* The idle scene uses the same command frame in a selected
+             * CD RAM window. Its enclosing stage stack owns the return. */
+            bool idle_bank=theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68;
             BREQ((b->mpr[3]==0x68 || idle_bank) &&
                 theron_v1_native_stage_root_frame(b,cpu->sp,4));
         }
@@ -423,8 +423,7 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         (cpu->pc>=0x3692u && cpu->pc<=0x369eu)) {
         uint8_t sl,sh;
         unsigned off=cpu->pc>=0x3692u ? 2u : 0u;
-        bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
-            b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+        bool idle_bank=theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68;
         BREQ((b->mpr[3]==0x68 || (idle_bank && frame(b,cpu->sp,off,0x41,0x31))) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+1u)),&sl) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+2u)),&sh) &&
@@ -1882,8 +1881,7 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
         else if (direct) off=6;
         else if (!lookup && !transfer) return false;
         else if (stage49_frame(b,cpu->sp,4,0x49d7)) {
-            bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
-                b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+            bool idle_bank=theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68;
             if (transfer && b->mpr[3]!=0x68 && !idle_bank) return false;
             off=6;
         } else if (transfer && stage49_frame(b,cpu->sp,4,0x4bd4) &&
@@ -2074,8 +2072,7 @@ bool theron_v1_native_stage_3879_step(TheronV1SceneColdMappedBus *b,
     if ((sub && !stage49_frame(b,cpu->sp,0,0x387d)) ||
         !stage49_frame(b,cpu->sp,off,0x4f0d) ||
         !stage49_frame(b,cpu->sp,off+2u,0x4be4)) return false;
-    bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
-        b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+    bool idle_bank=theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68;
     if (idle_bank && stage49_frame(b,cpu->sp,off+4u,0x49d7)) off+=6u;
     else if (b->mpr[3]==0x68 && stage49_frame(b,cpu->sp,off+4u,0x42f4)) off+=6u;
     else if (b->mpr[3]==0x68 && stage49_frame(b,cpu->sp,off+4u,0x49d7)) off+=6u;

@@ -591,3 +591,14 @@ caller frames, then reaches the next $E009 call via $4EF4 and $3879. Full dungeo
 Short host clicks are retained until the game reads the button nibble, including
 presses and releases between source pad samples. Keyboard takeover, focus loss
 and invalidated cursor targets cancel a pending steered click.
+
+The held-Run path now executes the nested pointer and field copies through
+the JP $5555 or US $54DB call. The pad-loop signature check compares live
+CD RAM while retaining its validity checks. Original-media tests exercise
+both regions through the nested call.
+
+The regional service prefix and loop continue to JP $5419 and US $539F.
+Idle CD reads retain the selected aligned four-bank window. The live idle
+tests traverse multiple windows and reach $49AB, which remains a boundary.
+Fault-injection tests change only live RAM and verify rejection of corrupted
+pad signatures in both regions.

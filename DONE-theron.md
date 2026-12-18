@@ -14567,3 +14567,9 @@ debug output reports frame rate and stop state.
 Host button edges survive cursor steering and are consumed on the source
 button-nibble read. Focus loss and keyboard takeover cancel pending steering.
 Focused tests cover clicks between samples and physical button holds.
+## 2026-12-18 — verify regional service and idle bank windows
+
+Original-media held-Run tests reach JP $5419 and US $539F through the
+nested item service. Idle tests traverse aligned CD RAM windows to $49AB.
+The live pad signature checks reject corrupted RAM in both regions, and
+the contiguous comparison reduces repeated bus lookup overhead.

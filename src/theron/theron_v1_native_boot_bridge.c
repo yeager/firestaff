@@ -6,6 +6,7 @@
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_game_ram_irq.h"
 #include "theron_v1_native_irq_graphics.h"
@@ -565,11 +566,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return fail(b);
             bool original_caller=v[2]==0x40 && v[3]==0x48;
             bool descriptor_caller=false, stage_caller=false;
-            /* The idle transfer can retain the selected CD bank $6C.
-             * Its $3141 caller frame distinguishes this path from other
-             * uses of the same RAM service. */
-            bool idle_bank=h->bus.mpr[3]==0x6c && h->bus.mpr[4]==0x6d &&
-                h->bus.mpr[5]==0x6e && h->bus.mpr[6]==0x6f;
+            /* The idle transfer retains the selected CD RAM window.
+             * Its $3141 caller frame distinguishes this RAM service. */
+            bool idle_bank=theron_v1_syscard_cd_stage_bank(&h->bus) &&
+                h->bus.mpr[3]!=0x68;
             if (v[2]==0xfa && v[3]==0x32 && h->bus.mpr[2]==0x80 &&
                 (h->bus.mpr[3]==0x68 || idle_bank)) {
                 uint8_t call[3];
@@ -577,7 +577,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     if (!theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x32f8u+i),&call[i]))
                         return fail(b);
                 bool parent=true;
-                if (h->bus.mpr[3]==0x6c) {
+                if (idle_bank) {
                     uint8_t lo,hi;
                     parent=theron_v1_scene_cold_bus_read(&h->bus,
                         (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+5u)),&lo) &&
