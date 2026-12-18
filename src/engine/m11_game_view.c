@@ -11077,7 +11077,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
             static const uint8_t text[] = {0x8b, 0x4e, 0x82, 0xab, 0x82, 0xeb, '!', 0};
             if (csb_v1_media720_f0379_rest_japanese_origin(
                     profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-                    1, &x, &y))
+                    0, &x, &y))
                 (void)csb_v1_f31j_japanese_label_raster(text, sizeof(text),
                     m11_csb_f31j_inscription_glyph, NULL, framebuffer,
                     (size_t)framebufferWidth, framebufferWidth, framebufferHeight,
@@ -11086,7 +11086,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                    M11_Font_ResolvedGraphicIndex(&state->originalFont) == M11_FONT_GRAPHIC_INDEX_PC34 &&
                    csb_v1_media720_f0379_rest_text_origin(
                        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-                       1, 7u, &x, &y)) {
+                       0, 7u, &x, &y)) {
             const char *text = "WAKE UP";
             for (int i = 0; text[i]; ++i)
                 (void)M11_Font_DrawChar(&state->originalFont, framebuffer,

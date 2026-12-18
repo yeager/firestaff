@@ -6564,10 +6564,10 @@ int main(void)
                 unsigned char *rest = malloc(320u * 200u);
                 valid = jp ? csb_v1_media720_f0379_rest_japanese_origin(
                                  bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                                 1, &x, &y) :
+                                 0, &x, &y) :
                              csb_v1_media720_f0379_rest_text_origin(
                                  bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                                 1, 7u, &x, &y);
+                                 0, 7u, &x, &y);
                 if (rest && valid) {
                     memset(rest, 0xff, 320u * 200u);
                     M11_GameView_Draw(&view, rest, 320, 200);
@@ -6593,7 +6593,9 @@ int main(void)
                     for (int row = jp ? 50 : 42; row < 200; ++row) {
                         int in_box = jp ? ((row >= 50 && row < 83) ||
                                             (row >= 85 && row < 157) || row >= 159) :
-                                           ((row >= 42 && row < 75) || row >= 77);
+                                           ((row >= 42 && row < 75) ||
+                                            (row >= 77 && row < 122) ||
+                                            (row >= 124 && row < 169));
                         if (!in_box) continue;
                         for (int col = 233; col < 320; ++col)
                             if (((col ^ row) & 1) == 0 && (rest[row * 320 + col] & 15u))
