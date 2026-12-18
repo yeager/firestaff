@@ -151,6 +151,34 @@ static int check_western_native_menu(const char *environment_name, int region)
                 }
             }
     }
+    /* Configuration uses the same live marker descriptors as the main menu. */
+    for (row = 0; ok && row < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++row) {
+        size_t image, palette;
+        unsigned x, y, side;
+        menu.configuration_active = 1;
+        menu.configuration_row = NEXUS_V1_RETAIL_CONFIGURATION_MUSIC;
+        menu.marker_clock.frame = (uint16_t)row;
+        nexus_fb_init(frame);
+        ok = nexus_v1_title_menu_marker_span(row, &image, &palette) &&
+             nexus_v1_retail_title_menu_render(&title, &menu, frame, 0);
+        for (side = 0; ok && side < 2U; ++side)
+            for (y = 0; ok && y < 24U; ++y) for (x = 0; ok && x < 24U; ++x) {
+                unsigned sx = side ? 23U - x : x;
+                size_t dot = y * 24U + sx;
+                unsigned packed = title.retail_menu_source_bytes[image + dot / 2U];
+                unsigned index = (dot & 1U) ? packed & 15U : packed >> 4U;
+                size_t dest = (60U + y) * NEXUS_FB_W + (side ? 234U : 10U) + x;
+                if (index) {
+                    const uint8_t *p = title.retail_menu_source_bytes + palette + index * 2U;
+                    unsigned word = ((unsigned)p[0] << 8U) | p[1];
+                    unsigned r = ((word & 31U) * 8U * 31U) / 32U;
+                    unsigned g = (((word >> 5U) & 31U) * 8U * 31U) / 32U;
+                    unsigned b = (((word >> 10U) & 31U) * 8U * 31U) / 32U;
+                    if (frame->palette[frame->color_buffer[dest]] !=
+                        (UINT32_C(0xff000000) | (r << 16U) | (g << 8U) | b)) ok = 0;
+                }
+            }
+    }
     if (ok) {
         /* A regional label must match the actual source bytes. */
         menu.configuration_active = 0;
@@ -227,6 +255,16 @@ static int check_live_layout_pointer(M11_GameViewState *state, Nexus_TitleScreen
          !state->nexusState.retail_title_menu.configuration_active;
     label->x = original_x;
     state->nexusState.retail_title_menu = saved;
+    if (ok) {
+        Nexus_V1_RetailTitleMenuState *menu = &state->nexusState.retail_title_menu;
+        menu->selection = NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION;
+        menu->configuration_active = 1;
+        menu->marker_clock.frame = 14;
+        menu->marker_clock.timer = 1;
+        (void)M11_GameView_AdvanceIdleTick(state);
+        ok = menu->marker_clock.frame == 0 && menu->marker_clock.timer == 4;
+        state->nexusState.retail_title_menu = saved;
+    }
     return ok;
 }
 

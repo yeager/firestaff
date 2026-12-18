@@ -36,7 +36,7 @@ int main(int argc, char **argv)
     int stereo;
     int easy;
     int gauge;
-    int animation_frame;
+    int marker_frame;
     int source_region = NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH;
     int result = 1;
 
@@ -46,13 +46,13 @@ int main(int argc, char **argv)
         !parse_int(argv[5], &stereo) ||
         !parse_int(argv[6], &easy) ||
         !parse_int(argv[7], &gauge) ||
-        !parse_int(argv[8], &animation_frame) ||
+        !parse_int(argv[8], &marker_frame) || marker_frame >= 15 ||
         row > NEXUS_V1_RETAIL_CONFIGURATION_EXIT || music > 1 ||
         stereo > 1 || easy > 1 || gauge > 1 ||
         (argc == 10 && strcmp(argv[9], "japanese") != 0 &&
          strcmp(argv[9], "english") != 0 && strcmp(argv[9], "french") != 0)) {
         fprintf(stderr,
-                "usage: %s TITLE.BIN OUTPUT ROW MUSIC STEREO EASY GAUGE FRAME [english|japanese|french]\n",
+                "usage: %s TITLE.BIN OUTPUT ROW MUSIC STEREO EASY GAUGE MARKER [english|japanese|french]\n",
                 argc > 0 ? argv[0] : "probe_nexus_retail_configuration_renderer");
         return 2;
     }
@@ -95,11 +95,12 @@ int main(int argc, char **argv)
     state.stereo_enabled = stereo;
     state.easy_level_enabled = easy;
     state.monster_gauge_enabled = gauge;
+    state.marker_clock.frame = (uint16_t)marker_frame;
     framebuffer = calloc(1, sizeof(*framebuffer));
     rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
     if (!framebuffer || !rgba ||
         !nexus_v1_retail_title_menu_render_rgba(&title, &state, framebuffer,
-            animation_frame, rgba, NEXUS_FB_W * NEXUS_FB_H * 4U)) {
+            0, rgba, NEXUS_FB_W * NEXUS_FB_H * 4U)) {
         fprintf(stderr, "retail Configuration renderer rejected the input\n");
         goto cleanup;
     }

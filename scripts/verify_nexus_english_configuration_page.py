@@ -42,7 +42,8 @@ MARKER_FRAMES = (
     (0x0E16, 0x0DF6), (0x0F66, 0x0F46), (0x10B6, 0x1096),
     (0x1206, 0x11E6), (0x1356, 0x1336), (0x14A6, 0x1486),
 )
-MARKER_FRAME_STARTS = (0, 2, 4, 7, 9, 12, 14, 17, 19, 22, 24, 27, 29, 32, 34)
+# The retained capture table starts at retail marker ID 0x33e.
+CAPTURE_MARKER_FIRST_FRAME = 8
 MARKER_VISIBLE_TEXELS = (213, 192, 180, 185, 186, 184, 195, 188, 196, 196, 196, 184, 192, 194, 191)
 
 
@@ -53,7 +54,6 @@ class PageCase:
     stereo: int
     easy: int
     gauge: int
-    animation_frame: int
     marker_frame: int
     marker_color: int
     marker_y: int
@@ -61,13 +61,13 @@ class PageCase:
 
 
 CASES = {
-    "initial": PageCase(0, 1, 1, 0, 1, 0, 0, 0x52F0, 60, 234),
-    "music_off": PageCase(0, 0, 1, 0, 1, 22, 9, 0x5290, 60, 234),
-    "sound_selected": PageCase(1, 1, 1, 0, 1, 22, 9, 0x5290, 83, 295),
-    "mono_selected": PageCase(1, 1, 0, 0, 1, 7, 3, 0x5320, 83, 295),
-    "easy_level": PageCase(2, 1, 1, 1, 1, 22, 9, 0x5290, 106, 271),
-    "monster_gauge_off": PageCase(3, 1, 1, 0, 0, 22, 9, 0x5290, 128, 233),
-    "exit_selected": PageCase(4, 1, 1, 0, 1, 22, 9, 0x5290, 175, 68),
+    "initial": PageCase(0, 1, 1, 0, 1, 0, 0x52F0, 60, 234),
+    "music_off": PageCase(0, 0, 1, 0, 1, 9, 0x5290, 60, 234),
+    "sound_selected": PageCase(1, 1, 1, 0, 1, 9, 0x5290, 83, 295),
+    "mono_selected": PageCase(1, 1, 0, 0, 1, 3, 0x5320, 83, 295),
+    "easy_level": PageCase(2, 1, 1, 1, 1, 9, 0x5290, 106, 271),
+    "monster_gauge_off": PageCase(3, 1, 1, 0, 0, 9, 0x5290, 128, 233),
+    "exit_selected": PageCase(4, 1, 1, 0, 1, 9, 0x5290, 175, 68),
 }
 
 
@@ -266,7 +266,7 @@ def verify_production_renderer(root: Path, title: bytes, title_path: Path,
             subprocess.run([
                 str(binary), str(title_path), str(output),
                 str(case.row), str(case.music), str(case.stereo),
-                str(case.easy), str(case.gauge), str(case.animation_frame),
+                str(case.easy), str(case.gauge), str((case.marker_frame + CAPTURE_MARKER_FIRST_FRAME) % 15),
                 source_region,
             ], check=True, cwd=root)
             rendered = output.read_bytes()

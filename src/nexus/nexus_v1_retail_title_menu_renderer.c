@@ -32,29 +32,12 @@ static int render_nbg0_menu(const Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuSprite *sprites, size_t count,
     Nexus_Framebuffer *framebuffer, int show_nbg0, uint8_t *rgba);
 
-typedef struct {
-    uint32_t source_offset;
-    uint32_t palette_offset;
-} Nexus_V1_RetailMenuMarkerFrame;
-
-static const Nexus_V1_RetailMenuMarkerFrame k_english_configuration_marker_frames[] = {
-    {0x15f6,0x15d6}, {0x1746,0x1726}, {0x1896,0x1876}, {0x19e6,0x19c6},
-    {0x1b36,0x1b16}, {0x1c86,0x1c66}, {0x1dd6,0x1db6}, {0x0b76,0x0b56},
-    {0x0cc6,0x0ca6}, {0x0e16,0x0df6}, {0x0f66,0x0f46}, {0x10b6,0x1096},
-    {0x1206,0x11e6}, {0x1356,0x1336}, {0x14a6,0x1486}
-};
-
-static const int k_english_configuration_marker_frame_start[] = {
-    0, 2, 4, 7, 9, 12, 14, 17, 19, 22, 24, 27, 29, 32, 34
-};
-
 static int render_retail_configuration_page(
     const Nexus_TitleScreen *title,
     const uint8_t *source,
     size_t source_size,
     const Nexus_V1_RetailTitleMenuState *state,
-    Nexus_Framebuffer *framebuffer,
-    int animation_frame, uint8_t *rgba)
+    Nexus_Framebuffer *framebuffer, uint8_t *rgba)
 {
     Nexus_V1_RetailTitleMenuSprite sprites[18];
     const uint32_t active_palette = 0x170aa;
@@ -95,26 +78,16 @@ static int render_retail_configuration_page(
     uint8_t gauge_off_base = state->monster_gauge_enabled
                                  ? NEXUS_TITLE_MENU_INACTIVE_TEXT_COLOR_BASE
                                  : NEXUS_TITLE_MENU_TEXT_COLOR_BASE;
-    int marker_phase = animation_frame % 37;
-    size_t marker_frame = 0;
+    size_t marker_image, marker_palette;
 
     if (state->configuration_row < NEXUS_V1_RETAIL_CONFIGURATION_MUSIC ||
         state->configuration_row > NEXUS_V1_RETAIL_CONFIGURATION_EXIT ||
         (state->music_enabled != 0 && state->music_enabled != 1) ||
         (state->stereo_enabled != 0 && state->stereo_enabled != 1) ||
         (state->easy_level_enabled != 0 && state->easy_level_enabled != 1) ||
-        (state->monster_gauge_enabled != 0 &&
-         state->monster_gauge_enabled != 1)) {
-        return 0;
-    }
-    if (marker_phase < 0) {
-        marker_phase += 37;
-    }
-    while (marker_frame + 1 < sizeof(k_english_configuration_marker_frame_start) /
-                                      sizeof(k_english_configuration_marker_frame_start[0]) &&
-           marker_phase >= k_english_configuration_marker_frame_start[marker_frame + 1]) {
-        ++marker_frame;
-    }
+        (state->monster_gauge_enabled != 0 && state->monster_gauge_enabled != 1) ||
+        !nexus_v1_title_menu_marker_span(state->marker_clock.frame,
+                                       &marker_image, &marker_palette)) return 0;
 
 #define ADD_CONFIG_SPRITE(offset, w, h, x, y, palette, base, flip) \
     do { \
@@ -145,14 +118,12 @@ static int render_retail_configuration_page(
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
     if (state->configuration_row <= NEXUS_V1_RETAIL_CONFIGURATION_EXIT) {
         int marker_y = row_y[state->configuration_row];
-        const Nexus_V1_RetailMenuMarkerFrame *marker =
-            &k_english_configuration_marker_frames[marker_frame];
-        ADD_CONFIG_SPRITE(marker->source_offset,24,24,10,marker_y,
-                          marker->palette_offset,
+        ADD_CONFIG_SPRITE(marker_image,24,24,10,marker_y,
+                          marker_palette,
                           NEXUS_TITLE_MENU_ICON_COLOR_BASE,0);
-        ADD_CONFIG_SPRITE(marker->source_offset,24,24,
+        ADD_CONFIG_SPRITE(marker_image,24,24,
                           marker_right_x[state->configuration_row],marker_y,
-                          marker->palette_offset,
+                          marker_palette,
                           NEXUS_TITLE_MENU_ICON_COLOR_BASE,1);
     }
 #undef ADD_CONFIG_SPRITE
@@ -349,6 +320,7 @@ static int render_title_menu(const Nexus_TitleScreen *title,
         title->retail_menu_source_size != NEXUS_TITLE_BIN_BYTES) {
         return 0;
     }
+    (void)animation_frame;
     source = title->retail_menu_source_bytes;
     source_size = title->retail_menu_source_size;
     source_hash = fnv1a64(source, source_size);
@@ -363,7 +335,7 @@ static int render_title_menu(const Nexus_TitleScreen *title,
             return 0;
         }
         return render_retail_configuration_page(title, source, source_size, state,
-                                                 framebuffer, animation_frame, rgba);
+                                                 framebuffer, rgba);
     }
     if (!((title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
            source_hash == NEXUS_TITLE_BIN_JAPANESE_FNV1A64) ||

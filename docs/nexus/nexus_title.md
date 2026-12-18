@@ -1000,3 +1000,9 @@ such frames without modifying its destination.
 
 The standalone Configuration verifier compares every RGBA pixel over a black
 underlay against independently decoded retail source spans for all seven states.
+
+Configuration markers now use the same live 15-frame descriptor clock as the
+main menu. The clock advances while Configuration is open and retains its
+phase when returning. The two-unit host tick follows the observed main-menu
+cadence. The Configuration entry phase has not been independently measured
+across a full input transition.
