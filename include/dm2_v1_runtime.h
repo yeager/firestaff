@@ -1862,6 +1862,23 @@ typedef struct {
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source);
+/* SKW_DRAW_ITEM_SURVEY source identity for a live leader-hand record. Names
+ * and graphics are resolved through the admitted DB record pool and GDAT.
+ * image_field is 0xff when source animation state is not safely available. */
+typedef struct {
+    uint8_t valid;
+    uint8_t db_type;
+    uint8_t category;
+    uint8_t item_type;
+    uint8_t image_field;
+    uint8_t name_valid;
+    uint8_t weight_valid;
+    uint16_t source_record;
+    int32_t weight_tenths;
+    char name[64];
+} DM2_V1_RuntimeItemSurveySource;
+int dm2_v1_runtime_get_leader_hand_item_survey_source(
+    DM2_V1_RuntimeItemSurveySource *out_source);
 /* Dispatch SKProject c_events.cpp::DM2_CLICK_ITEM_SLOT for source table
  * entries 0..37. Entries 0..7 address the other champions' hands; entries
  * 8..37 address the selected hero's 30 CHARSHEET slots. */

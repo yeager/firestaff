@@ -28928,6 +28928,84 @@ int dm2_v1_runtime_get_inventory_icon_source(
     return 1;
 }
 
+int dm2_v1_runtime_get_leader_hand_item_survey_source(
+    DM2_V1_RuntimeItemSurveySource *out_source)
+{
+    DM2_V1_RuntimeItemSurveySource result;
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SourceItemNameReceipt name;
+    DM2_V1_SourceItemWeightReceipt weight;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_AssetLoader *loader;
+    uint16_t record_word;
+    uint16_t icon_dbspec = 0u;
+    size_t name_length;
+
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    memset(&result, 0, sizeof(result));
+    result.image_field = 0xffu;
+    if (!out_source || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || !rt->boot ||
+        rt->leader_hand_object > 0xffffu ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot))) return 0;
+
+    record_word = (uint16_t)rt->leader_hand_object;
+    result.db_type = (uint8_t)dm2_v1_record_handle_pool((int16_t)record_word);
+    /* Scrolls use DRAW_SCROLL_TEXT. Keep this first binding to ordinary item
+     * survey data and leave scroll-document rendering on its own route. */
+    if (result.db_type < 5u || result.db_type > 10u ||
+        result.db_type == 7u) return 0;
+    if (!dm2_v1_query_source_item_name_receipt(
+            record_word, &rt->record_pools, loader, &name) ||
+        !name.accepted || !name.gdat.accepted ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            record_word, &rt->record_pools, &result.category,
+            &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            record_word, &rt->record_pools, &result.item_type,
+            &cls2_receipt) || !cls2_receipt.valid) return 0;
+
+    result.source_record = record_word;
+    if (dm2_v1_query_source_item_weight(
+            record_word, &rt->record_pools, loader, &weight) &&
+        weight.valid && !weight.blocked && weight.final_weight >= 0 &&
+        weight.final_weight <= INT16_MAX) {
+        result.weight_valid = 1u;
+        result.weight_tenths = weight.final_weight;
+    }
+    result.name_valid = 1u;
+    if (name.cls1 == 0x15u && name.cls2 == 0u) {
+        /* GET_ITEM_NAME replaces this generic GDAT string with the owning
+         * champion's name for a bones record. Do not display a wrong label. */
+        result.name_valid = 0u;
+    } else {
+        name_length = strlen(name.gdat.text);
+        if (name_length >= sizeof(result.name)) return 0;
+        memcpy(result.name, name.gdat.text, name_length + 1u);
+    }
+
+    /* DOS item survey calls GET_ITEM_ICON_ANIM_FRAME(record, 0x26, 1).
+     * Static items use field 0x18. Do not advance or fake random/charge
+     * animation state from a framebuffer redraw. */
+    if (!dm2_v1_query_gdat_entry_data_index(
+            loader, (int)result.category, (int)result.item_type,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 6, &icon_dbspec) ||
+        (icon_dbspec & 0x001fu) == 0u) {
+        DM2_V1_GdatEntryQueryReceipt image;
+        if (dm2_v1_query_gdat_entry_if_loadable(
+                loader, (int)result.category, (int)result.item_type,
+                DM2_GDAT_ENTRY_TYPE_IMAGE, 0x18, &image) &&
+            image.loadable_raw)
+            result.image_field = 0x18u;
+    }
+    result.valid = 1u;
+    *out_source = result;
+    return 1;
+}
+
 typedef struct {
     DM2_V1_RuntimeState *rt;
     uint16_t scene_rain;

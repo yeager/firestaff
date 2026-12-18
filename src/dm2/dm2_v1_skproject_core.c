@@ -8163,9 +8163,12 @@ static int32_t dm2_v1_skproject_query_item_value_depth(
             }
             child_db_type = dm2_v1_skproject_item_db_type(child);
             if (record->is_moneybox && child_db_type == 10) {
-                uint16_t w2 = child_record->w2;
-                uint16_t charge = dm2_v1_skproject_add_item_charge(
-                    child, &w2, 0, 0);
+                /* SKW_QUERY_ITEM_VALUE (SKWINDOS/dm2byh.cpp:1371-1374)
+                 * treats a moneybox DB10 record's W2 bits 8..13 as the
+                 * currency stack count. This is separate from ADD_ITEM_CHARGE
+                 * for DB10, which reads bits 14..15. */
+                uint16_t charge =
+                    (uint16_t)((child_record->w2 >> 8) & 0x003fu);
 
                 int32_t coin_base =
                     dm2_v1_skproject_gdat_word_value(child_record, cls4);

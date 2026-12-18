@@ -96993,6 +96993,267 @@ static int m11_draw_dm2_dos_skill_panel(
     return 1;
 }
 
+static int m11_draw_dm2_item_survey_image(
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    uint8_t category, uint8_t index, uint8_t field,
+    uint16_t rect_number, uint8_t transparent_index)
+{
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *pixels;
+    int width = 0, height = 0;
+    int valid = 1;
+
+    if (!loader || !framebuffer || framebuffer_width <= 0 ||
+        framebuffer_height <= 0) return 0;
+    memset(&summary, 0, sizeof(summary));
+    memset(&placement, 0, sizeof(placement));
+    if (!dm2_v1_query_gdat_summary_image_receipt(
+            loader, category, index, field, &summary) || !summary.accepted ||
+        summary.colors != 16u ||
+        (summary.metadata.bits_per_pixel != 4u &&
+         summary.metadata.bits_per_pixel != 8u)) return 0;
+    pixels = dm2_v1_asset_load_image_field(
+        loader, category, index, field, &width, &height, &format);
+    if (!pixels) return 0;
+    if (width <= 0 || height <= 0 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, rect_number, width, height, &placement) ||
+        placement.source_x < 0 || placement.source_y < 0 ||
+        placement.destination.x < 0 || placement.destination.y < 0 ||
+        placement.destination.w <= 0 || placement.destination.h <= 0 ||
+        placement.source_x + placement.destination.w > width ||
+        placement.source_y + placement.destination.h > height ||
+        placement.destination.x + placement.destination.w > framebuffer_width ||
+        placement.destination.y + placement.destination.h > framebuffer_height) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    /* Validate the full crop before touching the destination. A malformed
+     * 4bpp pixel must not leave a partially drawn image in the live HUD. */
+    if (summary.metadata.bits_per_pixel == 4u) {
+        for (int y = 0; y < placement.destination.h && valid; ++y) {
+            for (int x = 0; x < placement.destination.w; ++x) {
+                uint8_t source = pixels[(size_t)(placement.source_y + y) *
+                    (size_t)width + (size_t)(placement.source_x + x)];
+                if (source >= 16u) {
+                    valid = 0;
+                    break;
+                }
+            }
+        }
+    }
+    if (!valid) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < placement.destination.h; ++y) {
+        for (int x = 0; x < placement.destination.w; ++x) {
+            uint8_t source = pixels[(size_t)(placement.source_y + y) *
+                (size_t)width + (size_t)(placement.source_x + x)];
+            uint8_t destination;
+            if (source == transparent_index) continue;
+            destination = summary.metadata.bits_per_pixel == 8u
+                ? source : summary.palette16[source];
+            framebuffer[(size_t)(placement.destination.y + y) *
+                (size_t)framebuffer_width +
+                (size_t)(placement.destination.x + x)] = destination;
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+    return valid;
+}
+
+static int m11_dm2_append_weight_number(char *out_text, size_t capacity,
+                                       size_t *written, int value)
+{
+    char number[16];
+    int count;
+    if (!out_text || !written || *written >= capacity || value < 0) return 0;
+    count = snprintf(number, sizeof(number), "%d", value);
+    if (count <= 0 || (size_t)count >= sizeof(number) ||
+        (size_t)count >= capacity - *written) return 0;
+    memcpy(out_text + *written, number, (size_t)count);
+    *written += (size_t)count;
+    out_text[*written] = '\0';
+    return 1;
+}
+
+/* SKW_24A5_0E82 expands GDAT .Znnn and 0x01-prefixed variables before
+ * DRAW_GUIDED_STR. The DOS item weight template uses variables 10 and 11. */
+static int m11_dm2_expand_item_weight_text(
+    const char *template_text, int32_t weight_tenths,
+    char *out_text, size_t capacity)
+{
+    size_t i = 0u, written = 0u;
+    if (!template_text || !out_text || capacity == 0u ||
+        weight_tenths < 0) return 0;
+    out_text[0] = '\0';
+    while (template_text[i] != '\0') {
+        int variable = -1;
+        if ((unsigned char)template_text[i] == 0x01u) {
+            unsigned char encoded = (unsigned char)template_text[i + 1u];
+            if (encoded < 0x20u) return 0;
+            variable = (int)encoded - 0x20;
+            i += 2u;
+        } else if (template_text[i] == '.' && template_text[i + 1u] == 'Z') {
+            unsigned value = 0u;
+            for (size_t digit = 0u; digit < 3u; ++digit) {
+                unsigned char ch = (unsigned char)template_text[i + 2u + digit];
+                if (ch < '0' || ch > '9') return 0;
+                value = value * 10u + (unsigned)(ch - '0');
+            }
+            variable = (int)value;
+            i += 5u;
+        }
+        if (variable >= 0) {
+            int value;
+            if (variable == 10) value = (int)(weight_tenths / 10);
+            else if (variable == 11) value = (int)(weight_tenths % 10);
+            else return 0;
+            if (!m11_dm2_append_weight_number(
+                    out_text, capacity, &written, value)) return 0;
+        } else {
+            unsigned char ch = (unsigned char)template_text[i++];
+            if (ch < 0x20u || ch >= 0x7fu || written + 1u >= capacity)
+                return 0;
+            out_text[written++] = (char)ch;
+            out_text[written] = '\0';
+        }
+        if (written >= capacity) return 0;
+    }
+    return written != 0u;
+}
+
+static int m11_draw_dm2_dos_item_weight(
+    uint8_t *framebuffer, int framebuffer_width, int framebuffer_height,
+    const uint8_t *font, const uint8_t *palette,
+    const DM2_V1_AssetLoader *loader, int32_t weight_tenths)
+{
+    DM2_V1_GdatTextReceipt template_text;
+    DM2_V1_GdatRaw4BlitPlacement anchor;
+    char expanded[DM2_V1_CMDSTR_TEXT_CAP];
+    size_t cursor = 0u, length;
+    int line = 0;
+
+    memset(&template_text, 0, sizeof(template_text));
+    memset(&anchor, 0, sizeof(anchor));
+    if (!dm2_v1_query_gdat_text_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x1f,
+            &template_text) || !template_text.accepted ||
+        !m11_dm2_expand_item_weight_text(template_text.text, weight_tenths,
+                                          expanded, sizeof(expanded)) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x022cu, 1, 1, &anchor) ||
+        anchor.destination.x < 0 || anchor.destination.y < 0 ||
+        anchor.destination.x >= framebuffer_width ||
+        anchor.destination.y >= framebuffer_height) return 0;
+
+    length = strlen(expanded);
+    while (cursor < length) {
+        size_t end = length;
+        if (end - cursor > 18u) {
+            end = cursor + 17u;
+            while (end > cursor && expanded[end] != ' ') --end;
+            if (end == cursor) return 0;
+        }
+        {
+            char segment[19];
+            size_t segment_length = end - cursor;
+            if (segment_length == 0u || segment_length >= sizeof(segment) ||
+                line > 7) return 0;
+            memcpy(segment, expanded + cursor, segment_length);
+            segment[segment_length] = '\0';
+            /* DM2_QUERY_TOPLEFT_OF_RECT returns the source text baseline;
+             * DRAW_STRING's font y-offset places glyph pixels four rows up. */
+            m11_draw_dm2_panel_string(
+                framebuffer, framebuffer_width, framebuffer_height, font,
+                palette, anchor.destination.x,
+                anchor.destination.y + line * 7, segment, 13);
+        }
+        cursor = end;
+        while (cursor < length && expanded[cursor] == ' ') ++cursor;
+        ++line;
+    }
+    return 1;
+}
+
+/* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-754. This first live
+ * binding handles static, named items. Animated items, hero bones,
+ * containers' contents, scroll text and stat bars remain separate. */
+static int m11_draw_dm2_dos_item_survey(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_RuntimeItemSurveySource source;
+    DM2_V1_GdatRaw4BlitPlacement text_anchor;
+    DM2_V1_GdatEntryQueryReceipt class_image;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    DM2_V1_InterfacePalette palette;
+    int text_width;
+    size_t name_length;
+
+    if (!state || !framebuffer || !loader ||
+        !(profile = (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        !dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
+        !source.valid || source.db_type == 7u ||
+        !source.name_valid || source.name[0] == '\0') return 0;
+    name_length = strlen(source.name);
+    if (name_length > 14u) return 0;
+    for (size_t i = 0; i < name_length; ++i)
+        if ((unsigned char)source.name[i] >= 128u) return 0;
+
+    /* DRAW_ITEM_SURVEY draws the optional class image, CHARSHEET/0/5 frame,
+     * name at RAW4 0x1fa and item icon at table slot 0x2e (rect 0x1f9). */
+    memset(&class_image, 0, sizeof(class_image));
+    if (dm2_v1_query_gdat_entry_if_loadable(
+            loader, source.category, source.item_type,
+            DM2_GDAT_ENTRY_TYPE_IMAGE, 0x11, &class_image) &&
+        class_image.loadable_raw)
+        (void)m11_draw_dm2_item_survey_image(
+            loader, framebuffer, framebuffer_width, framebuffer_height,
+            source.category, source.item_type, 0x11, 0x01eeu, 0x0cu);
+    (void)m11_draw_dm2_item_survey_image(
+        loader, framebuffer, framebuffer_width, framebuffer_height,
+        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 5, 0x01f8u, 0x0cu);
+    if (source.image_field != 0xffu)
+        (void)m11_draw_dm2_item_survey_image(
+            loader, framebuffer, framebuffer_width, framebuffer_height,
+            source.category, source.item_type, source.image_field,
+            0x01f9u, 0x0cu);
+
+    text_width = (int)(name_length * 6u) - 1;
+    memset(&text_anchor, 0, sizeof(text_anchor));
+    if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x01fau, text_width, 5, &text_anchor) ||
+        text_anchor.source_x != 0 || text_anchor.source_y != 0 ||
+        text_anchor.destination.w < text_width ||
+        text_anchor.destination.h < 5 ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
+                                       &palette)) return 0;
+    m11_draw_dm2_panel_string(
+        framebuffer, framebuffer_width, framebuffer_height, font,
+        palette.palette16, text_anchor.destination.x,
+        text_anchor.destination.y + 4, source.name, 13);
+    if (source.weight_valid)
+        (void)m11_draw_dm2_dos_item_weight(
+            framebuffer, framebuffer_width, framebuffer_height, font,
+            palette.palette16, loader, source.weight_tenths);
+    return 1;
+}
+
 static int m11_draw_dm2_source_inventory_status(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
@@ -97237,12 +97498,20 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
-        if (is_dos && state->dm2State.inventoryEyeHeld &&
-            (dm2_v1_runtime_get_leader_hand_object() == 0u ||
-             dm2_v1_runtime_get_leader_hand_object() == 0xffffu)) {
-            (void)m11_draw_dm2_dos_skill_panel(
-                state, framebuffer, framebuffer_width, framebuffer_height,
-                loader);
+        if (is_dos && state->dm2State.inventoryEyeHeld) {
+            uint32_t held_item = dm2_v1_runtime_get_leader_hand_object();
+            if (held_item == 0u || held_item == 0xffffu) {
+                (void)m11_draw_dm2_dos_skill_panel(
+                    state, framebuffer, framebuffer_width, framebuffer_height,
+                    loader);
+            } else {
+                /* The source eye describes the live cursor-hand object.
+                 * Keep unsupported item classes on the authenticated panel
+                 * underlay rather than substituting food/water statistics. */
+                (void)m11_draw_dm2_dos_item_survey(
+                    state, framebuffer, framebuffer_width,
+                    framebuffer_height, loader);
+            }
         } else {
             (void)m11_draw_dm2_source_inventory_status(
                 state, framebuffer, framebuffer_width, framebuffer_height,
