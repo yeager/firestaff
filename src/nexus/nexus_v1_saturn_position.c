@@ -11,6 +11,14 @@ static int16_t saturn_signed_byte(uint8_t value)
     return value < 128U ? (int16_t)value : (int16_t)((int)value - 256);
 }
 
+int nexus_v1_saturn_point_in_bounds(int16_t x, int16_t z,
+    const Nexus_V1_SaturnCellBounds *bounds)
+{
+    if (!bounds) return -1;
+    return x >= bounds->x1 && x <= bounds->x2 &&
+           z >= bounds->z1 && z <= bounds->z2;
+}
+
 int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
     const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds)
 {

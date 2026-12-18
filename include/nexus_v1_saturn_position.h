@@ -16,6 +16,12 @@ typedef struct {
 int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
     const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds);
 
+/* SH-2 0x06017724 compares signed words and includes all four edges.
+ * The point and bounds must use the same coordinate system.
+ * Return 1 inside, 0 outside, or -1 for a null bounds pointer. */
+int nexus_v1_saturn_point_in_bounds(int16_t x, int16_t z,
+    const Nexus_V1_SaturnCellBounds *bounds);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

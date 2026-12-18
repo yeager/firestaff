@@ -2887,3 +2887,19 @@ The DGN loader retains the bounded Structure1C table and the cell's
 selector bit in memory. `nexus_v1_level_saturn_cell_bounds` resolves a
 loaded cell through the same source routine. The retail-level test compares
 the loaded query with the original cell and table for every cell.
+
+### Signed point comparisons
+
+The retail routine at `0x06017724` compares signed 16-bit X and Z
+coordinates against inclusive lower and upper bounds. The native
+`nexus_v1_saturn_point_in_bounds` implements this comparison for coordinates
+already expressed in the same space. Its use in movement remains unbound
+until the caller's coordinate conversion and collision decisions are verified.
+
+A Ymir debug capture of four frames from the Japanese retail save recorded
+15 accepted comparisons. The register trace exposes the X bounds and lower
+Z bound and the caller records the return value. The upper Z value is
+consumed before the next traced read, so its value is not independently
+recovered from this capture. The retained trace can be checked with
+`python3 scripts/verify_nexus_saturn_point_bounds.py register-snapshots.csv`.
+Original traces and game data remain outside the repository.

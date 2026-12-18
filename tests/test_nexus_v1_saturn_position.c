@@ -11,6 +11,16 @@
 
 int main(void)
 {
+    {
+        Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
+        CHECK(nexus_v1_saturn_point_in_bounds(-40, -40, &bounds) == 1);
+        CHECK(nexus_v1_saturn_point_in_bounds(40, 40, &bounds) == 1);
+        CHECK(nexus_v1_saturn_point_in_bounds(-41, 0, &bounds) == 0);
+        CHECK(nexus_v1_saturn_point_in_bounds(41, 0, &bounds) == 0);
+        CHECK(nexus_v1_saturn_point_in_bounds(0, -41, &bounds) == 0);
+        CHECK(nexus_v1_saturn_point_in_bounds(0, 41, &bounds) == 0);
+        CHECK(nexus_v1_saturn_point_in_bounds(0, 0, NULL) == -1);
+    }
     int32_t position[2];
     Nexus_V1_SaturnCellBounds bounds = {1, 2, 3, 4};
     CHECK(nexus_v1_saturn_cell_bounds(NULL, 0, NULL, 0, &bounds) == -1);
