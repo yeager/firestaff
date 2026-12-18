@@ -1,0 +1,83 @@
+#include "csb_v1_f31j_message_area.h"
+#include <stdio.h>
+#include <string.h>
+static int failures, reject;
+static uint8_t pixels[33 * 224];
+static void check(int ok, const char *what)
+{
+    if (!ok) { fprintf(stderr, "FAIL %s\n", what); ++failures; }
+}
+static int glyph(void *ctx, int jp, uint8_t lead, uint8_t trail, uint8_t bits[32])
+{
+    (void)ctx;
+    if (reject) return 0;
+    memset(bits, 0, 32);
+    if (jp && lead == 0x82 && trail == 0xa0) bits[1] = 0x40;
+    else bits[0] = 0x80;
+    return 1;
+}
+static void render(const CSB_F31JMessageArea *a)
+{
+    check(csb_f31j_message_render(a, pixels, 224, glyph, NULL, 0), "render");
+}
+int main(void)
+{
+    static CSB_F31JMessageArea a, saved;
+    static const uint8_t ascii[] = {'A',0}, jp[] = {0x82,0xa0,0};
+    static const uint8_t sa[] = {'\n','B',0}, sj[] = {'\n',0x82,0xa0,0};
+    static const uint8_t mixed[] = {'A',0x82,0xa0,'B',0}, broken[] = {0x82,0};
+    uint8_t word[39];
+    csb_f31j_message_init(&a);
+    check(a.row == 1 && a.column == 0, "F0043 cursor");
+    check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 10), "ASCII print");
+    check(csb_f31j_message_print(&a, jp, sizeof(jp), 7, 11), "SJIS print");
+    render(&a);
+    check(pixels[28*224] == 4 && pixels[17*224+15] == 7 &&
+          a.column == 22, "deferred font identity and cursor");
+    saved = a; reject = 1;
+    check(!csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 0) &&
+          !memcmp(&saved, &a, sizeof(a)) && pixels[17*224] == 0,
+          "missing font does not alter source state");
+    reject = 0;
+    check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 81) &&
+          pixels[28*224] == 0 && !memcmp(&saved, &a, sizeof(a)),
+          "presentation hides expired rows without mutating runtime");
+    render(&a);
+    check(pixels[28*224] == 4 && pixels[17*224+15] == 7,
+          "font availability can change after printing");
+    csb_f31j_message_expire(&a, 80); render(&a);
+    check(pixels[28*224] == 4 && a.column == 22, "latest fragment extends expiry");
+    csb_f31j_message_expire(&a, 81); render(&a);
+    check(pixels[17*224+15] == 0 && a.column == 22 && a.row == 1,
+          "expiry clears without moving cursor");
+    csb_f31j_message_init(&a);
+    check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 0) &&
+          csb_f31j_message_print(&a, sa, sizeof(sa), 5, 1), "scroll ASCII");
+    render(&a);
+    check(pixels[11*224] == 4 && pixels[27*224] == 5 && pixels[17*224] == 0 &&
+          a.column == 6, "F0696 ASCII baseline");
+    check(csb_f31j_message_print(&a, sj, sizeof(sj), 9, 2), "scroll SJIS");
+    render(&a);
+    check(pixels[10*224] == 5 && pixels[17*224+9] == 9 && a.column == 16,
+          "F0696 Japanese baseline");
+    csb_f31j_message_init(&a); csb_f31j_message_move(&a, 0, 0);
+    check(csb_f31j_message_print(&a, mixed, sizeof(mixed), 3, 5), "mixed print");
+    render(&a);
+    check(pixels[0] == 3 && pixels[1] == 0 && pixels[8+9] == 3 &&
+          pixels[24] == 3 && a.column == 32, "mixed fragment uses Japanese font");
+    saved = a;
+    check(!csb_f31j_message_print(&a, broken, sizeof(broken), 3, 4) &&
+          !memcmp(&saved, &a, sizeof(a)), "truncated SJIS is atomic");
+    csb_f31j_message_init(&a);
+    memset(word, 'A', sizeof(word)); word[38] = 0;
+    check(csb_f31j_message_print(&a, word, sizeof(word), 6, 0), "long word");
+    render(&a);
+    check(pixels[11*224] == 6 && pixels[27*224] == 6 && a.column == 6,
+          "F0646 wraps before width 224");
+    csb_f31j_message_move(&a, 2, 0);
+    check(a.row == 0 && a.column == 12, "F0042 cursor");
+    csb_f31j_message_move(&a, 100, 1);
+    check(a.column == 218 && a.row == 1, "F0042 clamps");
+    if (failures) return 1;
+    puts("F31J C015 model: PASS"); return 0;
+}

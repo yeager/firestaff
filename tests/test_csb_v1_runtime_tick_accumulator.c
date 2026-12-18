@@ -13,6 +13,8 @@
  */
 
 #include "csb_v1_runtime_pc34_compat.h"
+#include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
@@ -3841,10 +3843,73 @@ static void test_csb_open_pit_triggers_destination_sensor(void)
           "F0249 moves the party through the newly opened pit");
     CHECK((test_get_le16(raw, 106) & 0x7fu) == 0,
           "F0267/F0276 disables the once-only sensor at the pit destination");
-    CHECK(p.pc34_party_scents.count == 1,
-          "F0267 records the party's cross-map scent");
+    CHECK(p.pc34_party_scents.count == 2 &&
+              p.pc34_party_scents.entries[0].mapIndex == 1 &&
+              p.pc34_party_scents.entries[1].mapIndex == 1 &&
+              p.pc34_party_scents.entries[1].mapX == (unsigned)p.party_x &&
+              p.pc34_party_scents.entries[1].mapY == (unsigned)p.party_y,
+          "F0267 and F0003 record both cross-map pit scents");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
+}
+
+static void test_f0249_explosion_teleporter_is_silent(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1, receipt = 0;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[1] = 70;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[15] = 80;
+    dungeon.thing_type_counts[15] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 60, 0);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, (uint16_t)(1u << 10));
+    test_put_le16(raw, 68, THING_NONE);
+    test_put_le16(raw, 70, (uint16_t)(15u << 10));
+    test_put_le16(raw, 72, (uint16_t)(2u | (1u << 5) | (2u << 13) | 0x8000u));
+    test_put_le16(raw, 74, 0);
+    test_put_le16(raw, 80, THING_ENDOFLIST);
+    raw[82] = C040_EXPLOSION_SMOKE;
+    raw[83] = 255u;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 2;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C040_EXPLOSION_SMOKE;
+    input.attack = 255;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = 0;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0, "C15 source creates a live owner");
+    if (slot < 0) return;
+    CHECK(dm1_v1_c25_owner_receipt_pack_pc34((uint16_t)(15u << 10), slot, &receipt),
+          "C15 source packs its owner");
+    profile.explosions.entries[slot].sourceC25Priority = receipt;
+    profile.explosions.entries[slot].sourceC15Fingerprint =
+        dm1_v1_c15_layout_fingerprint_pc34(raw + 80, 4);
+    queue_explosion_advance_event(&profile, &first);
+    queue_square_event(&profile, DM1_EVENT_TELEPORTER, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.explosions.entries[slot].mapX == 2 &&
+              profile.explosions.entries[slot].mapY == 1,
+          "F0249 moves the authenticated C15 through the teleporter");
+    CHECK(profile.audio_runtime.totalRequests == 0u,
+          "F0267 C15 ignores the teleporter Audible flag");
 }
 
 static void test_csb_open_pit_moves_empty_party(void)
@@ -8044,6 +8109,93 @@ static void test_f0209_frozen_impact_reaction(void)
         CHECK(count_queued_event_type(&profile,
                   DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == (n == 1 ? 1 : 0),
               "F0209 frozen direct reaction is ignored except for an archenemy");
+    }
+}
+
+static void test_f0241_door_animation_retains_priority(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    struct DM1_Event_V1 event;
+    int index;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((4u << 5) | 4u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 2;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_DOOR;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.priority = 173u;
+    event.b_mapY = 1u;
+    event.c_effect = DM1_EFFECT_SET;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "F0244 priority fixture queues C10");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0244 priority fixture dispatches");
+    index = find_queued_event_type(&profile, DM1_EVENT_DOOR_ANIMATION);
+    CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 3u &&
+              index >= 0 && profile.timeline_queue.events[index].priority == 173u,
+          "F0241 requeues the original priority after the first door step");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0241 second priority fixture step dispatches");
+    index = find_queued_event_type(&profile, DM1_EVENT_DOOR_ANIMATION);
+    CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 2u &&
+              index >= 0 && profile.timeline_queue.events[index].priority == 173u,
+          "F0241 retains priority across successive door steps");
+}
+
+static void test_f0377_door_button_requires_front_aspect(void)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    for (int dir = 0; dir < 4; ++dir)
+    for (int orientation = 0; orientation < 2; ++orientation)
+    for (int door_state = 4; door_state <= 5; ++door_state) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        int front = orientation != (dir & 1);
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[0] = 70;
+        dungeon.thing_type_counts[0] = 1;
+        raw[real_format_square_offset(1, 1)] =
+            (uint8_t)((4u << 5) | 0x10u | (orientation << 3) | (unsigned)door_state);
+        test_put_le16(raw, 60, 0);
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 64, 1);
+        test_put_le16(raw, 66, 0u);
+        test_put_le16(raw, 70, THING_ENDOFLIST);
+        test_put_le16(raw, 72, 0x0040u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 1 - dx[dir];
+        profile.party_y = 1 - dy[dir];
+        profile.party_dir = dir;
+        profile.champion_count = 1;
+        profile.leader_index = 0;
+        profile.party_state.LeaderHandThing = 0xffffu;
+        csb_v1_dungeon_set_current(&dungeon);
+        csb_v1_dungeon_set_current_level(0);
+        CHECK(csb_v1_runtime_trigger_front_door_button_click_pc34(&profile) == front &&
+                  profile.timeline_queue.eventCount == front,
+              "F0377 button activates only for F0172 C17 front aspect");
+        if (front && door_state == 5) {
+            (void)csb_v1_runtime_tick_v1(&profile);
+            (void)csb_v1_runtime_tick_v1(&profile);
+            CHECK((raw[real_format_square_offset(1, 1)] & 7u) == 5u &&
+                      profile.timeline_queue.eventCount == 0,
+                  "F0244 ignores the destroyed door after F0377 queues C10");
+        }
+        dungeon.raw_data = NULL;
+        csb_v1_dungeon_set_current(NULL);
     }
 }
 
@@ -14449,6 +14601,76 @@ static void test_csb_f0324_c25_rejected_slots_advance_rng(void)
           "F0324 also draws for the extra dead party slot");
 }
 
+static void test_csb_poison_cloud_requests_danger_for_surviving_group(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 82;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 82, 0xfffeu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[86] = 2u; /* Giggler */
+    raw[87] = 0xffu;
+    test_put_le16(raw, 88, 500u);
+    test_put_le16(raw, 96, 0u);
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 29u;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_item16_summary_count = 1u;
+    profile.csbwin_item16_summary_total = 1u;
+    profile.csbwin_item16[0].valid = 1;
+    profile.csbwin_item16[0].monster_index = (uint16_t)(4u << 10);
+    profile.csbwin_item16[0].current_x = 1u;
+    profile.csbwin_item16[0].current_y = 1u;
+    CHECK(csb_v1_runtime_materialize_csbwin_item16_summaries(&profile) == 1 &&
+              csb_v1_runtime_claim_csbwin_item16_ai_ownership(&profile) == 1,
+          "Poison cloud fixture owns the active group");
+
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C007_EXPLOSION_POISON_CLOUD;
+    input.attack = 96;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.currentTick = 0;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0, "Poison cloud fixture creates C15");
+    if (slot < 0) return;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "Poison cloud fixture dispatches C25");
+    CHECK(test_get_le16(raw, 88) < 500u && test_get_le16(raw, 88) > 0u,
+          "Poison cloud damages but does not kill the group");
+    /* PROJEXPL.C F0220:862-864 requests C29 after a surviving group
+     * receives a resistance-adjusted poison attack greater than two. */
+    CHECK(count_queued_event_type(&profile,
+              DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 1,
+          "Poison cloud schedules the source C29 danger reaction");
+}
+
 static void test_csb_f0321_normal_poison_cloud_rest(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -14798,8 +15020,10 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     test_put_le16(raw, 96, (uint16_t)((1u << 5) | 6u)); /* two C6 creatures */
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
-    /* Preserve the flee-branch fixture after F0191's descending damage draws. */
-    profile.dungeon_seed = 0xC5B10701u;
+    /* GROUP.C F0190:834,887: two creatures encode Count=1. Giggler
+     * resistance=0 and the post-damage M003_RANDOM(16) roll is 1, so
+     * 0 + 1 - 1 < 1 triggers fleeing. */
+    profile.dungeon_seed = 0xC5B10708u;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.csbwin_body_runtime_summary_valid = 1;
@@ -14846,10 +15070,10 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               (group_flags & 0x000fu) == 5u,
           "C25 group partial kill applies F0190 fear flee behavior");
     CHECK(profile.csbwin_runtime_item16_count == 1u &&
-              profile.csbwin_runtime_item16[0].delay_or_flee_timer > 0u &&
+              profile.csbwin_runtime_item16[0].delay_or_flee_timer == 112u &&
               profile.csbwin_item16[0].ubyte5 ==
                   profile.csbwin_runtime_item16[0].delay_or_flee_timer,
-          "C25 F0190 fear writes DelayFleeingFromTarget to owned ITEM16 state");
+          "C25 F0190 fear writes the source flee delay to owned ITEM16 state");
     CHECK(profile.active_group_state_count == 1u &&
               profile.active_group_state[0].valid &&
               profile.active_group_state[0].group_thing ==
@@ -15231,7 +15455,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     test_put_le16(raw, 122, 0xfffeu);
     test_put_le16(raw, 136, 0xfffeu);
     test_put_le16(raw, 138,
-                  (uint16_t)(1u | (1u << 5) | (2u << 13)));
+                  (uint16_t)(1u | (1u << 5) | (2u << 13) | 0x8000u));
     test_put_le16(raw, 140, (uint16_t)(1u << 8));
     test_put_le16(raw, 152, (uint16_t)(1u << 10));
     test_put_le16(raw, 154, (uint16_t)(5u << 10)); /* carried weapon slot */
@@ -15285,6 +15509,8 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 cross-map object teleporter leaves the source C05 chain terminated");
     CHECK(test_get_le16(raw, 168) == 0xfffeu,
           "C25 cross-map object teleporter terminates the moved carried thing chain");
+    CHECK(profile.audio_runtime.totalRequests == 0u,
+          "F0267 C15 ignores the teleporter Audible flag");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 2;
@@ -17889,9 +18115,12 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
     CHECK(profile.party_state.Champions[0].CurrentStamina == 99 &&
               profile.party_state.Champions[1].CurrentStamina == 100,
           "F0366 charges only living champions before taking stairs");
-    CHECK(profile.pc34_party_scents.count == 0u &&
-              profile.csbwin_last_party_move_time == 0u,
-          "F0364 stair removal does not add a destination scent");
+    CHECK(profile.pc34_party_scents.count == 1u &&
+              profile.pc34_party_scents.entries[0].mapIndex == 1u &&
+              profile.pc34_party_scents.entries[0].mapX == (unsigned)profile.party_x &&
+              profile.pc34_party_scents.entries[0].mapY == (unsigned)profile.party_y &&
+              profile.csbwin_last_party_move_time == profile.game_time,
+          "F0003 follow-up F0267 records the stair arrival scent");
 }
 
 /* F0276 C005 uses the wrong variable in MEDIA176 until the
@@ -19875,6 +20104,55 @@ static void setup_offparty_group_fixture(
     profile->champion_count = 1;
     profile->csbwin_random_seed_valid = 1;
     profile->csbwin_random_seed = 0x5ca1ab1eu;
+}
+
+static void test_offparty_audible_floor_sensor(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    struct DM1_Event_V1 event;
+
+    setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    dungeon.level_offsets[1] = 32;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 128;
+    dungeon.thing_data_bases[3] = 144;
+    dungeon.thing_type_counts[3] = 1;
+    profile.party_x = 2;
+    profile.party_y = 1;
+    profile.csbwin_random_seed = 6u; /* F0209 chooses east. */
+    raw[32 + real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    raw[32 + real_format_square_offset(2, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    for (int i = 0; i < 6; ++i) test_put_le16(raw, 76 + 2 * i, 0u);
+    test_put_le16(raw, 86, 1u);
+    test_put_le16(raw, 120, (uint16_t)(4u << 10));
+    test_put_le16(raw, 122, (uint16_t)(3u << 10));
+    test_put_le16(raw, 124, 0xffffu);
+    test_put_le16(raw, 128, THING_ENDOFLIST);
+    raw[132] = 2u;
+    raw[133] = 0xffu;
+    test_put_le16(raw, 134, 40u);
+    test_put_le16(raw, 142, 0u);
+    test_put_le16(raw, 144, THING_ENDOFLIST);
+    test_put_le16(raw, 146, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE);
+    test_put_le16(raw, 148, 0x0044u); /* Audible, once-only, remote SET. */
+    test_put_le16(raw, 150, 0u);
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+    event.b_mapX = 1u;
+    event.b_mapY = 1u;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "off-party group enters the audible sensor square");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) == (4 << 10) ||
+              csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) == (3 << 10),
+          "off-party group reaches the destination sensor");
+    CHECK((test_get_le16(raw, 146) & 0x007fu) == 0u,
+          "off-party audible sensor still disables itself after triggering");
+    CHECK(profile.audio_runtime.totalRequests == 0u,
+          "F0064 rejects prioritized sensor sound on another map");
 }
 
 static void test_offparty_group_events_use_media240_random_step(void)
@@ -22174,6 +22452,35 @@ static void test_stair_departure_skips_source_sensor(void)
 }
 
 /* CHAMPION.C F0304 MEDIA689 and TEXT.C F0819/F0646. */
+/* CHAMPION.C F0304 sets G2016 only for MEDIA593 editions.
+ * PANEL.C F0351 prints Atari skill ranks in C13 without highlighting. */
+static void test_atari_level_rank_highlight(void)
+{
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    CHECK(p != NULL, "allocate Atari level runtime");
+    if (!p) return;
+    for (int edition = 0; edition < 2; ++edition) {
+        csb_v1_runtime_init(p, NULL);
+        p->variant_id = edition ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+        p->party_state_valid = 1;
+        p->party_state.ChampionCount = p->champion_count = 1;
+        p->game_time = 200;
+        p->csbwin_last_monster_attack_time = 190;
+        p->csbwin_random_seed_valid = 1;
+        p->csbwin_random_seed = 0x12345678u;
+        CSB_V1_Champion *c = &p->party_state.Champions[0];
+        c->SkillExperienceValid = 1;
+        memcpy(c->Name, "ARI", 4);
+        c->MaximumHealth = c->MaximumStamina = 100;
+        c->SkillExperience[0] = c->SkillExperience[4] = 490;
+        CHECK(csb_v1_runtime_add_skill_experience_pc34(p, 0, 4, 8) == 1 &&
+              !p->skill_recently_upgraded[0][0],
+              "Atari F0304 has no skill-rank highlight");
+        csb_v1_runtime_cleanup(p);
+    }
+    free(p);
+}
+
 static void test_f31j_level_message(void)
 {
     static const char *const expected[4] = {
@@ -22204,6 +22511,22 @@ static void test_f31j_level_message(void)
                   strcmp(p.csb_party_text_rows_receipt.rows[3], expected[base]) == 0 &&
                   p.csb_party_text_row_colors[3] == 7,
               "F31J level announcement uses F0819 name and native Shift-JIS suffix");
+        {
+            static CSB_F31JMessageArea fragments;
+            static const char *const suffix[4] = {
+                "\202\315|\220\355\216\155\202\314\213\132\217\160\202\252\214\374\217\343!",
+                "\202\315|\224\105\216\322\202\314\213\132\217\160\202\252\214\374\217\343!",
+                "\202\315|\221\155\227\265\202\314\213\132\217\160\202\252\214\374\217\343!",
+                "\202\315|\226\202\217\160\216\164\202\314\213\132\217\160\202\252\214\374\217\343!"
+            };
+            csb_f31j_message_init(&fragments);
+            CHECK(csb_f31j_message_print(&fragments, (const uint8_t *)"\n", 2, 7, 200) &&
+                  csb_f31j_message_print(&fragments, (const uint8_t *)"\033ARI", 5, 7, 200) &&
+                  csb_f31j_message_print(&fragments, (const uint8_t *)suffix[base],
+                      strlen(suffix[base]) + 1u, 7, 200) &&
+                  memcmp(&fragments, &p.csb_f31j_message_area, sizeof(fragments)) == 0,
+                  "F31J C015 retains the separate F0051/F0819/F0047 fragments");
+        }
         csb_v1_runtime_cleanup(&p);
     }
 }
@@ -22248,6 +22571,7 @@ static void test_csbwin_st_delayed_sound_boundary(void)
 int main(void)
 {
     test_csbwin_st_delayed_sound_boundary();
+    test_atari_level_rank_highlight();
     test_f31j_level_message();
     test_stair_departure_skips_source_sensor();
     test_party_teleporter_group_handoff();
@@ -22374,6 +22698,7 @@ int main(void)
     test_f0249_chained_teleporter_skips_intermediate_sensor();
     test_csb_open_pit_removes_destination_group();
     test_csb_open_pit_triggers_destination_sensor();
+    test_f0249_explosion_teleporter_is_silent();
     test_csb_open_pit_moves_empty_party();
     test_csb_timeline_map_handoff_after_drain();
     test_csb_fakewall_empty_party_overdue();
@@ -22423,6 +22748,8 @@ int main(void)
     test_c37_hidden_approach_uses_ordered_fallback();
     test_c37_f0202_exhaustion_preserves_group();
     test_c37_vertical_material_door_blocks_short_creature();
+    test_f0241_door_animation_retains_priority();
+    test_f0377_door_button_requires_front_aspect();
     test_f0241_vertical_door_group_collision();
     test_f0209_frozen_impact_reaction();
     test_f0209_immobile_reaction_priority();
@@ -22501,6 +22828,7 @@ int main(void)
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_csb_f0324_c25_rejected_slots_advance_rng();
+    test_csb_poison_cloud_requests_danger_for_surviving_group();
     test_csb_f0321_normal_poison_cloud_rest();
     test_csb_f0321_zero_lightning_wakes();
     test_csb_f0321_canceled_fire_does_not_wake();
@@ -22536,6 +22864,7 @@ int main(void)
     test_csbwin_extended_resume_file_handoff();
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
+    test_offparty_audible_floor_sensor();
     test_offparty_group_events_use_media240_random_step();
     test_offparty_group_c37_uses_media357_movement_ticks();
     test_offparty_teleporter_uses_creature_wariness();

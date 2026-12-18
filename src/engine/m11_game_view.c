@@ -6481,7 +6481,7 @@ static int m11_csb_atari_st_draw_statistics(
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
                 48 + 108 + 6 * c, y - 4, (unsigned char)line[c],
-                profile->runtime.skill_recently_upgraded[owner][i] ? 7u : 13u, 12, 1);
+                13u, 12, 1); /* PANEL.C F0351:2059 excludes Atari. */
         y += 7;
     }
     for (int i = 0; i < 6; ++i) {
@@ -14158,6 +14158,16 @@ static int m11_csb_amiga_floor_pit_geometry(
         (size_t)layout_item.decompressedByteCount >
             (size_t)loader->csbAmigaDataSize - (size_t)layout_item.dataOffset) {
         return 0;
+    }
+    /* F0765 draws the Amiga center walls at C704/C709/C712 using
+     * F0635, with the bitmap dimensions and no object shift. */
+    if ((graphic_index == 107 && zone_index == 704) ||
+        (graphic_index == 102 && zone_index == 709) ||
+        (graphic_index == 97 && zone_index == 712)) {
+        return csb_v1_media720_f0635_amiga_object_origin(
+            loader->csbAmigaData + layout_item.dataOffset,
+            layout_item.decompressedByteCount, zone_index,
+            bitmap_width, bitmap_height, 0, 0, out_x, out_y);
     }
     /* F0635 returns local viewport coordinates. F0104 then blits the
      * original C049 bitmap at native size with C10 transparency. */
@@ -94401,6 +94411,21 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
  * at y=167, with 17px rows. F0644's M653 baseline is top+15;
  * its six-pixel cell begins four pixels above that baseline.
  * F0132 copies the background as well as the foreground. */
+static int m11_csb_f31j_message_glyph(void *context, int japanese,
+    uint8_t lead, uint8_t trail, uint8_t bits[32])
+{
+    const M11_GameViewState *state = context;
+    if (japanese) return m11_csb_f31j_inscription_glyph(NULL, lead, trail, bits);
+    if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return 0;
+    memset(bits, 0, 32);
+    for (int row = 0; row < 6; ++row)
+        for (int col = 0; col < 6; ++col)
+            if (M11_Font_GetPixel(g_activeOriginalFont,
+                    (int)lead * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row))
+                bits[row] |= (uint8_t)(0x80u >> col);
+    return 1;
+}
+
 static void m11_csb_f31j_draw_text_row(
     unsigned char *fb, int width, int height, const char *text, int row, int color)
 {
@@ -94523,6 +94548,17 @@ static void m11_clear_csb_v1_message_area_source_owned(
     /* F31J F0644 chooses the system font per row. A missing M653
      * interface font must not suppress a valid F0952 ROM glyph. */
     if (boot_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        const CSB_F31JMessageArea *area = &boot_profile->runtime.csb_f31j_message_area;
+        if (area->initialized) {
+            uint8_t pixels[CSB_F31J_MESSAGE_WIDTH * CSB_F31J_MESSAGE_HEIGHT];
+            if (framebufferWidth < CSB_F31J_MESSAGE_WIDTH || framebufferHeight < 200) return;
+            (void)csb_f31j_message_render(area, pixels, CSB_F31J_MESSAGE_WIDTH,
+                m11_csb_f31j_message_glyph, (void *)state, boot_profile->runtime.game_time);
+            for (int y = 0; y < CSB_F31J_MESSAGE_HEIGHT; ++y)
+                memcpy(framebuffer + (size_t)(167 + y) * framebufferWidth,
+                    pixels + y * CSB_F31J_MESSAGE_WIDTH, CSB_F31J_MESSAGE_WIDTH);
+            return;
+        }
         if (party_rows && party_rows->valid &&
             (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) < 70u &&
             (!receipt->valid ||

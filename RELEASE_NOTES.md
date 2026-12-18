@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB door buttons, cross-map scent, monster fear and poison reactions, and teleporter sound ownership.
+- Preserve F31J message fragments and fix Amiga center-wall geometry and Atari rank highlighting.
+
 - Keep large CSB presentation mirrors off the Windows thread stack and validate restored DSA function indices and leading inert scroll records.
 
 - Correct CSB DSA target overrides, cell record traversal, timer retirement and F31E scroll glyph handling.

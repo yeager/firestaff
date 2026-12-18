@@ -9387,6 +9387,51 @@ static void test_native_center_wall_layout(void)
     }
 }
 
+/* MEDIA747 caches horizontally flipped center walls for odd party
+ * parity. Exercise the real viewport with asymmetric native pixels. */
+static void test_native_amiga_center_wall_parity(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_center_layout_graphic;
+    cfg.floor_pit_geometry_callback = test_center_layout_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int variant = 0; variant < 4; ++variant) {
+        static const int variants[4] = {
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI
+        };
+        runtime.variant_id = variants[variant];
+        for (int parity = 0; parity < 2; ++parity) {
+            for (int depth = 1; depth <= 3; ++depth) {
+                int width = depth == 1 ? 160 : depth == 2 ? 106 : 70;
+                int x = 112 - ((width + 1) >> 1);
+                int y = depth == 1 ? 9 : depth == 2 ? 19 : 25;
+                int party_y = 3 + parity;
+                memset(aspects, 1, sizeof(aspects));
+                memset(screen, 0x55, sizeof(screen));
+                aspects[(party_y - depth) * 7 + 3] = 0;
+                csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+                check_int("amiga.center.parity.left",
+                    screen[y * 320 + x], parity ? 7 : 10);
+                check_int("amiga.center.parity.right",
+                    screen[y * 320 + x + width - 1], parity ? 10 : 7);
+                check_int("amiga.center.parity.second",
+                    screen[y * 320 + x + (parity ? width - 2 : 1)], 8);
+            }
+        }
+    }
+}
+
 static int test_side_layout_graphic(void *user, int index,
     const uint8_t **pixels, int *width, int *height)
 {
@@ -10546,6 +10591,7 @@ int main(void)
     test_native_back_wall_layout();
     test_native_side_wall_layout();
     test_native_center_wall_layout();
+    test_native_amiga_center_wall_parity();
     test_native_center_wall_opaque();
     test_native_d3c_door_floor_ornament();
     test_native_d2c_door_floor_ornament();

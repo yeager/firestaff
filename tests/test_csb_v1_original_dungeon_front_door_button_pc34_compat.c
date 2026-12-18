@@ -54,7 +54,10 @@ static int find_route(const CSB_V1_DungeonData *d, DoorButtonRoute *out)
                     int py = y - dy[dir];
                     int party_raw = csb_v1_dungeon_get_raw_square(
                         d, level, px, py);
-                    if (party_raw < 0 || ((party_raw >> 5) & 7) == 0)
+                    /* F0172 C17 requires unlike orientation and
+                     * direction parity. Side doors never enter F0377. */
+                    if (((raw >> 3) & 1) == (dir & 1) ||
+                        party_raw < 0 || ((party_raw >> 5) & 7) == 0)
                         continue;
                     out->level = level;
                     out->door_x = x;

@@ -22,6 +22,7 @@
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
+#include "dm1_v1_melee_action_f0402_pc34_compat.h"
 #include "dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.h"
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -5537,6 +5538,19 @@ int csb_v1_runtime_format_atari_message_rows_pc34(
 }
 
 /* Publish each F0047 message in source order to the scrolling C015 rows. */
+/* F0047 is called separately for each source fragment. Keep its cursor
+ * and bitmap ownership in the runtime so a later fragment can overprint
+ * an earlier one without depending on the host font being available. */
+static void csb_v1_runtime_f31j_print_fragment(
+    CSB_V1_RuntimeProfile *profile, const char *text, uint8_t color)
+{
+    CSB_F31JMessageArea *area = &profile->csb_f31j_message_area;
+    if (!area->initialized) csb_f31j_message_init(area);
+    if (text && *text)
+        (void)csb_f31j_message_print(area, (const uint8_t *)text,
+                                   strlen(text) + 1u, color, profile->game_time);
+}
+
 static void csb_v1_runtime_publish_party_text_message(
     CSB_V1_RuntimeProfile *profile,
     const CSB_V1_RuntimeTextMessageReceipt *message_receipt)
@@ -5551,6 +5565,12 @@ static void csb_v1_runtime_publish_party_text_message(
         memset(rows, 0, sizeof(*rows));
     }
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        /* F0168 MESSAGE prepends a line feed, removed from the receipt
+         * when decoding. F0047 receives the line feed and text together. */
+        char fragment[sizeof(message_receipt->text) + 1u];
+        fragment[0] = '\n';
+        memcpy(fragment + 1, message_receipt->text, strlen(message_receipt->text) + 1u);
+        csb_v1_runtime_f31j_print_fragment(profile, fragment, message_receipt->source_color);
         count = csb_v1_runtime_format_f31j_message_rows_pc34(
             message_receipt->text, formatted);
         if (!count) {
@@ -5772,6 +5792,7 @@ static int csb_v1_runtime_dsa_discard_text(void *user)
            sizeof(profile->csbwin_text_message_receipt));
     memset(&profile->csb_party_text_rows_receipt, 0,
            sizeof(profile->csb_party_text_rows_receipt));
+    memset(&profile->csb_f31j_message_area, 0, sizeof(profile->csb_f31j_message_area));
     memset(profile->csb_party_text_row_colors, 0,
            sizeof(profile->csb_party_text_row_colors));
     memset(profile->csb_party_text_row_game_times, 0,
@@ -14427,9 +14448,12 @@ static void csb_v1_runtime_apply_f0190_fear_after_partial_kill(
      * and switches GROUP.Behavior to C5.  Firestaff's CSB native active-group
      * array is still bounded, but a CSBWin-imported ITEM16 record that has
      * claimed this live C04 group is the matching active-monster side state. */
-    if (F0821_DM1_GROUP_ShouldFrighten_Compat(
+    /* GROUP.C F0190:834,887-889 uses the original encoded GROUP.Count
+     * (one less than the number of creatures) and the adjusted resistance
+     * for both the roll and the flee-delay modulus. */
+    if (dm1_v1_melee_f0190_fear_for_source_pc34(
             &ctx,
-            creature_count,
+            creature_count - 1,
             rng,
             &should_flee,
             &flee_delay) &&
@@ -16925,7 +16949,9 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_with_party_squar
         }
         /* MOVESENS.C F0276 requests C01_SOUND_SWITCH before F0272,
          * including for HOLD's clear transition on removal. */
-        if ((flags_word >> 6) & 0x01u) {
+        /* F0276 calls F0064 in the square's map context. Prioritized
+         * switch sounds on other maps are rejected before spatialization. */
+        if (((flags_word >> 6) & 0x01u) && level == profile->current_level) {
             CsbV1AudioRequest request;
             memset(&request, 0, sizeof(request));
             request.soundIndex = CSB_V1_SOUND_SWITCH;
@@ -17143,7 +17169,9 @@ static int csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
         target_cell = (int)((target_word >> 4) & 0x03u);
         target_x = (int)((target_word >> 6) & 0x1Fu);
         target_y = (int)((target_word >> 11) & 0x1Fu);
-        if ((flags_word >> 6) & 0x01u) {
+        /* F0276 calls F0064 in the square's map context. Prioritized
+         * switch sounds on other maps are rejected before spatialization. */
+        if (((flags_word >> 6) & 0x01u) && level == profile->current_level) {
             CsbV1AudioRequest request;
 
             memset(&request, 0, sizeof(request));
@@ -17335,7 +17363,9 @@ static void csb_v1_runtime_process_object_wall_sensors_at(
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
             continue;
         }
-        if ((flags_word >> 6) & 0x01u) {
+        /* F0276 calls F0064 in the square's map context. Prioritized
+         * switch sounds on other maps are rejected before spatialization. */
+        if (((flags_word >> 6) & 0x01u) && level == profile->current_level) {
             CsbV1AudioRequest request;
 
             memset(&request, 0, sizeof(request));
@@ -22947,6 +22977,15 @@ static void csb_v1_runtime_level_message_pc34(
             "\202\315|\226\202\217\160\216\164\202\314\213\132\217\160\202\252\214\374\217\343!",
         };
         char formatted[4][128];
+        char name_fragment[sizeof(champion->Name) + 2u];
+        name_fragment[0] = 0x1b;
+        memcpy(name_fragment + 1, champion->Name, sizeof(champion->Name));
+        name_fragment[sizeof(name_fragment) - 1u] = 0;
+        /* F0051, F0819 and the skill suffix are distinct F0047 calls.
+         * F0818 consequently selects the font for each fragment. */
+        csb_v1_runtime_f31j_print_fragment(profile, "\n", colors[champion_index]);
+        csb_v1_runtime_f31j_print_fragment(profile, name_fragment, colors[champion_index]);
+        csb_v1_runtime_f31j_print_fragment(profile, suffix[base_skill], colors[champion_index]);
         length = snprintf(line, sizeof(line), "\033%.*s%s",
             (int)sizeof(champion->Name), champion->Name, suffix[base_skill]);
         if (length <= 0 || (size_t)length >= sizeof(line)) return;
@@ -23098,9 +23137,13 @@ int csb_v1_runtime_add_skill_experience_pc34(
                 original_maximum[i] +
                 life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM]);
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
-        /* CHAMPION.C F0304:981 marks the base skill, including when
-         * the award was for a hidden skill. */
-        profile->skill_recently_upgraded[champion_index][base] = 1;
+        /* CHAMPION.C F0304:980-982 gates G2016 on MEDIA593.
+         * Atari ST editions have no recently-upgraded rank colors. */
+        if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+            profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+            profile->variant_id != CSB_V1_VARIANT_ST_F20E &&
+            profile->variant_id != CSB_V1_VARIANT_ST_F20J)
+            profile->skill_recently_upgraded[champion_index][base] = 1;
         /* F0292's statistics flag is consumed by the HUD draw pass.
          * F0051/F0047 append the source level announcement to C015. */
         csb_v1_runtime_level_message_pc34(profile, champion_index, base);
@@ -23186,6 +23229,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     struct RngState_Compat rng;
     CSB_V1_Champion champion_before;
     CSB_V1_RuntimePartyTextRowsReceipt message_before;
+    CSB_F31JMessageArea *f31j_message_before = NULL;
     uint32_t message_times_before[4];
     uint8_t message_colors_before[4];
     uint8_t upgrades_before[CSB_V1_MAX_CHAMPIONS][4];
@@ -23271,6 +23315,11 @@ static int csb_v1_runtime_throw_action_hand_impl(
      * the THROW mastery for projectile energy. Keep the transaction
      * reversible when the projectile pool cannot admit the throw. */
     champion_before = *champion;
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        f31j_message_before = malloc(sizeof(*f31j_message_before));
+        if (!f31j_message_before) return 0;
+        *f31j_message_before = profile->csb_f31j_message_area;
+    }
     message_before = profile->csb_party_text_rows_receipt;
     memcpy(message_times_before, profile->csb_party_text_row_game_times,
            sizeof(message_times_before));
@@ -23310,6 +23359,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
     if (!csb_v1_runtime_schedule_enable_action_pc34(profile, champion_index, 4)) {
         *champion = champion_before;
         profile->csb_party_text_rows_receipt = message_before;
+        if (f31j_message_before)
+            profile->csb_f31j_message_area = *f31j_message_before;
         memcpy(profile->csb_party_text_row_game_times, message_times_before,
                sizeof(message_times_before));
         memcpy(profile->csb_party_text_row_colors, message_colors_before,
@@ -23319,6 +23370,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
         profile->audio_runtime = audio_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
+        free(f31j_message_before);
         return 0;
     }
     if (profile->csbwin_random_seed_valid)
@@ -23334,6 +23386,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
                 profile, champion_index, LIFECYCLE_SKILL_THROW, xp) < 0) {
             *champion = champion_before;
             profile->csb_party_text_rows_receipt = message_before;
+            if (f31j_message_before)
+                profile->csb_f31j_message_area = *f31j_message_before;
             memcpy(profile->csb_party_text_row_game_times, message_times_before,
                    sizeof(message_times_before));
             memcpy(profile->csb_party_text_row_colors, message_colors_before,
@@ -23343,6 +23397,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
             profile->audio_runtime = audio_before;
             profile->champion_pending_damage[champion_index] = pending_before;
             profile->csbwin_random_seed = random_before;
+            free(f31j_message_before);
             return 0;
         }
         if (profile->csbwin_random_seed_valid)
@@ -23419,6 +23474,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
                         profile, champion_index, thrown_thing);
                 if (profile->csbwin_random_seed_valid)
                     profile->csbwin_random_seed = rng.seed;
+                free(f31j_message_before);
                 return 1;
             }
             if (object_record && object_size >= 4)
@@ -23426,6 +23482,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
         }
         *champion = champion_before;
         profile->csb_party_text_rows_receipt = message_before;
+        if (f31j_message_before)
+            profile->csb_f31j_message_area = *f31j_message_before;
         memcpy(profile->csb_party_text_row_game_times, message_times_before,
                sizeof(message_times_before));
         memcpy(profile->csb_party_text_row_colors, message_colors_before,
@@ -23435,6 +23493,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
         profile->audio_runtime = audio_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
+        free(f31j_message_before);
         return 0;
     }
     if (profile->csbwin_random_seed_valid)
@@ -23448,6 +23507,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     }
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
     if (out_projectile_slot) *out_projectile_slot = slot;
+    free(f31j_message_before);
     return 1;
 }
 
@@ -24456,6 +24516,8 @@ finish:
     if (receipt.result == 1 && (effect == 0 || effect == 1 || effect == 5))
         profile->dungeon_view_palette_index = staged->dungeon_view_palette_index;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -24598,6 +24660,8 @@ int csb_v1_runtime_action_window_f0407_pc34(
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -24670,6 +24734,8 @@ int csb_v1_runtime_action_shield_f0403_pc34(
     csb_v1_runtime_mark_shield_status_pc34(staged);
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -24809,6 +24875,8 @@ finish:
     c->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -24977,6 +25045,8 @@ finish:
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -25219,6 +25289,8 @@ finish_projectile_spell:
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    if (staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = staged->csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
     memcpy(profile->csb_party_text_row_colors, staged->csb_party_text_row_colors,
@@ -26772,8 +26844,12 @@ static int csb_v1_runtime_complete_party_map_handoff(
         result->runtime_transition_failed = 1;
         return 0;
     }
-    /* NEWMAP.C F0003 finishes with F0337, after F0195. */
+    /* NEWMAP.C F0003 finishes with F0337, after F0195. GAMELOOP.C
+     * then calls F0267 from outside the square, adding a second scent
+     * for a cross-map pit/teleporter arrival. */
     csb_v1_runtime_f0337_refresh_torch_palette(profile);
+    csb_v1_runtime_record_party_scent(profile, -1, 0,
+        profile->current_level, profile->party_x, profile->party_y);
     return 1;
 }
 
@@ -26801,6 +26877,13 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
         if (!result->stair_transition_applied &&
             !csb_v1_runtime_complete_party_map_handoff(
                 profile, result, result->old_party_level)) return;
+        /* GAMELOOP.C:58-63 calls F0267 again after F0003, with
+         * source X = -1. MOVESENS.C:752-783 appends a scent for this
+         * arrival even though F0364's stair departure had no destination. */
+        if (result->stair_transition_applied &&
+            profile->current_level != result->old_party_level)
+            csb_v1_runtime_record_party_scent(profile, -1, 0,
+                profile->current_level, profile->party_x, profile->party_y);
         csb_v1_runtime_process_party_floor_sensors_at(
             profile, profile->party_x, profile->party_y, 1, same, result);
     }
@@ -28619,10 +28702,23 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
             &rng);
     }
     if (tick_result.emittedCombatActionGroupCount > 0) {
-        (void)csb_v1_runtime_apply_explosion_group_action(
-            profile,
-            &tick_result.outActionGroup,
-            &rng);
+        const struct CombatAction_Compat *action = &tick_result.outActionGroup;
+        CSB_V1_F0175GroupThingReceiptPc34 surviving_group;
+        (void)csb_v1_runtime_apply_explosion_group_action(profile, action, &rng);
+        /* PROJEXPL.C F0220:862-864 requests C29 after F0191 when
+         * resistance-adjusted poison attack exceeds two and the group
+         * survives. F0209 ignores reactions on other maps. */
+        if (explosion->explosionType == C007_EXPLOSION_POISON_CLOUD &&
+            action->rawAttackValue > 2 &&
+            action->targetMapIndex == profile->current_level &&
+            csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                profile->dungeon_handle, action->targetMapIndex,
+                action->targetMapX, action->targetMapY, &surviving_group)) {
+            csb_v1_runtime_schedule_impact_group_reaction(
+                profile, surviving_group.group_thing, action->targetMapIndex,
+                action->targetMapX, action->targetMapY,
+                DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);
+        }
     }
     if (profile->csbwin_random_seed_valid) {
         profile->csbwin_random_seed = rng.seed;
@@ -28667,6 +28763,9 @@ static void csb_v1_runtime_schedule_door_animation_followup(
     memset(&event, 0, sizeof(event));
     event.map_time = source_map_time + delay;
     event.type = DM1_EVENT_DOOR_ANIMATION;
+    /* F0241 re-adds the same EVENT after incrementing Map_Time.
+     * Its Priority must survive each animation step. */
+    event.priority = (uint8_t)record->aux0;
     event.b_mapX = (uint8_t)record->mapX;
     event.b_mapY = (uint8_t)record->mapY;
     event.c_cell = (uint8_t)record->cell;
@@ -29503,8 +29602,8 @@ static int csb_v1_runtime_f0249_move_imported_c15(
     event->b_mapX = (uint8_t)target_x;
     event->b_mapY = (uint8_t)target_y;
     event->c_cell = (uint8_t)explosion->cell;
-    if (teleporter.audible)
-        csb_v1_runtime_request_buzz_sound(profile, target_x, target_y);
+    /* F0267 requests teleporter BUZZ only for the party or a C04
+     * group. C14 and C15 move silently even when Audible is set. */
     return 1;
 }
 
@@ -29593,8 +29692,8 @@ static int csb_v1_runtime_f0249_move_imported_c14(
     event->b_mapX = (uint8_t)target_x;
     event->b_mapY = (uint8_t)target_y;
     event->c_cell = (uint8_t)projectile->cell;
-    if (teleporter.audible)
-        csb_v1_runtime_request_buzz_sound(profile, target_x, target_y);
+    /* F0267 requests teleporter BUZZ only for the party or a C04
+     * group. C14 and C15 move silently even when Audible is set. */
     return 1;
 }
 
@@ -31639,8 +31738,10 @@ int csb_v1_runtime_trigger_front_door_button_click_pc34(
     y = profile->party_y + dy;
     raw_square = csb_v1_dungeon_get_raw_square(
         dungeon, profile->current_level, x, y);
+    /* F0172 classifies the door as C17 only when its orientation bit
+     * differs from the viewing direction's parity. F0377 accepts C17. */
     if (raw_square < 0 || ((raw_square >> 5) & 7) != 4 ||
-        (raw_square & 7) == 5) {
+        ((raw_square >> 3) & 1) == (profile->party_dir & 1)) {
         return 0;
     }
     thing = csb_v1_dungeon_get_first_thing(
@@ -42341,6 +42442,8 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
      * operations can leave the final message unchanged while changing rows. */
     profile->csb_party_text_rows_receipt =
         profile_candidate.csb_party_text_rows_receipt;
+    if (profile_candidate.variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        profile->csb_f31j_message_area = profile_candidate.csb_f31j_message_area;
     memcpy(profile->csb_party_text_row_colors,
            profile_candidate.csb_party_text_row_colors,
            sizeof(profile->csb_party_text_row_colors));
@@ -43492,8 +43595,8 @@ static void csb_v1_runtime_record_party_scent(
         elapsed = (uint16_t)(profile->game_time -
                             profile->csbwin_last_party_move_time);
         csb_v1_runtime_add_scent_strength_f0317(
-            scents, (uint16_t)destination_level, (uint16_t)source_x,
-            (uint16_t)source_y, elapsed);
+            scents, (uint16_t)destination_level, (uint16_t)(source_x & 31),
+            (uint16_t)(source_y & 31), elapsed);
     }
     profile->csbwin_last_party_move_time = profile->game_time;
     destination = &scents->entries[scents->count++];
@@ -43898,6 +44001,17 @@ int csb_v1_runtime_process_input_queue(
                     csb_v1_runtime_discard_input_pc34(profile, queue);
                 }
                 csb_v1_runtime_apply_destination_chain(profile, &local_result, 0);
+                /* MOVESENS.C F0267 records the original move before source
+                 * sensors and before the subsequent F0003 map handoff. */
+                if (local_result.movement_step_applied &&
+                    profile->current_level != local_result.old_party_level) {
+                    int outside = csb_v1_runtime_stair_departure_has_no_source(
+                        profile, &local_result);
+                    csb_v1_runtime_record_party_scent(profile,
+                        outside ? -1 : local_result.old_party_x,
+                        outside ? 0 : local_result.old_party_y,
+                        profile->current_level, profile->party_x, profile->party_y);
+                }
                 if (local_result.movement_step_applied) {
                     csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
                 }
@@ -43932,10 +44046,10 @@ int csb_v1_runtime_process_input_queue(
     if (local_result.deferred_new_party_map_index_valid)
         csb_v1_runtime_discard_input_pc34(profile, queue);
 
-    /* CLIKMENU.C F0364/F0366 enter stairs through F0267 with
-     * destination X = -1. MOVESENS.C records scent only when
-     * destination X >= 0, so stairs do not append a scent. */
+    /* Cross-map movement records its scent before the handoff above.
+     * Same-map moves still need their single F0267 receipt here. */
     if (!local_result.stair_transition_applied &&
+        profile->current_level == local_result.old_party_level &&
         !csb_v1_runtime_party_at_move_source(profile, &local_result) &&
         (local_result.movement_step_applied ||
          local_result.teleporter_transition_applied ||
@@ -44030,11 +44144,11 @@ int csb_v1_runtime_perform_climb_down_action(
     local_result.movement_destination_square_type = square_type;
     csb_v1_runtime_apply_destination_chain(profile, &local_result, 1);
     csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
-    csb_v1_runtime_apply_party_floor_sensor_consequences(profile,
-                                                          &local_result);
     csb_v1_runtime_record_party_scent(
         profile, local_result.old_party_x, local_result.old_party_y,
         profile->current_level, profile->party_x, profile->party_y);
+    csb_v1_runtime_apply_party_floor_sensor_consequences(profile,
+                                                          &local_result);
     local_result.new_party_x = profile->party_x;
     local_result.new_party_y = profile->party_y;
     local_result.new_party_dir = profile->party_dir & 3;

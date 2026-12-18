@@ -4902,8 +4902,9 @@ static int dm1_viewport_3d_draw_csb_center_wall(
             if (vx >= 0 && vx < 224)
                 state->viewport_pixels[vy * state->viewport_stride + vx] =
                     pixels[y * width +
-                        ((state->fmtowns_background_parity && state->parity_flip)
-                            ? width - 1 - x : x)];
+                        (((state->fmtowns_background_parity ||
+                            state->native_floor_ceiling_parity) &&
+                           state->parity_flip) ? width - 1 - x : x)];
         }
     }
     return 1;

@@ -599,6 +599,37 @@ static void test_forward_command_applies_real_format_stairs(void)
           "stair-up movement updates profile and dungeon current level");
 }
 
+/* GAMELOOP.C:58-63 adds the party from outside the square after F0003.
+ * MOVESENS.C:752-783 records that F0267 arrival in the scent trail. */
+static void test_stair_handoff_records_arrival_scent(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[18];
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+
+    csb_v1_runtime_init(&profile, NULL);
+    seed_center_party(&profile);
+    make_real_format_stair_dungeon(&dungeon, raw, sizeof(raw));
+    profile.dungeon_handle = &dungeon;
+    profile.game_time = 123;
+    profile.csbwin_last_party_move_time = 17;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.stair_transition_applied, "stair handoff completes");
+    CHECK(profile.csbwin_last_party_move_time == 123 &&
+          profile.pc34_party_scents.count == 1 &&
+          profile.pc34_party_scents.entries[0].mapIndex == 1 &&
+          profile.pc34_party_scents.entries[0].mapX == (unsigned)profile.party_x &&
+          profile.pc34_party_scents.entries[0].mapY == (unsigned)profile.party_y &&
+          profile.pc34_party_scents.entries[0].strength == 24,
+          "F0003 follow-up F0267 records the stair arrival scent");
+}
+
 static void queue_forward_or_fail(struct Dm1V1InputCommandQueuePc34Compat *queue,
                                   const char *message)
 {
@@ -676,6 +707,8 @@ static void test_forward_command_handles_real_format_door_fakewall_and_pit(void)
 
     raw[north_of_center] = (uint8_t)((2u << 5) | 0x08u); /* open pit */
     seed_center_party(&profile);
+    profile.game_time = 123;
+    profile.csbwin_last_party_move_time = 17;
     queue_forward_or_fail(&queue, "PC-34 forward key queues open-pit move");
     CHECK(csb_v1_runtime_process_input_queue(
               &profile, &queue, 0, 0, 0, &result) == 1,
@@ -691,6 +724,15 @@ static void test_forward_command_handles_real_format_door_fakewall_and_pit(void)
           "open-pit movement reports open pit bit");
     CHECK(result.pit_fall_applied == 1,
           "open-pit movement applies bounded level fall");
+    CHECK(profile.csbwin_last_party_move_time == 123 &&
+          profile.pc34_party_scents.count == 2 &&
+          profile.pc34_party_scents.entries[0].mapIndex == 1 &&
+          profile.pc34_party_scents.entries[0].strength == 24 &&
+          profile.pc34_party_scents.entries[1].mapIndex == 1 &&
+          profile.pc34_party_scents.entries[1].mapX == 1 &&
+          profile.pc34_party_scents.entries[1].mapY == 0 &&
+          profile.pc34_party_scents.entries[1].strength == 24,
+          "cross-map pit records original move and F0003 arrival");
     CHECK(result.chained_move_count == 1 && result.pit_chain_count == 1,
           "open-pit movement reports one chained pit move");
     CHECK(result.pit_fall_damaged_champion_count == 2,
@@ -740,6 +782,8 @@ static void test_forward_command_applies_real_format_teleporter(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     seed_center_party(&profile);
+    profile.game_time = 123;
+    profile.csbwin_last_party_move_time = 17;
     queue_forward_or_fail(&queue, "PC-34 forward key queues open-teleporter move");
 
     CHECK(csb_v1_runtime_process_input_queue(
@@ -755,6 +799,15 @@ static void test_forward_command_applies_real_format_teleporter(void)
           "open-teleporter movement reports objects-or-party scope");
     CHECK(result.teleporter_transition_applied == 1,
           "open-teleporter movement applies party teleporter transition");
+    CHECK(profile.csbwin_last_party_move_time == 123 &&
+          profile.pc34_party_scents.count == 2 &&
+          profile.pc34_party_scents.entries[0].mapIndex == 1 &&
+          profile.pc34_party_scents.entries[0].strength == 24 &&
+          profile.pc34_party_scents.entries[1].mapIndex == 1 &&
+          profile.pc34_party_scents.entries[1].mapX == 2 &&
+          profile.pc34_party_scents.entries[1].mapY == 2 &&
+          profile.pc34_party_scents.entries[1].strength == 24,
+          "cross-map teleporter records original move and F0003 arrival");
     CHECK(result.chained_move_count == 1 &&
           result.teleporter_chain_count == 1,
           "open-teleporter movement reports one chained teleporter move");
@@ -1447,6 +1500,7 @@ int main(void)
     test_forward_command_applies_open_runtime_step();
     test_forward_command_blocks_legacy_wall_destination();
     test_forward_command_applies_real_format_stairs();
+    test_stair_handoff_records_arrival_scent();
     test_forward_command_handles_real_format_door_fakewall_and_pit();
     test_forward_command_applies_real_format_teleporter();
     test_forward_command_chains_real_format_pits();

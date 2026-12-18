@@ -7669,6 +7669,7 @@ add_library(firestaff_m10 STATIC
     src/csb/csb_v1_pc34_wallset_graphics_map.c
     src/csb/csb_v1_audio_runtime_pc34_compat.c
     src/csb/csb_v1_inscription_presentation.c
+    src/csb/csb_v1_f31j_message_area.c
     src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_utility_flow_pc34.c
     src/csb/csb_v1_utility_import_pc34.c
@@ -13530,6 +13531,13 @@ if(BUILD_TESTING)
             COMMAND test_csb_fmtowns_jp_object_l10n_map)
         set_tests_properties(csb_fmtowns_jp_object_l10n_map PROPERTIES
             LABELS "csb;fmtowns;japanese;l10n;source-index")
+    endif()
+
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_f31j_message_area.c")
+        add_executable(test_csb_f31j_message_area tests/test_csb_f31j_message_area.c)
+        target_include_directories(test_csb_f31j_message_area PRIVATE include)
+        target_link_libraries(test_csb_f31j_message_area PRIVATE firestaff_m10)
+        add_test(NAME csb_f31j_message_area COMMAND test_csb_f31j_message_area)
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_inscription_presentation.c")

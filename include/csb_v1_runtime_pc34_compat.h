@@ -42,6 +42,7 @@
 
 #ifndef FIRESTAFF_CSB_V1_RUNTIME_PC34_COMPAT_H
 #define FIRESTAFF_CSB_V1_RUNTIME_PC34_COMPAT_H
+#include "csb_v1_f31j_message_area.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -874,6 +875,8 @@ typedef struct {
     int f31j_object_names_have_suffix;
     int f31j_object_suffix_complete;
     char f31j_object_suffix[CSB_V1_OBJECT_NAME_COUNT][CSB_V1_OBJECT_NAME_MAX_CHARS + 1];
+    /* F31J C015 state is appended to preserve existing member offsets. */
+    CSB_F31JMessageArea csb_f31j_message_area;
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
