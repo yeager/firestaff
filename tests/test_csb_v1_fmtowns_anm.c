@@ -55,6 +55,42 @@ static void test_timer_a_minimum(void) {
            "F2275 clamps zero source delay to five Timer-A ticks");
 }
 
+static void test_f31_music_fade(void) {
+    /* F2275 consumes TR and MI in order. F2258 resets the source volume,
+     * F0814 arms the fade, and F2262 decrements once per Timer-A event. */
+    const uint8_t fade[] = {
+        'A','N',0,8,0,0,0,2,0,1,0,4,0,0,
+        'T','D',0,0,0,3, 'T','R',0,0,0,1, 'M','I',0,0,0,0
+    };
+    const uint8_t cancel[] = {
+        'A','N',0,8,0,0,0,2,0,1,0,4,0,0,
+        'T','D',0,0,0,3, 'M','I',0,0,0,0, 'T','R',0,0,0,1
+    };
+    CSB_V1_FmtownsAnmPlayback playback;
+    CSB_V1_FmtownsAnmFrameReceipt frame;
+    uint8_t pixels[2] = {0};
+    ASSERT(csb_v1_fmtowns_anm_playback_init(fade, sizeof(fade), &playback) == 0,
+           "F31 fade fixture initializes");
+    ASSERT(csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
+                                          &frame) == 0 &&
+           playback.cdda_fade_active && playback.cdda_source_volume == 100,
+           "F31 MI arms the source fade after TR");
+    for (int i = 99; i >= 0; --i) {
+        ASSERT(csb_v1_fmtowns_anm_music_tick(&playback) &&
+               playback.cdda_source_volume == i,
+               "F31 F2262 lowers CDDA volume once per source tick");
+    }
+    ASSERT(!csb_v1_fmtowns_anm_music_tick(&playback) &&
+           !playback.cdda_fade_active && playback.cdda_source_volume == 0,
+           "F31 F2262 completes the fade without underflow");
+    ASSERT(csb_v1_fmtowns_anm_playback_init(cancel, sizeof(cancel), &playback) == 0 &&
+           csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
+                                          &frame) == 0 &&
+           !playback.cdda_fade_active && playback.cdda_source_volume == 100 &&
+           !csb_v1_fmtowns_anm_music_tick(&playback),
+           "F31 F2258 cancels an earlier MI when a new track starts");
+}
+
 static void test_f31_native_palette(void) {
     CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE];
     uint8_t rgb8[256][3];
@@ -253,6 +289,7 @@ static void test_real_anm(void) {
 }
 
 int main(void) {
+    test_f31_music_fade();
     test_f31_native_palette();
     test_probe_null();
     test_timer_a_minimum();

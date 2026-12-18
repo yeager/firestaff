@@ -20324,6 +20324,7 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile)) return;
 
+    (void)M11_Audio_SetCddaSourceVolume(&state->audioState, 100);
     /* ReDMCSB ANIM.C F2275 lines 2243-2248 turns TD/TR into
      * F0719_PlayMusicTrack. F0719 first pauses the old physical track, so a
      * rejected cache receipt must be silent rather than leaving stale audio. */
@@ -22153,6 +22154,9 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
     while (accumulator >= M11_CSB_FMTOWNS_TIMER_A_TICK_US &&
            !state->csbFmtownsTitleFinished) {
         accumulator -= M11_CSB_FMTOWNS_TIMER_A_TICK_US;
+        if (csb_v1_fmtowns_anm_music_tick(&state->csbFmtownsTitlePlayback))
+            (void)M11_Audio_SetCddaSourceVolume(&state->audioState,
+                state->csbFmtownsTitlePlayback.cdda_source_volume);
         if (state->csbFmtownsFrameTimerARemaining > 0u)
             --state->csbFmtownsFrameTimerARemaining;
         if (state->csbFmtownsFrameTimerARemaining != 0u) continue;
