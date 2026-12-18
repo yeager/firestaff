@@ -26,6 +26,12 @@ extern "C" {
  * music map. */
 #define CSB_V1_FMTOWNS_GAME_ENTRANCE_CDDA_TRACK 2u
 
+/* Call once per source Timer-A tick after the first opening composite.
+ * Returns 0 to keep the current page, 1 to advance the existing door step,
+ * or 2 when the unobstructed final page has completed its wait. */
+int csb_v1_fmtowns_entrance_frame_tick(int door_step, int *final_frame,
+                                        uint16_t *ticks_remaining);
+
 #define CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT 6u
 #define CSB_V1_FMTOWNS_UTILITY_MENU_POOL_CAPACITY 76u
 #define CSB_V1_FMTOWNS_UTILITY_ICON_PALETTE_COLOR_COUNT 16u

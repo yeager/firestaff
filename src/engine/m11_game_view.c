@@ -86,6 +86,7 @@ enum {
 #include "csb_v1_atari_save_decode_pc34_compat.h"
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
 #include "csb_v1_fmtowns_cd.h"
+#include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_fmtowns_stairs.h"
 #include "csb_v1_fmtowns_portrait.h"
@@ -22253,6 +22254,12 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                     &opening);
                 return;
             }
+            if (state->csbFmtownsEntranceFinalFrame) {
+                /* F0438's final iteration copies C004 and draws C432
+                 * without either door strip. The terminal session remains
+                 * at its last strip-bearing step until F0710 returns. */
+                memcpy(opening.raster.pixels, entrance->pixels, 320u * 200u);
+            }
             for (int row = 0; row < 136; ++row) {
                 memcpy(opening.raster.pixels + (size_t)(33 + row) * 320u,
                        micro_viewport + (size_t)row * 224u, 224u);
@@ -22260,7 +22267,8 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
             /* The strips sit above the C432 viewport, just as F0438 does.
              * Re-apply them after the aperture write; a zero-width final
              * strip is a source no-op rather than a failed composition. */
-            if ((render_plan.opening_left_w > 0 &&
+            if (!state->csbFmtownsEntranceFinalFrame &&
+                ((render_plan.opening_left_w > 0 &&
                  !m11_csb_blit_entrance_door_strip(
                     opening.raster.pixels, 320, 200,
                     opening.frame.left_door_surface,
@@ -22277,7 +22285,7 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                     render_plan.opening_right_source_y,
                     render_plan.opening_right_w, render_plan.opening_right_h,
                     render_plan.opening_right_dest_x,
-                    render_plan.opening_right_dest_y))) {
+                    render_plan.opening_right_dest_y)))) {
                 csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
                     &opening);
                 return;
@@ -24019,6 +24027,7 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
         state->csbFmtownsTimerAAccumulatorUs = 0u;
         state->csbFmtownsFrameTimerARemaining = 0u;
         state->csbFmtownsEntranceRattleTicks = 0u;
+        state->csbFmtownsEntranceFinalFrame = 0;
     }
     state->csbState.startup_entrance_last_command =
         receipt->command_receipt.command_id;
@@ -45288,41 +45297,36 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                     state->csbFmtownsEntranceSoundRemainingUs -= 16000u;
                 else
                     state->csbFmtownsEntranceSoundRemainingUs = 0u;
-                /* F0710 follows the final F0807 presentation immediately.
-                 * Keep that frame visible until the source PCM finishes. */
-                if (state->csbState.startup_entrance_opening_step >= 31) {
-                    if (state->csbFmtownsEntranceSoundRemainingUs != 0u)
-                        return M11_GAME_INPUT_REDRAW;
-                    /* Let the startup owner publish its handoff below. */
-                } else {
-                    uint32_t elapsed =
-                        state->csbFmtownsTimerAAccumulatorUs + 16000u;
-                    if (elapsed < M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
-                        state->csbFmtownsTimerAAccumulatorUs = elapsed;
-                        return M11_GAME_INPUT_REDRAW;
-                    }
-                    state->csbFmtownsTimerAAccumulatorUs =
-                        elapsed - M11_CSB_FMTOWNS_TIMER_A_TICK_US;
-                    if (state->csbState.startup_entrance_opening_step > 0) {
-                        /* MEDIA674 sets the next frame deadline to G0317+3.
-                         * C03 starts at F0438 entry and every 40 G0317 ticks. */
+                uint32_t elapsed = state->csbFmtownsTimerAAccumulatorUs + 16000u;
+                if (elapsed < M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
+                    state->csbFmtownsTimerAAccumulatorUs = elapsed;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                state->csbFmtownsTimerAAccumulatorUs =
+                    elapsed - M11_CSB_FMTOWNS_TIMER_A_TICK_US;
+                if (state->csbState.startup_entrance_opening_step > 0) {
+                    int action;
+                    if (!state->csbFmtownsEntranceFinalFrame)
                         ++state->csbFmtownsEntranceRattleTicks;
-                        if (state->csbFmtownsFrameTimerARemaining == 0u)
-                            state->csbFmtownsFrameTimerARemaining = 3u;
-                        if (--state->csbFmtownsFrameTimerARemaining != 0u)
-                            return M11_GAME_INPUT_REDRAW;
-                        /* F0438 checks the 40-tick deadline at the top
-                         * of each composite iteration. */
-                        if (state->csbFmtownsEntranceRattleTicks >= 40u) {
-                            state->csbFmtownsEntranceRattleTicks = 0u;
-                            m11_audio_emit_source_sound_with_volume(
-                                state, 3, 127, M11_AUDIO_MARKER_NONE);
-                        }
-                    } else if (state->csbState.startup_entrance_opening_delay_ticks == 1) {
-                        /* C03_SOUND_DOOR_RATTLE_ENTRANCE is index 3 in DATA.C. */
+                    action = csb_v1_fmtowns_entrance_frame_tick(
+                        state->csbState.startup_entrance_opening_step,
+                        &state->csbFmtownsEntranceFinalFrame,
+                        &state->csbFmtownsFrameTimerARemaining);
+                    if (action == 0) return M11_GAME_INPUT_REDRAW;
+                    if (action == 1 && state->csbFmtownsEntranceRattleTicks >= 40u) {
+                        state->csbFmtownsEntranceRattleTicks = 0u;
                         m11_audio_emit_source_sound_with_volume(
                             state, 3, 127, M11_AUDIO_MARKER_NONE);
                     }
+                    /* F0710 follows the final unobstructed F0807 page.
+                     * Hold it while the source PCM channel is still active. */
+                    if (action == 2 &&
+                        state->csbFmtownsEntranceSoundRemainingUs != 0u)
+                        return M11_GAME_INPUT_REDRAW;
+                } else if (state->csbState.startup_entrance_opening_delay_ticks == 1) {
+                    /* C03_SOUND_DOOR_RATTLE_ENTRANCE is index 3 in DATA.C. */
+                    m11_audio_emit_source_sound_with_volume(
+                        state, 3, 127, M11_AUDIO_MARKER_NONE);
                 }
             }
             CSB_V1_StartupIdleReceipt_PC34 startup_receipt;

@@ -2267,6 +2267,7 @@ typedef struct M11_GameViewState {
     /* F31 entrance F0710 waits for the source PCM channel to finish. */
     uint32_t csbFmtownsEntranceSoundRemainingUs;
     unsigned int csbFmtownsEntranceRattleTicks;
+    int csbFmtownsEntranceFinalFrame;
     /* Atari ST F0436 credits/entrance palette transition, nonserialized. */
     int csbEntranceCreditsFadePhase;
     unsigned int csbEntranceCreditsFadeStep;

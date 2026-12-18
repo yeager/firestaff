@@ -9,6 +9,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+int csb_v1_fmtowns_entrance_frame_tick(int door_step, int *final_frame,
+                                        uint16_t *ticks_remaining)
+{
+    if (!final_frame || !ticks_remaining || door_step < 1 || door_step > 31)
+        return 0;
+    if (*final_frame == 2) return 2;
+    if (*ticks_remaining == 0u) *ticks_remaining = 3u;
+    if (--*ticks_remaining != 0u) return 0;
+    if (door_step < 31) return 1;
+    /* F0438 tests the previous widths before shrinking them. Its last
+     * iteration draws the unobstructed C432 viewport and still waits three
+     * G0317 ticks before F0710. Retain the terminal session's step 31. */
+    if (*final_frame == 0) {
+        *final_frame = 1;
+        return 0;
+    }
+    *final_frame = 2;
+    return 2;
+}
+
 #if defined(_WIN32)
 #include <windows.h>
 #else

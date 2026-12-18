@@ -3666,6 +3666,7 @@ int main(void)
     int result;
     int door_frame_seen = 0;
     int native_door_offset_seen = 0;
+    int final_unobstructed_frame_seen = 0;
     int entrance_micro_viewport_seen = 0;
     int live_frame_nonblack = 0;
     uint32_t live_viewport_hash = 0u;
@@ -3721,6 +3722,26 @@ int main(void)
     size_t materialized_mini_size = 0u;
     int utility_fill_x = -1;
     int utility_fill_y = -1;
+
+    {
+        int final_frame = 0;
+        uint16_t remaining = 0;
+        CHECK(csb_v1_fmtowns_entrance_frame_tick(30, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(30, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(30, &final_frame, &remaining) == 1 &&
+                  final_frame == 0,
+              "F31 last strip waits three source ticks");
+        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
+                  final_frame == 1,
+              "F31 publishes the unobstructed final page");
+        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
+                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 2 &&
+                  final_frame == 2,
+              "F31 final page waits three source ticks before handoff");
+    }
 
     if (language_name && strcmp(language_name, "ja") == 0) {
         language = CSB_FMTOWNS_SWITCH_JAPANESE;
@@ -5615,6 +5636,20 @@ int main(void)
         (void)M11_GameView_AdvanceIdleTick(&view);
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
+            view.csbFmtownsEntranceFinalFrame) {
+            const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+                (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
+                    view.csbStartupRuntimeAssetSession;
+            if (session) {
+                const uint8_t *entrance = session->surfaces.surfaces[
+                    CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34].pixels;
+                if (entrance &&
+                    memcmp(framebuffer + 30 * 320 + 229,
+                           entrance + 30 * 320 + 229, 3) == 0)
+                    final_unobstructed_frame_seen = 1;
+            }
+        }
+        if (view.csbState.startup_entrance_opening_active &&
             view.csbState.startup_entrance_opening_step == 2) {
             const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
                 (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
@@ -5674,6 +5709,8 @@ int main(void)
           "F31 Prison transition draws a source-owned C002/C003 door frame");
     CHECK(native_door_offset_seen,
           "F31 live entrance draws C002 with the native step-two source offset");
+    CHECK(final_unobstructed_frame_seen,
+          "F31 presents the unobstructed final entrance page before handoff");
     CHECK(entrance_micro_viewport_seen,
           "F31 opening replaces C004's red placeholder with F0797/F0128 C255 viewport");
     CHECK(!view.csbState.startup_entrance_active && view.csbState.level_loaded,
