@@ -436,3 +436,5 @@ through $3A2E on JP and US.
 
 The normal CD_PLAY path now returns to its live caller after D8/D9 and
 status handling. Error recovery and C0 addressing remain explicit boundaries.
+
+The $3A2E record scan and field copy now reach $4497 on JP and US.

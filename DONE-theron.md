@@ -1,3 +1,7 @@
+## 2026-12-18 — advance the startup record scan
+
+- Verify $3A2E, $3965 and $3A5F through $4497 on live JP/US state.
+
 ## 2026-12-18 — complete the normal CD_PLAY return
 
 - Execute the source-timed status and RTS through the original caller after D8/D9. Verify both regional media and alternate playback modes. Error recovery and C0 addressing remain open.
