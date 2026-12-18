@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns load-text and Atari HUD palette test expectations using native source layouts.
+
 - Correct the CSB Amiga loose-graphics rollback test fixture.
 
 - Update CSB Amiga inventory mouth and eye borders from the active champion.

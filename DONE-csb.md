@@ -1,3 +1,10 @@
+## CSB native inventory test coordinates
+
+The F31 load and maximum text checks use the source C554/C555 zones rather
+than coordinates from another layout. The Atari HUD checks account for the
+separate top-palette bank. The focused original Atari inventory run passed
+13,410 checks after four incorrect expectations were corrected.
+
 ## CSB Amiga wall-click fixture follow-up (2026-12-18)
 
 The focused F0664 fixture passes with current M11 and inscription objects.
