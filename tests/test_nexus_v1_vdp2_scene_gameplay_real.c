@@ -44,6 +44,57 @@ static uint32_t saturated_rgb(uint32_t a, uint32_t b)
     return result;
 }
 
+static uint32_t offset_rgb(uint32_t color, int red, int green, int blue)
+{
+    int offsets[3] = {red, green, blue};
+    unsigned c, result = 0xff000000U;
+    for (c = 0; c < 3U; ++c) {
+        unsigned shift = 16U - c * 8U;
+        int value = (int)((color >> shift) & 255U) + offsets[c];
+        if (value < 0) value = 0;
+        if (value > 255) value = 255;
+        result |= (unsigned)value << shift;
+    }
+    return result;
+}
+
+static int check_color_offsets(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *base = malloc(sizeof(*base)), *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint8_t regs[512];
+    unsigned bank, i;
+    int ok = 0;
+    if (!base || !frame) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0x110] = regs[0x111] = 0;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(base, &input, &receipt)) goto done;
+    for (bank = 0; bank < 2U; ++bank) {
+        static const unsigned words[6] = {64U, 480U, 200U, 256U, 15U, 511U};
+        regs[0x111] = 0x67; regs[0x113] = bank ? 0x67 : 0;
+        for (i = 0; i < 6U; ++i) {
+            regs[0x114 + i * 2U] = (uint8_t)(words[i] >> 8U);
+            regs[0x115 + i * 2U] = (uint8_t)words[i];
+        }
+        if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+        for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+            uint32_t expected = bank ? offset_rgb(base->rgba[i], -256, 15, -1) :
+                                       offset_rgb(base->rgba[i], 64, -32, 200);
+            if (frame->rgba[i] != expected) goto done;
+        }
+    }
+    ok = 1;
+done:
+    free(frame); free(base);
+    return ok;
+}
+
 static int sprite_below_nbg0(unsigned sprite, const uint8_t *regs)
 {
     unsigned index, priority;
@@ -669,7 +720,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_sprite_addition(vram, cram, registers, display) &&
+        (capture_only || (check_color_offsets(vram, cram, registers, display) &&
+                          check_sprite_addition(vram, cram, registers, display) &&
                           check_nbg1_addition(vram, cram, registers, display) &&
                           check_one_word_patterns(vram, cram, registers, display) &&
                           check_nbg0_scroll(vram, cram, registers, display) &&

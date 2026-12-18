@@ -1122,6 +1122,33 @@ static uint32_t ymir_back_pixel(const uint8_t *vram, const uint8_t *registers,
     return ymir_rgb555_shift(read_vram16_ordered(vram + (address & 0x7fffeU), order));
 }
 
+static uint32_t ymir_color_offset(uint32_t color, const uint8_t *registers,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order, unsigned layer)
+{
+    unsigned bit, channel, base;
+    uint32_t result = UINT32_C(0xff000000);
+    switch (layer) {
+    case NEXUS_V1_VDP2_STACK_LAYER_NBG0: bit = 0; break;
+    case NEXUS_V1_VDP2_STACK_LAYER_NBG1: bit = 1; break;
+    case NEXUS_V1_VDP2_STACK_LAYER_NBG2: bit = 2; break;
+    case NEXUS_V1_VDP2_STACK_LAYER_BACK: bit = 5; break;
+    case NEXUS_V1_VDP2_STACK_LAYER_VDP1: bit = 6; break;
+    default: return color;
+    }
+    if (!(read_register16_ordered(registers, 0x110U, order) & (1U << bit))) return color;
+    base = (read_register16_ordered(registers, 0x112U, order) & (1U << bit)) ? 0x11aU : 0x114U;
+    for (channel = 0; channel < 3U; ++channel) {
+        unsigned raw = read_register16_ordered(registers, base + channel * 2U, order) & 0x1ffU;
+        int offset = (raw & 0x100U) ? (int)raw - 512 : (int)raw;
+        unsigned shift = 16U - channel * 8U;
+        int value = (int)((color >> shift) & 255U) + offset;
+        if (value < 0) value = 0;
+        if (value > 255) value = 255;
+        result |= (uint32_t)value << shift;
+    }
+    return result;
+}
+
 static int compose_verified_priority_stack(
     Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
     const uint8_t *vdp1_framebuffer, size_t vdp1_framebuffer_size,
@@ -1175,8 +1202,10 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & ~0x0027U) ||
-        STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||
-        STACK_REG(0x11aU) || STACK_REG(0x11cU) || STACK_REG(0x11eU) ||
+        (STACK_REG(0x110U) & ~0x0067U) || (STACK_REG(0x112U) & ~0x0067U) ||
+        (STACK_REG(0x114U) & ~0x01ffU) || (STACK_REG(0x116U) & ~0x01ffU) ||
+        (STACK_REG(0x118U) & ~0x01ffU) || (STACK_REG(0x11aU) & ~0x01ffU) ||
+        (STACK_REG(0x11cU) & ~0x01ffU) || (STACK_REG(0x11eU) & ~0x01ffU) ||
         STACK_REG(0xf8U) != 0x0404U ||
         STACK_REG(0xfaU) != 0x0004U || sfprmd != 0x0015U ||
         ccctl != 0x0142U || STACK_REG(0xeeU) != 0x0004U ||
@@ -1365,6 +1394,11 @@ static int compose_verified_priority_stack(
             plane->rgba_buffer[pixel] = UINT32_C(0xff000000) | ((color >> 1U) & UINT32_C(0x007f7f7f));
         }
     }
+    }
+    if (STACK_REG(0x110U)) {
+        for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel)
+            plane->rgba_buffer[pixel] = ymir_color_offset(plane->rgba_buffer[pixel],
+                vdp2_registers, register_byte_order, plane->top_layer_buffer[pixel]);
     }
     receipt.valid = receipt.empty_pixels == 0;
     ok = receipt.valid;

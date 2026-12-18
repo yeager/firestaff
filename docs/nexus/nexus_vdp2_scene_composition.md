@@ -84,6 +84,9 @@ the next visible layer for the addition and uses the back screen when no other
 layer is present.
 Normal type-6 sprite shadows apply to the winning background or back screen
 when its SDCTL bit is enabled and the sprite priority permits it.
+Color offsets A and B apply to the selected output layer after blending and
+shadow processing. Each channel uses a signed 9-bit offset and clamps to
+the 8-bit output range.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
 offset combinations, all four map selectors, all supported plane sizes, both character sizes and both
