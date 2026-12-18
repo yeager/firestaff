@@ -216,6 +216,27 @@ int main(void)
     assert(cpu.pc==0xe29d && cpu.a==0 && cpu.x==0x20 && cpu.y==0x1e);
     assert(main_ram[0x100u|((cpu.sp+1u)&255u)]==0x98);
     assert(main_ram[0x100u|((cpu.sp+2u)&255u)]==0xe2);
+    /* Absolute VDC/VCE stores steal one CPU cycle. Immediate ST1/ST2
+     * use the direct port path and retain their four-cycle timing. */
+    TheronV1ColdCpu saved_cpu=cpu;
+    static const uint16_t geometry_io[]={
+        0xe2cd,0xe2dd,0xe2eb,0xe2ee,0xe2f5,0xe30f,0xe31f,0xe32d,
+        0xe330,0xe337,0xe345,0xe358,0xe35f,0xe362,0xe36b,0xe374,0xe37e
+    };
+    for (unsigned i=0;i<sizeof geometry_io/sizeof geometry_io[0];i++) {
+        cpu.pc=geometry_io[i];
+        unsigned n=0; bool high=false;
+        assert(theron_v1_native_reset_step(&reset,&n,&high)==THERON_NATIVE_RESET_STEP);
+        assert(n==6 && !high);
+    }
+    static const uint16_t direct_ports[]={0xe2d0,0xe312,0xe348,0xe365,0xe377};
+    for (unsigned i=0;i<sizeof direct_ports/sizeof direct_ports[0];i++) {
+        cpu.pc=direct_ports[i];
+        unsigned n=0; bool high=false;
+        assert(theron_v1_native_reset_step(&reset,&n,&high)==THERON_NATIVE_RESET_STEP);
+        assert(n==4 && !high);
+    }
+    cpu=saved_cpu;
     cpu.pc=0xdead;
     unsigned cycles; bool speed;
     assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_FAULT);

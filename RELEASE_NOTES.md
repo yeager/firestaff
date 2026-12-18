@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Correct CSB F31 historical scent pursuit and D0 side ceiling routing.
+- Account for Theron VDC and VCE I/O wait cycles in reset and scene transfers.
 
 - Correct CSB DSA party teleport rotation and same-map group retention.
 

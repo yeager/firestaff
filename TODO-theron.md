@@ -3532,3 +3532,9 @@ Resolve device timing and verify native dungeon scanout and interactive play.
 
 Continue from JP $505A / US $5050. Resolve device timing and verify
 native dungeon scanout and interactive play.
+
+## 2026-12-18 — verify subline scanout ordering
+
+The matched US CPU trace is within three cycles at $5302. Frame-end
+SAT and VCE agree, while scanout still differs in a tile-local region.
+Measure per-line write and draw ordering before changing VDC scheduling.

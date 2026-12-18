@@ -33,6 +33,31 @@ static bool absent_write(void *context,uint32_t address,uint8_t value)
     return saved_write && saved_write(saved_context,address,value);
 }
 
+/* Count only the live instruction under test on a copied bus. */
+static bool probe_wait_write(void *context,uint32_t address,uint8_t value)
+{
+    unsigned *count=context;
+    (void)value;
+    if (address!=0x1fe002u && address!=0x1fe003u &&
+        address!=0x1fe404u && address!=0x1fe405u) return false;
+    ++*count;
+    return true;
+}
+
+/* Probe a live instruction without issuing a second VDC transaction. */
+static bool probe_vdc_read(void *context,uint32_t address,uint8_t *value)
+{
+    (void)context;
+    if (address!=0x1fe002u && address!=0x1fe003u) return false;
+    *value=0;
+    return true;
+}
+static bool probe_vdc_write(void *context,uint32_t address,uint8_t value)
+{
+    (void)context; (void)value;
+    return address==0x1fe002u || address==0x1fe003u;
+}
+
 static unsigned psg_balance_writes;
 static uint8_t psg_balance;
 static bool read_io(void *c,uint32_t a,uint8_t *v)
@@ -181,6 +206,8 @@ int main(int argc,char **argv)
     uint16_t item_input_ptr=0, item_copy_ptr=0;
     uint8_t before_plane[3]={0};
     bool plane_seen=false, vdc_row_seen=false;
+    unsigned wait_seen=0;
+    unsigned vdc_wait_seen=0;
     TheronV1ColdCpu before_vdc_cpu={0};
     uint8_t before_vdc_vram[THERON_V1_VDC_VRAM_BYTES];
     unsigned before_vdc_selected=0;
@@ -219,6 +246,46 @@ int main(int argc,char **argv)
             assert(theron_v1_native_loaded_entry_step(bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
             assert(c.pc==0x533e && cycles==4);
             row_branch_checked=true;
+        }
+        /* VDC LDA/STA absolute instructions incur one HuC6280 I/O
+         * steal. The ST0/ST1/ST2 instructions in the same loop do not. */
+        const uint16_t wait_pc[]={jp ? 0x5483 : 0x5409,
+            jp ? 0x5489 : 0x540f, jp ? 0x53b8 : 0x533e,
+            jp ? 0x53bd : 0x5343, jp ? 0x53db : 0x5361,
+            jp ? 0x53e1 : 0x5367};
+        for (unsigned wi=0;wi<sizeof wait_pc/sizeof wait_pc[0];wi++) {
+            if (stage->runtime.host.cpu.pc!=wait_pc[wi] || (vdc_wait_seen & (1u<<wi))) continue;
+            TheronV1SceneColdMappedBus probe=*bus;
+            TheronV1ColdCpu c=stage->runtime.host.cpu;
+            unsigned cycles=0;
+            probe.storage.read_other=probe_vdc_read;
+            probe.storage.write_other=probe_vdc_write;
+            probe.storage.other_context=NULL;
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==(uint16_t)(wait_pc[wi]+3u) && cycles==6);
+            vdc_wait_seen|=1u<<wi;
+        }
+        /* Probe VDC address stores and the VCE palette TIA without
+         * changing live RAM, device state or memory validity. */
+        uint16_t tia_wait_pc=stage->runtime.host.cpu.pc;
+        unsigned wait_bit=tia_wait_pc==(jp ? 0x549c : 0x5422) ? 1u :
+            tia_wait_pc==(jp ? 0x54a1 : 0x5427) ? 2u :
+            tia_wait_pc==(jp ? 0x5e87 : 0x5e57) ? 4u : 0u;
+        if (wait_bit && !(wait_seen & wait_bit)) {
+            TheronV1SceneColdMappedBus probe=*bus;
+            TheronV1ColdCpu c=stage->runtime.host.cpu;
+            uint8_t probe_ram[THERON_COLD_BUS_MAIN_BYTES];
+            TheronV1ColdMemoryValidity validity;
+            unsigned writes=0, cycles=0;
+            memcpy(probe_ram,bus->storage.main_ram,sizeof probe_ram);
+            probe.storage.main_ram=probe_ram;
+            if (probe.validity) { validity=*probe.validity; probe.validity=&validity; }
+            probe.storage.write_other=probe_wait_write;
+            probe.storage.other_context=&writes;
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles==(wait_bit==4u ? 465u : 6u));
+            assert(writes==(wait_bit==4u ? 64u : 1u));
+            wait_seen|=wait_bit;
         }
         if (!vdc_row_seen && stage->runtime.host.cpu.pc==(jp ? 0x53b2 : 0x5338)) {
             vdc_row_seen=true; before_vdc_cpu=stage->runtime.host.cpu;
@@ -820,6 +887,8 @@ int main(int argc,char **argv)
     uint16_t vrr_ret=jp ? 0x5496 : 0x541c;
     uint16_t vdc_jsr_ret=jp ? 0x5518 : 0x549e;
     assert(item_stack[0]==(uint8_t)vdc_jsr_ret && item_stack[1]==(uint8_t)(vdc_jsr_ret>>8));
+    assert(wait_seen==7u);
+    assert((vdc_wait_seen & 0x3fu)==0x3fu);
     assert(plane_seen && vdc_row_seen && before_vdc_cpu.x==0xff && before_vdc_cpu.a==0 &&
         ram[0x1eb]==(uint8_t)(jp ? 0x5598 : 0x551e) &&
         ram[0x1ec]==(uint8_t)((jp ? 0x5598 : 0x551e)>>8) &&

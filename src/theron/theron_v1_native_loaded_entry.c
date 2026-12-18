@@ -147,7 +147,9 @@ static bool pull_frame(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
     c->sp=(uint8_t)(c->sp+2u); return true;
 }
 /* System Card 3 $E06F -> $E29D, restricted to the source caller's
- * 32-column, 30-row, mode-zero setup. Other geometry branches stop. */
+ * 32-column, 30-row, mode-zero setup. Other geometry branches stop.
+ * PCE Fast iowrite.inc charges a cycle for absolute VDC/VCE stores.
+ * Direct ST0/ST1/ST2 instructions retain their four-cycle timing. */
 static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -204,7 +206,7 @@ static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
         c.pc=0xe341; n=8; break;
     case 0xe341: c.a=0x0c; nz(&c,c.a); c.pc=0xe343; n=2; break;
     case 0xe343: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe345; n=4; break;
-    case 0xe345: REQUIRE(WRITE(0,c.a)); c.pc=0xe348; n=5; break;
+    case 0xe345: REQUIRE(WRITE(0,c.a)); c.pc=0xe348; n=6; break;
     case 0xe348: REQUIRE(WRITE(2,2)); c.pc=0xe34a; n=4; break;
     case 0xe34a: REQUIRE(READ(0x2246)); c.a=v; nz(&c,c.a); c.pc=0xe34d; n=5; break;
     case 0xe34d: case 0xe34e: case 0xe34f:
@@ -215,28 +217,28 @@ static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
     case 0xe353: c.a^=0xff; nz(&c,c.a); c.pc=0xe355; n=2; break;
     case 0xe355: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
     case 0xe356: adc(&c,0x88); c.pc=0xe358; n=2; break;
-    case 0xe358: REQUIRE(WRITE(3,c.a)); c.pc=0xe35b; n=5; break;
+    case 0xe358: REQUIRE(WRITE(3,c.a)); c.pc=0xe35b; n=6; break;
     case 0xe35b: c.a=0x0d; nz(&c,c.a); c.pc=0xe35d; n=2; break;
     case 0xe35d: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe35f; n=4; break;
-    case 0xe35f: REQUIRE(WRITE(0,c.a)); c.pc=0xe362; n=5; break;
-    case 0xe362: REQUIRE(WRITE(2,c.x)); c.pc=0xe365; n=5; break;
+    case 0xe35f: REQUIRE(WRITE(0,c.a)); c.pc=0xe362; n=6; break;
+    case 0xe362: REQUIRE(WRITE(2,c.x)); c.pc=0xe365; n=6; break;
     case 0xe365: REQUIRE(WRITE(3,0)); c.pc=0xe367; n=4; break;
     case 0xe367: c.a=0x0e; nz(&c,c.a); c.pc=0xe369; n=2; break;
     case 0xe369: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe36b; n=4; break;
-    case 0xe36b: REQUIRE(WRITE(0,c.a)); c.pc=0xe36e; n=5; break;
+    case 0xe36b: REQUIRE(WRITE(0,c.a)); c.pc=0xe36e; n=6; break;
     case 0xe36e: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
     case 0xe36f: case 0xe370: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
     case 0xe371: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
     case 0xe372: adc(&c,0x7d); c.pc=0xe374; n=2; break;
-    case 0xe374: REQUIRE(WRITE(2,c.a)); c.pc=0xe377; n=5; break;
+    case 0xe374: REQUIRE(WRITE(2,c.a)); c.pc=0xe377; n=6; break;
     case 0xe377: REQUIRE(WRITE(3,0)); c.pc=0xe379; n=4; break;
     case 0xe379: REQUIRE(READ(0x2244)); c.a=v; nz(&c,c.a); c.pc=0xe37c; n=5; break;
     case 0xe37c: c.a^=4; nz(&c,c.a); c.pc=0xe37e; n=2; break;
-    case 0xe37e: REQUIRE(WRITE(0x0400,c.a)); c.pc=0xe381; n=5; break;
+    case 0xe37e: REQUIRE(WRITE(0x0400,c.a)); c.pc=0xe381; n=6; break;
     case 0xe381: REQUIRE(pull_frame(b,&c,0xc8,0xe2)); c.pc=0xe2c9; n=7; break;
     case 0xe2c9: c.a=0x0a; nz(&c,c.a); c.pc=0xe2cb; n=2; break;
     case 0xe2cb: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe2cd; n=4; break;
-    case 0xe2cd: REQUIRE(WRITE(0,c.a)); c.pc=0xe2d0; n=5; break;
+    case 0xe2cd: REQUIRE(WRITE(0,c.a)); c.pc=0xe2d0; n=6; break;
     case 0xe2d0: REQUIRE(WRITE(2,2)); c.pc=0xe2d2; n=4; break;
     case 0xe2d2: REQUIRE(READ(0x2245)); c.a=v; nz(&c,c.a); c.pc=0xe2d5; n=5; break;
     case 0xe2d5: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
@@ -245,19 +247,19 @@ static TheronV1LoadedEntryResult geometry(TheronV1SceneColdMappedBus *b,
     case 0xe2d8: c.a^=0xff; nz(&c,c.a); c.pc=0xe2da; n=2; break;
     case 0xe2da: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
     case 0xe2db: adc(&c,0x13); c.pc=0xe2dd; n=2; break;
-    case 0xe2dd: REQUIRE(WRITE(3,c.a)); c.pc=0xe2e0; n=5; break;
+    case 0xe2dd: REQUIRE(WRITE(3,c.a)); c.pc=0xe2e0; n=6; break;
     case 0xe2e0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
     case 0xe2e1: REQUIRE(READ(0x2245)); adc(&c,v); c.pc=0xe2e4; n=5; break;
     case 0xe2e4: c.a^=0xff; nz(&c,c.a); c.pc=0xe2e6; n=2; break;
     case 0xe2e6: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
     case 0xe2e7: c.a=0x0b; nz(&c,c.a); c.pc=0xe2e9; n=2; break;
     case 0xe2e9: REQUIRE(WRITE(0x20f7,c.a)); c.pc=0xe2eb; n=4; break;
-    case 0xe2eb: REQUIRE(WRITE(0,c.a)); c.pc=0xe2ee; n=5; break;
-    case 0xe2ee: REQUIRE(WRITE(2,c.x)); c.pc=0xe2f1; n=5; break;
+    case 0xe2eb: REQUIRE(WRITE(0,c.a)); c.pc=0xe2ee; n=6; break;
+    case 0xe2ee: REQUIRE(WRITE(2,c.x)); c.pc=0xe2f1; n=6; break;
     case 0xe2f1: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
     case 0xe2f2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
     case 0xe2f3: adc(&c,0x27); c.pc=0xe2f5; n=2; break;
-    case 0xe2f5: REQUIRE(WRITE(3,c.a)); c.pc=0xe2f8; n=5; break;
+    case 0xe2f5: REQUIRE(WRITE(3,c.a)); c.pc=0xe2f8; n=6; break;
     case 0xe2f8: c.a=0; ++c.pc; n=2; break; /* CLA */
     case 0xe2f9:
         REQUIRE(push(b,&c,0xe2) && push(b,&c,0xfb)); c.pc=0xe272; n=7; break;
@@ -1003,7 +1005,8 @@ static TheronV1LoadedEntryResult loaded_bank_helper(TheronV1SceneColdMappedBus *
             CHECK(WRITE(off==3 ? (uint16_t)(0x4f9du+i) : (uint16_t)(0x0404u+(i&1u)),v));
         }
         CHECK(dir_pop(b,&c,&c.x) && dir_pop(b,&c,&c.a) && dir_pop(b,&c,&c.y));
-        c.pc+=7; n=17u+6u*length; break;
+        /* TIA to VCE incurs one extra I/O cycle per byte. */
+        c.pc+=7; n=17u+6u*length+(off==0x30 ? length : 0u); break;
     }
     case 0x0a: case 0x0c: {
         uint16_t ret=(uint16_t)(c.pc+1u);
@@ -1021,7 +1024,7 @@ static TheronV1LoadedEntryResult loaded_bank_helper(TheronV1SceneColdMappedBus *
     case 0x26: case 0x2b:
         c.a=off==0x26 ? 0xe0 : 0; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0x28: case 0x2d:
-        CHECK(WRITE(off==0x28 ? 0x0402 : 0x0403,c.a)); c.pc+=3; n=5; break;
+        CHECK(WRITE(off==0x28 ? 0x0402 : 0x0403,c.a)); c.pc+=3; n=6; break;
     case 0x18: case 0x25: case 0x37:
         CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
@@ -3313,7 +3316,7 @@ static TheronV1LoadedEntryResult loaded_item_vdc_address(TheronV1SceneColdMapped
     case 2: case 7:
         CHECK(READ(c.pc==base+2u ? 0x200e : 0x200f,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
     case 4: case 9:
-        CHECK(WRITE(c.pc==base+4u ? 2 : 3,c.a)); c.pc+=3; n=5; break;
+        CHECK(WRITE(c.pc==base+4u ? 2 : 3,c.a)); c.pc+=3; n=6; break;
     case 14:
         CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
@@ -3358,7 +3361,7 @@ static TheronV1LoadedEntryResult loaded_item_vrr(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch (off) {
-    case 0: case 6: CHECK(READ(off==0 ? 2 : 3,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0: case 6: CHECK(READ(off==0 ? 2 : 3,&c.a)); nz(&c,c.a); c.pc+=3; n=6; break;
     case 3: case 9:
         CHECK(READ(0x2004,&lo) && READ(0x2005,&hi) &&
             WRITE((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a));
@@ -4422,7 +4425,7 @@ static TheronV1LoadedEntryResult loaded_item_vdc_row(TheronV1SceneColdMappedBus 
             READ((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a));
             nz(&c,c.a); c.pc+=2; n=7; break;
         case 2: case 8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
-        case 3: case 9: CHECK(WRITE(off==41u ? 2 : 3,c.a)); c.pc+=3; n=5; break;
+        case 3: case 9: CHECK(WRITE(off==41u ? 2 : 3,c.a)); c.pc+=3; n=6; break;
         case 12: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
         case 13: c.pc=(uint16_t)(base+((c.p&2u) ? 53u : 38u)); n=(c.p&2u) ? 2 : 4; break;
         case 15: CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
@@ -4433,7 +4436,7 @@ static TheronV1LoadedEntryResult loaded_item_vdc_row(TheronV1SceneColdMappedBus 
     case 0: CHECK(READ(0x205a,&v)); --v; CHECK(WRITE(0x205a,v)); nz(&c,v); c.pc+=2; n=6; break;
     case 2: case 14: CHECK(WRITE(0,off==2 ? 0 : 2)); c.pc+=2; n=4; break;
     case 4: case 9: case 22: CHECK(READ(off==9 ? 0x2007 : 0x2006,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
-    case 6: case 11: CHECK(WRITE(off==6 ? 2 : 3,c.a)); c.pc+=3; n=5; break;
+    case 6: case 11: CHECK(WRITE(off==6 ? 2 : 3,c.a)); c.pc+=3; n=6; break;
     case 16: c.y=0; ++c.pc; n=2; break;
     case 17: c.x=16; nz(&c,c.x); c.pc+=2; n=2; break;
     case 19: {
@@ -7031,10 +7034,10 @@ static TheronV1LoadedEntryResult loaded_stage_palette(
     case 28: case 34:
         G(W(off==28 ? 0x4fd5 : 0x4fd6,c.a)); c.pc+=3; n=5; break;
     case 38: case 43: c.a=off==38 ? 0xe0 : 0; nz(&c,c.a); c.pc+=2; n=2; break;
-    case 40: case 45: G(W(off==40 ? 0x0402 : 0x0403,c.a)); c.pc+=3; n=5; break;
+    case 40: case 45: G(W(off==40 ? 0x0402 : 0x0403,c.a)); c.pc+=3; n=6; break;
     case 48:
         for(unsigned i=0;i<64;i++) {G(R((uint16_t)(palette+i),&v)); G(W((uint16_t)(0x0404u+(i&1u)),v));}
-        c.pc+=7; n=17+6*64; break;
+        c.pc+=7; n=17+7*64; /* VCE write steals one cycle per byte. */ break;
     case 24: case 37: case 55:
         G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;

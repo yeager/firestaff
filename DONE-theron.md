@@ -14655,3 +14655,10 @@ authenticated CD_PLAY caller at $4412 and returns to $40F5.
 Held-Run execution reaches JP $505A / US $5050 through the source
 pointer increment, return flags and zero branch. Live tests verify
 the ordered regional path.
+
+## 2026-12-18 — account for VDC and VCE wait cycles
+
+Absolute VDC and VCE accesses and VCE palette transfers now charge the
+source I/O wait cycles. Original JP/US handoff probes verify the
+instruction costs and distinguish direct ST0/ST1/ST2 writes. The
+matched US trace is within three CPU cycles at $5302.

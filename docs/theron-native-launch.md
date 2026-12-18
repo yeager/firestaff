@@ -1,5 +1,16 @@
 # Theron native launch ownership
 
+## VDC and VCE wait cycles
+
+Absolute I/O accesses incur the PCE Fast I/O cycle steal. Direct
+ST0/ST1/ST2 writes retain their instruction timing. A VCE palette TIA
+charges the steal for each byte. Original-media handoff probes cover
+both regions and the reset and scene owners.
+
+The matched US trace reaches $5302 within three CPU cycles. Frame-end
+SAT and VCE match the reference, while a tile-local scanout difference
+remains. Per-line write and draw ordering needs further measurement.
+
 ## Regional pointer tests
 
 The held-Run path reaches JP $505A and US $5050 through the source
