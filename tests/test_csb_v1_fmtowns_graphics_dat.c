@@ -76,6 +76,24 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
                    raw, item.stream_byte_count, 243, quit_y + quit_height) == 0,
                "F31 C434 routes only the native quit box");
     }
+    ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 248, 186) == 203 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 293, 199) == 203 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 248, 185) == 0 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 294, 199) == 0,
+           "F31 C411 uses the native bottom-left credits anchor");
+    {
+        uint8_t credits[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        ASSERT(csb_v1_fmtowns_graphics_decode_item(
+                   data, size, 5u, credits, sizeof(credits), &receipt) &&
+               receipt.valid && receipt.is_image &&
+               receipt.width == 320 && receipt.height == 200,
+               "F31 C005 is the native full-screen credits image");
+    }
     ASSERT(csb_v1_media720_f0635_f31_inventory_rectangles(
                raw, item.stream_byte_count, 0, rectangles) == 1,
            "retail F31 C696 resolves all C507..C536 pointer rectangles");

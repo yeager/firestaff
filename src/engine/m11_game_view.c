@@ -22500,6 +22500,18 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
             entrance->source_asset_id != 4 || entrance->width != 320 ||
             entrance->height != 200 || !entrance->decode_receipt.valid ||
             !entrance->decode_receipt.ended_at_record_boundary) return;
+        if (state->csbState.startup_entrance_credits_active) {
+            /* ENTRANCE.C F0442:1000-1060 closes the curtain, selects
+             * palette 27, expands C005 to C002 and opens the curtain. */
+            const M11_AssetSlot *credits =
+                M11_AssetLoader_Load(&state->assetLoader, 5u);
+            if (state->csbFmtownsGameHandoffReceipt.credits_palette_verified &&
+                credits && credits->loaded && credits->pixels &&
+                credits->width == 320u && credits->height == 200u)
+                m11_csb_present_startup_raster(credits->pixels, framebuffer,
+                                               framebufferWidth, framebufferHeight);
+            return;
+        }
         if (state->csbState.startup_entrance_opening_active) {
             csb_v1_startup_host_facts_init_pc34(&render_facts);
             memset(&render_plan, 0, sizeof(render_plan));
@@ -45551,6 +45563,20 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             !m11_csb_startup_package_identity_current(state)) {
             return M11_GAME_INPUT_IGNORED;
         }
+        if (m11_csb_is_fmtowns_profile(csb_profile) &&
+            state->csbState.startup_entrance_credits_active) {
+            /* F0442 waits 1800 vertical blanks, or until any input. */
+            uint32_t elapsed = state->csbFmtownsTimerAAccumulatorUs + 16000u;
+            if (elapsed >= M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
+                elapsed -= M11_CSB_FMTOWNS_TIMER_A_TICK_US;
+                if (state->csbState.startup_entrance_credits_remaining_ticks > 0)
+                    --state->csbState.startup_entrance_credits_remaining_ticks;
+                if (!state->csbState.startup_entrance_credits_remaining_ticks)
+                    state->csbState.startup_entrance_credits_active = 0;
+            }
+            state->csbFmtownsTimerAAccumulatorUs = elapsed;
+            return M11_GAME_INPUT_REDRAW;
+        }
         if (m11_csb_boot_startup_active_from_capture(state)) {
             /* F31 ENTRANCE.C F0441 delays 20 Timer-A ticks before
              * F0438. F0438 MEDIA674 then waits three G0317 ticks
@@ -51326,6 +51352,15 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_IGNORED;
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
+            state->csbState.startup_entrance_credits_active) {
+            if (input != M12_MENU_INPUT_NONE) {
+                state->csbState.startup_entrance_credits_active = 0;
+                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbFmtownsSwitchBound &&
             state->csbState.startup_title_active) {
             /* SWITCH.C F2279 is a modal mouse owner.  Until its Game box
@@ -55416,6 +55451,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbState.startup_entrance_credits_active) {
+                /* F0442 waits for any mouse button at any position. */
+                if (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                                  DM1_V1_MOUSE_MASK_RIGHT_PC34)) {
+                    state->csbState.startup_entrance_credits_active = 0;
+                    state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
+            }
             /* F31 C004 uses the native C696 C407/C434 boxes, whose
              * coordinates differ between English and Japanese. COMMAND.C
              * G0445 owns the primary-button command mapping. Resume and
@@ -55431,6 +55476,18 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         state, M12_MENU_INPUT_ACCEPT);
                 if (command == 216)
                     return M11_GAME_INPUT_RETURN_TO_MENU;
+                if (command == 203 &&
+                    state->csbFmtownsGameHandoffReceipt.credits_palette_verified) {
+                    const M11_AssetSlot *credits =
+                        M11_AssetLoader_Load(&state->assetLoader, 5u);
+                    if (credits && credits->loaded && credits->pixels &&
+                        credits->width == 320u && credits->height == 200u) {
+                        state->csbState.startup_entrance_credits_active = 1;
+                        state->csbState.startup_entrance_credits_remaining_ticks = 1800;
+                        state->csbFmtownsTimerAAccumulatorUs = 0u;
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                }
             }
             return M11_GAME_INPUT_IGNORED;
         }
@@ -97773,6 +97830,15 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         uint8_t rgb6[256][3];
         int color;
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
+            state->csbState.startup_entrance_credits_active &&
+            state->csbFmtownsGameHandoffReceipt.credits_palette_verified) {
+            for (color = 0; color < 256; ++color)
+                memcpy(rgb6[color],
+                       state->csbFmtownsGameHandoffReceipt.credits_palette_rgb6[color & 15],
+                       3u);
+            (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+            csb_v22_inplace_draw_clear_indexed_palette();
+        } else if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_active &&
             state->csbFmtownsEntrancePaletteValid) {
             /* ENTRANCE.C F0806 owns C28 only through the C004 transition. */

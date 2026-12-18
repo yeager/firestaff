@@ -485,7 +485,7 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
     const uint8_t *layout, size_t size, int x, int y)
 {
     static const struct { uint16_t point, box; int command; } zones[] = {
-        {407, 406, 200}, {434, 433, 216}
+        {407, 406, 200}, {434, 433, 216}, {411, 410, 203}
     };
     CSB_V1_LayoutRecordView root, screen, box, point;
     size_t i;
@@ -497,18 +497,23 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
         x < 0 || y < 0 || x >= root.data1 || y >= root.data2)
         return 0;
     /* ReDMCSB COMMAND.C:346-350 (G0445) maps C407 to C200 and
-     * C434 to C216. COORD.C:2115-2180,2451-2485 (F0635/F0637)
+     * C434 to C216 and C411 to M567. COORD.C:2115-2180,2451-2485
+     * (F0635/F0637)
      * clips each point-anchored box to its parent.
      * F31E and F31J have different vertical positions and heights. */
     for (i = 0; i < sizeof(zones) / sizeof(zones[0]); ++i) {
         if (!layout_record(layout, size, 0, zones[i].box, &box) ||
             box.type != 9 || box.parent != 2 ||
             !layout_record(layout, size, 0, zones[i].point, &point) ||
-            point.type != 1 || point.parent != zones[i].box)
+            point.type != (zones[i].point == 411 ? 4 : 1) ||
+            point.parent != zones[i].box)
             continue;
+        /* C411 is anchored at the bottom left, unlike C407/C434. */
+        int top = point.type == 4 ? (int)point.data2 - box.data2 + 1
+                                  : point.data2;
         if (box.data1 > 0 && box.data2 > 0 &&
             x >= point.data1 && x < (int)point.data1 + box.data1 &&
-            y >= point.data2 && y < (int)point.data2 + box.data2)
+            y >= top && y < top + box.data2)
             return zones[i].command;
     }
     return 0;

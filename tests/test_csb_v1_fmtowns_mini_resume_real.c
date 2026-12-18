@@ -764,6 +764,34 @@ int main(void)
               view.csbFmtownsGameHandoffReceipt.valid &&
               view.csbState.startup_entrance_active,
           "SWITCHTW Game enters the selected language-owned CHTWE/CHTWJ route");
+    check(view.csbFmtownsGameHandoffReceipt.credits_palette_verified &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][0] == 0x33 &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][1] == 0x1b &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][2] == 0x0b,
+          "F31 credits palette 27 is bound from the original executable");
+    check(M11_GameView_HandlePointerButton(&view, 248, 186,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW &&
+              view.csbState.startup_entrance_credits_active,
+          "F31 C411 opens the original credits page");
+    {
+        uint8_t original_credits[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int decoded = csb_v1_fmtowns_graphics_decode_item(
+            view.assetLoader.csbFmtownsData,
+            (size_t)view.assetLoader.csbFmtownsDataSize, 5u,
+            original_credits, sizeof(original_credits), &receipt);
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        check(decoded && receipt.valid && receipt.width == 320 &&
+                  receipt.height == 200 &&
+                  memcmp(framebuffer, original_credits, sizeof(original_credits)) == 0,
+              "F31 F0442 presents the complete original C005 raster");
+    }
+    check(M11_GameView_HandlePointerButton(&view, 0, 0,
+                                           DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+              M11_GAME_INPUT_REDRAW &&
+              !view.csbState.startup_entrance_credits_active,
+          "F31 F0442 dismisses credits with either mouse button");
     /* C696 C407/C434 differ between CHTWE and CHTWJ. Verify the
      * actual input boundary before entering the MINI.DAT handoff. */
     check(M11_GameView_HandlePointerButton(&view, 244, japanese ? 41 : 44,

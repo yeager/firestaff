@@ -406,6 +406,26 @@ static int csb_v1_fmtowns_game_bind_entrance_palette(
             receipt->entrance_palette_rgb6[color][2] =
                 image[offset + color * 4u + 3u];
         }
+        /* ENTRANCE.C F0442 selects palette 27. DATA.C:857 and
+         * PALETTE.H identify the preceding COLOR_DEF row. Require the
+         * native index sequence and terminator before admitting it. */
+        if (offset >= sizeof(k_fmtowns_c28_entrance_palette)) {
+            const uint8_t *credits = image + offset -
+                sizeof(k_fmtowns_c28_entrance_palette);
+            for (color = 0u; color < 16u; ++color) {
+                if (credits[color * 4u] != color ||
+                    credits[color * 4u + 1u] > 63u ||
+                    credits[color * 4u + 2u] > 63u ||
+                    credits[color * 4u + 3u] > 63u) break;
+            }
+            if (color == 16u && credits[64] == 0xffu &&
+                credits[65] == 0u && credits[66] == 0u && credits[67] == 0u) {
+                for (color = 0u; color < 16u; ++color)
+                    memcpy(receipt->credits_palette_rgb6[color],
+                           credits + color * 4u + 1u, 3u);
+                receipt->credits_palette_verified = 1;
+            }
+        }
         receipt->entrance_palette_source_offset = offset;
         receipt->entrance_palette_verified = 1;
         free(image);

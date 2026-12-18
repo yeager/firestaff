@@ -113,6 +113,10 @@ typedef struct CSB_V1_FmtownsGameHandoffReceipt {
     int entrance_palette_verified;
     uint32_t entrance_palette_source_offset;
     uint8_t entrance_palette_rgb6[16][3];
+    /* F31 credits palette 27 immediately precedes C28_ENTRANCE_CSB in
+     * the authenticated CHTW executable's COLOR_DEF table. */
+    int credits_palette_verified;
+    uint8_t credits_palette_rgb6[16][3];
     /* PALETTE.C F0390 selects one of C00_LIGHT0..C05_LIGHT5 after Entrance.
      * F31 stores their G8151..G8156 COLOR_DEF rows contiguously. */
     int dungeon_palettes_verified;
