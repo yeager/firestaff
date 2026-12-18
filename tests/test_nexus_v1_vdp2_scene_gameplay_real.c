@@ -20,6 +20,70 @@ static unsigned word_at(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+/* Test integer scrolling with different map selectors and both NBG1
+ * character formats using the authentic VRAM as the source. */
+static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
+                            const uint8_t *registers,
+                            const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+    Nexus_V1_Vdp2SceneInput input = {0};
+    uint8_t regs[512];
+    unsigned x, y, bpp;
+    int ok = 0;
+    if (!plane) return 0;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0x80] = 1; regs[0x81] = 0x90;
+    regs[0x84] = 1; regs[0x85] = 0x90;
+    regs[0x44] = 0x3e; regs[0x45] = 0x17;
+    regs[0x46] = 0x18; regs[0x47] = 0x17;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1;
+    for (bpp = 4; bpp <= 8; bpp += 4) {
+        unsigned visible = 0;
+        regs[0x28] = (uint8_t)((regs[0x28] & 0xcfU) | (bpp == 8 ? 0x10U : 0U));
+        if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt) ||
+            receipt.bits_per_pixel != (int)bpp || receipt.original_ymir_capture_verified)
+            goto done;
+        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+            unsigned sx = x + 400U, sy = y + 400U;
+            unsigned pi = ((sx / 512U) & 1U) + 2U * ((sy / 512U) & 1U);
+            unsigned map = word_at(regs + 0x44U + 2U * (pi / 2U));
+            unsigned base, pnd, tile, attr, ch, px = sx & 7U, py = sy & 7U, index;
+            map = (map >> (8U * (pi & 1U))) & 63U;
+            base = ((((word_at(regs + 0x3cU) >> 4U) & 7U) * 64U + map) * 16384U) & 0x7ffffU;
+            tile = ((sy >> 3U) & 63U) * 64U + ((sx >> 3U) & 63U);
+            pnd = (base + tile * 4U) & 0x7ffffU;
+            attr = word_at(vram + pnd); ch = word_at(vram + pnd + 2U) & 0x7fffU;
+            if (attr & 0x4000U) px = 7U - px;
+            if (attr & 0x8000U) py = 7U - py;
+            index = vram[(ch * 32U + py * (bpp == 4 ? 4U : 8U) +
+                          (bpp == 4 ? px / 2U : px)) & 0x7ffffU];
+            if (bpp == 4) index = (px & 1U) ? index & 15U : index >> 4U;
+            if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
+            if (index) ++visible;
+        }
+        if (!visible || receipt.written_pixels != visible) goto done;
+    }
+    {
+        Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+        Nexus_V1_Vdp2SceneGameplayReceipt composed;
+        input.display = display;
+        if (!frame) goto done;
+        ok = nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) &&
+             composed.valid && composed.nbg1_pixels > 0;
+        free(frame);
+        if (!ok) goto done;
+    }
+    ok = 1;
+done:
+    free(plane);
+    return ok;
+}
+
 /* Exercise scroll and all four map selectors using the authentic VRAM.
  * Register perturbations are diagnostic and carry no capture receipt. */
 static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
@@ -185,7 +249,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || check_nbg2_scroll(vram, cram, registers))) result = 0;
+        (capture_only || (check_nbg1_scroll(vram, cram, registers, display) &&
+                          check_nbg2_scroll(vram, cram, registers)))) result = 0;
 done:
     free(reference); free(cram); free(vram); free(fbs); free(composed); free(frame); free(display);
     return result;
