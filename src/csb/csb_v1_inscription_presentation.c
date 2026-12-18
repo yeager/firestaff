@@ -929,7 +929,7 @@ int csb_v1_media720_f0354_portrait_origin(
 
 int csb_v1_media720_f0344_food_water_bar(
     const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,
-    int shadow_offset, CSB_V1_F31FoodWaterBar *out)
+    CSB_V1_F31FoodWaterBar *out)
 {
     int percent, width;
     if (!layout || !out || bar < 0 || bar > 1 || layout->bar_width <= 0 ||
@@ -946,8 +946,9 @@ int csb_v1_media720_f0344_food_water_bar(
     out->y = layout->bar_y[bar];
     out->width = width;
     out->height = layout->bar_height;
-    out->shadow_x = out->x + shadow_offset;
-    out->shadow_y = out->y + shadow_offset;
+    /* COORD.C G2097 is 2 for F31E/F31J and Amiga. */
+    out->shadow_x = out->x + 2;
+    out->shadow_y = out->y + 2;
     out->color = amount < -512 ? 8 : amount < 0 ? 11 : bar == 0 ? 5 : 14;
     return 1;
 }

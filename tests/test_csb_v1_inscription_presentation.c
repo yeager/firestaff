@@ -1410,26 +1410,26 @@ int main(void)
         layout.bar_x[0] = 12; layout.bar_y[0] = 40;
         layout.bar_x[1] = 19; layout.bar_y[1] = 63;
         layout.bar_width = 60; layout.bar_height = 4;
-        for (int shadow = 1; shadow <= 2; ++shadow) {
+        {
             for (int i = 0; i < 2; ++i) {
                 check(csb_v1_media720_f0344_food_water_bar(
-                          &layout, i, 512, shadow, &bar) &&
+                          &layout, i, 512, &bar) &&
                       bar.x == layout.bar_x[i] && bar.y == layout.bar_y[i] &&
-                      bar.shadow_x == bar.x + shadow &&
-                      bar.shadow_y == bar.y + shadow &&
+                      bar.shadow_x == bar.x + 2 &&
+                      bar.shadow_y == bar.y + 2 &&
                       bar.width == 30 && bar.height == 4 &&
                       bar.color == (i ? 14 : 5),
                       "F31 F0344 shadow shifts left and top");
             }
         }
         check(!csb_v1_media720_f0344_food_water_bar(
-                  &layout, 0, -1024, 2, &bar) &&
+                  &layout, 0, -1024, &bar) &&
               csb_v1_media720_f0344_food_water_bar(
-                  &layout, 1, -513, 2, &bar) && bar.color == 8 &&
+                  &layout, 1, -513, &bar) && bar.color == 8 &&
               csb_v1_media720_f0344_food_water_bar(
-                  &layout, 0, -512, 2, &bar) && bar.color == 11 &&
+                  &layout, 0, -512, &bar) && bar.color == 11 &&
               !csb_v1_media720_f0344_food_water_bar(
-                  &layout, 2, 0, 2, &bar),
+                  &layout, 2, 0, &bar),
               "F31 F0344 empty bars, warning colors and invalid index");
     }
     {

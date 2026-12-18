@@ -3894,3 +3894,11 @@ A standalone FM Towns Switch decoder check composed both original English
 and Japanese pages from the private archive in memory. The Japanese and
 English page hashes were 70daab12 and f3a926e8 respectively. This checks
 resource decoding and composition only, without an original-frame comparison.
+
+## CSB native entrance and HUD
+
+F31 and Amiga food and water bar shadows use the source's two-pixel
+offset on both axes. The focused inscription test passed on trv2.
+An additional Amiga audio audit confirmed the previously corrected
+F0502 volume-class tie behavior. Full visual and audio hardware
+comparisons remain open.

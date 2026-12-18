@@ -11837,7 +11837,7 @@ static void m11_draw_csb_fmtowns_food_water_panel(
     const CSB_V1_Champion *champ;
     const M11_AssetSlot *panel, *labels[3] = {NULL, NULL, NULL};
     CSB_V1_F31FoodWaterLayout layout;
-    int widths[3] = {0}, heights[3] = {0}, owner, vx, vy, shadow, count, i;
+    int widths[3] = {0}, heights[3] = {0}, owner, vx, vy, count, i;
 
     if (!state || !framebuffer || !state->inventoryPanelActive ||
         !state->v1FoodWaterPanelActive || state->candidateMirrorPanelActive)
@@ -11875,12 +11875,11 @@ static void m11_draw_csb_fmtowns_food_water_panel(
         M11_AssetLoader_Blit(labels[i], framebuffer, framebufferWidth,
                             framebufferHeight, vx + layout.label_x[i],
                             vy + layout.label_y[i], 12);
-    shadow = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 1 : 2;
     for (i = 0; i < 2; ++i) {
         int amount = i == 0 ? champ->Food : champ->Water;
         CSB_V1_F31FoodWaterBar bar;
         if (!csb_v1_media720_f0344_food_water_bar(
-                &layout, i, amount, shadow, &bar)) continue;
+                &layout, i, amount, &bar)) continue;
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       vx + bar.shadow_x, vy + bar.shadow_y, bar.width, bar.height, 0u);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -15267,7 +15266,7 @@ int m11_csb_draw_amiga_food_water_panel(
     for (int i = 0; i < 2; ++i) {
         CSB_V1_F31FoodWaterBar bar;
         int amount = i ? champ->Water : champ->Food;
-        if (!csb_v1_media720_f0344_food_water_bar(&layout, i, amount, 2, &bar))
+        if (!csb_v1_media720_f0344_food_water_bar(&layout, i, amount, &bar))
             continue;
         m11_fill_rect(fb, width, height, bar.shadow_x, 33 + bar.shadow_y,
                       bar.width, bar.height, 0u);
