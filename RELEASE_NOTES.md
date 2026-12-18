@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve CSB D1C front inscriptions without an invalid plaque offset.
+- Reduce CSB Atari HUD bar stack usage while preserving atomic validation.
+
 - Preserve the last DM1 floor sensor ornament, including explicit zero ordinals.
 
 - Preserve DM1 wall sensor precedence over earlier wall text.

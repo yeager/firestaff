@@ -3804,3 +3804,12 @@ Focused tests pass on trv2. Original frames remain unverified.
 F31 D2C/D2L/D2R explosions now select the correct native source rows.
 Carried-group sensors and the C13 rebirth sound use the source handoffs.
 The sensor tests share a fixture setup. Focused tests pass on trv2.
+
+## Atari HUD bar composition memory
+
+The native F0287 bar painter validates all active champion values before
+writing pixels. It retains only the calculated heights and avoids a
+64,000-byte temporary framebuffer. Invalid later values leave the entire
+destination unchanged. A trv2 differential check compared 600 synthetic
+frames against the previous painter, including failure cases. The focused
+bar test also passed. This does not establish original-frame parity.

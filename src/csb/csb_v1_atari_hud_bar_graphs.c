@@ -54,43 +54,50 @@ int csb_v1_atari_hud_draw_bar_graphs(
     uint8_t *framebuffer, size_t framebuffer_size,
     const CSB_V1_AtariHudChampionBars champions[4])
 {
-    uint8_t candidate[SCREEN_WIDTH * SCREEN_HEIGHT];
+    unsigned heights[4][3];
+    unsigned enabled = 0u;
     unsigned champion;
 
-    if (!framebuffer || framebuffer_size < sizeof(candidate) || !champions)
-        return 0;
-    memcpy(candidate, framebuffer, sizeof(candidate));
+    if (!framebuffer || framebuffer_size < SCREEN_WIDTH * SCREEN_HEIGHT ||
+        !champions) return 0;
+    /* Validate every bar before touching the destination. This preserves
+     * atomic failure without copying the complete framebuffer onto the stack. */
     for (champion = 0u; champion < 4u; ++champion) {
         unsigned stat;
         if (!champions[champion].present ||
             !champions[champion].statistics_enabled) continue;
+        enabled |= 1u << champion;
         for (stat = 0u; stat < 3u; ++stat) {
-            unsigned height;
-            unsigned mask_part;
-            unsigned row;
-            const unsigned x_group = k_byte_offsets[champion][stat] / 8u;
-            /* F0287 saturates mana before dividing by its maximum. */
             if (stat == 2u &&
                 champions[champion].current[stat] >
                     champions[champion].maximum[stat]) {
-                height = BAR_ROWS;
+                heights[champion][stat] = BAR_ROWS;
             } else if (!bar_height(champions[champion].current[stat],
-                                   champions[champion].maximum[stat], &height)) {
+                                   champions[champion].maximum[stat],
+                                   &heights[champion][stat])) {
                 return 0;
             }
+        }
+    }
+    for (champion = 0u; champion < 4u; ++champion) {
+        unsigned stat;
+        if (!(enabled & (1u << champion))) continue;
+        for (stat = 0u; stat < 3u; ++stat) {
+            unsigned mask_part;
+            unsigned row;
+            const unsigned x_group = k_byte_offsets[champion][stat] / 8u;
             for (row = 0u; row < BAR_ROWS; ++row) {
                 const unsigned source_line = BAR_ROWS - 1u - row;
-                const uint8_t color = height > source_line
+                const uint8_t color = heights[champion][stat] > source_line
                     ? k_champion_colors[champion] : 12u;
                 for (mask_part = 0u; mask_part < 2u; ++mask_part) {
-                    draw_mask_word(candidate, x_group + mask_part,
+                    draw_mask_word(framebuffer, x_group + mask_part,
                                    k_masks[champion][stat][mask_part],
                                    BAR_TOP + row, color);
                 }
             }
         }
     }
-    memcpy(framebuffer, candidate, sizeof(candidate));
     return 1;
 }
 

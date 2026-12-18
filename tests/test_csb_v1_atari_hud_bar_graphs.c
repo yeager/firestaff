@@ -68,6 +68,16 @@ int main(void)
         !expect_pixel(pixels, 53, 3, 7u, "stamina fixed point fill") ||
         !expect_pixel(pixels, 60, 2, 7u, "mana saturates before division"))
         return 8;
+    /* A later invalid champion must leave even earlier bars untouched. */
+    memset(pixels, 3, sizeof(pixels));
+    champions[3].present = 1;
+    champions[3].statistics_enabled = 1;
+    champions[3].current[0] = 1;
+    champions[3].maximum[0] = 0;
+    if (csb_v1_atari_hud_draw_bar_graphs(pixels, sizeof(pixels), champions))
+        return 9;
+    for (size_t i = 0; i < sizeof(pixels); ++i)
+        if (pixels[i] != 3u) return 10;
     /* F0393 selected caster 1: selected [247,291] x [42,49],
      * living caster 0 [233,244], caster 3 [308,319]. F0006
      * toggles only the third Atari bitplane, preserving other bits. */
