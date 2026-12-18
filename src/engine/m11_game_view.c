@@ -11151,8 +11151,10 @@ static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
             /* CHAMDRAW.C F0291:643-655 reads G0506 for C035.
              * The native CSB acting ordinal can change before the shared
              * M11 action UI has mirrored it. Use the same receipt owner as
-             * the champion and hand-slot data for the Atari HUD pass. */
-            if (state->csbAtariStRuntimeHandoffComplete)
+             * the champion and hand-slot data for the Atari and F31 HUDs. */
+            if (state->csbAtariStRuntimeHandoffComplete ||
+                m11_csb_is_fmtowns_profile(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile))
                 out_state->actingChampionOrdinal =
                     (unsigned int)runtime->acting_champion_ordinal;
             out_state->world.magic.partyShieldDefense =
@@ -13013,9 +13015,14 @@ static void m11_draw_csb_fmtowns_inventory_slots(
             profile->fmtowns_inventory_rectangle_height[slot] != 16 ||
             x < vx || y < vy || x + 16 > vx + 224 ||
             y + 16 > vy + 136) continue;
-        if (slot <= 5) {
-            unsigned int frame = slot == 1 &&
-                profile->runtime.acting_champion_ordinal == owner + 1
+        /* CHAMDRAW.C F0291:594-650 draws C033/C034 only for an
+         * empty body slot. The acting hand uses C035 even when occupied.
+         * Otherwise the C017 background remains around the object icon. */
+        const int acting_hand = slot == 1 &&
+            profile->runtime.acting_champion_ordinal == owner + 1;
+        if (slot <= 5 && (thing == THING_NONE || thing == THING_ENDOFLIST ||
+                          acting_hand)) {
+            unsigned int frame = acting_hand
                 ? 35u : (champ->Wounds & (1u << slot)) ? 34u : 33u;
             const M11_AssetSlot *box;
             if (m11_csb_install_runtime_source_graphic(state, frame)) {
@@ -27845,6 +27852,15 @@ static void m11_c71_refresh_icon(M11_GameViewState* state,int hero)
 static int m11_v1_champion_icon_invisibility_remap(int paletteIndex);
 static int m11_c71_icon_invisible(const M11_GameViewState* state,int hero)
 {
+    /* CHAMDRAW.C F0622:39-65 reads the party's Event71 count for every
+     * F31 formation icon. The M11 magic mirror can lag a native cast/expiry. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->runtime.party_state_valid)
+            return profile->runtime.party_state.Event71CountInvisibility != 0u;
+    }
     if(state&&hero>=0&&hero<CHAMPION_MAX_PARTY&&
        F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
        (state->dm1C71IconBoundMask&(1u<<hero)))
@@ -74353,6 +74369,12 @@ static void m11_draw_csb_fmtowns_movement(
     for (int y = 0; y < height; ++y)
         memcpy(framebuffer + (top + y) * framebuffer_width + 233,
                asset->pixels + y * asset->width + (japanese ? 9 : 0), 87);
+    /* PANEL.C F0355:2365-2373 hatches C009 when opening inventory.
+     * F0395 restores C013 on close. F31 F0697 uses the EGB screen-
+     * anchored checker, including the clipped Japanese C013. */
+    if (state->inventoryPanelActive)
+        m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
+                       233, top, 87, height, 0, 1);
 }
 
 static int m11_apply_champion_stamina_cost_f0325(M11_GameViewState* state,
@@ -94260,7 +94282,7 @@ static void m11_clear_csb_v1_message_area_source_owned(
              (uint32_t)(boot_profile->runtime.game_time - receipt->source_game_time))) {
             for (int row = 0; row < 2; ++row) {
                 const char *line = party_rows->rows[row + 2];
-                if (!csb_v1_runtime_f31j_text_row_active_pc34(
+                if (!csb_v1_runtime_text_row_active_pc34(
                         &boot_profile->runtime, row + 2)) continue;
                 m11_csb_f31j_draw_text_row(framebuffer, framebufferWidth,
                     framebufferHeight, line, row,
@@ -94283,7 +94305,7 @@ static void m11_clear_csb_v1_message_area_source_owned(
         for (row = 0; row < DM1_V1_MESSAGE_AREA_ROW_COUNT; ++row) {
             const char *text = party_rows->rows[row];
             const char *presented;
-            if (!text[0]) continue;
+            if (!csb_v1_runtime_text_row_active_pc34(&boot_profile->runtime, row)) continue;
             presented = fs_po_gettext_in_domain("csb", text);
             message_width = (int)m11_count_visible_glyphs_utf8(presented) *
                             DM1_V1_TEXT_CHARACTER_WIDTH;

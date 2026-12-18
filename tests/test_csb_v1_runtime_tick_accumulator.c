@@ -3747,6 +3747,63 @@ static void test_f0249_pit_then_teleporter_skips_intermediate_sensor(void)
 /* TIMELINE.C F0249:1388-1390 calls F0267 on the party after
  * opening a pit. F0267:799-842 processes the final square through F0276
  * when the map handoff completes, including a once-only C001 sensor. */
+/* MOVESENS.C F0267:810-817 drops and deletes a destination C04
+ * before F0276 adds the party. A C001 must see the vacated square. */
+static void test_csb_open_pit_removes_destination_group(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[1] = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 104;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[4] = 112;
+    dungeon.thing_type_counts[4] = 1;
+    dungeon.thing_data_bases[5] = 128;
+    dungeon.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)(2u << 5);
+    raw[9 + real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    raw[9 + real_format_square_offset(2, 2)] = (uint8_t)(3u << 5);
+    test_put_le16(raw, 84, 0);
+    test_put_le16(raw, 100, (uint16_t)(3u << 10));
+    test_put_le16(raw, 104, (uint16_t)(4u << 10));
+    test_put_le16(raw, 106, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE);
+    test_put_le16(raw, 108, (uint16_t)((DM1_EFFECT_SET << 3) | 0x04u));
+    test_put_le16(raw, 110, make_sensor_target(2, 2, 0));
+    test_put_le16(raw, 112, THING_ENDOFLIST);
+    test_put_le16(raw, 114, (uint16_t)(5u << 10));
+    raw[116] = CREATURE_TYPE_GIGGLER;
+    raw[117] = 0xffu;
+    test_put_le16(raw, 118, 40);
+    test_put_le16(raw, 128, THING_ENDOFLIST);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1,
+          "F0249 moves the party to the occupied pit destination");
+    CHECK(test_get_le16(raw, 112) == THING_NONE &&
+          test_get_le16(raw, 114) == THING_ENDOFLIST,
+          "F0189 frees the destination group");
+    CHECK(test_get_le16(raw, 104) == (uint16_t)((5u << 10) | (test_get_le16(raw, 104) & 0xc000u)) &&
+          test_get_le16(raw, 128) == THING_ENDOFLIST,
+          "F0188 drops the carried weapon on the destination square");
+    CHECK((test_get_le16(raw, 106) & 0x7fu) == 0,
+          "F0276 triggers the party sensor after the group is removed");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_open_pit_triggers_destination_sensor(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -3815,6 +3872,69 @@ static void test_csb_open_pit_moves_empty_party(void)
           "F0249 moves the empty party across an opened pit");
     CHECK(p.audio_runtime.totalRequests == 0,
           "F0267 does not scream for an empty party");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* GAMELOOP.C:65-72 checks G0327 only after F0261 drains all
+ * expired events. A source-map fakewall therefore still sees the party
+ * coordinates at the teleporter target before the map handoff. */
+static void test_csb_timeline_map_handoff_after_drain(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    struct DM1_Event_V1 event;
+    int event_index;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[1] = 1;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((5u << 5) | 0x10u);
+    raw[real_format_square_offset(2, 1)] = (uint8_t)((6u << 5) | 0x04u);
+    raw[9 + real_format_square_offset(2, 1)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 76, 0);
+    test_put_le16(raw, 78, 0);
+    test_put_le16(raw, 80, 1);
+    test_put_le16(raw, 82, 1);
+    test_put_le16(raw, 84, 1);
+    test_put_le16(raw, 86, 1);
+    test_put_le16(raw, 120, (uint16_t)(1u << 10));
+    test_put_le16(raw, 136, THING_ENDOFLIST);
+    test_put_le16(raw, 138, (uint16_t)(2u | (1u << 5) | (2u << 13)));
+    test_put_le16(raw, 140, 1u << 8);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_state_valid = 1;
+    p.game_time = 1u;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_TELEPORTER;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 0u);
+    event.b_mapX = event.b_mapY = 1;
+    event.c_effect = DM1_EFFECT_SET;
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "queue the earlier cross-map teleporter");
+    event.type = DM1_EVENT_FAKEWALL;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 1u);
+    event.b_mapX = 2;
+    event.c_effect = DM1_EFFECT_CLEAR;
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "queue the later source-map fakewall");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1 &&
+          p.party_x == 2 && p.party_y == 1,
+          "the party changes map after the timeline drain");
+    event_index = find_queued_event_type(&p, DM1_EVENT_FAKEWALL);
+    CHECK((raw[real_format_square_offset(2, 1)] & 0x04u) &&
+          event_index >= 0,
+          "the source-map fakewall still sees the party before handoff");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 }
@@ -17504,6 +17624,37 @@ static void test_csb_f0313_zero_vitality(void)
           "F0313 zero vitality uses the source defense modulus");
 }
 
+static void test_csb_map_handoff_discards_input(void)
+{
+    const int variants[] = { CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN };
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        uint8_t raw[128];
+        make_two_level_current_stairs_fixture(&p, &dungeon, raw, sizeof(raw));
+        p.variant_id = variants[i];
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        queue.count = 4;
+        queue.commands[0].command = DM1_V1_COMMAND_TURN_RIGHT;
+        queue.commands[1].command = DM1_V1_COMMAND_RELEASE_CHAMPION_ICON;
+        queue.commands[2].command = DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL;
+        queue.commands[3].command = DM1_V1_COMMAND_MOVE_FORWARD;
+        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+              result.deferred_new_party_map_index_valid && p.current_level == 1,
+              "F0364 stairs hand off to another map");
+        CHECK(queue.count == (i < 3 ? 0u : i == 4 ? 2u : 1u) &&
+              (i < 3 || queue.commands[0].command == DM1_V1_COMMAND_RELEASE_CHAMPION_ICON) &&
+              (i != 4 || queue.commands[1].command == DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL),
+              "GAMELOOP F0357 discards stale movement and preserves edition release commands");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_input_current_stairs_turn_and_back_take_stairs(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17518,6 +17669,8 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
      */
     make_two_level_current_stairs_fixture(
         &profile, &dungeon, raw, sizeof(raw));
+    profile.party_state_valid = 1;
+    dungeon.map_difficulty[1] = 1;
     DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
     CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
               &queue,
@@ -17536,6 +17689,8 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
               result.old_party_level == 0 &&
               result.new_party_level == 1,
           "TURN_RIGHT on current stairs moves from level 0 to level 1");
+    CHECK(profile.dungeon_view_palette_index == 5,
+          "F0003 refreshes the stairs destination's dungeon palette");
     CHECK(result.movement_step_applied == 0 &&
               result.runtime_state_changed == 1,
           "TURN_RIGHT on current stairs does not claim an ordinary movement step");
@@ -21699,8 +21854,163 @@ static void test_f0267_public_skips_transit_sensor(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* MOVESENS.C F0267:810-821 removes the destination group before a
+ * different-map handoff. GAMELOOP.C:58-63 and NEWMAP.C F0003:28,77
+ * reinitialize groups only when the final party map changes. */
+static void test_party_teleporter_group_handoff(void)
+{
+    for (int cross_map = 0; cross_map < 2; ++cross_map) {
+        CSB_V1_DungeonData d;
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        uint8_t raw[200];
+        const uint16_t source = 4u << 10;
+        const uint16_t victim = (4u << 10) | 1u;
+        const uint16_t survivor = (4u << 10) | 2u;
+        struct RngState_Compat rng;
+        CSB_V1_RuntimeActiveGroupState saved;
+        int cell;
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.level_count = 2;
+        d.level_widths[1] = d.level_heights[1] = 3;
+        d.level_offsets[1] = 9;
+        d.map_levels[1] = 1;
+        d.square_first_thing_base = 100;
+        d.square_first_thing_count = 4;
+        d.thing_data_bases[1] = 120;
+        d.thing_type_counts[1] = 1;
+        d.thing_data_bases[4] = 128;
+        d.thing_type_counts[4] = 3;
+        d.thing_data_bases[10] = 176;
+        d.thing_type_counts[10] = 1;
+        raw[0] = (1u << 5) | 0x10u;
+        raw[3] = (5u << 5) | 0x18u;
+        raw[9] = raw[17] = (1u << 5) | 0x10u;
+        for (int i = 0; i < 6; ++i)
+            test_put_le16(raw, 76 + i * 2, (uint16_t)((int[]){0,1,2,2,3,3})[i]);
+        test_put_le16(raw, 100, source);
+        test_put_le16(raw, 102, 1u << 10);
+        test_put_le16(raw, 104, survivor);
+        test_put_le16(raw, 106, victim);
+        test_put_le16(raw, 120, 0xfffeu);
+        test_put_le16(raw, 122, 2u | (2u << 5) | (2u << 13));
+        test_put_le16(raw, 124, cross_map << 8);
+        for (int i = 0; i < 3; ++i) {
+            int off = 128 + i * 16;
+            test_put_le16(raw, off, 0xfffeu);
+            test_put_le16(raw, off + 2, 0xfffeu);
+            raw[off + 4] = 9;
+            test_put_le16(raw, off + 14, 0x0207u);
+        }
+        test_put_le16(raw, 146, 10u << 10);
+        test_put_le16(raw, 176, 0xfffeu);
+        csb_v1_runtime_init(&p, NULL);
+        p.chaos_magic.magic_initialized = 1;
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_x = p.party_y = 1;
+        p.party_dir = CSB_V1_DIR_NORTH;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = p.champion_count = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].MaximumHealth = 100;
+        d.map_difficulty[0] = 0;
+        d.map_difficulty[1] = 1;
+        p.dungeon_view_palette_index = 0;
+        csb_v1_dungeon_set_current_level(0);
+        CHECK(csb_v1_runtime_f0195_group_add_all_active_groups(&p) == 1,
+              "handoff fixture initializes the source group");
+        CHECK(p.active_group_state_count == 1, "source group is active");
+        saved = p.active_group_state[0];
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = rng.seed = 0x1234u;
+        cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+                  &queue, (struct Dm1V1InputEventPc34Compat){
+                      DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
+              "handoff fixture queues forward movement");
+        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+                  result.teleporter_transition_applied && p.current_level == cross_map,
+              "party follows the teleporter to its target map");
+        CHECK(p.dungeon_view_palette_index == (cross_map ? 5 : 0),
+              "F0003 refreshes F0337 only when the party changes maps");
+        if (!cross_map) {
+            CHECK(p.active_group_state_count == 1 &&
+                      memcmp(&saved, &p.active_group_state[0], sizeof(saved)) == 0,
+                  "same-map teleport preserves live group state");
+            CHECK(count_queued_c37_at(&p, 0, 0, 0) == 1,
+                  "same-map teleport preserves the original C37");
+            CHECK(p.csbwin_random_seed == 0x1234u,
+                  "same-map teleport does not consume group initialization RNG");
+        } else {
+            CHECK(test_get_le16(raw, 144) == 0xffffu &&
+                      test_get_le16(raw, 146) == 0xfffeu,
+                  "cross-map arrival deletes the resident group");
+            CHECK((test_get_le16(raw, 106) >> 14) == (unsigned)cell,
+                  "F0188 uses the first RNG draw for the dropped possession");
+            CHECK(p.active_group_state_count == 1 &&
+                      p.active_group_state[0].group_thing == survivor &&
+                      p.active_group_state[0].map_index == 1,
+                  "cross-map handoff initializes only the surviving target group");
+            CHECK(count_queued_c37_at(&p, 1, 0, 0) == 1 &&
+                      count_queued_c37_at(&p, 1, 2, 2) == 0,
+                  "cross-map handoff queues C37 only for the surviving group");
+        }
+    }
+}
+
+/* CLIKMENU.C F0366:325-329 passes source=-1 when leaving stairs
+ * for a non-stair square. Ordinary movement still removes source sensors. */
+static void test_stair_departure_skips_source_sensor(void)
+{
+    for (int stairs = 0; stairs < 3; ++stairs) {
+        CSB_V1_DungeonData d;
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        uint8_t raw[128];
+        make_real_format_sensor_dungeon(&d, raw, sizeof(raw), 1, 1,
+            (uint8_t)(((stairs ? 3u : 1u) << 5) | 0x10u),
+            DM1_SENSOR_FLOOR_PARTY, (uint16_t)(DM1_EFFECT_HOLD << 3),
+            make_sensor_target(2, 0, 0));
+        raw[real_format_square_offset(1, 0)] = (uint8_t)((stairs == 2 ? 2u : 1u) << 5);
+        raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_x = p.party_y = 1;
+        p.party_dir = CSB_V1_DIR_NORTH;
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].MaximumHealth = 100;
+        csb_v1_dungeon_set_current_level(0);
+        if (stairs == 2) {
+            CHECK(csb_v1_runtime_perform_climb_down_action(&p, &result) == 1 &&
+                      p.party_x == 1 && p.party_y == 0 &&
+                      result.sensor_trigger_count == 1 && result.sensor_event_count == 1,
+                  "F0407 rope still removes the stair source sensor through F0267");
+            continue;
+        }
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                  &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1,
+              "stair departure queues forward");
+        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+                  result.movement_step_applied && p.party_x == 1 && p.party_y == 0,
+              "stair departure reaches the ordinary corridor");
+        CHECK(result.sensor_trigger_count == (stairs == 1 ? 0 : 1) &&
+                  result.sensor_event_count == (stairs == 1 ? 0 : 1),
+              "only ordinary source squares release the C003 HOLD sensor");
+    }
+}
+
 int main(void)
 {
+    test_stair_departure_skips_source_sensor();
+    test_party_teleporter_group_handoff();
     test_f0267_public_skips_transit_sensor();
     test_f0286_target_random_stream();
     test_st_f20_alias_psg_queue();
@@ -21822,8 +22132,10 @@ int main(void)
     test_f0267_public_chain_edition_limit();
     test_f0267_self_teleporter_rotated_cell();
     test_f0249_chained_teleporter_skips_intermediate_sensor();
+    test_csb_open_pit_removes_destination_group();
     test_csb_open_pit_triggers_destination_sensor();
     test_csb_open_pit_moves_empty_party();
+    test_csb_timeline_map_handoff_after_drain();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();
     test_csb_door_empty_party_retries();
@@ -21960,6 +22272,7 @@ int main(void)
     test_csb_f0313_zero_vitality();
     test_csb_wall_collision_rejected_damage();
     test_csb_blocked_input_variant_policy();
+    test_csb_map_handoff_discards_input();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_csb_stairs_sensor_source_versions();
     test_floor_version_checker_edition_thresholds();

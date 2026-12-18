@@ -202,16 +202,35 @@ static void check_f31j_row_expiry(void)
     profile.csb_party_text_row_game_times[3] = 40u;
     profile.csb_party_text_rows_receipt.source_game_time = 40u;
     profile.game_time = 79u;
-    CHECK(csb_v1_runtime_f31j_text_row_active_pc34(&profile, 2) &&
-          csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+    CHECK(csb_v1_runtime_text_row_active_pc34(&profile, 2) &&
+          csb_v1_runtime_text_row_active_pc34(&profile, 3),
           "F31J both rows remain through the older row's tick 69");
     profile.game_time = 80u;
-    CHECK(!csb_v1_runtime_f31j_text_row_active_pc34(&profile, 2) &&
-           csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+    CHECK(!csb_v1_runtime_text_row_active_pc34(&profile, 2) &&
+           csb_v1_runtime_text_row_active_pc34(&profile, 3),
           "F31J F0044 expires only the older row at tick 70");
     profile.game_time = 110u;
-    CHECK(!csb_v1_runtime_f31j_text_row_active_pc34(&profile, 3),
+    CHECK(!csb_v1_runtime_text_row_active_pc34(&profile, 3),
           "F31J F0044 expires the newer row at its own tick 70");
+    /* F31E, Atari and Amiga retain four C015 rows. F0044 applies the
+     * same independent expiration to each row. */
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    for (int row = 0; row < 4; ++row) {
+        strcpy(profile.csb_party_text_rows_receipt.rows[row], "ROW");
+        profile.csb_party_text_row_game_times[row] = 10u + (uint32_t)row * 10u;
+    }
+    profile.game_time = 80u;
+    CHECK(!csb_v1_runtime_text_row_active_pc34(&profile, 0) &&
+          csb_v1_runtime_text_row_active_pc34(&profile, 1) &&
+          csb_v1_runtime_text_row_active_pc34(&profile, 2) &&
+          csb_v1_runtime_text_row_active_pc34(&profile, 3) &&
+          !csb_v1_runtime_text_row_active_pc34(&profile, -1) &&
+          !csb_v1_runtime_text_row_active_pc34(&profile, 4),
+          "F0044 expires each of the four C015 rows independently");
+    profile.game_time = 100u;
+    CHECK(!csb_v1_runtime_text_row_active_pc34(&profile, 2) &&
+          csb_v1_runtime_text_row_active_pc34(&profile, 3),
+          "F0044 retains the final row after earlier rows expire");
 }
 
 static void check_f31j_ank_rows(void)

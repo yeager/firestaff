@@ -3332,11 +3332,46 @@ open fakewalls. Focused raster tests cover both sides and native editions.
 FM Towns floor and ceiling now follow the source’s odd-parity flipped
 bitmap selection. D2/D3 side objects follow native cell order for pits, teleporters,
 stairs and open fakewalls. Atari C015 messages are repainted with native
-cell spacing, row expiry and C02 word wrapping. Direct timer and DSA
-messages still lack complete row history.
+cell spacing, row expiry and C02 word wrapping.
 
 F31 wall materials now follow the flipped source cache on odd parity.
 Opening a pit or teleporter under the party processes floor sensors and
 records scent after the destination chain. Timer and DSA text now updates
 the C015 rows transactionally. DSA substitutions and asynchronous text
 queue timing remain open.
+
+Party arrivals now drop and remove resident groups before processing the
+destination sensors, and map handoffs discard queued input using the edition's
+F0357 policy. F0044 expires each C015 row independently. DSA text clears precede
+publication of queued text, Atari text accepts source line feeds, and CHAR NAME
+resolves verified party and wing identities. F31 uses the live acting champion
+for the status-hand frame. The F31 pixel regression requires matching original
+media and still needs an original-frame comparison.
+F31 inventory entry also hatches the movement controls. A synthetic raster
+check covers both language layouts and the ordinary gameplay state.
+Same-map teleporters preserve active groups. Cross-map handoff removes the
+destination group before reinitializing surviving groups. For opened-square
+timeline events, the map handoff waits until the expired-event queue drains.
+The focused tick test covers group initialization, random draws and event
+ordering. Direct DSA map transitions remain outside this correction.
+F0003 also refreshes the dungeon palette for the destination map's light
+level. The stair and teleporter tick fixtures cover this handoff.
+F31 formation icons now use the native invisibility count when rendering
+C028. A synthetic raster check passed. The original-media pixel test remains
+unverified on the build host.
+
+Leaving stairs for an ordinary square now passes the source sentinel used by
+F0366, so the stair square's floor sensors are not activated as a departure.
+The tick fixture covers stair and ordinary departures. Invalid DSA TEXT@
+references preserve the existing slot, with a focused handoff regression test.
+
+CSBWin SAY now starts at the first thing, including DB2, and skips empty
+or invalid locations without aborting the action. The F31 inventory keeps
+the C017 border around occupied non-acting slots. A synthetic raster test
+passed and original C017 borders were checked locally. The media-dependent
+integration test still requires a matching local build and original data.
+
+DSA TELEPORTPARTY applies LOCATIONREL rotation relative to the current
+facing and retains active groups on same-map moves. The receipt validates
+the resulting direction. Full DSA MoveObject sensor and transit effects
+remain open.

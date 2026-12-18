@@ -320,6 +320,7 @@ typedef struct {
     uint8_t saved_timer_function;
     uint8_t saved_timer_action;
     uint8_t saved_timer_position;
+    uint8_t teleport_party_final_direction;
     uint32_t saved_timer_time;
     /* DSA.cpp PutState keeps LocalState=0 in DB3::DSAstate and LocalState=1
      * in the authenticated Extended Features stream.  The transition is
@@ -890,7 +891,7 @@ int csb_v1_runtime_format_dungeon_text_rows_pc34(
     const char *text, char rows[4][128]);
 
 /* F0044 clears each row independently at its F0046 time + 70. */
-int csb_v1_runtime_f31j_text_row_active_pc34(
+int csb_v1_runtime_text_row_active_pc34(
     const CSB_V1_RuntimeProfile *profile, int row);
 
 /* F31J F0646/F0047: last two 224px ANK rows, without a continuation

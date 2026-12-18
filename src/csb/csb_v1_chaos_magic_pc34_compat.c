@@ -3496,11 +3496,18 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         }
         if (v >= CSB_V1_CSBWIN_DSA_TEXT_SLOT_COUNT) break;
-        memset(local_text[v], 0, CSB_V1_CSBWIN_DSA_TEXT_BYTES);
-        sv = context->read_text(context->text_user, w, local_text[v],
-                                CSB_V1_CSBWIN_DSA_TEXT_BYTES);
-        if (sv < 0) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-        local_text[v][CSB_V1_CSBWIN_DSA_TEXT_BYTES - 1u] = '\0';
+        {
+            char decoded[CSB_V1_CSBWIN_DSA_TEXT_BYTES] = { 0 };
+            sv = context->read_text(context->text_user, w, decoded,
+                                    sizeof(decoded));
+            if (sv < 0) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+            /* The source checks the DB2 before calling SetText. An invalid
+             * reference leaves an existing slot unchanged. */
+            if (sv > 0) {
+                decoded[sizeof(decoded) - 1u] = '\0';
+                memcpy(local_text[v], decoded, sizeof(decoded));
+            }
+        }
         break;
     case 121u: /* STKOP_GlobalTextStore, CSBWin DSA.cpp:3194-3203. */
         /* Global text belongs to the CSBWin text owner. Stage a whole slot
@@ -4977,6 +4984,14 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
              context->dungeon_user, pending_adjust_skills_parameters))) {
         return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
     }
+    /* CSBWin DSA.cpp DISCARDTEXT clears scrollingText immediately,
+     * while SAY/TEXTSAY enqueue via PrintWithSubstitution. The main loop
+     * drains printQueue later, and DiscardText does not clear that queue.
+     * Apply the discard before publishing this action's queued text. */
+    if (discard_text_requested && !context->discard_text(context->dungeon_user)) {
+        return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+    }
+    if (discard_text_requested) ++candidate.text_discard_count;
     for (i = 0; i < pending_description_count; ++i) {
         if (!context->describe || !context->describe(
                 context->dungeon_user, pending_descriptions[i].location,
@@ -4986,11 +5001,14 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
         }
     }
     for (i = 0; i < pending_say_text_request_count; ++i) {
-        if (!context->say_text || !context->say_text(
-                context->text_user, pending_say_text_requests[i].location,
-                pending_say_text_requests[i].color)) {
-            return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-        }
+        int said;
+        if (!context->say_text) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+        said = context->say_text(
+            context->text_user, pending_say_text_requests[i].location,
+            pending_say_text_requests[i].color);
+        if (!said) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+        /* 2 means the source SAY found no valid text and printed nothing. */
+        if (said == 2) continue;
         ++candidate.say_text_count;
         candidate.last_say_text_location =
             pending_say_text_requests[i].location;
@@ -5140,10 +5158,6 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
                    sizeof(candidate.last_teleporter_copy_destination_after));
         }
     }
-    if (discard_text_requested && !context->discard_text(context->dungeon_user)) {
-        return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-    }
-    if (discard_text_requested) ++candidate.text_discard_count;
     if (override_requested && !context->set_override_p(
             context->override_user, context_candidate.override_p,
             context_candidate.override_position)) {

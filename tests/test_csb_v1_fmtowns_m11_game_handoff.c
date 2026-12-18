@@ -342,7 +342,7 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
     CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
     CSB_V1_Champion *champ;
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    uint8_t framebuffer[320 * 200], decoded[256 * 32];
+    uint8_t framebuffer[320 * 200], decoded[320 * 200];
     uint8_t *graphics;
     size_t graphics_size = 0;
     uint16_t saved_slots[3], thing;
@@ -440,15 +440,25 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
     for (int slot = 0; slot < 3; ++slot) {
         int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
         int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
-        int frame = slot == 0 ? 34 : slot == 1 ? 35 : 33;
+        /* F0291 leaves the C017 border untouched for an occupied
+         * non-acting hand, even if its wound bit is set. */
+        int frame = slot == 0 ? 17 : slot == 1 ? 35 : 33;
         int icon_index = slot == 0 ? icon : 212 + slot * 2;
         memset(&receipt, 0, sizeof(receipt));
         if (csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 (uint16_t)frame, decoded, sizeof(decoded), &receipt) &&
-            receipt.valid && receipt.width == 18 && receipt.height == 18) {
+            receipt.valid &&
+            ((slot == 0 && receipt.width == 224 && receipt.height == 136) ||
+             (slot != 0 && receipt.width == 18 && receipt.height == 18))) {
             for (int row = 0; row < 18; ++row) {
                 for (int col = 0; col < 18; ++col) {
-                    uint8_t pixel = decoded[row * 18 + col];
+                    int local_x = profile->fmtowns_inventory_rectangle_x[slot] + col - 1;
+                    int local_y = profile->fmtowns_inventory_rectangle_y[slot] + row - 1;
+                    uint8_t pixel;
+                    if (slot == 0 && (local_x < 0 || local_x >= 224 ||
+                                      local_y < 0 || local_y >= 136)) continue;
+                    pixel = slot == 0 ? decoded[local_y * 224 + local_x] :
+                                        decoded[row * 18 + col];
                     int px = x - 1 + col, py = y - 1 + row;
                     if ((row > 0 && row < 17 && col > 0 && col < 17) ||
                         pixel == 12 || px < 0 || px >= 320 ||
@@ -1201,6 +1211,53 @@ static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
 }
 
 /* F0288/F0622 use formation cells, not party-list indices, for C113..C116. */
+/* CHAMDRAW.C F0622 fills every icon with C01 while the party is
+ * invisible, then remaps C028 through DATA.C G2362. The native count must
+ * win even when the host's cached magic state has not caught up. */
+static int f31_check_native_icon_invisibility(M11_GameViewState *view)
+{
+    static const uint8_t remap[16] = {0,1,2,0,4,0,6,7,8,9,0,11,12,13,14,15};
+    CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *strip;
+    uint8_t actual[320 * 200], saved_count;
+    unsigned int saved_host, saved_mask, saved_held;
+    int checked = 0, bad = 0;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
+    strip = M11_AssetLoader_Load(&view->assetLoader, 28u);
+    if (!strip || !strip->loaded || !strip->pixels ||
+        strip->width != 76u || strip->height != 14u) return 0;
+    saved_count = profile->runtime.party_state.Event71CountInvisibility;
+    saved_host = view->world.magic.event71CountInvisibility;
+    saved_mask = view->dm1C71IconBoundMask;
+    saved_held = view->csbFmtownsHeldChampionIconOrdinal;
+    view->csbFmtownsHeldChampionIconOrdinal = 0;
+    view->world.magic.event71CountInvisibility = 0;
+    view->dm1C71IconBoundMask = 0;
+    profile->runtime.party_state.Event71CountInvisibility = 1;
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i) {
+        const CSB_V1_Champion *c = &profile->runtime.party_state.Champions[i];
+        int cell, facing, left, top;
+        if (!c->CurrentHealth) continue;
+        cell = (c->Cell + 4 - profile->runtime.party_dir) & 3;
+        facing = (c->Direction + 4 - profile->runtime.party_dir) & 3;
+        left = (cell == 1 || cell == 2) ? 301 : 281;
+        top = (cell >= 2) ? 15 : 0;
+        for (int y = 0; y < 14; ++y) for (int x = 0; x < 19; ++x) {
+            uint8_t pixel = strip->pixels[y * 76 + 19 * facing + x];
+            uint8_t expected = remap[pixel == 12u ? 1u : pixel];
+            ++checked;
+            if (actual[(top + y) * 320 + left + x] != expected) ++bad;
+        }
+    }
+    profile->runtime.party_state.Event71CountInvisibility = saved_count;
+    view->world.magic.event71CountInvisibility = saved_host;
+    view->dm1C71IconBoundMask = saved_mask;
+    view->csbFmtownsHeldChampionIconOrdinal = saved_held;
+    return checked > 0 && bad == 0;
+}
+
 static int f31_check_formation_icon(M11_GameViewState *view)
 {
     struct ChampionState_Compat saved[CHAMPION_MAX_PARTY];
@@ -1313,6 +1370,42 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
  * at the C545/C546 border, one pixel outside the 16x16 controls. */
 /* CHAMDRAW.C F0291:652-668 uses C12 transparency for C033/C034.
  * Compare the outer border of a live status hand, outside its object icon. */
+/* PANEL.C F0355:2365-2373 hatches C009 on inventory entry.
+ * Compare the final raster to the original C013 and F0697 checker. */
+static int f31_check_inventory_movement_hatch(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t actual[320 * 200], source[96 * 45];
+    uint8_t *graphics;
+    size_t size = 0;
+    int jp, top, height, stride, offset, bad = 0;
+    if (!view || !view->inventoryPanelActive ||
+        !(profile = (CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    jp = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    top = jp ? 159 : 124;
+    height = jp ? 41 : 45;
+    stride = jp ? 96 : 87;
+    offset = jp ? 9 : 0;
+    graphics = load_profile_graphics(profile, &size);
+    memset(&receipt, 0, sizeof(receipt));
+    if (!graphics || !csb_v1_fmtowns_graphics_decode_item(graphics, size, 13,
+            source, sizeof(source), &receipt) || !receipt.valid ||
+        receipt.width != stride || receipt.height != height) {
+        free(graphics);
+        return 0;
+    }
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < 87; ++x) {
+            uint8_t expected = (((233 + x) ^ (top + y)) & 1) == 0
+                ? 0u : source[y * stride + x + offset];
+            if (actual[(top + y) * 320 + 233 + x] != expected) ++bad;
+        }
+    free(graphics);
+    return bad == 0;
+}
+
 static int f31_check_status_hand_frame(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile;
@@ -1348,6 +1441,58 @@ static int f31_check_status_hand_frame(M11_GameViewState *view)
         if (actual[(rect.y + y) * 320 + rect.x + x] != pixel) return 0;
     }
     return checked > 0;
+}
+
+/* F0291:648-651 selects C035 for the live G0506 action hand,
+ * including wounded hands and hands containing an object. The host action
+ * ordinal may lag the runtime receipt. Check the source-owned border pixels. */
+static int f31_check_acting_status_hand(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    DM1_V1_ChampionStatusRectPc34 rect;
+    unsigned char actual[320 * 200];
+    unsigned int saved_host;
+    int saved_actor, saved_inventory, owner = -1, ok = 1;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i)
+        if (profile->runtime.party_state.Champions[i].CurrentHealth) {
+            owner = i;
+            break;
+        }
+    if (owner < 0 ||
+        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 1, &rect) ||
+        rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
+        return 0;
+    saved_host = view->actingChampionOrdinal;
+    saved_actor = profile->runtime.acting_champion_ordinal;
+    saved_inventory = view->inventoryPanelActive;
+    view->actingChampionOrdinal = 0;
+    view->inventoryPanelActive = 0;
+    for (int acting = 0; acting <= 1 && ok; ++acting) {
+        const M11_AssetSlot *frame;
+        int checked = 0;
+        int graphic = acting ? 35 :
+            ((profile->runtime.party_state.Champions[owner].Wounds & 2u) ? 34 : 33);
+        profile->runtime.acting_champion_ordinal = acting ? owner + 1 : 0;
+        f31_draw_source_frame(view, actual, 320, 200);
+        frame = M11_AssetLoader_Load(&view->assetLoader, (unsigned int)graphic);
+        if (!frame || !frame->loaded || !frame->pixels ||
+            frame->width != 18 || frame->height != 18) { ok = 0; break; }
+        for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+            uint8_t pixel;
+            if (x != 0 && x != 17 && y != 0 && y != 17) continue;
+            pixel = frame->pixels[y * 18 + x];
+            if (pixel == 12) continue;
+            ++checked;
+            if (actual[(rect.y + y) * 320 + rect.x + x] != pixel) ok = 0;
+        }
+        if (!checked) ok = 0;
+    }
+    view->actingChampionOrdinal = saved_host;
+    view->inventoryPanelActive = saved_inventory;
+    profile->runtime.acting_champion_ordinal = saved_actor;
+    return ok;
 }
 
 static int f31_check_inventory_face_borders(M11_GameViewState *view)
@@ -7461,6 +7606,8 @@ int main(void)
         CHECK(f31_check_leader_hand_name(&view),
               "F31 F0034 draws the held object name in C017 with native M653 cells");
         check_f31_inventory_slots(&view);
+        CHECK(f31_check_native_icon_invisibility(&view),
+              "F31 F0622 uses the native party invisibility count");
         CHECK(f31_check_formation_icon(&view),
               "F31 F0288/F0622 place and hide native C028 in formation cells");
         CHECK(f31_check_inventory_status_portrait(&view),
@@ -7471,10 +7618,14 @@ int main(void)
               "F31 F0354 hatches the selected C175 portrait while invisible");
         CHECK(f31_check_inventory_identity(&view),
               "F31 F0292 C553 presents the selected name and title in source colors");
+        CHECK(f31_check_inventory_movement_hatch(&view),
+              "F31 F0355 hatches the native C009 movement panel");
         CHECK(f31_check_inventory_load(&view),
               "F31 F0292 C554/C555 present native load and maximum in source colors");
         CHECK(f31_check_status_hand_frame(&view),
               "F31 F0291 presents native status-hand frame pixels with C12 transparency");
+        CHECK(f31_check_acting_status_hand(&view),
+              "F31 F0291 uses the live runtime acting ordinal for C035");
         CHECK(f31_check_inventory_face_borders(&view),
               "F31 F0292 C545/C546 present native normal and wounded borders");
         {

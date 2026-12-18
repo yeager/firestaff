@@ -1,10 +1,21 @@
 # Unreleased development notes
 
+- Correct CSB DSA party teleport rotation and same-map group retention.
+
+- Correct CSB SAY handling for empty locations and F31 occupied inventory borders.
+
 - Keep the desktop cursor visible when the native Nexus pointer cannot be drawn.
 - Preserve Nexus HUD pointer coordinates across native presentation and verify Ymir mouse startup captures.
+- Preserve CSB text slots on invalid references and skip stair departure sensors according to the native movement path.
 
 - Advance Theron resumed row returns, nested dispatch and the idle VDC far transfer.
 - Verify native pointer holds and short clicks through the regional source path.
+- Correct CSB destination-group removal and map input handoff, independent
+  message-row expiry, DSA text handling, and the FM Towns acting-hand and
+  inventory movement-control frames. Preserve active groups on same-map
+  teleports and defer opened-square map handoffs until timeline events drain.
+  Refresh destination lighting and use the native F31 formation invisibility count.
+
 - Correct CSB FM Towns wall parity, opened-square party sensors and scent, and timer/DSA text rows.
 
 - Correct CSB FM Towns floor parity, D2/D3 side object order, and Atari message-area rendering and wrapping.

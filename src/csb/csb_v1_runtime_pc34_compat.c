@@ -3715,11 +3715,27 @@ static int csb_v1_runtime_defer_frozen_group_event(
     return 0;
 }
 
+typedef struct {
+    int valid;
+    int target_level;
+    CSB_V1_InputCommandRuntimeResult movement;
+} CSB_V1_TimelinePartyHandoffPc34;
+
+static int csb_v1_runtime_complete_party_map_handoff(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_InputCommandRuntimeResult *result,
+    int source_level);
+static int csb_v1_runtime_remove_party_destination_group(
+    CSB_V1_RuntimeProfile *profile, int source_level);
+static void csb_v1_runtime_process_party_floor_sensors_at(
+    CSB_V1_RuntimeProfile *profile, int x, int y, int add,
+    int party_square, CSB_V1_InputCommandRuntimeResult *result);
+
 static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_EventQueue_V1 *source_queue,
     const uint16_t *event_indices,
-    int event_count);
+    int event_count,
+    CSB_V1_TimelinePartyHandoffPc34 *handoff);
 static int csb_v1_runtime_pre_dispatch_saved_csbwin_generator_timer(
     CSB_V1_RuntimeProfile *profile,
     uint16_t event_index,
@@ -4063,6 +4079,7 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
 static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
 {
     struct DM1_TickDispatchResult_V1 all_dispatch;
+    CSB_V1_TimelinePartyHandoffPc34 handoff;
     struct DM1_EventQueue_V1 queue_snapshot;
     struct DM1_EventQueue_V1 source_queue_snapshot;
     uint16_t source_queue_slots[DM1_DISPATCH_MAX_PER_TICK];
@@ -4073,11 +4090,30 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
     int dispatched;
 
     memset(&all_dispatch, 0, sizeof(all_dispatch));
+    memset(&handoff, 0, sizeof(handoff));
     profile->timeline_queue.gameTick = profile->game_time;
     /* F0261 extracts one event, executes it, then checks the heap again.
      * A sensor may insert an event due at this very game time. */
     while (all_dispatch.count < DM1_DISPATCH_MAX_PER_TICK &&
-           dm1v1_event_is_first_expired(&profile->timeline_queue)) {
+           (dm1v1_event_is_first_expired(&profile->timeline_queue) ||
+            handoff.valid)) {
+        if (!dm1v1_event_is_first_expired(&profile->timeline_queue)) {
+            /* GAMELOOP.C:65-72 checks G0327 only after F0261 drains.
+             * F0003 initializes the new map, then F0267 adds the party
+             * from outside the square before the next F0261 pass. */
+            profile->current_level = handoff.target_level;
+            csb_v1_dungeon_set_current_level(profile->current_level);
+            if (csb_v1_runtime_complete_party_map_handoff(
+                    profile, &handoff.movement, handoff.movement.old_party_level) &&
+                csb_v1_runtime_remove_party_destination_group(
+                    profile, handoff.movement.old_party_level)) {
+                csb_v1_runtime_process_party_floor_sensors_at(
+                    profile, profile->party_x, profile->party_y, 1, 0,
+                    &handoff.movement);
+            }
+            handoff.valid = 0;
+            continue;
+        }
         source_count = 0;
         memset(source_generator_consumed, 0, sizeof(source_generator_consumed));
         queue_snapshot = profile->timeline_queue;
@@ -4136,7 +4172,8 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
                 }
             }
             csb_v1_runtime_apply_timeline_dispatch_side_effects(
-                profile, &source_queue_snapshot, source_event_indices, dispatched);
+                profile, &source_queue_snapshot, source_event_indices,
+                dispatched, &handoff);
 
             /* A supported CSBWin timer successor retains its original TIMER
              * record but must pass through Timer.cpp's heap adjustment before a
@@ -4606,9 +4643,6 @@ static void csb_v1_runtime_apply_destination_teleporter(
      * separate work. */
     result->old_party_level = profile->current_level;
     result->new_party_level = profile->current_level;
-    if (csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile) < 0) {
-        return;
-    }
     if (csb_v1_teleporter_rotation_apply_party_pc34_compat(
             profile,
             &teleporter,
@@ -4616,7 +4650,6 @@ static void csb_v1_runtime_apply_destination_teleporter(
         return;
     }
     csb_v1_dungeon_set_current_level(profile->current_level);
-    (void)csb_v1_runtime_initialize_destination_groups(profile, result);
     result->new_party_level = profile->current_level;
     result->teleporter_transition_applied = 1;
     if (teleporter.audible) {
@@ -4697,6 +4730,8 @@ static void csb_v1_runtime_apply_destination_stairs(
     csb_v1_dungeon_set_current_level(target_level);
     (void)csb_v1_runtime_rotate_party(profile, exit_direction);
     (void)csb_v1_runtime_initialize_destination_groups(profile, result);
+    /* NEWMAP.C F0003:77-80 refreshes F0337 for the new map's difficulty. */
+    csb_v1_runtime_f0337_refresh_torch_palette(profile);
     result->new_party_level = target_level;
     result->stair_transition_applied = 1;
 }
@@ -4766,6 +4801,7 @@ static void csb_v1_runtime_take_current_stairs(
     csb_v1_dungeon_set_current_level(target_level);
     (void)csb_v1_runtime_rotate_party(profile, exit_direction);
     (void)csb_v1_runtime_initialize_destination_groups(profile, result);
+    csb_v1_runtime_f0337_refresh_torch_palette(profile);
     result->new_party_level = target_level;
     result->stair_transition_applied = 1;
 }
@@ -4919,16 +4955,12 @@ static void csb_v1_runtime_apply_destination_pit(
         return;
     }
 
-    if (csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile) < 0) {
-        return;
-    }
     profile->current_level = target_level;
     profile->party_x = target_x;
     profile->party_y = target_y;
     profile->party_state.PartyMapX = target_x;
     profile->party_state.PartyMapY = target_y;
     csb_v1_dungeon_set_current_level(target_level);
-    (void)csb_v1_runtime_initialize_destination_groups(profile, result);
     result->new_party_level = target_level;
     result->pit_fall_applied = 1;
     /* MOVESENS.C F0267 requests C00 SCREAM only if F0324 damaged
@@ -5188,10 +5220,10 @@ int csb_v1_runtime_format_dungeon_text_rows_pc34(
     return count;
 }
 
-int csb_v1_runtime_f31j_text_row_active_pc34(
+int csb_v1_runtime_text_row_active_pc34(
     const CSB_V1_RuntimeProfile *profile, int row)
 {
-    if (!profile || row < 2 || row >= 4 ||
+    if (!profile || row < 0 || row >= 4 ||
         !profile->csb_party_text_rows_receipt.valid ||
         !profile->csb_party_text_rows_receipt.rows[row][0]) return 0;
     return (uint32_t)(profile->game_time -
@@ -5496,6 +5528,41 @@ static int csb_v1_runtime_dsa_read_text(void *user, uint32_t object_index,
     return 1;
 }
 
+static int csb_v1_runtime_dsa_read_character_name(
+    void *user, uint16_t fingerprint, char *out_name, size_t capacity)
+{
+    const CSB_V1_RuntimeProfile *profile = (const CSB_V1_RuntimeProfile *)user;
+    int i;
+    char name[8], title[16];
+    if (!profile || !out_name || capacity == 0u) return -1;
+    out_name[0] = '\0';
+    /* CSBWin DSA.cpp CharName@@ checks party CHARDESCs before
+     * CHARDESC::LocateInWings. Preserve the source's eight-byte name. */
+    if (!profile->party_state_valid || profile->party_state.ChampionCount < 0 ||
+        profile->party_state.ChampionCount > CSB_V1_MAX_CHAMPIONS) return -1;
+    for (i = 0; i < profile->party_state.ChampionCount; ++i) {
+        const CSB_V1_Champion *champion = &profile->party_state.Champions[i];
+        if (champion->Fingerprint == fingerprint) {
+            size_t length = 0u;
+            while (length < sizeof(champion->Name) && champion->Name[length])
+                ++length;
+            if (length == sizeof(champion->Name) || length >= capacity) return -1;
+            memcpy(out_name, champion->Name, length + 1u);
+            return 1;
+        }
+    }
+    if (csb_v1_runtime_recover_csbwin_wing_identity(
+            profile, fingerprint, name, sizeof(name), title, sizeof(title))) {
+        size_t length = strlen(name);
+        if (length >= capacity) return -1;
+        memcpy(out_name, name, length + 1u);
+        return 1;
+    }
+    /* A missing wing record and an unverified tail cannot be distinguished
+     * by the identity accessor. Do not invent an absent character. */
+    return -1;
+}
+
 static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
                                            int32_t color)
 {
@@ -5504,8 +5571,14 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
 
     if (!profile || !text) return 0;
     length = strlen(text);
-    if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS ||
-        strchr(text, '\n') != NULL) return 0;
+    if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS)
+        return 0;
+    /* CSBWin PrintWithSubstitution passes embedded line feeds to the
+     * scrolling text owner. S20/S21 F0047 already handles these in the
+     * Atari row formatter. Other presentation routes remain bounded. */
+    if (strchr(text, '\n') != NULL &&
+        profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
     {
         CSB_V1_RuntimeTextMessageReceipt message;
         memset(&message, 0, sizeof(message));
@@ -5533,11 +5606,26 @@ static int csb_v1_runtime_dsa_say_text(void *user, uint32_t location,
     int guard;
     char text[1001]; /* CSBWin DSA.cpp ExpandedText[1001]. */
 
-    if (!profile || !profile->dungeon_handle ||
-        csb_v1_dungeon_get_raw_square(profile->dungeon_handle, level, x, y) < 0)
-        return 0;
-    thing = csb_v1_dungeon_f0162_get_square_first_object_pc34(
-        profile->dungeon_handle, level, x, y);
+    int square;
+    if (!profile || !profile->dungeon_handle) return 0;
+    /* LOCATIONREL::IsValid rejects out-of-map coordinates before FindFirstText.
+     * SAY then breaks out of the opcode without affecting the text owner.
+     * Return 2 for this source no-op, leaving 0 for an unavailable owner. */
+    if (level >= profile->dungeon_handle->level_count ||
+        x >= profile->dungeon_handle->level_widths[level] ||
+        y >= profile->dungeon_handle->level_heights[level]) return 2;
+    square = csb_v1_dungeon_get_raw_square(profile->dungeon_handle, level, x, y);
+    if (square < 0) return 0;
+    if (profile->dungeon_handle->square_bytes == 1 && !(square & 0x10))
+        return 2;
+    {
+        /* FindFirstText starts at FindFirstObject, including DB2. F0162
+         * skips all types below GROUP and therefore skips the text itself. */
+        int first = csb_v1_dungeon_get_first_thing(
+            profile->dungeon_handle, level, x, y);
+        if (first < 0) return 0;
+        thing = (uint16_t)first;
+    }
     for (guard = 0; thing != THING_ENDOFLIST && thing != THING_NONE &&
          guard < 128; ++guard) {
         int type;
@@ -5548,11 +5636,13 @@ static int csb_v1_runtime_dsa_say_text(void *user, uint32_t location,
         if (type == CSB_THING_TYPE_TEXTSTRING) {
             if (csb_v1_runtime_dsa_read_text(profile, thing, text,
                                               sizeof(text)) <= 0) return 0;
+            if (!text[0]) return 2;
             return csb_v1_runtime_dsa_display_text(profile, text, color);
         }
         thing = csb_v1_runtime_read_u16(record);
     }
-    return 0;
+    /* FindFirstText reaching end-of-list is also a source no-op. */
+    return thing == THING_ENDOFLIST ? 2 : 0;
 }
 
 static int csb_v1_runtime_dsa_discard_text(void *user)
@@ -5602,7 +5692,8 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
     int level = (int)((destination_location >> 10) & 0x3fu);
     int x = (int)((destination_location >> 5) & 0x1fu);
     int y = (int)(destination_location & 0x1fu);
-    int direction = (int)((destination_location >> 16) & 3u);
+    int rotation = (int)((destination_location >> 16) & 3u);
+    int source_level;
 
     /* CSBWin DSA.cpp STKOP_TeleportParty builds a DB1 teleporter with
      * what=party+objects, rotation=LOCATIONREL.p, facingMode=0 and no sound,
@@ -5610,19 +5701,23 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
      * the corresponding loaded dungeon pose and cannot target an absent cell. */
     if (!profile || !profile->dungeon_handle ||
         level < 0 || level >= profile->dungeon_handle->level_count ||
-        csb_v1_dungeon_get_raw_square(profile->dungeon_handle, level, x, y) < 0 ||
-        csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile) < 0) {
+        csb_v1_dungeon_get_raw_square(profile->dungeon_handle, level, x, y) < 0) {
         return 0;
     }
+    source_level = profile->current_level;
+    if (level != source_level &&
+        csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile) < 0)
+        return 0;
     profile->current_level = level;
     profile->party_z = level;
     profile->party_x = x;
     profile->party_y = y;
     profile->party_state.PartyMapX = x;
     profile->party_state.PartyMapY = y;
-    if (csb_v1_runtime_rotate_party(profile, direction) != 0) return 0;
+    if (csb_v1_runtime_rotate_party(profile, (profile->party_dir + rotation) & 3) != 0) return 0;
     csb_v1_dungeon_set_current_level(level);
-    return csb_v1_runtime_f0195_group_add_all_active_groups(profile) >= 0;
+    return level == source_level ||
+        csb_v1_runtime_f0195_group_add_all_active_groups(profile) >= 0;
 }
 
 static void csb_v1_runtime_write_u16(uint8_t *p, uint16_t value)
@@ -12579,7 +12674,7 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
     int level,
     int map_x,
     int map_y,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng, int sound_mode)
 {
     struct CsbFixedDropContext ctx = {profile, dungeon, level, map_x, map_y, 0, 0xFFFFu};
     const struct CreatureBehaviorProfile_Compat *creature_profile;
@@ -12607,7 +12702,7 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
             : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
         request.mapX = (int16_t)map_x;
         request.mapY = (int16_t)map_y;
-        request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+        request.mode = sound_mode;
         (void)csb_v1_runtime_request_source_sound(profile, &request);
     }
     return 1;
@@ -12620,7 +12715,7 @@ static int csb_v1_runtime_drop_group_slot_possessions(
     int level,
     int map_x,
     int map_y,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng, int sound_mode)
 {
     uint16_t thing;
     int guard;
@@ -12697,7 +12792,7 @@ static int csb_v1_runtime_drop_group_slot_possessions(
             : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
         request.mapX = (int16_t)map_x;
         request.mapY = (int16_t)map_y;
-        request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+        request.mode = sound_mode;
         /* ReDMCSB GROUP.C F0188 lines 724-734 requests one thud after the
          * complete Slot chain is moved, choosing C00 if any item was C05. */
         (void)csb_v1_runtime_request_source_sound(profile, &request);
@@ -13961,7 +14056,7 @@ static int csb_v1_runtime_pack_dead_group_creature(
         killed_cell,
         level,
         map_x,
-        map_y, rng)) {
+        map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) {
         goto rollback;
     }
 
@@ -13979,7 +14074,7 @@ static int csb_v1_runtime_pack_dead_group_creature(
             group_record,
             level,
             map_x,
-            map_y, rng)) {
+            map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) {
             goto rollback;
         }
         if (!csb_v1_runtime_f0189_group_delete_receipt_pc34(
@@ -16098,14 +16193,14 @@ static int csb_v1_runtime_object_type_from_thing(
         object_info.object_info_index);
 }
 
-static void csb_v1_runtime_process_group_creature_floor_sensors_at(
+static void csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint16_t group_thing,
     int level,
     int map_x,
     int map_y,
-    int add_thing)
+    int add_thing, int party_square)
 {
     int raw_square;
     int first_thing;
@@ -16185,7 +16280,8 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
         }
         /* MOVESENS.C F0276:1666-1669 excludes C001 when another
          * object already occupies the square. C002/C007 allow objects. */
-        if (scan_guard >= 128 || another_group ||
+        if ((party_square && sensor_type != DM1_SENSOR_FLOOR_CREATURE) ||
+            scan_guard >= 128 || another_group ||
             (sensor_type == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
              object_present)) {
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
@@ -16242,6 +16338,17 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
         (void)csb_v1_runtime_rotate_wall_cell_sensors(
             dungeon, level, map_x, map_y, -1);
     }
+}
+
+static void csb_v1_runtime_process_group_creature_floor_sensors_at(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, int level, int map_x, int map_y, int add_thing)
+{
+    int party_square = profile && level == profile->current_level &&
+        map_x == profile->party_x && map_y == profile->party_y;
+    csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
+        profile, dungeon, group_thing, level, map_x, map_y, add_thing,
+        party_square);
 }
 
 static void csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
@@ -25730,6 +25837,26 @@ static int csb_v1_runtime_party_at_move_source(
            profile->party_y == result->old_party_y;
 }
 
+/* CLIKMENU.C F0366:325-329 passes source=-1 to F0267 when
+ * leaving stairs for a non-stair destination. Entering stairs instead
+ * explicitly removes the source before F0364. */
+static int csb_v1_runtime_stair_departure_has_no_source(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_InputCommandRuntimeResult *result)
+{
+    const CSB_V1_DungeonData *dungeon;
+    int square;
+    if (!profile || !result || !result->movement_step_applied ||
+        result->queue_result.command < DM1_V1_COMMAND_MOVE_FORWARD ||
+        result->queue_result.command > DM1_V1_COMMAND_MOVE_LEFT ||
+        result->movement_destination_square_type == 3 ||
+        !(dungeon = profile->dungeon_handle)) return 0;
+    square = csb_v1_dungeon_get_raw_square(dungeon, result->old_party_level,
+                                           result->old_party_x, result->old_party_y);
+    return square >= 0 && (dungeon->square_bytes == 1
+        ? ((square >> 5) & 7) : (square & 31)) == 3;
+}
+
 static void csb_v1_runtime_remove_party_floor_sensors(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result)
@@ -25738,6 +25865,7 @@ static void csb_v1_runtime_remove_party_floor_sensors(
     /* F0267:752-770,799-804 resolves chained moves before testing
      * the source square. A return with unchanged facing exits early. */
     result->sensor_source_remove_checked = 1;
+    if (csb_v1_runtime_stair_departure_has_no_source(profile, result)) return;
     {
         int same = result->movement_step_applied &&
                    csb_v1_runtime_party_at_move_source(profile, result);
@@ -25747,6 +25875,92 @@ static void csb_v1_runtime_remove_party_floor_sensors(
             profile, result->old_party_level, result->old_party_x,
             result->old_party_y, 0, same, result);
     }
+}
+
+/* MOVESENS.C F0267:810-817 drops and deletes a resident C04 before
+ * the party arrival sensors run. F0188 drops fixed possessions in reverse
+ * creature order, then the carried Slot chain. F0189 unlinks the group
+ * through F0267 and clears its events. */
+static int csb_v1_runtime_remove_party_destination_group(
+    CSB_V1_RuntimeProfile *profile, int source_level)
+{
+    CSB_V1_DungeonData *dungeon;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    CSB_V1_F0190DeathTransactionPc34 transaction;
+    struct RngState_Compat rng;
+    uint8_t *record;
+    CSB_V1_RuntimeActiveGroupState *active;
+    struct DM1CreatureInfo_Compat info;
+    int level, x, y, cells, count, i;
+
+    if (!profile || !(dungeon = profile->dungeon_handle)) return 0;
+    level = profile->current_level;
+    x = profile->party_x;
+    y = profile->party_y;
+    if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+            dungeon, level, x, y, &group)) return 1;
+    record = csb_v1_runtime_mutable_thing_record(
+        dungeon, group.group_thing, NULL, NULL);
+    if (!record || !csb_v1_runtime_begin_f0190_death_transaction(
+            profile, dungeon, &transaction)) return 0;
+    if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
+    else F0730_COMBAT_RngInit_Compat(&rng, profile->dungeon_seed ^
+        profile->game_time ^ (uint32_t)x ^ ((uint32_t)y << 8) ^ 0xF0188u);
+    active = csb_v1_runtime_active_group_state_for(
+        profile, group.group_thing, level, x, y, 0);
+    cells = active ? active->cells : record[5];
+    count = ((csb_v1_runtime_read_u16(record + 14) >> 5) & 3) + 1;
+    for (i = count - 1; i >= 0; --i) {
+        int cell = cells == 0xff ? 0xff : csb_v1_runtime_group_cell_value(cells, i);
+        if (!csb_v1_runtime_drop_creature_fixed_possessions(profile, dungeon,
+                record[4], cell, level, x, y, &rng,
+                CSB_V1_MODE_PLAY_IF_PRIORITIZED)) goto fail;
+    }
+    if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon, record,
+            level, x, y, &rng, CSB_V1_MODE_PLAY_IF_PRIORITIZED)) goto fail;
+    memset(record + 6, 0, 8);
+    csb_v1_runtime_unlink_group_thing_from_square(dungeon, group.group_thing, level, x, y);
+    if (F0890d_ORCH_GetCreatureInfoPc34Compat(record[4], &info) &&
+        !(info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
+        csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
+            profile, dungeon, group.group_thing, level, x, y, 0,
+            source_level == level);
+    }
+    csb_v1_runtime_clear_active_group_state(profile, group.group_thing, level, x, y);
+    csb_v1_runtime_delete_group_events_at_square(profile, level, x, y);
+    memset(record, 0, 16);
+    csb_v1_runtime_write_u16(record, 0xffffu);
+    csb_v1_runtime_write_u16(record + 2, 0xfffeu);
+    if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 1;
+fail:
+    csb_v1_runtime_rollback_f0190_death_transaction(profile, dungeon, &transaction);
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 0;
+}
+
+/* F0003 runs only for a final map change, after F0267 removes the
+ * destination group and before the arrival F0276. */
+static int csb_v1_runtime_complete_party_map_handoff(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_InputCommandRuntimeResult *result,
+    int source_level)
+{
+    int destination_level = profile->current_level;
+    int removed;
+    if (destination_level == source_level) return 1;
+    /* F0194 receipts belong to the still-active source map. */
+    profile->current_level = source_level;
+    removed = csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile);
+    profile->current_level = destination_level;
+    if (removed < 0 ||
+        csb_v1_runtime_initialize_destination_groups(profile, result) < 0) {
+        result->runtime_transition_failed = 1;
+        return 0;
+    }
+    /* NEWMAP.C F0003 finishes with F0337, after F0195. */
+    csb_v1_runtime_f0337_refresh_torch_palette(profile);
+    return 1;
 }
 
 static void csb_v1_runtime_apply_party_floor_sensor_consequences(
@@ -25764,9 +25978,15 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
     result->sensor_destination_add_checked = 1;
     {
         int same = !result->stair_transition_applied &&
+                   !csb_v1_runtime_stair_departure_has_no_source(profile, result) &&
                    csb_v1_runtime_party_at_move_source(profile, result);
         if (same && (profile->party_dir & 3) == result->old_party_dir)
             return;
+        if (!csb_v1_runtime_remove_party_destination_group(
+                profile, result->old_party_level)) return;
+        if (!result->stair_transition_applied &&
+            !csb_v1_runtime_complete_party_map_handoff(
+                profile, result, result->old_party_level)) return;
         csb_v1_runtime_process_party_floor_sensors_at(
             profile, profile->party_x, profile->party_y, 1, same, result);
     }
@@ -28281,7 +28501,8 @@ static void csb_v1_runtime_requeue_square_state_event(
 
 static void csb_v1_runtime_apply_open_square_party_consequences(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record,
+    CSB_V1_TimelinePartyHandoffPc34 *handoff)
 {
     CSB_V1_InputCommandRuntimeResult result;
 
@@ -28309,6 +28530,20 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
         csb_v1_runtime_record_party_scent(profile, result.old_party_x,
             result.old_party_y, profile->current_level, profile->party_x,
             profile->party_y);
+    }
+    if (handoff && profile->current_level != result.old_party_level) {
+        /* F0267 removes source sensors and the destination group now, but
+         * publishes G0327 without adding destination party sensors. G0309
+         * remains the old map until F0003 after the full timeline drain. */
+        csb_v1_runtime_remove_party_floor_sensors(profile, &result);
+        if (!csb_v1_runtime_remove_party_destination_group(
+                profile, result.old_party_level)) return;
+        handoff->valid = 1;
+        handoff->target_level = profile->current_level;
+        handoff->movement = result;
+        profile->current_level = result.old_party_level;
+        csb_v1_dungeon_set_current_level(profile->current_level);
+        return;
     }
     csb_v1_runtime_apply_party_floor_sensor_consequences(profile, &result);
 }
@@ -28587,7 +28822,8 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
     const struct DM1_DispatchRecord_V1 *record,
     int expected_square_type,
     uint8_t open_mask,
-    uint32_t source_map_time)
+    uint32_t source_map_time,
+    CSB_V1_TimelinePartyHandoffPc34 *handoff)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *square;
@@ -28633,7 +28869,7 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
             /* F0249 moves the party first, then looks up the current C04
              * and finally processes ordinary Things. Party movement can
              * change the source list before the group lookup. */
-            csb_v1_runtime_apply_open_square_party_consequences(profile, record);
+            csb_v1_runtime_apply_open_square_party_consequences(profile, record, handoff);
             if (csb_v1_runtime_f0249_open_square_group_receipt_pc34(
                     profile, expected_square_type, record->mapIndex,
                     record->mapX, record->mapY, &group_receipt)) {
@@ -29574,7 +29810,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_EventQueue_V1 *source_queue,
     const uint16_t *event_indices,
-    int event_count)
+    int event_count,
+    CSB_V1_TimelinePartyHandoffPc34 *handoff)
 {
     int i;
 
@@ -29652,7 +29889,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
                     profile, record, 6, 0x04u,
-                    source_queue->events[event_indices[i]].map_time);
+                    source_queue->events[event_indices[i]].map_time, handoff);
             }
             break;
         case DM1_EVENT_TELEPORTER:
@@ -29661,7 +29898,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
                     profile, record, 5, 0x08u,
-                    source_queue->events[event_indices[i]].map_time);
+                    source_queue->events[event_indices[i]].map_time, handoff);
             }
             break;
         case DM1_EVENT_PIT:
@@ -29670,7 +29907,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                     record->mapX, record->mapY)) {
                 csb_v1_runtime_apply_square_state_timeline_record(
                     profile, record, 2, 0x08u,
-                    source_queue->events[event_indices[i]].map_time);
+                    source_queue->events[event_indices[i]].map_time, handoff);
             }
             break;
         case DM1_EVENT_ENABLE_GROUP_GENERATOR:
@@ -37585,7 +37822,6 @@ static int csb_v1_runtime_dsa_execution_receipt_current(
         int level = (int)((destination >> 10) & 0x3fu);
         int map_x = (int)((destination >> 5) & 0x1fu);
         int map_y = (int)(destination & 0x1fu);
-        int direction = (int)((destination >> 16) & 3u);
 
         /* The direct/indirect DSA opcode is current only while the final
          * CSBWin LOCATIONREL still owns the live party pose. */
@@ -37595,7 +37831,7 @@ static int csb_v1_runtime_dsa_execution_receipt_current(
                                            map_x, map_y) < 0 ||
             profile->current_level != level || profile->party_z != level ||
             profile->party_x != map_x || profile->party_y != map_y ||
-            profile->party_dir != direction ||
+            profile->party_dir != receipt->teleport_party_final_direction ||
             profile->party_state.PartyMapX != map_x ||
             profile->party_state.PartyMapY != map_y) {
             return 0;
@@ -40198,6 +40434,7 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
     candidate.get_party_info = csb_v1_runtime_dsa_get_party_info;
     candidate.discard_text = csb_v1_runtime_dsa_discard_text;
     candidate.read_text = csb_v1_runtime_dsa_read_text;
+    candidate.read_character_name = csb_v1_runtime_dsa_read_character_name;
     candidate.say_text = csb_v1_runtime_dsa_say_text;
     candidate.display_text = csb_v1_runtime_dsa_display_text;
     candidate.text_user = &profile_candidate;
@@ -40653,7 +40890,6 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         int level = (int)((destination >> 10) & 0x3fu);
         int map_x = (int)((destination >> 5) & 0x1fu);
         int map_y = (int)(destination & 0x1fu);
-        int direction = (int)((destination >> 16) & 3u);
 
         if (!profile_candidate.dungeon_handle || level < 0 ||
             level >= profile_candidate.dungeon_handle->level_count ||
@@ -40663,7 +40899,8 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
             profile_candidate.party_z != level ||
             profile_candidate.party_x != map_x ||
             profile_candidate.party_y != map_y ||
-            profile_candidate.party_dir != direction ||
+            profile_candidate.party_dir > 3 ||
+            profile_candidate.party_dir != profile_candidate.party_state.PartyDirection ||
             profile_candidate.party_state.PartyMapX != map_x ||
             profile_candidate.party_state.PartyMapY != map_y) {
             free(dungeon_raw_candidate);
@@ -40964,6 +41201,7 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         candidate.last_execution.teleport_party_count;
     execution_receipt.last_teleport_party_destination =
         candidate.last_execution.last_teleport_party_destination;
+    execution_receipt.teleport_party_final_direction = profile->party_dir;
     execution_receipt.teleporter_copy_count =
         candidate.last_execution.teleporter_copy_count;
     execution_receipt.last_teleporter_copy_source_location =
@@ -42072,6 +42310,40 @@ static int csb_v1_runtime_movement_probe_f0366(
     return csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL);
 }
 
+/* COMMAND.C F0357:1305-1377 varies its queue retention by edition.
+ * GAMELOOP.C also calls it after a G0327 map handoff. */
+static void csb_v1_runtime_discard_input_pc34(
+    const CSB_V1_RuntimeProfile *profile,
+    struct Dm1V1InputCommandQueuePc34Compat *queue)
+{
+    /* CLIKMENU.C F0366:317-323 calls F0357. Atari
+     * resets the queue; MEDIA622 retains only C129, while
+     * MEDIA728 also retains C254. Keep this policy CSB-local. */
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+        queue->count = 0;
+        queue->pendingClickPresent = 0;
+        queue->pendingClickCommand = 0;
+        memset(&queue->pendingClickDesktop, 0,
+               sizeof(queue->pendingClickDesktop));
+    } else if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+               profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        unsigned int read, write = 0;
+        for (read = 0; read < queue->count; ++read) {
+            if (queue->commands[read].command ==
+                DM1_V1_COMMAND_RELEASE_CHAMPION_ICON)
+                queue->commands[write++] = queue->commands[read];
+        }
+        queue->count = write;
+    }
+    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+        queue, NULL, NULL);
+}
+
 int csb_v1_runtime_process_input_queue(
     CSB_V1_RuntimeProfile *profile,
     struct Dm1V1InputCommandQueuePc34Compat *queue,
@@ -42256,32 +42528,7 @@ int csb_v1_runtime_process_input_queue(
                             local_result.movement_destination_y,
                             &local_result);
                     }
-                    /* CLIKMENU.C F0366:317-323 calls F0357. Atari
-                     * resets the queue; MEDIA622 retains only C129, while
-                     * MEDIA728 also retains C254. Keep this policy CSB-local. */
-                    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-                        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-                        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
-                        queue->count = 0;
-                        queue->pendingClickPresent = 0;
-                        queue->pendingClickCommand = 0;
-                        memset(&queue->pendingClickDesktop, 0,
-                               sizeof(queue->pendingClickDesktop));
-                    } else if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-                               profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-                               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
-                        unsigned int read, write = 0;
-                        for (read = 0; read < queue->count; ++read) {
-                            if (queue->commands[read].command ==
-                                DM1_V1_COMMAND_RELEASE_CHAMPION_ICON)
-                                queue->commands[write++] = queue->commands[read];
-                        }
-                        queue->count = write;
-                    }
-                    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
-                        queue, NULL, NULL);
+                    csb_v1_runtime_discard_input_pc34(profile, queue);
                 }
                 csb_v1_runtime_apply_destination_chain(profile, &local_result, 0);
                 if (local_result.movement_step_applied) {
@@ -42312,6 +42559,11 @@ int csb_v1_runtime_process_input_queue(
         local_result.unsupported_runtime_command = 1;
         break;
     }
+
+    /* GAMELOOP.C:58-63 processes the new party map and calls F0357
+     * before another queued command can run on that map. */
+    if (local_result.deferred_new_party_map_index_valid)
+        csb_v1_runtime_discard_input_pc34(profile, queue);
 
     /* CLIKMENU.C F0364/F0366 enter stairs through F0267 with
      * destination X = -1. MOVESENS.C records scent only when

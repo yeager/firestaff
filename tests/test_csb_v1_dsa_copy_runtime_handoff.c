@@ -811,6 +811,129 @@ static void test_textfetch_textsay_runtime_binding(void)
               strcmp(profile.csb_party_text_rows_receipt.rows[2], "BEFORE") == 0 &&
               strcmp(profile.csb_party_text_rows_receipt.rows[3], "HEL") == 0,
           "failed later DSA text opcode cannot publish a DB2 text receipt or rows");
+
+    {
+        /* TEXT@ with an invalid DB2 leaves the prior local text untouched.
+         * CSBWin DSA.cpp:3179-3185 checks the record before SetText. */
+        uint16_t invalid_fetch_words[] = {
+            0x0686u, (uint16_t)(CSB_TEST_THING_TYPE_TEXTSTRING << 10),
+            0x0686u, 0u, 0x19cbu,
+            0x0686u, 0xffffu, 0x0686u, 0u, 0x19cbu,
+            0x0686u, 0u, 0x0686u, 4u, 0x1a0bu
+        };
+        configure_action(&action, invalid_fetch_words,
+            (int)(sizeof(invalid_fetch_words) / sizeof(invalid_fetch_words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csbwin_text_message_receipt.valid &&
+                  strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0,
+              "invalid TEXT@ preserves the preceding local text");
+    }
+
+    /* F0507's code 28 is a line feed in SCROLL text. CSBWin
+     * PrintWithSubstitution queues that line feed for F0047. */
+    memset(&profile.csb_party_text_rows_receipt, 0,
+           sizeof(profile.csb_party_text_rows_receipt));
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    put_le16(raw, 104u, (uint16_t)((7u << 10) | (4u << 5) | 11u));
+    put_le16(raw, 106u, (uint16_t)((28u << 10) | (14u << 5) | 31u));
+    configure_action(&action, text_words,
+                     (int)(sizeof(text_words) / sizeof(text_words[0])));
+    check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+              profile.csb_party_text_rows_receipt.valid &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "O") == 0,
+          "Atari TEXTSAY publishes source-decoded embedded line feeds");
+
+    {
+        uint16_t name_words[] = {
+            0x0686u, 0x33u, 0x0686u, 1u, 0x1e8bu,
+            0x0686u, 1u, 0x0686u, 4u, 0x1a0bu
+        };
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.Champions[0].Fingerprint = 0x33u;
+        strcpy(profile.party_state.Champions[0].Name, "HALK");
+        configure_action(&action, name_words,
+                         (int)(sizeof(name_words) / sizeof(name_words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csbwin_text_message_receipt.valid &&
+                  strcmp(profile.csbwin_text_message_receipt.text, "HALK") == 0,
+              "CHAR NAME fetch resolves the party fingerprint before TEXTSAY");
+    }
+}
+
+static void test_say_resolves_first_db2(void)
+{
+    uint8_t raw[128] = { 0 };
+    uint16_t words[] = { 0x0686u, 0u, 0x0686u, 4u, 0x0bcbu };
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 80;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 90;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[CSB_TEST_THING_TYPE_TEXTSTRING] = 100;
+    dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 1;
+    dungeon.text_data_base = 104;
+    dungeon.text_word_count = 2;
+    raw[80] = 0x10u;
+    put_le16(raw, 60u, 0u);
+    put_le16(raw, 90u, (uint16_t)(CSB_TEST_THING_TYPE_TEXTSTRING << 10));
+    put_le16(raw, 100u, THING_ENDOFLIST);
+    put_le16(raw, 102u, 0u);
+    put_le16(raw, 104u, (uint16_t)((7u << 10) | (4u << 5) | 11u));
+    put_le16(raw, 106u, (uint16_t)(31u << 10));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.csbwin_extended_features_valid = 1;
+    configure_action(&action, words, (int)(sizeof(words) / sizeof(words[0])));
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id;
+    runner.state_index = action.state_index;
+    check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+              profile.csbwin_text_message_receipt.valid &&
+              profile.csbwin_text_message_receipt.source_color == 4 &&
+              strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0,
+          "SAY finds the first DB2 at the square");
+
+    {
+        /* CSBWin DSA.cpp:3156-3162 breaks from SAY for invalid
+         * locations or squares with no DB2, then executes the next opcode. */
+        uint16_t say_then_noops[] = {
+            0x0686u, 0u, 0x0686u, 4u, 0x0bcbu,
+            0x0686u, 32u, 0x0686u, 5u, 0x0bcbu,
+            0x0686u, 1024u, 0x0686u, 6u, 0x0bcbu
+        };
+        dungeon.level_widths[0] = 2;
+        put_le16(raw, 62u, 1u);
+        raw[81] = 0u;
+        memset(&profile.csbwin_text_message_receipt, 0,
+               sizeof(profile.csbwin_text_message_receipt));
+        configure_action(&action, say_then_noops,
+                         (int)(sizeof(say_then_noops) / sizeof(say_then_noops[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0 &&
+                  profile.csbwin_text_message_receipt.source_color == 4u,
+              "SAY skips empty and invalid squares without aborting the action");
+    }
 }
 
 static void test_copyteleporter_runtime_receipt(void)
@@ -920,6 +1043,8 @@ static void test_teleport_party_runtime_receipt(void)
     profile.dungeon_handle = &dungeon;
     profile.csbwin_extended_features_valid = 1;
     profile.party_state_valid = 1;
+    profile.party_dir = CSB_V1_DIR_EAST;
+    profile.party_state.PartyDirection = CSB_V1_DIR_EAST;
     configure_action(&action, words,
                      (int)(sizeof(words) / sizeof(words[0])));
     profile.csbwin_extended_dsa_state.imported_actions = &action;
@@ -939,13 +1064,18 @@ static void test_teleport_party_runtime_receipt(void)
               &profile, &runner, &action, NULL, 0, NULL) == 1 &&
               profile.current_level == 0 && profile.party_z == 0 &&
               profile.party_x == 1 && profile.party_y == 0 &&
-              profile.party_dir == 0 && profile.party_state.PartyMapX == 1 &&
+              profile.party_dir == CSB_V1_DIR_EAST && profile.party_state.PartyMapX == 1 &&
               profile.party_state.PartyMapY == 0 &&
               csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
                   &profile, &receipt) == 1 &&
               receipt.teleport_party_count == 1u &&
               receipt.last_teleport_party_destination == 0x0020u,
-          "TELEPORTPARTY requires runtime ownership and atomically publishes LOCATIONREL");
+          "TELEPORTPARTY adds LOCATIONREL rotation to the existing facing");
+    profile.party_dir = CSB_V1_DIR_NORTH;
+    check(csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
+              &profile, &receipt) == 0,
+          "TELEPORTPARTY receipt rejects post-publication facing drift");
+    profile.party_dir = CSB_V1_DIR_EAST;
     profile.party_x = 0;
     check(csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
               &profile, &receipt) == 0,
@@ -1374,6 +1504,7 @@ int main(void)
     test_copyteleporter_runtime_receipt();
     test_teleport_party_runtime_receipt();
     test_textfetch_textsay_runtime_binding();
+    test_say_resolves_first_db2();
     test_parameter_message_runtime_binding();
     test_indirect_local_variable_char_store();
     test_create_cloud_transaction();

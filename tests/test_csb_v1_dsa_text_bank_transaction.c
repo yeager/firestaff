@@ -14,6 +14,8 @@ typedef struct {
     int say_count;
     uint32_t say_location;
     int32_t say_color;
+    int visible_text;
+    int discard_count;
     int display_count;
     int32_t display_color;
     char displayed_text[1001];
@@ -84,8 +86,18 @@ static int display_text(void *user, const char *text, int32_t color)
 
     if (!owner || !owner->source_available || !text) return 0;
     ++owner->display_count;
+    owner->visible_text = 1;
     owner->display_color = color;
     snprintf(owner->displayed_text, sizeof(owner->displayed_text), "%s", text);
+    return 1;
+}
+
+static int discard_text(void *user)
+{
+    TextOwner *owner = user;
+    if (!owner) return 0;
+    ++owner->discard_count;
+    owner->visible_text = 0;
     return 1;
 }
 
@@ -201,6 +213,34 @@ int main(void)
               owner.global_write_count == 0 && owner.say_count == 0 &&
               owner.display_count == 0 && owner.parameter_message_count == 0,
           "later rejected bytecode rolls back staged text publication");
+
+    {
+        uint16_t say_then_discard[] = {
+            0x0686u, 42u, 0x0686u, 1u, 0x19cbu,
+            0x0686u, 1u, 0x0686u, 4u, 0x1a0bu, 0x1ccbu
+        };
+        uint16_t discard_then_say[] = {
+            0x1ccbu, 0x0686u, 42u, 0x0686u, 1u, 0x19cbu,
+            0x0686u, 1u, 0x0686u, 4u, 0x1a0bu
+        };
+        runner.discard_text = discard_text;
+        owner.visible_text = 1;
+        owner.discard_count = 0;
+        configure_action(&action, say_then_discard,
+                         (int)(sizeof(say_then_discard) / sizeof(say_then_discard[0])));
+        check(csb_v1_csbwin_dsa_run_authenticated_filter_stack_action(
+                  &action, dsa_parameters, 2, NULL, &runner) == 1 &&
+                  owner.discard_count == 1 && owner.visible_text,
+              "TEXTSAY queued before DISCARDTEXT survives the clear");
+        owner.visible_text = 1;
+        owner.discard_count = 0;
+        configure_action(&action, discard_then_say,
+                         (int)(sizeof(discard_then_say) / sizeof(discard_then_say[0])));
+        check(csb_v1_csbwin_dsa_run_authenticated_filter_stack_action(
+                  &action, dsa_parameters, 2, NULL, &runner) == 1 &&
+                  owner.discard_count == 1 && owner.visible_text,
+              "TEXTSAY queued after DISCARDTEXT survives the clear");
+    }
 
     owner.source_available = 0;
     configure_action(&action, accepted_words,
