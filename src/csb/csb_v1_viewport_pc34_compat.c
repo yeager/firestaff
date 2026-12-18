@@ -4273,10 +4273,35 @@ static int csb_v1_viewport_can_defer_d1_field(
         field_width > 0 && field_height > 0;
 }
 
-static void csb_v1_viewport_draw_runtime_thing_overlays(
-    CSB_V1_ViewportConfig *cfg, int interleave, int only_d2_side, int skip_d2)
+/* A frame owns its plan. Rendering callbacks may reenter the renderer, so
+ * the plan must never be shared between calls. The collector reports the
+ * total count even when the output capacity is exceeded. */
+enum { CSB_V1_THING_PLAN_CAPACITY = 80, CSB_V1_ALL_THING_SIDES = 2 };
+typedef struct {
+    CSB_V1_ViewportRuntimeThingOverlay overlays[CSB_V1_THING_PLAN_CAPACITY];
+    size_t count;
+} CSB_V1_ViewportThingPlan;
+
+/* Keep the additional per-frame stack allocation bounded on all targets. */
+_Static_assert(sizeof(CSB_V1_ViewportThingPlan) <= 40u * 1024u,
+               "CSB thing plan exceeds its stack budget");
+
+static void csb_v1_viewport_prepare_thing_plan(
+    const CSB_V1_ViewportConfig *cfg, CSB_V1_ViewportThingPlan *plan)
 {
-    CSB_V1_ViewportRuntimeThingOverlay overlays[80];
+    plan->count = 0;
+    if (!cfg || !cfg->runtime_profile || !cfg->viewport_pixels ||
+        (cfg->runtime_overlay_source_required &&
+         (!cfg->runtime_overlay_source_admitted ||
+          cfg->runtime_overlay_source_hash == 0u))) return;
+    plan->count = csb_v1_viewport_runtime_collect_thing_overlays(
+        cfg->runtime_profile, plan->overlays, CSB_V1_THING_PLAN_CAPACITY);
+}
+
+static void csb_v1_viewport_draw_runtime_thing_overlays(
+    CSB_V1_ViewportConfig *cfg, const CSB_V1_ViewportThingPlan *plan,
+    int interleave, int only_d2_side, int skip_d2)
+{
     size_t overlay_count;
     size_t overlay_index;
 
@@ -4284,7 +4309,7 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
         return;
     }
 
-    if (!skip_d2 && only_d2_side == 2) {
+    if (!skip_d2 && only_d2_side == CSB_V1_ALL_THING_SIDES) {
         cfg->runtime_object_sprite_drawn_count = 0;
         cfg->runtime_object_icon_drawn_count = 0;
         cfg->runtime_object_marker_drawn_count = 0;
@@ -4297,13 +4322,9 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
         return;
     }
 
-    overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
-        cfg->runtime_profile,
-        overlays,
-        sizeof(overlays) / sizeof(overlays[0]));
-    if (overlay_count > sizeof(overlays) / sizeof(overlays[0])) {
-        overlay_count = sizeof(overlays) / sizeof(overlays[0]);
-    }
+    overlay_count = plan->count;
+    if (overlay_count > CSB_V1_THING_PLAN_CAPACITY)
+        overlay_count = CSB_V1_THING_PLAN_CAPACITY;
 
     /* ReDMCSB: DUNVIEW.C F0115 lines 5170-5656 draws floor objects and
      * creature groups before projectiles.  CSB viewport owns the ordered
@@ -4340,8 +4361,8 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
         }
     for (overlay_index = 0; overlay_index < overlay_count; ++overlay_index) {
         const CSB_V1_ViewportRuntimeThingOverlay *overlay =
-            &overlays[overlay_index];
-        if (only_d2_side != 2 &&
+            &plan->overlays[overlay_index];
+        if (only_d2_side != CSB_V1_ALL_THING_SIDES &&
             (overlay->forward != 2 || overlay->side != only_d2_side)) continue;
         if (skip_d2 && overlay->forward == 2) continue;
         if (interleave && ((overlay->forward == 0 && overlay->side == 0) !=
@@ -4988,6 +5009,7 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
 
 typedef struct {
     CSB_V1_ViewportConfig *cfg;
+    CSB_V1_ViewportThingPlan things;
     int inline_d2;
 } CSB_V1_ViewportSquarePassContext;
 
@@ -4995,11 +5017,11 @@ typedef struct {
  * Other effects retain their existing handling until they can be
  * interleaved at the same source boundaries. */
 static int csb_v1_viewport_can_inline_d2_things(
-    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+    const CSB_V1_ViewportConfig *cfg, const CSB_V1_ViewportThingPlan *plan,
+    int dir, int x, int y)
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
-    CSB_V1_ViewportRuntimeThingOverlay overlays[80];
     size_t count;
     int found = 0;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
@@ -5024,16 +5046,17 @@ static int csb_v1_viewport_can_inline_d2_things(
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
             if (cfg->runtime_explosions->entries[i].reserved0 &&
                 cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
-    count = csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80);
-    if (count > 80) return 0;
+    count = plan->count;
+    if (count > CSB_V1_THING_PLAN_CAPACITY) return 0;
     for (size_t i = 0; i < count; ++i) {
+        const CSB_V1_ViewportRuntimeThingOverlay *overlay = &plan->overlays[i];
         int sx, sy, raw, type;
-        if (overlays[i].forward != 2) continue;
-        if (overlays[i].side < -1 || overlays[i].side > 1 ||
-            (overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
-             overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP)) return 0;
+        if (overlay->forward != 2) continue;
+        if (overlay->side < -1 || overlay->side > 1 ||
+            (overlay->kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
+             overlay->kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP)) return 0;
         csb_v1_viewport_runtime_map_from_relative(
-            dir, x, y, 2, overlays[i].side, &sx, &sy);
+            dir, x, y, 2, overlay->side, &sx, &sy);
         raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
         if (raw < 0) return 0;
         type = (raw >> 5) & 7;
@@ -5053,7 +5076,8 @@ static void csb_v1_viewport_draw_square_pass(
     if (forward == 2 && !context->inline_d2) return;
     csb_v1_viewport_draw_square_ceiling_pit(context->cfg, square, forward, side);
     if (forward == 2)
-        csb_v1_viewport_draw_runtime_thing_overlays(context->cfg, 0, side, 0);
+        csb_v1_viewport_draw_runtime_thing_overlays(
+            context->cfg, &context->things, 0, side, 0);
 }
 
 /* F0125/F0126 DUNVIEW.C:8022-8059,8127-8159 draw the
@@ -7539,10 +7563,12 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * checks exclude every other visible field before enabling it. */
     vp.csb_defer_d1c_teleporter_field = deferred_field_pass != 0;
     square_pass.cfg = cfg;
+    csb_v1_viewport_prepare_thing_plan(cfg, &square_pass.things);
     square_pass.inline_d2 = !deferred_field_pass &&
         !csb_v1_viewport_interleave_native_side_flux(cfg, party_dir, party_x, party_y) &&
         !csb_v1_viewport_native_side_teleporters(cfg, party_dir, party_x, party_y, 1, 0) &&
-        csb_v1_viewport_can_inline_d2_things(cfg, party_dir, party_x, party_y);
+        csb_v1_viewport_can_inline_d2_things(
+            cfg, &square_pass.things, party_dir, party_x, party_y);
     if (square_pass.inline_d2) {
         cfg->runtime_object_sprite_drawn_count = 0;
         cfg->runtime_object_icon_drawn_count = 0;
@@ -7567,7 +7593,9 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     if (!interleave && csb_v1_viewport_native_side_teleporters(
             cfg, party_dir, party_x, party_y, 1, 0)) interleave = 2;
     if (cfg->runtime_profile) {
-        csb_v1_viewport_draw_runtime_thing_overlays(cfg, interleave, 2, square_pass.inline_d2);
+        csb_v1_viewport_draw_runtime_thing_overlays(
+            cfg, &square_pass.things, interleave, CSB_V1_ALL_THING_SIDES,
+            square_pass.inline_d2);
     }
     csb_v1_viewport_draw_post_teleport_projectile_handoffs(
         cfg, party_dir, party_x, party_y);
