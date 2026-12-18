@@ -1174,7 +1174,7 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
-        craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
+        craofb != 0U || (STACK_REG(0xe2U) & ~0x0027U) ||
         STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||
         STACK_REG(0x11aU) || STACK_REG(0x11cU) || STACK_REG(0x11eU) ||
         STACK_REG(0xf8U) != 0x0404U ||
@@ -1282,8 +1282,8 @@ static int compose_verified_priority_stack(
                 ((unsigned int)sprite >> 12U) & 7U);
             uint16_t colour_code = sprite & 0x03ffU;
             if (colour_code == 0x03feU) {
-                ++receipt.shadow_cases_unsupported;
-                goto cleanup;
+                /* Normal shadow affects the winning background after composition. */
+                continue;
             }
             ymir_stack_consider(plane, below, pixel, priority, 0U,
                 NEXUS_V1_VDP2_STACK_LAYER_VDP1,
@@ -1345,6 +1345,26 @@ static int compose_verified_priority_stack(
         case NEXUS_V1_VDP2_STACK_LAYER_BACK: ++receipt.back_pixels; break;
         default: goto cleanup;
         }
+    }
+    if (STACK_REG(0xe2U) & 0x0027U) {
+    for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel) {
+        unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+        unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+        unsigned sprite = read_be16(vdp1_framebuffer + ((size_t)y * 512U + x) * 2U);
+        unsigned layer = plane->top_layer_buffer[pixel], shadow_bit;
+        if ((sprite & 0x8000U) || (sprite & 0x03ffU) != 0x03feU ||
+            ymir_sprite_priority(vdp2_registers, (sprite >> 12U) & 7U) < plane->priority_buffer[pixel])
+            continue;
+        if (layer == NEXUS_V1_VDP2_STACK_LAYER_NBG0) shadow_bit = 0U;
+        else if (layer == NEXUS_V1_VDP2_STACK_LAYER_NBG1) shadow_bit = 1U;
+        else if (layer == NEXUS_V1_VDP2_STACK_LAYER_NBG2) shadow_bit = 2U;
+        else if (layer == NEXUS_V1_VDP2_STACK_LAYER_BACK) shadow_bit = 5U;
+        else continue;
+        if (STACK_REG(0xe2U) & (1U << shadow_bit)) {
+            uint32_t color = plane->rgba_buffer[pixel];
+            plane->rgba_buffer[pixel] = UINT32_C(0xff000000) | ((color >> 1U) & UINT32_C(0x007f7f7f));
+        }
+    }
     }
     receipt.valid = receipt.empty_pixels == 0;
     ok = receipt.valid;

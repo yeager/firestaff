@@ -72,8 +72,8 @@ int nexus_v1_vdp2_scene_decode_nbg1(Nexus_V1_Vdp2CapturePlane *plane,
 /* Compose the bounded NBG0/NBG1/NBG2 gameplay register profile. All three
  * support integer scrolling. NBG1 and NBG2 use four 1x1-page map planes.
  * The caller supplies a source-rendered VDP1 word surface and independently
- * verified, same-state VDP2 memory and registers. Unsupported profiles,
- * shadows and color-calculation cases are rejected without changing output.
+ * verified, same-state VDP2 memory and registers. Unsupported profiles and
+ * color-calculation or shadow modes are rejected without changing output.
  * This operation establishes no live source ownership or presentation rights. */
 int nexus_v1_vdp2_scene_compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,

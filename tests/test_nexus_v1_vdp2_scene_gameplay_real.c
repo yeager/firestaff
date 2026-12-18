@@ -118,6 +118,7 @@ static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
     Nexus_V1_Vdp2Nbg2CapturePlaneReceipt r2;
     Nexus_V1_Vdp2SceneGameplayReceipt receipt;
     uint8_t selected[NEXUS_FB_W * NEXUS_FB_H] = {0};
+    uint8_t regs[512];
     unsigned i, checked = 0;
     int ok = 0;
     if (!p0 || !p1 || !p2 || !sprites || !frame) goto done;
@@ -144,9 +145,26 @@ static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
         uint32_t top = shifted_rgb555(word_at(cram + code * 2U));
         uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
         if (frame->rgba[i] != saturated_rgb(top, lower)) goto done;
+        sprites->words[i] = 0x53feU;
         ++checked;
     }
-    ok = checked > 0;
+    if (!checked) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0xe2] = 0; regs[0xe3] = 0;
+    input.registers = regs;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (selected[i]) {
+        uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+        if (frame->rgba[i] != lower) goto done;
+    }
+    regs[0xe3] = 1U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (selected[i]) {
+        uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+        uint32_t expected = UINT32_C(0xff000000) | ((lower >> 1U) & UINT32_C(0x007f7f7f));
+        if (frame->rgba[i] != expected) goto done;
+    }
+    ok = 1;
 done:
     free(frame); free(sprites); free(p2); free(p1); free(p0);
     return ok;

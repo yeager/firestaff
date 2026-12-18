@@ -82,6 +82,8 @@ The observed gameplay profile supports NBG1 per-character additive color
 calculation and sprite palette pixels with priority 5. The compositor retains
 the next visible layer for the addition and uses the back screen when no other
 layer is present.
+Normal type-6 sprite shadows apply to the winning background or back screen
+when its SDCTL bit is enabled and the sprite priority permits it.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
 offset combinations, all four map selectors, all supported plane sizes, both character sizes and both
@@ -89,7 +91,7 @@ NBG1 formats with fractional zoom. One-word decoding is checked with both
 extended character settings against authentic VRAM. The NBG1 tile count records distinct
 visited patterns.
 These perturbed states are diagnostic cases, not captured frames.
-Other unsupported color calculation and shadow cases are rejected.
+Other unsupported color calculation and shadow modes are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does
 not authorize presentation. Source ownership and live state construction remain
 the caller's responsibility.
