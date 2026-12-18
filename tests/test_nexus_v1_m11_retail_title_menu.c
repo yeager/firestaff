@@ -869,6 +869,35 @@ int main(void)
                             fprintf(stderr, "FAIL: unrelated hand pointer region dispatched movement\n");
                             ++failures;
                         }
+                        {
+                            int dir, turns, tx = 0, ty = 0, found = 0;
+                            int px = engine->game.party_x, py = engine->game.party_y;
+                            for (dir = 0; dir < 4; ++dir) {
+                                nexus_target_square(px, py, dir, 1, 0, 0, &tx, &ty);
+                                if (nexus_v1_level_get_square(&engine->current_level, tx, ty) == NEXUS_SQUARE_FLOOR &&
+                                    nexus_v1_level_move_allowed(&engine->current_level, px, py, tx, ty)) {
+                                    found = 1;
+                                    break;
+                                }
+                            }
+                            if (found) {
+                                for (turns = 0; turns < 4 && engine->game.party_dir != dir; ++turns) {
+                                    if (M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_REDRAW)
+                                        break;
+                                }
+                                if (engine->game.party_dir != dir ||
+                                    M11_GameView_HandlePointerButton(&live_state, x0 + width / 2,
+                                        y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                                    engine->game.party_x != tx || engine->game.party_y != ty) {
+                                    fprintf(stderr, "FAIL: authentic retail movement to adjacent floor\n");
+                                    ++failures;
+                                }
+                            } else {
+                                fprintf(stderr, "FAIL: no adjacent authentic retail floor\n");
+                                ++failures;
+                            }
+                        }
+                        tick = engine->game.tick_count;
                         M11_GameView_SetPauseReason(&live_state, M11_GAME_PAUSE_REASON_INPUT, 1);
                         (void)M11_GameView_HandlePointerButton(&live_state, x0 + width / 8,
                             y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34);
