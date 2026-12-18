@@ -15076,8 +15076,9 @@ int m11_csb_draw_amiga_scroll_panel(
     if (!strcmp(text, "MAGICMAP") || !strncmp(text, "MAGICMAP\n", 9)) return 1;
     if (strstr(text, "CREANAME") &&
         !m11_csb_amiga_resolve_creature_scroll(profile, text, sizeof(text))) return 1;
+    /* F0168 G0255 entry 9 emits 0x7f. F0340 maps it to glyph 31. */
     for (p = text; *p; ++p)
-        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u))
+        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 127u))
             return 1;
     if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
@@ -15109,6 +15110,124 @@ int m11_csb_draw_amiga_scroll_panel(
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                                    x + (int)c * 6, 33 + y, glyph, 0u, 15, 1);
         }
+    }
+    return 1;
+}
+
+/* PANEL.C F0342/F0335. C504..C506 and C556 are relative to C101.
+ * The native Amiga C696 records are big-endian. */
+static int m11_csb_amiga_description_zone(
+    const uint8_t *layout, size_t size, int zone, int w, int h, int *x, int *y)
+{
+    int rec[3][4] = {{0}}, found[3] = {0};
+    unsigned ranges;
+    size_t off;
+    if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
+        layout[0] != 0xfc || layout[1] != 0x0d) return 0;
+    ranges = ((unsigned)layout[2] << 8) | layout[3];
+    if (!ranges || ranges > (size - 4) / 4) return 0;
+    off = 4 + (size_t)ranges * 4;
+    for (unsigned r = 0; r < ranges; ++r) {
+        unsigned first = ((unsigned)layout[4+4*r] << 8) | layout[5+4*r];
+        unsigned last = ((unsigned)layout[6+4*r] << 8) | layout[7+4*r];
+        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
+        for (unsigned n = first; n <= last; ++n, off += 8) {
+            int k = n == 100 ? 0 : n == 101 ? 1 : n == (unsigned)zone ? 2 : -1;
+            if (k < 0) continue;
+            if (found[k]) return 0;
+            found[k] = 1;
+            for (int j = 0; j < 4; ++j)
+                rec[k][j] = (int16_t)(((unsigned)layout[off+2*j] << 8) | layout[off+2*j+1]);
+        }
+    }
+    if (!found[0] || !found[1] || !found[2] || rec[0][0] != 9 || rec[0][1] != 4 ||
+        rec[1][0] != 0 || rec[1][1] != 100 || rec[2][1] != 101) return 0;
+    {
+        int bx = rec[1][2] - ((rec[0][2]+1)>>1);
+        int by = rec[1][3] - ((rec[0][3]+1)>>1);
+        int ax = bx + rec[2][2], ay = by + rec[2][3];
+        switch (rec[2][0]) {
+        case 0: *x = ax - ((w+1)>>1); *y = ay - ((h+1)>>1); break;
+        case 1: *x = ax; *y = ay; break;
+        case 4: *x = ax; *y = ay - (h-1); break;
+        case 8: *x = ax; *y = ay - ((h+1)>>1); break;
+        default: return 0;
+        }
+    }
+    return *x >= 0 && *y >= 0 && *x + w <= 224 && *y + h <= 136;
+}
+
+/* Ordinary non-consumable junk. Compass, bones and consumables have
+ * additional F0342 text and are deliberately left to their own paths. */
+int m11_csb_draw_amiga_object_description(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const M11_AssetSlot *panel, *circle;
+    const char *name, *prefix, *decimal, *unit;
+    uint16_t thing;
+    char weight_text[64];
+    int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, english, n;
+    size_t len;
+    if (!state || !profile || !fb || width < 224 || height < 169 ||
+        !state->inventoryPanelActive || !state->v1EyePressActive ||
+        !state->v1ObjectDescriptionPanelActive || state->candidateMirrorPanelActive ||
+        state->dm1PressingMouth || !m11_csb_is_amiga_profile(profile) ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !profile->runtime.object_name_table_valid) return 0;
+    thing = state->v1ObjectDescriptionThing;
+    if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
+        THING_GET_TYPE(thing) != THING_TYPE_JUNK) return 0;
+    icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+    if (icon < 14 || icon >= CSB_V1_OBJECT_NAME_COUNT || icon == 147 ||
+        (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) return 0;
+    name = profile->runtime.object_names[icon];
+    len = strlen(name);
+    if (!len || len > 18u) return 0;
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&profile->runtime, thing);
+    if (weight < 0 || weight > 65535) return 0;
+    english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
+    prefix = english ? "WEIGHS " : csb_v1_runtime_language_text_c700(&profile->runtime, 37u);
+    decimal = english ? "." : csb_v1_runtime_language_text_c700(&profile->runtime, 38u);
+    unit = english ? " KG." : csb_v1_runtime_language_text_c700(&profile->runtime, 39u);
+    if (!prefix[0] || !decimal[0] || !unit[0]) return 0;
+    n = snprintf(weight_text, sizeof(weight_text), "%s%d%s%d%s",
+                 prefix, weight / 10, decimal, weight % 10, unit);
+    if (n <= 0 || (size_t)n >= sizeof(weight_text)) return 0;
+    if (!m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            504, 26, 26, &cx, &cy) ||
+        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            505, 16, 16, &ix, &iy) ||
+        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            506, (int)len*6-1, 5, &nx, &ny) ||
+        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            556, 1, 1, &tx, &ty)) return 0;
+    panel = M11_AssetLoader_Load(&state->assetLoader, 20u);
+    circle = M11_AssetLoader_Load(&state->assetLoader, 29u);
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
+        !circle || !circle->pixels || circle->width != 26 || circle->height != 26) return 0;
+    M11_AssetLoader_Blit(panel, fb, width, height, 80, 85, 8);
+    M11_AssetLoader_Blit(circle, fb, width, height, cx, 33+cy, 12);
+    (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, ix, 33+iy, 0);
+    for (int c = 0; name[c]; ++c)
+        (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+            nx + c*6, 33+ny-1, (unsigned char)name[c], 13u, 12, 1);
+    /* F0335 wraps at the last space at or before character 17. */
+    for (char *p = weight_text; *p; ) {
+        char *end = p + strlen(p), *next = end;
+        if (end-p > 18) {
+            next = p+17;
+            while (next > p && *next != ' ') --next;
+            if (next == p) return 0;
+            *next++ = 0;
+        }
+        for (int c = 0; p[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                tx+c*6, 33+ty-4, (unsigned char)p[c], 13u, 12, 1);
+        ty += 7;
+        p = next;
     }
     return 1;
 }
@@ -15467,6 +15586,12 @@ static int m11_csb_present_amiga_runtime_surface(
     if (!m11_csb_draw_amiga_scroll_panel(
             state, profile, framebuffer, framebuffer_width, framebuffer_height))
         goto done;
+    /* F0341 MAGICMAP publishes a source-event raster. Repainting it
+     * never advances G0349 and uses the Amiga viewport origin. */
+    m11_draw_csb_fmtowns_magic_map_for_scroll(
+        state, framebuffer, framebuffer_width, framebuffer_height);
+    (void)m11_csb_draw_amiga_object_description(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_language_statistics(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (spell_surface) {

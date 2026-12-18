@@ -1,3 +1,18 @@
+## CSB Amiga scrolls and native corridor ordering (2026-12-18)
+
+PANEL.C F0342/F0340 and F0292 now supply the Amiga MAGICMAP
+composition and native scroll glyph mapping, including CREANAME
+substitution. The object-description path covers ordinary junk and its
+weight. Focused input and raster tests use controlled fixtures. Special
+object descriptions and original-adventure scroll occurrences remain
+under review.
+
+DUNVIEW.C F0116/F0117/F0119/F0120 use the same D2/D3 corridor cell
+order across native editions. The one-byte corridor path now applies
+that order to Atari and Amiga as well. Focused viewport tests cover
+both sides and depths. Broader frame composition and interactive
+comparison remain open.
+
 ## CSB native inventory panels and wall visibility (2026-12-18)
 
 PANEL.C F0345/F0344, F0333 and F0341/F0340 now drive Amiga

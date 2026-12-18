@@ -19,37 +19,54 @@ typedef struct M11_CsbMagicMap {
 static unsigned m11_csb_map_word(const unsigned char *p)
 { return (unsigned)p[0] | ((unsigned)p[1] << 8); }
 
+/* F0635/F0636 layouts are little-endian on F31 and big-endian
+ * on Amiga. Dungeon records remain in the runtime's normalized order. */
+static unsigned m11_csb_map_layout_word(const unsigned char *p, int big_endian)
+{ return big_endian ? ((unsigned)p[0] << 8) | p[1] : m11_csb_map_word(p); }
+
+static int m11_csb_magic_map_profile(const CSB_V1_BootProfile *profile)
+{ return m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile); }
+
+static void m11_csb_magic_map_origin(const CSB_V1_BootProfile *profile, int *x, int *y)
+{
+    if (m11_csb_is_amiga_profile(profile)) { *x = 0; *y = 33; }
+    else csb_v1_boot_viewport_origin_pc34(profile, x, y);
+}
+
 /* F0635/F0636: C101 and its direct children in the native F31 C696. */
 static int m11_csb_map_zone(const unsigned char *data, size_t size,
                             unsigned zone, int w, int h, int *x, int *y)
 {
     unsigned count, i, first, last, type = 0, parent = 0;
+    int be;
     int ax = 0, ay = 0, px = 0, py = 0, pw = 0, ph = 0, found = 0;
     size_t off;
-    if (!data || size < 4 || m11_csb_map_word(data) != 0xfc0d ||
+    if (!data || size < 4) return 0;
+    be = data[0] == 0xfc && data[1] == 0x0d;
+    if (m11_csb_map_layout_word(data, be) != 0xfc0d ||
         w <= 0 || h <= 0 || !x || !y) return 0;
-    count = m11_csb_map_word(data + 2);
+    count = m11_csb_map_layout_word(data + 2, be);
     if (!count || count > (size - 4) / 4) return 0;
     off = 4 + (size_t)count * 4;
     for (i = 0; i < count; ++i) {
         unsigned n;
-        first = m11_csb_map_word(data + 4 + i * 4);
-        last = m11_csb_map_word(data + 6 + i * 4);
+        first = m11_csb_map_layout_word(data + 4 + i * 4, be);
+        last = m11_csb_map_layout_word(data + 6 + i * 4, be);
         if (last < first || (size_t)(last - first + 1) > (size - off) / 8) return 0;
         for (n = first; n <= last; ++n, off += 8) {
             const unsigned char *p = data + off;
             if (n == 101) {
                 /* C101 is anchored to C100 in the viewport coordinate space. */
-                if (m11_csb_map_word(p + 2) != 100) return 0;
-                px = (int16_t)m11_csb_map_word(p + 4) - 72;
-                py = (int16_t)m11_csb_map_word(p + 6) - 37;
+                if (m11_csb_map_layout_word(p + 2, be) != 100) return 0;
+                px = (int16_t)m11_csb_map_layout_word(p + 4, be) - 72;
+                py = (int16_t)m11_csb_map_layout_word(p + 6, be) - 37;
                 pw = 1; ph = 1;
             }
             if (n == zone) {
-                type = m11_csb_map_word(p);
-                parent = m11_csb_map_word(p + 2);
-                ax = (int16_t)m11_csb_map_word(p + 4);
-                ay = (int16_t)m11_csb_map_word(p + 6);
+                type = m11_csb_map_layout_word(p, be);
+                parent = m11_csb_map_layout_word(p + 2, be);
+                ax = (int16_t)m11_csb_map_layout_word(p + 4, be);
+                ay = (int16_t)m11_csb_map_layout_word(p + 6, be);
                 found = 1;
             }
         }
@@ -354,10 +371,11 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
     unsigned word;
     int index, i, global;
     if (!state || !fb || !(boot = state->csbBootProfile) ||
-        !m11_csb_is_fmtowns_profile(boot) || !state->originalFontAvailable ||
+        !m11_csb_magic_map_profile(boot) || !state->originalFontAvailable ||
         !M11_Font_IsLoaded(&state->originalFont) || !boot->runtime.party_state_valid ||
         !boot->runtime.dungeon_handle || !boot->runtime.csbwin_random_seed_valid ||
-        !boot->fmtowns_layout696_bytes)
+        !(m11_csb_is_amiga_profile(boot) ? state->csbAmigaLayout696 :
+          boot->fmtowns_layout696_bytes))
         return 0;
     index = m11_inventory_champion_index(state);
     if (index < 0 || index >= CSB_V1_MAX_CHAMPIONS) return 0;
@@ -365,8 +383,10 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
     memset(&ctx, 0, sizeof(ctx));
     ctx.view = state; ctx.runtime = &boot->runtime;
     ctx.dungeon = boot->runtime.dungeon_handle;
-    ctx.layout = boot->fmtowns_layout696_bytes;
-    ctx.layout_size = boot->fmtowns_layout696_size;
+    ctx.layout = m11_csb_is_amiga_profile(boot) ? state->csbAmigaLayout696 :
+        boot->fmtowns_layout696_bytes;
+    ctx.layout_size = m11_csb_is_amiga_profile(boot) ? state->csbAmigaLayout696Size :
+        boot->fmtowns_layout696_size;
     ctx.fb = fb; ctx.width = width; ctx.height = height;
     CSB_MagicMapRandom snapshot = {boot->runtime.csbwin_random_seed, 0};
     ctx.random = random ? random : &snapshot;
@@ -380,8 +400,10 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
         ctx.panel->width != 144 || ctx.panel->height != 73 ||
         !m11_csb_map_zone(ctx.layout, ctx.layout_size, 614, 1, 1,
                           &ctx.grid_x, &ctx.grid_y)) return 0;
-    ++ctx.grid_x; ++ctx.grid_y;
-    csb_v1_boot_viewport_origin_pc34(boot, &ctx.origin_x, &ctx.origin_y);
+    /* C614 is a type-1 top-left anchor in Amiga C696. The FMTowns
+     * source layout retains its existing one-pixel adjustment. */
+    if (!m11_csb_is_amiga_profile(boot)) { ++ctx.grid_x; ++ctx.grid_y; }
+    m11_csb_magic_map_origin(boot, &ctx.origin_x, &ctx.origin_y);
     memset(&request, 0, sizeof(request));
     request.tile.partyX = (int16_t)boot->runtime.party_x;
     request.tile.partyY = (int16_t)boot->runtime.party_y;
@@ -442,7 +464,9 @@ static int m11_csb_magic_map_scroll(const M11_GameViewState *state, int eye)
     /* F0347 reads the inventory champion's native action hand; F0342
      * instead receives the leader hand. The M11 party mirror may lag. */
     thing = eye ? DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
-        boot->runtime.party_state.Champions[index].Slots[CHAMPION_SLOT_ACTION_HAND];
+        boot->runtime.party_state.Champions[index].Slots[
+            m11_csb_is_amiga_profile(boot) ? CSB_V1_SLOT_ACTION_HAND :
+            CHAMPION_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
         !csb_v1_runtime_decode_scroll_text_pc34(&boot->runtime, thing,
@@ -454,7 +478,7 @@ static void m11_draw_csb_fmtowns_magic_map_for_scroll(const M11_GameViewState *s
     unsigned char *fb, int width, int height)
 {
     if (!state || state->resting || state->world.partyIsResting ||
-        state->dm1PressingMouth || !m11_csb_is_fmtowns_profile(
+        state->dm1PressingMouth || !m11_csb_magic_map_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         !state->csbMagicMapPresentation) return;
     if (m11_csb_magic_map_scroll(state, state->v1EyePressActive))
@@ -472,7 +496,7 @@ static int m11_csb_compose_magic_map(void *context, CSB_MagicMapRaster *raster,
     unsigned char frame[320 * 200];
     int ox, oy, x, y;
     const CSB_V1_BootProfile *boot = state->csbBootProfile;
-    csb_v1_boot_viewport_origin_pc34(boot, &ox, &oy);
+    m11_csb_magic_map_origin(boot, &ox, &oy);
     ox += 80; oy += 52;
     if (ox < 0 || oy < 0 || ox + CSB_MAGIC_MAP_PANEL_WIDTH > 320 ||
         oy + CSB_MAGIC_MAP_PANEL_HEIGHT > 200) return 0;
@@ -502,7 +526,7 @@ int M11_GameView_CsbPresentMagicMapEvent(M11_GameViewState *state,
         state->resting || state->world.partyIsResting || state->dm1PressingMouth ||
         state->candidateMirrorPanelActive ||
         state->v1FoodWaterPanelActive ||
-        !(boot = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(boot) ||
+        !(boot = state->csbBootProfile) || !m11_csb_magic_map_profile(boot) ||
         !boot->runtime.party_state_valid || !boot->runtime.csbwin_random_seed_valid)
         return 0;
     index = m11_inventory_champion_index(state);
@@ -532,7 +556,7 @@ int M11_GameView_CsbRepaintMagicMap(const M11_GameViewState *state,
 {
     int x, y;
     if (!state || !state->csbBootProfile) return 0;
-    csb_v1_boot_viewport_origin_pc34(state->csbBootProfile, &x, &y);
+    m11_csb_magic_map_origin(state->csbBootProfile, &x, &y);
     return csb_v1_magic_map_repaint_pc34_compat(presentation, frame, width,
                                                height, x + 80, y + 52);
 }
@@ -550,7 +574,7 @@ static void m11_csb_magic_map_source_panel(CSB_V1_RuntimeProfile *runtime, void 
     if (!state || state->resting || state->world.partyIsResting ||
         state->dm1PressingMouth || !(boot = state->csbBootProfile) ||
         runtime != &boot->runtime || !state->inventoryPanelActive ||
-        !m11_csb_is_fmtowns_profile(boot)) return;
+        !m11_csb_magic_map_profile(boot)) return;
     if (!m11_csb_magic_map_scroll(state, state->v1EyePressActive)) {
         csb_v1_magic_map_invalidate_pc34_compat(state->csbMagicMapPresentation);
         return;
@@ -571,7 +595,7 @@ static void m11_csb_magic_map_open_or_change(M11_GameViewState *state)
 {
     CSB_MagicMapPresentation *cache;
     if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        !m11_csb_is_fmtowns_profile(state->csbBootProfile)) return;
+        !m11_csb_magic_map_profile(state->csbBootProfile)) return;
     cache = state->csbMagicMapPresentation;
     if (cache) csb_v1_magic_map_invalidate_pc34_compat(cache);
     if (!state->inventoryPanelActive) return;
@@ -588,7 +612,7 @@ static void m11_csb_magic_map_eye_panel(M11_GameViewState *state)
 {
     CSB_MagicMapPresentation *cache;
     if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        !m11_csb_is_fmtowns_profile(state->csbBootProfile)) return;
+        !m11_csb_magic_map_profile(state->csbBootProfile)) return;
     cache = state->csbMagicMapPresentation;
     if (cache) csb_v1_magic_map_invalidate_pc34_compat(cache);
     if (!m11_csb_magic_map_scroll(state, 1)) return;

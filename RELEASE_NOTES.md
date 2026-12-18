@@ -17,6 +17,7 @@
   on the idle bank. Add native frame timing diagnostics. Dungeon play remains
   under development.
 - Preserve short native Theron mouse clicks until the source reads the buttons.
+- Correct CSB Amiga MAGICMAP, scroll glyphs and ordinary object descriptions, and Atari/Amiga corridor cell ordering.
 
 - Correct native Theron raster IRQ sampling and speed up boot instruction lookup.
 

@@ -13,6 +13,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "m11_csb_magic_map_presentation.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -630,6 +631,7 @@ static void check_amiga_scroll_panel(void)
     view->csbAmigaLayout696Size = sizeof(layout);
     font[1] = 0x10; /* C695 glyph 1, first pixel */
     font[2] = 0x10; /* glyph 2 */
+    font[31] = 0x10; /* F0340 maps the 0x7f escape to glyph 31 */
     font[14] = font[19] = font[23] = 0x10; /* N, S, W */
     check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
           "install synthetic native font");
@@ -647,6 +649,17 @@ static void check_amiga_scroll_panel(void)
     check(frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
           frame[110*320+161] == 0 && frame[110*320+162] == 15,
           "C560 centered A/B glyphs use black on white, seven-pixel leading");
+    /* F0168 G0255 entry 9 emits 0x7f. F0340 subtracts 96, yielding
+     * native font glyph 31. The byte is not a terminator. */
+    write_u16(raw + 40, (30u << 10) | (9u << 5) | 28u);
+    write_u16(raw + 42, (0u << 10) | (31u << 5));
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
+          frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
+          frame[110*320+161] == 0,
+          "F0168 escape 30,9 draws F0340 native glyph 31");
+    write_u16(raw + 40, (28u << 5) | 1u);
+    write_u16(raw + 42, 31u << 10);
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
     profile->runtime.party_state.LeaderHandThing = scroll;
     view->leaderHandThing = scroll;
@@ -691,6 +704,156 @@ static void check_amiga_scroll_panel(void)
               frame[107*320+149] == 0,
               "F0805 uses the selected Amiga C700 creature name");
     }
+    {
+        unsigned char maplayout[12 + 7 * 8] = {0}, icons[112 * 42], map[144 * 73];
+        CSB_MagicMapPresentation presentation = {0};
+        const unsigned rec[7][4] = {
+            {9,4,144,73}, {0,100,152,89}, {1,101,55,8},
+            {1,101,45,59}, {1,101,115,8}, {1,101,45,8}, {1,101,115,59}
+        };
+        scroll_be16(maplayout, 0xfc0d); scroll_be16(maplayout+2, 2);
+        scroll_be16(maplayout+4, 100); scroll_be16(maplayout+6, 101);
+        scroll_be16(maplayout+8, 614); scroll_be16(maplayout+10, 618);
+        for (int i=0;i<7;++i) for (int j=0;j<4;++j)
+            scroll_be16(maplayout+12+i*8+j*2, rec[i][j]);
+        view->csbAmigaLayout696 = maplayout;
+        view->csbAmigaLayout696Size = sizeof(maplayout);
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        profile->graphics_verified = 1;
+        strcpy(profile->graphics_path, "synthetic");
+        profile->runtime.csbwin_random_seed_valid = 1;
+        profile->runtime.csbwin_random_seed = 0x12345678u;
+        view->assetsAvailable = 1;
+        view->csbStartupExpectedPackageIdentity = 1;
+        view->csbRuntimeSourceGraphicsPackageIdentity = 1;
+        view->csbRuntimeSourceGraphicsBound[0] = UINT64_MAX;
+        /* MAGICMAP, followed by end of text. */
+        write_u16(raw+40, (12u<<10) | 6u);
+        write_u16(raw+42, (8u<<10) | (2u<<5) | 12u);
+        write_u16(raw+44, (15u<<5) | 31u);
+        memset(icons, 6, sizeof(icons)); memset(map, 8, sizeof(map)); map[0] = 3;
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 12, icons, 112, 42),
+              "install C012 map icons");
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 24, map, 144, 73),
+              "install C024 map panel");
+        check(M11_GameView_CsbPresentMagicMapEvent(view, &presentation,
+                  CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+              "Amiga F0347 publishes MAGICMAP");
+        memset(frame, 0xee, sizeof(frame));
+        {
+            unsigned seed = profile->runtime.csbwin_random_seed;
+            check(M11_GameView_CsbRepaintMagicMap(view, &presentation, frame, 320, 200) &&
+                  frame[85*320+80] == 3 && frame[85*320+81] == 0xee &&
+                  profile->runtime.csbwin_random_seed == seed,
+                  "Amiga map repaints at native origin without advancing RNG");
+        }
+        check(frame[93*320+135] != 0xee && frame[92*320+135] == 0xee,
+              "Amiga C614 grid starts at its native top-left");
+        view->v1EyePressActive = 1;
+        view->leaderHandThing = scroll; view->leaderHandObjectPresent = 1;
+        check(M11_GameView_CsbPresentMagicMapEvent(view, &presentation,
+                  CSB_MAGIC_MAP_F0342_DIRECT) && presentation.generation == 2,
+              "Amiga F0342 publishes the eye-held map");
+        profile->runtime.party_state.Champions[0].Attributes |= 0x0800u;
+        check(M11_GameView_CsbPresentMagicMapEvent(view, &presentation,
+                  CSB_MAGIC_MAP_F0292_REFRESH) && presentation.generation == 3,
+              "Amiga F0292 refreshes the map");
+    }
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+done:
+    free(view); free(profile);
+}
+
+/* F0342/F0335 ordinary non-consumable junk uses C020/C029,
+ * C505/C506 and the C556 weight line. */
+extern int m11_csb_draw_amiga_object_description(M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
+static void check_amiga_object_description(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[128], frame[320*200], panel[144*73], circle[26*26];
+    unsigned char font[M11_FONT_BITMAP_BYTES] = {0}, layout[16+6*8] = {0};
+    unsigned short thing = THING_TYPE_JUNK << 10;
+    int icon = -1;
+    if (!view || !profile || !m11_csb_draw_amiga_object_description) {
+        check(0, "native Amiga object description entry point");
+        goto done;
+    }
+    init_csb_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 32;
+    profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.object_name_table_valid = 1;
+    for (unsigned subtype = 0; subtype <= 52; ++subtype) {
+        write_u16(raw+34, subtype);
+        icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+        if (icon >= 14 && icon != 147 &&
+            !(csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) break;
+        icon = -1;
+    }
+    if (icon < 0) { check(0, "find ordinary non-consumable junk fixture"); goto done; }
+    strcpy(profile->runtime.object_names[icon], "ROPE");
+    profile->runtime.party_state.LeaderHandThing = thing;
+    view->leaderHandThing = thing;
+    view->leaderHandObjectPresent = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->inventoryPanelActive = view->v1EyePressActive = 1;
+    view->v1ObjectDescriptionPanelActive = 1;
+    view->v1ObjectDescriptionThing = thing;
+    scroll_be16(layout, 0xfc0d); scroll_be16(layout+2, 3);
+    scroll_be16(layout+4, 100); scroll_be16(layout+6, 101);
+    scroll_be16(layout+8, 504); scroll_be16(layout+10, 506);
+    scroll_be16(layout+12, 556); scroll_be16(layout+14, 556);
+    {
+        const unsigned rec[6][4] = {
+            {9,4,144,73},{0,100,152,89},{0,101,39,15},
+            {1,101,31,7},{8,101,54,16},{4,101,28,7}};
+        for (int i=0;i<6;++i) for (int j=0;j<4;++j)
+            scroll_be16(layout+16+i*8+j*2, rec[i][j]);
+    }
+    view->csbAmigaLayout696 = layout;
+    view->csbAmigaLayout696Size = sizeof(layout);
+    font['R'] = font['W'] = 0x10;
+    check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+          "install description font");
+    view->originalFontAvailable = 1;
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize description graphics");
+    memset(panel, 8, sizeof(panel)); panel[0] = 3;
+    memset(circle, 12, sizeof(circle)); circle[0] = 4;
+    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 20, panel, 144, 73) &&
+          M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 29, circle, 26, 26),
+          "install C020/C029");
+    {
+        DM1_V1_ObjectIconSourceZonePc34 zone;
+        check(dm1_v1_object_icon_source_zone_pc34(icon, &zone), "resolve icon atlas");
+        if (dm1_v1_object_icon_source_zone_pc34(icon, &zone)) {
+            int w = zone.x + zone.w, h = zone.y + zone.h;
+            unsigned char *atlas = malloc((size_t)w * (size_t)h);
+            check(atlas != NULL, "allocate icon atlas");
+            if (atlas) {
+                memset(atlas, 6, (size_t)w * (size_t)h);
+                check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                    zone.graphic_index, atlas, w, h), "install icon atlas");
+                free(atlas);
+                view->sourceKind = 0;
+                view->assetsAvailable = 1;
+            }
+        }
+    }
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+          frame[85*320+80] == 3 && frame[87*320+106] == 4 &&
+          frame[94*320+111] == 6 && frame[97*320+134] == 13 && frame[88*320+108] == 13,
+          "F0342 native panel, circle, name and F0335 weight");
+    view->v1EyePressActive = 0;
+    memset(frame, 0xee, sizeof(frame));
+    check(!m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+          frame[85*320+80] == 0xee, "description requires the eye");
     M11_AssetLoader_Shutdown(&view->assetLoader);
 done:
     free(view); free(profile);
@@ -698,6 +861,7 @@ done:
 
 int main(void)
 {
+    check_amiga_object_description();
     check_amiga_scroll_panel();
     check_amiga_chest_panel_pixels();
     check_amiga_food_water_pixels();

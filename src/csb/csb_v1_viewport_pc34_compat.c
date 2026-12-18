@@ -2312,8 +2312,6 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
             dungeon, runtime->current_level, cell->map_x, cell->map_y);
         const int d3_open_side = cell->forward == 3 &&
             (cell->side == -1 || cell->side == 1) &&
-            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
             dungeon->square_bytes == 1 && raw_square >= 0 &&
             ((raw_square >> 5) & 7) == 1;
         /* F0119/F0120 use 0x3421/0x4312 for open D2L/D2R
@@ -2321,8 +2319,6 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
          * can contain visible objects. */
         const int d2_open_side = cell->forward == 2 &&
             (cell->side == -1 || cell->side == 1) &&
-            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
             dungeon->square_bytes == 1 && raw_square >= 0 &&
             ((raw_square >> 5) & 7) == 1;
         /* F0122/F0123 use 0x0032/0x0041 for open D1L/D1R
