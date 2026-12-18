@@ -338,6 +338,25 @@ int main(int argc,char **argv)
             assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
         }
         assert(copied);
+        bool service=false;
+        for (steps=0;steps<30000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x53e8u : 0x536eu)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                sp=snap.cpu.sp;
+                uint16_t call=(uint16_t)(ram[0x100u+(uint8_t)(sp+1u)] |
+                    ((uint16_t)ram[0x100u+(uint8_t)(sp+2u)]<<8));
+                uint16_t parent=(uint16_t)(ram[0x100u+(uint8_t)(sp+3u)] |
+                    ((uint16_t)ram[0x100u+(uint8_t)(sp+4u)]<<8));
+                unsigned operand=jp ? 0x5ca6u : 0x5c24u;
+                assert(snap.cpu.a==0xefu && call==(jp ? 0x5cb5u : 0x5c33u) &&
+                    parent==(jp ? 0x5c56u : 0x5bd4u) &&
+                    cd[cd_bank+(operand&0x1fffu)]==0xefu);
+                service=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(service);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1105,7 +1124,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5c2cu));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x536eu));
         }
         if (idle_stage) {
 

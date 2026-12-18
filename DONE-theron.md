@@ -14755,3 +14755,8 @@ The native path dispatches the selected record, reads and scans its fields,
 restores the source cursor, and copies the active fields. Paired tests check
 branch outcomes, nested frames, the restored pointer, the patched operand,
 and the copied fields.
+
+## 2026-12-18 — enter the shared list item service
+
+The selected field is patched before the native call. Paired tests verify
+the operand and the nested regional return addresses.

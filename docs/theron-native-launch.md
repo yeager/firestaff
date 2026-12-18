@@ -766,3 +766,20 @@ the System Card image. Without the font asset the JP path stops before
 reading the first glyph byte. The optional `theron-jp-font-small.bin`
 contains the separately authenticated 12-by-12 source bytes and requires
 the main bitmap asset alongside it. Both files are verified at launch.
+
+## Native list verification
+
+The offline checker compares the bounded scan and field-copy owners with
+independent HuC6280 instruction semantics using authenticated Track 02 bytes.
+It requires Python 3 and a C compiler on Linux or macOS.
+
+```sh
+python3 tools/theron/verify_huc6280_list.py --edition jp --track /path/to/TQJP02.bin
+python3 tools/theron/verify_huc6280_list.py --edition us --track /path/to/TQUS02.bin
+```
+
+The checker uses constructed CPU and stack vectors with a flat test bus.
+It verifies instruction results, cycle counts and rejection of altered source
+or stack frames. It does not establish gameplay or hardware timing parity.
+Media remains in memory. The temporary compiled checker is removed on exit.
+Use `--build-root` to select an existing task-specific temporary directory.

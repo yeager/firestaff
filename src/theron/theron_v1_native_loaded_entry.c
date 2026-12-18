@@ -9435,7 +9435,7 @@ static TheronV1LoadedEntryResult loaded_loop_list_finish(
 }
 /* Authenticated Track 02 listing
  * docs/source-lock/theron-disassembly/theron-us-stage2-huc6280.asm
- * lines 3806-3840, 4032-4059, 4140-4180 and 4406-4424.
+ * lines 2958-2965, 3806-3840, 4032-4059, 4140-4216 and 4406-4424.
  * JP uses the corresponding $59D5, $5C32 and $5DF3 source windows.
  * Dispatch the live list record after restoring the source fields. */
 static TheronV1LoadedEntryResult loaded_loop_list_dispatch(
@@ -9748,9 +9748,46 @@ static TheronV1LoadedEntryResult loaded_loop_list_copy_fields(
 #undef G
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* Set the selected field operand, then call the shared item service. */
+static TheronV1LoadedEntryResult loaded_loop_list_service_call(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint16_t base=jp ? 0x5cae : 0x5c2c, target=jp ? 0x53e8 : 0x536e;
+    uint16_t field=jp ? 0x5ca6 : 0x5c24;
+    uint8_t code[]={0xa9,0xef,0x8d,(uint8_t)field,(uint8_t)(field>>8),
+        0x20,(uint8_t)target,(uint8_t)(target>>8)};
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
+        !dir_frame(b,cpu->sp,0,jp ? 0x5c56 : 0x5bd4) ||
+        !dir_frame(b,cpu->sp,3,jp ? 0x59e2 : 0x5960) ||
+        !dir_frame(b,cpu->sp,5,jp ? 0x578a : 0x5710) ||
+        !loaded_loop_outer(b,cpu->sp,11,jp ? 0x5729 : 0x56af) ||
+        !loaded_cd_code_matches(b,base,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch ((uint16_t)(c.pc-base)) {
+    case 0: c.a=0xef; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 2: G(theron_v1_scene_cold_bus_write(b,field,c.a)); c.pc+=3; n=5; break;
+    case 5: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=target; n=7; break;
+    }
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
+        bool jp=cpu->pc>=0x5caeu && cpu->pc<=0x5cb3u;
+        bool us=cpu->pc>=0x5c2cu && cpu->pc<=0x5c31u;
+        if ((jp || us) && dir_frame(b,cpu->sp,0,jp ? 0x5c56 : 0x5bd4))
+            return loaded_loop_list_service_call(b,cpu,cycles,jp);
+    }
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x5c77u && cpu->pc<=0x5c87u;
         bool us=cpu->pc>=0x5bf5u && cpu->pc<=0x5c05u;
