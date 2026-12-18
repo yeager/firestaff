@@ -2956,7 +2956,7 @@ static int test_d2_ceiling_d1_floor_graphic(void *user, int graphic,
     (void)user;
     if (graphic == 65) *pixels = ceiling;
     else if (graphic == 55 || graphic == 61 || graphic == 67) *pixels = floor;
-    else return 0;
+    else return test_teleporter_field_provider(user, graphic, pixels, width, height);
     *width = *height = 1;
     return 1;
 }
@@ -3022,6 +3022,33 @@ static void test_native_d2_ceiling_before_d1_floor_without_things(void)
     check_int("ceiling.d2_before_d1_without_things.two_ceilings", calls, 3);
     check_int("ceiling.d2_before_d1_without_things.nearer_ceiling",
               screen[30 * 320 + 100], 9);
+    /* F0113 must also finish the D2C field before the D1C floor
+     * and ceiling. The field covers the same synthetic pixel. */
+    {
+        uint32_t random_state = UINT32_C(12345), expected = random_state;
+        uint8_t aspects[49];
+        memset(aspects, 1, sizeof(aspects));
+        aspects[1 * 7 + 3] = 5;
+        aspects[2 * 7 + 3] = 2;
+        cfg.dungeon_aspect_grid = aspects;
+        cfg.field_random_state = &random_state;
+        raw[3 * 7 + 1] = 0xac;
+        grid[1 * 7 + 3] = 0xac;
+        raw[3 * 7 + 2] = 0x48;
+        grid[2 * 7 + 3] = 0x48;
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        check_int("ceiling.d2_field_before_d1.floor", screen[30 * 320 + 100], 9);
+        check_true("ceiling.d2_field_before_d1.rng_once", random_state == expected);
+        raw[3 * 7 + 2] = grid[2 * 7 + 3] = 0x20;
+        aspects[2 * 7 + 3] = 1;
+        random_state = UINT32_C(12345);
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("ceiling.d2_field_before_d1.ceiling", screen[30 * 320 + 100], 9);
+        check_true("ceiling.d2_field_before_d1.ceiling_rng_once", random_state == expected);
+    }
 }
 
 static void test_native_d2c_ceiling_before_object(void)
