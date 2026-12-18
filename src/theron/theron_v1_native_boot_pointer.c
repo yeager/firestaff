@@ -136,6 +136,9 @@ static const BootInstruction boot_return_code[]={
     {0x314d,0xb0,0x02,0x98},
     {0x314f,0x98,0x60,0x8d},
     {0x3150,0x60,0x8d,0x7a},
+    {0x3151,0x8d,0x7a,0x30},
+    {0x3154,0x98,0x60,0x00},
+    {0x3155,0x60,0x00,0x00},
     {0x31fd,0xa9,0x7b,0x85},
     {0x31ff,0x85,0x00,0xa9},
     {0x3201,0xa9,0x30,0x85},
@@ -234,6 +237,9 @@ static const BootInstruction boot_return_code[]={
     {0x3341,0x38,0x00,0x00},
     {0x3342,0x60,0x00,0x00},
     /* $32FB calls the RAM register restore after the transfer. */
+    /* Empty stage list returns carry set to the indexed dispatcher. */
+    {0x3516,0x38,0x60,0x00},
+    {0x3517,0x60,0x00,0x00},
     {0x3692,0xad,0xd0,0x37},
     {0x3695,0x8d,0x06,0x30},
     {0x3698,0xad,0xd1,0x37},
@@ -502,6 +508,31 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             frame(b,cpu->sp,16,0x9c,0x42) &&
             theron_v1_native_stage_root_frame(b,cpu->sp,14));
     }
+    if (cpu->pc==0x3516u || cpu->pc==0x3517u) {
+        uint8_t bank;
+        BREQ(b->mpr[2]==0x80 && (b->mpr[3]==0x81 || b->mpr[3]==0x68) &&
+            b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+            frame(b,cpu->sp,0,0x41,0x31) &&
+            rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+3u)),&bank) && bank==0x80 &&
+            frame(b,cpu->sp,4,0x17,0x31) && frame(b,cpu->sp,6,0x64,0x4f) &&
+            frame(b,cpu->sp,8,0x29,0x4c) && frame(b,cpu->sp,10,0x18,0x4a) &&
+            frame(b,cpu->sp,12,0xbc,0x42) && frame(b,cpu->sp,14,0x9c,0x42) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,12));
+    }
+    if (cpu->pc>=0x3142u && cpu->pc<=0x3155u) {
+        unsigned off=cpu->pc==0x3142u ? 2u : cpu->pc<=0x314cu ? 1u : 0u;
+        if (frame(b,cpu->sp,off+4u,0x29,0x4c) ||
+            cpu->pc==0x3151u || cpu->pc==0x3154u || cpu->pc==0x3155u) {
+            BREQ((b->mpr[3]==0x81 || b->mpr[3]==0x68) && b->mpr[4]==0x69 &&
+                b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+                frame(b,cpu->sp,off,0x17,0x31) && frame(b,cpu->sp,off+2u,0x64,0x4f) &&
+                frame(b,cpu->sp,off+4u,0x29,0x4c) &&
+                frame(b,cpu->sp,off+6u,0x18,0x4a) &&
+                frame(b,cpu->sp,off+8u,0xbc,0x42) &&
+                frame(b,cpu->sp,off+10u,0x9c,0x42) &&
+                theron_v1_native_stage_root_frame(b,cpu->sp,off+8u));
+        }
+    }
     if (cpu->pc>=0x3315u && cpu->pc<=0x3342u &&
         (frame(b,cpu->sp,0,0x2a,0x35) || frame(b,cpu->sp,10,0x29,0x4c))) {
         BREQ(frame(b,cpu->sp,0,0x2a,0x35) && b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
@@ -637,7 +668,8 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         switch(c.pc) {
         case 0x4841: ret=0x40bb; break;
         case 0x311a: ret=0x4f64; break;
-        case 0x3150: ret=0x3117; break;
+        case 0x3150: case 0x3155: ret=0x3117; break;
+        case 0x3517: ret=0x3141; break;
         case 0x3205: ret=0x32a0; break;
         case 0x320e: ret=0x32df; break;
         case 0x32e6: {
@@ -809,7 +841,7 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
     case 0x38: c.p|=1u; ++c.pc; n=2; break;
     case 0xb0: {
         /* Carry-set returns from the indexed stage or the stream helper. */
-        if (c.pc==0x32e9 || c.pc==0x36ab) {
+        if (c.pc==0x314d || c.pc==0x32e9 || c.pc==0x36ab) {
             bool take=(c.p&1u)!=0;
             c.pc=(uint16_t)(c.pc+2+(take ? (int8_t)lo : 0));
             n=take ? 4 : 2;

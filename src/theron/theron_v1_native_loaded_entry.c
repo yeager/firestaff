@@ -7144,6 +7144,247 @@ static TheronV1LoadedEntryResult loaded_stage_stream_49bb(
 
 /* $35F6 prepares a stage record. $3A2C resets the record cursor and
  * scans the live list before the caller selects the next operation. */
+/* $3C59 applies the bank values recorded by $3565. */
+static TheronV1LoadedEntryResult loaded_stage_record_3558(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t call[]={0x20,0x59,0x3c};
+    static const uint8_t code[]={0xad,0x7e,0x3b,0x53,0x08,0xad,0x7f,0x3b,0x53,0x10,
+        0xad,0x80,0x3b,0x53,0x20,0xad,0x81,0x3b,0x53,0x40,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    bool sub=cpu->pc>=0x3c59u && cpu->pc<=0x3c6du;
+    unsigned off=sub ? 4u : 2u;
+    if ((sub && !dir_frame(b,cpu->sp,0,0x355a)) ||
+        !dir_frame(b,cpu->sp,sub ? 2u : 0u,0x3548) ||
+        !dir_frame(b,cpu->sp,off,0x3141) ||
+        !dir_frame(b,cpu->sp,off+4u,0x3117) || !dir_frame(b,cpu->sp,off+6u,0x4f64) ||
+        !dir_frame(b,cpu->sp,off+8u,0x4c29) || !dir_frame(b,cpu->sp,off+10u,0x4a18) ||
+        !dir_frame(b,cpu->sp,off+12u,0x42bc) || !dir_frame(b,cpu->sp,off+14u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+12u))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+3u)),&v) ||
+        v!=0x80) return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned j=0;j<4;j++) {
+        unsigned addr=0x3b7e + j;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)addr,&v) || b->mpr[3+j]!=v)
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+    const uint8_t *bytes=sub ? code : call;
+    unsigned size=sub ? sizeof code : sizeof call;
+    uint16_t base=sub ? 0x3c59 : 0x3558;
+    for (unsigned j=0;j<size;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+j),&v) || v!=bytes[j])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t lo,hi;
+    switch(c.pc) {
+    case 0x3558:
+        if (!push(b,&c,0x35) || !push(b,&c,0x5a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3c59; n=7; break;
+    case 0x3c59: case 0x3c5e: case 0x3c63: case 0x3c68:
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x3b7e + (c.pc-0x3c59)/5),&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x3c5c: case 0x3c61: case 0x3c66: case 0x3c6b:
+        if (!theron_v1_scene_cold_bus_set_mpr(b,3+(c.pc-0x3c5c)/5,c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=5; break;
+    case 0x3c6d:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x5a || hi!=0x35)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x355b; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $354E initializes the stage cursor after the CD bank remap. */
+static TheronV1LoadedEntryResult loaded_stage_record_3547(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t call[]={0x44,0x05};
+    static const uint8_t code[]={0x64,0x2d,0xa9,0x00,0x85,0x28,0xa9,0x60,0x85,0x29,0x20,0x59,0x3c};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    bool sub=cpu->pc>=0x354eu && cpu->pc<=0x3556u;
+    unsigned off=sub ? 2u : 0u;
+    if ((sub && !dir_frame(b,cpu->sp,0,0x3548)) ||
+        !dir_frame(b,cpu->sp,off,0x3141) ||
+        !dir_frame(b,cpu->sp,off+4u,0x3117) || !dir_frame(b,cpu->sp,off+6u,0x4f64) ||
+        !dir_frame(b,cpu->sp,off+8u,0x4c29) || !dir_frame(b,cpu->sp,off+10u,0x4a18) ||
+        !dir_frame(b,cpu->sp,off+12u,0x42bc) || !dir_frame(b,cpu->sp,off+14u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+12u))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+3u)),&v) ||
+        v!=0x80) return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned j=0;j<4;j++) {
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x3b7eu + j),&v) || b->mpr[3+j]!=v)
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+    const uint8_t *bytes=sub ? code : call;
+    unsigned size=sub ? sizeof code : sizeof call;
+    uint16_t base=sub ? 0x354e : 0x3547;
+    for (unsigned j=0;j<size;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+j),&v) || v!=bytes[j])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x3547:
+        if (!push(b,&c,0x35) || !push(b,&c,0x48)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x354e; n=8; break;
+    case 0x354e: case 0x3552: case 0x3556:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x354e ? 0x202d :
+            c.pc==0x3552 ? 0x2028 : 0x2029,c.pc==0x354e ? 0 : c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x3550: case 0x3554:
+        c.a=c.pc==0x3550 ? 0 : 0x60; nz(&c,c.a); c.pc+=2; n=2; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $3565 remaps the four CD windows and records each live bank. */
+static TheronV1LoadedEntryResult loaded_stage_record_3545(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t call[]={0x44,0x1e};
+    static const uint8_t code[]={0x18,0xa9,0x14,0x6d,0x08,0x30,0x8d,0x7e,0x3b,
+        0x53,0x08,0x1a,0x8d,0x7f,0x3b,0x53,0x10,0x1a,0x8d,0x80,0x3b,
+        0x53,0x20,0x1a,0x8d,0x81,0x3b,0x53,0x40,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    bool sub=cpu->pc>=0x3565u && cpu->pc<=0x3582u;
+    unsigned off=sub ? 2u : 0u;
+    if ((sub && !dir_frame(b,cpu->sp,0,0x3546)) ||
+        !dir_frame(b,cpu->sp,off,0x3141) ||
+        !dir_frame(b,cpu->sp,off+4u,0x3117) || !dir_frame(b,cpu->sp,off+6u,0x4f64) ||
+        !dir_frame(b,cpu->sp,off+8u,0x4c29) || !dir_frame(b,cpu->sp,off+10u,0x4a18) ||
+        !dir_frame(b,cpu->sp,off+12u,0x42bc) || !dir_frame(b,cpu->sp,off+14u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+12u))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+3u)),&v) ||
+        v!=0x80) return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned j=0;j<4;j++) {
+        static const uint16_t done[]={0x3570,0x3576,0x357c,0x3582};
+        uint8_t expected=(uint8_t)(0x68u+j);
+        if (sub && cpu->pc>=done[j] &&
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x3b7e + j),&expected))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (b->mpr[3+j]!=expected) return THERON_LOADED_ENTRY_INVALID;
+    }
+    const uint8_t *bytes=sub ? code : call;
+    unsigned size=sub ? sizeof code : sizeof call;
+    uint16_t base=sub ? 0x3565 : 0x3545;
+    for (unsigned j=0;j<size;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+j),&v) || v!=bytes[j])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t lo,hi;
+    switch(c.pc) {
+    case 0x3545:
+        if (!push(b,&c,0x35) || !push(b,&c,0x46)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3565; n=8; break;
+    case 0x3565: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x3566: c.a=0x14; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x3568:
+        if (!theron_v1_scene_cold_bus_read(b,0x3008,&v)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,v); c.pc+=3; n=5; break;
+    case 0x356b: case 0x3571: case 0x3577: case 0x357d:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x3b7e + (c.pc-0x356b)/6),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0x356e: case 0x3574: case 0x357a: case 0x3580: {
+        unsigned page=3+(c.pc-0x356e)/6;
+        if (!theron_v1_scene_cold_bus_set_mpr(b,page,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=5; break;
+    }
+    case 0x3570: case 0x3576: case 0x357c:
+        ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x3582:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x46 || hi!=0x35)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3547; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $34CC saves the four live CD RAM mappings before the stage setup. */
+static TheronV1LoadedEntryResult loaded_stage_record_3530(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t maincode[]={0x20,0xcc,0x34,0xa9,0x00,0x85,0x2e,
+        0xa9,0x60,0x85,0x2f,0xad,0x02,0x30,0x85,0x30,0xad,0x03,0x30,0x85,0x31};
+    static const uint8_t save[]={0x43,0x08,0x8d,0x82,0x3b,0x43,0x10,0x8d,0x83,0x3b,
+        0x43,0x20,0x8d,0x84,0x3b,0x43,0x40,0x8d,0x85,0x3b,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0) return THERON_LOADED_ENTRY_INVALID;
+    bool sub=cpu->pc>=0x34ccu && cpu->pc<=0x34e0u;
+    unsigned off=sub ? 2u : 0u;
+    uint8_t bank;
+    if ((sub && !dir_frame(b,cpu->sp,0,0x3532)) ||
+        !dir_frame(b,cpu->sp,off,0x3141) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+3u)),&bank) ||
+        bank!=0x80 || !dir_frame(b,cpu->sp,off+4u,0x3117) ||
+        !dir_frame(b,cpu->sp,off+6u,0x4f64) || !dir_frame(b,cpu->sp,off+8u,0x4c29) ||
+        !dir_frame(b,cpu->sp,off+10u,0x4a18) || !dir_frame(b,cpu->sp,off+12u,0x42bc) ||
+        !dir_frame(b,cpu->sp,off+14u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+12u))
+        return THERON_LOADED_ENTRY_INVALID;
+    const uint8_t *code=sub ? save : maincode;
+    unsigned size=sub ? sizeof save : sizeof maincode;
+    uint16_t base=sub ? 0x34cc : 0x3530;
+    for (unsigned j=0;j<size;j++) {
+        uint8_t v;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+j),&v) || v!=code[j])
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t lo,hi;
+    switch(c.pc) {
+    case 0x3530:
+        if (!push(b,&c,0x35) || !push(b,&c,0x32)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x34cc; n=7; break;
+    case 0x34cc: case 0x34d1: case 0x34d6: case 0x34db:
+        c.a=b->mpr[3+(c.pc-0x34cc)/5]; c.pc+=2; n=4; break;
+    case 0x34ce: case 0x34d3: case 0x34d8: case 0x34dd:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x3b82+(c.pc-0x34ce)/5),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0x34e0:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x32 || hi!=0x35)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3533; n=7; break;
+    case 0x3533: case 0x3537:
+        c.a=c.pc==0x3533 ? 0 : 0x60; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x3535: case 0x3539: case 0x353e: case 0x3543:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x3535 ? 0x202e :
+            c.pc==0x3539 ? 0x202f : c.pc==0x353e ? 0x2030 : 0x2031,c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x353b: case 0x3540:
+        if (!theron_v1_scene_cold_bus_read(b,c.pc==0x353b ? 0x3002 : 0x3003,&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 static bool stage_record_saved_bank(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     uint8_t bank;
@@ -13273,6 +13514,22 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_stage_4497_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
 
+    if (b && b->mpr[2]==0x80 &&
+        (cpu->pc==0x3558u || (cpu->pc>=0x3c59u && cpu->pc<=0x3c6du &&
+         dir_frame(b,cpu->sp,0,0x355a))))
+        return loaded_stage_record_3558(b,cpu,cycles);
+    if (b && b->mpr[2]==0x80 &&
+        (cpu->pc==0x3547u || (cpu->pc>=0x354eu && cpu->pc<=0x3556u &&
+         dir_frame(b,cpu->sp,0,0x3548))))
+        return loaded_stage_record_3547(b,cpu,cycles);
+    if (b && b->mpr[2]==0x80 &&
+        (cpu->pc==0x3545u || (cpu->pc>=0x3565u && cpu->pc<=0x3582u &&
+         dir_frame(b,cpu->sp,0,0x3546))))
+        return loaded_stage_record_3545(b,cpu,cycles);
+    if (b && b->mpr[2]==0x80 &&
+        ((cpu->pc>=0x3530u && cpu->pc<=0x3543u) ||
+         (cpu->pc>=0x34ccu && cpu->pc<=0x34e0u && dir_frame(b,cpu->sp,0,0x3532))))
+        return loaded_stage_record_3530(b,cpu,cycles);
     if (b && b->mpr[2]==0x80 && cpu->pc>=0x3518u && cpu->pc<=0x352du)
         return loaded_stage_record_3518(b,cpu,cycles);
     if (b && b->mpr[2]==0x80 &&

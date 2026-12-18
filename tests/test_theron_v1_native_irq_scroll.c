@@ -775,11 +775,176 @@ static void check_stage_34e1(FILE *f,bool jp)
     free(cd);
 }
 
+static void check_stage_3530_3545_3558(FILE *f, bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned sector=(jp ? 224u : 225u)+0x3e3u;
+    for (unsigned i=0;i<2;i++) {
+        assert(!fseek(f,(long)(sector+i)*2352+16,SEEK_SET));
+        assert(fread(ram+0x1000u+i*2048u,1,2048,f)==2048);
+    }
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    static const uint8_t stack[]={0x41,0x31,0x80,0,0x17,0x31,0x64,0x4f,
+        0x29,0x4c,0x18,0x4a,0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    memcpy(ram+0x1c1,stack,sizeof stack);
+    TheronV1ColdCpu cpu={.pc=0x3530,.sp=0xc0};
+    unsigned cycles;
+    for (unsigned page=0;page<8;page++) {
+        bus.mpr[page]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); bus.mpr[page]^=1;
+    }
+    for (unsigned k=0;k<20;k++) {
+        ram[0x1530u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1530u+k]^=1;
+    }
+    for (unsigned k=0;k<sizeof stack;k++) {
+        if (k==3 || k==16 || k==17) continue;
+        ram[0x1c1u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1c1u+k]^=1;
+    }
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x34cc && cpu.sp==0xbe && cycles==7);
+    for (unsigned k=0;k<20;k++) {
+        ram[0x14ccu+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x14ccu+k]^=1;
+    }
+    unsigned steps=0;
+    while (cpu.pc!=0x3545 && steps++<30) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(steps<30 && cpu.sp==0xc0);
+    for (unsigned j=0;j<4;j++) assert(ram[0x1b82u+j]==mpr[3+j]);
+    assert(ram[0x2e]==0 && ram[0x2f]==0x60 && ram[0x30]==ram[0x1002] &&
+        ram[0x31]==ram[0x1003]);
+    for (unsigned k=0;k<2;k++) {
+        ram[0x1545u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1545u+k]^=1;
+    }
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3565 && cpu.sp==0xbe && cycles==8);
+    for (unsigned k=0;k<30;k++) {
+        ram[0x1565u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1565u+k]^=1;
+    }
+    uint8_t value=(uint8_t)(0x14u+ram[0x1008]);
+    steps=0;
+    while (cpu.pc!=0x3547 && steps++<40) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(steps<40 && cpu.sp==0xc0);
+    for (unsigned j=0;j<4;j++) {
+        assert(bus.mpr[3+j]==(uint8_t)(value+j));
+        assert(ram[0x1b7eu+j]==(uint8_t)(value+j));
+    }
+    /* $354E is called by the BSR at $3547. Enter its $3558 call
+     * with the same live outer frame and the BSR's raw return address. */
+    ram[0x1bf]=0x48; ram[0x1c0]=0x35;
+    cpu.pc=0x3558; cpu.sp=0xbe;
+    for (unsigned j=0;j<4;j++) {
+        ram[0x1b7eu+j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu));
+        ram[0x1b7eu+j]^=1;
+    }
+    for (unsigned k=0;k<3;k++) {
+        ram[0x1558u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1558u+k]^=1;
+    }
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3c59 && cpu.sp==0xbc && cycles==7 &&
+        ram[0x1bd]==0x5a && ram[0x1be]==0x35);
+    for (unsigned k=0;k<21;k++) {
+        ram[0x1c59u+k]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1c59u+k]^=1;
+    }
+    static const uint16_t pcs[]={0x3c59,0x3c5c,0x3c5e,0x3c61,0x3c63,
+        0x3c66,0x3c68,0x3c6b,0x3c6d};
+    static const unsigned clocks[]={5,5,5,5,5,5,5,5,7};
+    for (unsigned k=0;k<sizeof pcs/sizeof pcs[0];k++) {
+        assert(cpu.pc==pcs[k]);
+        if (k==0 || k==8) {
+            for (unsigned j=0;j<8;j++) {
+                bus.mpr[j]^=1; TheronV1ColdCpu copy=cpu;
+                assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+                bus.mpr[j]^=1;
+            }
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==clocks[k]);
+        if (!(k&1u) && k<8) assert(cpu.a==ram[0x1b7eu+k/2]);
+    }
+    assert(cpu.pc==0x355b && cpu.sp==0xbe);
+    for (unsigned j=0;j<4;j++) assert(bus.mpr[3+j]==ram[0x1b7eu+j]);
+    free(cd);
+}
+static void check_stage_3516(FILE *f,bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned sector=(jp ? 224u : 225u)+0x3e3u;
+    for (unsigned i=0;i<2;i++) {
+        assert(!fseek(f,(long)(sector+i)*2352+16,SEEK_SET));
+        assert(fread(ram+0x1000u+i*2048u,1,2048,f)==2048);
+    }
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    static const uint8_t stack[]={0x41,0x31,0x80,0,0x17,0x31,0x64,0x4f,
+        0x29,0x4c,0x18,0x4a,0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    memcpy(ram+0x1c1,stack,sizeof stack);
+    for (unsigned bank=0;bank<2;bank++) {
+        bus.mpr[3]=bank ? 0x68 : 0x81;
+        TheronV1ColdCpu cpu={.pc=0x3516,.sp=0xc0,.p=0x82};
+        unsigned cycles;
+        ram[0x1516]^=1; TheronV1ColdCpu bad=cpu;
+        assert(!theron_v1_native_boot_return_step(&bus,&bad,&cycles));
+        assert(!memcmp(&cpu,&bad,sizeof cpu)); ram[0x1516]^=1;
+        for (unsigned k=0;k<sizeof stack;k++) {
+            if (k==3 || k==16 || k==17) continue;
+            ram[0x1c1u+k]^=1; TheronV1ColdCpu copy=cpu;
+            assert(!theron_v1_native_boot_return_step(&bus,&copy,&cycles));
+            ram[0x1c1u+k]^=1;
+        }
+        for (unsigned page=0;page<8;page++) {
+            bus.mpr[page]^=1; TheronV1ColdCpu copy=cpu;
+            assert(!theron_v1_native_boot_return_step(&bus,&copy,&cycles));
+            bus.mpr[page]^=1;
+        }
+        assert(theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==0x3517 && cpu.sp==0xc0 && cpu.p==0x83 && cycles==2);
+        ram[0x1517]^=1; bad=cpu;
+        assert(!theron_v1_native_boot_return_step(&bus,&bad,&cycles));
+        assert(!memcmp(&cpu,&bad,sizeof cpu)); ram[0x1517]^=1;
+        assert(theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
+        assert(cpu.pc==0x3142 && cpu.sp==0xc2 && cpu.p==0x83 && cycles==7);
+    }
+    free(cd);
+}
+
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);
+    check_stage_3516(f,sector==0x4d0);
+    check_stage_3530_3545_3558(f,sector==0x4d0);
     check_sprite(f,sector);
     check_alt(f,sector);
     check_palette(f,sector);

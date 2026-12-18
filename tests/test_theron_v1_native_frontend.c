@@ -336,7 +336,10 @@ int main(int argc,char **argv)
     bool key_edges=getenv("FIRESTAFF_THERON_VERIFY_KEY_EDGES")!=NULL;
     bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
     bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
-    bool run_stage=key_edges || pointer_stage || getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
+    bool record_path=getenv("FIRESTAFF_THERON_VERIFY_RECORD_PATH")!=NULL;
+    bool initializer_probe=record_path || getenv("FIRESTAFF_THERON_VERIFY_STAGE_INITIALIZER")!=NULL;
+    bool run_stage=key_edges || pointer_stage || initializer_probe ||
+        getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
     bool idle_long=getenv("FIRESTAFF_THERON_VERIFY_IDLE_LONG")!=NULL;
     bool idle_extended=idle_long || getenv("FIRESTAFF_THERON_VERIFY_IDLE_EXTENDED")!=NULL;
     bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
@@ -348,18 +351,18 @@ int main(int argc,char **argv)
         getenv("FIRESTAFF_THERON_NATIVE_FRAME_PPM")) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
     uint8_t *font_card=NULL;
-    if ((stage_stream && jp) || font_bind || small_font_bind || (list_service && jp) || panel_probe ||
+    if ((stage_stream && jp) || initializer_probe || font_bind || small_font_bind || (list_service && jp) || panel_probe ||
         getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
         const char *card=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
         const char *world=getenv("FIRESTAFF_THERON_WORLD_PROBE");
         bool world_script=world && !strcmp(world,"script");
-        if ((!jp && !panel_probe && !world_script) || !card) return 77;
+        if ((!jp && !panel_probe && !world_script && !initializer_probe) || !card) return 77;
         size_t size=0;
         font_card=load(card,&size);
         assert(size==262656u);
         c.jp_font=font_card+512u+0x10000u;
         c.jp_font_size=THERON_V1_JP_FONT_BYTES;
-        if (stage_stream || small_font_bind || list_service || panel_probe || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
+        if (stage_stream || initializer_probe || small_font_bind || list_service || panel_probe || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
             c.jp_font_small=font_card+512u+0x30000u;
             c.jp_font_small_size=THERON_V1_JP_SMALL_FONT_BYTES;
         }
@@ -1534,6 +1537,8 @@ panel_continue:
         bool stage_item_row_return=false,stage_item_advance=false,stage_item_branch=false,stage_item_done=false;
         bool stage_item_inner=false,stage_item_service=false,stage_item_scale=false;
         bool stage_item_service_return=false,stage_item_callback=false;
+        unsigned initializer_phase=0, record_mask=0;
+        uint8_t initializer_sp=0;
         unsigned stage_callback_index=0;
         const uint16_t callback_path[]={jp ? 0x55ad : 0x5533,0x4f7a,
             jp ? 0x55d0 : 0x5556,jp ? 0x5609 : 0x558f,
@@ -1624,10 +1629,69 @@ panel_continue:
         PointerProbe pointer_probe={0};
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<(idle_long ? 500000000u : 50000000u) &&
-            frames<(idle_long ? 1100u : idle_extended ? 650u : 450u) &&
+        while (steps++<(idle_long || initializer_probe ? 500000000u : 50000000u) &&
+            frames<(record_path ? 1800u : initializer_probe ? 850u : idle_long ? 1100u : idle_extended ? 650u : 450u) &&
             result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (record_path && pc==0x355bu && record_mask==0x7fu) break;
+            if (record_path) {
+                static const uint16_t path[]={0x3518,0x352b,0x352d,0x3530,
+                    0x3545,0x3558,0x3c59};
+                for (unsigned j=0;j<sizeof path/sizeof path[0];j++) {
+                    if (pc!=path[j] || record_mask!=((1u<<j)-1u)) continue;
+                    TheronV1NativeSnapshot snap={0};
+                    assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                    if (snap.mpr[2]!=0x80) continue;
+                    if (j==0 || j==1 || j==2) {
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[3]==0x81 && snap.mpr[4]==0x69 &&
+                            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==0x41 &&
+                            ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x31 &&
+                            ram[0x100u+(uint8_t)(snap.cpu.sp+3u)]==0x80);
+                    }
+                    if (j==1) assert(snap.cpu.p&1u);
+                    if (j==5 || j==6) {
+                        unsigned off=j==5 ? 2u : 4u;
+                        assert(ram[0x100u+(uint8_t)(snap.cpu.sp+off+1u)]==0x41 &&
+                            ram[0x100u+(uint8_t)(snap.cpu.sp+off+2u)]==0x31 &&
+                            ram[0x100u+(uint8_t)(snap.cpu.sp+off+3u)]==0x80);
+                    }
+                    record_mask|=1u<<j;
+                }
+            }
+            if (initializer_probe && !record_path &&
+                ((initializer_phase==0 && pc==0x34e1u) ||
+                 (initializer_phase==1 && pc==0x3a2cu) ||
+                 (initializer_phase==2 && pc==0x3a1au) ||
+                 (initializer_phase==3 && pc==0x3a2eu) ||
+                 (initializer_phase==4 && pc==0x34eau))) {
+                TheronV1NativeSnapshot snap={0};
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                if (snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                    snap.mpr[2]==0x80 && snap.mpr[3]==0x81) {
+                    assert(snap.mpr[4]==0x69 && snap.mpr[5]==0x6a &&
+                        snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                    if (initializer_phase==0) initializer_sp=snap.cpu.sp;
+                    unsigned delta=initializer_phase==2 ? 4u :
+                        (initializer_phase==1 || initializer_phase==3) ? 2u : 0u;
+                    assert(snap.cpu.sp==(uint8_t)(initializer_sp-delta));
+                    const uint8_t fixed[]={0x41,0x31,0x80,0x00,0x17,0x31,
+                        0x64,0x4f,0x29,0x4c,0x18,0x4a,0xbc,0x42,0x9c,0x42};
+                    for (unsigned j=0;j<sizeof fixed;j++) {
+                        if (j==3) continue; /* saved A is live */
+                        assert(ram[0x100u+(uint8_t)(snap.cpu.sp+delta+1u+j)]==fixed[j]);
+                    }
+                    if (initializer_phase==1 || initializer_phase==2 ||
+                        initializer_phase==3) {
+                        uint16_t ret=initializer_phase==2 ? 0x3a2d : 0x34e9;
+                        assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==(uint8_t)ret &&
+                            ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==(uint8_t)(ret>>8));
+                    }
+                    ++initializer_phase;
+                    if (initializer_phase==5) break;
+                }
+            }
             if (idle_long && game_frames>=940u &&
                 idle_long_index<idle_long_count &&
                 pc==idle_long_path[idle_long_index]) {
@@ -1878,7 +1942,7 @@ panel_continue:
                 pc==callback_path[stage_callback_index]) {
                 stage_item_callback=true;
                 ++stage_callback_index;
-                if (run_stage && stage_callback_index==callback_count) break;
+                if (run_stage && !initializer_probe && stage_callback_index==callback_count) break;
             }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
@@ -1983,6 +2047,11 @@ panel_continue:
                     held=tick<240u ? THERON_PAD_RUN :
                         (tick-240u)%60u<20u ? THERON_PAD_I : 0;
                 }
+                if (record_path && game_frames) {
+                    unsigned tick=game_frames>240u ? game_frames-241u : 0u;
+                    held=game_frames<=240u ? THERON_PAD_RUN :
+                        tick/84u<18u && tick%84u<48u ? THERON_PAD_I : 0;
+                }
                 if (pointer_stage) {
                     if (pointer_short && pointer_click) {
                         /* Both host edges arrive before the next pad sample. */
@@ -2022,6 +2091,26 @@ panel_continue:
         if (run_stage && !stage_parameter_return)
             fprintf(stderr,"Stage handoffs scroll=%d bank=%d slot=%d record=%d far=%d slot2=%d search=%d clear=%d vblank=%d next=%d clear2=%d return=%d parameters=%d lookup=%d return2=%d\n",
                 stage_scroll_return,stage_bank_dispatch,stage_slot_call,stage_slot_return,stage_pad_far,stage_pad_slot,stage_sprite_search,stage_sprite_clear,stage_vblank,stage_next_bank,stage_bank_clear,stage_bank_return,stage_parameters,stage_parameter_lookup,stage_parameter_return);
+        if (record_path) {
+            fprintf(stderr,"Record path mask=%02x pc=%04x frames=%u result=%d\n",
+                record_mask,theron_v1_native_frontend_pc(s),frames,result);
+            assert(record_mask==0x7fu && (result==THERON_FRONTEND_STEP || result==THERON_FRONTEND_BOUNDARY) &&
+                theron_v1_native_frontend_pc(s)==0x355bu);
+            theron_v1_native_frontend_close(s);
+            free(font_card);
+            free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 0;
+        }
+        if (initializer_probe) {
+            fprintf(stderr,"Stage initializer phase=%u pc=%04x frames=%u\n",
+                initializer_phase,theron_v1_native_frontend_pc(s),frames);
+            assert(initializer_phase==5 && result==THERON_FRONTEND_STEP &&
+                theron_v1_native_frontend_pc(s)==0x34eau);
+            theron_v1_native_frontend_close(s);
+            free(font_card);
+            free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 0;
+        }
         if (idle_long) {
             if (idle_long_index<idle_long_count)
                 fprintf(stderr,"Idle milestone %zu/%zu expected=%04x rejected MPR2=%02x MPR3=%02x\n",

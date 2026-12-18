@@ -14878,3 +14878,13 @@ and return frames. The original empty list sets carry at $34EA. The native
 owners also cover the separately entered $3518 path through $3315 and the
 $352B branch to $352D. The instruction checker compares both branch inputs
 and rejects corrupted fixed frames and saved bank mappings.
+
+## 2026-12-18 — follow stage bank remapping and cursor setup
+
+The separately entered $3518 path now follows the $3530 call, saves the
+mapped banks, remaps the four CD windows and initializes the stage cursor.
+The $3558 call reapplies the saved stage mapping through $3C59. The stage
+verifier checks CPU, memory, cycle and MPR changes against original bytes.
+Paired live frontend tests follow the initializer through $34EA. A separate
+Run/I input replay reaches $355B through the ordered $3518 record path on
+both original editions. This replay does not establish dungeon entry.

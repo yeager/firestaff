@@ -864,3 +864,9 @@ The $34E1 initializer now follows the $3A2C record scan and its return.
 The original empty list takes the $34EA carry branch. The separately tested
 $3518 path reaches $352D after the $3315 helper. The stage instruction
 verifier checks these paths with controlled CPU frames and original code bytes.
+
+The separately entered $3518 path follows the $3530 bank save and the
+$3547 cursor initialization. The $3545 and $3558 calls use the live bank
+values for the $3565 and $3C59 remaps. The live initializer tests reach
+$34EA. A separate ordered Run/I replay reaches $355B through $3518 on
+both editions. The instruction tests also cover the empty-list return.

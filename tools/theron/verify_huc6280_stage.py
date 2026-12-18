@@ -36,13 +36,31 @@ __attribute__((visibility("default"))) int stage_run(uint8_t *mem,
 {
     TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
     const uint8_t m[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0}; memcpy(b.mpr,m,8);
+    if (owner==7) b.mpr[3]=0x68;
     if (owner==0) return theron_v1_native_stage_49d3_step(&b,cpu,cycles);
     if (owner==2) return theron_v1_native_stage_descriptor_step(&b,cpu,cycles);
     if (owner==3) return loaded_stage_record_35f6(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==4) return theron_v1_native_stage_3a2e_step(&b,cpu,cycles);
     if (owner==5) return loaded_stage_record_34ea(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==6) return loaded_stage_record_3518(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    if (owner==7) return loaded_stage_record_3530(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     return theron_v1_native_boot_return_step(&b,cpu,cycles);
+}
+/* Preserve live MPR changes across the remap owner's instruction steps. */
+__attribute__((visibility("default"))) int stage_run_map(uint8_t *mem,
+    TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t *mpr)
+{
+    TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
+    memcpy(b.mpr,mpr,8);
+    TheronV1LoadedEntryResult r;
+    if (cpu->pc==0x3547 || (cpu->pc>=0x354e && cpu->pc<=0x3556))
+        r=loaded_stage_record_3547(&b,cpu,cycles);
+    else if (cpu->pc==0x3558 || (cpu->pc>=0x3c59 && cpu->pc<=0x3c6d))
+        r=loaded_stage_record_3558(&b,cpu,cycles);
+    else r=loaded_stage_record_3545(&b,cpu,cycles);
+    int result=r==THERON_LOADED_ENTRY_STEP;
+    memcpy(mpr,b.mpr,8);
+    return result;
 }
 """
 
@@ -56,7 +74,7 @@ def compile_stage(source, loaded_source, include, cc, work):
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518"))
+        ("stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -78,10 +96,23 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     dll.stage_run.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
                               C.POINTER(C.c_uint), C.c_int]
     dll.stage_run.restype = C.c_int
+    dll.stage_run_map.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
+                                  C.POINTER(C.c_uint), C.POINTER(C.c_uint8)]
+    dll.stage_run_map.restype = C.c_int
     return dll
 
 def step_ref(mem, cpu):
     # The list checker currently needs no BCS. Add it here for $4C2A.
+    if mem[cpu.pc] == 0x53:  # TAM #$04 restores the already mapped stage bank
+        assert mem[(cpu.pc+1)&65535]==4 and cpu.a==0x80
+        cpu.pc=(cpu.pc+2)&65535
+        return 5
+    if mem[cpu.pc] == 0x43:  # TMA, single-bit masks in this owner
+        mask=mem[(cpu.pc+1)&65535]
+        assert mask in (8,16,32,64)
+        cpu.a=(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)[mask.bit_length()-1]
+        cpu.pc=(cpu.pc+2)&65535
+        return 4
     if mem[cpu.pc] == 0x30:  # BMI
         rel=mem[(cpu.pc+1)&65535]; take=bool(cpu.p&0x80)
         cpu.pc=(cpu.pc+2+((rel if rel<128 else rel-256) if take else 0))&65535
@@ -325,6 +356,105 @@ def verify_record(dll, track, edition):
                 reject(dll,bad,cpu_model.CPU(pc,0,0,0,0,0xe0),owner)
             except AssertionError as exc:
                 raise AssertionError(f"pc={pc:04x} frame offset={off}: {exc}") from exc
+    # $3530 saves the current mappings through $34CC. This isolated
+    # instruction vector uses the mapped-stage MPR state and original code.
+    assert image[0x3530:0x3545]==bytes.fromhex(
+        "20 cc 34 a9 00 85 2e a9 60 85 2f ad 02 30 85 30 ad 03 30 85 31")
+    assert image[0x34cc:0x34e1]==bytes.fromhex(
+        "43 08 8d 82 3b 43 10 8d 83 3b 43 20 8d 84 3b 43 40 8d 85 3b 60")
+    frames=[(0,0x3141),(2,0x0080),(4,0x3117),(6,0x4f64),
+            (8,0x4c29),(10,0x4a18),(12,0x42bc),(14,0x429c),
+            (16,0x2468),(18,0x401d)]
+    mem=image.copy(); stack(mem,0xe0,frames)
+    cpu=cpu_model.CPU(0x3530,0xa5,0x12,0x34,0x83,0xe0)
+    steps=0
+    while cpu.pc!=0x3545 and steps<32:
+        compare(dll,mem,cpu,7); steps+=1
+    assert cpu.pc==0x3545 and cpu.sp==0xe0
+    assert mem[0x3b82:0x3b86]==bytes.fromhex("68 69 6a 6b")
+    for off in (0,2,4,6,8,10,12,14,18):
+        bad=image.copy(); stack(bad,0xe0,frames)
+        bad[0x2100|((0xe0+off+1)&255)] ^= 1
+        reject(dll,bad,cpu_model.CPU(0x3530,0,0,0,0,0xe0),7)
+    print(f"{edition}: {steps} mapping-save comparisons and frame rejection passed")
+    # $3545 calls the remapper. MPRs are live state, preserved between steps.
+    assert image[0x3545:0x3547]==bytes.fromhex("44 1e")
+    assert image[0x3565:0x3583]==bytes.fromhex(
+        "18 a9 14 6d 08 30 8d 7e 3b 53 08 1a 8d 7f 3b "
+        "53 10 1a 8d 80 3b 53 20 1a 8d 81 3b 53 40 60")
+    mem=image.copy(); stack(mem,0xe0,frames)
+    cpu=cpu_model.CPU(0x3545,0xa5,0x12,0x34,0x83,0xe0)
+    mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)
+    ref_mpr=list(mpr); steps=0
+    while cpu.pc!=0x3547 and steps<32:
+        expected=mem.copy(); ref=cpu_model.CPU.from_buffer_copy(cpu)
+        op=expected[ref.pc]
+        if op in (0x43,0x53):
+            mask=expected[(ref.pc+1)&65535]
+            assert mask in (8,16,32,64)
+            page=mask.bit_length()-1
+            if op==0x43: ref.a=ref_mpr[page]
+            else: ref_mpr[page]=ref.a
+            ref.pc=(ref.pc+2)&65535
+            wanted=4 if op==0x43 else 5
+        else:
+            wanted=step_ref(expected,ref)
+        cycles=C.c_uint(999)
+        result=dll.stage_run_map((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(cycles),mpr)
+        assert result and cpu_model.state(cpu)==cpu_model.state(ref) and cycles.value==wanted and mem==expected and list(mpr)==ref_mpr, (hex(cpu.pc),cycles.value,wanted,list(mpr),ref_mpr)
+        steps+=1
+    assert cpu.pc==0x3547 and cpu.sp==0xe0
+    assert mem[0x3b7e:0x3b82]==bytes(mpr)[3:7]
+    # Continue with the same live mappings into the cursor setup and restore.
+    assert image[0x3547:0x3549]==bytes.fromhex("44 05")
+    assert image[0x354e:0x355b]==bytes.fromhex("64 2d a9 00 85 28 a9 60 85 29 20 59 3c")
+    assert image[0x3c59:0x3c6e]==bytes.fromhex(
+        "ad 7e 3b 53 08 ad 7f 3b 53 10 ad 80 3b 53 20 ad 81 3b 53 40 60")
+    following=0
+    while cpu.pc!=0x355b and following<32:
+        expected=mem.copy(); ref=cpu_model.CPU.from_buffer_copy(cpu)
+        op=expected[ref.pc]
+        if op==0x53:
+            mask=expected[(ref.pc+1)&65535]; assert mask in (8,16,32,64)
+            ref_mpr[mask.bit_length()-1]=ref.a
+            ref.pc=(ref.pc+2)&65535; wanted=5
+        else: wanted=step_ref(expected,ref)
+        cycles=C.c_uint(999)
+        result=dll.stage_run_map((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(cycles),mpr)
+        assert result and cpu_model.state(cpu)==cpu_model.state(ref) and cycles.value==wanted and mem==expected and list(mpr)==ref_mpr, (hex(cpu.pc),cycles.value,wanted)
+        following+=1
+    assert cpu.pc==0x355b and cpu.sp==0xde, (hex(cpu.pc),hex(cpu.sp),steps,following)
+    assert mem[0x2028:0x202a]==bytes.fromhex("00 60") and mem[0x202d]==0
+    print(f"{edition}: {following} cursor/restore comparisons passed")
+    print(f"{edition}: {steps} remap comparisons passed")
+    # $3516 is the empty-list return. Its SEC makes carry set regardless
+    # of the incoming flag. The saved MPR byte is consumed by $3142.
+    assert image[0x3516:0x3518]==bytes.fromhex("38 60")
+    assert image[0x3142:0x3146]==bytes.fromhex("68 53 04 73")
+    branches=0
+    for incoming in (0,1):
+        mem=image.copy(); stack(mem,0xe0,frames)
+        cpu=cpu_model.CPU(0x3516,0x55,0x12,0x34,incoming,0xe0)
+        while cpu.pc!=0x3145:
+            assert cpu.pc in (0x3516,0x3517,0x3142,0x3143)
+            compare(dll,mem,cpu,1); branches+=1
+        assert cpu.sp==0xe3 and cpu.a==0x80 and cpu.p&1
+    # $314D has both carry outcomes. These are explicit instruction vectors
+    # after the source's transfer, with the live caller frame reconstructed.
+    assert image[0x314c:0x3156]==bytes.fromhex("68 b0 02 98 60 8d 7a 30 98 60")
+    tail=[(0,0x3117),(2,0x4f64),(4,0x4c29),(6,0x4a18),
+          (8,0x42bc),(10,0x429c),(12,0x2468),(14,0x401d)]
+    for carry in (0,1):
+        mem=image.copy(); stack(mem,0xe4,tail)
+        cpu=cpu_model.CPU(0x314d,0x55,0x12,0x34,carry,0xe4)
+        for _ in range(5):
+            if cpu.pc==0x3118: break
+            compare(dll,mem,cpu,1); branches+=1
+        assert cpu.pc==0x3118 and cpu.sp==0xe6 and cpu.a==0x34
+        if carry: assert mem[0x307a]==0x55
+    print(f"{edition}: {branches} empty-return/carry-branch comparisons passed")
     print(f"{edition}: {count} stage record/reset/scan comparisons and frame rejection passed")
 
 

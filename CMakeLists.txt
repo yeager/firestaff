@@ -72006,6 +72006,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_stage_stream_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_STAGE_STREAM=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_record_path_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_record_path_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_RECORD_PATH=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_stage_initializer_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_stage_initializer_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_STAGE_INITIALIZER=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_stage_record_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
