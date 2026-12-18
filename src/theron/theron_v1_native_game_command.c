@@ -154,7 +154,8 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 13: W(0x20d5,c.a); c.pc+=2; n=4; break;
     case 15: c.a=0x45; nz(&c,c.a); c.pc+=2; n=2; break;
     case 17: case 20: case 23: case 26:
-        if (!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+        if (!push(b,&c,c.a)) return false;
+        ++c.pc; n=3; break;
     case 18: c.a=jp?0x77:0x7d; nz(&c,c.a); c.pc+=2; n=2; break;
     case 21: R(0x20d5,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
     case 24: R(0x20d4,c.a); nz(&c,c.a); c.pc+=2; n=4; break;

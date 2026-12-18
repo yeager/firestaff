@@ -15,7 +15,8 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
 /* Execute one instruction, including real stack writes for JSR and TII.
  * The caller owns clock advancement, IRQ sampling, and subsequent callees.
- * No instruction outside these four PCs and $C1FC is supported. */
+ * The supported PCs cover the command dispatch, return and $C1FC copy,
+ * followed by the bounded $C203 continuation. */
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif
