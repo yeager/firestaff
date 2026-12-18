@@ -2978,3 +2978,9 @@ capture directory and the retail DM.BIN. Supplying `--level` also checks
 the camera's vertical origin against the retail LEV01 cell height and
 the source offset. Later camera motion and display state remain separately
 owned.
+
+The authentic-media `test_nexus_v1_dungeon_start_provenance` test also
+compares the native startup camera with the captured camera when
+`FIRESTAFF_NEXUS_NEW_GAME_PLACEMENT_WRAM` points to the retained
+hash-verified WRAM image. All three origin coordinates, angles and camera
+order are compared.

@@ -140,6 +140,27 @@ static int verify_retail_start_scene(const char *level_path,
             &a, &wa, actual, 128, &na) ||
         na != nb || memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa)) ||
         memcmp(actual, expected, na * sizeof(*actual))) goto done;
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_NEW_GAME_PLACEMENT_WRAM");
+        if (path && *path) {
+            Nexus_V1_SceneCamera captured;
+            size_t ram_size = 0;
+            uint8_t *ram = read_file(path, &ram_size);
+            int matches = ram && asset_memory_matches_md5(ram, ram_size,
+                "7f9d5e2ac4cda5e8c0f6b053da5840e8") &&
+                ram_size >= 0x970a0 &&
+                nexus_v1_scene_camera_decode(ram + 0x9707c, ram_size - 0x9707c, &captured) &&
+                a.order == captured.order;
+            unsigned i;
+            if (matches) for (i = 0; i < 3; ++i) {
+                if (a.first_translation[i] != captured.first_translation[i] ||
+                    a.origin_translation[i] != captured.origin_translation[i] ||
+                    a.angles[i] != captured.angles[i]) matches = 0;
+            }
+            free(ram);
+            if (!matches) goto done;
+        }
+    }
     /* A corrupted bound record must not silently select another scene. */
     game.dungeon_start.saturn_initial_placement[1] ^= 1U;
     if (nexus_v1_game_scene_transforms(&game, 1, level, size, 5, 0xe666, angles,
