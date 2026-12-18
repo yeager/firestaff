@@ -11133,15 +11133,23 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.wall_ornament_palette_user_data = state;
     }
 
-    if (!csb_v1_boot_render_viewport_frame_pc34(
-            state->csbBootProfile,
-            candidate_page,
-            framebufferWidth,
-            framebufferHeight,
-            &drawer_binding,
-            &draw_counts)) {
-        free(candidate_page);
-        return 0;
+    {
+        CSB_V1_BootProfile *runtime_profile = state->csbBootProfile;
+        const int inventory_preview = m11_csb_is_fmtowns_profile(profile) &&
+                                      state->inventoryPanelActive &&
+                                      runtime_profile->runtime.csbwin_random_seed_valid;
+        const uint32_t seed = runtime_profile->runtime.csbwin_random_seed;
+        const int rendered = csb_v1_boot_render_viewport_frame_pc34(
+            state->csbBootProfile, candidate_page, framebufferWidth,
+            framebufferHeight, &drawer_binding, &draw_counts);
+        /* GAMELOOP.C F0002 skips F0128 while a champion inventory is open.
+         * M11 still prepares a background page for the inventory compositor.
+         * That host preview must not consume the source's G0349 stream. */
+        if (inventory_preview) runtime_profile->runtime.csbwin_random_seed = seed;
+        if (!rendered) {
+            free(candidate_page);
+            return 0;
+        }
     }
     /* F0107 is part of the same candidate-page transaction. No inscription
      * is a normal no-op; invalid/unsupported source material draws nothing. */
