@@ -8457,7 +8457,9 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     int inventory, food_panel, ordinal;
     unsigned int red_bad = 0, water_bad = 0, shadow_bad = 0, labels_bad = 0;
     const unsigned int ids[] = {30u, 31u, 32u};
-    const int xs[] = {160, 160, 160}, ys[] = {93, 116, 138};
+    /* DATA.C G0035..37 are viewport-local. BASE.C presents the viewport
+     * at screen (0,33), without the host's internal working-page X offset. */
+    const int xs[] = {112, 112, 112}, ys[] = {93, 116, 138};
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 || !frame ||
         !view->world.party.champions[0].present) {
@@ -8478,13 +8480,13 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     memset(frame, 0, 320u * 200u);
     M11_GameView_Draw(view, frame, 320, 200);
     for (int y = 102; y <= 108; ++y)
-        for (int x = 161; x <= 176; ++x)
+        for (int x = 113; x <= 128; ++x)
             red_bad += frame[y * 320 + x] != 8u;
     for (int y = 125; y <= 131; ++y)
-        for (int x = 161; x <= 193; ++x)
+        for (int x = 113; x <= 145; ++x)
             water_bad += frame[y * 320 + x] != 14u;
     for (int y = 109; y <= 110; ++y)
-        for (int x = 163; x <= 178; ++x)
+        for (int x = 115; x <= 130; ++x)
             shadow_bad += frame[y * 320 + x] != 0u;
     expect_true(red_bad == 0, "Atari F0344 food bar uses viewport coordinates and red threshold");
     expect_true(water_bad == 0, "Atari F0344 water bar uses viewport coordinates");
@@ -8515,14 +8517,14 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
         memset(frame, 0, 320u * 200u);
         M11_GameView_Draw(view, frame, 320, 200);
         for (int y = 0; y < 9; ++y)
-            memcpy(reference + y * 16, frame + (90 + y) * 320 + 131, 16);
+            memcpy(reference + y * 16, frame + (90 + y) * 320 + 83, 16);
         profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
             (unsigned short)(THING_TYPE_WEAPON << 10);
         memset(frame, 0, 320u * 200u);
         M11_GameView_Draw(view, frame, 320, 200);
         for (int y = 0; y < 9; ++y)
             for (int x = 0; x < 16; ++x)
-                changed += reference[y * 16 + x] != frame[(90 + y) * 320 + 131 + x];
+                changed += reference[y * 16 + x] != frame[(90 + y) * 320 + 83 + x];
         expect_true(changed == 0, "Atari F0345 mouth panel suppresses F0339 action-hand indicator");
         profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = hand;
         view->v1EyePressActive = eye;
