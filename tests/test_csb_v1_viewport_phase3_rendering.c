@@ -2175,7 +2175,7 @@ static void test_native_d0_side_ceiling_pits(void)
     raw[2 * 7 + 3] = 0x68;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.front_stairs_reaches_ceiling", calls, 3);
+    check_int("ceiling.front_stairs_returns_before_ceiling", calls, 2);
     raw[2 * 7 + 3] = 0xc0;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -2192,6 +2192,38 @@ static void test_native_d0_side_ceiling_pits(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.visible_teleporter_deferred", calls, 0);
+
+    /* F0125/F0126 draw F0112 for DOOR_SIDE, but neither front doors
+     * nor either stairs orientation has a ceiling-pit call here.
+     * F0172 classifies side doors when bit 3 equals direction parity. */
+    {
+        static const int right_x[4] = {1, 0, -1, 0};
+        static const int right_y[4] = {0, 1, 0, -1};
+        for (int dir = 0; dir < 4; ++dir) {
+            for (int type = 3; type <= 4; ++type) {
+                for (int orientation = 0; orientation <= 1; ++orientation) {
+                    int left = (3 - right_x[dir]) * 7 + 3 - right_y[dir];
+                    int right = (3 + right_x[dir]) * 7 + 3 + right_y[dir];
+                    int expected = type == 4 && orientation == (dir & 1);
+                    memset(raw, 0x20, 49);
+                    memset(raw + 49, 0x20, 49);
+                    raw[left] = raw[right] =
+                        (uint8_t)((type << 5) | (orientation << 3));
+                    raw[49 + left] = raw[49 + right] = 0x48;
+                    memset(screen, 0x55, sizeof(screen));
+                    runtime.party_dir = dir;
+                    calls = 0;
+                    csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                    check_int("ceiling.d0_side_stairs_door_geometry",
+                              calls, expected ? 3 : 0);
+                    check_true("ceiling.d0_side_left_pixel",
+                               (screen[0] == 5) == expected);
+                    check_true("ceiling.d0_side_right_pixel",
+                               (screen[223] == 5) == expected);
+                }
+            }
+        }
+    }
 }
 
 typedef struct {

@@ -3375,3 +3375,9 @@ DSA TELEPORTPARTY applies LOCATIONREL rotation relative to the current
 facing and retains active groups on same-map moves. The receipt validates
 the resulting direction. Full DSA MoveObject sensor and transit effects
 remain open.
+
+F31 group pursuit now checks historical party scent after the current-party
+route, as in GROUP.C F0201. Seeded tick tests cover the source branch.
+D0 side ceiling pits follow F0125/F0126 routing for stairs and doors.
+The full viewport phase-three test passed 4,292 checks on trv2 with
+current CSB and DM1 viewport sources.

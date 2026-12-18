@@ -8494,11 +8494,9 @@ static int csb_v1_runtime_f0201_scent_direction(
         CSB_V1_RuntimeF0199RouteContext context;
         int distance = abs(profile->party_x - source_x) +
                        abs(profile->party_y - source_y);
-        int fmtowns = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                      profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
         /* GROUP.C F0201 MEDIA009 (S20/S21) and MEDIA529 (F20/F31)
          * try the current party through F0198 before MEDIA070's
-         * historical scent. F31E/J has only the first branch. */
+         * historical scent on both S20/S21 and F31. */
         if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
                 creature->creatureType, &source_info)) return 0;
         smell_range = (source_info.ranges >> 8) & 0x0f;
@@ -8514,7 +8512,6 @@ static int csb_v1_runtime_f0201_scent_direction(
             secondary = party_secondary;
             goto select_directions;
         }
-        if (fmtowns) return 0;
     }
     scents = &profile->pc34_party_scents;
     if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return 0;

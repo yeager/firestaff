@@ -4991,12 +4991,15 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         if (side) {
             csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &ax, &ay);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, ax, ay);
-            /* F0125/F0126 return from the wall and side-stair cases
-             * before F0112. F0172:2690 maps stairs to SIDE when the
-             * orientation bit equals the facing parity. */
+            /* F0125/F0126 (DUNVIEW.C:7978-8062,8081-8162)
+             * call F0112 for PIT, CORRIDOR, DOOR_SIDE and TELEPORTER.
+             * STAIRS_SIDE returns before it, and neither STAIRS_FRONT
+             * nor DOOR_FRONT has a side-square case. F0172 classifies
+             * DOOR_SIDE when bit 3 equals the direction parity. */
             if (raw < 0 || ((raw >> 5) & 7) == 0 ||
                 (((raw >> 5) & 7) == 6 && !(raw & 0x04)) ||
-                (((raw >> 5) & 7) == 3 && ((raw >> 3) & 1) == (dir & 1)))
+                ((raw >> 5) & 7) == 3 ||
+                (((raw >> 5) & 7) == 4 && ((raw >> 3) & 1) != (dir & 1)))
                 continue;
         } else {
             ax = x;
