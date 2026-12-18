@@ -64,7 +64,7 @@ static int retail_extended_meshes(const char *directory)
 {
     static Nexus_V1_Level level;
     static Workspace workspace;
-    unsigned number, checked = 0;
+    unsigned number, checked = 0, slope_x = 0, slope_z = 0;
     const int32_t matrix[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,-0x100000};
     const int32_t direction[3] = {0,0,0};
     Nexus_V1_SceneNodeProjectionBuffers buffers;
@@ -108,12 +108,23 @@ static int retail_extended_meshes(const char *directory)
                 for (x = 0; x < 64; ++x) {
                     const uint8_t *cell = data + start + grid_offset + 8u * (z * 64u + x);
                     int height = (((unsigned)cell[2] << 8) | cell[3]) & 0x3ffu;
+                    int adjacent;
                     int32_t position[3], xz[2];
                     int16_t center[2];
                     if (height & 0x200) height -= 0x400;
+                    adjacent = height;
+                    if ((cell[1] & 0x20u) && ((cell[1] & 0x10u) ? z + 1u < 64u : x + 1u < 64u)) {
+                        const uint8_t *next = cell + ((cell[1] & 0x10u) ? 512u : 8u);
+                        adjacent = (int)((((unsigned)next[2] << 8) | next[3]) & 0x3ffu);
+                        if (adjacent & 0x200) adjacent -= 0x400;
+                        if (adjacent != height) {
+                            if (cell[1] & 0x10u) ++slope_z;
+                            else ++slope_x;
+                        }
+                    }
                     if (!nexus_v1_grid_center_position(data, (size_t)size, x, z, -1234, position) ||
                         position[0] != (int32_t)(x * 0x14000u + 0xa000u) ||
-                        position[1] != height * 4096 - 1234 ||
+                        position[1] != (height + adjacent) * 2048 - 1234 ||
                         position[2] != (int32_t)(z * 0x14000u + 0xa000u) ||
                         ((xz[0] = position[0]), (xz[1] = position[2]),
                          !nexus_v1_live_grid_center(xz, 64, 64, center)) ||
@@ -198,6 +209,8 @@ static int retail_extended_meshes(const char *directory)
         }
         free(data);
     }
+    if (!slope_x || !slope_z) return 0;
+    printf("Retail centered height transitions: %u X, %u Z\n", slope_x, slope_z);
     printf("Retail extended resource records: %u meshes extracted and projected\n", checked);
     return checked != 0;
 }

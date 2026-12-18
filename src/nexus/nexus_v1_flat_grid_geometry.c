@@ -64,12 +64,13 @@ int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
     int32_t result[3];
     if (!position || !nexus_v1_grid_cell_vertices(d, size, x, z, corners))
         return 0;
-    /* At zero local offsets the SH-2 height interpolation resolves to the
-     * source cell's signed ten-bit height. The source adds vertical offsets
-     * with 32-bit wrapping. X/Z use the center conversion at 0601abc0. */
+    /* SH-2 0601acbe..0601ad78 weights the current and adjacent heights
+     * by (40 - offset) and (40 + offset), then divides by 80. At zero
+     * offset the result is their mean. The vertex decoder retains the
+     * current height when the selected neighbor is outside the grid. */
     result[0] = corners[0].x + 0xa000;
     result[2] = corners[0].z + 0xa000;
-    y = (uint32_t)corners[0].y + (uint32_t)vertical_offset;
+    y = (uint32_t)((corners[0].y + corners[2].y) / 2) + (uint32_t)vertical_offset;
     result[1] = y <= INT32_MAX ? (int32_t)y :
         (int32_t)((int64_t)y - INT64_C(4294967296));
     memcpy(position, result, sizeof(result));

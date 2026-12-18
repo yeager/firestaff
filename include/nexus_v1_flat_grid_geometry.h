@@ -14,7 +14,8 @@ int nexus_v1_grid_cell_vertices(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, Nexus_V1_GridVertex vertices[4]);
 
 /* Resolve a cell-centered entity position. The source height at zero
- * within-cell offsets follows SH-2 0601ac76..0601ad9a. The caller supplies
+ * within-cell offsets averages selected adjacent heights per SH-2
+ * 0601ac76..0601ad9a. The caller supplies
  * the independently owned vertical offset. Output is unchanged on failure. */
 int nexus_v1_grid_center_position(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3]);
