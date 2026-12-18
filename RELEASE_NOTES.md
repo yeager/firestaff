@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB Amiga loose-graphics rollback test fixture.
+
 - Update CSB Amiga inventory mouth and eye borders from the active champion.
 - Remember the CSB A35M startup language locally and allow Alt to reopen the selector.
 - Correct CSB FM Towns palette and inventory hatch verification.

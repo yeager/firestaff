@@ -3006,4 +3006,5 @@ settings. See the startup-language note in docs/csb.
 Resolve the remaining source-backed F0292 and palette test failures in the
 original-media HUD baseline. The live portrait checks now pass.
 
-The A33 handoff also retains two earlier rollback and DB2 fixture failures.
+The A33 handoff passes with the matching Swedish catalog and the corrected
+loose-graphics rollback fixture.

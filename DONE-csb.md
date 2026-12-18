@@ -4078,3 +4078,16 @@ The focused F31 palette and inventory hatch assertions follow the source
 creature replacements and screen-anchored hatch. Both languages passed
 these checks with matching M11 and test headers. Other libraries in that
 focused run were older, so the complete F31 suite remains unverified.
+
+## CSB Amiga rollback and consistent FM Towns verification
+
+The A33 rollback test now obtains a private graphics copy from the
+loose source when no in-memory archive copy exists. With the Swedish
+catalog configured, A33 passed 435 checks with two skips. The earlier
+DB2 failure was caused by the missing catalog override.
+
+A consistent trv2 M11 build of the CSB changes confirmed the F31E/J
+CDDA, palette and inventory checks against original CUE/BIN media.
+Compared with the preceding build, the handoff failures fell from
+37 to 33 for English and 17 to 13 for Japanese, with no new failure
+lines. Full F31 handoff parity remains open.
