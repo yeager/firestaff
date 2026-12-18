@@ -14760,3 +14760,11 @@ and the copied fields.
 
 The selected field is patched before the native call. Paired tests verify
 the operand and the nested regional return addresses.
+
+## 2026-12-18 — follow the nested list item service
+
+The shared item service accepts the list caller's saved fields and return
+frames through the regional address and scale helpers. Paired tests check
+the live registers and stack at JP $5471 / US $53F7. The offline checker
+also compares the service call's source instructions and stack writes.
+Live tests reject changes to either byte of the checked caller frames.
