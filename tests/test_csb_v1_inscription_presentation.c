@@ -562,6 +562,28 @@ static void test_f0379_rest_center(void)
 
 int main(void)
 {
+    {
+        /* Minimal C696 records for F31 C017, including a clipped parent. */
+        unsigned char layout[44] = {0};
+        CSB_V1_F31HandNameGeometry geometry;
+        put16(layout, 0xfc0d); put16(layout + 2, 2);
+        put16(layout + 4, 1); put16(layout + 6, 2);
+        put16(layout + 8, 16); put16(layout + 10, 17);
+        put16(layout + 12, 9); put16(layout + 14, 0);
+        put16(layout + 16, 320); put16(layout + 18, 200);
+        put16(layout + 20, 1); put16(layout + 22, 1);
+        put16(layout + 28, 9); put16(layout + 30, 2);
+        put16(layout + 32, 87); put16(layout + 34, 6);
+        put16(layout + 36, 1); put16(layout + 38, 16);
+        put16(layout + 40, 233); put16(layout + 42, 33);
+        check(csb_v1_media720_f31_hand_name_geometry(layout, sizeof(layout),
+                  0, &geometry) && geometry.x == 233 && geometry.clear_y == 33 &&
+              geometry.clear_width == 87 && geometry.clear_height == 6 &&
+              geometry.japanese_y == 23, "F31J C017 clipped text baseline");
+        put16(layout + 38, 2);
+        check(!csb_v1_media720_f31_hand_name_geometry(layout, sizeof(layout),
+                  0, &geometry), "F31J C017 rejects an unrelated parent");
+    }
     test_f0379_rest_center();
     test_f31_music_button();
     test_f31_floor_click_boxes();

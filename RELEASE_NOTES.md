@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve CSB Atari ST top and bottom palette banks during gameplay.
+- Preserve the exact Paula clock ratio for CSB Amiga stereo playback.
+- Correct CSB F31J held-object name geometry.
+
 - Correct FM Towns Shift-JIS glyph selection for second-row characters.
 - Drive CSB Atari ST gameplay VBlank from elapsed host time and respect its input wait cadence.
 

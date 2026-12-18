@@ -84376,7 +84376,7 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
                                                 unsigned char* framebuffer,
                                                 int framebufferWidth,
                                                 int framebufferHeight) {
-    int nameX, nameY, fmtowns_ja;
+    int nameX, nameY, fmtowns_ja, japaneseNameY = 0;
     char objectName[16];
     DM1_V1_LayoutZoneRectPc34 nameRect;
     if (!state || !framebuffer || state->showDebugHUD ||
@@ -84401,10 +84401,18 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
             CSB_V1_VARIANT_FMTOWNS_JA;
     nameRect = dm1_v1_leader_hand_object_name_rect_pc34();
     if (fmtowns_ja) {
-        /* ReDMCSB COORD.C F0635: C017 in F31J is (233,31,87,16).
-         * OBJECT.C F0035 clears the entire zone before F0034 prints. */
-        nameRect.y = 31;
-        nameRect.h = 16;
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        CSB_V1_F31HandNameGeometry geometry;
+        /* Original F31J C696 C016/C017 is (233,33,87,6).
+         * OBJECT.C F0035 clears that zone. F0644 may print above it. */
+        if (!csb_v1_media720_f31_hand_name_geometry(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                0, &geometry)) return;
+        nameRect.x = geometry.x;
+        nameRect.y = geometry.clear_y;
+        nameRect.w = geometry.clear_width;
+        nameRect.h = geometry.clear_height;
+        japaneseNameY = geometry.japanese_y;
     }
     nameX = nameRect.x;
     nameY = nameRect.y;
@@ -84443,8 +84451,11 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         length = strlen(nativeName);
         if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
             csb_v1_f31j_f0818_is_japanese((const uint8_t *)nativeName, length + 1u)) {
+            /* F0040/F0635 clips the measured 16px height to C017's
+             * 6px. TEXT2.C F0644 then anchors the Japanese glyph at
+             * the resulting bottom (38) minus 15. */
             (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
-                framebufferWidth, framebufferHeight, nameX, nameY,
+                framebufferWidth, framebufferHeight, nameX, japaneseNameY,
                 (const unsigned char *)nativeName, 0, 4, 0);
             return;
         }

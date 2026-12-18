@@ -451,4 +451,12 @@ int csb_v1_f31j_object_attributes(int kind, unsigned flags,
 int csb_v1_f31e_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type);
 int csb_v1_f31j_creature_name_scroll(uint8_t *text, size_t capacity, int creature_type);
 
+/* F31 C017 is a point in the C016 rectangle. F0635 clips the measured
+ * text height to that rectangle before F0644 positions the glyph. */
+typedef struct CSB_V1_F31HandNameGeometry {
+    int x, clear_y, clear_width, clear_height, japanese_y;
+} CSB_V1_F31HandNameGeometry;
+int csb_v1_media720_f31_hand_name_geometry(const uint8_t *layout, size_t size,
+    int big_endian, CSB_V1_F31HandNameGeometry *out);
+
 #endif

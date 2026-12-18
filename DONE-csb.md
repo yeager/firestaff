@@ -3947,10 +3947,8 @@ remains necessary.
 
 The chooser uses the mixed-width strings from ReDMCSB CEDTDATA.C and
 native ANK/SJIS widths on the 640x400 surface. Button hit regions follow
-G2260. A focused original-ROM probe matches the first and cancel labels
-against the Tsugaru C06 capture. Some full-width glyph shapes still differ
-from that capture and need further investigation. The Japanese source
-selection does not open a save medium.
+G2260. The Japanese source selection does not open a save medium. See
+the Shift-JIS mapping section below for original-ROM comparison.
 
 ## CSB FM Towns Shift-JIS glyph mapping
 
@@ -3967,3 +3965,26 @@ normal speed. Palette interrupts now advance from elapsed host time
 independently of game-loop waits. Focused cadence and interrupt tests
 passed on trv2. Full host-runtime timing and physical display behavior
 remain to be verified.
+
+
+## CSB Atari ST dungeon palette banks
+
+The gameplay display retains the initial palette for the top and bottom
+bands and uses the selected light palette for the middle band, following
+BASE.C Timer B. Inventory and dialogs use the unswitched palette.
+Focused pixel tests and M11 syntax checks passed on trv2. Matching
+original captures and full host-runtime verification remain open.
+
+## CSB Amiga stereo sample timing
+
+Stereo resampling and buffer sizing retain the Paula clock ratio rather
+than rounding the source rate first. Focused tests checked each output
+sample for four periods and rejected short buffers. The existing
+3,579,545 Hz clock assumption remains. Physical playback was not checked.
+
+## CSB F31J held-object name geometry
+
+The held-name clear rectangle is read from the native C696 layout.
+F0635/F0644 clipping gives the Japanese glyph its source baseline.
+A focused original-media geometry probe and unit tests passed. The full
+M11 original-media integration test remains unrun.

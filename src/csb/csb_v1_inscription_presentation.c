@@ -481,6 +481,38 @@ static int layout_record(const uint8_t *layout, size_t size, int be,
     return 0;
 }
 
+int csb_v1_media720_f31_hand_name_geometry(const uint8_t *layout, size_t size,
+    int be, CSB_V1_F31HandNameGeometry *out)
+{
+    CSB_V1_LayoutRecordView root, screen, box, point;
+    int width, height;
+    if (!out || !layout_record(layout, size, be, 1, &root) ||
+        root.type != 9 || root.parent != 0 ||
+        !layout_record(layout, size, be, 2, &screen) ||
+        screen.type != 1 || screen.parent != 1 ||
+        !layout_record(layout, size, be, 16, &box) ||
+        box.type != 9 || box.parent != 2 ||
+        !layout_record(layout, size, be, 17, &point) ||
+        point.type != 1 || point.parent != 16 ||
+        screen.data1 != 0 || screen.data2 != 0 ||
+        point.data1 < 0 || point.data2 < 0 ||
+        point.data1 >= root.data1 || point.data2 >= root.data2)
+        return 0;
+    width = box.data1;
+    height = box.data2;
+    if (width > root.data1 - point.data1) width = root.data1 - point.data1;
+    if (height > root.data2 - point.data2) height = root.data2 - point.data2;
+    if (width <= 0 || height <= 0 || height > 16) return 0;
+    /* COORD.C F0635 clips the measured bitmap to C016. TEXT2.C F0644
+     * anchors a 16-row Japanese glyph at the clipped bottom minus 15. */
+    out->x = point.data1;
+    out->clear_y = point.data2;
+    out->clear_width = width;
+    out->clear_height = height;
+    out->japanese_y = point.data2 + height - 16;
+    return 1;
+}
+
 int csb_v1_media720_f0635_amiga_panel_anchor(
     const uint8_t *layout, size_t size, int zone, int required_type,
     int w, int h, int *x, int *y)

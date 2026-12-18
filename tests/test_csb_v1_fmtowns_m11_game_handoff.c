@@ -1108,8 +1108,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
     unsigned short old_thing;
     int old_present, wrong = 0, top;
     if (!view || !view->originalFontAvailable || !view->csbBootProfile) return 0;
-    top = ((const CSB_V1_BootProfile *)view->csbBootProfile)->variant_id ==
-        CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
+    top = 33;
     memcpy(old_name, view->leaderHandObjectName, sizeof(old_name));
     old_thing = view->leaderHandThing;
     old_present = view->leaderHandObjectPresent;
@@ -1126,9 +1125,29 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
                 if (frame[(top + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u))
                     ++wrong;
             }
-    /* F0035 clears all of C017, including the 16-pixel F31J zone. */
-    for (int y = top; y < top + (top == 31 ? 16 : 6); ++y)
+    /* F0035 clears the original 87x6 C017 on both F31 editions. */
+    for (int y = top; y < top + 6; ++y)
         if (frame[y * 320 + 319] != 0u) ++wrong;
+    if (((const CSB_V1_BootProfile *)view->csbBootProfile)->variant_id ==
+            CSB_V1_VARIANT_FMTOWNS_JA && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+        uint8_t glyph[32], glyph_width, glyph_height;
+        size_t glyph_size;
+        /* Inject one SJIS glyph to check the F0635-clipped F0644 baseline.
+         * This is a presentation probe, not a naturally held object. */
+        strcpy(view->leaderHandObjectName, "\x82\xc7");
+        memset(frame, 0x5a, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        if (fmtowns_bios_host_fetch_sjis_glyph_pc34(0x82, 0xc7, glyph,
+                sizeof(glyph), &glyph_size, &glyph_width, &glyph_height) !=
+                FMTOWNS_BIOS_HOST_OK || glyph_size != 32 ||
+            glyph_width != 16 || glyph_height != 16) ++wrong;
+        else for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x) {
+                int ink = glyph[y * 2 + x / 8] & (0x80u >> (x & 7));
+                if (frame[(23 + y) * 320 + 233 + x] != (ink ? 4u : 0u))
+                    ++wrong;
+            }
+    }
     memcpy(view->leaderHandObjectName, old_name, sizeof(old_name));
     view->leaderHandThing = old_thing;
     view->leaderHandObjectPresent = old_present;
