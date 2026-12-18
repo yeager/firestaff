@@ -4,6 +4,7 @@
 
 - Correct CSB native wall, background and side-door composition, and inventory chest and slot presentation.
 - Preserve the CSB source order for blocked archenemy movement.
+- Advance native Theron startup and support original regional CDDA tracks. Full dungeon play remains under development.
 
 - Native Theron launch now accepts the original US and Japanese ZIP layouts in memory.
 - Correct CSB group turns when scent paths are blocked.

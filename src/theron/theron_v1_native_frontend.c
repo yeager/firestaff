@@ -39,6 +39,7 @@ struct TheronV1NativeFrontend {
     size_t ccd_size,img_size;
     const uint8_t *jp_audio13,*jp_audio17;
     size_t jp_size13,jp_size17;
+    char *jp_zip_path;
     uint16_t vector;
     uint8_t control;
     TheronV1HostPointerPad pointer;
@@ -102,7 +103,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         ((c->jp_audio13!=NULL)!=(c->jp_size13!=0)) ||
         ((c->jp_audio17!=NULL)!=(c->jp_size17!=0)) ||
         ((c->jp_audio13!=NULL)!=(c->jp_audio17!=NULL)) ||
-        (c->jp_audio13 && (c->cue || c->ccd || c->ccd_bytes))) return NULL;
+        (c->jp_audio13 && (c->cue || c->ccd || c->ccd_bytes)) ||
+        (c->jp_zip_path && !c->jp_audio13)) return NULL;
     TheronV1NativeFrontend *s=calloc(1,sizeof *s);
     if (!s) return NULL;
     s->viewport=c->viewport; s->mouse=c->mouse;
@@ -120,6 +122,11 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
     s->img_bytes=c->img_bytes; s->img_size=c->img_size;
     s->jp_audio13=c->jp_audio13; s->jp_size13=c->jp_size13;
     s->jp_audio17=c->jp_audio17; s->jp_size17=c->jp_size17;
+    if (c->jp_zip_path) {
+        size_t n=strlen(c->jp_zip_path);
+        if (!n || n>=4096u || !(s->jp_zip_path=malloc(n+1u))) goto fail;
+        memcpy(s->jp_zip_path,c->jp_zip_path,n+1u);
+    }
     s->track02=theron_v1_cd_media_open(c->track02,c->size02,c->md5_02);
     s->track19=theron_v1_cd_media_open_track19(c->track19,c->size19,c->md5_19);
     if (!s->track02 || !s->track19 ||
@@ -281,7 +288,9 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
             (s->ccd_bytes && !theron_v1_native_boot_bridge_bind_cdda_clonecd_bytes(
                 s->bridge,s->ccd_bytes,s->ccd_size,s->img_bytes,s->img_size)) ||
             (s->jp_audio13 && !theron_v1_native_boot_bridge_bind_cdda_jp_original(
-                s->bridge,s->jp_audio13,s->jp_size13,s->jp_audio17,s->jp_size17)))
+                s->bridge,s->jp_audio13,s->jp_size13,s->jp_audio17,s->jp_size17)) ||
+            (s->jp_zip_path && !theron_v1_native_boot_bridge_enable_cdda_jp_zip(
+                s->bridge,s->jp_zip_path)))
             return failed(s);
         return THERON_FRONTEND_STEP;
     }
@@ -348,6 +357,7 @@ void theron_v1_native_frontend_close(TheronV1NativeFrontend *s)
     theron_v1_cd_subchannel_close(s->subchannel);
     free(s->psg_events);
     free(s->pixels);
+    free(s->jp_zip_path);
     free(s);
 }
 

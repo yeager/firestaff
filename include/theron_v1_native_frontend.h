@@ -22,7 +22,7 @@ typedef struct {
     bool direct_start, mouse;
     /* Optional original audio track descriptors, paired by region. */
     const char *cue, *ccd, *img;
-    /* Optional original US CloneCD subchannel image. Copied and verified
+    /* Optional original US CloneCD subchannel image. Verified and copied
      * during open, so the caller may release it after open returns. */
     const uint8_t *subchannel;
     size_t subchannel_size;
@@ -34,6 +34,9 @@ typedef struct {
      * with the path-based CUE and CloneCD descriptors. */
     const uint8_t *jp_audio13,*jp_audio17;
     size_t jp_size13,jp_size17;
+    /* Optional original JP ZIP pathname for other audio tracks. The path
+     * is copied on open. Members are authenticated before playback. */
+    const char *jp_zip_path;
 } TheronV1NativeFrontendConfig;
 
 typedef enum {

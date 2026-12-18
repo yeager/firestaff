@@ -14487,3 +14487,10 @@ The CD drive now returns and clears the reference's 18-byte REQUEST SENSE
 response for a stopped-transport PAUSE error.
 
 The held-Run path executes the $4CBF VDC control writes and returns to $4860 on JP and US.
+
+The held-Run path completes the $4860 display-flag routine and returns to $5CE4 on JP and US.
+
+Original regional CDDA tracks are available from ZIP or loose media. All 17 audio tracks are covered by original-media regression tests.
+The $5CE4 sprite work-area initializer now executes through $5280 on JP and US.
+The $5280 sprite-list caller and pointer writer now reach $5246 on JP and US.
+The $5246 sprite record builder reaches $5214 on JP and US.

@@ -332,6 +332,12 @@ bool theron_v1_native_boot_bridge_bind_cdda_jp_original(TheronV1NativeBootBridge
     return theron_v1_native_cdda_bind_jp_original(&b->cdda,b->stage.runtime.cd,
         &b->power->adpcm_bus,a,na,c,nc);
 }
+bool theron_v1_native_boot_bridge_enable_cdda_jp_zip(TheronV1NativeBootBridge *b,
+    const char *path)
+{
+    return b && !b->started && !b->failed && !b->boundary &&
+        theron_v1_native_cdda_enable_jp_zip(&b->cdda,path);
+}
 bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *b,const char *cue)
 {
     if (!b || b->started || b->failed || b->boundary || !cue ||

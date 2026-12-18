@@ -238,7 +238,8 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         .ccd_bytes=packed_us ? o->zip.ccd : NULL,.ccd_size=packed_us ? o->zip.ccd_size : 0,
         .img_bytes=packed_us ? o->zip.img : NULL,.img_size=packed_us ? o->zip.img_size : 0,
         .jp_audio13=o->jpzip.audio13,.jp_size13=o->jpzip.size13,
-        .jp_audio17=o->jpzip.audio17,.jp_size17=o->jpzip.size17
+        .jp_audio17=o->jpzip.audio17,.jp_size17=o->jpzip.size17,
+        .jp_zip_path=packed_jp ? archive : NULL
     };
     o->session=theron_v1_native_frontend_open(&c);
     free(subchannel);

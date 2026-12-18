@@ -1,0 +1,179 @@
+#include "theron_v1_native_cdda.h"
+#include "theron_v1_adpcm_dma.h"
+#include "theron_v1_native_zip.h"
+#include "theron_v1_native_jp_zip.h"
+#include "theron_v1_track02.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "theron_v1_cd_toc.h"
+
+static uint64_t sector_tick(uint64_t n)
+{ return (n*UINT64_C(37500)*122892u+16092u)/16093u; }
+static uint8_t bcd(unsigned t)
+{ return (uint8_t)((t/10u)*16u+t%10u); }
+static void check_tracks(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
+{
+    uint64_t tick=0;
+    for (unsigned t=1;t<=18u;t++) {
+        if (t==2u) continue;
+        uint8_t start[10]={0xd8,0,0,0,0,0,0,0,0,0x80};
+        uint8_t end[10]={0xd9,3,0,0,0,0,0,0,0,0x80};
+        uint8_t status; bool done;
+        start[2]=bcd(t); end[2]=bcd(t+1u);
+        assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
+        assert(done && !status);
+        assert(theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
+        assert(done && !status);
+        uint64_t first=sector_tick(c->live.sector);
+        assert(theron_v1_native_cdda_advance(c,first,&done) && !done);
+        tick=first+UINT64_C(236250000)/110u;
+        assert(theron_v1_native_cdda_advance(c,tick,&done) && !done);
+        int16_t l,r; theron_v1_native_cdda_sample(c,tick,&l,&r);
+        uint64_t sample=tick*16093u/(UINT64_C(37500)*209u);
+        uint64_t offset=sample-c->live.sector*588u;
+        const uint8_t *p=NULL;
+        if (t==13u || t==17u) {
+            unsigned i=t==13u ? 0u : 1u;
+            p=c->audio[i]+offset*4u;
+        } else {
+            assert(c->extra[t-1u]);
+            uint64_t pos=(toc->tracks[t-1u].start_lba-c->extra_base[t-1u])*2352u+
+                offset*4u;
+            assert(pos+4u<=c->extra_bytes[t-1u]);
+            p=c->extra[t-1u]+pos;
+        }
+        int16_t el=(int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));
+        int16_t er=(int16_t)((uint16_t)p[2]|((uint16_t)p[3]<<8));
+        assert(l==el && r==er);
+        tick+=1000u;
+    }
+}
+static void run_us(const char *path)
+{
+    TheronV1NativeZip z={0};
+    assert(theron_v1_native_zip_open_us(path,&z));
+    TheronV1CdMedia *m=theron_v1_cd_media_open(z.track02,z.size02,THERON_TRACK02_MD5_US_ISO);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(z.track19,z.size19,"51b40a17b92a30339957ba564aa0015c");
+    TheronV1CdDrive d; Theron_V1_AdpcmDevice dev; TheronV1AdpcmDma dma;
+    TheronV1NativeCdda c={0}; uint8_t enabled=0;
+    assert(m && m19 && theron_v1_cd_drive_bind_disc(&d,m,m19,&z.toc));
+    theron_v1_adpcm_init(&dev); assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    assert(theron_v1_native_cdda_bind_us_clonecd_bytes(&c,&d,&dma,z.ccd,z.ccd_size,z.img,z.img_size));
+    assert(c.audio_borrowed && c.audio[0]==z.img+(size_t)c.start[0]*2352u);
+    check_tracks(&c,&z.toc);
+    theron_v1_native_cdda_close(&c);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m);
+    theron_v1_native_zip_close(&z);
+}
+static void run_jp(const char *path)
+{
+    TheronV1NativeJpZip z={0};
+    assert(theron_v1_native_jp_zip_open(path,&z));
+    TheronV1CdMedia *m=theron_v1_cd_media_open(z.track02,z.size02,THERON_TRACK02_MD5_JP_BIN);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(z.track19,z.size19,"27d54f58154662885bb67d5967e5111e");
+    TheronV1CdDrive d; Theron_V1_AdpcmDevice dev; TheronV1AdpcmDma dma;
+    TheronV1NativeCdda c={0}; uint8_t enabled=0;
+    assert(m && m19 && theron_v1_cd_drive_bind_disc(&d,m,m19,&z.toc));
+    theron_v1_adpcm_init(&dev); assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    assert(theron_v1_native_cdda_bind_jp_original(&c,&d,&dma,z.audio13,z.size13,z.audio17,z.size17));
+    assert(theron_v1_native_cdda_enable_jp_zip(&c,path));
+    assert(!theron_v1_native_cdda_enable_jp_zip(&c,path));
+    check_tracks(&c,&z.toc);
+    theron_v1_native_cdda_close(&c);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m);
+    theron_v1_native_jp_zip_close(&z);
+}
+static uint8_t *read_file(const char *path,size_t *size)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long n=ftell(f); assert(n>0 && n<=16777216L && !fseek(f,0,SEEK_SET));
+    uint8_t *p=malloc((size_t)n); assert(p && fread(p,1,(size_t)n,f)==(size_t)n);
+    fclose(f); *size=(size_t)n; return p;
+}
+static void run_jp_loose(const char *cue,const char *track02,const char *track19)
+{
+    char root[4096]; assert(strlen(cue)<sizeof root);
+    strcpy(root,cue); char *slash=strrchr(root,'/'); assert(slash); *slash=0;
+    size_t n2,n19;
+    uint8_t *a=read_file(track02,&n2),*b=read_file(track19,&n19);
+    TheronV1CdMedia *m=theron_v1_cd_media_open(a,n2,THERON_TRACK02_MD5_JP_ISO);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(b,n19,"f9f069a5e489b91207f3156059b756f1");
+    TheronV1CdToc toc; assert(m && m19 && theron_v1_cd_toc_resolve(cue,root,m,m19,&toc));
+    TheronV1CdDrive d; Theron_V1_AdpcmDevice dev; TheronV1AdpcmDma dma;
+    TheronV1NativeCdda c={0}; uint8_t enabled=0;
+    assert(theron_v1_cd_drive_bind_disc(&d,m,m19,&toc));
+    theron_v1_adpcm_init(&dev); assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    assert(theron_v1_native_cdda_bind(&c,&d,&dma,cue,THERON_TRACK02_MD5_JP_ISO));
+    check_tracks(&c,&toc);
+    theron_v1_native_cdda_close(&c);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m); free(a); free(b);
+}
+static uint8_t *read_user_data(FILE *f,uint32_t first,unsigned count)
+{
+    uint8_t *p=malloc((size_t)count*2048u),sector[2352]; assert(p);
+    assert(!fseek(f,(long)first*2352L,SEEK_SET));
+    for (unsigned i=0;i<count;i++) {
+        assert(fread(sector,1,sizeof sector,f)==sizeof sector);
+        memcpy(p+(size_t)i*2048u,sector+16,2048u);
+    }
+    return p;
+}
+static void run_us_loose(const char *ccd,const char *img)
+{
+    TheronV1CdToc toc; assert(theron_v1_cd_toc_resolve_us_clonecd(ccd,&toc));
+    FILE *f=fopen(img,"rb"); assert(f);
+    uint8_t *a=read_user_data(f,toc.tracks[1].start_lba,3221u);
+    uint8_t *b=read_user_data(f,toc.tracks[18].start_lba,2922u); fclose(f);
+    TheronV1CdMedia *m=theron_v1_cd_media_open(a,3221u*2048u,THERON_TRACK02_MD5_US_ISO);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(b,2922u*2048u,"51b40a17b92a30339957ba564aa0015c");
+    TheronV1CdDrive d; Theron_V1_AdpcmDevice dev; TheronV1AdpcmDma dma;
+    TheronV1NativeCdda c={0}; uint8_t enabled=0;
+    assert(m && m19 && theron_v1_cd_drive_bind_disc(&d,m,m19,&toc));
+    theron_v1_adpcm_init(&dev); assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    assert(theron_v1_native_cdda_bind_us_clonecd(&c,&d,&dma,ccd,img));
+    check_tracks(&c,&toc);
+    theron_v1_native_cdda_close(&c);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m); free(a); free(b);
+}
+static void run_jp_original(const char *cue)
+{
+    char root[4096],p2[4096],p19[4096];
+    assert(strlen(cue)+20u<sizeof root);
+    strcpy(root,cue);
+    char *ext=strrchr(root,'.'); assert(ext && !strcmp(ext,".cue")); *ext=0;
+    snprintf(p2,sizeof p2,"%s (Track 02).bin",root);
+    snprintf(p19,sizeof p19,"%s (Track 19).bin",root);
+    char *slash=strrchr(root,'/'); assert(slash); *slash=0;
+    size_t n2,n19;
+    uint8_t *a=read_file(p2,&n2),*b=read_file(p19,&n19);
+    TheronV1CdMedia *m=theron_v1_cd_media_open(a,n2,THERON_TRACK02_MD5_JP_BIN);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(b,n19,"27d54f58154662885bb67d5967e5111e");
+    TheronV1CdToc toc;
+    assert(m && m19 && theron_v1_cd_toc_resolve(cue,root,m,m19,&toc));
+    assert(theron_v1_jp_original_toc_matches(&toc));
+    TheronV1CdDrive d; Theron_V1_AdpcmDevice dev; TheronV1AdpcmDma dma;
+    TheronV1NativeCdda c={0}; uint8_t enabled=0;
+    assert(theron_v1_cd_drive_bind_disc(&d,m,m19,&toc));
+    theron_v1_adpcm_init(&dev); assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    assert(theron_v1_native_cdda_bind(&c,&d,&dma,cue,THERON_TRACK02_MD5_JP_ISO));
+    check_tracks(&c,&toc);
+    theron_v1_native_cdda_close(&c);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m); free(a); free(b);
+}
+int main(void)
+{
+    const char *us=getenv("FIRESTAFF_THERON_US_ZIP"),*jp=getenv("FIRESTAFF_THERON_JP_ZIP");
+    const char *ccd=getenv("FIRESTAFF_THERON_US_CCD"),*img=getenv("FIRESTAFF_THERON_US_IMG");
+    const char *cue=getenv("FIRESTAFF_THERON_JP_CUE"),*p2=getenv("FIRESTAFF_THERON_TRACK02_JP_ISO");
+    const char *p19=getenv("FIRESTAFF_THERON_JP_TRACK19");
+    const char *original=getenv("FIRESTAFF_THERON_JP_ORIGINAL_CUE");
+    if (!us && !jp && !(ccd && img) && !(cue && p2 && p19) && !original) return 77;
+    if (us) run_us(us);
+    if (jp) run_jp(jp);
+    if (ccd && img) run_us_loose(ccd,img);
+    if (cue && p2 && p19) run_jp_loose(cue,p2,p19);
+    if (original) run_jp_original(original);
+    puts("PASS: original regional CDDA audio tracks"); return 0;
+}

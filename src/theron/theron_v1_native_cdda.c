@@ -2,6 +2,8 @@
 #include "theron_v1_adpcm_dma.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_jp_original_disc.h"
+#include "firestaff_zip_extract.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,8 +51,22 @@ static bool seek(TheronV1NativeCdda *c,uint64_t tick,uint32_t start,uint32_t end
     TheronV1CddaEvent e={tick,sector+latency,start,end,mode};
     return event(c,e);
 }
+static char *copy_path(const char *path)
+{
+    if (!path) return NULL;
+    size_t n=strlen(path);
+    if (!n || n>=4096u) return NULL;
+    char *copy=malloc(n+1u);
+    if (copy) memcpy(copy,path,n+1u);
+    return copy;
+}
 static uint8_t *load_audio(const Theron_CddaHandoff *h,const char *md5,size_t *size)
 {
+    /* All admitted original BIN and legacy WAVE members fit this bound.
+     * Reject a replaced oversized file before allocating its contents. */
+    if (!h || !size || !h->audio_file_bytes || h->audio_file_bytes>80u*1024u*1024u ||
+        h->audio_start_byte>h->audio_file_bytes ||
+        h->audio_data_bytes>h->audio_file_bytes-h->audio_start_byte) return NULL;
     FILE *f=fopen(h->audio_path,"rb");
     if (!f) return NULL;
     uint8_t *p=malloc(h->audio_file_bytes);
@@ -72,21 +88,27 @@ static uint8_t *load_audio(const Theron_CddaHandoff *h,const char *md5,size_t *s
 static bool matching_data(const Theron_CddaHandoff *h,const TheronV1CdMedia *m)
 {
     FILE *f=fopen(h->track02_path,"rb");
-    const size_t size=6596608u;
     if (!f) return false;
-    uint8_t *p=malloc(size);
-    bool ok=p && fread(p,1,size,f)==size && fgetc(f)==EOF && !ferror(f);
-    fclose(f);
-    if (!ok || !theron_v1_track02_raw_bytes_match_md5(p,size,THERON_TRACK02_MD5_JP_ISO) ||
-        theron_v1_cd_media_sector_count(m)!=size/2048u) {
-        free(p); return false;
+    uint8_t *p=NULL;
+    TheronV1CdMedia *cue_media=NULL;
+    bool ok=false;
+    if (fseek(f,0,SEEK_END)) goto done;
+    long n=ftell(f);
+    if ((n!=6596608L && n!=8102640L) || fseek(f,0,SEEK_SET)) goto done;
+    p=malloc((size_t)n);
+    if (!p || fread(p,1,(size_t)n,f)!=(size_t)n || fgetc(f)!=EOF || ferror(f)) goto done;
+    const char *md5=n==6596608L ? THERON_TRACK02_MD5_JP_ISO : THERON_TRACK02_MD5_JP_BIN;
+    cue_media=theron_v1_cd_media_open(p,(size_t)n,md5);
+    size_t sectors=theron_v1_cd_media_sector_count(m);
+    if (!cue_media || theron_v1_cd_media_sector_count(cue_media)!=sectors) goto done;
+    for (size_t i=0;i<sectors;i++) {
+        uint8_t a[2048],b[2048];
+        if (!theron_v1_cd_media_read_sector(cue_media,i,a) ||
+            !theron_v1_cd_media_read_sector(m,i,b) || memcmp(a,b,sizeof a)) goto done;
     }
-    uint8_t sector[2048];
-    for (size_t i=0;i<size/2048u;i++) {
-        if (!theron_v1_cd_media_read_sector(m,i,sector) ||
-            memcmp(sector,p+i*2048u,2048u)) { free(p); return false; }
-    }
-    free(p); return true;
+    ok=true;
+done:
+    theron_v1_cd_media_close(cue_media); free(p); fclose(f); return ok;
 }
 bool theron_v1_native_cdda_bind(TheronV1NativeCdda *c,TheronV1CdDrive *d,
     TheronV1AdpcmDma *dma,const char *cue,const char *md5)
@@ -101,11 +123,17 @@ bool theron_v1_native_cdda_bind(TheronV1NativeCdda *c,TheronV1CdDrive *d,
     uint8_t cue_bytes[65536];
     if (!cf) return false;
     size_t cue_size=fread(cue_bytes,1,sizeof cue_bytes,cf);
-    bool cue_ok=!ferror(cf) && fgetc(cf)==EOF &&
+    bool complete=!ferror(cf) && fgetc(cf)==EOF;
+    bool original=complete && cue_size==2363u &&
         theron_v1_track02_raw_bytes_match_md5(cue_bytes,cue_size,
+            "85706e7c2f658bc2792511d618dfc7a5");
+    /* Legacy WAVs are decoded from lossy OGG companions. Retain the
+     * historical paired CUE only as a documented fallback. */
+    bool legacy=complete && theron_v1_track02_raw_bytes_match_md5(cue_bytes,cue_size,
             "72aeb5deb8410c34af802ea73aa88f38");
     fclose(cf);
-    if (!cue_ok) return false;
+    if ((!original && !legacy) ||
+        (original && !theron_v1_jp_original_toc_matches(&d->toc))) return false;
     TheronV1NativeCdda tmp={.play_mode=1u};
     for (unsigned i=0;i<2;i++) {
         unsigned t=tracks[i];
@@ -120,9 +148,16 @@ bool theron_v1_native_cdda_bind(TheronV1NativeCdda *c,TheronV1CdDrive *d,
         if ((uint64_t)(tmp.end[i]-tmp.start[i])*2352u < h.audio_data_bytes ||
             (uint64_t)(tmp.end[i]-tmp.start[i])*2352u-h.audio_data_bytes>=2352u)
             goto fail;
-        tmp.audio[i]=load_audio(&h,hashes[i],&tmp.bytes[i]);
+        const char *hash=original ?
+            (i ? "77e3f7b35a8fe89f2800023b1452d7ea" : "6e9a05c80a62e57b31262dfadaa2aa02") :
+            hashes[i];
+        if (original && (h.audio_is_vorbis ||
+            h.audio_file_bytes!=theron_v1_jp_original_track_size(t))) goto fail;
+        tmp.audio[i]=load_audio(&h,hash,&tmp.bytes[i]);
         if (!tmp.audio[i]) goto fail;
     }
+    tmp.jp_cue_path=copy_path(cue);
+    if (!tmp.jp_cue_path) goto fail;
     tmp.bound=true; tmp.drive=d; tmp.dma=dma;
     *c=tmp; d->cdda=c; dma->cdda=c; return true;
 fail:
@@ -186,6 +221,8 @@ bool theron_v1_native_cdda_bind_us_clonecd(TheronV1NativeCdda *c,
         tmp.audio[i]=image_span(f,tmp.start[i],tmp.end[i]-tmp.start[i],hashes[i]);
         if (!tmp.audio[i]) goto fail;
     }
+    tmp.us_img_path=copy_path(img);
+    if (!tmp.us_img_path) goto fail;
     fclose(f); tmp.bound=true; tmp.drive=d; tmp.dma=dma;
     *c=tmp; d->cdda=c; dma->cdda=c; return true;
 fail:
@@ -225,6 +262,16 @@ bool theron_v1_native_cdda_bind_us_clonecd_bytes(TheronV1NativeCdda *c,
             goto fail;
         }
     }
+    /* The complete original IMG is authenticated above and remains live
+     * until close. Borrow its audio spans instead of copying them. */
+    for (unsigned t=1;t<=18u;t++) {
+        if (t==2u || t==13u || t==17u) continue;
+        size_t off=(size_t)lba[t-1u]*2352u;
+        size_t len=(size_t)(lba[t]-lba[t-1u])*2352u;
+        if (off>img_size || len>img_size-off) goto fail;
+        tmp.extra[t-1u]=img+off; tmp.extra_bytes[t-1u]=len;
+        tmp.extra_base[t-1u]=lba[t-1u]; tmp.extra_end[t-1u]=lba[t];
+    }
     for (unsigned i=0;i<2u;i++) {
         unsigned track=i ? 17u : 13u;
         tmp.start[i]=lba[track-1u]; tmp.end[i]=lba[track];
@@ -232,14 +279,139 @@ bool theron_v1_native_cdda_bind_us_clonecd_bytes(TheronV1NativeCdda *c,
         size_t off=(size_t)tmp.start[i]*2352u;
         if (off>img_size || tmp.bytes[i]>img_size-off ||
             !theron_v1_track02_raw_bytes_match_md5(img+off,tmp.bytes[i],hashes[i])) goto fail;
-        tmp.audio[i]=malloc(tmp.bytes[i]);
-        if (!tmp.audio[i]) goto fail;
-        memcpy(tmp.audio[i],img+off,tmp.bytes[i]);
+        tmp.audio[i]=(uint8_t *)(img+off);
+        tmp.audio_borrowed=true;
     }
     tmp.bound=true; tmp.drive=d; tmp.dma=dma;
     *c=tmp; d->cdda=c; dma->cdda=c; return true;
 fail:
-    free(tmp.audio[0]); free(tmp.audio[1]); return false;
+    return false;
+}
+/* MD5 of each original JP Rev 1 BIN, including stored INDEX 00.
+ * Track 02 and 19 are data and are never admitted as PCM. */
+static const char *const jp_audio_md5[19]={
+    "94b35e830f55eb6ec03222eb081b6763",NULL,
+    "01ab0d75a20c7bf187e64b74d5d03de1","713c8d4508e9d46823e92c7ec0bfee3f",
+    "c1c4bf386d31f2796e71d7105ef79401","425166a23030f1383b0e844aabd4d079",
+    "89fc2e16dbb5a641e4328fa4bc46149e","60b6b1ffde9e7d8f917588a2af3ee45c",
+    "2e99a2f0665e2bfca3fa1ab5b1e398e8","943edfed43d6896d0ecbc842b0679db9",
+    "cab482776ffa43b0d51038ae100fcc0a","3ef494e21ad5d11ef16a511c31e3bd5a",
+    "6e9a05c80a62e57b31262dfadaa2aa02","ad5498ca1f608c0f8269342bd08894d7",
+    "bd9811d60f31a253f33339e63a75ff55","23c5ebab1e6078a376b04534b6a285f2",
+    "77e3f7b35a8fe89f2800023b1452d7ea","aa6593c7308051452916589bd8bc8f94",NULL
+};
+static bool load_jp_extra(TheronV1NativeCdda *,const TheronV1CdToc *,unsigned);
+bool theron_v1_native_cdda_enable_jp_zip(TheronV1NativeCdda *c,const char *path)
+{
+    if (!c || !c->bound || c->jp_zip_path || c->jp_cue_path || !path ||
+        !theron_v1_jp_original_toc_matches(&c->drive->toc) ||
+        theron_v1_cd_media_region(c->drive->media)!=1u) return false;
+    size_t n=strlen(path);
+    if (!n || n>=4096u) return false;
+    char *copy=malloc(n+1u);
+    if (!copy) return false;
+    memcpy(copy,path,n+1u); c->jp_zip_path=copy;
+    /* Authenticate and map audio before playback. Decompression on the
+     * emulation thread during a seek would interrupt frame and audio timing. */
+    for (unsigned t=1;t<=18u;t++) {
+        if (t==2u || t==13u || t==17u) continue;
+        if (!load_jp_extra(c,&c->drive->toc,t)) {
+            for (unsigned i=0;i<19u;i++) if (c->extra_mapped[i]) {
+                firestaff_zip_free_mapped((uint8_t *)c->extra[i],c->extra_bytes[i]);
+                c->extra[i]=NULL; c->extra_bytes[i]=0; c->extra_mapped[i]=false;
+            }
+            free(c->jp_zip_path); c->jp_zip_path=NULL;
+            return false;
+        }
+    }
+    return true;
+}
+/* Original US CloneCD raw spans, independently hashed from the pinned IMG.
+ * These hashes also authenticate loose files reopened after binding. */
+static const char *const us_audio_md5[19]={
+    "520a4478e1457603173dd8a175fe67a5",NULL,
+    "f41e41bf86f85bbf212001863108841a","60353009a1a30b43b956182a79c3385f",
+    "c1c4bf386d31f2796e71d7105ef79401","425166a23030f1383b0e844aabd4d079",
+    "89fc2e16dbb5a641e4328fa4bc46149e","60b6b1ffde9e7d8f917588a2af3ee45c",
+    "2e99a2f0665e2bfca3fa1ab5b1e398e8","943edfed43d6896d0ecbc842b0679db9",
+    "cab482776ffa43b0d51038ae100fcc0a","3ef494e21ad5d11ef16a511c31e3bd5a",
+    "6e9a05c80a62e57b31262dfadaa2aa02","ad5498ca1f608c0f8269342bd08894d7",
+    "bd9811d60f31a253f33339e63a75ff55","23c5ebab1e6078a376b04534b6a285f2",
+    "ab9e3d95b9913de6390af91f78732ca7","a08ec1edd557f9f9b07450d2a7fdf9f4",NULL
+};
+/* PCM WAVE companions used by the original loose JP CUE. Full-file
+ * hashes are from the existing verified media set, including RIFF headers.
+ * Raw BIN companions are checked against jp_audio_md5 instead. */
+static const char *const jp_wave_md5[19]={
+    "bd047efbcb8f5f5123d5c056f1df4d0c",NULL,
+    "29ed2ae88109ae46f535254f88298557","cb8fbf319d4d0846f35f08325bd12408",
+    "56a722002493ed4ead7e39c735a1ed09","d3ddef7fa7bdeb3381d8965a374481cc",
+    "fd717adb6469d9bfe206264502aa4e39","789a2663b1f8bbce9f7db1b6d1d807a9",
+    "37dda4b30e5cb338d33eb71315faf5e2","ff5f97da44fdc5e9d605fd39b602408e",
+    "0e39121d3edbca816b58687925bc2c8f","f75880ccab1b254dbfaabb44376d212d",
+    "66282bfef04330e0a273e2f4ff15ec01","3378e9cc06c00ec8857a184ad77f83fd",
+    "0eb1890588230a8fa3bd28d2e37968d8","74beda70148966d4ef51ef9c0c11f072",
+    "57c003822ea247a7ca7b1e614585c8de","644c59d0e8b9c075d7e386efcc2e1b2d",NULL
+};
+static bool load_loose_extra(TheronV1NativeCdda *c,const TheronV1CdToc *toc,unsigned t)
+{
+    if (t<1u || t>18u || (toc->tracks[t-1u].control&4u)) return false;
+    uint32_t base=toc->tracks[t-1u].start_lba,end=toc->tracks[t].start_lba;
+    if (end<=base) return false;
+    size_t size=0;
+    uint8_t *data=NULL;
+    if (c->us_img_path && us_audio_md5[t-1u]) {
+        FILE *f=fopen(c->us_img_path,"rb");
+        if (!f) return false;
+        if (!fseek(f,0,SEEK_END) && ftell(f)==417971568L)
+            data=image_span(f,base,end-base,us_audio_md5[t-1u]);
+        fclose(f);
+        size=(size_t)(end-base)*2352u;
+    } else if (c->jp_cue_path && jp_audio_md5[t-1u]) {
+        Theron_CddaHandoff h;
+        if (theron_v1_cdda_handoff_from_verified_media(c->jp_cue_path,
+                THERON_TRACK02_MD5_JP_ISO,t,&h)!=THERON_TRACK01_CDDA_AVAILABLE ||
+            h.audio_is_vorbis || h.audio_file_bytes>80u*1024u*1024u ||
+            h.audio_data_bytes>(uint64_t)(end-base)*2352u+2351u ||
+            h.audio_data_bytes+226u*2352u<=(uint64_t)(end-base)*2352u) return false;
+        const char *ext=strrchr(h.audio_path,'.');
+        const char *hash=NULL;
+        if (ext && (!strcmp(ext,".wav") || !strcmp(ext,".WAV")))
+            hash=jp_wave_md5[t-1u];
+        else if (h.audio_file_bytes==theron_v1_jp_original_track_size(t))
+            hash=jp_audio_md5[t-1u];
+        if (!hash) return false;
+        data=load_audio(&h,hash,&size);
+    }
+    if (!data) return false;
+    c->extra[t-1u]=data; c->extra_bytes[t-1u]=size;
+    c->extra_base[t-1u]=base; c->extra_end[t-1u]=end;
+    c->extra_owned[t-1u]=true;
+    return true;
+}
+static bool load_jp_extra(TheronV1NativeCdda *c,const TheronV1CdToc *toc,unsigned t)
+{
+    if (!c->jp_zip_path || t<1u || t>18u || !jp_audio_md5[t-1u] ||
+        !theron_v1_jp_original_toc_matches(toc)) return false;
+    char name[128];
+    int n=snprintf(name,sizeof name,
+        "Dungeon Master - Theron's Quest (Japan) (Rev 1) (Track %02u).bin",t);
+    if (n<0 || (size_t)n>=sizeof name) return false;
+    size_t expected=theron_v1_jp_original_track_size(t),size=0;
+    uint8_t *data=NULL;
+    if (firestaff_zip_extract_by_name_mapped_exact_size(c->jp_zip_path,name,
+            expected,&data,&size)) return false;
+    if (!theron_v1_track02_raw_bytes_match_md5(data,size,jp_audio_md5[t-1u])) {
+        firestaff_zip_free_mapped(data,size); return false;
+    }
+    /* Track 03 stores 150 sectors of INDEX 00 before INDEX 01.
+     * Other audio members start at INDEX 01. The next track's stored
+     * pregap, if any, is outside this member and remains silent. */
+    uint32_t base=toc->tracks[t-1u].start_lba-(t==3u ? 150u : 0u);
+    c->extra[t-1u]=data; c->extra_bytes[t-1u]=size;
+    c->extra_base[t-1u]=base; c->extra_end[t-1u]=toc->tracks[t].start_lba;
+    c->extra_mapped[t-1u]=true;
+    return true;
 }
 void theron_v1_native_cdda_close(TheronV1NativeCdda *c)
 {
@@ -247,7 +419,12 @@ void theron_v1_native_cdda_close(TheronV1NativeCdda *c)
     if (c->bound) {
         if (c->drive && c->drive->cdda==c) c->drive->cdda=NULL;
         if (c->dma && c->dma->cdda==c) c->dma->cdda=NULL;
-        free(c->audio[0]); free(c->audio[1]);
+        if (!c->audio_borrowed) { free(c->audio[0]); free(c->audio[1]); }
+        for (unsigned i=0;i<19u;i++) if (c->extra_mapped[i])
+            firestaff_zip_free_mapped((uint8_t *)c->extra[i],c->extra_bytes[i]);
+        for (unsigned i=0;i<19u;i++) if (c->extra_owned[i])
+            free((void *)c->extra[i]);
+        free(c->jp_zip_path); free(c->jp_cue_path); free(c->us_img_path);
     }
     memset(c,0,sizeof *c);
 }
@@ -276,9 +453,18 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
         if (cmd[0]==0xd8u) {
             unsigned i=0;
             while (i<2 && c->start[i]!=lba) ++i;
-            if (i==2) return false;
+            uint32_t end=0;
+            if (i<2) end=c->end[i];
+            else {
+                unsigned t=0;
+                while (t<toc->count && toc->tracks[t].start_lba!=lba) ++t;
+                if (t>=18u || (toc->tracks[t].control&4u)) return false;
+                if (!c->extra[t] && !load_jp_extra(c,toc,t+1u) &&
+                    !load_loose_extra(c,toc,t+1u)) return false;
+                end=c->extra_end[t];
+            }
             c->cd_active=true;
-            if (!seek(c,tick,lba,c->end[i],(cmd[1]&1u) ?
+            if (!seek(c,tick,lba,end,(cmd[1]&1u) ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
         } else if (cmd[0]==0xd9u) {
             unsigned mode=cmd[1]&3u;
@@ -376,6 +562,15 @@ void theron_v1_native_cdda_sample(TheronV1NativeCdda *c,uint64_t tick,
         uint64_t pos=(lba-c->start[i])*2352u+(offset%588u)*4u;
         if (pos+4u>c->bytes[i]) return;
         const uint8_t *p=c->audio[i]+pos;
+        *left=(int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));
+        *right=(int16_t)((uint16_t)p[2]|((uint16_t)p[3]<<8));
+        return;
+    }
+    for (unsigned i=0;i<19u;i++) if (c->extra[i] &&
+        lba>=c->extra_base[i] && lba<c->extra_end[i]) {
+        uint64_t pos=(lba-c->extra_base[i])*2352u+(offset%588u)*4u;
+        if (pos+4u>c->extra_bytes[i]) return;
+        const uint8_t *p=c->extra[i]+pos;
         *left=(int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));
         *right=(int16_t)((uint16_t)p[2]|((uint16_t)p[3]<<8));
         return;

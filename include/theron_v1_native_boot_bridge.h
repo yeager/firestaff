@@ -44,6 +44,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
  * authenticated PCM and detaches it on close. JP requires the original CUE and
  * referenced PCM files. US requires the original CloneCD CCD and IMG.
  * Missing or unverified audio is rejected. */
+bool theron_v1_native_boot_bridge_enable_cdda_jp_zip(TheronV1NativeBootBridge *,
+    const char *path);
 bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *,const char *cue);
 bool theron_v1_native_boot_bridge_bind_cdda_jp_original(TheronV1NativeBootBridge *,
     const uint8_t *,size_t,const uint8_t *,size_t);

@@ -477,9 +477,13 @@ $E900. The drive provides the reference's 18-byte sense response and clears
 the recorded error on issue. The timed BIOS exchange remains an explicit boundary.
 
 The native launcher reads the original US CloneCD and Japanese Rev 1 multi-bin
-ZIP archives into bounded memory. The Japanese CUE, data tracks and the two
-used CD-DA tracks are authenticated before use. The original Japanese archive
-contains no subchannel image. Its native drive protocol uses the pinned CUE TOC.
+ZIP archives into bounded memory. The Japanese CUE, data tracks and used
+CD-DA tracks are authenticated before use. Original Japanese Rev 1 loose
+CUE/BIN files are also supported. The historical paired CUE with WAVE
+companions decoded from lossy OGG files remains a compatibility fallback.
+These WAVE files do not preserve the original PCM samples. The original
+Japanese archive contains no subchannel image. Its native drive protocol uses
+the pinned CUE TOC.
 
 The held-Run path executes both $43A1 calls and the $42BF countdown through $4621 on JP and US.
 
@@ -500,3 +504,11 @@ are discovered directly under the data directory or its `theron` subdirectory.
 An explicit `--theron-native us|jp` selects a region.
 
 The $4CBF VDC control writes now return to $4860 on the held-Run path in both regions.
+
+The held-Run startup completes the $4860 display routine and reaches $5CE4 in both regions.
+The native CDDA device supports all original audio tracks. Additional JP ZIP tracks
+are authenticated and mapped before playback, with bounded memory retained until close.
+Loose media and US IMG spans are authenticated before use.
+The $5CE4 sprite initializer executes its mapped work-area copy and returns to $5280.
+The $5280 sprite-list caller and pointer writer reach $5246 in both regions.
+The $5246 sprite record builder reaches $5214 on JP and US.

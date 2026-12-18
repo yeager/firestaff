@@ -180,7 +180,7 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
         if (next) *next++=0;
         char *p=line,*op=token(&p);
         if (!op) { line=next; continue; }
-        if (equal_ci(op,"REM") || equal_ci(op,"TITLE") ||
+        if (equal_ci(op,"REM") || equal_ci(op,"CATALOG") || equal_ci(op,"TITLE") ||
             equal_ci(op,"PERFORMER") || equal_ci(op,"SONGWRITER")) {
             line=next; continue;
         }
@@ -217,7 +217,9 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
             if (!a || !b || extra || !current || files!=current ||
                 !cue_time(b,&at) || (indices&(1u<<current))) goto done;
             if (!strcmp(a,"00")) {
-                if (at || width[current]!=2352u || (index_zero&(1u<<current)))
+                if (at || file_type[current]!=2u ||
+                    (width[current] && width[current]!=2352u) ||
+                    (index_zero&(1u<<current)))
                     goto done;
                 index_zero|=1u<<current;
             } else if (!strcmp(a,"01")) {
@@ -253,6 +255,12 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
                 (file_type[n]==2u && !suffix(names[n],".bin")) ||
                 (file_type[n]==3u && !suffix(names[n],".ogg")) ||
                 !audio_sectors(path,&sectors)) goto done;
+            /* A BIN with INDEX 00 contains its pregap in the file.
+             * It has already been added to position above. */
+            if (stored[n]) {
+                if (file_type[n]!=2u || stored[n]>sectors) goto done;
+                sectors-=stored[n];
+            }
         }
         if (gaps[n]>UINT32_MAX-position) goto done;
         position+=gaps[n];
