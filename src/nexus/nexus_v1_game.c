@@ -215,6 +215,7 @@ int nexus_v1_game_apply_dungeon_start(
     state->dungeon_start = *receipt;
     state->saturn_start_cell_departed = 0;
     state->saturn_live_pose_bound = 0;
+    state->saturn_live_pose_required = 0;
     return 1;
 }
 
@@ -256,6 +257,7 @@ int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
     state->saturn_live_level = state->current_level;
     state->saturn_live_direction = state->party_dir;
     state->saturn_live_pose_bound = 1;
+    state->saturn_live_pose_required = 1;
     return 1;
 }
 

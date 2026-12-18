@@ -72,6 +72,9 @@ typedef struct {
     int saturn_start_cell_departed;
     /* A source-owned continuous pose, bound only while the grid pose agrees. */
     int saturn_live_pose_bound;
+    /* Once a source pose is bound, rendering requires a fresh source pose
+     * after any grid or direction change. */
+    int saturn_live_pose_required;
     int saturn_live_level, saturn_live_direction;
     uint8_t saturn_live_placement[16];
     int32_t saturn_live_height;

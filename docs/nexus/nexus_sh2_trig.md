@@ -121,6 +121,10 @@ The retail New Game launcher binds the authenticated start placement and
 heading with the source-owned `0xe666` vertical offset after loading LEV01.
 Subsequent grid or direction changes invalidate this binding until the live
 movement owner supplies a new pose.
+Once a continuous pose has been bound, the game scene rejects rendering
+without a fresh binding. It cannot recover the source position by selecting
+the center of the current grid cell. Applying a new dungeon start resets this
+requirement before the new pose is bound.
 
 The retail dungeon-start test compares this route with the direct live scene
 transform route. Set `FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE` to an 18-byte file

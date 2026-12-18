@@ -34,6 +34,8 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
             angles, height_offset, vertical_step, dm, dm_size, camera_parent,
             scene_parent, camera, window, output, capacity, count);
     }
+    /* A cardinal grid center cannot recover a lost continuous source pose. */
+    if (game->saturn_live_pose_required) return 0;
     if (!nexus_v1_saturn_direction_heading(game->party_dir, &angles[1])) return 0;
     if (!game->saturn_start_cell_departed &&
         game->dungeon_start.saturn_initial_placement_bound &&
