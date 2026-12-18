@@ -44,13 +44,89 @@ static unsigned expected_name_address(const uint8_t *regs, unsigned mapreg,
     unsigned page = ((x / 512U) & h) + 2U * ((y / 512U) & v);
     unsigned map = (word_at(regs + mapreg + 2U * (plane / 2U)) >> (8U * (plane & 1U))) & 63U;
     unsigned index = (((word_at(regs + 0x3cU) >> offset_shift) & 7U) << 6U) | map;
-    unsigned mask = cell_shift ? 255U : 63U;
+    unsigned one_word = !!(word_at(regs + (mapreg == 0x44U ? 0x32U : 0x34U)) & 0x8000U);
+    unsigned mask = one_word ? (cell_shift ? 511U : 127U) : (cell_shift ? 255U : 63U);
     unsigned n = 64U >> cell_shift, size = 8U << cell_shift;
-    unsigned page_bytes = cell_shift ? 4096U : 16384U;
+    unsigned page_bytes = (cell_shift ? 4096U : 16384U) >> one_word;
     if (plane_size == 1U) mask &= ~1U;
     if (plane_size == 3U) mask &= ~3U;
     return (((index & mask) + page) * page_bytes +
-        (((y / size) % n) * n + (x / size) % n) * 4U) & 0x7ffffU;
+        (((y / size) % n) * n + (x / size) % n) * (one_word ? 2U : 4U)) & 0x7ffffU;
+}
+
+static int check_one_word_patterns(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    uint8_t regs[512];
+    unsigned layer, cell, ext, format, x, y, visible_total = 0;
+    int ok = 0;
+    if (!plane || !frame) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0xe4] = regs[0xe5] = 0;
+    regs[0x0e] &= 0xcfU;
+    regs[0x80] = regs[0x84] = regs[0x90] = regs[0x92] = 1;
+    regs[0x81] = regs[0x85] = regs[0x91] = regs[0x93] = 0x90;
+    regs[0x82] = regs[0x83] = regs[0x86] = regs[0x87] = 0;
+    regs[0x88] = regs[0x8a] = regs[0x8c] = regs[0x8e] = 0;
+    regs[0x89] = regs[0x8d] = 1;
+    regs[0x8b] = regs[0x8f] = 0;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    for (layer = 1; layer <= 2U; ++layer) for (cell = 0; cell < 2U; ++cell)
+    for (ext = 0; ext < 2U; ++ext) for (format = 0; format < (layer == 1U ? 2U : 1U); ++format) {
+        unsigned bpp = format ? 8U : (layer == 1U ? 4U : 8U);
+        unsigned pncn = 0x8353U | (ext << 14U);
+        unsigned mapreg = layer == 1U ? 0x44U : 0x48U;
+        Nexus_V1_Vdp2Nbg1CapturePlaneReceipt r1;
+        Nexus_V1_Vdp2Nbg2CapturePlaneReceipt r2;
+        regs[0x32] = (uint8_t)(pncn >> 8U); regs[0x33] = (uint8_t)pncn;
+        regs[0x34] = (uint8_t)(pncn >> 8U); regs[0x35] = (uint8_t)pncn;
+        regs[0x28] = (uint8_t)((regs[0x28] & 0xceU) | cell | (bpp == 8U ? 0x10U : 0U));
+        regs[0x2b] = (uint8_t)((regs[0x2b] & 0xfeU) | cell);
+        if (layer == 1U ? !nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &r1) :
+                          !nexus_v1_vdp2_scene_decode_nbg2(plane, &input, &r2)) goto done;
+        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+            unsigned sx = x + 400U, sy = y + 400U;
+            unsigned address = expected_name_address(regs, mapreg, layer == 1U ? 4U : 8U,
+                cell, (word_at(regs + 0x3aU) >> (layer == 1U ? 2U : 4U)) & 3U, sx, sy);
+            unsigned w = word_at(vram + address), ch, size = 8U << cell;
+            unsigned px = sx & (size - 1U), py = sy & (size - 1U), sub, index, color, packed;
+            if (!cell && !ext) ch = (w & 0x3ffU) | ((pncn & 31U) << 10U);
+            else if (!cell) ch = (w & 0xfffU) | ((pncn & 0x1cU) << 10U);
+            else if (!ext) ch = ((w & 0x3ffU) << 2U) | ((pncn & 0x1cU) << 10U) | (pncn & 3U);
+            else ch = ((w & 0xfffU) << 2U) | ((pncn & 0x10U) << 10U) | (pncn & 3U);
+            ch &= 0x7fffU;
+            if (!ext && (w & 0x400U)) px = size - 1U - px;
+            if (!ext && (w & 0x800U)) py = size - 1U - py;
+            sub = px / 8U + 2U * (py / 8U);
+            packed = vram[(((ch + sub * (bpp == 8U ? 2U : 1U)) * 32U) +
+                (py & 7U) * (bpp == 8U ? 8U : 4U) +
+                ((px & 7U) / (bpp == 8U ? 1U : 2U))) & 0x7ffffU];
+            index = bpp == 8U ? packed : ((px & 1U) ? packed & 15U : packed >> 4U);
+            if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
+            color = bpp == 8U ? (((w >> 12U) & 7U) << 8U) | index :
+                (((((pncn >> 5U) & 7U) << 4U) | (w >> 12U)) * 16U) + index;
+            if (index && plane->rgba_buffer[y * NEXUS_FB_W + x] !=
+                shifted_rgb555(word_at(cram + (color & 0x3ffU) * 2U))) goto done;
+            if (index) ++visible_total;
+        }
+    }
+    /* Disable special color calculation for the composition check. */
+    regs[0x32] = regs[0x34] = 0x80U;
+    {
+        Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+        if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt) || !receipt.valid)
+            goto done;
+    }
+    ok = visible_total > 0;
+done:
+    free(frame); free(plane);
+    return ok;
 }
 
 /* Check bitmap wrapping against authentic VRAM with diagnostic scroll values. */
@@ -456,7 +532,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_nbg0_scroll(vram, cram, registers, display) &&
+        (capture_only || (check_one_word_patterns(vram, cram, registers, display) &&
+                          check_nbg0_scroll(vram, cram, registers, display) &&
                           check_nbg1_scroll(vram, cram, registers, display) &&
                           check_nbg2_scroll(vram, cram, registers, display)))) result = 0;
 done:

@@ -476,7 +476,7 @@ static uint32_t ymir_rgb555_shift(uint16_t value);
 
 /* Normal backgrounds with 8x8 characters, two-word PNDs and 1x1 pages per plane.
  * Match Ymir's plane selection before reducing coordinates to a page. */
-typedef struct { uint32_t base[4]; unsigned cell_shift, plane_size; } NormalMapBases;
+typedef struct { uint32_t base[4]; unsigned cell_shift, plane_size, two_words; } NormalMapBases;
 typedef struct { unsigned x, y, dx, dy; } NormalScroll;
 
 static NormalScroll normal_scroll(const uint8_t *registers,
@@ -496,21 +496,23 @@ static NormalScroll normal_scroll(const uint8_t *registers,
 
 static NormalMapBases normal_map_bases(const uint8_t *registers,
     Nexus_V1_SaturnVdp2RegisterByteOrder order, unsigned map_register,
-    unsigned offset_shift, unsigned cell_shift, unsigned plane_size)
+    unsigned offset_shift, unsigned cell_shift, unsigned plane_size, unsigned two_words)
 {
     NormalMapBases maps;
     uint16_t offset = read_register16_ordered(registers, 0x3cU, order);
     unsigned plane;
     maps.cell_shift = cell_shift;
     maps.plane_size = plane_size;
+    maps.two_words = two_words;
     for (plane = 0; plane < 4U; ++plane) {
         uint16_t pair = read_register16_ordered(registers, map_register + (plane & 2U), order);
         unsigned map = (pair >> ((plane & 1U) ? 8U : 0U)) & 0x3fU;
         uint32_t index = ((((uint32_t)(offset >> offset_shift) & 7U) << 6U) | map);
-        unsigned mask = cell_shift ? 0xffU : 0x3fU;
+        unsigned mask = two_words ? (cell_shift ? 0xffU : 0x3fU) :
+                                    (cell_shift ? 0x1ffU : 0x7fU);
         if (plane_size == 1U) mask &= ~1U;
         if (plane_size == 3U) mask &= ~3U;
-        maps.base[plane] = ((index & mask) << (cell_shift ? 12U : 14U)) & 0x7ffffU;
+        maps.base[plane] = ((index & mask) << ((cell_shift ? 11U : 13U) + two_words)) & 0x7ffffU;
     }
     return maps;
 }
@@ -525,7 +527,35 @@ static uint32_t normal_name_address(const NormalMapBases *maps, unsigned x, unsi
     unsigned mask = (1U << bits) - 1U;
     unsigned tile = (((y >> (3U + maps->cell_shift)) & mask) << bits) |
                     ((x >> (3U + maps->cell_shift)) & mask);
-    return (maps->base[plane] + (page << (maps->cell_shift ? 12U : 14U)) + tile * 4U) & UINT32_C(0x7ffff);
+    return (maps->base[plane] + (page << ((maps->cell_shift ? 11U : 13U) + maps->two_words)) +
+            (tile << (1U + maps->two_words))) & UINT32_C(0x7ffff);
+}
+
+typedef struct { unsigned attr, character; } NormalPattern;
+
+static NormalPattern normal_pattern(const uint8_t *vram, uint32_t address,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order, unsigned pncn,
+    unsigned cell_shift, unsigned bpp)
+{
+    NormalPattern p;
+    unsigned word = read_vram16_ordered(vram + address, order);
+    if (!(pncn & 0x8000U)) {
+        p.attr = word;
+        p.character = read_vram16_ordered(vram + ((address + 2U) & 0x7ffffU), order) & 0x7fffU;
+    } else {
+        unsigned ext = (pncn >> 14U) & 1U;
+        unsigned start = 2U * (cell_shift + ext);
+        unsigned base_mask = (1U << (10U + 2U * ext)) - 1U;
+        p.character = ((word & base_mask) << (2U * cell_shift)) |
+            (((pncn & 31U) >> start) << (10U + start));
+        if (cell_shift) p.character |= pncn & 3U;
+        p.character &= 0x7fffU;
+        p.attr = (pncn & 0x0300U) << 4U;
+        if (!ext) p.attr |= (word & 0x0c00U) << 4U;
+        if (bpp == 4U) p.attr |= ((word >> 12U) & 15U) | ((pncn >> 1U) & 0x70U);
+        else p.attr |= (word >> 8U) & 0x70U;
+    }
+    return p;
 }
 
 /* Two-word character names address 32-byte cells. A 16x16 pattern has
@@ -587,7 +617,7 @@ static int decode_verified_nbg2_tilemap_plane(
     ramctl = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET);
     cram_mode = (ramctl >> 12U) & 3U;
     if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U || (NBG2_REG(0x22U) & 4U) ||
-        (chctlb & ~1U) != 0x0002U || pncnc != 0x0000U || cram_mode >= 2U ||
+        (chctlb & ~1U) != 0x0002U || (pncnc && (!(pncnc & 0x8000U) || (pncnc & ~0xc3ffU))) || cram_mode >= 2U ||
         ((plsz >> 4U) & 3U) == 2U ||
         (NBG2_REG(0xfaU) & 7U) != 4U) {
         if (out_receipt) *out_receipt = receipt;
@@ -595,7 +625,7 @@ static int decode_verified_nbg2_tilemap_plane(
     }
     /* The map base returned in the receipt is the unscrolled plane A base. */
     maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U,
-                            chctlb & 1U, (plsz >> 4U) & 3U);
+                            chctlb & 1U, (plsz >> 4U) & 3U, !(pncnc & 0x8000U));
     map_base = maps.base[0];
     scroll_x = NBG2_REG(0x90U) & 0x7ffU;
     scroll_y = NBG2_REG(0x92U) & 0x7ffU;
@@ -613,15 +643,14 @@ static int decode_verified_nbg2_tilemap_plane(
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
             unsigned int sx = x + scroll_x, sy = y + scroll_y;
             uint32_t map_offset = normal_name_address(&maps, sx, sy);
-            uint16_t attr = read_vram16_ordered(
-                vdp2_vram + map_offset, register_byte_order);
-            uint16_t charno = read_vram16_ordered(
-                vdp2_vram + map_offset + 2U, register_byte_order);
+            NormalPattern pattern = normal_pattern(vdp2_vram, map_offset,
+                register_byte_order, pncnc, maps.cell_shift, 8U);
+            unsigned attr = pattern.attr;
             uint32_t cram_index;
             uint8_t index;
             size_t destination = (size_t)y *
                 NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + x;
-            index = normal_character_pixel(vdp2_vram, charno & 0x7fffU, attr,
+            index = normal_character_pixel(vdp2_vram, pattern.character, attr,
                                           sx, sy, maps.cell_shift, 8U);
             plane->index_buffer[destination] = index;
             if (index == 0U) {
@@ -831,7 +860,7 @@ static int decode_verified_nbg1_tilemap_plane(
         (bgon & 0x0200U) != 0U || (bgon & ~0x1f3fU) != 0U || (chctla & 0x0200U) != 0U ||
         (bgon & 0x0030U) == 0x0030U || (scrctl & 0x0f00U) != 0U ||
         bpp == 0 || cram_mode >= 2 ||
-        pncn1 != 0U || ((plsz >> 2U) & 3U) == 2U ||
+        (pncn1 && (!(pncn1 & 0x8000U) || (pncn1 & ~0xc3ffU))) || ((plsz >> 2U) & 3U) == 2U ||
         (NBG1_REG(0xf8U) & 0x0700U) != 0x0400U ||
         (NBG1_REG(0x80U) & 0xf800U) || (NBG1_REG(0x82U) & 0xffU) ||
         (NBG1_REG(0x84U) & 0xf800U) ||
@@ -841,7 +870,7 @@ static int decode_verified_nbg1_tilemap_plane(
         (!NBG1_REG(0x8cU) && !NBG1_REG(0x8eU)))
         return 0;
     maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U,
-                            (chctla >> 8U) & 1U, (plsz >> 2U) & 3U);
+                            (chctla >> 8U) & 1U, (plsz >> 2U) & 3U, !(pncn1 & 0x8000U));
     scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
     memset(plane, 0, sizeof(*plane));
     receipt.registers_verified = 1;
@@ -863,12 +892,13 @@ static int decode_verified_nbg1_tilemap_plane(
         unsigned tile = ((sy >> (3U + maps.cell_shift)) & tile_mask) * 128U +
                         ((sx >> (3U + maps.cell_shift)) & tile_mask);
         uint32_t ma = normal_name_address(&maps, sx, sy);
-        uint16_t attr = read_vram16_ordered(vdp2_vram + ma, register_byte_order);
-        uint16_t charno = read_vram16_ordered(vdp2_vram + ma + 2U, register_byte_order);
+        NormalPattern pattern = normal_pattern(vdp2_vram, ma, register_byte_order,
+                                               pncn1, maps.cell_shift, (unsigned)bpp);
+        unsigned attr = pattern.attr;
         uint8_t index;
         size_t dst = (size_t)y * 320U + x;
         if (!visited[tile]) { visited[tile] = 1U; ++receipt.tiles_decoded; }
-        index = normal_character_pixel(vdp2_vram, charno & 0x7fffU, attr,
+        index = normal_character_pixel(vdp2_vram, pattern.character, attr,
                                       sx, sy, maps.cell_shift, (unsigned)bpp);
         {
             uint32_t cram_index = bpp == 4
@@ -1104,8 +1134,8 @@ static int compose_verified_priority_stack(
     if (cram_mode >= 2U ||
         STACK_REG(0x00U) != 0x8000U || STACK_REG(0x20U) != 0x0007U ||
         (STACK_REG(0x28U) & ~0x310cU) != 0x0013U || (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
-        (STACK_REG(0x2cU) & ~7U) != 0U || STACK_REG(0x32U) != 0U ||
-        STACK_REG(0x34U) != 0U || (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
+        (STACK_REG(0x2cU) & ~7U) != 0U ||
+        (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
@@ -1144,10 +1174,11 @@ static int compose_verified_priority_stack(
     receipt.pixel_priority_stack_verified = 1;
     nbg1_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U,
                                  (STACK_REG(0x28U) >> 8U) & 1U,
-                                 (STACK_REG(0x3aU) >> 2U) & 3U);
+                                 (STACK_REG(0x3aU) >> 2U) & 3U, !(STACK_REG(0x32U) & 0x8000U));
     nbg1_scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
     nbg2_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U,
-                                 STACK_REG(0x2aU) & 1U, (STACK_REG(0x3aU) >> 4U) & 3U);
+                                 STACK_REG(0x2aU) & 1U, (STACK_REG(0x3aU) >> 4U) & 3U,
+                                 !(STACK_REG(0x34U) & 0x8000U));
     nbg2_scroll_x = STACK_REG(0x90U) & 0x7ffU;
     nbg2_scroll_y = STACK_REG(0x92U) & 0x7ffU;
 
@@ -1157,14 +1188,12 @@ static int compose_verified_priority_stack(
         uint32_t nbg1_address = normal_name_address(&nbg1_maps,
             (nbg1_scroll.x + x * nbg1_scroll.dx) >> 8U,
             (nbg1_scroll.y + y * nbg1_scroll.dy) >> 8U);
-        uint16_t nbg1_meta = read_vram16_ordered(
-            vdp2_vram + nbg1_address,
-            register_byte_order);
+        unsigned nbg1_meta = normal_pattern(vdp2_vram, nbg1_address, register_byte_order,
+            STACK_REG(0x32U), nbg1_maps.cell_shift, ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
         uint32_t nbg2_address = normal_name_address(&nbg2_maps,
             x + nbg2_scroll_x, y + nbg2_scroll_y);
-        uint16_t nbg2_meta = read_vram16_ordered(
-            vdp2_vram + nbg2_address,
-            register_byte_order);
+        unsigned nbg2_meta = normal_pattern(vdp2_vram, nbg2_address, register_byte_order,
+            STACK_REG(0x34U), nbg2_maps.cell_shift, 8U).attr;
         uint8_t i0 = nbg0->index_buffer[pixel];
         uint8_t i1 = nbg1->index_buffer[pixel];
         uint8_t i2 = nbg2->index_buffer[pixel];
