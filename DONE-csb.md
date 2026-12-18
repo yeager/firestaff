@@ -1,3 +1,88 @@
+## CSB open-room text clearing (2026-12-18)
+
+A CSBWin CLEAR timer hides each DB2 in a validated text-only square
+and clears the matching party text receipt. Mixed lists remain guarded.
+The combined focused suites passed on trv2.
+
+## CSB stone-room text timer (2026-12-18)
+
+The runtime updates each matching DB2 record on a text-only square.
+Mixed DSA lists remain guarded. The combined focused suites passed on trv2.
+
+## CSB status values and DELMON fear (2026-12-18)
+
+F31 status values use the correct measured width and top position.
+DELMON preserves the source's fear-dependent random and timer behavior.
+The combined focused suites passed on trv2.
+
+## CSB native status-value alignment (2026-12-18)
+
+F31 status values use the source's 41-pixel measured width and text
+top position. The focused inscription and timer suites passed on trv2.
+
+## CSB F31J name zone and surface clearing (2026-12-18)
+
+F31J leader-hand names use the native 16-pixel zone and clear it before
+drawing. CSBWin surface timers clear or open without unnecessary blocking
+when the source does not require a wiggle operation. DSA-dependent cases
+remain guarded. Combined focused suites passed on trv2. Japanese glyph
+framebuffer parity remains open.
+
+## CSBWin monster ITEM16 positions (2026-12-18)
+
+DELMON and INSMON preserve the party-level ITEM16 index and update
+the packed position and facing fields in ITEM16 and its live copy.
+The combined focused suites passed on trv2.
+
+## CSB Atari C20 sound boundary (2026-12-18)
+
+CSBWin Atari C20 now uses the source's inclusive loudness boundary and
+immediate playback. The native S20 path retains its existing behavior.
+The combined focused suites passed on trv2.
+
+## CSB FM Towns occupied inventory borders (2026-12-18)
+
+F31 body slots now draw the source-selected normal, wounded or acting
+border even when occupied. The active engine passed a synthetic framebuffer
+test on trv2. Original CDATA and CJDATA graphics decoded all three 18x18
+border assets locally. Original full-frame parity remains unverified.
+
+## CSB timer levels, sensors and F31 alcoves (2026-12-18)
+
+CSBWin timer levels and times are mapped separately during runtime handoff.
+The shared queue has a 24-bit time limit, so incompatible clocks are rejected
+without wrapping. DSA same-map group and sensor transitions and F31 D1C–D3C
+rebirth alcove zones have focused coverage. Combined runtime, viewport,
+geometry, timer, inscription and C20 tests passed on trv2.
+Full 32-bit CSBWin clock support and original framebuffer parity remain open.
+
+## CSB champion load text bounds (2026-12-18)
+
+The load formatter now reports truncated output. The focused HUD test
+covers exact and undersized buffers and passed on trv2.
+
+## CSB D4 explosions and altar requeueing (2026-12-18)
+
+F31 D4 explosions use native zones and raster handling. Materialized
+altar events preserve map time and replace their timer through the source
+queue lifecycle. Focused combined tests passed on trv2. The fingerprint
+branch shares the requeue path and still needs its own sequence test.
+
+## CSB altar and multi-group sensors (2026-12-18)
+
+Materialized altar state 2 creates its cloud and advances the timer.
+F31 outer D3 explosions map absolute cells to the native source zones.
+DSA group sensors handle multiple creatures without requiring a drop.
+Focused tests passed on trv2. Original framebuffer parity remains open.
+
+## CSB carried sensors and rebirth timing (2026-12-18)
+
+The existing C004 callback now filters carried groups against the source
+sensor conditions. F31 D3 side explosions use their native zones.
+The rebirth event releases its strong sound on the next tick.
+Focused source and framebuffer tests passed on trv2. Full visual parity
+still needs original framebuffer comparisons.
+
 ## CSB D2C explosion source zones (2026-12-18)
 
 F31 D2C explosions now select the native C3020 or C3043/C3044 zone
@@ -3589,3 +3674,22 @@ pass on trv2. Original-frame comparison remains open.
 
 DSA C003 sensors now check party arrival direction and preserve HOLD
 clearing on a mismatch. Sixteen source-focused cases pass on trv2.
+
+DSA C008 now checks live champion slots and the leader hand after
+group removal. F0261 stops draining expired events immediately on
+victory. Focused source tests pass on trv2. Original FM Towns graphics
+M348, M349 and M350 decode in both languages. Original frame parity
+remains unverified.
+
+C009 checks the source version after group removal. Victory exits
+before normal frame processing. F31 D1C uses native explosion graphics,
+scaling and flipping. Focused tests pass on trv2. Original frames
+remain unverified.
+
+F31 D1L/D1R explosions use the native graphic and scale route.
+DSA C001/C002/C007 also handle carried drops from centered groups.
+Focused tests pass on trv2. Original frames remain unverified.
+
+F31 D2C/D2L/D2R explosions now select the correct native source rows.
+Carried-group sensors and the C13 rebirth sound use the source handoffs.
+The sensor tests share a fixture setup. Focused tests pass on trv2.

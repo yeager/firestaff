@@ -587,15 +587,15 @@ static void test_parameter_message_runtime_binding(void)
     uint8_t empty_tail[2u * CSB_V1_CSBWIN_EXPOOL_BLOCK_BYTES] = { 0 };
     uint8_t tail_before[sizeof(tail)];
     uint16_t words[] = {
-        0x0686u, 0x0088u, 0x0686u, 2u, 0x0686u, 2u,
+        0x0686u, 0x0488u, 0x0686u, 2u, 0x0686u, 2u,
         0x0686u, 5u, 0x0a8bu
     };
     uint16_t rejected_words[] = {
-        0x0686u, 0x0088u, 0x0686u, 2u, 0x0686u, 2u,
+        0x0686u, 0x0488u, 0x0686u, 2u, 0x0686u, 2u,
         0x0686u, 5u, 0x0a8bu, 0x0000u
     };
     uint16_t zero_words[] = {
-        0x0686u, 0x0088u, 0x0686u, 2u, 0x0686u, 0u,
+        0x0686u, 0x0488u, 0x0686u, 2u, 0x0686u, 0u,
         0x0686u, 5u, 0x0a8bu
     };
     CSB_V1_RuntimeProfile profile;
@@ -638,6 +638,7 @@ static void test_parameter_message_runtime_binding(void)
               profile.csbwin_timer_queue[0] == 0u &&
               profile.csbwin_timers[0].function == 101u &&
               profile.csbwin_timers[0].time == 5u &&
+              profile.csbwin_timers[0].level == 1u &&
               profile.csbwin_timers[0].ubyte5 == 0u &&
               profile.csbwin_timers[0].ubyte6 == 4u &&
               profile.csbwin_timers[0].ubyte7 == 8u &&
@@ -1359,11 +1360,11 @@ static void test_teleport_party_crossmap_saved_timer(void)
     profile.csbwin_max_timers = 4;
     profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
         profile.csbwin_timer_queue_summary_total = 2;
-    profile.csbwin_timer_queue[0] = 1; profile.csbwin_timer_queue[1] = 0;
+    profile.csbwin_timer_queue[0] = 0; profile.csbwin_timer_queue[1] = 1;
     profile.csbwin_first_avail_timer = 2;
     profile.csbwin_timers[0].valid = 1;
     profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+    profile.csbwin_timers[0].time = 10u;
     profile.csbwin_timers[0].level = 1;
     profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
     profile.csbwin_timers[0].ubyte6 = 1;
@@ -1391,6 +1392,84 @@ static void test_teleport_party_crossmap_saved_timer(void)
               profile.timeline_queue.eventCount == 1 &&
               profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 2,
           "TELEPORTPARTY removes only destination group saved TIMER");
+}
+
+/* Timer.cpp SetTimer map-timer allocation and duplicate replacement
+ * must remain paired with F0181's restored group timer removal. */
+/* GROUP.C F0188:716-721 drops the fixed possessions before F0189.
+ * F0186:625-643 allocates the golem's one weapon before drawing its
+ * centered cell. A full weapon pool skips that draw but still requests
+ * the metallic thud. MOVESENS.C F0267 removes the saved group TIMER. */
+/* MOVESENS.C F0267 removes the destination C04 before adding party sensors. */
+static void test_teleport_party_samemap_saved_timer(void)
+{
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0020u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[3] = raw[5] = 0x20u;
+    raw[1] = 0x30u; raw[4] = 0x20u; raw[86] = 1;
+    raw[96] = 0; raw[97] = 4u << 2;
+    raw[120] = raw[122] = 0xfeu; raw[121] = raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    dungeon.raw_data = raw; dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
+    dungeon.level_heights[0] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 3;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 96; dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 120; dungeon.thing_type_counts[4] = 1;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.csbwin_extended_features_valid = 1;
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 4;
+    profile.csbwin_max_timers = 4;
+    profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
+        profile.csbwin_timer_queue_summary_total = 2;
+    profile.csbwin_timer_queue[0] = 0; profile.csbwin_timer_queue[1] = 1;
+    profile.csbwin_first_avail_timer = 2;
+    profile.csbwin_timers[0].valid = 1;
+    profile.csbwin_timers[0].source_index = 0;
+    profile.csbwin_timers[0].time = 10u;
+    profile.csbwin_timers[0].level = 0;
+    profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
+    profile.csbwin_timers[0].ubyte6 = 1;
+    profile.csbwin_timers[1].valid = 1;
+    profile.csbwin_timers[1].source_index = 1;
+    profile.csbwin_timers[1].time = 20;
+    profile.csbwin_timers[1].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
+    profile.csbwin_timers[1].ubyte6 = 2;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 2,
+          "TELEPORTPARTY fixture materializes two saved timers");
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    check(result == 1 &&
+              profile.current_level == 0 && profile.party_x == 1 && raw[120] == 0xffu &&
+              profile.csbwin_num_timer == 1 &&
+              profile.csbwin_timer_queue_summary_count == 1 &&
+              profile.csbwin_timer_queue[0] == 1 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE &&
+              profile.csbwin_timers[1].function == DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1 &&
+              profile.timeline_queue.eventCount == 1 &&
+              profile.timeline_queue.events[profile.timeline_queue.timeline[0]].b_mapX == 2,
+          "TELEPORTPARTY same-map removes destination group saved TIMER");
 }
 
 /* Timer.cpp SetTimer map-timer allocation and duplicate replacement
@@ -1452,7 +1531,7 @@ static void test_teleport_party_crossmap_fixed_golem(void)
         profile.csbwin_first_avail_timer = 1;
         profile.csbwin_timers[0].valid = 1;
         profile.csbwin_timers[0].source_index = 0;
-        profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+        profile.csbwin_timers[0].time = 10u;
         profile.csbwin_timers[0].level = 1;
         profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
         profile.csbwin_timers[0].ubyte6 = 1;
@@ -1538,7 +1617,7 @@ static void test_teleport_party_crossmap_fixed_carried(void)
         profile.csbwin_first_avail_timer = 1;
         profile.csbwin_timers[0].valid = 1;
         profile.csbwin_timers[0].source_index = 0;
-        profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+        profile.csbwin_timers[0].time = 10u;
         profile.csbwin_timers[0].level = 1;
         profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
         profile.csbwin_timers[0].ubyte6 = 1;
@@ -1610,10 +1689,11 @@ static void test_teleport_party_crossmap_saved_sensor_timer(void)
         profile.csbwin_max_timers = 4;
         profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
             profile.csbwin_timer_queue_summary_total = 2;
-        profile.csbwin_timer_queue[0] = 1; profile.csbwin_timer_queue[1] = 0;
+        profile.csbwin_timer_queue[0] = duplicate ? 1 : 0;
+        profile.csbwin_timer_queue[1] = duplicate ? 0 : 1;
         profile.csbwin_first_avail_timer = 2;
         profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-        profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+        profile.csbwin_timers[0].time = 10u;
         profile.csbwin_timers[0].level = 1;
         profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
         profile.csbwin_timers[0].ubyte6 = 1;
@@ -1689,7 +1769,7 @@ static void test_teleport_party_crossmap_object_sensor(void)
         profile.csbwin_timer_queue_summary_total = 1;
     profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
     profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+    profile.csbwin_timers[0].time = 10u;
     profile.csbwin_timers[0].level = 1;
     profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
     profile.csbwin_timers[0].ubyte6 = 1;
@@ -1770,7 +1850,7 @@ static void test_teleport_party_crossmap_fixed_sensor(void)
         profile.csbwin_timer_queue_summary_total = 1;
     profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
     profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+    profile.csbwin_timers[0].time = 10u;
     profile.csbwin_timers[0].level = 1;
     profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
     profile.csbwin_timers[0].ubyte6 = 1;
@@ -1862,7 +1942,7 @@ static void test_teleport_party_crossmap_group_sensor(void)
         profile.csbwin_timer_queue_summary_total = 1;
     profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
     profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+    profile.csbwin_timers[0].time = 10u;
     profile.csbwin_timers[0].level = 1;
     profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
     profile.csbwin_timers[0].ubyte6 = 1;
@@ -1901,6 +1981,190 @@ static void test_teleport_party_crossmap_group_sensor(void)
               profile.csbwin_num_timer == clears + sets &&
               profile.timeline_queue.eventCount == clears + sets,
           "TELEPORTPARTY group sensor observes fixed drop occupancy");
+    }
+}
+
+/* F0276 C001/C002/C007 see an empty square after C04 removal. */
+/* F0188 drops the carried object before F0276 observes C04 removal. */
+static void test_teleport_party_crossmap_carried_group_sensor(void)
+{
+    for (int scenario = 0; scenario < 6; ++scenario) {
+    int hold = scenario & 1;
+    int sensor_type = (scenario >> 1) == 0 ? 1 :
+                      (scenario >> 1) == 1 ? 2 : 7;
+    int clears = hold && sensor_type != 1;
+    int sets = sensor_type == 2;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = sensor_type;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD, remote to map 1 x=0 */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[122] = 0; raw[123] = 5u << 2;
+    raw[136] = 0xfeu; raw[137] = 0xffu; raw[138] = 23;
+    dungeon.raw_data = raw; dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
+    dungeon.level_heights[0] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 3; dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 96; dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 104; dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[4] = 120; dungeon.thing_type_counts[4] = 1;
+    dungeon.thing_data_bases[5] = 136; dungeon.thing_type_counts[5] = 1;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.csbwin_extended_features_valid = 1;
+    profile.csbwin_gameblock2_summary_valid = profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x1234u;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 4;
+    profile.csbwin_max_timers = 4;
+    profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
+        profile.csbwin_timer_queue_summary_total = 1;
+    profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
+    profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
+    profile.csbwin_timers[0].time = 10u;
+    profile.csbwin_timers[0].level = 1;
+    profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
+    profile.csbwin_timers[0].ubyte6 = 1;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1,
+          "TELEPORTPARTY fixed sensor fixture restores group timer");
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              (raw[105] & 0x3fu) == (5u << 2) &&
+              profile.audio_runtime.totalRequests == 1 &&
+              profile.csbwin_random_seed == 0x1234u * 0xbb40e62du + 11u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY group sensor observes carried drop occupancy");
+    }
+}
+
+/* F0276 C001/C002/C007 see an empty square after C04 removal. */
+/* F0276 C003/C008/C009 ignore the carried drop and test the arriving party. */
+static void test_teleport_party_crossmap_carried_party_sensor(void)
+{
+    for (int scenario = 0; scenario < 10; ++scenario) {
+    int hold = scenario & 1;
+    int test_case = scenario >> 1;
+    int sensor_type = test_case < 2 ? 3 : test_case == 2 ? 8 : 9;
+    int data = test_case == 0 ? 1 : test_case == 1 ? 2 :
+               test_case == 2 ? 47 : test_case == 3 ? 20 : 21;
+    int triggered = test_case == 0 || test_case == 3;
+    int clears = hold && !triggered;
+    int sets = triggered;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = (data << 7) | sensor_type; raw[107] = (data << 7) >> 8;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD, remote to map 1 x=0 */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[122] = 0; raw[123] = 5u << 2;
+    raw[136] = 0xfeu; raw[137] = 0xffu; raw[138] = 23;
+    dungeon.raw_data = raw; dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
+    dungeon.level_heights[0] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 3; dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 96; dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 104; dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_data_bases[4] = 120; dungeon.thing_type_counts[4] = 1;
+    dungeon.thing_data_bases[5] = 136; dungeon.thing_type_counts[5] = 1;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    profile.csbwin_extended_features_valid = 1;
+    profile.csbwin_gameblock2_summary_valid = profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x1234u;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 4;
+    profile.csbwin_max_timers = 4;
+    profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
+        profile.csbwin_timer_queue_summary_total = 1;
+    profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
+    profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
+    profile.csbwin_timers[0].time = 10u;
+    profile.csbwin_timers[0].level = 1;
+    profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
+    profile.csbwin_timers[0].ubyte6 = 1;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1,
+          "TELEPORTPARTY fixed sensor fixture restores group timer");
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              (raw[105] & 0x3fu) == (5u << 2) &&
+              profile.audio_runtime.totalRequests == 1 &&
+              profile.csbwin_random_seed == 0x1234u * 0xbb40e62du + 11u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY party sensor observes arrival after carried drop");
     }
 }
 
@@ -1952,7 +2216,7 @@ static void test_teleport_party_crossmap_empty_group_sensor(void)
         profile.csbwin_timer_queue_summary_total = 1;
     profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
     profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
+    profile.csbwin_timers[0].time = 10u;
     profile.csbwin_timers[0].level = 1;
     profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
     profile.csbwin_timers[0].ubyte6 = 1;
@@ -1993,6 +2257,41 @@ static void test_teleport_party_crossmap_empty_group_sensor(void)
 }
 
 /* F0276 C003 observes party arrival; C004 ignores both party and C04. */
+/* Shared source fixture for C003/C004/C008/C009 arrival sensors. */
+static void init_crossmap_sensor_fixture(
+    CSB_V1_DungeonData *dungeon, CSB_V1_RuntimeProfile *profile,
+    uint8_t raw[160], int item_count, int variant)
+{
+    dungeon->raw_data = raw; dungeon->raw_size = 160;
+    dungeon->level_count = 2;
+    dungeon->level_widths[0] = dungeon->level_widths[1] = 3;
+    dungeon->level_heights[0] = dungeon->level_heights[1] = 1;
+    dungeon->level_offsets[1] = 3; dungeon->square_bytes = 1;
+    dungeon->square_first_thing_base = 96; dungeon->square_first_thing_count = 1;
+    dungeon->thing_data_bases[3] = 104; dungeon->thing_type_counts[3] = 1;
+    dungeon->thing_data_bases[4] = 120; dungeon->thing_type_counts[4] = 1;
+    dungeon->thing_data_bases[5] = 136; dungeon->thing_type_counts[5] = item_count;
+    csb_v1_runtime_init(profile, NULL);
+    profile->dungeon_handle = dungeon;
+    if (variant >= 0) profile->variant_id = (CSB_V1_VariantId)variant;
+    profile->csbwin_extended_features_valid = 1;
+    profile->csbwin_gameblock2_summary_valid = profile->csbwin_random_seed_valid = 1;
+    profile->csbwin_random_seed = 0x1234u;
+    profile->csbwin_body_runtime_summary_valid = 1;
+    profile->csbwin_timer_summary_count = profile->csbwin_timer_summary_total = 4;
+    profile->csbwin_max_timers = 4;
+    profile->csbwin_num_timer = profile->csbwin_timer_queue_summary_count =
+        profile->csbwin_timer_queue_summary_total = 1;
+    profile->csbwin_timer_queue[0] = 0; profile->csbwin_first_avail_timer = 1;
+    profile->csbwin_timers[0].valid = 1; profile->csbwin_timers[0].source_index = 0;
+    profile->csbwin_timers[0].time = 10u;
+    profile->csbwin_timers[0].level = 1;
+    profile->csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
+    profile->csbwin_timers[0].ubyte6 = 1;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(profile) == 1,
+          "TELEPORTPARTY fixed sensor fixture restores group timer");
+}
+
 static void test_teleport_party_crossmap_party_object_sensor(void)
 {
     for (int scenario = 0; scenario < 4; ++scenario) {
@@ -2018,33 +2317,7 @@ static void test_teleport_party_crossmap_party_object_sensor(void)
     raw[122] = 0xfeu; raw[123] = 0xffu;
     raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
     raw[136] = 0xffu; raw[137] = 0xffu;
-    dungeon.raw_data = raw; dungeon.raw_size = sizeof(raw);
-    dungeon.level_count = 2;
-    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
-    dungeon.level_heights[0] = dungeon.level_heights[1] = 1;
-    dungeon.level_offsets[1] = 3; dungeon.square_bytes = 1;
-    dungeon.square_first_thing_base = 96; dungeon.square_first_thing_count = 1;
-    dungeon.thing_data_bases[3] = 104; dungeon.thing_type_counts[3] = 1;
-    dungeon.thing_data_bases[4] = 120; dungeon.thing_type_counts[4] = 1;
-    dungeon.thing_data_bases[5] = 136; dungeon.thing_type_counts[5] = 0;
-    csb_v1_runtime_init(&profile, NULL);
-    profile.dungeon_handle = &dungeon;
-    profile.csbwin_extended_features_valid = 1;
-    profile.csbwin_gameblock2_summary_valid = profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 0x1234u;
-    profile.csbwin_body_runtime_summary_valid = 1;
-    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 4;
-    profile.csbwin_max_timers = 4;
-    profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
-        profile.csbwin_timer_queue_summary_total = 1;
-    profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
-    profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
-    profile.csbwin_timers[0].level = 1;
-    profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
-    profile.csbwin_timers[0].ubyte6 = 1;
-    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1,
-          "TELEPORTPARTY fixed sensor fixture restores group timer");
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 0, -1);
     profile.party_state_valid = 1;
     profile.party_x = profile.party_y = 0;
     profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
@@ -2080,6 +2353,342 @@ static void test_teleport_party_crossmap_party_object_sensor(void)
 }
 
 /* F0276 C003 compares the party direction ordinal on addition only. */
+/* F0276 C008 delegates to F0274, including the leader hand. */
+/* F0276 C009 compares the compiled edition version on party addition. */
+/* F0276 C004 checks object type during F0188’s carried drop. */
+/* F0188 has no fixed or carried drops for this group. F0276 sees one C04. */
+static void test_teleport_party_crossmap_multi_group_sensor(void)
+{
+    for (int scenario = 0; scenario < 18; ++scenario) {
+    int hold = scenario & 1;
+    int count = 2 + (scenario / 2) % 3;
+    int sensor_type = scenario / 6 == 0 ? 1 : scenario / 6 == 1 ? 2 : 7;
+    int clears = hold;
+    int sets = sensor_type != 7;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = sensor_type;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD or SET */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10;
+    raw[125] = count == 2 ? 0x04u : count == 3 ? 0x24u : 0xe4u;
+    raw[126] = raw[128] = raw[130] = raw[132] = 40;
+    raw[134] = (count - 1) << 5;
+    raw[136] = 0xffu; raw[137] = 0xffu;
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 0, -1);
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              raw[104] == 0xfeu && raw[105] == 0xffu &&
+              profile.audio_runtime.totalRequests == 0 &&
+              profile.csbwin_random_seed == 0x1234u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY multi-creature group sensor handoff");
+    }
+}
+
+/* F0276 C003 compares the party direction ordinal on addition only. */
+/* F0276 C008 delegates to F0274, including the leader hand. */
+/* F0276 C009 compares the compiled edition version on party addition. */
+/* F0276 C004 checks object type during F0188’s carried drop. */
+/* F0276 observes the floor object remaining after C04 removal. */
+static void test_teleport_party_crossmap_floor_object_sensor(void)
+{
+    for (int scenario = 0; scenario < 6; ++scenario) {
+    int hold = scenario & 1;
+    int sensor_type = scenario / 2 == 0 ? 1 : scenario / 2 == 1 ? 2 : 7;
+    int clears = hold && sensor_type != 1;
+    int sets = sensor_type == 2;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = sensor_type;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD or SET */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[120] = 0; raw[121] = 5u << 2;
+    raw[136] = 0xfeu; raw[137] = 0xffu; raw[138] = 23;
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 1, -1);
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              raw[104] == 0 && (raw[105] & 0x3fu) == (5u << 2) &&
+              raw[136] == 0xfeu && raw[137] == 0xffu &&
+              profile.audio_runtime.totalRequests == 0 &&
+              profile.csbwin_random_seed == 0x1234u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY floor object remains during group handoff");
+    }
+}
+
+/* F0276 C003 compares the party direction ordinal on addition only. */
+/* F0276 C008 delegates to F0274, including the leader hand. */
+/* F0276 C009 compares the compiled edition version on party addition. */
+/* F0276 C004 checks object type during F0188’s carried drop. */
+static void test_teleport_party_crossmap_carried_object_sensor(void)
+{
+    for (int scenario = 0; scenario < 4; ++scenario) {
+    int hold = scenario & 1;
+    int matching = scenario >> 1;
+    int object_type = matching ? 47 : 46;
+    int clears = 0;
+    int sets = matching;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = (object_type << 7) | 4u; raw[107] = (object_type << 7) >> 8;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD or SET */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[122] = 0; raw[123] = 5u << 2;
+    raw[136] = 0xfeu; raw[137] = 0xffu; raw[138] = 23;
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 1, -1);
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              (raw[105] & 0x3fu) == (5u << 2) &&
+              profile.audio_runtime.totalRequests == 1 &&
+              profile.csbwin_random_seed == 0x1234u * 0xbb40e62du + 11u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY C004 checks carried weapon type before arrival");
+    }
+}
+
+/* F0276 C003 compares the party direction ordinal on addition only. */
+/* F0276 C008 delegates to F0274, including the leader hand. */
+/* F0276 C009 compares the compiled edition version on party addition. */
+static void test_teleport_party_crossmap_version_sensor(void)
+{
+    for (int scenario = 0; scenario < 16; ++scenario) {
+    int hold = scenario & 1;
+    static const int variants[4] = { CSB_V1_VARIANT_ST20_EN,
+        CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_AMIGA35_EN };
+    static const int versions[4] = { 20, 21, 31, 35 };
+    int variant_index = scenario >> 2;
+    int version = versions[variant_index] + ((scenario >> 1) & 1);
+    int clears = hold && ((scenario >> 1) & 1);
+    int sets = !((scenario >> 1) & 1);
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = (version << 7) | 9u; raw[107] = (version << 7) >> 8;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD or SET */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[136] = 0xffu; raw[137] = 0xffu;
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 0, variants[variant_index]);
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              raw[104] == 0xfeu && raw[105] == 0xffu &&
+              profile.audio_runtime.totalRequests == 0 &&
+              profile.csbwin_random_seed == 0x1234u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY C009 respects edition version on arrival");
+    }
+}
+
+/* F0276 C003 compares the party direction ordinal on addition only. */
+/* F0276 C008 delegates to F0274, including the leader hand. */
+static void test_teleport_party_crossmap_possession_sensor(void)
+{
+    for (int scenario = 0; scenario < 8; ++scenario) {
+    int hold = scenario & 1;
+    int owner = scenario >> 1; /* 0 absent, 1 living slot, 2 dead slot, 3 hand */
+    int owns = owner == 1 || owner == 3;
+    int clears = hold && !owns;
+    int sets = owns;
+    uint8_t raw[160] = {0};
+    uint16_t words[] = {0x0686u, 0x0420u, 0x0f8bu};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_DSAImportedAction action;
+    memset(&dungeon, 0, sizeof(dungeon));
+    raw[0] = raw[1] = raw[2] = raw[5] = 0x20u;
+    raw[3] = 0xc0u; raw[4] = 0x30u;
+    raw[86] = 1;
+    raw[96] = 0; raw[97] = 3u << 2;
+    raw[104] = 0; raw[105] = 4u << 2;
+    raw[106] = (47u << 7) | 8u; raw[107] = (47u << 7) >> 8;
+    raw[108] = (hold ? 3u : 0u) << 3; /* HOLD or SET */
+    raw[120] = 0xfeu; raw[121] = 0xffu;
+    raw[122] = 0xfeu; raw[123] = 0xffu;
+    raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
+    raw[136] = 0xfeu; raw[137] = 0xffu; raw[138] = 23;
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 1, -1);
+    profile.party_state_valid = 1;
+    profile.party_x = profile.party_y = 0;
+    profile.party_state.PartyMapX = profile.party_state.PartyMapY = 0;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = owner == 2 ? 0 : 100;
+    if (owner == 1 || owner == 2)
+        profile.party_state.Champions[0].Slots[0] = 5u << 10;
+    if (owner == 3) profile.party_state.LeaderHandThing = 5u << 10;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    configure_action(&action, words, 3);
+    profile.csbwin_extended_dsa_state.imported_actions = &action;
+    profile.csbwin_extended_dsa_state.imported_action_count = 1;
+    memset(&runner, 0, sizeof(runner));
+    runner.programs = &profile.csbwin_extended_dsa_state;
+    runner.dsa_id = action.dsa_id; runner.state_index = action.state_index;
+    int result = csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL);
+    int actual_clears = 0, actual_sets = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (profile.csbwin_timers[i].function == DM1_EVENT_FAKEWALL &&
+            profile.csbwin_timers[i].level == 1) {
+            actual_clears += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_CLEAR;
+            actual_sets += profile.csbwin_timers[i].ubyte9 == DM1_EFFECT_SET;
+        }
+    }
+    check(result == 1 &&
+              profile.current_level == 1 && raw[120] == 0xffu &&
+              raw[104] == 0xfeu && raw[105] == 0xffu &&
+              profile.audio_runtime.totalRequests == 0 &&
+              profile.csbwin_random_seed == 0x1234u &&
+              actual_clears == clears && actual_sets == sets &&
+              profile.csbwin_num_timer == clears + sets &&
+              profile.timeline_queue.eventCount == clears + sets,
+          "TELEPORTPARTY C008 queries living slots and leader hand on arrival");
+    }
+}
+
+/* F0276 C003 compares the party direction ordinal on addition only. */
 static void test_teleport_party_crossmap_direction_sensor(void)
 {
     for (int scenario = 0; scenario < 16; ++scenario) {
@@ -2107,33 +2716,7 @@ static void test_teleport_party_crossmap_direction_sensor(void)
     raw[122] = 0xfeu; raw[123] = 0xffu;
     raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;
     raw[136] = 0xffu; raw[137] = 0xffu;
-    dungeon.raw_data = raw; dungeon.raw_size = sizeof(raw);
-    dungeon.level_count = 2;
-    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
-    dungeon.level_heights[0] = dungeon.level_heights[1] = 1;
-    dungeon.level_offsets[1] = 3; dungeon.square_bytes = 1;
-    dungeon.square_first_thing_base = 96; dungeon.square_first_thing_count = 1;
-    dungeon.thing_data_bases[3] = 104; dungeon.thing_type_counts[3] = 1;
-    dungeon.thing_data_bases[4] = 120; dungeon.thing_type_counts[4] = 1;
-    dungeon.thing_data_bases[5] = 136; dungeon.thing_type_counts[5] = 0;
-    csb_v1_runtime_init(&profile, NULL);
-    profile.dungeon_handle = &dungeon;
-    profile.csbwin_extended_features_valid = 1;
-    profile.csbwin_gameblock2_summary_valid = profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 0x1234u;
-    profile.csbwin_body_runtime_summary_valid = 1;
-    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 4;
-    profile.csbwin_max_timers = 4;
-    profile.csbwin_num_timer = profile.csbwin_timer_queue_summary_count =
-        profile.csbwin_timer_queue_summary_total = 1;
-    profile.csbwin_timer_queue[0] = 0; profile.csbwin_first_avail_timer = 1;
-    profile.csbwin_timers[0].valid = 1; profile.csbwin_timers[0].source_index = 0;
-    profile.csbwin_timers[0].time = DM1_MAP_TIME_MAKE(1, 10);
-    profile.csbwin_timers[0].level = 1;
-    profile.csbwin_timers[0].function = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1;
-    profile.csbwin_timers[0].ubyte6 = 1;
-    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1,
-          "TELEPORTPARTY fixed sensor fixture restores group timer");
+    init_crossmap_sensor_fixture(&dungeon, &profile, raw, 0, -1);
     profile.party_state_valid = 1;
     profile.party_dir = direction;
     profile.party_state.PartyDirection = direction;
@@ -2537,7 +3120,7 @@ static void test_monster_group_timer_and_item16_runtime_binding(void)
     put_le16(raw, 100u, group);
     put_le16(raw, 108u, THING_ENDOFLIST);
     raw[112] = 3u;
-    raw[113] = 0x08u;
+    raw[113] = 0; /* Party-level DB4 stores ITEM16 index. */
     put_le16(raw, 114u, 0x0111u);
     put_le16(raw, 116u, 0x0222u);
     put_le16(raw, 122u, 0x0026u); /* Two creatures and CSBWin fear state. */
@@ -2545,11 +3128,15 @@ static void test_monster_group_timer_and_item16_runtime_binding(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     profile.csbwin_extended_features_valid = 1;
+    profile.csbwin_gameblock2_summary_valid = profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 18u;
     profile.csbwin_body_runtime_summary_valid = 1;
     profile.csbwin_item16_summary_count = 1u;
     profile.csbwin_item16_summary_total = 1u;
     profile.csbwin_item16[0].valid = 1;
     profile.csbwin_item16[0].monster_index = group;
+    profile.csbwin_item16[0].positions = 0x08u;
+    profile.csbwin_item16[0].facings = 0x09u;
     profile.csbwin_item16[0].current_x = 0u;
     profile.csbwin_item16[0].current_y = 0u;
     profile.csbwin_item16[0].single_monster_status[0] = 0x41u;
@@ -2590,6 +3177,15 @@ static void test_monster_group_timer_and_item16_runtime_binding(void)
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, &action, NULL, 0, NULL) == 1 &&
               ((raw[122] >> 5) & 3u) == 0u &&
+              (raw[122] & 15u) == 5u &&
+              profile.csbwin_random_seed == 0x8a01ea5cu &&
+              profile.csbwin_item16[0].ubyte5 == 30u &&
+              profile.csbwin_runtime_item16[0].delay_or_flee_timer == 30u &&
+              raw[113] == 0 &&
+              profile.csbwin_item16[0].positions == 10u &&
+              profile.csbwin_item16[0].facings == 10u &&
+              profile.csbwin_runtime_item16[0].positions == 10u &&
+              profile.csbwin_runtime_item16[0].facings == 10u &&
               profile.csbwin_num_timer == 1u &&
               profile.timeline_queue.eventCount == 1 &&
               profile.csbwin_timers[1].function == 33u &&
@@ -2610,6 +3206,11 @@ static void test_monster_group_timer_and_item16_runtime_binding(void)
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, &action, NULL, 0, NULL) == 1 &&
               ((raw[122] >> 5) & 3u) == 1u &&
+              raw[113] == 0 &&
+              profile.csbwin_item16[0].positions == 2u &&
+              profile.csbwin_item16[0].facings == 10u &&
+              profile.csbwin_runtime_item16[0].positions == 2u &&
+              profile.csbwin_runtime_item16[0].facings == 10u &&
               profile.csbwin_num_timer == 2u &&
               profile.timeline_queue.eventCount == 2 &&
               profile.csbwin_item16[0].single_monster_status[1] == 0x72u &&
@@ -2622,6 +3223,20 @@ static void test_monster_group_timer_and_item16_runtime_binding(void)
               receipt.last_monster_group_thing == group &&
               receipt.last_monster_group_record_fnv1a != 0u,
           "INSMON clones source A0/B0 and ITEM16 state for the appended creature");
+
+    /* Monster.cpp DeleteMonsterInGroup only edits individual TIMERs in
+     * StateOfFear6. A second deletion while fleeing leaves them alone. */
+    configure_action(&action, delete_words,
+                     (int)(sizeof(delete_words) / sizeof(delete_words[0])));
+    check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+              &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+              (raw[122] & 15u) == 5u && ((raw[122] >> 5) & 3u) == 0u &&
+              profile.csbwin_random_seed == 0x8a01ea5cu &&
+              profile.csbwin_num_timer == 2u &&
+              profile.timeline_queue.eventCount == 2 &&
+              profile.csbwin_timers[0].function == 34u &&
+              profile.csbwin_timers[1].function == 33u,
+          "DELMON outside fear6 leaves individual TIMERs and RNG untouched");
 }
 
 /* CSBWin DSA.cpp STKOP_Sound calls void PlayCustomSound.
@@ -2727,11 +3342,19 @@ int main(void)
     test_teleport_party_crossmap_carried();
     test_teleport_party_crossmap_fixed_carried();
     test_teleport_party_crossmap_fixed_golem();
+    test_teleport_party_samemap_saved_timer();
     test_teleport_party_crossmap_saved_timer();
     test_teleport_party_crossmap_saved_sensor_timer();
     test_teleport_party_crossmap_direction_sensor();
+    test_teleport_party_crossmap_possession_sensor();
+    test_teleport_party_crossmap_version_sensor();
+    test_teleport_party_crossmap_carried_object_sensor();
+    test_teleport_party_crossmap_floor_object_sensor();
+    test_teleport_party_crossmap_multi_group_sensor();
     test_teleport_party_crossmap_party_object_sensor();
     test_teleport_party_crossmap_empty_group_sensor();
+    test_teleport_party_crossmap_carried_party_sensor();
+    test_teleport_party_crossmap_carried_group_sensor();
     test_teleport_party_crossmap_group_sensor();
     test_teleport_party_crossmap_fixed_sensor();
     test_teleport_party_crossmap_object_sensor();

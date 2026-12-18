@@ -1,3 +1,4 @@
+#include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
@@ -3349,6 +3350,13 @@ static void test_native_d2c_visible_teleporter_sensor(void)
     }
 }
 
+static int test_rebirth_wall_aspect(void *user, int x, int y, int wall, int *lines)
+{
+    (void)x; (void)y; (void)wall;
+    if (lines) *lines = 0;
+    return *(int *)user;
+}
+
 static void test_native_d2c_explosion_zones(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -3425,7 +3433,7 @@ static void test_native_d2c_explosion_zones(void)
                         dir, 3, 3, mx, my, (cell + dir) & 3, &placement), 1);
             }
             check_int("explosion.d2c.side_zone", receipt.source_zone,
-                    (cell == 0 || cell == 3) ? 3043 : 3044);
+                    (cell == 0 || cell == 3) ? 3047 : 3048);
         }
     }
     /* F0115 G0216[D2]=21, F0114 rounds down to even and bounds 4..32. */
@@ -3465,6 +3473,371 @@ static void test_native_d2c_explosion_zones(void)
         }
         explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
     }
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 1, 0,
+            &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+        for (int cell = 0; cell < 4; ++cell) {
+            explosions.entries[0].centered = 0;
+            explosions.entries[0].cell = (cell + dir) & 3;
+            explosions.entries[0].attack = 96;
+            random_state = UINT32_C(12345);
+            uint32_t expected = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+            int flip = (int)((expected >> 8) & 3u);
+            expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d1c.zone", receipt.source_zone, cell == 0 || cell == 3 ? 3053 : 3054);
+            check_int("explosion.d1c.row", receipt.source_zone_row, 11);
+            check_int("explosion.d1c.scale", receipt.f31_native_scale, 12);
+            check_int("explosion.d1c.graphic", receipt.graphic_index, 350);
+            check_int("explosion.d1c.flip", receipt.f31_bitmap_flip, flip);
+            check_true("explosion.d1c.rng", random_state == expected);
+        }
+        explosions.entries[0].centered = 1;
+        explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+        memset(&receipt, 0, sizeof(receipt));
+        csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+        check_int("explosion.d1c.center_zone", receipt.source_zone, 3025);
+    }
+    runtime.party_dir = 0;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 1;
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        for (int side = -1; side <= 1; side += 2) {
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 1, side,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].centered = 0;
+                explosions.entries[0].cell = (cell + dir) & 3;
+                explosions.entries[0].attack = 96;
+                random_state = UINT32_C(12345);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                int row = side < 0 ? 12 : 13;
+                check_int("explosion.d1side.zone", receipt.source_zone,
+                    3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
+                check_int("explosion.d1side.row", receipt.source_zone_row, row);
+                check_int("explosion.d1side.scale", receipt.f31_native_scale, 12);
+                check_int("explosion.d1side.graphic", receipt.graphic_index, 350);
+            }
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d1side.center", receipt.source_zone, side < 0 ? 3026 : 3027);
+        }
+    }
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        for (int side = -1; side <= 1; side += 2) {
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 2, side,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].centered = 0;
+                explosions.entries[0].cell = (cell + dir) & 3;
+                explosions.entries[0].attack = 96;
+                random_state = UINT32_C(12345);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                int row = side < 0 ? 9 : 10;
+                check_int("explosion.d2side.zone", receipt.source_zone,
+                    3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
+                check_int("explosion.d2side.row", receipt.source_zone_row, row);
+                check_int("explosion.d2side.scale", receipt.f31_native_scale, 6);
+                check_int("explosion.d2side.graphic", receipt.graphic_index, 350);
+            }
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d2side.center", receipt.source_zone, side < 0 ? 3023 : 3024);
+        }
+    }
+    /* F0115: G2034 D3C/L/R rows 3/4/5 and G0216[D3]=14.
+     * Check both centered and each relative cell through the public renderer. */
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        for (int side = -1; side <= 1; ++side) {
+            int row = side < 0 ? 4 : side > 0 ? 5 : 3;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 3, side,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].centered = 0;
+                explosions.entries[0].cell = (cell + dir) & 3;
+                explosions.entries[0].attack = 96;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                int flip = (int)((expected >> 8) & 3u);
+                expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.d3.zone", receipt.source_zone,
+                    3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
+                check_int("explosion.d3.row", receipt.source_zone_row, row);
+                check_int("explosion.d3.scale", receipt.f31_native_scale, 4);
+                check_int("explosion.d3.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d3.flip", receipt.f31_bitmap_flip, flip);
+                check_true("explosion.d3.rng", random_state == expected);
+            }
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d3.center", receipt.source_zone, 3014 + row);
+        }
+    }
+    /* F0115 G2034 D3L2/R2 rows 6/7. Absolute thing cells
+     * must be mapped relative to direction before selecting C3031. */
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        for (int side = -2; side <= 2; side += 4) {
+            int row = side < 0 ? 6 : 7;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 3, side,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].centered = 0;
+                explosions.entries[0].cell = (cell + dir) & 3;
+                explosions.entries[0].attack = 96;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                int flip = (int)((expected >> 8) & 3u);
+                expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.d3outer.zone", receipt.source_zone,
+                    3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
+                check_int("explosion.d3outer.row", receipt.source_zone_row, row);
+                check_int("explosion.d3outer.scale", receipt.f31_native_scale, 4);
+                check_int("explosion.d3outer.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d3outer.flip", receipt.f31_bitmap_flip, flip);
+                check_true("explosion.d3outer.rng", random_state == expected);
+            }
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d3outer.center", receipt.source_zone, 3014 + row);
+            check_int("explosion.d3outer.center_scale", receipt.f31_native_scale, 4);
+        }
+    }
+    {
+        const int wall_globals[] = {1};
+        int ordinal = 1;
+        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        cfg.wall_aspect_callback = test_rebirth_wall_aspect;
+        cfg.wall_aspect_user_data = &ordinal;
+        for (int dir = 0; dir < 4; ++dir) {
+            runtime.party_dir = dir;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 1, 0,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            int offset = 240 + explosions.entries[0].mapX * 7 + explosions.entries[0].mapY;
+            raw[offset] = 0;
+            explosions.entries[0].centered = 0;
+            for (int step = 1; step <= 2; ++step) {
+              explosions.entries[0].explosionType = step == 1 ?
+                  C100_EXPLOSION_REBIRTH_STEP1 : C101_EXPLOSION_REBIRTH_STEP2;
+              for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].cell = (cell + dir) & 3;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state;
+                if (cell == 2) expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.rebirth.d1c.calls", receipt.calls, cell == 2);
+                if (cell == 2) {
+                    check_int("explosion.rebirth.d1c.zone", receipt.source_zone, step == 1 ? 3006 : 3013);
+                    check_int("explosion.rebirth.d1c.scale", receipt.f31_native_scale, step == 1 ? 32 : 24);
+                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                }
+                check_true("explosion.rebirth.d1c.rng", random_state == expected);
+            }
+            }
+            ordinal = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.rebirth.d1c.no_alcove", receipt.calls, 0);
+            ordinal = 1;
+            raw[offset] = 0x20;
+        }
+        cfg.wall_aspect_callback = NULL;
+        cfg.wall_aspect_user_data = NULL;
+        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+        explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    }
+    {
+        const int wall_globals[] = {1};
+        int ordinal = 1;
+        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        cfg.wall_aspect_callback = test_rebirth_wall_aspect;
+        cfg.wall_aspect_user_data = &ordinal;
+        for (int dir = 0; dir < 4; ++dir) {
+            runtime.party_dir = dir;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 2, 0,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            int offset = 240 + explosions.entries[0].mapX * 7 + explosions.entries[0].mapY;
+            raw[offset] = 0;
+            explosions.entries[0].centered = 0;
+            for (int step = 1; step <= 2; ++step) {
+              explosions.entries[0].explosionType = step == 1 ?
+                  C100_EXPLOSION_REBIRTH_STEP1 : C101_EXPLOSION_REBIRTH_STEP2;
+              for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].cell = (cell + dir) & 3;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state;
+                if (cell == 2) expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.rebirth.d2c.calls", receipt.calls, cell == 2);
+                if (cell == 2) {
+                    check_int("explosion.rebirth.d2c.zone", receipt.source_zone, step == 1 ? 3003 : 3010);
+                    check_int("explosion.rebirth.d2c.scale", receipt.f31_native_scale, step == 1 ? 20 : 16);
+                    check_int("explosion.rebirth.d2c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                }
+                check_true("explosion.rebirth.d2c.rng", random_state == expected);
+            }
+            }
+            ordinal = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.rebirth.d2c.no_alcove", receipt.calls, 0);
+            ordinal = 1;
+            raw[offset] = 0x20;
+        }
+        cfg.wall_aspect_callback = NULL;
+        cfg.wall_aspect_user_data = NULL;
+        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+        explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    }
+    {
+        const int wall_globals[] = {1};
+        int ordinal = 1;
+        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        cfg.wall_aspect_callback = test_rebirth_wall_aspect;
+        cfg.wall_aspect_user_data = &ordinal;
+        for (int dir = 0; dir < 4; ++dir) {
+            runtime.party_dir = dir;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 1, 0,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            int offset = 240 + explosions.entries[0].mapX * 7 + explosions.entries[0].mapY;
+            raw[offset] = 0;
+            explosions.entries[0].centered = 0;
+            for (int step = 1; step <= 2; ++step) {
+              explosions.entries[0].explosionType = step == 1 ?
+                  C100_EXPLOSION_REBIRTH_STEP1 : C101_EXPLOSION_REBIRTH_STEP2;
+              for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].cell = (cell + dir) & 3;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state;
+                if (cell == 2) expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.rebirth.d1c.calls", receipt.calls, cell == 2);
+                if (cell == 2) {
+                    check_int("explosion.rebirth.d1c.zone", receipt.source_zone, step == 1 ? 3006 : 3013);
+                    check_int("explosion.rebirth.d1c.scale", receipt.f31_native_scale, step == 1 ? 32 : 24);
+                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                }
+                check_true("explosion.rebirth.d1c.rng", random_state == expected);
+            }
+            }
+            ordinal = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.rebirth.d1c.no_alcove", receipt.calls, 0);
+            ordinal = 1;
+            raw[offset] = 0x20;
+        }
+        cfg.wall_aspect_callback = NULL;
+        cfg.wall_aspect_user_data = NULL;
+        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+        explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    }
+    {
+        const int wall_globals[] = {1};
+        int ordinal = 1;
+        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        cfg.wall_aspect_callback = test_rebirth_wall_aspect;
+        cfg.wall_aspect_user_data = &ordinal;
+        for (int dir = 0; dir < 4; ++dir) {
+            runtime.party_dir = dir;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 3, 0,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            int offset = 240 + explosions.entries[0].mapX * 7 + explosions.entries[0].mapY;
+            raw[offset] = 0;
+            explosions.entries[0].centered = 0;
+            for (int step = 1; step <= 2; ++step) {
+              explosions.entries[0].explosionType = step == 1 ?
+                  C100_EXPLOSION_REBIRTH_STEP1 : C101_EXPLOSION_REBIRTH_STEP2;
+              for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].cell = (cell + dir) & 3;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state;
+                if (cell == 2) expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.rebirth.d3c.calls", receipt.calls, cell == 2);
+                if (cell == 2) {
+                    check_int("explosion.rebirth.d3c.zone", receipt.source_zone, step == 1 ? 3000 : 3007);
+                    check_int("explosion.rebirth.d3c.scale", receipt.f31_native_scale, step == 1 ? 15 : 12);
+                    check_int("explosion.rebirth.d3c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                }
+                check_true("explosion.rebirth.d3c.rng", random_state == expected);
+            }
+            }
+            ordinal = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.rebirth.d3c.no_alcove", receipt.calls, 0);
+            ordinal = 1;
+            raw[offset] = 0x20;
+        }
+        cfg.wall_aspect_callback = NULL;
+        cfg.wall_aspect_user_data = NULL;
+        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+        explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    }
+    /* F0115 G2034 maps D4C/L/R to rows 0/1/2; G0216[D4]=9.
+     * D4 scans the entire thing list for explosions after the back-left pass. */
+    for (int dir = 0; dir < 4; ++dir) {
+        runtime.party_dir = dir;
+        for (int side = -1; side <= 1; ++side) {
+            int row = side < 0 ? 1 : side > 0 ? 2 : 0;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 4, side,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            for (int cell = 0; cell < 4; ++cell) {
+                explosions.entries[0].centered = 0;
+                explosions.entries[0].cell = (cell + dir) & 3;
+                explosions.entries[0].attack = 255;
+                random_state = UINT32_C(12345);
+                uint32_t expected = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                int flip = (int)((expected >> 8) & 3u);
+                expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.d4.zone", receipt.source_zone,
+                    3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
+                check_int("explosion.d4.row", receipt.source_zone_row, row);
+                check_int("explosion.d4.scale", receipt.f31_native_scale, 8);
+                check_int("explosion.d4.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d4.flip", receipt.f31_bitmap_flip, flip);
+                check_true("explosion.d4.rng", random_state == expected);
+            }
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            check_int("explosion.d4.center", receipt.source_zone, 3014 + row);
+            check_int("explosion.d4.center_scale", receipt.f31_native_scale, 8);
+        }
+    }
+    runtime.party_dir = 0;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 1;
+    explosions.entries[0].centered = 1;
+    explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+    explosions.entries[0].attack = 255;
     runtime.variant_id = CSB_V1_VARIANT_ST20_EN;
     memset(&receipt, 0, sizeof(receipt));
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -3481,8 +3854,8 @@ static void test_native_d2c_explosion_zones(void)
     explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
     memset(&receipt, 0, sizeof(receipt));
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("explosion.d2c.center_zone", receipt.source_zone, 3020);
-    check_int("explosion.d2c.row", receipt.source_zone_row, 6);
+    check_int("explosion.d2c.center_zone", receipt.source_zone, 3022);
+    check_int("explosion.d2c.row", receipt.source_zone_row, 8);
 }
 
 static int test_d2c_foreground_projectile(

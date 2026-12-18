@@ -443,6 +443,10 @@ static void test_format_load_value(void)
     assert(strcmp(buf, " 12.5/ 50 KG") == 0);
     assert(CSB_ChampionPanel_FormatLoadValue(0, 300, buf, sizeof(buf)));
     assert(strcmp(buf, "  0.0/ 30 KG") == 0);
+    assert(!CSB_ChampionPanel_FormatLoadValue(125, 500, buf, 1));
+    assert(!CSB_ChampionPanel_FormatLoadValue(125, 500, buf, 12));
+    assert(CSB_ChampionPanel_FormatLoadValue(125, 500, buf, 13));
+    assert(strcmp(buf, " 12.5/ 50 KG") == 0);
     assert(CSB_ChampionPanel_LoadValueZone() == 555);
     printf("  format_load_value OK\n");
 }

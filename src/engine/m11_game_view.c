@@ -5190,9 +5190,24 @@ static int m11_csb_viewport_explosion_sprite_drawer(
         screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
     }
-    if (blit->forward == 2 &&
-        (blit->source_zone == 3020 || blit->source_zone == 3043 ||
-         blit->source_zone == 3044)) {
+    if ((blit->forward == 1 && (blit->source_zone == 3006 || blit->source_zone == 3013)) ||
+        (blit->forward == 2 && (blit->source_zone == 3003 || blit->source_zone == 3010)) ||
+        (blit->forward == 3 && (blit->source_zone == 3000 || blit->source_zone == 3007)) ||
+        (blit->forward == 4 &&
+         ((blit->source_zone >= 3014 && blit->source_zone <= 3016) ||
+          (blit->source_zone >= 3031 && blit->source_zone <= 3036))) ||
+        (blit->forward == 3 &&
+         ((blit->source_zone >= 3020 && blit->source_zone <= 3021) ||
+          (blit->source_zone >= 3043 && blit->source_zone <= 3046))) ||
+        (blit->forward == 3 &&
+         ((blit->source_zone >= 3017 && blit->source_zone <= 3019) ||
+          (blit->source_zone >= 3037 && blit->source_zone <= 3042))) ||
+        (blit->forward == 2 &&
+         ((blit->source_zone >= 3022 && blit->source_zone <= 3024) ||
+          (blit->source_zone >= 3047 && blit->source_zone <= 3052))) ||
+        (blit->forward == 1 &&
+         ((blit->source_zone >= 3025 && blit->source_zone <= 3027) ||
+          (blit->source_zone >= 3053 && blit->source_zone <= 3058)))) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)ctx->state->csbBootProfile;
         const M11_AssetSlot *slot;
@@ -13062,13 +13077,11 @@ static void m11_draw_csb_fmtowns_inventory_slots(
             profile->fmtowns_inventory_rectangle_height[slot] != 16 ||
             x < vx || y < vy || x + 16 > vx + 224 ||
             y + 16 > vy + 136) continue;
-        /* CHAMDRAW.C F0291:594-650 draws C033/C034 only for an
-         * empty body slot. The acting hand uses C035 even when occupied.
-         * Otherwise the C017 background remains around the object icon. */
+        /* CHAMDRAW.C F0291:636-650 draws the body-slot border even
+         * when occupied. The acting hand takes precedence over wounds. */
         const int acting_hand = slot == 1 &&
             profile->runtime.acting_champion_ordinal == owner + 1;
-        if (slot <= 5 && (thing == THING_NONE || thing == THING_ENDOFLIST ||
-                          acting_hand)) {
+        if (slot <= 5) {
             unsigned int frame = acting_hand
                 ? 35u : (champ->Wounds & (1u << slot)) ? 34u : 33u;
             const M11_AssetSlot *box;
@@ -83891,7 +83904,7 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
                                                 unsigned char* framebuffer,
                                                 int framebufferWidth,
                                                 int framebufferHeight) {
-    int nameX, nameY;
+    int nameX, nameY, fmtowns_ja;
     char objectName[16];
     DM1_V1_LayoutZoneRectPc34 nameRect;
     if (!state || !framebuffer || state->showDebugHUD ||
@@ -83910,10 +83923,23 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
     if (!dm1_v1_leader_hand_object_name_zone_id_pc34()) {
         return;
     }
+    fmtowns_ja = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id ==
+            CSB_V1_VARIANT_FMTOWNS_JA;
     nameRect = dm1_v1_leader_hand_object_name_rect_pc34();
+    if (fmtowns_ja) {
+        /* ReDMCSB COORD.C F0635: C017 in F31J is (233,31,87,16).
+         * OBJECT.C F0035 clears the entire zone before F0034 prints. */
+        nameRect.y = 31;
+        nameRect.h = 16;
+    }
     nameX = nameRect.x;
     nameY = nameRect.y;
-    {
+    if (fmtowns_ja) {
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      nameRect.x, nameRect.y, nameRect.w, nameRect.h, 0u);
+    } else {
         M11_DM1F0035ZoneFillContext fill_context;
         DM1_V1_F0035ZoneBackendIsolatedC91fPc34 backend;
         fill_context.framebuffer = framebuffer;
@@ -83946,7 +83972,7 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
             csb_v1_f31j_f0818_is_japanese((const uint8_t *)nativeName, length + 1u)) {
             (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
-                framebufferWidth, framebufferHeight, nameX, nameY - 10,
+                framebufferWidth, framebufferHeight, nameX, nameY,
                 (const unsigned char *)nativeName, 0, 4, 0);
             return;
         }

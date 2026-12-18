@@ -33,6 +33,7 @@
 #include "csb_v2_presentation_mode_pc34.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
+#include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -5345,38 +5346,126 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
         if (explosion->reserved0 == 0 || explosion->slotIndex < 0) {
             continue;
         }
+        int placement_cell = explosion->cell;
+        int forward, side;
+        csb_v1_viewport_runtime_relative_position(
+            party_dir, party_x, party_y, explosion->mapX, explosion->mapY,
+            &forward, &side);
+        /* F0115:6120 selects the front cell from the thing's absolute
+         * direction and the party direction. D3L2/R2 have no restriction
+         * to absolute cells 0/1. Normalize only for the F31 zone helper. */
+        if (cfg->runtime_profile &&
+            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            forward == 3 && (side == -2 || side == 2) &&
+            explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
+            explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
+            if (explosion->centered) placement_cell = EXPLOSION_CELL_CENTERED;
+            else if (placement_cell >= 0 && placement_cell < 4) {
+                int relative_cell = (placement_cell - party_dir) & 3;
+                placement_cell = (relative_cell == 0 || relative_cell == 3) ? 0 : 1;
+            }
+        }
         if (!csb_v1_viewport_runtime_explosion_overlay_placement(
                 party_dir,
                 party_x,
                 party_y,
                 explosion->mapX,
                 explosion->mapY,
-                explosion->cell,
+                placement_cell,
                 &placement)) {
             continue;
         }
-        /* F0115:6100-6122 maps D2C through G2034 row 6.
+        /* F0115:6100-6122 maps D1..D4 through G2034.
          * MEDIA720 uses C3014+row for centered explosions and
          * C3031+2*row+frontCell otherwise. Rebirth has separate zones. */
-        if (placement.forward == 2 && placement.side == 0 &&
+        if (((placement.forward >= 1 && placement.forward <= 4) &&
+             placement.side >= -1 && placement.side <= 1) &&
             cfg->runtime_profile &&
             (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
              cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
             explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
             explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
             (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
+            /* G2034 maps D4C/L/R to 0/1/2, D3C/L/R to 3/4/5,
+             * D2C/L/R to 8/9/10,
+             * and D1C/L/R to 11/12/13. */
+            int row = placement.forward == 4
+                ? (placement.side < 0 ? 1 : placement.side > 0 ? 2 : 0)
+                : placement.forward == 3
+                ? (placement.side < 0 ? 4 : placement.side > 0 ? 5 : 3)
+                : placement.forward == 2
+                ? (placement.side < 0 ? 9 : placement.side > 0 ? 10 : 8)
+                : (placement.side < 0 ? 12 : placement.side > 0 ? 13 : 11);
             int relative_cell = (explosion->cell - party_dir) & 3;
             int front_cell = (relative_cell == 0 || relative_cell == 3) ? 0 : 1;
-            placement.view_square = DM1_VIEW_SQUARE_D2C;
-            placement.source_zone = explosion->centered ? 3014 + 6 : 3031 + 6 * 2 + front_cell;
-            placement.source_zone_row = 6;
+            placement.view_square = placement.forward == 4
+                ? (placement.side < 0 ? DM1_VIEW_SQUARE_D4L :
+                   placement.side > 0 ? DM1_VIEW_SQUARE_D4R : DM1_VIEW_SQUARE_D4C)
+                : placement.forward == 3
+                ? (placement.side < 0 ? DM1_VIEW_SQUARE_D3L :
+                   placement.side > 0 ? DM1_VIEW_SQUARE_D3R : DM1_VIEW_SQUARE_D3C)
+                : placement.forward == 2
+                ? (placement.side < 0 ? DM1_VIEW_SQUARE_D2L :
+                   placement.side > 0 ? DM1_VIEW_SQUARE_D2R : DM1_VIEW_SQUARE_D2C)
+                : (placement.side < 0 ? DM1_VIEW_SQUARE_D1L :
+                   placement.side > 0 ? DM1_VIEW_SQUARE_D1R : DM1_VIEW_SQUARE_D1C);
+            placement.source_zone = explosion->centered ? 3014 + row : 3031 + row * 2 + front_cell;
+            placement.source_zone_row = row;
             placement.used_source_zone = 1;
             csb_v1_viewport_runtime_explosion_sprite_rect(
                 placement.forward, placement.source_zone, placement.viewport_x,
                 placement.viewport_y, &placement.depth_index, &placement.sprite_x,
                 &placement.sprite_y, &placement.sprite_w, &placement.sprite_h);
         }
-        if (!csb_v1_viewport_runtime_bind_explosion_sprite(
+        if (placement.forward == 3 && (placement.side == -2 || placement.side == 2) &&
+            cfg->runtime_profile &&
+            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
+            explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
+            /* G2034 maps C14/C15 to rows 6/7. */
+            placement.source_zone_row = placement.side < 0 ? 6 : 7;
+        }
+        /* F0124:7842-7843 calls F0115 with the alcove order only
+         * for a front alcove. F0115:4809,5948,6095 uses G2029[D1C]=6
+         * and the opposite-facing cell for rebirth. */
+        int f31_center_rebirth = 0;
+        if (cfg->runtime_profile &&
+            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            (placement.forward >= 1 && placement.forward <= 3) && placement.side == 0 &&
+            (explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
+             explosion->explosionType == C101_EXPLOSION_REBIRTH_STEP2) &&
+            cfg->runtime_profile->dungeon_handle && cfg->wall_aspect_callback &&
+            csb_v1_dungeon_get_raw_square(cfg->runtime_profile->dungeon_handle,
+                cfg->runtime_profile->current_level, explosion->mapX, explosion->mapY) >= 0 &&
+            (csb_v1_dungeon_get_raw_square(cfg->runtime_profile->dungeon_handle,
+                cfg->runtime_profile->current_level, explosion->mapX, explosion->mapY) >> 5) == 0) {
+            int lines = 0;
+            int ordinal = cfg->wall_aspect_callback(cfg->wall_aspect_user_data,
+                explosion->mapX, explosion->mapY,
+                placement.forward == 1 ? CSB_V1_VIEW_WALL_D1C_FRONT :
+                placement.forward == 2 ? CSB_V1_VIEW_WALL_D2C_FRONT :
+                                          5, &lines); /* M578_VIEW_WALL_D3C_FRONT */
+            if (!dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(ordinal) ||
+                explosion->cell != ((party_dir + 2) & 3)) continue;
+            f31_center_rebirth = explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ? 1 : 2;
+            placement.source_zone_row = (3 - placement.forward) * 3;
+            placement.source_zone = (f31_center_rebirth == 1 ? 3000 : 3007) +
+                                    placement.source_zone_row;
+            placement.used_source_zone = 1;
+        }
+        if (f31_center_rebirth == 1) {
+            /* F0115:5967-5999 selects the lightning projectile's back
+             * bitmap. The common sprite binder rejects rebirth step 1. */
+            placement.sprite_aspect_index = DM1_EXPLOSION_ASPECT_FIRE;
+            placement.sprite_graphic_index = 464; /* M613=454 + G0210[3].FirstNative=9 + 1 */
+            placement.sprite_is_smoke = 0;
+            placement.sprite_frame = explosion->currentFrame;
+            placement.sprite_max_frames = explosion->maxFrames;
+            placement.sprite_attack = explosion->attack;
+        } else if (!csb_v1_viewport_runtime_bind_explosion_sprite(
                 explosion, &placement)) continue;
         /* ReDMCSB DUNVIEW.C F0115 lines 5916-6200 restarts the thing list
          * for explosions after all object/creature/projectile cells and maps
@@ -5385,17 +5474,36 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
             CSB_V1_ViewportRuntimeExplosionSpriteBlit blit;
             if (!csb_v1_viewport_runtime_explosion_sprite_blit(
                     &placement, &blit)) continue;
-            if (placement.forward == 2 && placement.side == 0 &&
+            if (f31_center_rebirth) {
+                /* G2037/G2036 select the scale for the alcove row.
+                 * Both steps consume M004 only. Step 1 uses the
+                 * lightning projectile bitmap through F0675. */
+                if (!cfg->field_random_state ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(3), &blit.f31_bitmap_flip))
+                    continue;
+                static const int step1_scale[] = {32, 20, 15};
+                static const int step2_scale[] = {24, 16, 12};
+                blit.f31_native_scale = f31_center_rebirth == 1
+                    ? step1_scale[placement.forward - 1]
+                    : step2_scale[placement.forward - 1];
+                blit.graphic_index = f31_center_rebirth == 1 ? 464 :
+                    csb_v1_fmtowns_f0115_explosion_graphic(blit.aspect_index);
+            }
+            if (((placement.forward >= 1 && placement.forward <= 4) &&
+                 placement.side >= -1 && placement.side <= 1) &&
                 cfg->runtime_profile &&
                 (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
                  cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
                 explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
                 explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
                 (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
-                /* F0115:6129 uses max(48, Attack+1)*G0216[D2] >> 8.
+                /* F0115:6129 uses max(48, Attack+1)*G0216[depth] >> 8.
                  * F0114:4530 bounds the even scale to 4..32. */
                 int attack = (int)explosion->attack + 1;
-                int scale = ((attack > 48 ? attack : 48) * 21 >> 8) & ~1;
+                int base = placement.forward == 1 ? 32 : placement.forward == 2 ? 21
+                         : placement.forward == 3 ? 14 : 9;
+                int scale = ((attack > 48 ? attack : 48) * base >> 8) & ~1;
                 blit.f31_native_scale = scale < 4 ? 4 : scale > 32 ? 32 : scale;
                 /* F0114:4539 selects the MEDIA720 native M614 bitmap.
                  * The shared aspect binding above uses PC34 graphic numbers. */
@@ -5415,6 +5523,25 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                             cfg->field_random_state, UINT16_C(1), &packed_row_flip))
                         continue;
                 }
+            }
+            if (placement.forward == 3 && (placement.side == -2 || placement.side == 2) &&
+                cfg->runtime_profile &&
+                (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                 cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
+                explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
+                /* F0115:6129,6143: D3 depth, M614 native bitmap,
+                 * horizontal flip then packed-row random offset. */
+                int attack = (int)explosion->attack + 1;
+                int scale = ((attack > 48 ? attack : 48) * 14 >> 8) & ~1;
+                int packed_row_flip;
+                blit.f31_native_scale = scale < 4 ? 4 : scale > 32 ? 32 : scale;
+                blit.graphic_index = csb_v1_fmtowns_f0115_explosion_graphic(blit.aspect_index);
+                if (blit.graphic_index < 0 || !cfg->field_random_state ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(3), &blit.f31_bitmap_flip) ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(1), &packed_row_flip)) continue;
             }
             if (placement.forward == 0 && placement.side == 0) {
                 int last_random, first_random;

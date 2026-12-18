@@ -285,7 +285,7 @@ static size_t test_build_full_csbwin_resume_fixture(uint8_t *buf,
     memset(public_bytes, 0, sizeof(public_bytes));
     memset(block2, 0, sizeof(block2));
 
-    test_write_le32(block2, 0u, 0x01020304u);
+    test_write_le32(block2, 0u, 0x00010203u);
     test_write_le32(block2, 4u, 0xA0B0C0D0u);
     test_write_le16(block2, 8u, 0x4321u);
     test_write_le16(block2, 10u, 2u);
@@ -327,9 +327,9 @@ static size_t test_build_full_csbwin_resume_fixture(uint8_t *buf,
                                              (uint16_t)(CHARACTER_SIZE / 2));
     off += CHARACTER_SIZE;
 
-    test_write_csbwin_timer(buf + off, 0x01020304u, 70u, 0x2222u, 5u);
-    test_write_csbwin_timer(buf + off + 16u, 0x11121314u, 78u, 0x3333u, 6u);
-    test_write_csbwin_timer(buf + off + 32u, 0x21222324u, 49u, 0x4444u, 7u);
+    test_write_csbwin_timer(buf + off, 0x00020304u, 70u, 0x2222u, 5u);
+    test_write_csbwin_timer(buf + off + 16u, 0x00121314u, 78u, 0x3333u, 6u);
+    test_write_csbwin_timer(buf + off + 32u, 0x00222324u, 49u, 0x4444u, 7u);
     timers_checksum = test_scramble_block(buf + off, 0x4444u,
                                           (uint16_t)(TIMER_SIZE / 2));
     off += TIMER_SIZE;
@@ -15848,6 +15848,12 @@ static void test_runtime_save_roundtrips_projectiles_and_explosions(void)
     remove(path);
 }
 
+static void count_victory_panel_hook(CSB_V1_RuntimeProfile *profile, void *context)
+{
+    (void)profile;
+    ++*(int *)context;
+}
+
 static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17228,14 +17234,42 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         0,
         0,
         3);
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C06 wall C018 endgame event fires on the current tick");
+    {
+        int panel_calls = 0;
+        uint32_t time_before = profile.game_time;
+        uint32_t ticks_before = profile.tick_count;
+        CHECK(csb_v1_runtime_tick_v1_with_panel_hook_pc34(
+                  &profile, count_victory_panel_hook, &panel_calls) == 1,
+              "C06 wall C018 endgame event fires on the current tick");
+        CHECK(panel_calls == 0 && profile.game_time == time_before &&
+                  profile.tick_count == ticks_before,
+              "Victory bypasses the normal panel and game-time advance");
+    }
     CHECK(profile.victory == 1,
           "C06 wall C018 marks the CSB runtime as victorious");
     CHECK(profile.game_over == 0,
           "C06 wall C018 victory does not mark party-death game_over");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 0,
           "victorious CSB runtime blocks later V1 ticks");
+
+    /* The synthetic dungeon is borrowed from this test's stack. */
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+    /* A lower-type same-time C05 remains queued when C018 ends ProcessTimers. */
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        (uint8_t)(0u << 5), (uint16_t)DM1_SENSOR_WALL_END_GAME,
+        (uint16_t)(3u << 7), 0);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    queue_square_cell_event(&profile, DM1_EVENT_WALL, DM1_EFFECT_CLEAR, 0, 0, 3);
+    queue_square_cell_event(&profile, DM1_EVENT_CORRIDOR, DM1_EFFECT_CLEAR, 1, 0, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) && profile.victory &&
+              profile.timeline_dispatch_count == 1 &&
+              profile.timeline_queue.eventCount == 1,
+          "F0261 stops draining expired timers immediately on victory");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
 }
 
 static void seed_two_champion_party(CSB_V1_PartyState *party)
@@ -18653,6 +18687,14 @@ static void test_csbwin_gameblock2_summary_applies_runtime_handoff(void)
               profile.csbwin_timer_queue[0] == 2u &&
               profile.csbwin_timer_queue[2] == 1u,
           "CSBWin runtime summary stores timer queue order");
+    CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == -1 &&
+              profile.timeline_queue.eventCount == 0 &&
+              profile.csbwin_timers[0].time == 0x01020304u,
+          "Unrepresentable CSBWin timer times are rejected without truncation");
+    /* The shared EVENT queue has a 24-bit time. Retain the independent
+     * source Level and use representable Time values for materialization. */
+    summary.timers[0].time = profile.csbwin_timers[0].time = 0x00020304u;
+    summary.timers[1].time = profile.csbwin_timers[1].time = 0x00121314u;
     CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 3,
           "CSBWin timer queue materializes into Firestaff timeline events");
     CHECK(profile.timeline_queue.eventCount == 3,
@@ -18665,7 +18707,7 @@ static void test_csbwin_gameblock2_summary_applies_runtime_handoff(void)
             const struct DM1_Event_V1 *event =
                 &profile.timeline_queue.events[profile.timeline_queue.timeline[ti]];
             if (event->type == DM1_EVENT_LIGHT &&
-                event->map_time == 0x01020304u &&
+                event->map_time == DM1_MAP_TIME_MAKE(5u, 0x00020304u) &&
                 event->priority == 0xA5u &&
                 event->b_mapX == 0x06u &&
                 event->b_mapY == 0x00u) {
@@ -19329,7 +19371,7 @@ static void test_csbwin_resume_file_applies_runtime_handoff(void)
     CHECK(csb_v1_runtime_apply_csbwin_resume_file(
               &profile, path, 0u) == 0,
           "CSBWin resume file applies verified body to runtime");
-    CHECK(profile.game_time == 0x01020304u &&
+    CHECK(profile.game_time == 0x00010203u &&
               profile.party_x == 12 &&
               profile.party_y == 7 &&
               profile.party_dir == 3 &&
@@ -19457,7 +19499,7 @@ static void test_csbwin_extended_resume_file_handoff(void)
           "CSBWin corrupt extended fixture writes complete file");
     if (fp) fclose(fp);
     CHECK(csb_v1_runtime_apply_csbwin_resume_file(&profile, path, 0u) == -1 &&
-              profile.game_time == 0x01020304u &&
+              profile.game_time == 0x00010203u &&
               profile.csbwin_extended_features_valid == 1 &&
               strcmp(profile.csbwin_extended_game_info, "CSB!") == 0,
           "invalid CSBWin extended prefix leaves prior runtime handoff intact");
@@ -22166,8 +22208,46 @@ static void test_f31j_level_message(void)
     }
 }
 
+/* CSBWin QueueSound uses <= loudDistance and starts TT_20 directly.
+ * A runtime-generated C20 must preserve that policy in a CSBWin body. */
+static void test_csbwin_st_delayed_sound_boundary(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CsbV1AudioRequest r;
+    int16_t played, volume;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_ST20_EN;
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.current_level = 0;
+    p.party_x = p.party_y = 0;
+    p.game_time = 100;
+    memset(&r, 0, sizeof(r));
+    r.soundIndex = 0;
+    r.mapX = 3; /* source table: loudDistance=3, softDistance=6 */
+    r.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+    CHECK(csb_v1_runtime_request_source_sound(&p, &r), "C20 is scheduled");
+    p.game_time = 101;
+    CHECK(csb_v1_runtime_tick_v1(&p), "C20 dispatch tick");
+    CHECK(csb_v1_audio_runtime_completed_play_details_at(&p.audio_runtime, 1, &played, &volume) &&
+          played == 0 && volume == 2 && p.audio_runtime.totalImmediatePlays == 1,
+          "CSBWin C20 uses inclusive loud boundary and immediate playback");
+    csb_v1_runtime_cleanup(&p);
+
+    /* ReDMCSB S20/S21 F0064 uses a strict boundary and pending sound. */
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_ST20_EN;
+    p.party_x = p.party_y = 0;
+    r.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+    CHECK(csb_v1_runtime_request_source_sound(&p, &r) &&
+          p.audio_runtime.pendingVolume == 1 &&
+          p.audio_runtime.totalImmediatePlays == 0,
+          "Native S20 retains strict loud boundary");
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    test_csbwin_st_delayed_sound_boundary();
     test_f31j_level_message();
     test_stair_departure_skips_source_sensor();
     test_party_teleporter_group_handoff();

@@ -616,6 +616,9 @@ static int csb_v1_runtime_dsa_set_wing_talents(void *user,
 static void csb_v1_runtime_add_party_steal_skill_experience(
     CSB_V1_RuntimeProfile *profile,
     int amount);
+static void csb_v1_runtime_remove_party_floor_sensors(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_InputCommandRuntimeResult *result);
 static void csb_v1_runtime_apply_party_floor_sensor_consequences(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result);
@@ -4197,6 +4200,9 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
                 all_dispatch.records[all_dispatch.count++] =
                     profile->last_timeline_dispatch.records[i];
             }
+            /* ProcessTimers returns immediately when the endgame sensor
+             * wins the game. Leave subsequent expired timers in the heap. */
+            if (profile->victory) break;
         } else {
             break;
         }
@@ -4224,6 +4230,10 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
                              void *panel_context)
 {
     csb_v1_runtime_process_timeline_pc34(profile);
+    /* CSBWin CSBCode.cpp:617 enters ShowCredits when ProcessTimers
+     * reports victory. The normal viewport/sound/damage tick does not
+     * continue, and game time does not advance. */
+    if (profile->victory) return;
     /* GAMELOOP.C:101-108 calls F0292 after timeline processing and
      * before F0320. The host may bind a source-owned inventory panel here. */
     if (panel_hook) panel_hook(profile, panel_context);
@@ -5821,11 +5831,11 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
              * placed by F0186; C002/C007 respond to the group itself. */
             if (creature &&
                 (!(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
-                 record[4] == 9) &&
+                 (record[4] == 9 && record[5] == 0xffu &&
+                  ((csb_v1_runtime_read_u16(record + 14) >> 5) & 3u) == 0)) &&
                 profile->csbwin_random_seed_valid &&
                 profile->csbwin_gameblock2_summary_valid &&
-                slot == THING_ENDOFLIST && record[5] == 0xffu &&
-                ((csb_v1_runtime_read_u16(record + 14) >> 5) & 3u) == 0 &&
+                slot == THING_ENDOFLIST &&
                 csb_v1_runtime_read_u16(record) == THING_ENDOFLIST) {
                 int first = csb_v1_dungeon_get_first_thing(
                     profile->dungeon_handle, level, x, y);
@@ -5841,12 +5851,36 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
                         group_supported = 1;
                 }
             }
+            /* F0189 unlinks C04 while a separate floor weapon remains.
+             * F0276 C001 observes that object; C002/C007 still observe
+             * the group removal. The arriving party sees the same object. */
+            if (creature && !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
+                slot == THING_ENDOFLIST) {
+                int first = csb_v1_dungeon_get_first_thing(
+                    profile->dungeon_handle, level, x, y);
+                int type, size, item_type, item_size;
+                uint16_t floor_thing = csb_v1_runtime_read_u16(record);
+                const uint8_t *item = csb_v1_dungeon_get_thing_record(
+                    profile->dungeon_handle, floor_thing, &item_type, NULL, &item_size);
+                const uint8_t *sensor = first >= 0 ?
+                    csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+                        (uint16_t)first, &type, NULL, &size) : NULL;
+                if (item && item_type == THING_TYPE_WEAPON && item_size >= 4 &&
+                    csb_v1_runtime_read_u16(item) == THING_ENDOFLIST &&
+                    sensor && type == THING_TYPE_SENSOR && size >= 8 &&
+                    csb_v1_runtime_read_u16(sensor) == group.group_thing &&
+                    !(csb_v1_runtime_read_u16(sensor + 4) & 0x0800u)) {
+                    unsigned sensor_type = csb_v1_runtime_read_u16(sensor + 2) & 0x7fu;
+                    if (sensor_type == 1 || sensor_type == 2 || sensor_type == 7)
+                        group_supported = 1;
+                }
+            }
             /* F0276 C003 responds only to the party, while C004
-             * responds only to an object. An empty non-fixed C04 can be
+             * responds only to an object, and C008 queries F0274 for
+             * party possessions. A non-fixed C04 with an empty Slot can be
              * removed before the party reaches this sensor. */
             if (creature && !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
-                slot == THING_ENDOFLIST && record[5] == 0xffu &&
-                ((csb_v1_runtime_read_u16(record + 14) >> 5) & 3u) == 0 &&
+                slot == THING_ENDOFLIST &&
                 csb_v1_runtime_read_u16(record) == THING_ENDOFLIST) {
                 int first = csb_v1_dungeon_get_first_thing(
                     profile->dungeon_handle, level, x, y);
@@ -5859,7 +5893,8 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
                     !(csb_v1_runtime_read_u16(sensor + 4) & 0x0800u)) {
                     unsigned data = csb_v1_runtime_read_u16(sensor + 2);
                     if (((data & 0x7fu) == 3u && (data >> 7) <= 4u) ||
-                        (data & 0x7fu) == 4u)
+                        (data & 0x7fu) == 4u || (data & 0x7fu) == 8u ||
+                        (data & 0x7fu) == 9u)
                         group_supported = 1;
                 }
             }
@@ -5877,15 +5912,22 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
                 const uint8_t *sensor = first >= 0 ? csb_v1_dungeon_get_thing_record(
                     profile->dungeon_handle, (uint16_t)first,
                     &sensor_type, NULL, &sensor_size) : NULL;
-                /* One C004 remote floor sensor ahead of the C04. F0188
-                 * drops the weapon through F0267 before deleting the group. */
+                /* F0188 moves the carried weapon before F0189 removes
+                 * C04. C001/C002/C007 then observe the resulting occupancy.
+                 * C004 checks the moved object type in F0276.
+                 * C003/C008/C009 respond only to the later party arrival. */
                 if (item && item_type == THING_TYPE_WEAPON && item_size >= 4 &&
                     csb_v1_runtime_read_u16(item) == THING_ENDOFLIST &&
                     sensor && sensor_type == THING_TYPE_SENSOR && sensor_size >= 8 &&
                     csb_v1_runtime_read_u16(sensor) == group.group_thing &&
-                    (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 4u &&
-                    (csb_v1_runtime_read_u16(sensor + 2) >> 7) ==
-                        csb_v1_runtime_object_type_from_thing(profile->dungeon_handle, slot) &&
+                    ((csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 4u ||
+                     (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 1u ||
+                     (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 2u ||
+                     (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 7u ||
+                     ((csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 3u &&
+                      (csb_v1_runtime_read_u16(sensor + 2) >> 7) <= 4u) ||
+                     (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 8u ||
+                     (csb_v1_runtime_read_u16(sensor + 2) & 0x7fu) == 9u) &&
                     !(csb_v1_runtime_read_u16(sensor + 4) & 0x0800u))
                     group_supported = 1;
             }
@@ -5968,6 +6010,7 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
         (profile->dungeon_handle->square_bytes == 1
              ? ((target_square >> 5) & 7) : (target_square & 31)) == 1) {
         CSB_V1_F0175GroupThingReceiptPc34 group;
+        int saved_group = 0;
         /* MOVESENS.C F0267:810-817 drops and deletes the destination
          * group before adding the party. Bound this bridge to groups
          * without possessions or fixed drops and without a saved TIMER
@@ -5979,7 +6022,13 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
             const struct CreatureBehaviorProfile_Compat *creature =
                 CREATURE_GetProfile_Compat(record[4]);
             uint16_t slot = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
-            if (profile->csbwin_body_runtime_summary_valid ||
+            saved_group = profile->csbwin_body_runtime_summary_valid &&
+                creature && !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
+                slot == THING_ENDOFLIST &&
+                csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+                    level, x, y) == group.group_thing &&
+                csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
+            if ((profile->csbwin_body_runtime_summary_valid && !saved_group) ||
                 !creature || (creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
                 slot != 0xfffeu) {
                 /* Preserve the existing unsupported path. */
@@ -5996,6 +6045,16 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
         movement.movement_destination_x = x;
         movement.movement_destination_y = y;
         movement.movement_destination_square_type = 1;
+        if (saved_group && (source_x != x || source_y != y ||
+                            (profile->party_dir & 3) != source_dir)) {
+            /* F0267 removes source sensors, F0189 deletes the destination
+             * C04 and its saved timers, then F0276 adds the party. */
+            csb_v1_runtime_remove_party_floor_sensors(profile, &movement);
+            if (movement.runtime_transition_failed ||
+                !csb_v1_runtime_dsa_delete_group_saved_timers(profile, level, x, y) ||
+                !csb_v1_runtime_remove_party_destination_group(profile, source_level))
+                return 0;
+        }
         csb_v1_runtime_apply_party_floor_sensor_consequences(profile, &movement);
         return !movement.runtime_transition_failed;
     }
@@ -16474,6 +16533,7 @@ static int csb_v1_runtime_add_saved_floor_sensor_timer(
     if (!profile || !event) return -1;
     if (!profile->csbwin_body_runtime_summary_valid)
         return dm1v1_event_add(&profile->timeline_queue, event);
+    if (profile->game_time > 0x00ffffffu) return -1;
     if (!csb_v1_runtime_csbwin_timer_pool_counts_valid(profile) ||
         !csb_v1_runtime_validate_csbwin_timer_heap(profile) ||
         profile->timeline_queue.eventCount != (int)profile->csbwin_num_timer ||
@@ -16484,7 +16544,7 @@ static int csb_v1_runtime_add_saved_floor_sensor_timer(
             CSB_V1_CSBWin512TimerSummary *existing = &profile->csbwin_timers[index];
             if (!existing->valid || existing->function < DM1_EVENT_CORRIDOR ||
                 existing->function > DM1_EVENT_DOOR ||
-                existing->time != event->map_time ||
+                existing->time != DM1_MAP_TIME_TIME(event->map_time) ||
                 existing->level != DM1_MAP_TIME_MAP(event->map_time) ||
                 existing->ubyte6 != event->b_mapX || existing->ubyte7 != event->b_mapY ||
                 (existing->function == DM1_EVENT_WALL && existing->ubyte8 != event->c_cell))
@@ -16516,7 +16576,7 @@ static int csb_v1_runtime_add_saved_floor_sensor_timer(
     memset(&timer, 0, sizeof(timer));
     timer.valid = 1;
     timer.source_index = index;
-    timer.time = event->map_time;
+    timer.time = DM1_MAP_TIME_TIME(event->map_time);
     timer.level = (uint8_t)DM1_MAP_TIME_MAP(event->map_time);
     timer.function = event->type;
     timer.ubyte5 = event->priority;
@@ -21435,7 +21495,7 @@ static int csb_v1_runtime_dsa_mutate_monster_timers(
         timer.source_index = next_free;
         timer.sequence = profile->csbwin_timer_sequence++;
         memset(&event, 0, sizeof(event));
-        event.map_time = timer.time;
+        event.map_time = DM1_MAP_TIME_MAKE(timer.level, timer.time);
         event.type = timer.function;
         event.priority = timer.ubyte5;
         event.b_mapX = timer.ubyte6;
@@ -21595,7 +21655,8 @@ static int csb_v1_runtime_dsa_delete_group_saved_timers(
         }
         if (event_index < 0 ||
             profile->timeline_queue.events[event_index].type != timer->function ||
-            profile->timeline_queue.events[event_index].map_time != timer->time ||
+            profile->timeline_queue.events[event_index].map_time !=
+                DM1_MAP_TIME_MAKE(timer->level, timer->time) ||
             profile->timeline_queue.events[event_index].b_mapX != timer->ubyte6 ||
             profile->timeline_queue.events[event_index].b_mapY != timer->ubyte7 ||
             !dm1v1_event_delete(&profile->timeline_queue, event_index)) return 0;
@@ -21634,6 +21695,7 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
     int map_x = (int)((location >> 5) & 0x1fu);
     int map_y = (int)(location & 0x1fu);
     int record_size = 0;
+    CSB_V1_CSBWin512Item16Summary *spatial_item = NULL;
     uint16_t flags;
     int count;
     int i;
@@ -21653,18 +21715,80 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
     if (count < 1 || count > 4) return 0;
     state = csb_v1_runtime_active_group_state_for(
         profile, group_thing, level, map_x, map_y, 0);
+    /* CSBWin Code11f52.cpp MonsterPositionByte/MonsterFacingByte:
+     * on the party level DB4.uByte5 is an ITEM16 index. */
+    if (profile->csbwin_body_runtime_summary_valid && level == profile->party_z) {
+        unsigned int item_index = record[5];
+        if (item_index >= profile->csbwin_item16_summary_count ||
+            !profile->csbwin_item16[item_index].valid ||
+            csb_v1_runtime_csbwin_item16_group_thing(
+                profile->csbwin_item16[item_index].monster_index) != group_thing)
+            return 0;
+        spatial_item = &profile->csbwin_item16[item_index];
+    }
 
     if (!insert_monster) {
         int index = (int)operand;
         if (operand > 3u || count <= 1 || index >= count) return 1;
-        if (!csb_v1_runtime_dsa_mutate_monster_timers(
-                profile, level, map_x, map_y, index, count, 0)) return 0;
+        /* CSBWin Monster.cpp DeleteMonsterInGroup:4652-4725 edits
+         * individual TIMERs and rolls fear only in StateOfFear6. */
+        if ((flags & 15u) == 6u) {
+            if (!csb_v1_runtime_dsa_mutate_monster_timers(
+                    profile, level, map_x, map_y, index, count, 0)) return 0;
+            if (spatial_item) {
+                const struct CreatureBehaviorProfile_Compat *creature =
+                    CREATURE_GetProfile_Compat(record[4]);
+                struct DM1GroupBehaviorContext_Compat ctx;
+                struct RngState_Compat rng;
+                int flee = 0, delay = 0;
+                if (!creature) return 0;
+                if (DM1_FEAR_RESISTANCE(creature->properties) != DM1_IMMUNE_TO_FEAR) {
+                    if (!profile->csbwin_random_seed_valid) return 0;
+                    memset(&ctx, 0, sizeof(ctx));
+                    ctx.creatureInfo.properties = creature->properties;
+                    rng.seed = profile->csbwin_random_seed;
+                    /* ReDMCSB F0190 uses the remaining creature count.
+                     * CSBWin rolls before compacting the group. */
+                    if (!F0821_DM1_GROUP_ShouldFrighten_Compat(
+                            &ctx, count - 1, &rng, &flee, &delay)) return 0;
+                    profile->csbwin_random_seed = rng.seed;
+                    if (flee) {
+                        flags = (uint16_t)((flags & ~(uint16_t)15u) | 5u);
+                        csb_v1_runtime_write_f0190_flee_delay_to_active_group(
+                            profile, group_thing, level, map_x, map_y, delay);
+                        csb_v1_runtime_write_f0190_flee_delay_to_item16(
+                            profile, group_thing, level, map_x, map_y, delay);
+                        spatial_item->ubyte5 = (uint8_t)delay;
+                        /* The imported ITEM16 can exist before AI claims it. */
+                        for (uint16_t j = 0; j < profile->csbwin_runtime_item16_count; ++j) {
+                            CSB_V1_CSBWinRuntimeItem16 *item =
+                                &profile->csbwin_runtime_item16[j];
+                            if (item->valid && csb_v1_runtime_csbwin_item16_group_thing(
+                                    item->monster_index) == group_thing)
+                                item->delay_or_flee_timer = (uint8_t)delay;
+                        }
+                    }
+                }
+            }
+        }
         for (i = index; i < count - 1; ++i) {
             csb_v1_runtime_write_u16(record + 6 + i * 2,
                 csb_v1_runtime_read_u16(record + 8 + i * 2));
         }
         csb_v1_runtime_write_u16(record + 6 + (count - 1) * 2, 0u);
-        if (record[5] != 0xffu) {
+        if (spatial_item) {
+            /* DeleteMonsterInGroup copies packed positions and facings
+             * through SetMonsterPositionByte/SetMonsterFacingByte. */
+            for (i = index; i < count - 1; ++i) {
+                spatial_item->positions = (uint8_t)csb_v1_runtime_group_cells_set_value(
+                    spatial_item->positions, i,
+                    csb_v1_runtime_group_cell_value(spatial_item->positions, i + 1));
+                spatial_item->facings = (uint8_t)csb_v1_runtime_group_cells_set_value(
+                    spatial_item->facings, i,
+                    csb_v1_runtime_group_cell_value(spatial_item->facings, i + 1));
+            }
+            spatial_item->positions &= 0x3fu;
+        } else if (record[5] != 0xffu) {
             for (i = index; i < count - 1; ++i) {
                 record[5] = (uint8_t)csb_v1_runtime_group_cells_set_value(
                     record[5], i,
@@ -21681,6 +21805,16 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
         csb_v1_runtime_write_u16(record + 14, flags);
         csb_v1_runtime_dsa_mutate_monster_item16(
             profile, group_thing, level, map_x, map_y, index, count, 0);
+        if (spatial_item) {
+            for (uint16_t j = 0; j < profile->csbwin_runtime_item16_count; ++j) {
+                CSB_V1_CSBWinRuntimeItem16 *item = &profile->csbwin_runtime_item16[j];
+                if (item->valid && csb_v1_runtime_csbwin_item16_group_thing(
+                        item->monster_index) == group_thing) {
+                    item->positions = spatial_item->positions;
+                    item->facings = spatial_item->facings;
+                }
+            }
+        }
         return 1;
     }
 
@@ -21699,7 +21833,8 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
         else return 1;
         if (count >= max_count) return 1;
         for (i = 0; i < count; ++i) {
-            int occupied = csb_v1_runtime_group_cell_value(record[5], i);
+            int occupied = csb_v1_runtime_group_cell_value(
+                spatial_item ? spatial_item->positions : record[5], i);
             if (occupied >= 0 && occupied < 4) allowed &=
                 (uint8_t)~(1u << occupied);
         }
@@ -21709,12 +21844,19 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
         if (new_cell < 0) return 1;
         if (!csb_v1_runtime_dsa_mutate_monster_timers(
                 profile, level, map_x, map_y, 0, count, 1)) return 0;
-        record[5] = (uint8_t)csb_v1_runtime_group_cells_set_value(
-            record[5], count, new_cell);
+        if (spatial_item) {
+            spatial_item->positions = (uint8_t)csb_v1_runtime_group_cells_set_value(
+                spatial_item->positions, count, new_cell);
+            spatial_item->facings = (uint8_t)csb_v1_runtime_group_cells_set_value(
+                spatial_item->facings, count, spatial_item->facings & 3u);
+        } else {
+            record[5] = (uint8_t)csb_v1_runtime_group_cells_set_value(
+                record[5], count, new_cell);
+        }
         csb_v1_runtime_write_u16(record + 6 + count * 2,
             csb_v1_runtime_read_u16(record + 6));
         if (state) {
-            state->cells = record[5];
+            state->cells = spatial_item ? spatial_item->positions : record[5];
             state->directions = csb_v1_runtime_group_directions_set_value(
                 state->directions, count,
                 csb_v1_runtime_group_direction_value(state->directions, 0));
@@ -21725,6 +21867,16 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
         csb_v1_runtime_write_u16(record + 14, flags);
         csb_v1_runtime_dsa_mutate_monster_item16(
             profile, group_thing, level, map_x, map_y, 0, count, 1);
+        if (spatial_item) {
+            for (uint16_t j = 0; j < profile->csbwin_runtime_item16_count; ++j) {
+                CSB_V1_CSBWinRuntimeItem16 *item = &profile->csbwin_runtime_item16[j];
+                if (item->valid && csb_v1_runtime_csbwin_item16_group_thing(
+                        item->monster_index) == group_thing) {
+                    item->positions = spatial_item->positions;
+                    item->facings = spatial_item->facings;
+                }
+            }
+        }
         return 1;
     }
 }
@@ -28265,6 +28417,14 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
         return;
     }
 
+    /* PROJEXPL.C F0220 retires C101 after its single frame. The
+     * CSB C25 is ownerless in the shared adapter, whose legacy C101
+     * behavior otherwise leaves this instance permanently active. */
+    if (explosion->explosionType == C101_EXPLOSION_REBIRTH_STEP2) {
+        (void)F0824_EXPLOSION_Despawn_Compat(&profile->explosions, slot);
+        return;
+    }
+
     /* ReDMCSB PROJEXPL.C F0220 is dispatched from TIMELINE.C F0261 C25.
      * CSB keeps real-format byte-map lookup here and delegates explosion
      * frame/attack/lifecycle parity to the shared M10 F0822 mirror. */
@@ -28287,6 +28447,23 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
             &tick_result)) {
         (void)F0824_EXPLOSION_Despawn_Compat(&profile->explosions, slot);
         return;
+    }
+
+    /* PROJEXPL.C F0220 C100 and CSBWin Timer.cpp:545-549
+     * advance the rebirth cloud, request a strong explosion sound and
+     * requeue for the next tick. CSB's C15 has no M10 owner fingerprint. */
+    if (explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 &&
+        new_state.explosionType == C101_EXPLOSION_REBIRTH_STEP2 &&
+        tick_result.outNextTick.kind == TIMELINE_EVENT_EXPLOSION_ADVANCE) {
+        CsbV1AudioRequest sound;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = CSB_V1_SOUND_STRONG_EXPLOSION;
+        sound.mapX = (int16_t)explosion->mapX;
+        sound.mapY = (int16_t)explosion->mapY;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        if (explosion->mapIndex == profile->current_level)
+            (void)csb_v1_runtime_request_source_sound(profile, &sound);
+        tick_result.outNextTick.fireAtTick = profile->game_time + 1u;
     }
 
     if (tick_result.emittedCombatActionPartyCount > 0) {
@@ -30275,8 +30452,13 @@ static void csb_v1_runtime_process_vi_altar_event(
         input.ownerIndex = -1;
         input.creatorProjectileSlot = -1;
         if (F0821_EXPLOSION_Create_Compat(&input, &profile->explosions,
-                                         &slot, &advance))
+                                         &slot, &advance)) {
+            /* ReDMCSB TIMELINE.C F0255 step 2 calls F0213, which
+             * requests the spell sound for the rebirth cloud. */
+            csb_v1_runtime_request_f0213_creation_sound(
+                profile, &profile->explosions.entries[slot]);
             csb_v1_runtime_schedule_explosion_advance_event(profile, &advance);
+        }
         next.map_time = DM1_MAP_TIME_MAKE(DM1_MAP_TIME_MAP(source->map_time),
             DM1_MAP_TIME_TIME(source->map_time) + 5);
         next.c_effect = 1;
@@ -30574,7 +30756,28 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 snd.mapX = (int16_t)record->mapX;
                 snd.mapY = (int16_t)record->mapY;
                 snd.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-                (void)csb_v1_runtime_request_source_sound(profile, &snd);
+                /* CSBWin QueueSound (CSBCode.cpp:1861-1942) plays
+                 * TT_20 immediately, with an inclusive loud boundary.
+                 * Restored source timers already use this policy above.
+                 * Native ReDMCSB events retain their edition's F0064. */
+                if (profile->csbwin_body_runtime_summary_valid &&
+                    (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                     profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                     profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                     profile->variant_id == CSB_V1_VARIANT_ST_F20J)) {
+                    const CsbV1AtariStSoundSpec *spec =
+                        csb_v1_audio_runtime_atari_st_sound_spec(snd.soundIndex);
+                    int distance = abs((int)snd.mapX - profile->party_x) +
+                                   abs((int)snd.mapY - profile->party_y);
+                    if (spec && distance < (int)spec->softDistance) {
+                        snd.volume = distance <= (int)spec->loudDistance ? 2 : 1;
+                        snd.priority = spec->priority;
+                        snd.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+                        (void)csb_v1_audio_runtime_request(&profile->audio_runtime, &snd);
+                    }
+                } else {
+                    (void)csb_v1_runtime_request_source_sound(profile, &snd);
+                }
             }
             break;
         case DM1_EVENT_LIGHT:
@@ -32733,8 +32936,9 @@ static int csb_v1_runtime_replace_dispatched_csbwin_timer(
              * timeline. Retire only that exact source receipt as DeleteTimer
              * consumes its handle; any unrelated alias remains invalid. */
             mapped_event = &profile->timeline_queue.events[i];
-            if (mapped_event->map_time !=
-                    profile->csbwin_timers[consumed_timer_index].time ||
+            if (mapped_event->map_time != DM1_MAP_TIME_MAKE(
+                    profile->csbwin_timers[consumed_timer_index].level,
+                    profile->csbwin_timers[consumed_timer_index].time) ||
                 mapped_event->type !=
                     profile->csbwin_timers[consumed_timer_index].function ||
                 mapped_event->priority !=
@@ -32888,7 +33092,9 @@ static int csb_v1_runtime_reheapify_live_csbwin_timer_queue(
             return 0;
         }
         event = &profile->timeline_queue.events[event_index];
-        if (event->map_time != profile->csbwin_timers[timer_index].time ||
+        if (event->map_time != DM1_MAP_TIME_MAKE(
+                profile->csbwin_timers[timer_index].level,
+                profile->csbwin_timers[timer_index].time) ||
             event->type != profile->csbwin_timers[timer_index].function ||
             event->priority != profile->csbwin_timers[timer_index].ubyte5 ||
             event->b_mapX != profile->csbwin_timers[timer_index].ubyte6 ||
@@ -32916,7 +33122,9 @@ int csb_v1_runtime_materialize_csbwin_timer_queue(
     uint16_t staged_slots[DM1_EVENT_MAX_COUNT];
     int imported = 0;
 
-    if (!profile || !profile->csbwin_body_runtime_summary_valid) {
+    if (!profile || !profile->csbwin_body_runtime_summary_valid ||
+        profile->game_time > 0x00ffffffu) {
+        /* The shared EVENT queue cannot represent a 32-bit CSBWin clock. */
         return -1;
     }
     if (profile->csbwin_timer_queue_summary_count >
@@ -32972,12 +33180,16 @@ int csb_v1_runtime_materialize_csbwin_timer_queue(
          * checksum-authenticated legacy queue by re-evaluating it with a
          * newer comparator before an atomic world handoff has used it. */
         timer = &profile->csbwin_timers[timer_index];
-        if (!timer->valid || timer->function == DM1_EVENT_NONE) {
+        /* TIMER::Time is a 32-bit clock, while this runtime's shared
+         * timeline packs a 24-bit time and 8-bit map. Keep Level separate
+         * and reject times the shared queue cannot represent. */
+        if (!timer->valid || timer->function == DM1_EVENT_NONE ||
+            timer->time > 0x00ffffffu) {
             return -1;
         }
 
         memset(&event, 0, sizeof(event));
-        event.map_time = timer->time;
+        event.map_time = DM1_MAP_TIME_MAKE(timer->level, timer->time);
         event.type = timer->function;
         event.priority = timer->ubyte5;
         event.b_mapX = timer->ubyte6;
@@ -33855,7 +34067,7 @@ static int csb_v1_runtime_build_csbwin_core_summary(
             timer = &profile->csbwin_timers[timer_index];
             if (!timer->valid || timer->truncated ||
                 timer->source_index != timer_index ||
-                event->map_time != timer->time ||
+                event->map_time != DM1_MAP_TIME_MAKE(timer->level, timer->time) ||
                 event->type != timer->function ||
                 event->priority != timer->ubyte5 ||
                 event->b_mapX != timer->ubyte6 ||
@@ -33920,7 +34132,7 @@ static int csb_v1_runtime_build_csbwin_core_summary(
         }
         event = &profile->timeline_queue.events[event_index];
         timer->valid = 1;
-        timer->time = event->map_time;
+        timer->time = DM1_MAP_TIME_TIME(event->map_time);
         timer->function = (uint8_t)event->type;
         timer->ubyte5 = event->priority;
         timer->ubyte6 = event->b_mapX;
@@ -37207,7 +37419,7 @@ static int csb_v1_runtime_dsa_queue_parameter_message(
     timer.sequence = profile->csbwin_timer_sequence++;
 
     memset(&event, 0, sizeof(event));
-    event.map_time = timer.time;
+    event.map_time = DM1_MAP_TIME_MAKE(timer.level, timer.time);
     event.type = timer.function;
     event.priority = timer.ubyte5;
     event.b_mapX = timer.ubyte6;
@@ -39005,7 +39217,7 @@ int csb_v1_runtime_csbwin_dsa_runtime_chain_receipt_pc34(
         event = &profile->timeline_queue.events[event_index];
         if (!timer->valid || timer->truncated ||
             timer->source_index != timer_index ||
-            event->map_time != timer->time ||
+            event->map_time != DM1_MAP_TIME_MAKE(timer->level, timer->time) ||
             event->type != timer->function ||
             event->priority != timer->ubyte5 ||
             event->b_mapX != timer->ubyte6 ||
@@ -39177,7 +39389,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         event_index = csb_v1_runtime_add_timeline_event(profile, &next);
         if (event_index < 0 || event_index >= DM1_EVENT_MAX_COUNT) return 1;
         successor = *timer;
-        successor.time = next.map_time;
+        successor.time = DM1_MAP_TIME_TIME(next.map_time);
         successor.level = (uint8_t)profile->current_level;
         successor.ubyte5 = 0u;
         successor.ubyte6 = next.b_mapX;
@@ -39238,12 +39450,58 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
     if (timer->function == 13u) {
         CSB_V1_Champion *champion;
         int champion_index;
-        /* CSBWin CSBCode.cpp:6469 dispatches TT_ViAltar to Timer.cpp:
-         * 2663-2763. Retain only ProcessTT_ViAltar's final packedState()==0
-         * step, which calls Character.cpp:804-825 BringCharacterToLife.
-         * State 2 needs CreateCloud. State 1 has both the CSBWin
-         * EDT_ChampionBones fingerprint path and the old-save DB10 fallback.
-         * The source stores packed position in timerUByte5 bits 2..3. */
+        /* CSBWin Timer.cpp::ProcessTT_ViAltar stores position in
+         * timerUByte5 bits 2..3 and state in its low two bits. */
+        if (timer->valid && !timer->truncated &&
+            timer->source_index == timer_index &&
+            record->eventType == timer->function &&
+            record->mapIndex == timer->level &&
+            record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
+            record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
+            record->aux0 == timer->ubyte5 &&
+            (timer->ubyte5 & 3u) == 2u &&
+            DM1_MAP_TIME_TIME(timer->time) <= 0x00fffffau) {
+            struct ExplosionCreateInput_Compat input;
+            struct TimelineEvent_Compat advance;
+            struct DM1_Event_V1 next;
+            CSB_V1_CSBWin512TimerSummary successor = *timer;
+            int slot, event_index;
+            /* Timer.cpp:2709-2720 creates RNffe4, then advances the
+             * source timer by five ticks and changes only its state bits. */
+            memset(&input, 0, sizeof(input));
+            input.explosionType = C100_EXPLOSION_REBIRTH_STEP1;
+            input.mapIndex = timer->level;
+            input.mapX = timer->ubyte6;
+            input.mapY = timer->ubyte7;
+            input.cell = (timer->ubyte5 >> 2) & 3u;
+            input.currentTick = (int)profile->game_time;
+            input.ownerIndex = -1;
+            input.creatorProjectileSlot = -1;
+            if (F0821_EXPLOSION_Create_Compat(&input, &profile->explosions,
+                                              &slot, &advance)) {
+                csb_v1_runtime_request_f0213_creation_sound(
+                    profile, &profile->explosions.entries[slot]);
+                csb_v1_runtime_schedule_explosion_advance_event(profile, &advance);
+            }
+            successor.time = timer->time + 5u;
+            successor.ubyte5 = (uint8_t)((timer->ubyte5 & 0xfcu) | 1u);
+            memset(&next, 0, sizeof(next));
+            next.map_time = DM1_MAP_TIME_MAKE(successor.level, successor.time);
+            next.type = successor.function;
+            next.priority = successor.ubyte5;
+            next.b_mapX = successor.ubyte6;
+            next.b_mapY = successor.ubyte7;
+            next.c_cell = successor.ubyte8;
+            next.c_effect = successor.ubyte9;
+            event_index = csb_v1_runtime_add_timeline_event(profile, &next);
+            if (event_index >= 0 &&
+                !csb_v1_runtime_replace_dispatched_csbwin_timer(
+                    profile, queue_slot, timer_index, &successor, event_index))
+                (void)dm1v1_event_delete(&profile->timeline_queue, event_index);
+            return 1;
+        }
+        /* State 1 handles the fingerprint or old DB10 fallback.
+         * State 0 calls BringCharacterToLife. */
         if (timer->valid && !timer->truncated &&
             timer->source_index == timer_index &&
             record->eventType == timer->function &&
@@ -39253,7 +39511,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->aux0 == timer->ubyte5 &&
             (timer->ubyte5 & 3u) == 1u &&
             profile->csbwin_appended_tail_valid && profile->dungeon_handle &&
-            timer->time < 0x00ffffffu) {
+            DM1_MAP_TIME_TIME(timer->time) < 0x00ffffffu) {
             const uint16_t bones_thing = (uint16_t)timer->ubyte8 |
                 ((uint16_t)timer->ubyte9 << 8);
             const uint32_t record_id = (9u << 24) | (uint32_t)bones_thing;
@@ -39320,10 +39578,16 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                             csb_v1_runtime_fnv1a32(
                                 profile->csbwin_appended_tail,
                                 profile->csbwin_appended_tail_preserved_size);
-                        timer->time += 1u;
-                        timer->ubyte5 = (uint8_t)(champion_index << 2);
-                        profile->csbwin_timeline_event_queue_slot[event_index] =
-                            queue_slot;
+                        CSB_V1_CSBWin512TimerSummary successor = *timer;
+                        successor.time += 1u;
+                        successor.ubyte5 = (uint8_t)(champion_index << 2);
+                        /* DeleteTimer/SetTimer also updates the source
+                         * allocator, sequence and heap ownership. */
+                        if (!csb_v1_runtime_replace_dispatched_csbwin_timer(
+                                profile, queue_slot, timer_index,
+                                &successor, event_index))
+                            (void)dm1v1_event_delete(
+                                &profile->timeline_queue, event_index);
                     }
                 }
             }
@@ -39337,7 +39601,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
             record->aux0 == timer->ubyte5 &&
             (timer->ubyte5 & 3u) == 1u && !profile->csbwin_appended_tail_valid &&
-            profile->dungeon_handle && timer->time < 0x00ffffffu) {
+            profile->dungeon_handle && DM1_MAP_TIME_TIME(timer->time) < 0x00ffffffu) {
             uint16_t bones_thing = (uint16_t)timer->ubyte8 |
                 ((uint16_t)timer->ubyte9 << 8);
             uint16_t word2;
@@ -39386,10 +39650,16 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                         /* DB10::Clear sets both link=RNeof and word2=0. */
                         csb_v1_runtime_write_u16(bones_record, 0xfffeu);
                         csb_v1_runtime_write_u16(bones_record + 2, 0u);
-                        timer->time += 1u;
-                        timer->ubyte5 = (uint8_t)(champion_index << 2);
-                        profile->csbwin_timeline_event_queue_slot[event_index] =
-                            queue_slot;
+                        CSB_V1_CSBWin512TimerSummary successor = *timer;
+                        successor.time += 1u;
+                        successor.ubyte5 = (uint8_t)(champion_index << 2);
+                        /* DeleteTimer/SetTimer also updates the source
+                         * allocator, sequence and heap ownership. */
+                        if (!csb_v1_runtime_replace_dispatched_csbwin_timer(
+                                profile, queue_slot, timer_index,
+                                &successor, event_index))
+                            (void)dm1v1_event_delete(
+                                &profile->timeline_queue, event_index);
                     }
                 }
             }
@@ -39835,8 +40105,41 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile->dungeon_handle, (uint16_t)thing, &thing_type, &thing_size);
         if (!text_record) return 1;
         if (thing_type == CSB_THING_TYPE_TEXTSTRING) {
-            if (thing_size < 4 ||
-                csb_v1_runtime_read_u16(text_record) != 0xfffeu) {
+            if (thing_size < 4) return 1;
+            if (csb_v1_runtime_read_u16(text_record) != 0xfffeu) {
+                uint8_t *records[128];
+                uint16_t things[128];
+                int count = 0;
+                /* ProcessTT_OPENROOM clears each DB2 in list order.
+                 * Validate a text-only chain first. Mixed lists and
+                 * visibility-raising actions require separate message/DSA
+                 * ownership and remain outside this narrow path. */
+                if (timer->ubyte9 != 1u) return 1;
+                while (thing != 0xfffe && thing != 0xffff && thing >= 0) {
+                    if (count >= 128) return 1;
+                    text_record = csb_v1_runtime_mutable_thing_record(
+                        profile->dungeon_handle, (uint16_t)thing,
+                        &thing_type, &thing_size);
+                    if (!text_record || thing_type != CSB_THING_TYPE_TEXTSTRING ||
+                        thing_size < 4) return 1;
+                    records[count] = text_record;
+                    things[count++] = (uint16_t)thing;
+                    thing = csb_v1_runtime_read_u16(text_record);
+                }
+                if (thing != 0xfffe) return 1;
+                target_is_party_square = timer->level == profile->current_level &&
+                    profile->party_x == timer->ubyte6 &&
+                    profile->party_y == timer->ubyte7;
+                for (int i = 0; i < count; ++i) {
+                    text_word = csb_v1_runtime_read_u16(records[i] + 2);
+                    next_text_word = csb_v1_runtime_text_apply_effect(text_word, 1u);
+                    csb_v1_runtime_write_u16(records[i] + 2, next_text_word);
+                    if (target_is_party_square &&
+                        profile->csbwin_text_message_receipt.valid &&
+                        profile->csbwin_text_message_receipt.text_thing == things[i])
+                        memset(&profile->csbwin_text_message_receipt, 0,
+                               sizeof(profile->csbwin_text_message_receipt));
+                }
                 return 1;
             }
             text_word = csb_v1_runtime_read_u16(text_record + 2);
@@ -39897,15 +40200,29 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile->dungeon_handle, (uint16_t)thing, &thing_type, &thing_size);
         if (!text_record) return 1;
         if (thing_type == CSB_THING_TYPE_TEXTSTRING) {
-            if (thing_size < 4 ||
-                ((uint16_t)thing >> 14) != timer->ubyte8 ||
-                csb_v1_runtime_read_u16(text_record) != 0xfffeu) {
-                return 1;
+            uint8_t *matches[128];
+            int count = 0, guard = 0;
+            /* ProcessTT_STONEROOM visits every DB2 at the selected
+             * position. Validate the entire text-only chain first so a
+             * mixed DSA list cannot acquire a partial mutation. */
+            while (thing != 0xfffe && thing != 0xffff && thing >= 0) {
+                if (guard++ >= 128) return 1;
+                text_record = csb_v1_runtime_mutable_thing_record(
+                    profile->dungeon_handle, (uint16_t)thing,
+                    &thing_type, &thing_size);
+                if (!text_record || thing_type != CSB_THING_TYPE_TEXTSTRING ||
+                    thing_size < 4) return 1;
+                if (((uint16_t)thing >> 14) == timer->ubyte8)
+                    matches[count++] = text_record;
+                thing = csb_v1_runtime_read_u16(text_record);
             }
-            text_word = csb_v1_runtime_read_u16(text_record + 2);
-            text_word = csb_v1_runtime_text_apply_effect(
-                text_word, timer->ubyte9);
-            csb_v1_runtime_write_u16(text_record + 2, text_word);
+            if (thing != 0xfffe) return 1;
+            for (int i = 0; i < count; ++i) {
+                text_word = csb_v1_runtime_read_u16(matches[i] + 2);
+                text_word = csb_v1_runtime_text_apply_effect(
+                    text_word, timer->ubyte9);
+                csb_v1_runtime_write_u16(matches[i] + 2, text_word);
+            }
             return 1;
         }
     }
@@ -39937,6 +40254,19 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         square = csb_v1_runtime_square_byte_ptr(
             profile, timer->level, timer->ubyte6, timer->ubyte7, &square_type);
         if (!square || square_type != expected_square_type) return 1;
+        /* CSBWin ProcessTT_TELEPORTER/PITROOM clears bit 3 without
+         * WiggleEverything. A pit SET on an already-open pit also skips
+         * the wiggle. A complete DSA-free list therefore needs no object
+         * movement owner for these cases, even when Things or party are
+         * on the square. Keep DSA-owned and actual wiggle paths blocked. */
+        action = (int)timer->ubyte9;
+        if (action == 2) action = (*square & 0x08u) ? 1 : 0;
+        if (dsa_count == 0 && guard < 1024 &&
+            (action == 1 || (timer->function == 9u &&
+                             action == 0 && (*square & 0x08u)))) {
+            if (action == 1) *square &= (uint8_t)~0x08u;
+            return 1;
+        }
         thing = csb_v1_dungeon_get_first_thing(
             profile->dungeon_handle, timer->level, timer->ubyte6,
             timer->ubyte7);
@@ -42106,7 +42436,8 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
             if (event_index >= 0 && event_index < DM1_EVENT_MAX_COUNT &&
                 profile->timeline_queue.events[event_index].type == 101u &&
                 profile->timeline_queue.events[event_index].map_time ==
-                    profile->game_time + candidate.last_execution.last_scheduled_delay &&
+                    DM1_MAP_TIME_MAKE((target_location >> 10) & 0x3fu,
+                        profile->game_time + candidate.last_execution.last_scheduled_delay) &&
                 profile->timeline_queue.events[event_index].c_effect ==
                     candidate.last_execution.last_parameter_message_type &&
                 profile->timeline_queue.events[event_index].b_mapX ==
@@ -43567,6 +43898,10 @@ int csb_v1_runtime_tick_v1_with_panel_hook_pc34(
 {
     if (!profile || profile->paused) return 0;
     if (profile->game_over || profile->victory) return 0;
+    /* CSBWin uses a separate 32-bit Time and Level. Do not advance
+     * beyond the shared queue's 24-bit clock and silently wrap it. */
+    if (profile->csbwin_body_runtime_summary_valid &&
+        profile->game_time >= 0x00ffffffu) return 0;
 
     profile->total_play_ms += CSB_V1_TICK_MS_NOMINAL;
     csb_v1_fire_tick(profile, hook, context);
@@ -44151,6 +44486,8 @@ int csb_v1_runtime_f0446_begin_fuse_pc34(CSB_V1_RuntimeProfile *p, int champion)
 int csb_v1_runtime_f0446_begin_frame_pc34(CSB_V1_RuntimeProfile *p)
 {
     if (!p || p->game_over || p->victory) return 0;
+    if (p->csbwin_body_runtime_summary_valid &&
+        p->game_time >= 0x00ffffffu) return 0;
     csb_v1_runtime_process_timeline_pc34(p);
     return 1;
 }
@@ -44158,6 +44495,8 @@ int csb_v1_runtime_f0446_begin_frame_pc34(CSB_V1_RuntimeProfile *p)
 int csb_v1_runtime_f0446_end_frame_pc34(CSB_V1_RuntimeProfile *p)
 {
     if (!p || p->game_over || p->victory) return 0;
+    if (p->csbwin_body_runtime_summary_valid &&
+        p->game_time >= 0x00ffffffu) return 0;
     csb_v1_runtime_flush_sound_pc34(p);
     ++p->game_time;
     p->timeline_queue.gameTick = p->game_time;

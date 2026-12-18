@@ -440,25 +440,19 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
     for (int slot = 0; slot < 3; ++slot) {
         int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
         int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
-        /* F0291 leaves the C017 border untouched for an occupied
-         * non-acting hand, even if its wound bit is set. */
-        int frame = slot == 0 ? 17 : slot == 1 ? 35 : 33;
+        /* F0291 draws the wounded border around the occupied ready
+         * hand, the acting border around the action hand, and a normal
+         * border around the empty head slot. */
+        int frame = slot == 0 ? 34 : slot == 1 ? 35 : 33;
         int icon_index = slot == 0 ? icon : 212 + slot * 2;
         memset(&receipt, 0, sizeof(receipt));
         if (csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 (uint16_t)frame, decoded, sizeof(decoded), &receipt) &&
             receipt.valid &&
-            ((slot == 0 && receipt.width == 224 && receipt.height == 136) ||
-             (slot != 0 && receipt.width == 18 && receipt.height == 18))) {
+            receipt.width == 18 && receipt.height == 18) {
             for (int row = 0; row < 18; ++row) {
                 for (int col = 0; col < 18; ++col) {
-                    int local_x = profile->fmtowns_inventory_rectangle_x[slot] + col - 1;
-                    int local_y = profile->fmtowns_inventory_rectangle_y[slot] + row - 1;
-                    uint8_t pixel;
-                    if (slot == 0 && (local_x < 0 || local_x >= 224 ||
-                                      local_y < 0 || local_y >= 136)) continue;
-                    pixel = slot == 0 ? decoded[local_y * 224 + local_x] :
-                                        decoded[row * 18 + col];
+                    uint8_t pixel = decoded[row * 18 + col];
                     int px = x - 1 + col, py = y - 1 + row;
                     if ((row > 0 && row < 17 && col > 0 && col < 17) ||
                         pixel == 12 || px < 0 || px >= 320 ||
@@ -1104,8 +1098,10 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
     static const char name[] = "TORCH";
     unsigned char frame[320 * 200], old_name[sizeof(view->leaderHandObjectName)];
     unsigned short old_thing;
-    int old_present, wrong = 0;
-    if (!view || !view->originalFontAvailable) return 0;
+    int old_present, wrong = 0, top;
+    if (!view || !view->originalFontAvailable || !view->csbBootProfile) return 0;
+    top = ((const CSB_V1_BootProfile *)view->csbBootProfile)->variant_id ==
+        CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
     memcpy(old_name, view->leaderHandObjectName, sizeof(old_name));
     old_thing = view->leaderHandThing;
     old_present = view->leaderHandObjectPresent;
@@ -1119,9 +1115,12 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
             for (int x = 0; x < 6; ++x) {
                 int bit = M11_Font_GetPixel(&view->originalFont,
                     (unsigned char)name[i] * 8 + 3 + x, y);
-                if (frame[(33 + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u))
+                if (frame[(top + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u))
                     ++wrong;
             }
+    /* F0035 clears all of C017, including the 16-pixel F31J zone. */
+    for (int y = top; y < top + (top == 31 ? 16 : 6); ++y)
+        if (frame[y * 320 + 319] != 0u) ++wrong;
     memcpy(view->leaderHandObjectName, old_name, sizeof(old_name));
     view->leaderHandThing = old_thing;
     view->leaderHandObjectPresent = old_present;

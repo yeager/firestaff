@@ -125,13 +125,13 @@ static void test_materialized_light_timer(CSB_V1_VariantId variant)
     timer->ubyte6 = 0u;
     timer->ubyte7 = 3u;
     timer->level = 2u;
-    timer->time = DM1_MAP_TIME_MAKE(2u, profile.game_time);
+    timer->time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.MagicalLightAmount == 112 &&
               timer->function == DM1_EVENT_LIGHT &&
               timer->ubyte6 == 0u && timer->ubyte7 == 2u &&
-              timer->time == DM1_MAP_TIME_MAKE(2u, 4u) && profile.timeline_queue.eventCount == 1,
+              timer->time == 4u && profile.timeline_queue.eventCount == 1,
           "TT_LIGHT applies serialized power and retains its source timer");
     for (tick = 1; tick <= 4; ++tick) {
         profile.game_time = (uint32_t)tick;
@@ -139,7 +139,7 @@ static void test_materialized_light_timer(CSB_V1_VariantId variant)
     }
     check(profile.party_state.MagicalLightAmount == 119 &&
               timer->function == DM1_EVENT_LIGHT && timer->ubyte7 == 1u &&
-              timer->time == DM1_MAP_TIME_MAKE(2u, 8u),
+              timer->time == 8u,
           "TT_LIGHT requeues the next power four ticks later");
     for (tick = 5; tick <= 8; ++tick) {
         profile.game_time = (uint32_t)tick;
@@ -151,8 +151,100 @@ static void test_materialized_light_timer(CSB_V1_VariantId variant)
     csb_v1_runtime_cleanup(&profile);
 }
 
+static void test_csbwin_clock_boundary(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.game_time = 0x00fffffeu;
+    check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.game_time == 0x00ffffffu,
+          "CSBWin clock reaches the last representable queue time");
+    check(csb_v1_runtime_tick_v1(&profile) == 0 &&
+              profile.game_time == 0x00ffffffu,
+          "CSBWin tick rejects clock overflow without changing time");
+    check(csb_v1_runtime_f0446_begin_frame_pc34(&profile) == 0 &&
+              csb_v1_runtime_f0446_end_frame_pc34(&profile) == 0 &&
+              profile.game_time == 0x00ffffffu,
+          "CSBWin frame path rejects clock overflow");
+    csb_v1_runtime_cleanup(&profile);
+}
+
+static void test_rebirth_cloud_advance(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon = {0};
+    struct DM1_Event_V1 altar = {0};
+    uint8_t raw[128] = {0};
+
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 80;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    raw[80] = 0x20u; /* Empty corridor. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = profile.party_y = profile.current_level = 0;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    altar.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+    altar.c_effect = 2;
+    check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "C13 creates the first rebirth cloud");
+    profile.game_time = 5u;
+    check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_STRONG_EXPLOSION,
+          "C100 advance requests the source strong explosion sound");
+    check(profile.explosions.entries[0].explosionType == C101_EXPLOSION_REBIRTH_STEP2 &&
+              profile.explosions.entries[0].scheduledAtTick == 6,
+          "C100 advances to C101 for exactly one tick");
+    profile.game_time = 6u;
+    check(csb_v1_runtime_tick_v1(&profile) == 1 && profile.explosions.count == 0,
+          "C101 retires the rebirth cloud after its single frame");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
+static void test_materialized_altar_start(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWin512TimerSummary *timer;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_x = profile.party_y = profile.current_level = 0;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_num_timer = 1u;
+    profile.csbwin_timer_summary_count = 1u;
+    profile.csbwin_timer_summary_total = 1u;
+    profile.csbwin_max_timers = 1u;
+    profile.csbwin_first_avail_timer = 1u;
+    profile.csbwin_timer_queue_summary_count = 1u;
+    profile.csbwin_timer_queue_summary_total = 1u;
+    profile.csbwin_timer_queue[0] = 0u;
+    timer = &profile.csbwin_timers[0];
+    timer->valid = 1;
+    timer->source_index = 0u;
+    timer->function = 13u;
+    timer->ubyte5 = 10u; /* position 2, state 2 */
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              timer->ubyte5 == 9u && timer->time == 5u &&
+              profile.timeline_queue.eventCount == 2 &&
+              profile.explosions.count == 1 &&
+              profile.explosions.entries[0].cell == 2 &&
+              profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SPELL,
+          "restored C13 state 2 creates cloud and sound and retains source timer at +5");
+    csb_v1_runtime_cleanup(&profile);
+}
+
 int main(void)
 {
+    test_csbwin_clock_boundary();
+    test_materialized_altar_start();
+    test_rebirth_cloud_advance();
     test_materialized_light_timer(CSB_V1_VARIANT_ST20_EN);
     test_materialized_light_timer(CSB_V1_VARIANT_FMTOWNS_EN);
     check_altar_bones_edition_ownership();
@@ -355,6 +447,26 @@ int main(void)
               profile.csb_party_text_row_colors[2] == 9u &&
               profile.csb_party_text_row_colors[3] == 15u,
           "TT_OPENROOM queues C015 text after earlier rows");
+
+    /* CLEAR visits every DB2 without printing. A receipt for either text
+     * under the party must be retired after the corresponding bit clears. */
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 2;
+    put_le16(raw, 100u, (uint16_t)((CSB_TEST_THING_TYPE_TEXTSTRING << 10) | 1u));
+    put_le16(raw, 102u, 1u);
+    put_le16(raw, 104u, 0xfffeu);
+    put_le16(raw, 106u, 1u);
+    profile.csbwin_timers[0].ubyte9 = 1u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              raw[102] == 0u && raw[106] == 0u &&
+              !profile.csbwin_text_message_receipt.valid,
+          "TT_OPENROOM clears every listed DB2 and retires its receipt");
+    dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 1;
+    profile.csbwin_timers[0].ubyte9 = 0u;
     profile.party_x = 1;
     profile.party_y = 1;
     put_le16(raw, 104u, 0u);
@@ -424,6 +536,25 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 1u &&
               profile.timeline_queue.eventCount == 0,
           "DSA-free TT_STONEROOM retains its positioned DB2 owner");
+
+    /* Two DB2s at the selected position both change. The third is at
+     * another position and must remain untouched. */
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 3;
+    put_le16(raw, 100u, (uint16_t)((CSB_TEST_THING_TYPE_TEXTSTRING << 10) | 1u));
+    put_le16(raw, 102u, 0u);
+    put_le16(raw, 104u, (uint16_t)(0x4000u | (CSB_TEST_THING_TYPE_TEXTSTRING << 10) | 2u));
+    put_le16(raw, 106u, 0u);
+    put_le16(raw, 108u, 0xfffeu);
+    put_le16(raw, 110u, 0u);
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              raw[102] == 1u && raw[106] == 1u && raw[110] == 0u,
+          "TT_STONEROOM updates every matching-position DB2");
+    dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 1;
 
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,
@@ -559,6 +690,38 @@ int main(void)
               profile.csbwin_global_variables[1] == 0x55aau,
           "DSA-owned pit blocks generic cell mutation after its receipt");
 
+    /* Clearing an active pit/teleporter never wiggles Things or party.
+     * An already-open pit SET likewise avoids WiggleEverything. */
+    for (int surface = 8; surface <= 9; ++surface) {
+        memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+        memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+               sizeof(profile.csbwin_timeline_event_queue_slot));
+        raw[80] = surface == 8 ? 0xa8u : 0x48u;
+        put_le16(raw, 62u, (uint16_t)(CSB_TEST_THING_TYPE_TEXTSTRING << 10));
+        put_le16(raw, 104u, 0xfffeu);
+        profile.party_x = profile.party_y = 0;
+        profile.csbwin_timers[0].function = (uint8_t)surface;
+        profile.csbwin_timers[0].ubyte9 = 1u;
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  raw[80] == (surface == 8 ? 0xa0u : 0x40u),
+              "Clear surface with a listed text and party requires no wiggle");
+    }
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    raw[80] = 0x48u;
+    profile.csbwin_timers[0].function = 9u;
+    profile.csbwin_timers[0].ubyte9 = 0u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x48u,
+          "Setting an already-open pit with a listed Thing needs no wiggle");
+    memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+    memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+           sizeof(profile.csbwin_timeline_event_queue_slot));
+    put_le16(raw, 62u, (uint16_t)(CSB_V1_THING_TYPE_ACTUATOR << 10));
     raw[80] = 0x14u;
     profile.party_x = 0;
     profile.party_y = 0;
@@ -1241,7 +1404,13 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0x28u; /* DB10 thing index 0 */
     profile.csbwin_timers[0].level = 0u;
     profile.csbwin_timers[0].source_index = 0u;
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = dungeon.level_offsets[0];
+    profile.current_level = 1;
+    profile.csbwin_timers[0].level = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csbwin_timer_sequence = 41u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[62u] == 0xfeu && raw[63u] == 0xffu && raw[100u] == 0xfeu &&
@@ -1250,13 +1419,19 @@ int main(void)
               profile.csbwin_timers[0].time == profile.game_time &&
               profile.timeline_queue.eventCount == 1,
           "old-save Vi Altar bones step retains the source C13 queue owner");
+    check(profile.csbwin_timer_sequence == 42u &&
+              profile.csbwin_timers[0].sequence == 41u,
+          "Vi Altar requeue advances the source timer sequence");
 
-    profile.game_time = profile.csbwin_timers[0].time;
+    profile.game_time = DM1_MAP_TIME_TIME(profile.csbwin_timers[0].time);
     check(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].MaximumHealth == 98 &&
               profile.party_state.Champions[0].CurrentHealth == 49 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "old-save Vi Altar successor reaches state 0 through its queue owner");
+    profile.current_level = 0;
+    dungeon.level_count = 1;
+    profile.csbwin_timers[0].level = 0u;
 
     profile.party_dir = 3;
     profile.party_state.Champions[0].MaximumHealth = 100;
@@ -1379,7 +1554,10 @@ int main(void)
     raw[104u] = 0u; /* DB4 monsterType: Scorpion, not mon_LordChaos (0x17). */
     dungeon.thing_data_bases[CSB_V1_THING_TYPE_GROUP] = 100;
     dungeon.thing_type_counts[CSB_V1_THING_TYPE_GROUP] = 1;
-    profile.current_level = 0;
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = dungeon.level_offsets[0];
+    profile.current_level = 1;
     profile.party_x = 0;
     profile.party_y = 0;
     profile.csbwin_timers[0].function = 60u;
@@ -1389,7 +1567,7 @@ int main(void)
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 =
         (uint8_t)(CSB_V1_THING_TYPE_GROUP << 2);
-    profile.csbwin_timers[0].level = 0u;
+    profile.csbwin_timers[0].level = 1u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
@@ -1403,6 +1581,9 @@ int main(void)
               profile.csbwin_timers[0].time == profile.game_time + 4u &&
               profile.timeline_queue.eventCount == 1,
           "requeued TT_60 retains its original CSBWin timer queue owner");
+
+    dungeon.level_count = 1;
+    profile.csbwin_timers[0].level = 0u;
 
     /* A source-owned TT_60 whose party-square precondition is absent must
      * not fall through to M10 C60/C61, where timerObj8 has incompatible
@@ -1509,6 +1690,10 @@ int main(void)
            sizeof(profile.csbwin_timeline_event_queue_slot));
     memset(profile.csbwin_timers, 0, sizeof(profile.csbwin_timers));
     memset(profile.csbwin_timer_queue, 0, sizeof(profile.csbwin_timer_queue));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = dungeon.level_offsets[0];
+    profile.current_level = 1;
     raw[80u] = 0x82u;
     put_le16(raw, 62u, 0xfffeu);
     profile.csbwin_timer_summary_count = 2u;
@@ -1525,6 +1710,7 @@ int main(void)
     profile.csbwin_timers[1].valid = 1u;
     profile.csbwin_timers[1].source_index = 1u;
     profile.csbwin_timers[1].function = 1u;
+    profile.csbwin_timers[1].level = 1u;
     profile.csbwin_timers[1].time = profile.game_time;
     profile.csbwin_timer_queue[0] = 1u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
@@ -1598,7 +1784,7 @@ int main(void)
     memset(profile.csbwin_timer_queue, 0, sizeof(profile.csbwin_timer_queue));
     raw[80u] = 0x14u;
     put_le16(raw, 62u, 0xfffeu);
-    profile.current_level = 0;
+    profile.current_level = 1;
     profile.party_x = 0;
     profile.party_y = 0;
     profile.csbwin_timer_summary_count = 2u;
@@ -1615,6 +1801,7 @@ int main(void)
     profile.csbwin_timers[1].valid = 1u;
     profile.csbwin_timers[1].source_index = 1u;
     profile.csbwin_timers[1].function = 7u;
+    profile.csbwin_timers[1].level = 1u;
     profile.csbwin_timers[1].ubyte9 = 1u;
     profile.csbwin_timers[1].time = profile.game_time;
     profile.csbwin_timer_queue[0] = 1u;
@@ -1655,6 +1842,7 @@ int main(void)
     profile.csbwin_timers[1].valid = 1u;
     profile.csbwin_timers[1].source_index = 1u;
     profile.csbwin_timers[1].function = 10u;
+    profile.csbwin_timers[1].level = 1u;
     profile.csbwin_timers[1].time = profile.game_time;
     profile.csbwin_timer_queue[0] = 1u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
@@ -1669,6 +1857,8 @@ int main(void)
               profile.csbwin_first_avail_timer == 1u &&
               profile.csbwin_timer_sequence == 33u,
           "TT_DOOR conversion uses Timer.cpp pool ownership");
+    profile.current_level = 0;
+    dungeon.level_count = 1;
     {
         struct DM1_Event_V1 altar = {0};
         csb_v1_runtime_init(&profile, NULL);
@@ -1684,12 +1874,17 @@ int main(void)
         altar.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
         altar.type = DM1_EVENT_VI_ALTAR_REBIRTH;
         altar.priority = 1;
+        altar.b_mapX = (uint8_t)profile.party_x;
+        altar.b_mapY = (uint8_t)profile.party_y;
         altar.c_effect = 2;
         check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   profile.party_state.Champions[1].CurrentHealth == 0 &&
                   profile.timeline_queue.eventCount == 2,
               "C13 step 2 creates the rebirth effect and schedules step 1");
+        check(profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SPELL &&
+                  profile.audio_runtime.totalCompletedPlays > 0,
+              "C13 step 2 plays the F0213 rebirth cloud spell sound");
         profile.game_time += 5;
         check(csb_v1_runtime_tick_v1(&profile) == 1 &&
                   profile.party_state.Champions[1].CurrentHealth == 0,
@@ -1713,6 +1908,8 @@ int main(void)
         put_le16(raw, 102u, (uint16_t)(5u | (1u << 14)));
         profile.party_state.Champions[1].CurrentHealth = 0;
         altar.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        altar.b_mapX = 0;
+        altar.b_mapY = 0;
         altar.c_effect = 1;
         check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&

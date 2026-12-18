@@ -1191,11 +1191,12 @@ int csb_v1_media720_f0290_value_origin(
     int x, y;
     if (!out_x || !out_y || value_index < 0 || value_index > 2 ||
         !media720_f0635_bitmap_anchor(layout, size, be, 550 + value_index,
-                                     47, 5, &x, &y)) return 0;
-    /* F0645 measures seven 6-pixel cells minus one spacing pixel, height 5.
-     * F0644 places its six-row bitmap at the resolved bottom minus five. */
+                                     41, 5, &x, &y)) return 0;
+    /* TEXT.C F0645 measures 7*6-1 pixels by 5 for F0289's
+     * "nnn/nnn". F0644 writes six rows at bottom+1-(6-1),
+     * which is the same top as the five-row F0635 measurement. */
     *out_x = x;
-    *out_y = y - 1;
+    *out_y = y;
     return 1;
 }
 

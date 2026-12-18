@@ -479,7 +479,7 @@ int CSB_ChampionPanel_LoadColor(int load, int maximumLoad)
 int CSB_ChampionPanel_FormatLoadValue(int load, int maximumLoad,
                                       char *out, size_t outSize)
 {
-    int loadKg, loadTenths, maximumKg;
+    int loadKg, loadTenths, maximumKg, written;
     char loadKgText[16], maximumKgText[16];
 
     if (!out || outSize == 0) return 0;
@@ -494,9 +494,9 @@ int CSB_ChampionPanel_FormatLoadValue(int load, int maximumLoad,
         out[0] = '\0';
         return 0;
     }
-    return snprintf(out, outSize, "%s.%d/%s KG",
-                    loadKgText, loadTenths, maximumKgText) >= 0 &&
-           strlen(out) + 1u <= outSize;
+    written = snprintf(out, outSize, "%s.%d/%s KG",
+                       loadKgText, loadTenths, maximumKgText);
+    return written >= 0 && (size_t)written < outSize;
 }
 
 int CSB_ChampionPanel_LoadValueZone(void)

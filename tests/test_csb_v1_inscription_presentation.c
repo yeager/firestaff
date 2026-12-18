@@ -543,12 +543,22 @@ int main(void)
         int x = 0, y = 0;
         check(csb_v1_media720_f0290_value_origin(
                   layout, sizeof(layout), 0, 1, &x, &y) &&
-              x == 55 && y == 127,
+              x == 55 && y == 128,
               "F0290 resolves C551 stamina text baseline");
         check(csb_v1_media720_f0290_value_origin(
                   layout, sizeof(layout), 0, 2, &x, &y) &&
-              x == 55 && y == 134,
+              x == 55 && y == 135,
               "F0290 resolves C552 mana text baseline");
+        /* C550..552 are right/bottom anchored in both F31 editions.
+         * C550=(95,116) resolves 41x5 at (55,112). */
+        {
+            uint8_t right[sizeof(layout)];
+            memcpy(right, layout, sizeof(right));
+            right[8] = 3; right[12] = 95; right[14] = 116;
+            check(csb_v1_media720_f0290_value_origin(
+                      right, sizeof(right), 0, 0, &x, &y) &&
+                  x == 55 && y == 112, "F0290 right-anchored value");
+        }
         check(!csb_v1_media720_f0290_value_origin(
                   layout, sizeof(layout), 0, 3, &x, &y),
               "F0290 rejects invalid value index");

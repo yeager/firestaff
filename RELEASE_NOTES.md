@@ -1,5 +1,39 @@
 # Unreleased development notes
 
+- Clear all matching CSB open-room text records without displaying them.
+
+- Update all matching CSB stone-room text records during timer dispatch.
+
+- Correct CSB native status-value alignment and DELMON fear handling.
+
+- Correct CSB native status-value text alignment.
+
+- Correct CSB F31J leader-hand name placement and safe surface timer clearing.
+
+- Correct CSBWin party-level monster positions and facing during DELMON and INSMON.
+
+- Correct CSB Atari C20 sound timing at the loudness boundary.
+
+- Restore native borders around occupied CSB FM Towns body slots.
+
+- Correct CSBWin timer level and time handoffs, CSB DSA sensor handling and F31 alcove rebirth rendering.
+
+- Report truncated CSB champion load text instead of treating it as complete.
+
+- Correct CSB F31 D4 explosion zones and materialized altar timer requeueing.
+
+- Correct CSB materialized altar start, outer D3 explosion zones and multi-group DSA sensor checks.
+
+- Correct CSB carried-object sensor filtering, F31 side explosion zones and rebirth sound timing.
+
+- Correct CSB F31 D2 explosion rows, carried-group sensors and rebirth sound.
+
+- Correct CSB F31 side explosions and carried-group sensor handling.
+
+- Correct CSB version sensors, victory frame timing and F31 D1C explosions.
+
+- Correct CSB possession sensors and victory event timing.
+
 - Correct CSB DSA party sensor direction handling.
 
 - Correct CSB saved action redraw, party sensors and F31 explosion graphic indices.
