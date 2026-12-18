@@ -64,6 +64,40 @@ int CSB_V1_CommandInputGeometryFromPointerPc34Compat(
     return 1;
 }
 
+int CSB_V1_AtariMovementFromPointer(
+    int screen_x, int screen_y, int button_mask,
+    CSB_V1_CommandInputGeometryResultPc34Compat *out_result)
+{
+    /* ReDMCSB COMMAND.C G0448, S20/S21. The turn boxes extend to
+     * x=261 and x=318, beyond the PC34 arrow rectangles. */
+    static const struct {
+        int left, right, top, bottom, command, zone;
+        M12_MenuInput input;
+    } boxes[] = {
+        {234, 261, 125, 145, 1, 68, M12_MENU_INPUT_TURN_LEFT},
+        {263, 289, 125, 145, 3, 70, M12_MENU_INPUT_UP},
+        {291, 318, 125, 145, 2, 69, M12_MENU_INPUT_TURN_RIGHT},
+        {234, 261, 147, 167, 6, 73, M12_MENU_INPUT_STRAFE_LEFT},
+        {263, 289, 147, 167, 5, 72, M12_MENU_INPUT_DOWN},
+        {291, 318, 147, 167, 4, 71, M12_MENU_INPUT_STRAFE_RIGHT}
+    };
+    unsigned int i;
+    if (!out_result) return 0;
+    memset(out_result, 0, sizeof(*out_result));
+    out_result->input = M12_MENU_INPUT_NONE;
+    if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
+    for (i = 0; i < sizeof(boxes) / sizeof(boxes[0]); ++i) {
+        if (screen_x < boxes[i].left || screen_x > boxes[i].right ||
+            screen_y < boxes[i].top || screen_y > boxes[i].bottom) continue;
+        out_result->matched = 1;
+        out_result->command = boxes[i].command;
+        out_result->zone_id = boxes[i].zone;
+        out_result->input = boxes[i].input;
+        return 1;
+    }
+    return 0;
+}
+
 int CSB_V1_CommandInputGeometryProcessPointerPc34Compat(
     CSB_V1_RuntimeProfile* profile,
     int screen_x,

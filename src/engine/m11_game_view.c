@@ -55413,12 +55413,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         CSB_V1_CommandInputGeometryResultPc34Compat csb_pointer;
         const CSB_V1_BootProfile *pointer_profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
-        /* CJDATA C068..C073 live at y160/180, not the PC y125/147.
-         * Let the language-owned route below decide all Japanese arrows. */
-        if (!(pointer_profile && pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
-            CSB_V1_CommandInputGeometryFromPointerPc34Compat(
-                x, y, buttonMask, &csb_pointer)) {
-            return M11_GameView_HandleInput(state, csb_pointer.input);
+        if (pointer_profile &&
+            (pointer_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             pointer_profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+            /* ST G0448 uses literal inclusive screen boxes. Do not let
+             * the narrower PC arrow zones claim or discard ST clicks. */
+            if (!state->inventoryPanelActive &&
+                CSB_V1_AtariMovementFromPointer(x, y, buttonMask, &csb_pointer))
+                return M11_GameView_HandleInput(state, csb_pointer.input);
+        } else {
+            /* CJDATA C068..C073 live at y160/180, not the PC y125/147.
+             * Let the language-owned route below decide all Japanese arrows. */
+            if (!(pointer_profile && pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                CSB_V1_CommandInputGeometryFromPointerPc34Compat(
+                    x, y, buttonMask, &csb_pointer)) {
+                return M11_GameView_HandleInput(state, csb_pointer.input);
+            }
         }
     }
 
