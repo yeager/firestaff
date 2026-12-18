@@ -53816,6 +53816,13 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
      * then (for a container action hand) reopens it through non-eye F0333.
      * Handle this before generic drag release routing: the eye is a held
      * control, never an inventory drag source. */
+    /* SKW_CLICK_INVENTORY_EYE releases capture when the button is up.
+     * This temporary view never changes the selected champion. */
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2State.inventoryEyeHeld) {
+        state->dm2State.inventoryEyeHeld = 0;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->v1EyePressActive) {
         return m11_finish_v1_eye_press(state) ? M11_GAME_INPUT_REDRAW :
                                                 M11_GAME_INPUT_IGNORED;
@@ -55565,6 +55572,31 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const DM2_V1_BootProfile *profile =
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         int source_slot = -1;
+        DM2_V1_GdatRaw4BlitPlacement eye_placement;
+        DM2_V1_QueryGdatSummaryImageReceipt eye_image;
+        const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
+        /* SKW_DRAW_PLAYER_STAT_DISP and SKW_CLICK_INVENTORY_EYE use
+         * rectangle 0x222 (SKWINDOS/dm2bye.cpp:1106). Resolve the same
+         * RAW4 blit placement used to draw this edition's eye image.
+         * The static click matrix has nominal coordinates. */
+        memset(&eye_image, 0, sizeof(eye_image));
+        memset(&eye_placement, 0, sizeof(eye_placement));
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) && eye_loader &&
+            dm2_v1_query_gdat_summary_image_receipt(eye_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x20, &eye_image) &&
+            eye_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                eye_loader, 0x222, eye_image.metadata.width,
+                eye_image.metadata.height, &eye_placement) &&
+            x >= eye_placement.destination.x && y >= eye_placement.destination.y &&
+            x < eye_placement.destination.x + eye_placement.destination.w &&
+            y < eye_placement.destination.y + eye_placement.destination.h) {
+            /* SKW_CLICK_INVENTORY_EYE sets v1e0228 until release
+             * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
+             * champion unchanged. */
+            state->dm2State.inventoryEyeHeld = 1;
+            return M11_GAME_INPUT_REDRAW;
+        }
         if (m11_dm2_dos_inventory_slot_at_pointer(
                 profile, x, y, buttonMask, &source_slot)) {
             DM2_V1_ClickItemSlotReceipt receipt;
@@ -95920,6 +95952,60 @@ static void m11_draw_dm2_source_inventory_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
+/* SKW_DRAW_PLAYER_STAT_DISP (SKWINDOS/dm2bye.cpp:1106):
+ * the eye uses CHARSHEET/0 field 0x20 or 0x21 while held, at RAW4
+ * rectangle 0x222. Draw it after the inventory background. */
+static void m11_draw_dm2_inventory_eye(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int width = 0, height = 0;
+    uint8_t *pixels;
+    int entry;
+    if (!state || !framebuffer || !loader) return;
+    entry = state->dm2State.inventoryEyeHeld ? 0x21 : 0x20;
+    memset(&summary, 0, sizeof(summary));
+    memset(&placement, 0, sizeof(placement));
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry, &summary) ||
+        !summary.accepted || summary.colors != 16u ||
+        (summary.metadata.bits_per_pixel != 4u &&
+         summary.metadata.bits_per_pixel != 8u)) return;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry,
+        &width, &height, &format);
+    if (!pixels) return;
+    if ((format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4 ||
+         format == DM2_IMG_FMT_IMG9) &&
+        dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x222, width, height, &placement) &&
+        placement.source_x >= 0 && placement.source_y >= 0 &&
+        placement.destination.x >= 0 && placement.destination.y >= 0 &&
+        placement.destination.w > 0 && placement.destination.h > 0 &&
+        placement.source_x + placement.destination.w <= width &&
+        placement.source_y + placement.destination.h <= height &&
+        placement.destination.x + placement.destination.w <= framebuffer_width &&
+        placement.destination.y + placement.destination.h <= framebuffer_height) {
+        for (int y = 0; y < placement.destination.h; ++y) {
+            for (int x = 0; x < placement.destination.w; ++x) {
+                uint8_t index = pixels[(size_t)(placement.source_y + y) *
+                    (size_t)width + (size_t)(placement.source_x + x)];
+                if (summary.metadata.bits_per_pixel == 8u || index < 16u)
+                    framebuffer[(size_t)(placement.destination.y + y) *
+                        (size_t)framebuffer_width +
+                        (size_t)(placement.destination.x + x)] =
+                        summary.metadata.bits_per_pixel == 8u
+                            ? index : summary.palette16[index];
+            }
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+}
+
 static int m11_draw_dm2_source_inventory_status(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
@@ -96165,6 +96251,9 @@ static int m11_draw_dm2_source_inventory_panel(
         (void)m11_draw_dm2_source_inventory_status(
             state, framebuffer, framebuffer_width, framebuffer_height,
             loader, &survey);
+        if (is_dos)
+            m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
+                                       framebuffer_height, loader);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {

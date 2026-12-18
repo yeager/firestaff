@@ -1,3 +1,18 @@
+2026-12-18 DM2 DOS inventory eye: mouse-down now holds the source
+v1e0228-equivalent state until release, and the eye uses the original
+CHARSHEET/0 fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test
+uses the same decoded placement as the eye image. A focused public-input
+probe with the original DOS GRAPHICS.DAT verified press and release with a
+synthetic M11 state. A separate original-media probe verified both 16x16
+IMG9 images and their placement. The full DOS M11 real-media test still
+stops at an earlier portrait-status check when linked to older libraries,
+so the new framebuffer check has not yet been reached in that configuration.
+The detailed item survey and skill panel shown while the eye is held remain
+unimplemented. Verify those panels and the full runtime path before claiming
+eye-flow parity. References: SKWINDOS/dm2byb.cpp:948-965
+SKW_CLICK_INVENTORY_EYE and dm2bye.cpp:1095-1129
+SKW_DRAW_PLAYER_STAT_DISP.
+
 2026-12-17 DM2 DOS inventory food/water panel: production M11 now binds
 the source inventory-eye champion's live food, water, and poison values,
 draws category-7 food/water labels and source-scaled bars, and draws the

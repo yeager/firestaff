@@ -1588,6 +1588,69 @@ done:
     return ok;
 }
 
+/* Exercise the public mouse-down/up lifecycle against the original DOS
+ * CHARSHEET eye images. This checks only the eye control, not the survey. */
+static int dos_inventory_eye_hold_check(
+    M11_GameViewState *view, const DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer)
+{
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int width = 0, height = 0, ok = 1;
+    uint8_t *pixels = dm2_v1_asset_load_image_field(
+        loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    memset(&summary, 0, sizeof(summary));
+    memset(&placement, 0, sizeof(placement));
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21, &summary) ||
+        !summary.accepted || summary.colors != 16u ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x222, width, height, &placement) ||
+        placement.source_x < 0 || placement.source_y < 0 ||
+        placement.source_x + placement.destination.w > width ||
+        placement.source_y + placement.destination.h > height ||
+        placement.destination.x < 0 || placement.destination.y < 0 ||
+        placement.destination.w <= 0 || placement.destination.h <= 0 ||
+        placement.destination.x + placement.destination.w > M11_FB_WIDTH ||
+        placement.destination.y + placement.destination.h > M11_FB_HEIGHT) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    int x = placement.destination.x + 1;
+    int y = placement.destination.y + 1;
+    int selected = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (M11_GameView_HandlePointerButton(view, x, y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view->dm2State.inventoryEyeHeld ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != selected) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    for (int row = 0; row < placement.destination.h; ++row) {
+        for (int col = 0; col < placement.destination.w; ++col) {
+            uint8_t index = pixels[(size_t)(placement.source_y + row) *
+                (size_t)width + (size_t)(placement.source_x + col)];
+            size_t pos = (size_t)(placement.destination.y + row) *
+                M11_FB_WIDTH + (size_t)(placement.destination.x + col);
+            if ((summary.metadata.bits_per_pixel == 4u && index >= 16u) ||
+                framebuffer[pos] != (summary.metadata.bits_per_pixel == 8u
+                    ? index : summary.palette16[index])) ok = 0;
+        }
+    }
+    if (M11_GameView_HandlePointerButtonRelease(view, x, y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        view->dm2State.inventoryEyeHeld ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != selected) ok = 0;
+    dm2_v1_asset_free_pixels(pixels);
+    (void)profile;
+    return ok;
+}
+
 static int dos_inventory_status_pixels_check(
     const DM2_V1_BootProfile *profile,
     const DM2_V1_AssetLoader *loader,
@@ -2252,6 +2315,15 @@ int main(int argc, char **argv)
             return 1;
         }
         puts("PASS: DM2 DOS food/water labels, transparent underlay, and scaled bars match live GDAT/RAW4");
+        if (!dos_inventory_eye_hold_check(&view, profile, loader, framebuffer)) {
+            fputs("FAIL: DM2 DOS eye hold or original active image mismatch\n", stderr);
+            dm2_v1_asset_free_pixels(pixels);
+            free(inventory_overlay_mask);
+            free(prior_inventory_frame);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: DM2 DOS eye press/release and active GDAT image");
         for (int row = 0; exact_pixels && row < placement.destination.h; ++row) {
             for (int column = 0; column < placement.destination.w; ++column) {
                 const uint8_t index = pixels[

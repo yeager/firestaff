@@ -2204,6 +2204,7 @@ typedef struct M11_GameViewState {
         /* Source c_events.cpp:1846 v1e0976 selection.  -1 means that no
          * authenticated Towns eye event has selected a champion. */
         int inventoryEyeChampionIndex;
+        int inventoryEyeHeld;
         uint32_t leader_hand_object;
         uint32_t champion_inventory_objects[4][30];
     } dm2State;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM2 DOS inventory-eye press/release and native eye image placement.
+
 - Correct DM1 viewport wall sensor ordering, including zero ornament ordinals and sensors after champion portraits.
 
 - Correct the CSB Atari F1/F2 original-media inventory verification oracle.

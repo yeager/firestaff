@@ -1,3 +1,11 @@
+## DM2 DOS inventory eye control (2026-12-18)
+
+The eye control follows the source press/release lifetime and uses the
+original CHARSHEET images at the decoded RAW4 placement. A focused public
+input probe used original DOS graphics with synthetic state. Separate
+original-media probes checked both images and their placement. Full panel
+composition and the complete framebuffer test remain unverified.
+
 ## DM2 spell selection mode (2026-12-17)
 
 Spell selection now publishes the source mode in both runtime and party state.
