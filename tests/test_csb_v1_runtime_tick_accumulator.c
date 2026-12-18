@@ -22511,6 +22511,48 @@ static void test_f31j_message_expiry_tick(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* TEXT.C F0044 clears each native C015 row at its own expiration,
+ * including ticks for which the host never draws the message area. */
+static void test_latin_message_expiry_tick(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_AMIGA35_MULTI, CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.csb_party_text_rows_receipt.valid = 1;
+        strcpy(p.csb_party_text_rows_receipt.rows[0], "OLDER");
+        strcpy(p.csb_party_text_rows_receipt.rows[1], "NEWER");
+        p.csb_party_text_row_colors[0] = 4;
+        p.csb_party_text_row_colors[1] = 7;
+        p.csb_party_text_row_game_times[0] = 10;
+        p.csb_party_text_row_game_times[1] = 40;
+        p.csb_party_text_rows_receipt.source_game_time = 40;
+        p.game_time = 79;
+        p.paused = 1;
+        CHECK(!csb_v1_runtime_tick_v1(&p) &&
+              p.csb_party_text_rows_receipt.rows[0][0] == 'O',
+              "Paused source retains an unexpired C015 row");
+        p.paused = 0;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.game_time == 80 &&
+              !p.csb_party_text_rows_receipt.rows[0][0] &&
+              p.csb_party_text_rows_receipt.rows[1][0] == 'N' &&
+              p.csb_party_text_row_colors[0] == 0,
+              "F0044 clears only the expired C015 row on its source tick");
+        p.game_time = 10;
+        CHECK(!p.csb_party_text_rows_receipt.rows[0][0],
+              "A cleared C015 row cannot reappear after a clock restore");
+        p.game_time = 109;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.game_time == 110 &&
+              !p.csb_party_text_rows_receipt.rows[1][0],
+              "F0044 clears the newer C015 row at its own boundary");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_f31j_level_message(void)
 {
     static const char *const expected[4] = {
@@ -22603,6 +22645,7 @@ int main(void)
     test_csbwin_st_delayed_sound_boundary();
     test_atari_level_rank_highlight();
     test_f31j_message_expiry_tick();
+    test_latin_message_expiry_tick();
     test_f31j_level_message();
     test_stair_departure_skips_source_sensor();
     test_party_teleporter_group_handoff();

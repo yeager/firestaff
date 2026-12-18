@@ -4390,6 +4390,22 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
         profile->csb_f31j_message_area.initialized)
         csb_f31j_message_expire(&profile->csb_f31j_message_area,
                                profile->game_time);
+
+    /* F0044 clears each C015 row in source memory at its own expiry.
+     * The presentation receipt must not retain a row that can reappear
+     * after the source clock is restored. */
+    if (profile->csb_party_text_rows_receipt.valid) {
+        for (int row = 0; row < 4; ++row) {
+            uint32_t expires = profile->csb_party_text_row_game_times[row] + 70u;
+            if (profile->csb_party_text_rows_receipt.rows[row][0] &&
+                expires != UINT32_MAX && expires <= profile->game_time) {
+                memset(profile->csb_party_text_rows_receipt.rows[row], 0,
+                       sizeof(profile->csb_party_text_rows_receipt.rows[row]));
+                profile->csb_party_text_row_colors[row] = 0;
+                profile->csb_party_text_row_game_times[row] = 0;
+            }
+        }
+    }
 }
 
 static int csb_v1_runtime_default_wall_probe(

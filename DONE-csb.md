@@ -4166,3 +4166,10 @@ F31J direct ASCII message glyphs now use the F0046/F0053 baseline.
 The focused glyph test passed after five assertions failed on the
 previous placement. The original F31J ISO handoff retained the same
 nine pre-existing failures with no new failure lines.
+
+## CSB native message row expiry
+
+The shared CSB C015 receipt now clears each expired row on the source
+tick, following TEXT.C F0044. A cleared row cannot reappear after a
+clock restore. Focused runtime tests cover Atari, Amiga and FM Towns
+English variants, including paused ticks and independent row deadlines.

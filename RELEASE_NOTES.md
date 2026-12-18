@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Clear expired CSB message rows at the source tick.
+
 - Correct the CSB F31J direct ASCII message baseline.
 
 - Expire CSB FM Towns Japanese message rows on the source tick.
