@@ -1635,7 +1635,8 @@ panel_continue:
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (record_path) {
                 static const uint16_t path[]={0x3518,0x352b,0x352d,0x3530,
-                    0x3545,0x3558,0x3c59,0x355b,0x385f,0x3836,0x3861,0xe036};
+                    0x3545,0x3558,0x3c59,0x355b,0x385f,0x3836,0x3861,0xe036,
+                    0x355e,0x3bad,0x3bde,0x3c2a,0x3bf5,0x3c83,0x3c0b,0x3c0f,0x3c23,0x3c83,0x3c25,0x3bde,0x3c96};
                 for (unsigned j=0;j<sizeof path/sizeof path[0];j++) {
                     if (pc!=path[j] || record_mask!=((1u<<j)-1u)) continue;
                     TheronV1NativeSnapshot snap={0};
@@ -1656,7 +1657,7 @@ panel_continue:
                             ram[0x100u+(uint8_t)(snap.cpu.sp+off+2u)]==0x31 &&
                             ram[0x100u+(uint8_t)(snap.cpu.sp+off+3u)]==0x80);
                     }
-                    if (j>=7) {
+                    if (j>=7 && j<=11) {
                         assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
                             snap.mpr[7]==0);
                         for (unsigned k=0;k<4;k++)
@@ -1671,10 +1672,55 @@ panel_continue:
                         for (unsigned k=0;k<lengths[j-7];k++)
                             assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+k)]==frames[j-7][k]);
                     }
+                    if (j>=12 && j<=19) {
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 && snap.mpr[7]==0);
+                        for (unsigned k=0;k<4;k++)
+                            assert(snap.mpr[3+k]==ram[(j==18 ? 0x1b82u : 0x1b7eu)+k]);
+                        static const uint16_t frames[][6]={
+                            {0x3548,0x3141,0x0080,0x3117},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3bf4,0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3c0a,0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080}};
+                        static const unsigned lengths[]={4,5,5,6,5,6,5,5};
+                        if (j==19) {
+                            assert(snap.cpu.a==0x34 && snap.cpu.x==8 &&
+                                snap.cpu.y==0 && snap.cpu.p==2 && snap.cpu.sp==0xe7);
+                        }
+                        for (unsigned k=0;k<lengths[j-12];k++) {
+                            unsigned off=(uint8_t)(snap.cpu.sp+1u+2u*k);
+                            uint16_t raw=(uint16_t)(ram[0x100u+off] |
+                                ((uint16_t)ram[0x100u+(uint8_t)(off+1u)]<<8));
+                            assert(raw==frames[j-12][k]);
+                        }
+                    }
+                    if (j>=20) {
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 && snap.mpr[7]==0);
+                        for (unsigned k=0;k<4;k++)
+                            assert(snap.mpr[3+k]==ram[(j==22 ? 0x1b82u : 0x1b7eu)+k]);
+                        static const uint16_t frames[][6]={
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3c24,0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3b91,0x3560,0x3548,0x3141,0x0080},
+                            {0x3c0a,0x3b91,0x3560,0x3548,0x3141,0x0080}};
+                        unsigned lengths[]={5,6,5,5,6};
+                        for (unsigned k=0;k<lengths[j-20];k++) {
+                            unsigned off=(uint8_t)(snap.cpu.sp+1u+2u*k);
+                            uint16_t raw=(uint16_t)(ram[0x100u+off] |
+                                ((uint16_t)ram[0x100u+(uint8_t)(off+1u)]<<8));
+                            assert(raw==frames[j-20][k]);
+                        }
+                        if (j==24) assert(snap.cpu.a==1 && snap.cpu.x==8 &&
+                            snap.cpu.y==0 && snap.cpu.p==0 && snap.cpu.sp==0xe5);
+                    }
                     record_mask|=1u<<j;
-                    if (j==11) break; /* Stop before the System Card executes. */
+                    if (j==24) break; /* Stop before the next output operation. */
                 }
-                if (record_mask==0xfffu) break;
+                if (record_mask==0x1ffffffu) break;
             }
             if (initializer_probe && !record_path &&
                 ((initializer_phase==0 && pc==0x34e1u) ||
@@ -2108,10 +2154,10 @@ panel_continue:
             fprintf(stderr,"Stage handoffs scroll=%d bank=%d slot=%d record=%d far=%d slot2=%d search=%d clear=%d vblank=%d next=%d clear2=%d return=%d parameters=%d lookup=%d return2=%d\n",
                 stage_scroll_return,stage_bank_dispatch,stage_slot_call,stage_slot_return,stage_pad_far,stage_pad_slot,stage_sprite_search,stage_sprite_clear,stage_vblank,stage_next_bank,stage_bank_clear,stage_bank_return,stage_parameters,stage_parameter_lookup,stage_parameter_return);
         if (record_path) {
-            fprintf(stderr,"Record path mask=%03x pc=%04x frames=%u result=%d\n",
+            fprintf(stderr,"Record path mask=%07x pc=%04x frames=%u result=%d\n",
                 record_mask,theron_v1_native_frontend_pc(s),frames,result);
-            assert(record_mask==0xfffu && result==THERON_FRONTEND_STEP &&
-                theron_v1_native_frontend_pc(s)==0xe036u);
+            assert(record_mask==0x1ffffffu && result==THERON_FRONTEND_STEP &&
+                theron_v1_native_frontend_pc(s)==0x3c96u);
             theron_v1_native_frontend_close(s);
             free(font_card);
             free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);

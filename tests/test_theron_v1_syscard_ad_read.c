@@ -132,7 +132,7 @@ int main(void)
         assert(cpu.pc==0xe036 && cpu.sp==0xe0);
         ram[0x1e1+i]^=1;
     }
-    ram[0xff]=0; /* Other modes remain an explicit boundary. */
+    ram[0xff]=1; /* Other modes remain an explicit boundary. */
     assert(theron_v1_syscard_ad_read_step(&bus,&cpu,&cycles)==THERON_AD_READ_INVALID);
     ram[0xff]=0xff;
     unsigned steps=0, polls=0, total=0;
@@ -161,6 +161,48 @@ int main(void)
         0x1fe002,0x1fe003,0x1fe002,0x1fe003};
     const uint8_t values[]={0,0,0x10,2,0x42,0x43,0x44,0x45};
     assert(!memcmp(io.ports,ports,sizeof ports) && !memcmp(io.values,values,sizeof values));
+    /* Natural alternate stage frame and direct CD-RAM destination. The
+     * source increments both the pointer and the 16-bit byte count. */
+    const uint8_t alt_mpr[]={0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0};
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,alt_mpr,false));
+    memcpy(ram+0x1b7e,alt_mpr+3,4);
+    const uint8_t alt_frames[]={0x63,0x38,0x5d,0x35,0x48,0x35,0x41,0x31,
+        0x80,0x00,0x17,0x31,0x64,0x4f,0x29,0x4c,0x18,0x4a,0xbc,0x42,
+        0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    memcpy(ram+0x1e1,alt_frames,sizeof alt_frames);
+    const uint8_t direct_args[]={2,0,0xff,0x80,0,0,0,0};
+    memcpy(ram+0xf8,direct_args,sizeof direct_args);
+    io=(Io){.control=0xc0}; cpu=(TheronV1ColdCpu){.pc=0xe036,.sp=0xe0};
+    steps=0; result=THERON_AD_READ_STEP;
+    while (result==THERON_AD_READ_STEP && steps++<2000) {
+        if (cpu.pc==0xf425) {
+            uint8_t lo=ram[0xfa], hi=ram[0xfb];
+            ram[0xfa]=0; ram[0xfb]=0;
+            assert(theron_v1_syscard_ad_read_step(&bus,&cpu,&cycles)==THERON_AD_READ_INVALID);
+            assert(cpu.pc==0xf425);
+            ram[0xfa]=lo; ram[0xfb]=hi;
+        }
+        result=theron_v1_syscard_ad_read_step(&bus,&cpu,&cycles);
+    }
+    assert(result==THERON_AD_READ_RETURN && cpu.pc==0x3864 && cpu.sp==0xe2);
+    unsigned dest=(0x7du-0x68u)*8192u+0xffu;
+    assert(cd[dest]==0x42 && cd[dest+1]==0x43);
+    assert(ram[0xf8]==0 && ram[0xf9]==0 && ram[0xfa]==1 && ram[0xfb]==0x81);
+    assert(io.reads==4 && io.writes==0);
+    /* A 256-byte transfer exercises the count borrow at $F431. */
+    const uint8_t borrow_args[]={0,1,0xf0,0x80,0,0,0,0};
+    memcpy(ram+0xf8,borrow_args,sizeof borrow_args);
+    memcpy(ram+0x1e1,alt_frames,sizeof alt_frames);
+    io=(Io){.control=0xc0}; cpu=(TheronV1ColdCpu){.pc=0xe036,.sp=0xe0};
+    steps=0; unsigned borrows=0; result=THERON_AD_READ_STEP;
+    while (result==THERON_AD_READ_STEP && steps++<12000) {
+        if (cpu.pc==0xf431) ++borrows;
+        result=theron_v1_syscard_ad_read_step(&bus,&cpu,&cycles);
+    }
+    assert(result==THERON_AD_READ_RETURN && borrows==1 && io.reads==258);
+    assert(ram[0xf8]==0 && ram[0xf9]==0 && ram[0xfa]==0xf0 && ram[0xfb]==0x81);
+    dest=(0x7du-0x68u)*8192u+0xf0u;
+    assert(cd[dest]==0x42 && cd[dest+255]==0x41);
     free(cd);
-    puts("AD_READ VDC source path passed"); return 0;
+    puts("AD_READ VDC and direct RAM source paths passed"); return 0;
 }

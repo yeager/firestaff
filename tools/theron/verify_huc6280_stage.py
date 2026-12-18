@@ -46,6 +46,9 @@ __attribute__((visibility("default"))) int stage_run(uint8_t *mem,
     if (owner==6) return loaded_stage_record_3518(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==7) return loaded_stage_record_3530(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==8) return loaded_stage_record_355b(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    if (owner==9 || owner==10) memcpy(b.mpr+3,mem+0x3b7e,4);
+    if (owner==9) return loaded_stage_record_3bde(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    if (owner==10) return loaded_stage_record_3c2a(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     return theron_v1_native_boot_return_step(&b,cpu,cycles);
 }
 /* Preserve live MPR changes across the remap owner's instruction steps. */
@@ -64,6 +67,24 @@ __attribute__((visibility("default"))) int stage_run_map(uint8_t *mem,
     memcpy(mpr,b.mpr,8);
     return result;
 }
+
+__attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
+    TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t *mpr,int owner)
+{
+    TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
+    memcpy(b.mpr,mpr,8);
+    TheronV1LoadedEntryResult r=THERON_LOADED_ENTRY_INVALID;
+    if (owner==11) r=loaded_stage_record_3bf5(&b,cpu,cycles);
+    if (owner==12) r=loaded_stage_record_3c83(&b,cpu,cycles);
+    if (owner==13) r=loaded_stage_record_3c0b(&b,cpu,cycles);
+    if (owner==14) r=loaded_stage_record_3c0f(&b,cpu,cycles);
+    if (owner==15) r=loaded_stage_record_355e(&b,cpu,cycles);
+    if (owner==16) r=loaded_stage_record_3bad(&b,cpu,cycles);
+    if (owner==10) r=loaded_stage_record_3c2a(&b,cpu,cycles);
+    memcpy(mpr,b.mpr,8);
+    return r==THERON_LOADED_ENTRY_STEP;
+}
+
 """
 
 def compile_stage(source, loaded_source, include, cc, work):
@@ -76,7 +97,7 @@ def compile_stage(source, loaded_source, include, cc, work):
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b"))
+        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -101,10 +122,32 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     dll.stage_run_map.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
                                   C.POINTER(C.c_uint), C.POINTER(C.c_uint8)]
     dll.stage_run_map.restype = C.c_int
+    dll.stage_run_tail.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
+                                  C.POINTER(C.c_uint), C.POINTER(C.c_uint8), C.c_int]
+    dll.stage_run_tail.restype = C.c_int
     return dll
 
 def step_ref(mem, cpu):
+    op=mem[cpu.pc]
+    if op==0x05:  # ORA zp
+        cpu.a |= mem[0x2000|mem[(cpu.pc+1)&65535]]
+        cpu_model.nz(cpu,cpu.a); cpu.pc=(cpu.pc+2)&65535
+        return 4
+    if op==0x10:  # BPL
+        rel=mem[(cpu.pc+1)&65535]; take=not (cpu.p&0x80)
+        cpu.pc=(cpu.pc+2+((rel if rel<128 else rel-256) if take else 0))&65535
+        return 4 if take else 2
+    if op==0xed:  # SBC abs
+        addr=mem[(cpu.pc+1)&65535]|(mem[(cpu.pc+2)&65535]<<8)
+        v=mem[addr]; a=cpu.a; total=a-v-(1-(cpu.p&1))
+        cpu.p=(cpu.p&~0x41)|int(total>=0)|(0x40 if ((a^v)&(a^total)&0x80) else 0)
+        cpu.a=total&255; cpu_model.nz(cpu,cpu.a); cpu.pc=(cpu.pc+3)&65535
+        return 5
     # The list checker currently needs no BCS. Add it here for $4C2A.
+    if mem[cpu.pc] == 0xa4:  # LDY zero page
+        cpu.y=mem[0x2000|mem[(cpu.pc+1)&65535]]
+        cpu_model.nz(cpu,cpu.y); cpu.pc=(cpu.pc+2)&65535
+        return 4
     if mem[cpu.pc] == 0x53:  # TAM #$04 restores the already mapped stage bank
         assert mem[(cpu.pc+1)&65535]==4 and cpu.a==0x80
         cpu.pc=(cpu.pc+2)&65535
@@ -495,7 +538,312 @@ def verify_record(dll, track, edition):
         bad[0x2100|((0xe0+off+1)&255)] ^= 1
         reject(dll,bad,cpu_model.CPU(0x355b,0,0,0,0,0xe0),8)
     print(f"{edition}: {transfer_steps} $355B transfer/poll comparisons and frame rejection passed")
+    # $3BDE stores two bytes, advances the pointer and calls the bit reader.
+    # Source code comes from Track 02. The small RAM/flag vectors are
+    # constructed instruction tests, not captured gameplay state.
+    assert image[0x3bde:0x3bf5]==bytes.fromhex(
+        "c2 a5 30 91 34 c8 a5 31 91 34 18 a5 34 69 02 85 34 90 02 e6 35 44 35")
+    assert image[0x3c2a:0x3c59]==bytes.fromhex(
+        "64 10 a4 14 a2 08 c6 0f f0 0a 26 0e 26 10 26 11 88 d0 f3 60 "
+        "b2 2e 85 0e e6 2e d0 02 e6 2f 86 0f a5 12 d0 02 c6 13 c6 12 "
+        "d0 e0 a5 13 d0 dc 60")
+    bit_frames=[(0,0x3b91),(2,0x3560),(4,0x3548),(6,0x3141),
+        (8,0x0080),(10,0x3117),(12,0x4f64),(14,0x4c29),(16,0x4a18),
+        (18,0x42bc),(20,0x429c),(22,0x2468),(24,0x401d)]
+    total=0
+    for dest in (0x50fc,0x50ff):
+        for remaining,shifts,words in ((1,1,1),(2,3,1)):
+            mem=image.copy(); stack(mem,0xe0,bit_frames)
+            mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+            mem[0x2030:0x2032]=bytes.fromhex("12 34")
+            mem[0x2034:0x2036]=dest.to_bytes(2,"little")
+            mem[0x202e:0x2030]=bytes.fromhex("ff 50")
+            mem[0x200e]=0xa5; mem[0x200f]=remaining
+            mem[0x2012]=words; mem[0x2013]=0; mem[0x2014]=shifts
+            cpu=cpu_model.CPU(0x3bde,0x55,0x12,0x34,0,0xe0)
+            for _ in range(500):
+                if cpu.pc==0x3bf5: break
+                owner=10 if 0x3c2a<=cpu.pc<=0x3c58 else 9
+                compare(dll,mem,cpu,owner); total+=1
+            else: raise AssertionError(f"bit reader did not return: {cpu.pc:04x}")
+            assert cpu.sp==0xe0
+            assert mem[dest:dest+2]==bytes.fromhex("12 34")
+            assert int.from_bytes(mem[0x2034:0x2036],"little")==((dest+2)&65535)
+    # Exercise both outcomes and cycle counts of each branch independently.
+    for pc,owner,layout,flag,targets in (
+        (0x3bef,9,bit_frames,1,(0x3bf3,0x3bf1)),
+        (0x3c4c,10,[(0,0x3bf4)]+[(off+2,v) for off,v in bit_frames],2,
+            (0x3c50,0x3c4e)),
+        (0x3c52,10,[(0,0x3bf4)]+[(off+2,v) for off,v in bit_frames],2,
+            (0x3c34,0x3c54)),
+        (0x3c56,10,[(0,0x3bf4)]+[(off+2,v) for off,v in bit_frames],2,
+            (0x3c34,0x3c58))):
+        for flag_set in (0,1):
+            mem=image.copy(); stack(mem,0xe0,layout)
+            mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+            cpu=cpu_model.CPU(pc,0,0,0,flag if flag_set else 0,0xe0)
+            compare(dll,mem,cpu,owner); total+=1
+            assert cpu.pc==targets[flag_set]
+    for pc,owner,layout in (
+        (0x3bde,9,bit_frames),
+        (0x3c2a,10,[(0,0x3bf4)]+[(off+2,v) for off,v in bit_frames])):
+        mem=image.copy(); stack(mem,0xe0,layout)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        for off,_ in layout:
+            if off==(22 if owner==9 else 24): continue
+            bad=mem.copy(); bad[0x2100|((0xe0+off+1)&255)] ^= 1
+            reject(dll,bad,cpu_model.CPU(pc,0,0,0,0,0xe0),owner)
+        bad=mem.copy(); bad[pc]^=1
+        reject(dll,bad,cpu_model.CPU(pc,0,0,0,0,0xe0),owner)
+    print(f"{edition}: {total} $3BDE/$3C2A bit-stream comparisons and guard rejection passed")
     print(f"{edition}: {count} stage record/reset/scan comparisons and frame rejection passed")
+
+
+def compare_tail(dll, mem, cpu, mpr, owner):
+    expected=mem.copy(); ref=cpu_model.CPU.from_buffer_copy(cpu)
+    ref_mpr=list(mpr); oldpc=cpu.pc
+    op=expected[ref.pc]
+    if op==0x53:  # TAM changes the selected mapping, not flags.
+        mask=expected[(ref.pc+1)&65535]
+        assert mask in (8,16,32,64)
+        ref_mpr[mask.bit_length()-1]=ref.a
+        ref.pc=(ref.pc+2)&65535; wanted=5
+    else:
+        wanted=step_ref(expected,ref)
+    cycles=C.c_uint(999)
+    result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
+        C.byref(cpu),C.byref(cycles),mpr,owner)
+    assert result and cpu_model.state(cpu)==cpu_model.state(ref) and cycles.value==wanted and mem==expected and list(mpr)==ref_mpr, (
+        f"owner={owner} pc={oldpc:04x} result={result} state={cpu_model.state(cpu)} "
+        f"expected={cpu_model.state(ref)} cycles={cycles.value}/{wanted} mpr={list(mpr)}/{ref_mpr}")
+
+
+def verify_tail(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x3bf5:0x3c09]==bytes.fromhex(
+        "a5 10 d0 0a a5 11 c9 01 d0 04 e6 14 80 f0 a5 12 05 13 f0 20")
+    assert image[0x3c83:0x3c96]==bytes.fromhex(
+        "a5 11 f0 02 10 0d 44 e3 a5 10 92 30 e6 30 d0 02 e6 31 60")
+    assert image[0x3c0b:0x3c0f]==bytes.fromhex("44 4c 44 1b")
+    assert image[0x3c59:0x3c6e]==bytes.fromhex(
+        "ad 7e 3b 53 08 ad 7f 3b 53 10 ad 80 3b 53 20 ad 81 3b 53 40 60")
+    assert image[0x3c6e:0x3c83]==bytes.fromhex(
+        "ad 82 3b 53 08 ad 83 3b 53 10 ad 84 3b 53 20 ad 85 3b 53 40 60")
+    assert image[0x3b92:0x3ba4]==bytes.fromhex(
+        "38 a5 30 ed 7c 3b 8d 7c 3b a5 31 ed 7d 3b 8d 7d 3b 60")
+    outer=[(0,0x3b91),(2,0x3560),(4,0x3548),(6,0x3141),(8,0x0080),
+           (10,0x3117),(12,0x4f64),(14,0x4c29),(16,0x4a18),
+           (18,0x42bc),(20,0x429c),(22,0x2468),(24,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x3b82:0x3b86]=bytes.fromhex("68 69 6a 6b")
+        mem[0x3b7c:0x3b7e]=bytes.fromhex("56 34")
+        mem[0x2030:0x2032]=bytes.fromhex("ff 60")
+        return mem
+    def mapping(dest=False):
+        return (C.c_uint8*8)(0xff,0xf8,0x80,*(
+            (0x68,0x69,0x6a,0x6b) if dest else (0x7c,0x7d,0x7e,0x7f)),0)
+    count=0
+    # Construct only CPU inputs and frame layouts. Instruction bytes are
+    # authenticated from the original track, not a fabricated program.
+    for a,b,c,d,endpoint in ((0,0,0,0,0x3561),(0,1,1,0,0x3bf3),
+                              (0,2,1,0,0x3c09),(1,0,1,0,0x3c09),
+                              (0,2,0,1,0x3c09)):
+        mem=setup(); mem[0x2010:0x2014]=bytes((a,b,c,d))
+        cpu=cpu_model.CPU(0x3bf5,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+        for _ in range(40):
+            if cpu.pc==endpoint: break
+            compare_tail(dll,mem,cpu,mpr,11); count+=1
+        else: raise AssertionError(f"3bf5 did not reach {endpoint:04x}: {cpu.pc:04x}")
+        if endpoint==0x3561:
+            assert cpu.sp==0xe4 and mem[0x3b7c:0x3b7e]==bytes.fromhex("a9 2c")
+        elif endpoint==0x3bf3:
+            assert mem[0x2014]==1 and cpu.sp==0xe0
+        else: assert cpu.sp==0xe0
+    # Both direct emission and the bank-switched path, including pointer carry.
+    for mode in (0,1,0x80):
+        mem=setup(); stack(mem,0xde,[(0,0x3c0a)]+[(o+2,v) for o,v in outer])
+        mem[0x2010]=0x5a; mem[0x2011]=mode
+        cpu=cpu_model.CPU(0x3c83,0x55,0x12,0x34,0,0xde); mpr=mapping()
+        for _ in range(60):
+            if cpu.pc in (0x3c0b,0x3c96): break
+            compare_tail(dll,mem,cpu,mpr,12); count+=1
+        else: raise AssertionError(f"3c83 did not reach boundary: {cpu.pc:04x}")
+        if mode==1:
+            assert cpu.pc==0x3c96 and mem[0x60ff]==0
+            assert mem[0x2030:0x2032]==bytes.fromhex("ff 60")
+            assert list(mpr)[3:7]==[0x7c,0x7d,0x7e,0x7f]
+            continue
+        assert cpu.pc==0x3c0b
+        assert mem[0x60ff]==0x5a and mem[0x2030:0x2032]==bytes.fromhex("00 61")
+        switched=mode in (0,0x80)
+        assert list(mpr)[3:7]==list((0x68,0x69,0x6a,0x6b) if switched else (0x7c,0x7d,0x7e,0x7f))
+        for _ in range(30):
+            if cpu.pc==0x3c0d: break
+            compare_tail(dll,mem,cpu,mpr,13); count+=1
+        else: raise AssertionError(f"3c0b did not restore: {cpu.pc:04x}")
+        assert list(mpr)[3:7]==[0x7c,0x7d,0x7e,0x7f]
+        compare_tail(dll,mem,cpu,mpr,13); count+=1  # BSR to the bit reader
+        assert cpu.pc==0x3c2a
+        mem[0x200f]=1; mem[0x2012]=1; mem[0x2013]=0; mem[0x2014]=1
+        mem[0x202e:0x2030]=bytes.fromhex("ff 50"); mem[0x50ff]=0x12
+        for _ in range(100):
+            if cpu.pc==0x3c0f: break
+            compare_tail(dll,mem,cpu,mpr,10); count+=1
+        else: raise AssertionError(f"3c2a did not return: {cpu.pc:04x}")
+    # Fixed caller frames, source and mapping are guarded before any step.
+    for owner,pc,sp,layout,dest in (
+        (11,0x3bf5,0xe0,outer,False),
+        (12,0x3c83,0xde,[(0,0x3c0a)]+[(o+2,v) for o,v in outer],False),
+        (13,0x3c0b,0xe0,outer,True)):
+        for off,_ in layout:
+            if off in ((8,22) if owner!=12 else (10,24)): continue  # saved data
+            mem=setup(); stack(mem,sp,layout); mem[0x2100|((sp+off+1)&255)]^=1
+            cpu=cpu_model.CPU(pc,0,0,0,0,sp); mpr=mapping(dest)
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),
+                                      C.byref(cycles),mpr,owner)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, (owner,hex(pc),off,result)
+        for corrupt in ("code","mapping"):
+            mem=setup(); stack(mem,sp,layout); cpu=cpu_model.CPU(pc,0,0,0,0,sp); mpr=mapping(dest)
+            if corrupt=="code": mem[pc]^=1
+            else: mpr[3]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),
+                                      C.byref(cycles),mpr,owner)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999
+    print(f"{edition}: {count} $3BF5/$3C83/$3C0B comparisons and rejection passed")
+
+
+def verify_next(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x3c0f:0x3c29]==bytes.fromhex(
+        "a5 10 d0 0a a5 11 c9 01 d0 04 e6 14 80 f0 a5 12 05 13 f0 06 44 5e 44 32 80 b5")
+    outer=[(0,0x3b91),(2,0x3560),(4,0x3548),(6,0x3141),(8,0x0080),
+           (10,0x3117),(12,0x4f64),(14,0x4c29),(16,0x4a18),
+           (18,0x42bc),(20,0x429c),(22,0x2468),(24,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x3b82:0x3b86]=bytes.fromhex("68 69 6a 6b")
+        mem[0x2030:0x2032]=bytes.fromhex("ff 60")
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    count=0
+    # Construct branch inputs only. The instructions are read from the pinned disc.
+    for a,b,c,d,endpoint in ((0,0,0,0,0x3c29),(0,1,1,0,0x3c0d),
+                             (0,2,1,0,0x3c23),(1,0,1,0,0x3c23),
+                             (0,2,0,1,0x3c23)):
+        mem=setup(); mem[0x2010:0x2014]=bytes((a,b,c,d))
+        cpu=cpu_model.CPU(0x3c0f,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+        for _ in range(30):
+            if cpu.pc==endpoint: break
+            compare_tail(dll,mem,cpu,mpr,14); count+=1
+        else: raise AssertionError(f"3c0f failed to reach {endpoint:04x}: {cpu.pc:04x}")
+        assert mem[0x2014]==int(endpoint==0x3c0d) and cpu.sp==0xe0
+    # The alternate BSR $3C83 must return to $3C25, then restore stream banks
+    # via the distinct $3C26 frame and continue at $3C27.
+    for mode in (0,0x80):
+        mem=setup(); mem[0x2010]=0x5a; mem[0x2011]=mode; mem[0x2012]=1
+        cpu=cpu_model.CPU(0x3c23,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+        for _ in range(90):
+            if cpu.pc==0x3bde: break
+            if cpu.pc==0x3c23 or cpu.pc==0x3c25 or cpu.pc==0x3c27:
+                owner=14
+            elif 0x3c83<=cpu.pc<=0x3c95 or 0x3c6e<=cpu.pc<=0x3c82:
+                owner=12
+            elif 0x3c59<=cpu.pc<=0x3c6d:
+                owner=13
+            else: raise AssertionError(f"unexpected alternate path {cpu.pc:04x}")
+            compare_tail(dll,mem,cpu,mpr,owner); count+=1
+        else: raise AssertionError(f"alternate path did not finish: {cpu.pc:04x}")
+        assert cpu.sp==0xe0 and list(mpr)[3:7]==[0x7c,0x7d,0x7e,0x7f]
+        assert mem[0x60ff]==0x5a and mem[0x2030:0x2032]==bytes.fromhex("00 61")
+    for off,_ in outer:
+        if off in (8,22): continue  # saved data, with bank byte checked separately
+        mem=setup(); mem[0x2100|((0xe0+off+1)&255)]^=1
+        cpu=cpu_model.CPU(0x3c0f,0,0,0,0,0xe0); mpr=mapping()
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+        result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,14)
+        assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, off
+    for corrupt in ("code","bank","mapping"):
+        mem=setup(); cpu=cpu_model.CPU(0x3c0f,0,0,0,0,0xe0); mpr=mapping()
+        if corrupt=="code": mem[0x3c0f]^=1
+        elif corrupt=="bank": mem[0x2100|((0xe0+9)&255)]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+        result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,14)
+        assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, corrupt
+    print(f"{edition}: {count} $3C0F alternate call/return comparisons and guard rejection passed")
+
+
+def verify_header(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x355e:0x3565]==bytes.fromhex("20 86 3b 20 7f 36 60")
+    assert image[0x3b86:0x3ba4]==bytes.fromhex(
+        "a5 30 8d 7c 3b a5 31 8d 7d 3b 44 1b 38 a5 30 ed 7c 3b 8d 7c 3b "
+        "a5 31 ed 7d 3b 8d 7d 3b 60")
+    assert image[0x3ba4:0x3bad]==bytes.fromhex("a9 01 85 0f a9 09 85 14 60")
+    assert image[0x3bad:0x3bde]==bytes.fromhex(
+        "a5 2e 85 32 85 34 a5 2f 85 33 85 35 a0 02 b1 2e 85 00 c8 b1 2e 85 01 "
+        "38 a5 00 e9 05 85 12 a5 01 e9 00 85 13 18 a5 2e 69 06 85 2e 90 02 e6 2f "
+        "44 c6")
+    outer=[(0,0x3548),(2,0x3141),(4,0x0080),(6,0x3117),(8,0x4f64),
+           (10,0x4c29),(12,0x4a18),(14,0x42bc),(16,0x429c),(18,0x2468),(20,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x3b82:0x3b86]=bytes.fromhex("68 69 6a 6b")
+        mem[0x2030:0x2032]=bytes.fromhex("ff 60")
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    count=0
+    # Header arithmetic with low-byte borrow and stream-pointer carry.
+    # Header bytes are taken from the authenticated code image.
+    for ptr in (0x3c20,0x3cfa,0x3cfd):
+        mem=setup(); mem[0x202e:0x2030]=ptr.to_bytes(2,"little")
+        cpu=cpu_model.CPU(0x355e,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+        for _ in range(80):
+            if cpu.pc==0x3bde: break
+            if 0x3ba4<=cpu.pc<=0x3bdc:
+                owner=16
+            else:
+                owner=15
+            compare_tail(dll,mem,cpu,mpr,owner); count+=1
+        else: raise AssertionError(f"header did not reach bit writer: {cpu.pc:04x}")
+        assert cpu.sp==0xdc and mem[0x202e:0x2030]==(ptr+6).to_bytes(2,"little")
+        assert mem[0x3b7c:0x3b7e]==bytes.fromhex("ff 60")
+        assert mem[0x200f]==1 and mem[0x2014]==9
+    for owner,pc,sp,layout in (
+        (15,0x355e,0xe0,outer),
+        (16,0x3bad,0xdc,[(0,0x3b91),(2,0x3560)]+[(o+4,v) for o,v in outer])):
+        for off,_ in layout:
+            if off==(18 if owner==15 else 22): continue  # saved stream pointer
+            mem=setup(); stack(mem,sp,layout); mem[0x2100|((sp+off+1)&255)]^=1
+            cpu=cpu_model.CPU(pc,0,0,0,0,sp); mpr=mapping()
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,owner)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, (owner,off)
+        for corrupt in ("code","mapping"):
+            mem=setup(); cpu=cpu_model.CPU(pc,0,0,0,0,sp); mpr=mapping()
+            if corrupt=="code": mem[pc]^=1
+            else: mpr[3]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,owner)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999
+    print(f"{edition}: {count} $355E/$3BAD header comparisons and guard rejection passed")
 
 
 def main():
@@ -519,5 +867,8 @@ def main():
         dll=compile_stage(a.source,a.loaded_source,a.include,a.cc,work)
         verify(dll,track,a.edition)
         verify_record(dll,track,a.edition)
+        verify_tail(dll,track,a.edition)
+        verify_next(dll,track,a.edition)
+        verify_header(dll,track,a.edition)
 if __name__=="__main__":
     main()

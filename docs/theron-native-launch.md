@@ -874,3 +874,8 @@ both editions. The instruction tests also cover the empty-list return.
 The live record replay continues from $355B through the transfer helper to
 $E036. The test stops at the System Card entry and checks the live bank
 shadow and nested return addresses. The observed $20FF value is zero.
+
+The zero-mode AD_READ path writes to mapped RAM and advances the destination
+and byte count. The stage replay follows the resulting header and bit-reader
+calls through $3C96. The instruction checks use original code bytes with
+bounded test-only CPU and stack states. The replay stops before dungeon entry.

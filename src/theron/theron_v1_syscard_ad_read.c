@@ -70,7 +70,8 @@ static bool context(TheronV1SceneColdMappedBus *b,uint8_t sp,uint16_t pc)
     else if ((pc>=0xf6ff && pc<=0xf70e) || (pc>=0xf725 && pc<=0xf728)) raw=0xf415,depth=2;
     else if (pc>=0xf3fe && pc<=0xf406) {
         if (!(theron_v1_syscard_ad_frame(b,sp,0,0xf417) ||
-              theron_v1_syscard_ad_frame(b,sp,0,0xf44f))) return false;
+              theron_v1_syscard_ad_frame(b,sp,0,0xf44f) ||
+              theron_v1_syscard_ad_frame(b,sp,0,0xf424))) return false;
         return outer(b,sp,2);
     } else if (pc>=0xf337 && pc<=0xf346) {
         return theron_v1_syscard_ad_frame(b,sp,0,0xf6f7) &&
@@ -93,7 +94,7 @@ TheronV1AdReadResult theron_v1_syscard_ad_read_step(
     unsigned n=0;
     uint8_t v,hi;
     switch(c.pc) {
-    case 0xe036: R(0x20ff,v); if (v!=0xff) return THERON_AD_READ_INVALID;
+    case 0xe036: R(0x20ff,v); if (v!=0 && v!=0xff) return THERON_AD_READ_INVALID;
         c.pc=0xf407; n=4; break;
     case 0xf407: C(0xf6db,3); n=7; break;
     case 0xf6db: case 0xf6e2: case 0xf6e8: case 0xf6ef:
@@ -145,8 +146,7 @@ TheronV1AdReadResult theron_v1_syscard_ad_read_step(
     case 0xf406: T(); n=7; break;
     case 0xf418: R(0x20ff,c.a); nz(&c,c.a); c.pc=0xf41a; n=4; break;
     case 0xf41a:
-        if (c.p&2u) return THERON_AD_READ_INVALID;
-        c.pc=0xf41c; n=2; break;
+        c.pc=(c.p&2u) ? 0xf423 : 0xf41c; n=(c.p&2u) ? 4 : 2; break;
     case 0xf41c: {
         uint8_t v2=(uint8_t)(c.a-0xffu);
         c.p=(uint8_t)((c.p&~1u)|(c.a==0xffu ? 1u : 0u)); nz(&c,v2);
@@ -155,6 +155,36 @@ TheronV1AdReadResult theron_v1_syscard_ad_read_step(
     case 0xf41e:
         if (!(c.p&2u)) return THERON_AD_READ_INVALID;
         c.pc=0xf43d; n=4; break;
+    /* Zero mode streams ADPCM bytes to the caller's indirect RAM
+     * destination. Device and ROM destinations remain unsupported. */
+    case 0xf423: C(0xf3fe,2); n=8; break;
+    case 0xf425: {
+        uint8_t lo,hi;
+        R(0x20fa,lo); R(0x20fb,hi);
+        uint16_t address=(uint16_t)(lo|((uint16_t)hi<<8));
+        uint8_t bank=b->mpr[address>>13];
+        if (!((bank>=0x68 && bank<=0x87) || (bank>=0xf8 && bank<=0xfb)))
+            return THERON_AD_READ_INVALID;
+        W(address,c.a); c.pc=0xf427; n=7; break;
+    }
+    case 0xf427: case 0xf42b: case 0xf431: case 0xf433: {
+        uint16_t address=c.pc==0xf427 ? 0x20fa : c.pc==0xf42b ? 0x20fb :
+            c.pc==0xf431 ? 0x20f9 : 0x20f8;
+        R(address,v);
+        v=(uint8_t)(v+((c.pc==0xf427 || c.pc==0xf42b) ? 1 : -1));
+        W(address,v); nz(&c,v); c.pc+=2; n=6; break;
+    }
+    case 0xf429: case 0xf42f: case 0xf439: {
+        bool take=!(c.p&2u);
+        uint16_t target=c.pc==0xf429 ? 0xf42d : c.pc==0xf42f ? 0xf433 : 0xf423;
+        c.pc=take ? target : (uint16_t)(c.pc+2u); n=take ? 4 : 2; break;
+    }
+    case 0xf42d: case 0xf435:
+        R(0x20f8,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xf437: R(0x20f9,v); c.a|=v; nz(&c,c.a); c.pc=0xf439; n=4; break;
+    case 0xf43b: c.a=0; c.pc=0xf43c; n=2; break;
+    case 0xf43c: T(); if (c.pc!=0x3864) return THERON_AD_READ_INVALID;
+        *cpu=c; *cycles=7; return THERON_AD_READ_RETURN;
     case 0xf43d: c.a=0; nz(&c,c.a); c.pc=0xf43f; n=2; break;
     case 0xf43f: W(0x20f7,c.a); c.pc=0xf441; n=4; break;
     case 0xf441: W(0x0000,c.a); c.pc=0xf444; n=6; break;
