@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga floor and door click geometry, wall presses, rest controls and light selection order.
+
 - Correct CSB door buttons, cross-map scent, monster fear and poison reactions, and teleporter sound ownership.
 - Preserve F31J message fragments and fix Amiga center-wall geometry and Atari rank highlighting.
 

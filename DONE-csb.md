@@ -1,3 +1,14 @@
+## CSB Amiga input and presentation follow-up (2026-12-18)
+
+Open-floor drops and door-button clicks now use native click cells. Wall
+knocks use native zones and imaginary-wall presses remain active until release.
+The rest view uses native text placement and control hatching. Torch selection
+for the light palette follows the source inventory order.
+
+Focused source and synthetic runtime checks passed, including linked M11
+click and palette probes. Full matching original-frame verification remains
+open for the rest view and interactive wall paths.
+
 ## CSB DSA targets, timer ownership and scroll glyphs (2026-12-18)
 
 DSA MESSAGE and COPYTELEPORTER consume position overrides according to the

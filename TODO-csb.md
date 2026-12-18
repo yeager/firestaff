@@ -1,3 +1,10 @@
+## CSB Amiga interactive presentation verification
+
+Compare native rest-view composition and wall interactions against matching
+original captures. Focused source and synthetic runtime checks cover click
+geometry, press lifetime and light selection, but do not establish full
+interactive pixel parity.
+
 ## CSB F31J equipment raster
 
 Compare equipment descriptions with matching original ROM captures; the source checks do not establish pixel parity.

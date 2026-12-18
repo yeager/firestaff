@@ -57709,7 +57709,8 @@ static void m11_release_dm1_wall_if_front_changed(M11_GameViewState *state)
     unsigned char square;
     if (!state || !state->dm1PressingClosedWall) return;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+         m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
