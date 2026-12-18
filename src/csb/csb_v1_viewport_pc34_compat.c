@@ -5013,6 +5013,7 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
 typedef struct {
     CSB_V1_ViewportConfig *cfg;
     CSB_V1_ViewportThingPlan things;
+    int runtime_matches_view;
     int inline_d2;
 } CSB_V1_ViewportSquarePassContext;
 
@@ -5087,6 +5088,9 @@ static void csb_v1_viewport_draw_square_pass(
     void *user_data, DM1_ViewSquareIndex square, int forward, int side)
 {
     CSB_V1_ViewportSquarePassContext *context = user_data;
+    /* The ceiling lookup uses the runtime party coordinates. Do not
+     * composite those pixels into a different requested view. */
+    if (!context->runtime_matches_view) return;
     if (forward == 2 && !context->inline_d2) return;
     csb_v1_viewport_draw_square_ceiling_pit(context->cfg, square, forward, side);
     if (forward == 2)
@@ -7577,6 +7581,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * checks exclude every other visible field before enabling it. */
     vp.csb_defer_d1c_teleporter_field = deferred_field_pass != 0;
     square_pass.cfg = cfg;
+    square_pass.runtime_matches_view = cfg->runtime_profile &&
+        cfg->runtime_profile->party_dir == party_dir &&
+        cfg->runtime_profile->party_x == party_x &&
+        cfg->runtime_profile->party_y == party_y;
     csb_v1_viewport_prepare_thing_plan(cfg, &square_pass.things);
     square_pass.inline_d2 = !deferred_field_pass &&
         !csb_v1_viewport_interleave_native_side_flux(cfg, party_dir, party_x, party_y) &&

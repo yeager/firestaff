@@ -2175,6 +2175,12 @@ static void test_native_d1c_ceiling_pit(void)
     raw[3 * 7 + 3] |= 0x10;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d1c.foreground_keeps_ceiling", calls, 2);
+    /* The viewport can be asked to render a position different from the
+     * runtime party. Never use the runtime's ceiling coordinates for it. */
+    raw[3 * 7 + 2] = 0x20;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 4, 3);
+    check_int("ceiling.d1c.other_view_position", calls, 0);
     /* F0124 has a front-door branch that jumps directly to F0115.
      * It has no side-door branch reaching F0112. */
     for (int orientation = 0; orientation <= 1; ++orientation) {
