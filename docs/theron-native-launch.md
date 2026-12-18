@@ -1048,5 +1048,9 @@ physical-pad reads for scheduled input. They do not establish dungeon movement.
 The `theron_v1_native_world_choice_jp` and `_us` checks follow the selected-list
 output to its nested record call using the scripted physical-pad path.
 
+The next toggle owner accepts the verified world-choice caller frame and
+continues to the item-service JSR. Controlled source comparisons cover both
+toggle values. Live execution of the nested service remains open.
+
 Sprite overflow uses the active scanline's 16-pixel SAT units at the current
 scanline timing boundary. Sprite collision and subline timing remain open.

@@ -15100,5 +15100,8 @@ The selected-list output continues through the regional $5B44/$5AC2 caller
 and its nested record prefix. Original-media replay checks the live stack at
 the next call boundary.
 
+The selected-list and world-choice frames now share the source toggle owner.
+Instruction comparisons cover both values and caller layouts in both editions.
+
 The VDC display clock latches sprite overflow and its IRQ when enabled. Tests
 cover the 16-unit limit, wide sprites and horizontally offscreen entries.

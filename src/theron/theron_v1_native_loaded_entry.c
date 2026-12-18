@@ -3595,6 +3595,12 @@ static bool loaded_item_list_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
 {
     if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
         loaded_item_selected_service_frame(b,sp,depth+2u,jp)) return true;
+    /* The world-choice output saves $1A/$1B below its caller frame. */
+    if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
+        dir_frame(b,sp,depth+2u,jp ? 0x5b5e : 0x5adc) &&
+        dir_frame(b,sp,depth+4u,jp ? 0x5b46 : 0x5ac4) &&
+        dir_frame(b,sp,depth+8u,jp ? 0x578a : 0x5710) &&
+        loaded_loop_outer(b,sp,depth+14u,jp ? 0x5729 : 0x56af)) return true;
     if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
         (dir_frame(b,sp,depth+2u,jp ? 0x5c9a : 0x5c18) ||
          dir_frame(b,sp,depth+2u,jp ? 0x5c9f : 0x5c1d)) &&
@@ -13281,12 +13287,17 @@ static TheronV1LoadedEntryResult loaded_loop_toggle_service(
     uint8_t code[]={0xa9,0xf0,0x8d,(uint8_t)field,(uint8_t)(field>>8),0x80,0x05,
         0xa9,0xef,0x8d,(uint8_t)field,(uint8_t)(field>>8),0x20,(uint8_t)dest,(uint8_t)(dest>>8)};
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
-        !dir_frame(b,cpu->sp,0,jp ? 0x5c9a : 0x5c18) ||
-        !dir_frame(b,cpu->sp,2,jp ? 0x5d10 : 0x5c8e) ||
-        !dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) ||
-        !dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) ||
-        !loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af) ||
         !loaded_cd_code_matches(b,base,code,sizeof code)) return THERON_LOADED_ENTRY_INVALID;
+    bool list=dir_frame(b,cpu->sp,0,jp ? 0x5c9a : 0x5c18) &&
+        dir_frame(b,cpu->sp,2,jp ? 0x5d10 : 0x5c8e) &&
+        dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) &&
+        dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710);
+    bool world=dir_frame(b,cpu->sp,0,jp ? 0x5b5e : 0x5adc) &&
+        dir_frame(b,cpu->sp,2,jp ? 0x5b46 : 0x5ac4) &&
+        dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710);
+    if ((!list && !world) ||
+        !loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af))
+        return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch((uint16_t)(c.pc-base)) {
@@ -15490,7 +15501,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             return loaded_loop_list_choice(b,cpu,cycles,fjp);
         bool tjp=cpu->pc>=0x5ca7u && cpu->pc<=0x5cb3u;
         bool tus=cpu->pc>=0x5c25u && cpu->pc<=0x5c31u;
-        if ((tjp || tus) && (dir_frame(b,cpu->sp,0,tjp ? 0x5c9a : 0x5c18)))
+        if ((tjp || tus) && (dir_frame(b,cpu->sp,0,tjp ? 0x5c9a : 0x5c18) ||
+            dir_frame(b,cpu->sp,0,tjp ? 0x5b5e : 0x5adc)))
             return loaded_loop_toggle_service(b,cpu,cycles,tjp);
         tjp=cpu->pc>=0x59e6u && cpu->pc<=0x5a12u;
         tus=cpu->pc>=0x5964u && cpu->pc<=0x5990u;

@@ -124,6 +124,13 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==63) r=loaded_stage_record_36fc(&b,cpu,cycles);
     if (owner==64) r=loaded_stage_record_3719(&b,cpu,cycles);
     if (owner==65) r=loaded_stage_record_3672(&b,cpu,cycles);
+    if (owner==85) {
+        static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
+        memcpy(cd+24u*8192u,mem+0x4000,8192);
+        b.storage.cd_ram=cd;
+        bool jp=cpu->pc>=0x5ca7u;
+        r=loaded_loop_toggle_service(&b,cpu,cycles,jp);
+    }
     if (owner==83 || owner==84) {
         static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
         memcpy(cd+24u*8192u,mem+0x4000,8192);
@@ -226,7 +233,8 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     helpers += "\n".join(cpu_model.extract(loaded,name) for name in
         ("loaded_cd_code_matches","loaded_loop_mapping",
          "loaded_loop_regional_root","loaded_loop_outer",
-         "loaded_loop_list_choice_output","loaded_loop_list_choice_output_prefix")) + "\n"
+         "loaded_loop_list_choice_output","loaded_loop_list_choice_output_prefix",
+         "loaded_loop_toggle_service")) + "\n"
     code = SHIM.replace("SOURCE_PATH", json.dumps(str(source.resolve()))).replace(
         "LOADED_OWNER", helpers + function)
     cmd = shlex.split(cc) + ["-O2", "-fvisibility=hidden", "-ffunction-sections",
@@ -2482,6 +2490,58 @@ def verify_choice_output(dll,track,edition):
 
 
 
+
+
+def verify_world_toggle(dll,track,edition):
+    jp=edition=="jp"
+    start=(224+0x3e7 if jp else 225+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                              for a in range(start,start+8192))
+    base,field,dest=(0x5ca7,0x5ca6,0x53e8) if jp else (0x5c25,0x5c24,0x536e)
+    assert image[base:base+15]==bytes.fromhex(
+        "a9 f0 8d a6 5c 80 05 a9 ef 8d a6 5c 20 e8 53" if jp else
+        "a9 f0 8d 24 5c 80 05 a9 ef 8d 24 5c 20 6e 53")
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)
+    count=0
+    # Both real source entries are exercised with controlled caller frames.
+    # The world-choice JSR has two saved pointer bytes between frames.
+    for world in (False,True):
+      for entry in (0,7):
+        mem=image.copy(); sp=0xe0; mpr=mapping()
+        if world:
+            frames=[(0,0x5b5e if jp else 0x5adc),(2,0x5b46 if jp else 0x5ac4),
+                    (4,0x1260),(6,0x578a if jp else 0x5710),(8,0x1260),
+                    (10,0x8a27),(12,0x4315),(14,0x42bc),(16,0x429c),(18,0x4d60)]
+        else:
+            frames=[(0,0x5c9a if jp else 0x5c18),(2,0x5d10 if jp else 0x5c8e),
+                    (4,0x59e5 if jp else 0x5963),(6,0x578a if jp else 0x5710),
+                    (8,0x1260),(10,0x8a27),(12,0x4315),(14,0x42bc),
+                    (16,0x429c),(18,0x4d60)]
+        stack(mem,sp,frames)
+        cpu=cpu_model.CPU(base+entry,0x60,3,15,0,sp)
+        for _ in range(8):
+            if cpu.pc==dest: break
+            compare_tail(dll,mem,cpu,mpr,85); count+=1
+        else: raise AssertionError("toggle did not call item service")
+        assert mem[field]==(0xf0 if entry==0 else 0xef)
+        assert mem[0x2100|((cpu.sp+1)&255)]==(base+14)&255
+        assert mem[0x2100|((cpu.sp+2)&255)]==(base+14)>>8
+        for fault in ("code","frame","caller","outer","root-code","bank","flags"):
+            bad=image.copy(); stack(bad,sp,frames); mpr=mapping()
+            if fault=="code": bad[base+1]^=1
+            elif fault=="frame": bad[0x2100|((sp+1)&255)]^=1
+            elif fault=="caller": bad[0x2100|((sp+3)&255)]^=1
+            elif fault=="outer": bad[0x2100|((sp+13)&255)]^=1
+            elif fault=="root-code": bad[0x4313]^=1
+            elif fault=="bank": mpr[3]^=1
+            cpu=cpu_model.CPU(base+entry,0x60,3,15,0x20 if fault=="flags" else 0,sp)
+            before=bad.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+            ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(bad),C.byref(cpu),C.byref(n),mpr,85)
+            assert not ok and bad==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, (world,entry,fault)
+    print(f"{edition}: {count} toggle instruction comparisons and guard mutations passed")
+
 def verify_slot_dispatch(dll, track, edition):
     base=((224 if edition=="jp" else 225)+0x3e7)*2048
     image=bytearray(65536)
@@ -3291,5 +3351,6 @@ def main():
         verify_live_vdc_transfer(dll,track,a.edition)
         verify_live_stage_remap(dll,track,a.edition)
         verify_choice_output(dll,track,a.edition)
+        verify_world_toggle(dll,track,a.edition)
 if __name__=="__main__":
     main()
