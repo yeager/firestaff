@@ -4213,3 +4213,10 @@ retaining the separate closed-door boxes for the initial page. The original
 STX/MINI test changed from four first-frame crop failures to zero. Two
 unused CSB inventory text helpers were removed after confirming that the
 active presentation routes already use their own implementations.
+
+## CSB FM Towns entrance keyboard exit
+
+F31E and F31J now accept the source C216 Control-Q shortcut at the idle
+entrance. Repeated keys and modal credits or opening animations do not
+trigger it. The focused input test and M11/main-loop objects compiled on trv2.
+The separate mouse exit path remains to be verified.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB FM Towns entrance Control-Q shortcut.
+
 - Correct CSB Atari opening-door crop geometry and remove two unused inventory text helpers.
 - Correct native Amiga floor and ceiling parity in the CSB entrance.
 - CSB FM Towns entrance uses the source startup floor and ceiling set independently of the preloaded campaign map.
