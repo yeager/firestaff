@@ -78,10 +78,12 @@ PNCN supplementary character and palette bits, with flip bits available
 when extended character mode is disabled.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
-The observed gameplay profile supports NBG1 per-character additive color
-calculation and sprite palette pixels with priority 5. The compositor retains
-the next visible layer for the addition and uses the back screen when no other
-layer is present.
+The gameplay profile supports additive and ratio color calculation for NBG0,
+NBG1, NBG2 and sprite palette pixels with priority 5. NBG1 retains its
+per-character selection and sprites retain the configured priority selection.
+The compositor retains the next visible layer for calculation and uses the
+back screen when no other layer is present. Ratio calculation uses the selected
+color ratio register and rounds down each channel independently.
 Normal type-6 sprite shadows apply to the winning background or back screen
 when its SDCTL bit is enabled and the sprite priority permits it.
 Color offsets A and B apply to the selected output layer after blending and
@@ -94,7 +96,9 @@ NBG1 formats with fractional zoom. One-word decoding is checked with both
 extended character settings against authentic VRAM. The NBG1 tile count records distinct
 visited patterns.
 These perturbed states are diagnostic cases, not captured frames.
-Other unsupported color calculation and shadow modes are rejected.
+Diagnostic register variations over the authentic capture also exercise
+additive and ratio calculation on NBG1 and sprite pixels. Other unsupported
+color calculation and shadow modes are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does
 not authorize presentation. Source ownership and live state construction remain
 the caller's responsibility.

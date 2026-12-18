@@ -44,6 +44,18 @@ static uint32_t saturated_rgb(uint32_t a, uint32_t b)
     return result;
 }
 
+static uint32_t weighted_rgb(uint32_t top, uint32_t bottom, unsigned weight)
+{
+    unsigned shift;
+    uint32_t result = UINT32_C(0xff000000);
+    for (shift = 0; shift < 24U; shift += 8U) {
+        unsigned value = (((top >> shift) & 255U) * weight +
+            ((bottom >> shift) & 255U) * (32U - weight)) / 32U;
+        result |= value << shift;
+    }
+    return result;
+}
+
 static uint32_t offset_rgb(uint32_t color, int red, int green, int blue)
 {
     int offsets[3] = {red, green, blue};
@@ -149,6 +161,18 @@ static int check_nbg1_addition(const uint8_t *vram, const uint8_t *cram,
             ++checked;
         }
     }
+    regs[0xec] = 0; regs[0xed] = 0x42;
+    regs[0x108] = 0x10;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(added, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        if (p1->index_buffer[i] && p0->index_buffer[i] && !p2->index_buffer[i] &&
+            sprite_below_nbg0(display->words[i], regs) && base->rgba[i] == p1->rgba_buffer[i]) {
+            uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+            if (added->rgba[i] != weighted_rgb(base->rgba[i], lower, 15U)) {
+                fprintf(stderr, "NBG1 ratio mismatch at %u\n", i); goto done;
+            }
+        }
+    }
     if (!checked) fprintf(stderr, "NBG1 addition has no eligible overlap\n");
     ok = checked > 0 && changed > 0;
 done:
@@ -196,10 +220,23 @@ static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
         uint32_t top = shifted_rgb555(word_at(cram + code * 2U));
         uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
         if (frame->rgba[i] != saturated_rgb(top, lower)) goto done;
-        sprites->words[i] = 0x53feU;
         ++checked;
     }
     if (!checked) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0xec] = 0; regs[0xed] = 0x42;
+    regs[0x100] = 0; regs[0x101] = 16;
+    input.registers = regs;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (selected[i]) {
+        unsigned code = sprites->words[i] & 0x3ffU;
+        uint32_t top = shifted_rgb555(word_at(cram + code * 2U));
+        uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+        if (frame->rgba[i] != weighted_rgb(top, lower, 15U)) {
+            fprintf(stderr, "Sprite ratio mismatch at %u\n", i); goto done;
+        }
+        sprites->words[i] = 0x53feU;
+    }
     memcpy(regs, registers, sizeof(regs));
     regs[0xe2] = 0; regs[0xe3] = 0;
     input.registers = regs;
