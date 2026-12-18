@@ -72005,6 +72005,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_key_edges_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_KEY_EDGES=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_panel_write_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_panel_write_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_PANEL_WRITE=1"
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_panel_stage_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
@@ -72568,6 +72575,21 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_syscard_bm_read_empty_bios COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_bm_read_empty_bios.py")
     set_tests_properties(theron_v1_syscard_bm_read_empty_bios PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_syscard_bm_delete tests/test_theron_v1_syscard_bm_delete.c)
+    target_link_libraries(test_theron_v1_syscard_bm_delete PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_syscard_bm_delete PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_bm_delete PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_bm_delete PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_bm_delete COMMAND test_theron_v1_syscard_bm_delete)
+    set_tests_properties(theron_v1_syscard_bm_delete PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_syscard_bm_delete_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_bm_delete_bios.py")
+    set_tests_properties(theron_v1_syscard_bm_delete_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_adpcm_schedule tests/test_theron_v1_adpcm_schedule.c)
     target_link_libraries(test_theron_v1_adpcm_schedule PRIVATE firestaff_theron)

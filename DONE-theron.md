@@ -14827,8 +14827,18 @@ The source panel now follows its three pad polls and conditional countdown.
 The regional callers retain the original return frames and update the
 live countdown byte. The zero-state directory initializer reaches the
 read service and the delete boundary with the original caller frames.
-Populated-directory deletion remains under development.
+Populated-directory deletion is covered by the transaction described below.
 
 The selected-list path also follows the additional source scan caller and
 its immediate command check. The native source owner preserves the saved
 list pointer and the outer return frame.
+
+## 2026-12-18 — complete the live backup-panel transaction
+
+The native System Card projection follows populated-directory deletion,
+including the source scan and compaction. The panel slot helper executes
+its source-defined overlapping transfer and writes the new record.
+Paired live probes check the record name, 409-byte payload, checksum and
+return frames. The panel then resets its state and returns to the stage.
+The selected-list path also follows the pointer adjustment and nested
+decode through the next source call.

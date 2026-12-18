@@ -90,11 +90,18 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     if (memcmp(ram,"HUBM",4)) return true;
     unsigned limit=ram[4]|((unsigned)ram[5]<<8);
     if (limit<0x8012u || limit>0x8800u) return false;
-    /* Bound the firmware's directory traversal to the actual allocated area.
-     * Deleting a populated directory remains unsupported. */
+    /* Bound the firmware's directory traversal to the physical backup. */
     unsigned end=16u, used=(ram[6]|((unsigned)ram[7]<<8))-0x8000u;
     if (used<end || used>2046u || used+2u>limit-0x8000u) return false;
-    if (deleting && (ram[16] || ram[17])) return false;
+    if (deleting && (ram[16] || ram[17])) {
+        /* $FD7B maps the caller's 12-byte name through two MPRs. Admit
+         * only a name entirely within a backed memory page. */
+        unsigned address=lo|((unsigned)hi<<8), offset=address&0x1fffu;
+        unsigned bank=b->mpr[address>>13];
+        if (offset+12u>0x2000u ||
+            !((bank>=0x68u && bank<=0x87u) ||
+              (bank>=0xf8u && bank<=0xfbu && offset>=0x300u))) return false;
+    }
     while (end<used) {
         if (used-end<16u) return false;
         unsigned size=ram[end]|((unsigned)ram[end+1u]<<8);
@@ -103,6 +110,31 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     }
     if (ram[used] || ram[used+1u]) return false;
     return true;
+}
+
+/* The panel writes its freshly prepared slot through $E051. Check the
+ * source's own name, payload and caller before entering the live prefix. */
+static bool eligible_panel_write(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu)
+{
+    uint8_t lo,hi,v;
+    if (!b || !b->bound || !cpu || cpu->pc!=0xe051u || (cpu->p&0x28u) ||
+        b->backup_enabled || !b->storage.backup_ram || b->storage.backup_size<2048u ||
+        memcmp(b->storage.backup_ram,"HUBM",4) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x69 ||
+        b->mpr[5]!=0x6a || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || hi!=0x7c ||
+        (lo!=0x72 && lo!=0x74)) return false;
+    bool jp=lo==0x74;
+    if (!frame(b,cpu->sp,0,jp ? 0x74 : 0x72,0x7d) ||
+        !frame(b,cpu->sp,2,jp ? 0xd9 : 0xd7,0x7c) ||
+        !frame(b,cpu->sp,4,0x2a,0x43) || !frame(b,cpu->sp,6,0x6d,0x14) ||
+        !frame(b,cpu->sp,8,0xbc,0x42) || !frame(b,cpu->sp,10,0x9c,0x42) ||
+        !frame(b,cpu->sp,12,0x60,0x4d)) return false;
+    const uint8_t zp[]={jp ? 0x4b : 0x49,0x7e,0x99,0x01,0x00,0x00};
+    for (unsigned i=0;i<sizeof zp;i++)
+        if (!rd(b,(uint16_t)(0x20fau+i),&v) || v!=zp[i]) return false;
+    return theron_v1_syscard_bm_write_supported(0xe051,b);
 }
 
 static TheronV1BmReadResult begin(
@@ -224,7 +256,9 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
             hi!=(s->deleting ? 0xfa : 0xf8))
             return THERON_BM_READ_ERROR;
         cpu->a=0xff; nz(cpu,cpu->a);
-    } else if (s->read_result ? cpu->a>2 : cpu->a!=1) return THERON_BM_READ_ERROR;
+    } else if (s->read_result ? cpu->a>2 :
+               (s->deleting || s->write_result) ? cpu->a>1 : cpu->a!=1)
+        return THERON_BM_READ_ERROR;
     if (!pop(b,cpu,&lo) || !pop(b,cpu,&hi) ||
         (uint16_t)(lo|((uint16_t)hi<<8))!=s->return_address)
         return THERON_BM_READ_ERROR;
@@ -239,7 +273,9 @@ bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *s,
     TheronV1CpuClockSpeed speed)
 {
     uint8_t cr;
-    if (!s || s->bound || !eligible(b,cpu,deleting,&cr) ||
+    if (!s || s->bound || !cpu ||
+        !(cpu->pc==0xe051u && !deleting ? eligible_panel_write(b,cpu) :
+          eligible(b,cpu,deleting,&cr)) ||
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
     *s=(TheronV1BmPrefix){.initial=*cpu,.bus=b,.pc=cpu->pc,.speed=speed,
                           .bound=true,.deleting=deleting};
@@ -323,8 +359,9 @@ TheronV1BmPrefixResult theron_v1_syscard_bm_prefix_step(TheronV1BmPrefix *s,
         return THERON_BM_PREFIX_READY;
     }
     uint16_t pc=cpu->pc;
-    uint16_t entry=s->startup_target ? s->startup_target : s->deleting ? 0xe054u : 0xe04eu;
-    uint16_t routine=s->startup_target ? (entry==0xe057u ? 0xfa72u :
+    uint16_t entry=s->startup_target ? s->startup_target :
+        s->initial.pc==0xe051u ? 0xe051u : s->deleting ? 0xe054u : 0xe04eu;
+    uint16_t routine=entry==0xe051u ? 0xf955u : s->startup_target ? (entry==0xe057u ? 0xfa72u :
         entry==0xe051u ? 0xf955u : 0xf8b8u) :
         s->deleting ? 0xfa1au : 0xf8e3u;
     unsigned cycles=0;

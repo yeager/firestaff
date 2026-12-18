@@ -49,6 +49,7 @@ static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 static bool execute(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     TheronV1ColdCpu c=*cpu;
+    uint16_t pc=c.pc;
     uint8_t v=0,lo=0,hi=0;
     unsigned n=0;
     switch (c.pc) {
@@ -116,6 +117,47 @@ static bool execute(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned 
     case 0xfd26: /* JSR */ { if (!push(b,&c,0xfd) || !push(b,&c,0x28)) return false; c.pc=0xfd97; n=7; break; }
     case 0xfd29: /* BNE */ { if (!(c.p&2u)) { c.pc=0xfd1b; n=4; } else { c.pc=0xfd2b; n=2; } break; }
     case 0xfd2b: /* RTS */ { if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false; c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break; }
+    /* $FA1A BM_DELETE has already executed its $FC32 prefix. The
+     * shared $FB96 scan and $FCD3 move operate on the live backup window.
+     * A missing name returns 1 without modifying the directory. */
+    case 0xfa1d: if (!push(b,&c,0xfa) || !push(b,&c,0x1f)) return false; c.pc=0xfb96; n=7; break;
+    case 0xfa20: if (c.p&1u) { c.pc=0xfa6d; n=4; } else { c.pc=0xfa22; n=2; } break;
+    case 0xfa22: case 0xfa26: case 0xfa36: case 0xfa3e:
+        if (!load(b,ZP,pc==0xfa22 || pc==0xfa36 ? 0xf0 : 0xf1,c.x,c.y,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfa24: case 0xfa28: case 0xfa3c: case 0xfa43:
+        if (!store(b,ZP,pc==0xfa24 ? 0xee : pc==0xfa28 ? 0xef : pc==0xfa3c ? 0xec : 0xed,c.x,c.y,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xfa2a: case 0xfa31: {
+        Mode m=pc==0xfa2a ? IZ : IY;
+        if (!load(b,m,0xf0,c.x,c.y,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0xfa2c: case 0xfa33: case 0xfa4b: case 0xfa53:
+        if (!store(b,ABS,pc==0xfa2c || pc==0xfa4b ? 0x22b3 : 0x22b4,c.x,c.y,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xfa2f: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0xfa38: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xfa39: case 0xfa40:
+        if (!load(b,ABS,pc==0xfa39 ? 0x22b3 : 0x22b4,c.x,c.y,&v)) return false;
+        arith(&c,v,false); c.pc+=3; n=5; break;
+    case 0xfa45: case 0xfa4e: case 0xfa56: case 0xfa5f:
+        if (!load(b,ABS,pc==0xfa45 || pc==0xfa56 ? 0x8006 : 0x8007,c.x,c.y,&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfa48: case 0xfa59: c.p|=1u; ++c.pc; n=2; break;
+    case 0xfa49: case 0xfa51:
+        if (!load(b,ZP,pc==0xfa49 ? 0xec : 0xed,c.x,c.y,&v)) return false;
+        arith(&c,v,true); c.pc+=2; n=4; break;
+    case 0xfa5a: case 0xfa62:
+        if (!load(b,pc==0xfa5a ? IZ : IY,0xf0,c.x,c.y,&v)) return false;
+        arith(&c,v,true); c.pc+=2; n=7; break;
+    case 0xfa5c: case 0xfa64:
+        if (!store(b,ABS,pc==0xfa5c ? 0x8006 : 0x8007,c.x,c.y,c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xfa67: if (!push(b,&c,0xfa) || !push(b,&c,0x69)) return false; c.pc=0xfcd3; n=7; break;
+    case 0xfa6a: c.pc=0xfc7f; n=4; break;
+    case 0xfa6d: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfa6f: c.pc=0xfc7f; n=4; break;
     case 0xf958: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x5a)) return false; c.pc=0xfb96; n=7; break; }
     case 0xf95b: /* BCC */ { if (!(c.p&1u)) { c.pc=0xf965; n=4; } else { c.pc=0xf95d; n=2; } break; }
     case 0xf95d: /* JSR */ { if (!push(b,&c,0xf9) || !push(b,&c,0x5f)) return false; c.pc=0xfae2; n=7; break; }

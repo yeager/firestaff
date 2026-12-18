@@ -652,7 +652,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
             return advance_result(b,r);
         }
-        if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe04eu || h->cpu.pc==0xe054u)) {
+        if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe04eu || h->cpu.pc==0xe054u || h->cpu.pc==0xe051u)) {
             /* The loaded game retains its own caller frame across the
              * source-owned backup service and resumes there after polling. */
             if (t->service_wait) return fail(b);

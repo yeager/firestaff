@@ -3597,9 +3597,9 @@ pad read. Verify the resulting native path through dungeon scanout and
 keyboard and mouse movement against the original media.
 
 The repeated backup-panel polls reach JP $7C80 / US $7C7E in the
-paired live probe. The initializer reads the existing record and currently
-stops at the populated-directory delete call $E054. Implement that source
-path, then verify dungeon scanout and movement with keyboard and mouse.
+paired live probe. The populated-directory transaction now returns to the
+stage. Continue toward dungeon scanout and verify keyboard and mouse movement
+against the original media.
 
 The scripted native input probe reaches the selected-list command check.
 Continue the source path after JP $5AF4 / US $5A72 and compare the actual
@@ -3610,3 +3610,9 @@ selected-list scan. The test observes the requested pad nibbles near the
 reference input events, but the native probe stops before dungeon movement.
 The recorded reference and native frame clocks still need alignment by guest
 events and scanout.
+
+The completed panel transaction reaches the next System Card transfer at
+$E033 in the stage caller. Extend the source-owned transfer for this
+mapping and return frame, then continue toward dungeon scanout and
+interactive movement. The selected-list scripted path reaches JP $5B44 /
+US $5AC2 before its next unsupported call.

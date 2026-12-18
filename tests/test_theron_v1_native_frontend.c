@@ -329,7 +329,8 @@ int main(int argc,char **argv)
     bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
     bool small_font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_SMALL_FONT")!=NULL;
     bool list_service=getenv("FIRESTAFF_THERON_VERIFY_LIST_SERVICE")!=NULL;
-    bool panel_probe=getenv("FIRESTAFF_THERON_VERIFY_PANEL_STAGE")!=NULL;
+    bool panel_write=getenv("FIRESTAFF_THERON_VERIFY_PANEL_WRITE")!=NULL;
+    bool panel_probe=panel_write || getenv("FIRESTAFF_THERON_VERIFY_PANEL_STAGE")!=NULL;
     bool key_edges=getenv("FIRESTAFF_THERON_VERIFY_KEY_EDGES")!=NULL;
     bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
     bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
@@ -1339,7 +1340,8 @@ int main(int argc,char **argv)
         /* Use the same physical input cadence as the native source probe.
          * The directory entry is the expected checkpoint. */
         const uint16_t endpoint=jp ? 0x7c80u : 0x7c7eu;
-        bool dispatch=false;
+        bool dispatch=false, directory=false, read=false, deleted=false;
+        bool transfer=false, transferred=false, write=false;
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (frames<1200u && steps++<200000000u) {
@@ -1351,15 +1353,71 @@ int main(int argc,char **argv)
                     snap.mpr[4]==0x69u) {
                     if (pc==0x4316u) dispatch=true;
                     else {
+                        if (panel_write && directory) goto panel_continue;
                         const uint8_t expected[]={0x2a,0x43,0x6d,0x14,0xbc,0x42,0x9c,0x42,0x60,0x4d};
                         assert(dispatch && snap.cpu.sp==0xf5u && snap.cpu.p==0u &&
                             snap.cpu.a==0x2au && snap.cpu.x==(jp ? 0x80u : 0x7eu) &&
                             snap.cpu.y==2u);
                         for (unsigned j=0;j<sizeof expected;j++)
                             assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+j)]==expected[j]);
+                        if (panel_write) { directory=true; }
+                        else {
+                            theron_v1_native_frontend_close(s);
+                            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                            puts("PASS: live source panel directory boundary");
+                            return 0;
+                        }
+                    }
+                }
+            }
+panel_continue:
+            if (panel_write && directory) {
+                TheronV1NativeSnapshot snap={0};
+                if (theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid &&
+                    snap.mpr[2]==0x80 && snap.mpr[3]==0x81 && snap.mpr[4]==0x69) {
+                    unsigned sub=jp ? 0x7d21u : 0x7d1fu;
+                    unsigned slots=jp ? 0x7d76u : 0x7d74u;
+                    unsigned sp=snap.cpu.sp;
+                    unsigned ret=ram[0x100u|((sp+1u)&255u)] |
+                        ((unsigned)ram[0x100u|((sp+2u)&255u)]<<8);
+                    if (snap.cpu.pc==0xe04e && ret==sub+34u) read=true;
+                    if (snap.cpu.pc==0xe054 && ret==sub+45u) { assert(read); deleted=true; }
+                    if (snap.cpu.pc==slots+56u && ret==(jp ? 0x7d51u : 0x7d4fu)) {
+                        unsigned at=0x32000u+((slots+57u)&0x1fffu);
+                        unsigned src=cd[at]|((unsigned)cd[at+1]<<8);
+                        unsigned dst=cd[at+2]|((unsigned)cd[at+3]<<8);
+                        assert(read && deleted && src==(jp ? 0x7e4bu : 0x7e49u) &&
+                            dst==src+1u && cd[at+4]==0x87 && !cd[at+5]);
+                        transfer=true;
+                    }
+                    if (snap.cpu.pc==slots+63u && transfer) {
+                        unsigned at=0x32000u+((jp ? 0x7e4bu : 0x7e49u)&0x1fffu);
+                        for (unsigned j=1;j<0x88u;j++) assert(cd[at+j]==cd[at]);
+                        transferred=true;
+                    }
+                    if (snap.cpu.pc==0xe051 && ret==sub+83u) {
+                        assert(transferred); write=true;
+                    }
+                    if (snap.cpu.pc==sub+84u && write) {
+                        unsigned used=backup[6]|((unsigned)backup[7]<<8);
+                        unsigned pos=16,record=0;
+                        unsigned name=0x32000u+((jp ? 0x7c74u : 0x7c72u)&0x1fffu);
+                        unsigned data=0x32000u+((jp ? 0x7e4bu : 0x7e49u)&0x1fffu);
+                        assert(used>=0x8010u && used<=0x87feu);
+                        while (pos<used-0x8000u) {
+                            unsigned len=backup[pos]|((unsigned)backup[pos+1]<<8);
+                            assert(len>=16u && len<=used-0x8000u-pos);
+                            if (!memcmp(backup+pos+4,cd+name,12)) record=pos;
+                            pos+=len;
+                        }
+                        assert(record && (backup[record]|((unsigned)backup[record+1]<<8))==0x199u+16u);
+                        assert(!memcmp(backup+record+16,cd+data,0x199));
+                        unsigned sum=backup[record+2]|((unsigned)backup[record+3]<<8);
+                        for (unsigned j=4;j<0x199u+16u;j++) sum+=backup[record+j];
+                        assert(!(sum&65535u));
                         theron_v1_native_frontend_close(s);
                         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
-                        puts("PASS: live source panel directory boundary");
+                        puts("PASS: live panel read/delete, self-modifying TII and BM_WRITE");
                         return 0;
                     }
                 }
@@ -1886,7 +1944,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0xe054u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0xe033u));
         }
         if (idle_stage) {
 

@@ -832,3 +832,10 @@ stack. The zero-state initializer preserves the separate read and delete
 frames. The live initializer reaches the populated-directory delete
 boundary. The selected-list scan has an additional source caller with its
 saved pointer and command check.
+
+The registered `theron_v1_native_panel_write_jp` and
+`theron_v1_native_panel_write_us` tests follow the live read, deletion,
+slot transfer and write. They compare the written record with the live
+source payload and verify its checksum. The populated delete tests also
+cover the first, middle, last and missing names. The current write
+projection supports an empty directory or an exact-length overwrite.
