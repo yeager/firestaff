@@ -825,7 +825,8 @@ static void test_startup_launch_alloc_real_assets_when_available(void)
                   action_table.groups[0].primary_offset >=
                       1u + action_table.group_count &&
                   action_table.groups[0].secondary_offset >=
-                      action_table.groups[0].primary_offset &&
+                      action_table.groups[action_table.group_count - 1u].primary_offset +
+                          action_table.groups[action_table.group_count - 1u].length &&
                   action_table.tail_offset + action_table.tail_size ==
                       action_table.raw_size,
               "boot materializes skproject dt07/2 primary, secondary, and command-tail spans");

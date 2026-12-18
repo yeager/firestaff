@@ -10153,6 +10153,8 @@ static int dm2_v1_boot_parse_interface_action_table(
     for (i = 0u; i < group_count; ++i) {
         out_table->groups[i].primary_offset = (uint32_t)cursor;
         cursor += out_table->groups[i].length;
+    }
+    for (i = 0u; i < group_count; ++i) {
         out_table->groups[i].secondary_offset = (uint32_t)cursor;
         cursor += out_table->groups[i].length;
     }

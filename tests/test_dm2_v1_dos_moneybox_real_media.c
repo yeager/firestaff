@@ -645,15 +645,15 @@ static int test_magic_map_overlay(const char *archive, const char *path, int mod
                             payload[0] = 0xfe; payload[1] = 0xff;
                             uint16_t link = (uint16_t)(0x1400 | n);
                             item[2] = (uint8_t)link; item[3] = (uint8_t)(link >> 8);
-                            int timer = source->runtime_timer_capacity - 1;
-                            while (timer >= 0 && source->runtime_timer_entries[timer].ttype) --timer;
-                            if (timer < 0) goto done;
-                            DM2_V1_TimerEntry *entry = &source->runtime_timer_entries[timer];
-                            dm2_v1_timer_set_mticks(entry, (int16_t)level, 0x7fffff);
-                            entry->ttype = 0x1d;
+                            DM2_V1_TimerEntry entry;
+                            dm2_v1_timer_entry_init(&entry);
+                            dm2_v1_timer_set_mticks(&entry, (int16_t)level, 0x7fffff);
+                            entry.ttype = 0x1d;
                             uint16_t missile = (uint16_t)(base | slot);
-                            entry->xA = (int8_t)missile; entry->yA = (int8_t)(missile >> 8);
-                            entry->wvalueB = 0;
+                            entry.xA = (int8_t)missile; entry.yA = (int8_t)(missile >> 8);
+                            entry.wvalueB = 0;
+                            int timer = dm2_v1_timer_queue(&source->runtime_timer_queue, &entry);
+                            if (timer < 0) goto done;
                             item[6] = (uint8_t)timer; item[7] = (uint8_t)(timer >> 8);
                         } else if (mode) {
                             memset(item, 0, (size_t)source->record_pools.pools[pool_id].record_size);
