@@ -1420,12 +1420,13 @@ int csb_v1_fmtowns_fountain_receipt_contains(
         y >= r->y && y < r->y + r->height;
 }
 
-int csb_v1_media720_f0638_front_pile_contains(
-    const uint8_t *layout, size_t size, int big_endian, int x, int y)
+static int media720_front_pile_contains(
+    const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y)
 {
     CSB_V1_LayoutRecordView zone[2], dimensions, viewport;
     int i, hit = 0;
-    if (!layout_record(layout, size, big_endian, 4, &viewport) || viewport.type != 1)
+    if (cell < -1 || cell > 1 ||
+        !layout_record(layout, size, big_endian, 4, &viewport) || viewport.type != 1)
         return -1;
     /* ReDMCSB DEFS.H MEDIA720 M642=740. F0638 obtains the size
      * from the type-9 parent; F0635 anchors C740 bottom-right and
@@ -1441,11 +1442,24 @@ int csb_v1_media720_f0638_front_pile_contains(
         height = dimensions.data2;
         left = zone[i].data1 - (i == 0 ? width - 1 : 0);
         top = zone[i].data2 - (height - 1);
-        if (x >= 0 && x < 224 && y >= 0 && y < 136 &&
+        if ((cell < 0 || cell == i) && x >= 0 && x < 224 && y >= 0 && y < 136 &&
             x >= left && x < left + width && y >= top && y < top + height)
             hit = 1;
     }
     return hit;
+}
+
+int csb_v1_media720_f0638_front_pile_cell_contains(
+    const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y)
+{
+    if (cell < 0 || cell > 1) return -1;
+    return media720_front_pile_contains(layout, size, big_endian, cell, x, y);
+}
+
+int csb_v1_media720_f0638_front_pile_contains(
+    const uint8_t *layout, size_t size, int big_endian, int x, int y)
+{
+    return media720_front_pile_contains(layout, size, big_endian, -1, x, y);
 }
 
 int csb_v1_media720_f0638_f31_front_pile_contains(

@@ -1763,14 +1763,18 @@ static int m11_csb_fmtowns_fountain_contains(
  * last rendered object. A held item must take the front pile path first. */
 static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
 static int m11_csb_media720_front_pile_contains(
-    const M11_GameViewState *state, const CSB_V1_BootProfile *profile, int x, int y)
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    int cell, int x, int y)
 {
     CSB_V1_AmigaGraphicsItem item;
     const M11_AssetLoader *loader;
     if (!state || !profile) return -1;
     if (m11_csb_is_fmtowns_profile(profile))
-        return csb_v1_media720_f0638_front_pile_contains(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, 0, x, y);
+        return cell < 0
+            ? csb_v1_media720_f0638_front_pile_contains(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, 0, x, y)
+            : csb_v1_media720_f0638_front_pile_cell_contains(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, 0, cell, x, y);
     if (!m11_csb_is_amiga_profile(profile)) return -1;
     loader = &state->assetLoader;
     if (!loader->csbAmiga || !loader->csbAmigaData || loader->csbAmigaDataSize <= 0 ||
@@ -1780,8 +1784,11 @@ static int m11_csb_media720_front_pile_contains(
         (size_t)item.dataOffset > (size_t)loader->csbAmigaDataSize ||
         (size_t)item.decompressedByteCount > (size_t)loader->csbAmigaDataSize - item.dataOffset)
         return -1;
-    return csb_v1_media720_f0638_front_pile_contains(
-        loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, x, y);
+    return cell < 0
+        ? csb_v1_media720_f0638_front_pile_contains(
+            loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, x, y)
+        : csb_v1_media720_f0638_front_pile_cell_contains(
+            loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, cell, x, y);
 }
 
 static int m11_csb_f31j_inscription_glyph(
@@ -60607,6 +60614,33 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             return M11_GAME_INPUT_REDRAW;
         }
     }
+    /* CLIKVIEW.C F0377:452-465 tests the two party-square pile
+     * zones first when the square ahead is a wall. It returns after
+     * F0374 even if the transfer fails, before any C05 or throw handling. */
+    if (!atariSt && (m11_csb_is_fmtowns_profile(profile) ||
+                     m11_csb_is_amiga_profile(profile)) &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        if (square >= 0 && ((square >> 5) & 7) == 0) {
+            for (int cell = 0; cell < 2; ++cell) {
+                if (m11_csb_media720_front_pile_contains(
+                        state, profile, cell, localX, localY) != 1) continue;
+                if (!csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+                        &((CSB_V1_BootProfile *)profile)->runtime, cell))
+                    return M11_GAME_INPUT_IGNORED;
+                DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+                m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "DROP")) return M11_GAME_INPUT_IGNORED;
+                m11_refresh_hash(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+    }
     /* F0377 checks front-wall fountain before the throw lane. For an
      * occupied hand, the source's two front-floor drop boxes take precedence.
      * The fountain flag and C05 rectangle belong to the same F0107 frame. */
@@ -60619,7 +60653,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
           (atariSt ? (localY + 33 >= 148 && localY + 33 <= 168 &&
                       localX >= 24 && localX <= 199)
                    : m11_csb_media720_front_pile_contains(
-                         state, profile, localX, localY) != 0))) {
+                         state, profile, -1, localX, localY) != 0))) {
         CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
         unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int changed = csb_v1_runtime_use_facing_fountain_pc34(&boot->runtime);
@@ -60680,6 +60714,15 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
      * the square ahead as a front-facing door. Sample the live dungeon
      * rather than inferring it from a rendered door/button bitmap. */
     int atariThrowHit = 1;
+    /* The wall branch of F0377 never calls F0375. */
+    if ((m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile)) &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        if (square >= 0 && ((square >> 5) & 7) == 0) atariThrowHit = 0;
+    }
     if (atariSt && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
         const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
         int square = csb_v1_dungeon_f0152_get_relative_square_pc34(

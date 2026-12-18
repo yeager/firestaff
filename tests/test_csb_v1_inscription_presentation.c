@@ -305,6 +305,12 @@ static void test_f31_front_pile_zones(void)
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 200, 135) == 0 &&
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 114) == 0,
               "F31 F0638 front pile zones use inclusive C740/C741 edges");
+        check(csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 0, 24, 115) == 1 &&
+              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 1, 24, 115) == 0 &&
+              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 0, 112, 135) == 0 &&
+              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 1, 112, 135) == 1 &&
+              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 2, 112, 135) == -1,
+              "F0377 F0638 selects the actual left or right drop cell");
         {
             unsigned char be[52];
             size_t j;

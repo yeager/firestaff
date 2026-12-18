@@ -405,6 +405,10 @@ int csb_v1_fmtowns_fountain_receipt_contains(
  * the native F31 C740/C741 layout cannot be resolved. Coordinates are
  * viewport-local, including the inclusive source-zone edges. */
 /* MEDIA720 F0638 C740/C741, including Amiga big-endian C696. */
+/* Returns 1 for a matching C740/C741 cell, 0 for a miss and -1
+ * for an invalid layout or cell. */
+int csb_v1_media720_f0638_front_pile_cell_contains(
+    const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y);
 int csb_v1_media720_f0638_front_pile_contains(
     const uint8_t *layout, size_t size, int big_endian, int x, int y);
 int csb_v1_media720_f0638_f31_front_pile_contains(
