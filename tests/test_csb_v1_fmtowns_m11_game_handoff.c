@@ -5012,6 +5012,20 @@ int main(void)
         if (fmtowns_bios_host_current_pc34()) {
             uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+                      CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
+                      sizeof(portrait_pixels)) &&
+                      pixels && csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+                      &utility_handoff, &mini_portraits, 0u, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[120u * 640u + 314u] == portrait_pixels[0] &&
+                      pixels[120u * 640u + 320u] == portrait_pixels[1] &&
+                      pixels[300u * 640u + 10u] == 0xaau &&
+                      !csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+                          &utility_handoff, &mini_portraits, 4u, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                  "F31J F7040/F7031 draw the selected native portrait and zoom");
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
                       &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
                       pixels[88u * 640u + 574u] == 15u &&

@@ -319,6 +319,47 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     return 1;
 }
 
+int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity)
+{
+    uint8_t mirror[48u * 41u], portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+    CSB_V1_FmtownsItemDecodeReceipt decoded;
+    unsigned int x, y;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !portraits || !portraits->valid ||
+        portraits->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        selected_index >= CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
+        return 0;
+    memset(&decoded, 0, sizeof(decoded));
+    if (!csb_v1_fmtowns_img2_decode(handoff->mirror_bitmap,
+            CSB_V1_FMTOWNS_UTILITY_MIRROR_BITMAP_BYTES, 48u, 41u,
+            mirror, sizeof(mirror), &decoded) || !decoded.valid ||
+        decoded.stream_bytes_consumed != CSB_V1_FMTOWNS_UTILITY_MIRROR_BITMAP_BYTES ||
+        !csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[selected_index],
+            CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
+        return 0;
+    /* F7040 uses G2276's 44x41 destination box with a 48-wide source.
+     * Its second blit treats dark gray as transparent. */
+    for (y = 0u; y < 41u; ++y)
+        for (x = 0u; x < 44u; ++x)
+            c06_japanese_fill((C06_Box){(77+(int)x)*2, (77+(int)x)*2+1,
+                (56+(int)y)*2, (56+(int)y)*2+1}, mirror[y*48u+x], pixels);
+    for (y = 0u; y < 29u; ++y)
+        for (x = 0u; x < 32u; ++x) {
+            uint8_t color = portrait[y*32u+x];
+            if (color != C01_DARK_GRAY)
+                c06_japanese_fill((C06_Box){(83+(int)x)*2, (83+(int)x)*2+1,
+                    (62+(int)y)*2, (62+(int)y)*2+1}, color, pixels);
+            c06_japanese_fill((C06_Box){(157+(int)x*3)*2, (159+(int)x*3)*2+1,
+                (60+(int)y*3)*2, (62+(int)y*3)*2+1}, color, pixels);
+        }
+    return 1;
+}
+
 static C06_Box c06_japanese_scaled_box(C06_Box box)
 {
     return (C06_Box){box.left * 2, box.right * 2 + 1,
