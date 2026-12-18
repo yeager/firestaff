@@ -14864,6 +14864,255 @@ int m11_csb_draw_amiga_inventory_slots(
 }
 
 
+/* PANEL.C F0345 paints C020, C030/C031 and optionally C032, then
+ * F0344 fills the two proportional bars. Amiga C696 is big-endian and
+ * G2097 is 2 on MEDIA562. The native loader owns all bitmap pixels. */
+int m11_csb_draw_amiga_food_water_panel(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const CSB_V1_Champion *champ;
+    const M11_AssetSlot *panel, *labels[3] = {NULL, NULL, NULL};
+    CSB_V1_F31FoodWaterLayout layout;
+    int widths[3] = {0}, heights[3] = {0}, owner, count;
+    if (!state || !profile || !fb || width < 224 || height < 169) return 0;
+    if (!state->inventoryPanelActive || !state->v1FoodWaterPanelActive ||
+        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive)
+        return 1;
+    if (!m11_csb_is_amiga_profile(profile) || !profile->runtime.party_state_valid ||
+        !state->csbAmigaLayout696) return 0;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return 0;
+    panel = M11_AssetLoader_Load(&state->assetLoader, 20u);
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
+        return 0;
+    count = champ->PoisonEventCount ? 3 : 2;
+    for (int i = 0; i < count; ++i) {
+        labels[i] = M11_AssetLoader_Load(&state->assetLoader, 30u + (unsigned)i);
+        if (!labels[i] || !labels[i]->pixels) return 0;
+        widths[i] = labels[i]->width;
+        heights[i] = labels[i]->height;
+    }
+    if (!csb_v1_media720_f0345_food_water_layout(state->csbAmigaLayout696,
+            state->csbAmigaLayout696Size, 1, widths, heights, &layout)) return 0;
+    M11_AssetLoader_Blit(panel, fb, width, height,
+                        layout.panel_x, 33 + layout.panel_y, 8);
+    for (int i = 0; i < count; ++i)
+        M11_AssetLoader_Blit(labels[i], fb, width, height,
+                            layout.label_x[i], 33 + layout.label_y[i], 12);
+    for (int i = 0; i < 2; ++i) {
+        CSB_V1_F31FoodWaterBar bar;
+        int amount = i ? champ->Water : champ->Food;
+        if (!csb_v1_media720_f0344_food_water_bar(&layout, i, amount, 2, &bar))
+            continue;
+        m11_fill_rect(fb, width, height, bar.shadow_x, 33 + bar.y,
+                      bar.width, bar.height, 0u);
+        m11_fill_rect(fb, width, height, bar.x, 33 + bar.y,
+                      bar.width, bar.height, (uint8_t)bar.color);
+    }
+    return 1;
+}
+
+
+/* CHEST.C F0333 paints C025 into C101, then copies only occupied
+ * icons to C537..C544. Empty slots leave the panel bitmap untouched. */
+int m11_csb_draw_amiga_chest_panel(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const M11_AssetSlot *panel;
+    CSB_V1_F31InventorySlotRectangle rects[8];
+    unsigned short slots[8];
+    if (!state || !profile || !fb || width < 224 || height < 169) return 0;
+    if (!state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || !m11_v1_open_chest_valid(state))
+        return 1;
+    if (!m11_csb_is_amiga_profile(profile) ||
+        !csb_v1_media720_f0635_f31_chest_rectangles(state->csbAmigaLayout696,
+            state->csbAmigaLayout696Size, 1, rects)) return 0;
+    panel = M11_AssetLoader_Load(&state->assetLoader, 25u);
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
+        return 0;
+    (void)m11_v1_read_open_chest_slots(state, slots);
+    M11_AssetLoader_Blit(panel, fb, width, height, 80, 33 + 52, 8);
+    for (int i = 0; i < 8; ++i) {
+        int icon;
+        if (slots[i] == THING_NONE || slots[i] == THING_ENDOFLIST) continue;
+        icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, slots[i]);
+        if (!m11_draw_dm_object_icon_index(state, fb, width, height,
+                                           icon, rects[i].x, 33 + rects[i].y, 0))
+            return 0;
+    }
+    return 1;
+}
+
+/* COORD.C F0635 resolves C560 through C101/C100. The Amiga
+ * C696 words are big-endian, unlike the PC/FMTowns map helper. */
+static int m11_csb_amiga_scroll_anchor(const uint8_t *layout, size_t size,
+                                        int w, int h, int *x, int *y)
+{
+    int records[3][4] = {{0}}, found[3] = {0};
+    unsigned ranges;
+    size_t off;
+    if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
+        layout[0] != 0xfc || layout[1] != 0x0d) return 0;
+    ranges = ((unsigned)layout[2] << 8) | layout[3];
+    if (!ranges || ranges > (size - 4) / 4) return 0;
+    off = 4 + (size_t)ranges * 4;
+    for (unsigned r = 0; r < ranges; ++r) {
+        unsigned first = ((unsigned)layout[4+4*r] << 8) | layout[5+4*r];
+        unsigned last = ((unsigned)layout[6+4*r] << 8) | layout[7+4*r];
+        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
+        for (unsigned n = first; n <= last; ++n, off += 8) {
+            int k = n == 100 ? 0 : n == 101 ? 1 : n == 560 ? 2 : -1;
+            if (k < 0) continue;
+            if (found[k]) return 0;
+            found[k] = 1;
+            for (int j = 0; j < 4; ++j)
+                records[k][j] = (int16_t)(((unsigned)layout[off+2*j] << 8) |
+                                           layout[off+2*j+1]);
+        }
+    }
+    if (!found[0] || !found[1] || !found[2] ||
+        records[0][0] != 9 || records[0][1] != 4 ||
+        records[1][0] != 0 || records[1][1] != 100 ||
+        records[2][0] != 0 || records[2][1] != 101 ||
+        records[0][2] <= 0 || records[0][3] <= 0) return 0;
+    *x = records[1][2] - ((records[0][2]+1)>>1) + records[2][2] - ((w+1)>>1);
+    *y = records[1][3] - ((records[0][3]+1)>>1) + records[2][3] - ((h+1)>>1);
+    return *x >= 0 && *y >= 0 && *x + w <= 224 && *y + h <= 136;
+}
+
+/* PANEL.C F0805 resolves the first group one square ahead once, then
+ * substitutes every CREANAME. A31M/A35M take C700 rows 107..134. */
+static int m11_csb_amiga_resolve_creature_scroll(
+    const CSB_V1_BootProfile *profile, char *text, size_t capacity)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    const char *name;
+    int x, y, direction, thing, creature = -1;
+    if (!profile || !text || !capacity || !strstr(text, "CREANAME")) return 0;
+    runtime = &profile->runtime;
+    dungeon = runtime->dungeon_handle;
+    if (!dungeon || !runtime->party_state_valid || runtime->current_level < 0 ||
+        runtime->current_level >= dungeon->level_count) return 0;
+    direction = runtime->party_dir & 3;
+    x = runtime->party_x + dx[direction];
+    y = runtime->party_y + dy[direction];
+    if (x >= 0 && y >= 0 && x < dungeon->level_widths[runtime->current_level] &&
+        y < dungeon->level_heights[runtime->current_level]) {
+        int square = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
+        if (square < 0) return 0;
+        thing = csb_v1_dungeon_get_first_thing(dungeon, runtime->current_level, x, y);
+        if (thing < 0 && (square & 0x10)) return 0;
+        for (int guard = 0; thing >= 0 && thing != THING_NONE &&
+             thing != THING_ENDOFLIST && guard < 1024; ++guard) {
+            int type, size;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)thing, &type, NULL, &size);
+            if (!record || size < 2) return 0;
+            if (type == THING_TYPE_GROUP) {
+                creature = csb_v1_runtime_group_record_creature_type(record, size);
+                if (creature < 0 || creature >= 27) return 0;
+                break;
+            }
+            thing = csb_v1_runtime_next_thing(dungeon, (uint16_t)thing);
+        }
+        if (creature < 0 && thing != THING_NONE && thing != THING_ENDOFLIST &&
+            !(thing < 0 && !(square & 0x10))) return 0;
+    }
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN)
+        return csb_v1_f31e_creature_name_scroll((uint8_t *)text, capacity, creature);
+    name = csb_v1_runtime_language_text_c700(runtime, creature < 0 ? 107u : 108u + (unsigned)creature);
+    if (!name || !*name || strstr(name, "CREANAME")) return 0;
+    {
+        const size_t n = strlen(name), marker = sizeof("CREANAME") - 1;
+        size_t length = strlen(text);
+        char *p = text;
+        while ((p = strstr(p, "CREANAME")) != NULL) {
+            if (n > marker && n - marker > capacity - 1 - length) return 0;
+            memmove(p + n, p + marker, strlen(p + marker) + 1);
+            memcpy(p, name, n);
+            length = length - marker + n;
+            p += n;
+        }
+    }
+    return 1;
+}
+
+/* PANEL.C F0341/F0340 and TEXT.C F0645/F0649: C023 over C017,
+ * followed by centered native-font lines in C560. Dynamic map/creature
+ * substitutions have separate owners and are outside this plain-text path. */
+int m11_csb_draw_amiga_scroll_panel(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    char text[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    char *lines[200], *p;
+    const M11_AssetSlot *panel;
+    unsigned short thing;
+    int owner, count = 0, line_count = 1, anchor_x, anchor_y;
+    if (!state || !profile || !fb || width < 224 || height < 169) return 0;
+    if (!state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || state->dm1PressingMouth ||
+        !m11_csb_is_amiga_profile(profile) || !profile->runtime.party_state_valid)
+        return 1;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 1;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
+        !csb_v1_runtime_decode_scroll_text_pc34(&profile->runtime, thing, text, sizeof(text)))
+        return 1;
+    if (!strcmp(text, "MAGICMAP") || !strncmp(text, "MAGICMAP\n", 9)) return 1;
+    if (strstr(text, "CREANAME") &&
+        !m11_csb_amiga_resolve_creature_scroll(profile, text, sizeof(text))) return 1;
+    for (p = text; *p; ++p)
+        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u))
+            return 1;
+    if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !m11_csb_amiga_scroll_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+                                     1, 1, &anchor_x, &anchor_y)) return 0;
+    panel = M11_AssetLoader_Load(&state->assetLoader, 23u);
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
+        return 0;
+    /* F0636 asks for a 1x1 zone. F0341 counts line feeds after the
+     * first line, ignoring the final empty line. */
+    for (p = text; *p; ++p) if (*p == '\n' && p[1]) ++line_count;
+    if (p - text >= 2 && p[-1] == '\n' && p[-2] == '\n') --line_count;
+    for (p = text; *p && count < 200; ) {
+        lines[count++] = p;
+        while (*p && *p != '\n') ++p;
+        if (*p) *p++ = 0;
+    }
+    M11_AssetLoader_Blit(panel, fb, width, height, 80, 33 + 52, 8);
+    for (int i = 0; i < count; ++i) {
+        size_t len = strlen(lines[i]);
+        int x, y = anchor_y - (((7 * line_count) - 2) >> 1) - 6 - 4 + 7 * i;
+        if (!len || len > 36 ||
+            !m11_csb_amiga_scroll_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+                                         (int)len * 6 - 1, 5, &x, &anchor_x)) continue;
+        for (size_t c = 0; c < len; ++c) {
+            unsigned char glyph = (unsigned char)lines[i][c];
+            if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
+            else if (glyph >= 0x7bu) glyph -= 96u;
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                                   x + (int)c * 6, 33 + y, glyph, 0u, 15, 1);
+        }
+    }
+    return 1;
+}
+
 /* CHAMDRAW.C F0290/F0292 and PANEL.C F0355 use the selected
  * champion's native C696 text zones. C700 owns multilingual labels; A31E
  * and A35E compile the English strings directly. The layout is borrowed
@@ -15209,6 +15458,15 @@ static int m11_csb_present_amiga_runtime_surface(
         goto done;
     m11_csb_draw_amiga_inventory_values(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
+    if (!m11_csb_draw_amiga_food_water_panel(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height))
+        goto done;
+    if (!m11_csb_draw_amiga_chest_panel(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height))
+        goto done;
+    if (!m11_csb_draw_amiga_scroll_panel(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height))
+        goto done;
     m11_csb_draw_amiga_language_statistics(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (spell_surface) {
@@ -80792,9 +81050,12 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
      * F0347:1654-1686 restores F0345's FOOD/WATER page for an empty or
      * ordinary action hand; only a scroll or container selects a different
      * panel. C071 had cleared this flag on press, leaving C017 bare. */
+    const CSB_V1_BootProfile *profile = state->csbBootProfile;
     if (m11_is_dm1_source_kind(state->sourceKind) ||
-        (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile))) {
+        (m11_source_is_csb(state) &&
+         (m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile) ||
+          (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN))))) {
         state->v1FoodWaterPanelActive =
             action_hand == THING_NONE || action_hand == THING_ENDOFLIST ||
             (THING_GET_TYPE(action_hand) != THING_TYPE_SCROLL &&
@@ -88649,7 +88910,8 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     if (m11_source_is_csb(state)) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (m11_csb_is_fmtowns_profile(profile) ||
-            (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            (profile && (m11_csb_is_amiga_profile(profile) ||
+                         profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
                          profile->variant_id == CSB_V1_VARIANT_ST21_EN))) {
             unsigned short hand = state->world.party.champions[championIndex]
                 .inventory[CHAMPION_SLOT_ACTION_HAND];
@@ -88667,8 +88929,9 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * previous chest was closed before assigning this inventory ordinal.
      * This narrow transaction does not replace candidate/scroll rendering. */
     if ((m11_dm1_english_input_identity(state) ||
-         (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-             (const CSB_V1_BootProfile *)state->csbBootProfile))) &&
+         (m11_source_is_csb(state) &&
+          (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+           m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))) &&
         !state->candidateMirrorPanelActive &&
         THING_GET_TYPE(state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {

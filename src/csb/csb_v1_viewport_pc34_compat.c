@@ -2018,8 +2018,10 @@ int csb_v1_viewport_runtime_square_allows_thing_overlay(
         return door_state == 0 || door_state == 1 || door_state == 5;
     }
     if (square_type == 6) {
-        /* ReDMCSB CLIKMENU.C F0366 permits only open or imaginary fakewalls. */
-        return (raw_square & 0x04) || (raw_square & 0x01);
+        /* DUNGEON.C F0172:2646-2657 classifies only an open
+         * fakewall as a corridor. IMAGINARY permits movement in F0366
+         * while the wall remains visually closed. */
+        return (raw_square & 0x04) != 0;
     }
     return square_type == 1 ||
            square_type == 2 ||
@@ -2332,9 +2334,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
             (csb_v1_viewport_side_door(
                  dungeon, runtime->current_level, cell->map_x, cell->map_y,
                  runtime->party_dir) ||
-             (((raw_square >> 5) & 7) == 1 &&
-              (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-               runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)));
+             ((raw_square >> 5) & 7) == 1);
         /* F0119/F0120 C16_DOOR_SIDE uses three cells, independently
          * of door state (DUNVIEW.C:6984,7177). */
         const int d2_side_door = cell->forward == 2 &&
@@ -2386,7 +2386,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     const int closed_front = csb_v1_viewport_closed_front_door(
                         dungeon, runtime->current_level, cell->map_x, cell->map_y,
                         runtime->party_dir);
-                    if (shift_index >= 0 && (!closed_front || relative_cell < 2) &&
+                    if (shift_index >= 0 && (!closed_front || relative_cell >= 2) &&
                         csb_v1_viewport_runtime_object_overlay_pile_placement(
                             cell->forward,
                             cell->side,

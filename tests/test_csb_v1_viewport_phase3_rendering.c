@@ -4948,6 +4948,96 @@ static void test_csb_f0115_d3_side_door_objects(void)
     }
 }
 
+static void test_csb_f0172_fakewall_object_visibility(void)
+{
+    /* DUNGEON.C F0172:2646-2657 tests only FAKEWALL_OPEN to
+     * classify the visual square. IMAGINARY permits movement in F0366
+     * without changing the wall aspect or exposing floor objects. */
+    const int flags[] = {0, 1, 4, 5};
+    for (unsigned i = 0; i < sizeof(flags) / sizeof(flags[0]); ++i) {
+        CSB_V1_RuntimeProfile runtime;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+        uint8_t raw[128] = {0};
+        memset(&runtime, 0, sizeof(runtime));
+        memset(&dungeon, 0, sizeof(dungeon));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 3;
+        dungeon.level_heights[0] = 3;
+        dungeon.level_offsets[0] = 96;
+        dungeon.square_bytes = 1;
+        dungeon.raw_map_data_base = 96;
+        dungeon.square_first_thing_base = 112;
+        dungeon.square_first_thing_count = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+        dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+        raw[99] = (uint8_t)((6u << 5) | 0x10u | flags[i]);
+        write_fixture_u16(raw, 62, 0u);
+        write_fixture_u16(raw, 112, (uint16_t)(THING_TYPE_WEAPON << 10));
+        write_fixture_u16(raw, 0, THING_ENDOFLIST);
+        write_fixture_u16(raw, 2, 8u);
+        runtime.dungeon_handle = &dungeon;
+        runtime.party_x = 1;
+        runtime.party_y = 1;
+        runtime.party_dir = 0;
+        runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        check_int("csb.f0172.fakewall.object_visibility",
+            (int)csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8),
+            (flags[i] & 4) != 0);
+    }
+}
+
+static void test_csb_f0115_d1_corridor_cells_other_editions(void)
+{
+    /* ReDMCSB DUNVIEW.C F0122:7523 / F0123:7691 select
+     * 0x0032 / 0x0041 for corridor, independently of platform.
+     * Each list contains one object in a different absolute cell. */
+    const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int side = -1; side <= 1; side += 2) {
+            for (int cell = 0; cell < 4; ++cell) {
+                CSB_V1_RuntimeProfile runtime;
+                CSB_V1_DungeonData dungeon;
+                CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+                uint8_t raw[128] = {0};
+                const int sx = 1 + side;
+                const uint16_t weapon = (uint16_t)((THING_TYPE_WEAPON << 10) | (cell << 14));
+                const int visible = side < 0 ? (cell == 1 || cell == 2)
+                                             : (cell == 0 || cell == 3);
+                memset(&runtime, 0, sizeof(runtime));
+                memset(&dungeon, 0, sizeof(dungeon));
+                dungeon.level_count = 1;
+                dungeon.level_widths[0] = 3;
+                dungeon.level_heights[0] = 3;
+                dungeon.level_offsets[0] = 96;
+                dungeon.square_bytes = 1;
+                dungeon.raw_map_data_base = 96;
+                dungeon.square_first_thing_base = 112;
+                dungeon.square_first_thing_count = 1;
+                dungeon.raw_data = raw;
+                dungeon.raw_size = sizeof(raw);
+                dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+                dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+                raw[96 + sx * 3] = (uint8_t)((1u << 5) | 0x10u);
+                write_fixture_u16(raw, 60 + sx * 2, 0u);
+                write_fixture_u16(raw, 112, weapon);
+                write_fixture_u16(raw, 0, THING_ENDOFLIST);
+                write_fixture_u16(raw, 2, 8u);
+                runtime.dungeon_handle = &dungeon;
+                runtime.variant_id = variants[v];
+                runtime.party_x = 1;
+                runtime.party_y = 1;
+                runtime.party_dir = 0;
+                check_int("csb.f0115.d1_corridor.other_edition",
+                    (int)csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8),
+                    visible);
+            }
+        }
+    }
+}
+
 static void test_csb_f0115_closed_side_door_objects(void)
 {
     /* ReDMCSB DUNVIEW.C F0122:7489 and F0123:7657 route
@@ -6662,20 +6752,21 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         raw[66] = 0;
         runtime.variant_id = saved_variant;
         /* F0124 calls F0115 with 0x0218 before the door and
-         * 0x0349 afterwards. A closed door hides the back-row object. */
+         * 0x0349 afterwards. The closed door covers the first pass; the second pass
+         * draws view cells 3 and 2 over the door. */
         raw[72] = 0;
         write_fixture_u16(raw, 64, 0u);
         raw[69] = (uint8_t)((4u << 5) | 0x10u | 4u);
-        write_fixture_u16(raw, 80, dagger);
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (3u << 14)));
         write_fixture_u16(raw, 0, (uint16_t)(bow | (1u << 14)));
         write_fixture_u16(raw, 4, THING_ENDOFLIST);
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
         check_int("csb.f0115.closed_door.front_only_count", (int)overlay_count, 1);
         check_int("csb.f0115.closed_door.front_cell",
-                  overlays[0].object_placement.sprite_relative_cell, 0);
+                  overlays[0].object_placement.sprite_relative_cell, 2);
         check_int("csb.f0115.closed_door.front_thing", overlays[0].thing,
-                  bow | (1u << 14));
+                  dagger | (3u << 14));
         raw[69] |= 8u; /* Side door for east-facing party. */
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
@@ -8758,6 +8849,8 @@ int main(void)
     test_csb_f0115_separate_cell_piles();
     test_csb_f0115_d2_side_door_objects();
     test_csb_f0115_d3_side_door_objects();
+    test_csb_f0172_fakewall_object_visibility();
+    test_csb_f0115_d1_corridor_cells_other_editions();
     test_csb_f0115_closed_side_door_objects();
     test_csb_f0115_party_square_floor_objects();
     test_csb_f0115_native_floor_mirror();

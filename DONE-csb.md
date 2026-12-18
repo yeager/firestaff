@@ -1,3 +1,18 @@
+## CSB native inventory panels and wall visibility (2026-12-18)
+
+PANEL.C F0345/F0344, F0333 and F0341/F0340 now drive Amiga
+food/water, chest and plain-text scroll composition using native
+graphics. F0805 resolves creature-name scroll substitutions. Atari
+F0353 restores the food/water panel after eye release. The Amiga
+MAGICMAP and non-ASCII scroll paths remain open. Controlled input and
+raster tests cover the implemented paths.
+
+DUNVIEW.C F0124/F0115 and F0122/F0123 determine front-door
+occlusion and D1 corridor cell order. DUNGEON.C F0172 uses the OPEN
+bit for the visual fakewall state. Focused viewport tests cover these
+cases. Partially open door composition and interactive comparison
+remain open.
+
 ## CSB native teleporter fields and side-door overlays (2026-12-18)
 
 ReDMCSB DUNVIEW.C F0125–F0127 calls F0113 after the D0 object

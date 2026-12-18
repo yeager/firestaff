@@ -9,6 +9,7 @@
 - Advance Theron sprite flags and stage parameters through their live banked source paths.
 
 - Correct native Theron VDC burst-mode timing and backdrop selection.
+- Correct CSB Amiga food, chest and text scroll panels, Atari eye-release panel selection, and native door and fakewall visibility.
 
 - Prevent native Theron pointer presses from clicking the previous selection when cursor steering ends.
 

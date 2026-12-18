@@ -432,8 +432,275 @@ done:
     free(profile);
 }
 
+/* Exercise the native F0345 compositor with synthetic C696 and bitmaps. */
+int m11_csb_draw_amiga_food_water_panel(M11_GameViewState *,
+    const CSB_V1_BootProfile *, uint8_t *, int, int);
+static void put_food_be16(uint8_t *p, unsigned value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+static void check_amiga_food_water_pixels(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    uint8_t layout[12 + 9 * 8] = {0}, frame[320 * 200], pixels[144 * 73];
+    const unsigned records[9][4] = {
+        {9,4,144,73}, {0,100,152,89}, {9,101,95,6},
+        {8,102,33,20}, {8,102,33,43}, {0,0,0,0},
+        {8,101,32,13}, {8,101,32,36}, {8,101,32,58}
+    };
+    if (!view || !profile) { check(0, "allocate food panel fixture"); goto done; }
+    /* Two record ranges, C100..C105 and C500..C502. */
+    put_food_be16(layout, 0xfc0d); put_food_be16(layout + 2, 2);
+    put_food_be16(layout + 4, 100); put_food_be16(layout + 6, 105);
+    put_food_be16(layout + 8, 500); put_food_be16(layout + 10, 502);
+    for (int i = 0; i < 9; ++i)
+        for (int j = 0; j < 4; ++j)
+            put_food_be16(layout + 12 + i * 8 + j * 2, records[i][j]);
+    profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Food = 512;
+    profile->runtime.party_state.Champions[0].Water = -700;
+    profile->runtime.party_state.Champions[0].PoisonEventCount = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->world.party.championCount = 1;
+    view->world.party.champions[0].present = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->inventoryPanelActive = 1;
+    view->v1FoodWaterPanelActive = 1;
+    view->csbAmigaLayout696 = layout;
+    view->csbAmigaLayout696Size = sizeof(layout);
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize synthetic Amiga food graphics");
+    memset(pixels, 8, sizeof(pixels)); pixels[0] = 3;
+    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 20,
+              pixels, 144, 73), "install C020");
+    for (int i = 0; i < 3; ++i) {
+        const int widths[3] = {34,46,96}, heights[3] = {9,9,15};
+        memset(pixels, 12, sizeof(pixels)); pixels[0] = (uint8_t)(4 + i);
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 30 + i,
+                  pixels, widths[i], heights[i]), "install food label");
+    }
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_food_water_panel(view, profile, frame, 320, 200),
+          "draw native Amiga food panel");
+    check(frame[(33 + 52) * 320 + 80] == 3 &&
+          frame[(33 + 52) * 320 + 81] == 0xee, "C020 color 8 is transparent");
+    check(frame[(33 + 60) * 320 + 112] == 4 &&
+          frame[(33 + 83) * 320 + 112] == 5 &&
+          frame[(33 + 102) * 320 + 112] == 6, "C030/C031/C032 native origins");
+    check(frame[(33 + 69) * 320 + 113] == 5 &&
+          frame[(33 + 69) * 320 + 160] == 0 &&
+          frame[(33 + 92) * 320 + 113] == 8,
+          "food and water proportional bars with native shadow");
+    profile->runtime.party_state.Champions[0].PoisonEventCount = 0;
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_food_water_panel(view, profile, frame, 320, 200) &&
+          frame[(33 + 102) * 320 + 112] == 0xee, "C032 is omitted without poison");
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+done:
+    free(view); free(profile);
+}
+
+/* CHEST.C F0333: C025 is transparent in color 8 and only occupied
+ * slots are copied. The native C696 coordinates belong to this edition. */
+int m11_csb_draw_amiga_chest_panel(M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int);
+static void chest_be16(unsigned char *p, unsigned value)
+{
+    p[0] = (unsigned char)(value >> 8); p[1] = (unsigned char)value;
+}
+static void check_amiga_chest_panel_pixels(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[128], frame[320 * 200], panel[144 * 73], atlas[256 * 32];
+    unsigned char layout[12 + 15 * 8] = {0};
+    unsigned short chest = (THING_TYPE_CONTAINER << 10);
+    if (!view || !profile) { check(0, "allocate chest panel fixture"); goto done; }
+    init_csb_dungeon(&dungeon, raw, sizeof(raw));
+    write_u16(raw, THING_ENDOFLIST);
+    write_u16(raw + 2, 8u);
+    write_u16(raw + 16, THING_ENDOFLIST);
+    write_u16(raw + 18, THING_TYPE_WEAPON << 10);
+    profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->graphics_verified = 1;
+    strcpy(profile->graphics_path, "synthetic");
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->inventoryPanelActive = 1;
+    view->assetsAvailable = 1;
+    view->v1OpenChestThing = chest;
+    view->csbStartupExpectedPackageIdentity = 1;
+    view->csbRuntimeSourceGraphicsPackageIdentity = 1;
+    view->csbRuntimeSourceGraphicsBound[0] = UINT64_MAX;
+    /* C100 size, C101 center, C106 parent, C537..544 children. */
+    chest_be16(layout, 0xfc0d); chest_be16(layout + 2, 2);
+    chest_be16(layout + 4, 100); chest_be16(layout + 6, 106);
+    chest_be16(layout + 8, 537); chest_be16(layout + 10, 544);
+    {
+        const unsigned rec[3][4] = {{9,4,144,73},{0,100,152,89},{9,101,16,16}};
+        const int indexes[3] = {0,1,6};
+        for (int i=0;i<3;++i) for (int j=0;j<4;++j)
+            chest_be16(layout+12+indexes[i]*8+j*2,rec[i][j]);
+        for (int i=0;i<8;++i) {
+            unsigned rec2[4] = {1,106,(unsigned)(4+(i%4)*20),(unsigned)(5+(i/4)*20)};
+            for (int j=0;j<4;++j) chest_be16(layout+12+(7+i)*8+j*2,rec2[j]);
+        }
+    }
+    view->csbAmigaLayout696 = layout;
+    view->csbAmigaLayout696Size = sizeof(layout);
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize chest panel graphics");
+    memset(panel, 8, sizeof(panel)); panel[0] = 3;
+    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 25, panel, 144, 73),
+          "install native C025");
+    memset(atlas, 5, sizeof(atlas));
+    for (unsigned i=42;i<=48;++i)
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, i, atlas, 256, 32),
+              "install native icon atlas");
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_chest_panel(view, profile, frame, 320, 200),
+          "draw native chest panel");
+    check(frame[85*320+80] == 3 && frame[85*320+81] == 0xee,
+          "C025 uses color 8 transparency");
+    check(frame[(85+5)*320+84] == 5 && frame[(85+5)*320+104] == 0xee,
+          "only occupied C537..544 slots draw icons");
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+done:
+    free(view); free(profile);
+}
+
+/* F0341/F0340: ordinary source scrolls use C023 and C560, with
+ * native C695 glyphs centered independently on each line. */
+int m11_csb_draw_amiga_scroll_panel(M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int);
+static void scroll_be16(unsigned char *p, unsigned value)
+{
+    p[0] = (unsigned char)(value >> 8); p[1] = (unsigned char)value;
+}
+static void check_amiga_scroll_panel(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[128], frame[320 * 200], panel[144 * 73];
+    unsigned char font[M11_FONT_BITMAP_BYTES] = {0};
+    unsigned char layout[12 + 3 * 8] = {0};
+    unsigned short scroll = THING_TYPE_SCROLL << 10;
+    if (!view || !profile) { check(0, "allocate scroll fixture"); goto done; }
+    init_csb_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[THING_TYPE_SCROLL] = 1;
+    dungeon.thing_data_bases[THING_TYPE_SCROLL] = 32;
+    dungeon.text_data_base = 40;
+    dungeon.text_word_count = 2;
+    write_u16(raw + 28, THING_ENDOFLIST);
+    write_u16(raw + 30, 0);
+    write_u16(raw + 32, THING_ENDOFLIST);
+    write_u16(raw + 34, 0);
+    /* A, line feed, B, end of text. */
+    write_u16(raw + 40, (28u << 5) | 1u);
+    write_u16(raw + 42, 31u << 10);
+    profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = scroll;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->world.party.championCount = 1;
+    view->world.party.champions[0].present = 1;
+    scroll_be16(layout, 0xfc0d); scroll_be16(layout + 2, 2);
+    scroll_be16(layout + 4, 100); scroll_be16(layout + 6, 101);
+    scroll_be16(layout + 8, 560); scroll_be16(layout + 10, 560);
+    {
+        const unsigned rec[3][4] = {{9,4,144,73},{0,100,152,89},{0,101,84,35}};
+        for (int i=0;i<3;++i) for (int j=0;j<4;++j)
+            scroll_be16(layout + 12 + i*8 + j*2, rec[i][j]);
+    }
+    view->csbAmigaLayout696 = layout;
+    view->csbAmigaLayout696Size = sizeof(layout);
+    font[1] = 0x10; /* C695 glyph 1, first pixel */
+    font[2] = 0x10; /* glyph 2 */
+    font[14] = font[19] = font[23] = 0x10; /* N, S, W */
+    check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+          "install synthetic native font");
+    view->originalFontAvailable = 1;
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize scroll panel graphics");
+    memset(panel, 8, sizeof(panel)); panel[0] = 3;
+    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 23, panel, 144, 73),
+          "install C023");
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200),
+          "draw action-hand scroll");
+    check(frame[85*320+80] == 3 && frame[85*320+81] == 0xee,
+          "C023 transparent red");
+    check(frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
+          frame[110*320+161] == 0 && frame[110*320+162] == 15,
+          "C560 centered A/B glyphs use black on white, seven-pixel leading");
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    profile->runtime.party_state.LeaderHandThing = scroll;
+    view->leaderHandThing = scroll;
+    view->leaderHandObjectPresent = 1;
+    view->v1EyePressActive = 1;
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
+          frame[103*320+161] == 0, "eye-held scroll uses native panel");
+    view->v1EyePressActive = 0;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = scroll;
+    profile->runtime.party_dir = 1;
+    profile->runtime.party_x = profile->runtime.party_y = 0;
+    profile->runtime.current_level = 0;
+    dungeon.text_word_count = 3;
+    /* CREANAME, followed by the end-of-text code. */
+    write_u16(raw + 40, (2u << 10) | (17u << 5) | 4u);
+    write_u16(raw + 42, (13u << 5));
+    write_u16(raw + 44, (12u << 10) | (4u << 5) | 31u);
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
+          frame[107*320+140] == 0,
+          "F0805 resolves the adjacent Screamer before centering");
+    raw[69] &= (unsigned char)~0x10u;
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
+          frame[107*320+131] == 0,
+          "F0805 substitutes NO CREATURE for an empty square");
+    {
+        unsigned char language[512];
+        size_t used = 0;
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+        for (int i=0;i<136;++i) {
+            const char *entry = i == 107 ? "NO WESEN" : i == 114 ? "WESEN" : "X";
+            size_t n = strlen(entry) + 1;
+            memcpy(language + used, entry, n); used += n;
+        }
+        check(csb_v1_runtime_load_language_texts_c700(&profile->runtime, language, used),
+              "install multilingual C700");
+        raw[69] |= 0x10u;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
+              frame[107*320+149] == 0,
+              "F0805 uses the selected Amiga C700 creature name");
+    }
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+done:
+    free(view); free(profile);
+}
+
 int main(void)
 {
+    check_amiga_scroll_panel();
+    check_amiga_chest_panel_pixels();
+    check_amiga_food_water_pixels();
     check_amiga_inventory_slot_frames();
     test_csb_leader_selection_persists();
     M11_GameViewState state;
@@ -1005,6 +1272,82 @@ int main(void)
             memcpy(&state, saved_state, sizeof(state));
             memcpy(&profile, saved_profile, sizeof(profile));
             memcpy(raw, saved_raw, sizeof(raw));
+            free(saved_state); free(saved_profile);
+        }
+
+        /* F0347 and F0353 choose the Amiga F0345 page as well. */
+        {
+            M11_GameViewState *saved_state = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            if (!saved_state || !saved_profile) {
+                free(saved_state); free(saved_profile); return 1;
+            }
+            memcpy(saved_state, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            for (int i = 0; i < 2; ++i) {
+                memcpy(&state, saved_state, sizeof(state));
+                memcpy(&profile, saved_profile, sizeof(profile));
+                profile.variant_id = profile.runtime.variant_id =
+                    i ? CSB_V1_VARIANT_AMIGA35_EN : CSB_V1_VARIANT_AMIGA31_MULTI;
+                state.inventoryPanelActive = 0;
+                state.dm1InventoryChampionOrdinal = 0;
+                state.v1FoodWaterPanelActive = 0;
+                profile.runtime.party_state.Champions[0]
+                    .Slots[CSB_V1_SLOT_ACTION_HAND] = dagger;
+                check(M11_GameView_HandleInput(&state,
+                          M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                          M11_GAME_INPUT_REDRAW && state.inventoryPanelActive,
+                      "Amiga inventory opens");
+                check(state.v1FoodWaterPanelActive,
+                      "Amiga F0347 selects FOOD/WATER");
+                state.v1EyePressActive = 1;
+                state.v1FoodWaterPanelActive = 0;
+                check(M11_GameView_HandlePointerButtonRelease(
+                          &state, 20, 54, M11_DM1_MOUSE_MASK_LEFT) ==
+                          M11_GAME_INPUT_REDRAW && state.v1FoodWaterPanelActive,
+                      "Amiga F0353 restores FOOD/WATER");
+            }
+            memcpy(&state, saved_state, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
+            free(saved_state); free(saved_profile);
+        }
+
+        /* F0353 calls F0347 on eye release. The released panel must
+         * return to FOOD/WATER unless the action hand owns another panel. */
+        {
+            M11_GameViewState *saved_state = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            if (!saved_state || !saved_profile) {
+                free(saved_state); free(saved_profile); return 1;
+            }
+            memcpy(saved_state, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            for (int variant = 0; variant < 2; ++variant) {
+                for (int scroll = 0; scroll < 2; ++scroll) {
+                    memcpy(&state, saved_state, sizeof(state));
+                    memcpy(&profile, saved_profile, sizeof(profile));
+                    profile.variant_id = profile.runtime.variant_id =
+                        variant ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+                    profile.runtime.party_state.Champions[0]
+                        .Slots[CSB_V1_SLOT_ACTION_HAND] =
+                        scroll ? (unsigned short)(THING_TYPE_SCROLL << 10) : dagger;
+                    state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+                        profile.runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND];
+                    state.inventoryPanelActive = 1;
+                    state.dm1InventoryChampionOrdinal = 1;
+                    state.v1EyePressActive = 1;
+                    state.v1ChampionStatsPanelActive = 1;
+                    state.v1FoodWaterPanelActive = 0;
+                    check(M11_GameView_HandlePointerButtonRelease(
+                              &state, 20, 54, M11_DM1_MOUSE_MASK_LEFT) ==
+                              M11_GAME_INPUT_REDRAW && !state.v1EyePressActive,
+                          "Atari eye release restores the normal inventory");
+                    check(state.v1FoodWaterPanelActive == !scroll,
+                          "Atari F0353 restores F0345 only for ordinary action hands");
+                }
+            }
+            memcpy(&state, saved_state, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
             free(saved_state); free(saved_profile);
         }
 
@@ -1672,6 +2015,29 @@ int main(void)
               "CSB action-hand chest opens from runtime container record");
         check(M11_GameView_GetV1OpenChestThing(&state) == chest,
               "CSB open chest state preserves raw container thing");
+        {
+            M11_GameViewState *saved = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            unsigned char saved_raw[sizeof(raw)];
+            if (!saved || !saved_profile) { free(saved); free(saved_profile); return 1; }
+            memcpy(saved, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            memcpy(saved_raw, raw, sizeof(raw));
+            profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+            profile.runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+            state.inventoryPanelActive = 0;
+            state.dm1InventoryChampionOrdinal = 0;
+            state.v1OpenChestThing = THING_NONE;
+            check(M11_GameView_HandleInput(&state, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                      M11_GAME_INPUT_REDRAW && state.inventoryPanelActive,
+                  "Amiga inventory opens");
+            check(M11_GameView_GetV1OpenChestThing(&state) == chest,
+                  "F0347 opens the action-hand chest on Amiga inventory entry");
+            memcpy(&state, saved, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
+            memcpy(raw, saved_raw, sizeof(raw));
+            free(saved); free(saved_profile);
+        }
         /* F0355 closes the old G0426 before changing G0423, including
          * Atari and Amiga. Keep the surrounding combat fixture unchanged. */
         {
