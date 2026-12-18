@@ -6562,6 +6562,7 @@ int main(void)
                 const uint32_t seed = bp->runtime.csbwin_random_seed;
                 int x = 0, y = 0, valid, bad = 0, ink = 0;
                 unsigned char *rest = malloc(320u * 200u);
+                uint8_t *synthetic_font = NULL;
                 valid = jp ? csb_v1_media720_f0379_rest_japanese_origin(
                                  bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                                  0, &x, &y) :
@@ -6569,8 +6570,53 @@ int main(void)
                                  bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                                  0, 7u, &x, &y);
                 if (rest && valid) {
+                    unsigned char japanese_pixels[16 * 56] = {0};
+                    /* Give a configured ROM the first opportunity to bind. */
+                    if (jp && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+                        memset(rest, 0xff, 320u * 200u);
+                        M11_GameView_Draw(&view, rest, 320, 200);
+                    }
+                    if (jp &&
+                        !fmtowns_bios_host_current_pc34() &&
+                        !fmtowns_tbios_shim_has_rom_pc34()) {
+                        /* Deterministic test font, not original ROM data.
+                         * Exercise the same ANK/JIS transport and raster. */
+                        synthetic_font = malloc(8192u * 32u);
+                        if (synthetic_font) {
+                            for (size_t i = 0; i < 8192u * 32u; ++i)
+                                synthetic_font[i] = (uint8_t)(i * 37u ^ (i >> 7) ^ (i >> 13));
+                            CHECK(fmtowns_tbios_shim_load_rom_pc34(synthetic_font, 8192u * 32u),
+                                  "F31J F0379 deterministic test font loads");
+                        } else ++bad;
+                    }
                     memset(rest, 0xff, 320u * 200u);
                     M11_GameView_Draw(&view, rest, 320, 200);
+                    if (jp && fmtowns_tbios_shim_has_rom_pc34()) {
+                        /* COMMAND.C F0379 uses three JIS glyphs and an
+                         * 8px ANK exclamation mark. Read the ROM directly
+                         * to check the composed pixels independently. */
+                        static const uint8_t bytes[] = {0x8b, 0x4e, 0x82, 0xab,
+                                                        0x82, 0xeb, '!'};
+                        int gx = 0;
+                        for (int at = 0; at < 7; ) {
+                            uint8_t glyph[32] = {0}, gw = 0, gh = 0;
+                            size_t count = 0;
+                            int w = at == 6 ? 8 : 16;
+                            int ok = w == 8 ? fmtowns_tbios_shim_fetch_ank_glyph_pc34(
+                                                   bytes[at], glyph) :
+                                fmtowns_bios_host_fetch_sjis_glyph_pc34(bytes[at],
+                                    bytes[at + 1], glyph, sizeof(glyph), &count,
+                                    &gw, &gh) == FMTOWNS_BIOS_HOST_OK &&
+                                count == 32 && gw == 16 && gh == 16;
+                            if (!ok) ++bad;
+                            for (int r = 0; r < 16; ++r)
+                                for (int c = 0; c < w; ++c)
+                                    japanese_pixels[r * 56 + gx + c] =
+                                        (glyph[r * 2 + c / 8] & (0x80u >> (c & 7))) ? 4u : 0u;
+                            gx += w;
+                            at += w == 8 ? 1 : 2;
+                        }
+                    }
                     for (int row = 0; row < 136; ++row)
                         for (int col = 0; col < 224; ++col) {
                             unsigned char expected = 0;
@@ -6583,9 +6629,9 @@ int main(void)
                                     M11_FONT_X_OFFSET + cx, row - y) ? 4u : 0u;
                             }
                             unsigned char actual = rest[(viewport_y + row) * 320 + col];
-                            if (jp && row >= y && row < y + 16 && col >= x && col < x + 56) {
-                                if (actual != 0u && actual != 4u) ++bad;
-                            } else if (actual != expected) ++bad;
+                            if (jp && row >= y && row < y + 16 && col >= x && col < x + 56)
+                                expected = japanese_pixels[(row - y) * 56 + col - x];
+                            if (actual != expected) ++bad;
                             ink += actual == 4u;
                         }
                     /* F0456/F0136 hatches C009, C011 and C013 at
@@ -6602,9 +6648,16 @@ int main(void)
                                 ++bad;
                     }
                 }
-                CHECK(rest && valid && !bad && (jp || ink > 0) &&
+                CHECK(rest && valid && !bad &&
+                          (ink > 0 || (jp && !fmtowns_tbios_shim_has_rom_pc34())) &&
                           bp->runtime.csbwin_random_seed == seed,
                       "F31 F0379 clears the native viewport without consuming RNG");
+                if (synthetic_font) {
+                    if (fmtowns_bios_host_current_pc34() == fmtowns_tbios_shim_host_pc34())
+                        fmtowns_bios_host_unbind_pc34();
+                    (void)fmtowns_tbios_shim_load_rom_pc34(NULL, 0u);
+                    free(synthetic_font);
+                }
                 free(rest);
             }
             (void)M11_GameView_HandlePointerButton(
