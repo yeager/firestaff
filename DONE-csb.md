@@ -1,3 +1,12 @@
+## CSB native teleporter fields and side-door overlays (2026-12-18)
+
+ReDMCSB DUNVIEW.C F0125–F0127 calls F0113 after the D0 object
+traversal. The native F31 renderer now draws those teleporter fields
+with the source raster and random sequence. F0115 and its D1–D3
+callers traverse side-facing doors even when closed, using the
+source cell order for each view. Focused viewport tests cover these
+paths. Interactive comparison remains open.
+
 ## CSB rear walls and Atari food panel (2026-12-18)
 
 ReDMCSB DUNVIEW.C F0676–F0679 and F0125/F0126 select

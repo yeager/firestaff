@@ -17,6 +17,7 @@
 - Continue native Theron startup through the live sprite descriptor search and field clear.
 
 - Advance native Theron startup through the timed pad and banked sprite handoffs, and check only the VRAM fetched by visible layers. Full dungeon play remains under development.
+- Correct CSB D0 teleporter fields and closed side-door object overlays.
 
 - Correct CSB FM Towns rear and side walls and Atari food/water panel selection.
 

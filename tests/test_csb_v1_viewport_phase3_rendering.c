@@ -4862,6 +4862,92 @@ static void test_csb_object_visibility_filter_contracts(void)
                csb_v1_viewport_get_object_visibility_spec_for_square(999) == NULL);
 }
 
+static void test_csb_f0115_d2_side_door_objects(void)
+{
+    /* ReDMCSB DUNVIEW.C F0119:6984 and F0120:7177 select
+     * 0x0342 (cells 1,3,2) and 0x0431 (cells 0,2,3) for C16. */
+    for (int side = -1; side <= 1; side += 2) {
+        for (int cell = 0; cell < 4; ++cell) {
+            CSB_V1_RuntimeProfile runtime;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+            uint8_t raw[160] = {0};
+            int sx = 2 + side;
+            uint16_t weapon = (uint16_t)((THING_TYPE_WEAPON << 10) | (cell << 14));
+            size_t count;
+            memset(&runtime, 0, sizeof(runtime));
+            memset(&dungeon, 0, sizeof(dungeon));
+            dungeon.level_count = 1;
+            dungeon.level_widths[0] = 5;
+            dungeon.level_heights[0] = 3;
+            dungeon.level_offsets[0] = 96;
+            dungeon.square_bytes = 1;
+            dungeon.raw_map_data_base = 96;
+            dungeon.square_first_thing_base = 120;
+            dungeon.square_first_thing_count = 1;
+            dungeon.raw_data = raw;
+            dungeon.raw_size = sizeof(raw);
+            dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+            dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+            raw[96 + sx * 3] = (uint8_t)((4u << 5) | 0x10u | 4u);
+            write_fixture_u16(raw, 60 + sx * 2, 0u);
+            write_fixture_u16(raw, 120, weapon);
+            write_fixture_u16(raw, 0, THING_ENDOFLIST);
+            write_fixture_u16(raw, 2, 8u);
+            runtime.dungeon_handle = &dungeon;
+            runtime.party_x = 2;
+            runtime.party_y = 2;
+            runtime.party_dir = 0;
+            count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
+            check_int("csb.f0115.d2_side_door.count", (int)count,
+                      cell == (side < 0 ? 0 : 1) ? 0 : 1);
+        }
+    }
+}
+
+static void test_csb_f0115_d3_side_door_objects(void)
+{
+    /* ReDMCSB DUNVIEW.C F0116:6438 and F0117:6574 select
+     * 0x0321 (cells 0,1,2) and 0x0412 (cells 1,0,3) for C16. */
+    for (int side = -1; side <= 1; side += 2) {
+        for (int cell = 0; cell < 4; ++cell) {
+            CSB_V1_RuntimeProfile runtime;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+            uint8_t raw[160] = {0};
+            int sx = 2 + side;
+            uint16_t weapon = (uint16_t)((THING_TYPE_WEAPON << 10) | (cell << 14));
+            size_t count;
+            memset(&runtime, 0, sizeof(runtime));
+            memset(&dungeon, 0, sizeof(dungeon));
+            dungeon.level_count = 1;
+            dungeon.level_widths[0] = 5;
+            dungeon.level_heights[0] = 4;
+            dungeon.level_offsets[0] = 96;
+            dungeon.square_bytes = 1;
+            dungeon.raw_map_data_base = 96;
+            dungeon.square_first_thing_base = 120;
+            dungeon.square_first_thing_count = 1;
+            dungeon.raw_data = raw;
+            dungeon.raw_size = sizeof(raw);
+            dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+            dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+            raw[96 + sx * 4] = (uint8_t)((4u << 5) | 0x10u | 4u);
+            write_fixture_u16(raw, 60 + sx * 2, 0u);
+            write_fixture_u16(raw, 120, weapon);
+            write_fixture_u16(raw, 0, THING_ENDOFLIST);
+            write_fixture_u16(raw, 2, 8u);
+            runtime.dungeon_handle = &dungeon;
+            runtime.party_x = 2;
+            runtime.party_y = 3;
+            runtime.party_dir = 0;
+            count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
+            check_int("csb.f0115.d3_side_door.count", (int)count,
+                      cell == (side < 0 ? 2 : 3) ? 1 : 0);
+        }
+    }
+}
+
 static void test_csb_f0115_closed_side_door_objects(void)
 {
     /* ReDMCSB DUNVIEW.C F0122:7489 and F0123:7657 route
@@ -7774,6 +7860,50 @@ static void test_native_d0_wall_layout(void)
     }
 }
 
+static int test_d0_field_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t field[32 * 32], mask[33 * 136];
+    (void)user;
+    if (index != 75 && index != 76) return 0;
+    memset(field, 6, sizeof(field));
+    memset(mask, 15, sizeof(mask));
+    *pixels = index == 76 ? field : mask;
+    *width = index == 76 ? 32 : 33;
+    *height = index == 76 ? 32 : 136;
+    return 1;
+}
+
+static void test_native_d0_field(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0_field_graphic;
+    cfg.field_random_state = &random_state;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int lane = -1; lane <= 1; ++lane) {
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        random_state = UINT32_C(0x12345678);
+        aspects[3 * 7 + 3 + lane] = 5;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("csb.d0.field.pixel", screen[50 * 320 +
+            (lane < 0 ? 10 : lane > 0 ? 200 : 100)], 6);
+        check_int("csb.d0.field.random_used", random_state != UINT32_C(0x12345678), 1);
+    }
+}
+
 static void test_native_d3_wall_parity(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -8565,6 +8695,7 @@ int main(void)
     test_native_d3_teleporter_footprints();
     test_native_d2_outer_walls();
     test_native_d3_wall_parity();
+    test_native_d0_field();
     test_native_d0_wall_layout();
     test_native_back_wall_layout();
     test_native_side_wall_layout();
@@ -8625,6 +8756,8 @@ int main(void)
     test_csb_object_visibility_filter_contracts();
     test_csb_f0115_native_object_graphic_mapping();
     test_csb_f0115_separate_cell_piles();
+    test_csb_f0115_d2_side_door_objects();
+    test_csb_f0115_d3_side_door_objects();
     test_csb_f0115_closed_side_door_objects();
     test_csb_f0115_party_square_floor_objects();
     test_csb_f0115_native_floor_mirror();

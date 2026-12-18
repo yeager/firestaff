@@ -2095,8 +2095,9 @@ size_t csb_v1_viewport_runtime_collect_overlay_cells(
                     dungeon, level, map_x, map_y) &&
                 !csb_v1_viewport_closed_front_door(
                     dungeon, level, map_x, map_y, party_dir) &&
-                (forward != 1 || side == 0 || !csb_v1_viewport_side_door(
-                    dungeon, level, map_x, map_y, party_dir))) {
+                ((forward < 1 || forward > 3 || (side != -1 && side != 1)) ||
+                 !csb_v1_viewport_side_door(
+                     dungeon, level, map_x, map_y, party_dir))) {
                 continue;
             }
             first_thing =
@@ -2295,6 +2296,13 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         int object_pile_indices[4] = {0, 0, 0, 0};
         int safety = 0;
 
+        /* F0116/F0117 C16_DOOR_SIDE use 0x0321/0x0412.
+         * F0115 suppresses front-row cells 0/1 at depth 3, leaving
+         * cell 2 on the left and cell 3 on the right. */
+        const int d3_side_door = cell->forward == 3 &&
+            (cell->side == -1 || cell->side == 1) &&
+            csb_v1_viewport_side_door(dungeon, runtime->current_level,
+                cell->map_x, cell->map_y, runtime->party_dir);
         /* F0116/F0117 use 0x3421/0x4312 for open D3L/D3R
          * (DUNVIEW.C:6476,6618). Leave door and other side passes
          * on their existing paths until their separate orders are bound. */
@@ -2327,6 +2335,14 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
              (((raw_square >> 5) & 7) == 1 &&
               (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
                runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)));
+        /* F0119/F0120 C16_DOOR_SIDE uses three cells, independently
+         * of door state (DUNVIEW.C:6984,7177). */
+        const int d2_side_door = cell->forward == 2 &&
+            (cell->side == -1 || cell->side == 1) &&
+            csb_v1_viewport_side_door(dungeon, runtime->current_level,
+                cell->map_x, cell->map_y, runtime->party_dir);
+        static const int d2_door_left_order[3] = {1, 3, 2};
+        static const int d2_door_right_order[3] = {0, 2, 3};
         static const int d1_left_order[2] = {1, 2};
         static const int d1_right_order[2] = {0, 3};
         static const int right_order[4] = {1, 0, 2, 3};
@@ -2336,9 +2352,14 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
          * and the placement gate excludes cells 2 and 3. */
         static const int center_order[4] = {0, 1, 3, 2};
         int order_index;
-        for (order_index = 0; order_index < (d1_open_side ? 2 : cell->side == 0 || d3_open_side || d2_open_side ? 4 : 1);
+        for (order_index = 0; order_index < (d1_open_side ? 2 : d2_side_door ? 3 : cell->side == 0 || d3_open_side || d2_open_side ? 4 : 1);
              ++order_index) {
-            const int ordered_cell = d1_open_side
+            const int ordered_cell = d2_side_door
+                ? (cell->side == 1 ? d2_door_right_order[order_index]
+                                   : d2_door_left_order[order_index])
+                : d3_side_door
+                ? (cell->side < 0 ? 2 : 3)
+                : d1_open_side
                 ? (cell->side == 1 ? d1_right_order[order_index] : d1_left_order[order_index])
                 : (d3_open_side || d2_open_side) && cell->side == 1
                     ? right_order[order_index] : center_order[order_index];
@@ -2351,7 +2372,10 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                                                        thing,
                                                        &object_info) &&
                     (!d3_open_side || object_info.relative_cell >= 2) &&
-                    ((cell->side != 0 && !d3_open_side && !d2_open_side && !d1_open_side) ||
+                    (!d3_side_door ||
+                     object_info.relative_cell == (cell->side < 0 ? 2 : 3)) &&
+                    ((cell->side != 0 && !d3_open_side && !d2_open_side && !d1_open_side &&
+                      !d3_side_door && !d2_side_door) ||
                      object_info.relative_cell == ordered_cell)) {
                     CSB_V1_ViewportRuntimeThingOverlay overlay;
                     const int relative_cell = object_info.relative_cell;

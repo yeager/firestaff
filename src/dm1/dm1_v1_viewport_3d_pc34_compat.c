@@ -2812,6 +2812,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (d0c_element == DM1_VP_ELEMENT_PIT)
                 (void)dm1_viewport_3d_draw_floor_pit_zone(
                     state, step->square, d0c_x, d0c_y, 57, 63, 0, 862);
+            /* F0127 draws the field after the F0115 thing pass. */
+            if (state->csb_native_door_floor_ornaments &&
+                d0c_element == DM1_VP_ELEMENT_TELEPORTER)
+                dm1_viewport_3d_draw_field(state, 0, 0, 0x1C);
             continue;
         }
 
@@ -2907,6 +2911,14 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 else if (step->square == DM1_VIEW_SQUARE_D0R)
                     (void)dm1_viewport_3d_draw_floor_pit_zone(
                         state, step->square, d0_x, d0_y, 56, 62, 1, 863);
+                continue;
+            }
+            /* F0125/F0126 draw C716/C717 after the F0115 thing pass.
+             * Their pre-square callback has already drawn the things. */
+            if (state->csb_native_door_floor_ornaments &&
+                d0_element == DM1_VP_ELEMENT_TELEPORTER) {
+                dm1_viewport_3d_draw_field(state, 0,
+                    step->square == DM1_VIEW_SQUARE_D0L ? -1 : 1, 0x1C);
                 continue;
             }
             /* F0125/F0126 draw a foreground wall only in C00. A native
