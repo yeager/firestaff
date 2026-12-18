@@ -3013,8 +3013,7 @@ The response snapshot SHA-256 is
 The retry parameter helper follows `0x06018d94..0x06018dd4`. It selects
 the nearer edge angle and scales the movement step with the source's
 signed 16.16 multiply by `0x0000d999`. The output is unchanged when the
-retry condition is absent. The retry branch has yet to be observed in
-the paired live capture above.
+retry condition is absent.
 
 The optional source interpreter compares the native helper with the
 captured SH-2 instructions, including the multiply at `0x060873b0`.
@@ -3028,6 +3027,17 @@ python3 -B scripts/verify_nexus_saturn_collision_retry.py \
 
 The high-WRAM snapshot SHA-256 is
 `343fe9d7cc597aa6011943cd191d0a16970e15831e833101933afea7286a73d7`.
+
+A second Ymir run observed 155 live retries. The response was `0x3a`,
+the original step was `0x400`, and the retry step was `0x366`. The
+native helper matches the angle and scale passed to the source caller in
+all 155 cases. This capture covers one edge angle. The source interpreter
+checks the wider range of angle and scale inputs.
+
+Run `scripts/verify_nexus_ymir_collision_retry.py <response> <input>
+<output> <native-library>` against the paired trace directories. The
+captures and checksum manifest are retained outside Git in
+`nexus_collision_slide_20261218`.
 
 ### Retail New Game placement
 
