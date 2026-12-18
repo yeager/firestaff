@@ -366,6 +366,54 @@ static int c06_japanese_source_text_info(const uint8_t *value, size_t capacity,
     return 1;
 }
 
+int csb_v1_fmtowns_utility_draw_japanese_editor_skills(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilitySkillLabelsReceipt *labels,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    char lines[4][24];
+    unsigned int skill, count = 0u;
+    const CSB_V1_Champion *champion;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !font || !font->valid || font->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !labels || !labels->valid || !party || party->ChampionCount < 1 ||
+        party->ChampionCount > 4 || selected_index >= party->ChampionCount ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
+        return 0;
+    champion = &party->Champions[selected_index];
+    if (!champion->SkillExperienceValid) return 0;
+    for (skill = 0u; skill < 4u; ++skill) {
+        uint32_t experience = champion->SkillExperience[skill];
+        unsigned int level = 0u;
+        const uint8_t *base = labels->labels + skill*8u;
+        const uint8_t *rank;
+        int written;
+        /* F7040 compares a signed long and halves it until below 500. */
+        if (experience > INT32_MAX || base[7] != 0u) return 0;
+        while (experience >= 500u) { experience >>= 1u; ++level; }
+        if (!level) continue;
+        --level;
+        if (level >= 15u) return 0;
+        rank = labels->labels + 32u + level*12u;
+        if (rank[11] != 0u) return 0;
+        written = snprintf(lines[count], sizeof(lines[count]), "%s %s",
+                           (const char *)rank, (const char *)base);
+        if (written < 0 || (size_t)written >= sizeof(lines[count])) return 0;
+        for (int j = 0; j < written; ++j)
+            if ((uint8_t)lines[count][j] < 0x20u ||
+                (uint8_t)lines[count][j] >= 0x20u + C06_FONT_GLYPHS) return 0;
+        ++count;
+    }
+    c06_japanese_fill((C06_Box){0,305,228,351}, C00_BLACK, pixels);
+    for (skill = 0u; skill < count; ++skill)
+        c06_japanese_c06_font_text(font, 17, 121+(int)skill*7, 13, C00_BLACK,
+            (const uint8_t *)lines[skill], strlen(lines[skill]), pixels);
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityFontReceipt *font,

@@ -5018,6 +5018,19 @@ int main(void)
                 memset(roster_party.Champions[0].Name, 0, sizeof(roster_party.Champions[0].Name));
                 roster_party.Champions[0].Name[0] = 'A';
                 {
+                    CSB_V1_FmtownsUtilitySkillLabelsReceipt skills;
+                    CHECK(csb_v1_fmtowns_utility_skill_labels_open(&utility_handoff, &skills) &&
+                              skills.valid && skills.source_fnv1a == 0x87d833d3u,
+                          "F31J F7040 skill labels bind original UTILJ");
+                    roster_party.Champions[0].SkillExperienceValid = 1u;
+                    roster_party.Champions[0].SkillExperience[0] = 499u;
+                    roster_party.Champions[0].SkillExperience[1] = 500u;
+                    CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_skills(
+                              &utility_handoff, &utility_font, &skills, &roster_party,
+                              0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[228u * 640u] == 0u &&
+                              pixels[300u * 640u + 10u] == 0u,
+                          "F31J F7040 clears statistics and draws admitted skill levels");
                     CSB_V1_FmtownsUtilityVitalsReceipt labels;
                     CHECK(csb_v1_fmtowns_utility_vitals_open(&utility_handoff, &labels) &&
                               labels.valid && labels.source_fnv1a == 0x6ded403bu,

@@ -374,6 +374,13 @@ typedef struct {
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityMissingCsbReceipt;
 
+/* F7040's four base-skill and fifteen level labels in UTILJ. */
+typedef struct {
+    int valid;
+    uint8_t labels[212];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilitySkillLabelsReceipt;
+
 /* F7039's three labels are ASCII even in UTILJ. */
 typedef struct {
     int valid;
@@ -617,6 +624,10 @@ int csb_v1_fmtowns_utility_menu_open(
     const CSB_V1_BootProfile *profile,
     CSB_V1_FmtownsSwitchLanguage language,
     CSB_V1_FmtownsUtilityMenuReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_skill_labels_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilitySkillLabelsReceipt *out_receipt);
 
 int csb_v1_fmtowns_utility_vitals_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,

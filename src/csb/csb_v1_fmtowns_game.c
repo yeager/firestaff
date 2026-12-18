@@ -2985,6 +2985,27 @@ int csb_v1_fmtowns_utility_menu_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_skill_labels_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilitySkillLabelsReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11530u,
+            out_receipt->labels, sizeof(out_receipt->labels)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->labels,
+            sizeof(out_receipt->labels)) != 0x87d833d3u) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->valid = 1;
+    out_receipt->source_fnv1a = 0x87d833d3u;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_vitals_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityVitalsReceipt *out_receipt)
