@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Japanese text placement and level messages, and guard ceiling rendering against mismatched view coordinates.
+
 - Restore CSB side-stair ceiling coverage and Amiga sound priority by source volume class.
 
 - Skip the D1C ceiling pit for CSB side doors and cover D2 field occlusion.

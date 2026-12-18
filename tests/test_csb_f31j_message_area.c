@@ -26,7 +26,7 @@ int main(void)
     static const uint8_t ascii[] = {'A',0}, jp[] = {0x82,0xa0,0};
     static const uint8_t sa[] = {'\n','B',0}, sj[] = {'\n',0x82,0xa0,0};
     static const uint8_t mixed[] = {'A',0x82,0xa0,'B',0}, broken[] = {0x82,0};
-    uint8_t word[39];
+    uint8_t word[41];
     csb_f31j_message_init(&a);
     check(a.row == 1 && a.column == 0, "F0043 cursor");
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 10), "ASCII print");

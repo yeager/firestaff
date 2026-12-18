@@ -3876,3 +3876,21 @@ ReDMCSB SOUND.C F0064 compares F0502 volume classes before priority
 even when the stereo channel pairs differ. The focused Amiga arbitration
 test passed 14 checks on trv2 after one baseline failure. Audio hardware
 output remains unverified.
+
+## CSB Japanese text and ceiling follow-up
+
+F31J F0805 preserves the source font controls across wrapped creature names.
+F31J message baselines follow F0046/F0644 for ASCII and Japanese fragments.
+Atari F20J F0304 uses the native unbroken level-announcement suffixes.
+Focused source regressions passed on trv2. The F20J runtime integration
+test was added but the full runtime suite and Japanese raster remain
+unverified.
+
+Ceiling passes now reject a requested view that differs from the runtime
+party coordinates. The focused viewport regression passed 6,320 checks.
+This covers coordinate mismatch handling, not complete original-frame parity.
+
+A standalone FM Towns Switch decoder check composed both original English
+and Japanese pages from the private archive in memory. The Japanese and
+English page hashes were 70daab12 and f3a926e8 respectively. This checks
+resource decoding and composition only, without an original-frame comparison.
