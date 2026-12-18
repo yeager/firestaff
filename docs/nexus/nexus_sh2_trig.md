@@ -63,3 +63,32 @@ leaves collision and input timing to its caller. The retail-data test checks
 the captured 30-frame North displacement and signed East/West steps using
 the supplied DM.BIN table. The game loop still uses its existing grid movement
 until the continuous pose and collision route are joined.
+## Live angled travel
+
+A Japanese retail Ymir `--debug` run loaded state 3, pressed A to resume,
+held Right for 80 frames at capture frame 1450, and held Up for 15 frames
+at frame 1560. The complete bounded SH-2 write trace contains the angle
+writer at `0x06018c30` and the four placement writers at
+`0x0601942c..0x06019438`. The last observed angle is `0x3543`.
+The native scaled placement operation matches all 11 consecutive travel
+transitions at that noncardinal angle. The matching scales are `0x400`
+and `0x800`; these are inferred from the placement writes.
+
+Run the verifier with the retained dump, authenticated Japanese DM.BIN
+and a shared library built from `nexus_v1_saturn_position.c`,
+`nexus_v1_saturn_motion.c` and `nexus_v1_sh2_trig.c`.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_angled_travel.py /path/to/dump \
+  --dm-bin /path/to/DM.BIN --position-library /path/to/position.so
+```
+
+The trace CSV SHA-256 is
+`09b7168a8b3174c461c7fee6e77db7ead6fc16d7a37bc5ec15685698f82bb059`.
+The bundle receipt SHA-256 is
+`41618561bc6018604caa3e7963a95548fe7f3613feb8bc9723506659ab5c3710`.
+The high-WRAM snapshot SHA-256 is
+`b5d0fa362308319ea13a9a95cf7c1b8d03bd833eb6a97ca9f581ad8a0d7aaf61`.
+The middle placement word has a separate owner. This capture does not
+establish exact South or West movement, collision decisions, or live
+input scheduling in Firestaff.
