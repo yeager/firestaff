@@ -10094,13 +10094,14 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_native_action_row_geometry(&view, "A35M");
     expect_amiga_c005_credits_source_frame(
         &view, "A35M presents original C005 credits with the Amiga G0019 palette");
-    expect_amiga_c017_inventory_source_frame(
-        &view, "A35M inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_language_statistics(&view);
     expect_amiga_candidate_c026_source_frame(
         &view, "A35M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35M APPB handoff reaches a live native C127 mirror");
+    /* F0355 requires a recruited, living champion. */
+    expect_amiga_c017_inventory_source_frame(
+        &view, "A35M inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_torch(&view, "A35M");
@@ -10235,12 +10236,13 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
         &view, "A35E spell panel presents original Amiga C009 without PC34 chrome");
     expect_amiga_c005_credits_source_frame(
         &view, "A35E presents original C005 credits with the Amiga G0019 palette");
-    expect_amiga_c017_inventory_source_frame(
-        &view, "A35E inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_candidate_c026_source_frame(
         &view, "A35E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35E direct APPB handoff reaches a live native C127 mirror");
+    /* F0355 requires a recruited, living champion. */
+    expect_amiga_c017_inventory_source_frame(
+        &view, "A35E inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_f0410_failure_feedback(&view);
@@ -10358,12 +10360,13 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_amiga_native_action_row_geometry(&view, "A31E");
     expect_amiga_c009_spell_source_frame(
         &view, "A31E spell panel presents original Amiga C009 without PC34 chrome");
-    expect_amiga_c017_inventory_source_frame(
-        &view, "A31E inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_candidate_c026_source_frame(
         &view, "A31E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31E direct APPB handoff reaches a live native C127 mirror");
+    /* F0355 requires a recruited, living champion. */
+    expect_amiga_c017_inventory_source_frame(
+        &view, "A31E inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_f0399_rune_mana(&view);
     expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
