@@ -176,9 +176,13 @@ static int dos_count_edible_inventory_items(
     for (int champion = 0;
          champion < dm2_v1_runtime_get_champion_count(); ++champion) {
         DM2_V1_RuntimeSourceHeroStateReceipt hero_state;
+        int has_action_hand =
+            dm2_v1_runtime_is_item_hand_activable((uint8_t)champion, 0) ||
+            dm2_v1_runtime_is_item_hand_activable((uint8_t)champion, 1);
         if (!dm2_v1_runtime_get_source_hero_state(
                 (uint8_t)champion, &hero_state) || hero_state.cur_hp <= 0)
             continue;
+        if (!has_action_hand) continue;
         for (int slot = 0; slot < 30; ++slot) {
             DM2_V1_RuntimeInventoryIconSource source;
             DM2_V1_GdatWordQueryReceipt food;
@@ -229,6 +233,17 @@ static int dos_resume_food_consume_input(
     int leader_hand_is_food = 0;
     int dead_hand_food = 0;
 
+    /* Casting leaves the source in curactmode 2. Selecting an action hand
+     * returns to the physical-hand mode used by the mouth transaction. */
+    if (view && profile && hero >= 0 && hand < 0) {
+        if (!dm2_v1_runtime_activate_action_hand(hero, 0) &&
+            !dm2_v1_runtime_activate_action_hand(hero, 1)) {
+            fputs("DM2 food input admission failed: no action hand after spell mode\n",
+                  stderr);
+            return 0;
+        }
+        hand = dm2_v1_runtime_get_active_hand();
+    }
     if (!view || !profile || hero < 0 || hand < 0 || hand > 1 ||
         !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
         !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5)) {
@@ -237,8 +252,11 @@ static int dos_resume_food_consume_input(
         return 0;
     }
     if (!dos_count_edible_inventory_items(
-            loader, &edible_inventory_count, &candidate))
+            loader, &edible_inventory_count, &candidate)) {
+        fprintf(stderr, "DM2 food input admission failed: inventory food scan has no loader (profile=%p loader=%p)\n",
+                (void *)profile, (const void *)loader);
         return 0;
+    }
     memset(&source, 0, sizeof(source));
     memset(&food, 0, sizeof(food));
     if (loader && original_hand != 0u && original_hand != 0xffffu) {
@@ -280,15 +298,15 @@ static int dos_resume_food_consume_input(
         candidate.food = food;
     } else {
         if (edible_inventory_count == 0) {
-            puts("SKIP: no living DM2 DOS hero has edible GDAT inventory food");
+            puts("SKIP: no living DM2 DOS hero has edible GDAT food and an activable action hand");
             return 1;
         }
-        /* Food can only be consumed by a living leader. The source
-         * SET_SPELLING_CHAMPION path publishes a live champion as curacthero;
-         * keep the test fixture on the owner of the authenticated food. */
+        /* Food can only be consumed by the active champion. Select one of
+         * that champion's real action hands; spell mode is not hand focus. */
         if (hero != candidate.champion) {
-            if (!dm2_v1_runtime_select_spell_champion(candidate.champion)) {
-                fputs("DM2 food input admission failed: could not select living food owner\n",
+            if (!dm2_v1_runtime_activate_action_hand(candidate.champion, 0) &&
+                !dm2_v1_runtime_activate_action_hand(candidate.champion, 1)) {
+                fputs("DM2 food input admission failed: food owner has no activable action hand\n",
                       stderr);
                 return 0;
             }
@@ -1616,7 +1634,8 @@ done:
  * CHARSHEET eye images. This checks only the eye control, not the survey. */
 static int dos_inventory_eye_hold_check(
     M11_GameViewState *view, const DM2_V1_BootProfile *profile,
-    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer)
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    uint8_t *overlay_mask)
 {
     DM2_V1_GdatRaw4BlitPlacement placement;
     DM2_V1_QueryGdatSummaryImageReceipt summary;
@@ -1625,7 +1644,10 @@ static int dos_inventory_eye_hold_check(
     uint8_t *pixels = dm2_v1_asset_load_image_field(
         loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
         &width, &height, &format);
-    if (!pixels) return 0;
+    if (!pixels || !overlay_mask) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
     memset(&summary, 0, sizeof(summary));
     memset(&placement, 0, sizeof(placement));
     if (!dm2_v1_query_gdat_summary_image_receipt(loader,
@@ -1678,6 +1700,110 @@ static int dos_inventory_eye_hold_check(
                 loader, 0x22f, 1, 1, &values)) {
             dm2_v1_asset_free_pixels(pixels);
             return 0;
+        }
+        {
+            DM2_V1_RuntimeInventorySkillPanel skill_panel;
+            static const uint8_t skill_text[15] = {
+                4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+            };
+            if (!dm2_v1_runtime_get_inventory_skill_panel(&skill_panel)) {
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+            for (int skill = 0; skill < 4; ++skill) {
+                DM2_V1_GdatNameReceipt name;
+                char expanded[DM2_V1_CMDSTR_TEXT_CAP * 2u];
+                int level = skill_panel.major_skill_level[skill];
+                if (level <= 1) continue;
+                if (level > 16) level = 16;
+                if (!dm2_v1_query_cmdstr_name_receipt(
+                        loader, 7, 0, skill_text[level - 2], &name)) continue;
+                char *token = strchr(name.text, 1);
+                if (token && token[1] == '1') {
+                    DM2_V1_GdatNameReceipt class_name;
+                    if (!dm2_v1_query_cmdstr_name_receipt(
+                            loader, 7, 0, skill, &class_name)) continue;
+                    *token = '\0';
+                    snprintf(expanded, sizeof(expanded), "%s%s%s", name.text,
+                             class_name.text, token + 2);
+                } else {
+                    snprintf(expanded, sizeof(expanded), "%s", name.text);
+                }
+                for (size_t i = 0; expanded[i]; ++i) {
+                    unsigned ch = (unsigned char)expanded[i];
+                    if (ch >= 128u) continue;
+                    for (int row = 0; row < 5; ++row)
+                        for (int col = 0; col < 5; ++col) {
+                            int px = labels.destination.x + (int)i * 6 + col;
+                            int py = labels.destination.y + skill * 7 - 4 + row;
+                            if ((font[row * 128 + ch] & (0x10u >> col)) &&
+                                px >= 0 && px < M11_FB_WIDTH && py >= 0 &&
+                                py < M11_FB_HEIGHT)
+                                overlay_mask[(size_t)py * M11_FB_WIDTH +
+                                             (size_t)px] = 1u;
+                        }
+                }
+            }
+            for (int ability = 1; ability <= 6; ++ability) {
+                DM2_V1_GdatNameReceipt name;
+                DM2_V1_SkprojectFmtNumReceipt current, maximum;
+                char max_text[6] = "/";
+                const int baseline = values.destination.y + (ability - 1) * 7;
+                if (dm2_v1_query_cmdstr_name_receipt(
+                        loader, 7, 0, 0x20 + ability, &name)) {
+                    for (size_t i = 0; name.text[i]; ++i) {
+                        unsigned ch = (unsigned char)name.text[i];
+                        if (ch >= 128u) continue;
+                        for (int row = 0; row < 5; ++row)
+                            for (int col = 0; col < 5; ++col) {
+                                int px = labels.destination.x + (int)i * 6 + col;
+                                int py = baseline - 4 + row;
+                                if ((font[row * 128 + ch] & (0x10u >> col)) &&
+                                    px >= 0 && px < M11_FB_WIDTH && py >= 0 &&
+                                    py < M11_FB_HEIGHT)
+                                    overlay_mask[(size_t)py * M11_FB_WIDTH +
+                                                 (size_t)px] = 1u;
+                            }
+                    }
+                }
+                if (dm2_v1_skproject_fmt_num(
+                        (uint16_t)skill_panel.current[ability], 1, 3,
+                        &current) &&
+                    dm2_v1_skproject_fmt_num(
+                        (uint16_t)skill_panel.maximum[ability], 1, 3,
+                        &maximum)) {
+                    memcpy(max_text + 1, maximum.returned_text, 4);
+                    for (size_t i = 0; current.returned_text[i]; ++i) {
+                        unsigned ch = (unsigned char)current.returned_text[i];
+                        if (ch >= 128u) continue;
+                        for (int row = 0; row < 5; ++row)
+                            for (int col = 0; col < 5; ++col) {
+                                int px = values.destination.x + (int)i * 6 + col;
+                                int py = baseline - 4 + row;
+                                if ((font[row * 128 + ch] & (0x10u >> col)) &&
+                                    px >= 0 && px < M11_FB_WIDTH && py >= 0 &&
+                                    py < M11_FB_HEIGHT)
+                                    overlay_mask[(size_t)py * M11_FB_WIDTH +
+                                                 (size_t)px] = 1u;
+                            }
+                    }
+                    for (size_t i = 0; max_text[i]; ++i) {
+                        unsigned ch = (unsigned char)max_text[i];
+                        if (ch >= 128u) continue;
+                        for (int row = 0; row < 5; ++row)
+                            for (int col = 0; col < 5; ++col) {
+                                int px = values.destination.x + 18 +
+                                         (int)i * 6 + col;
+                                int py = baseline - 4 + row;
+                                if ((font[row * 128 + ch] & (0x10u >> col)) &&
+                                    px >= 0 && px < M11_FB_WIDTH && py >= 0 &&
+                                    py < M11_FB_HEIGHT)
+                                    overlay_mask[(size_t)py * M11_FB_WIDTH +
+                                                 (size_t)px] = 1u;
+                            }
+                    }
+                }
+            }
         }
         /* Compare foreground pixels of the first ability label at its
          * source baseline. The skill rows may vary with the selected hero. */
@@ -2585,7 +2711,8 @@ int main(int argc, char **argv)
             return 1;
         }
         puts("PASS: DM2 DOS food/water labels, transparent underlay, and scaled bars match live GDAT/RAW4");
-        if (!dos_inventory_eye_hold_check(&view, profile, loader, framebuffer)) {
+        if (!dos_inventory_eye_hold_check(&view, profile, loader, framebuffer,
+                                          inventory_overlay_mask)) {
             fputs("FAIL: DM2 DOS eye hold or original active image mismatch\n", stderr);
             dm2_v1_asset_free_pixels(pixels);
             free(inventory_overlay_mask);

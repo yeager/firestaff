@@ -14,8 +14,10 @@ input probe used original DOS graphics with synthetic state. Separate
 original-media probes checked both images and their placement. The retail
 M11 path now releases the held eye before the generic squad recompute, which
 otherwise consumed the mouse-up. The authentic eye press/release and active
-image checks pass inside the broader DOS test. Full panel composition remains
-open because that test later finds a CHARSHEET pixel mismatch at (174,56).
+image checks, clipped CHARSHEET frame comparison and close route pass in the
+broader DOS-English real-media test. The frame oracle masks foreground pixels
+from skill and ability text overlays; a complete pixel oracle for every
+dynamic status value remains open.
 
 ## DM2 DOS spell-mode hand sentinel (2026-12-18)
 

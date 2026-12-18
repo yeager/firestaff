@@ -4,16 +4,18 @@ fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test uses the same
 decoded placement as the eye image. The original-media M11 flow now passes
 the source press/release state and the active GDAT image checks. A release
 ordering bug let the generic squad recompute consume the mouse-up; it is
-fixed by handling the held eye before that recompute. The full DOS M11 test
-still finds one CHARSHEET framebuffer mismatch at (174,56) after the eye
-checks. Exact whole-panel composition remains open.
+fixed by handling the held eye before that recompute. The full DOS-English
+M11 real-media test passes the eye press/release, active image, clipped
+CHARSHEET frame comparison and close route. It masks only foreground pixels
+from skill and ability text overlays; full dynamic status-value comparison is
+still open.
 The DOS empty-hand skill panel now draws source GDAT labels, class names,
 levels and abilities at RAW4 anchors. A focused original-GDAT probe with
 injected panel values checked 99 label pixels without mismatches. The
 source's transient skill-change highlighting and random enchantment bonus
 are not represented by this read-only presentation query. The full runtime
-framebuffer test reaches the skill panel but still stops at the (174,56)
-CHARSHEET pixel mismatch noted above.
+framebuffer test now passes its clipped frame comparison; a complete pixel
+oracle for changing skill labels and values remains open.
 The detailed item survey remains unimplemented. Verify it and the full
 runtime path before claiming eye-flow parity. References:
 SKWINDOS/dm2bya.cpp:1995-2058 SKW_24a5_1532 and
