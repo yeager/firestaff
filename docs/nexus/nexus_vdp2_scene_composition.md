@@ -57,11 +57,14 @@ It uses the bounded NBG0/NBG1/NBG2 profile verified at gameplay frame 300.
 NBG0 supports integer bitmap scroll with wrapping at 512 by 256 pixels.
 Its bitmap base comes from MPOFN in 0x20000-byte units, with VRAM
 addresses wrapped to the 512 KiB capture space.
+The 8bpp bitmap also supports BMPNA palette banks and the NBG0 CRAOFA
+offset in 1024-word and 2048-word CRAM modes. Special bitmap priority and
+color-calculation modes remain unsupported.
 NBG1 and NBG2 support integer scroll and select the corresponding A/B/C/D map before fetching the pattern
 name and its priority metadata. The NBG1 layer decoder supports 4bpp and 8bpp.
 The real-data regression also perturbs the scroll and map registers over
-authentic VRAM to exercise all eight NBG0 base selections, all four map
-selectors and both NBG1 formats.
+authentic VRAM to exercise all eight NBG0 base selections, palette and CRAM
+offset combinations, all four map selectors and both NBG1 formats.
 These perturbed states are diagnostic cases, not captured frames.
 Unsupported color calculation and shadow cases are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does

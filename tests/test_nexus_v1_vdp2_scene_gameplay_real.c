@@ -20,6 +20,13 @@ static unsigned word_at(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static uint32_t expanded_rgb555(unsigned word)
+{
+    unsigned r = word & 31U, g = (word >> 5U) & 31U, b = (word >> 10U) & 31U;
+    return UINT32_C(0xff000000) | ((r * 8U + r / 4U) << 16U) |
+        ((g * 8U + g / 4U) << 8U) | (b * 8U + b / 4U);
+}
+
 /* Check bitmap wrapping against authentic VRAM with diagnostic scroll values. */
 static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
                             const uint8_t *registers,
@@ -60,7 +67,24 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
         total_visible += visible;
         total_composed += (unsigned)composed.nbg0_pixels;
     }
-    ok = total_visible > 0 && total_composed > 0;
+    if (!total_visible || !total_composed) goto done;
+    regs[0x3d] &= 0xf8U;
+    for (base = 0; base < 16U; ++base) {
+        unsigned palette = base & 7U, offset = (palette * 3U) & 7U;
+        unsigned mask = base < 8U ? 0x3ffU : 0x7ffU;
+        regs[0x2d] = (uint8_t)palette;
+        regs[0xe5] = (uint8_t)((regs[0xe5] & 0xf8U) | offset);
+        regs[0x0e] = (uint8_t)((regs[0x0e] & 0xcfU) | (base >= 8U ? 0x10U : 0U));
+        if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+            !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed)) goto done;
+        for (x = 0; x < NEXUS_FB_W * NEXUS_FB_H; ++x) {
+            unsigned index = plane->index_buffer[x];
+            unsigned color = ((offset << 8U) + ((palette << 8U) | index)) & mask;
+            if (index && plane->rgba_buffer[x] != expanded_rgb555(word_at(cram + color * 2U)))
+                goto done;
+        }
+    }
+    ok = 1;
 done:
     free(frame); free(plane);
     return ok;

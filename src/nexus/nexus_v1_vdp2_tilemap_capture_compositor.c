@@ -649,7 +649,7 @@ static int decode_verified_nbg0_bitmap_plane(
     uint16_t bmpna;
     uint16_t mpofn;
     uint16_t craofa;
-    unsigned int y, scroll_x, scroll_y;
+    unsigned int y, scroll_x, scroll_y, cram_mode, palette_base, cram_offset;
     unsigned int x;
 
     memset(&receipt, 0, sizeof(receipt));
@@ -669,9 +669,10 @@ static int decode_verified_nbg0_bitmap_plane(
     bmpna = NBG0_REG(0x2cU);
     mpofn = NBG0_REG(0x3cU);
     craofa = NBG0_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
+    cram_mode = (NBG0_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET) >> 12U) & 3U;
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
-        chctla != 0x1013U || (bmpna & 7U) != 0U || (mpofn & ~0x0777U) != 0U ||
-        (craofa & 7U) != 0U || (NBG0_REG(0xf8U) & 7U) != 4U ||
+        chctla != 0x1013U || (bmpna & 0x30U) != 0U || (mpofn & ~0x0777U) != 0U ||
+        cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
         (NBG0_REG(0x70U) & 0xf800U) != 0U || NBG0_REG(0x72U) != 0U ||
         (NBG0_REG(0x74U) & 0xf800U) != 0U || NBG0_REG(0x76U) != 0U ||
         NBG0_REG(0x78U) != 1U || NBG0_REG(0x7aU) != 0U ||
@@ -687,6 +688,8 @@ static int decode_verified_nbg0_bitmap_plane(
     receipt.bitmap_vram_offset = (int)((mpofn & 7U) << 17U);
     scroll_x = NBG0_REG(0x70U) & 0x7ffU;
     scroll_y = NBG0_REG(0x74U) & 0x7ffU;
+    palette_base = (bmpna & 7U) << 8U;
+    cram_offset = (craofa & 7U) << 8U;
     for (y = 0U; y < NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT; ++y) {
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
             size_t source = ((size_t)receipt.bitmap_vram_offset +
@@ -699,8 +702,10 @@ static int decode_verified_nbg0_bitmap_plane(
             if (index == 0U) {
                 ++receipt.transparent_pixels;
             } else {
+                unsigned int color = (cram_offset + (palette_base | index)) &
+                    (cram_mode == 0U ? 0x3ffU : 0x7ffU);
                 plane->rgba_buffer[destination] = cram_to_rgba_ordered(
-                    vdp2_cram + (size_t)index * 2U, register_byte_order);
+                    vdp2_cram + (size_t)color * 2U, register_byte_order);
                 ++receipt.written_pixels;
             }
         }
@@ -1048,10 +1053,10 @@ static int compose_verified_priority_stack(
     if (cram_mode >= 2U ||
         STACK_REG(0x00U) != 0x8000U || STACK_REG(0x20U) != 0x0007U ||
         STACK_REG(0x28U) != 0x1013U || STACK_REG(0x2aU) != 0x0002U ||
-        STACK_REG(0x2cU) != 0U || STACK_REG(0x32U) != 0U ||
+        (STACK_REG(0x2cU) & ~7U) != 0U || STACK_REG(0x32U) != 0U ||
         STACK_REG(0x34U) != 0U || STACK_REG(0x3aU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
-        STACK_REG(0x42U) != 0U || STACK_REG(0xe4U) != 0U ||
+        STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~7U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
         STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||
         STACK_REG(0x11aU) || STACK_REG(0x11cU) || STACK_REG(0x11eU) ||
@@ -1119,10 +1124,15 @@ static int compose_verified_priority_stack(
         uint8_t i2 = nbg2->index_buffer[pixel];
         uint16_t sprite = read_be16(vdp1_framebuffer +
             ((size_t)y * 512U + x) * 2U);
-        if (i0) ymir_stack_consider(plane, pixel, 4U, 2U,
-            NEXUS_V1_VDP2_STACK_LAYER_NBG0,
-            ymir_rgb555_shift(read_vram16_ordered(
-                vdp2_cram + (size_t)i0 * 2U, register_byte_order)));
+        if (i0) {
+            uint32_t color = (((STACK_REG(0xe4U) & 7U) << 8U) +
+                (((STACK_REG(0x2cU) & 7U) << 8U) | i0)) &
+                (cram_mode == 0U ? 0x3ffU : 0x7ffU);
+            ymir_stack_consider(plane, pixel, 4U, 2U,
+                NEXUS_V1_VDP2_STACK_LAYER_NBG0,
+                ymir_rgb555_shift(read_vram16_ordered(
+                    vdp2_cram + (size_t)color * 2U, register_byte_order)));
+        }
         if (i1) {
             uint8_t priority = (uint8_t)((STACK_REG(0xf8U) >> 8U) & 7U);
             priority = (uint8_t)((priority & (uint8_t)~1U) |
