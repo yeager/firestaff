@@ -226,6 +226,83 @@ static void check_advance_resumed_guard(const TheronV1NativeSnapshot *snap,
         }
     }
 }
+/* Optional diagnostic replay. The native clock is the number of completed
+ * frontend FRAME returns. Publication at N affects subsequent guest reads;
+ * it is not the Mednafen INPUT_Frame clock. */
+typedef struct { unsigned frame,hold; uint8_t mask; } WorldReplayEvent;
+typedef struct { WorldReplayEvent event[32]; unsigned count,end; } WorldReplay;
+static bool world_replay_parse(const char *text,WorldReplay *out)
+{
+    static const struct { const char *name; uint8_t mask; } keys[]={
+        {"run",THERON_PAD_RUN},{"i",THERON_PAD_I},{"ii",THERON_PAD_II},
+        {"select",THERON_PAD_SELECT},{"up",THERON_PAD_UP},
+        {"down",THERON_PAD_DOWN},{"left",THERON_PAD_LEFT},{"right",THERON_PAD_RIGHT}};
+    memset(out,0,sizeof *out);
+    if (!text || !*text) return false;
+    if (!strcmp(text,"none")) return true;
+    const char *p=text;
+    while (*p) {
+        const char *at=strchr(p,'@');
+        if (!at || out->count==32) return false;
+        uint8_t mask=0;
+        for (size_t i=0;i<sizeof keys/sizeof keys[0];++i)
+            if ((size_t)(at-p)==strlen(keys[i].name) &&
+                !memcmp(p,keys[i].name,(size_t)(at-p))) mask=keys[i].mask;
+        if (!mask || at[1]<'1' || at[1]>'9') return false;
+        char *end=NULL;
+        unsigned long frame=strtoul(at+1,&end,10),hold=1;
+        if (*end==':') {
+            if (end[1]<'1' || end[1]>'9') return false;
+            hold=strtoul(end+1,&end,10);
+        }
+        if (!frame || !hold || frame>10000 || hold>10000-frame ||
+            (out->count && frame<=out->event[out->count-1].frame) ||
+            (*end && *end!=',')) return false;
+        out->event[out->count++]=(WorldReplayEvent){(unsigned)frame,(unsigned)hold,mask};
+        if (frame+hold>out->end) out->end=(unsigned)(frame+hold);
+        if (!*end) break;
+        p=end+1;
+        if (!*p) return false;
+    }
+    return out->count!=0;
+}
+static uint8_t world_replay_held(const WorldReplay *r,unsigned frame)
+{
+    uint8_t held=0;
+    for (unsigned i=0;i<r->count;++i)
+        if (frame>=r->event[i].frame && frame-r->event[i].frame<r->event[i].hold)
+            held|=r->event[i].mask;
+    return held;
+}
+typedef struct {
+    uint8_t (*original)(void *,uint8_t);
+    void *context;
+    TheronV1ScenePhysicalPad *port;
+    TheronV1NativeSnapshot before;
+    unsigned frame,start,logged,last_frame;
+    uint8_t last_mask,last_select;
+    bool valid,have_last;
+} WorldPadTrace;
+static uint8_t world_pad_sample(void *context,uint8_t held)
+{
+    WorldPadTrace *t=context;
+    uint8_t actual=t->original ? t->original(t->context,held) : held;
+    uint8_t select=t->port ? t->port->select : 0;
+    uint8_t nibble=(uint8_t)(~((select&1u) ? actual>>4 : actual)&15u);
+    if (t->frame>=t->start && t->logged<256 &&
+        (!t->have_last || t->last_frame!=t->frame || t->last_mask!=actual ||
+         t->last_select!=select)) {
+        fprintf(stderr,"WORLD pad-sample native_frame=%u held=%02x sel=%u index=%u nibble=%x "
+            "prior_step_valid=%u prior_step_pc=%04x prior_step_mpr=%02x,%02x,%02x,%02x,%02x,%02x,%02x,%02x\n",
+            t->frame,actual,select,t->port?t->port->read_index:0,nibble,
+            t->valid,t->valid?t->before.cpu.pc:0,
+            t->before.mpr[0],t->before.mpr[1],t->before.mpr[2],t->before.mpr[3],
+            t->before.mpr[4],t->before.mpr[5],t->before.mpr[6],t->before.mpr[7]);
+        ++t->logged;
+        t->have_last=true; t->last_frame=t->frame; t->last_mask=actual; t->last_select=select;
+    }
+    return actual;
+}
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -252,6 +329,7 @@ int main(int argc,char **argv)
     bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
     bool small_font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_SMALL_FONT")!=NULL;
     bool list_service=getenv("FIRESTAFF_THERON_VERIFY_LIST_SERVICE")!=NULL;
+    bool panel_probe=getenv("FIRESTAFF_THERON_VERIFY_PANEL_STAGE")!=NULL;
     bool key_edges=getenv("FIRESTAFF_THERON_VERIFY_KEY_EDGES")!=NULL;
     bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
     bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
@@ -261,22 +339,24 @@ int main(int argc,char **argv)
     bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
     const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
-    if (font_bind || small_font_bind || list_service || run_stage || idle_stage || corrupt_pad || corrupt_stage ||
+    if (font_bind || small_font_bind || list_service || panel_probe || run_stage || idle_stage || corrupt_pad || corrupt_stage ||
         getenv("FIRESTAFF_THERON_WORLD_PROBE") ||
         getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM") ||
         getenv("FIRESTAFF_THERON_NATIVE_FRAME_PPM")) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
     uint8_t *font_card=NULL;
-    if (font_bind || small_font_bind || (list_service && jp) ||
+    if (font_bind || small_font_bind || (list_service && jp) || panel_probe ||
         getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
         const char *card=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-        if (!jp || !card) return 77;
+        const char *world=getenv("FIRESTAFF_THERON_WORLD_PROBE");
+        bool world_script=world && !strcmp(world,"script");
+        if ((!jp && !panel_probe && !world_script) || !card) return 77;
         size_t size=0;
         font_card=load(card,&size);
         assert(size==262656u);
         c.jp_font=font_card+512u+0x10000u;
         c.jp_font_size=THERON_V1_JP_FONT_BYTES;
-        if (small_font_bind || list_service || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
+        if (small_font_bind || list_service || panel_probe || getenv("FIRESTAFF_THERON_WORLD_PROBE")) {
             c.jp_font_small=font_card+512u+0x30000u;
             c.jp_font_small_size=THERON_V1_JP_SMALL_FONT_BYTES;
         }
@@ -742,9 +822,11 @@ int main(int argc,char **argv)
             jp ? 0x555du : 0x54e3u, jp ? 0x54b3u : 0x5439u,
             jp ? 0x54a7u : 0x542du, jp ? 0x54efu : 0x5475u,
             jp ? 0x54f4u : 0x547au, jp ? 0x54fcu : 0x5482u,
-            jp ? 0x551au : 0x54a0u, jp ? 0x53d8u : 0x535eu, jp ? 0x550cu : 0x5492u};
+            jp ? 0x551au : 0x54a0u, jp ? 0x53d8u : 0x535eu, jp ? 0x550cu : 0x5492u,
+            jp ? 0x5251u : 0x5213u, 0x4316u, jp ? 0x7e39u : 0x7e37u,
+            jp ? 0x7cfeu : 0x7cfcu};
         unsigned k85=0;
-        for (steps=0;steps<10000000u && k85<sizeof path85/sizeof path85[0];steps++) {
+        for (steps=0;steps<50000000u && k85<sizeof path85/sizeof path85[0];steps++) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (pc==path85[k85]) {
                 assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
@@ -758,6 +840,33 @@ int main(int argc,char **argv)
                         assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+j)]==
                             (jp ? expected_jp : expected_us)[j]);
                     ++k85;
+                    step_list_probe(s,&game_frames);
+                    continue;
+                }
+                if (k85>=16) {
+                    const uint16_t jp_words[][5]={{0x5518,0x550a,0x54f5,0x0b1e,0x5567},
+                        {0x42bc,0x429c,0x4d60,0,0},
+                        {0x432a,0xba6c,0x42bc,0x429c,0x4d60},
+                        {0x7e3e,0x432a,0xba6c,0x42bc,0x429c}};
+                    const uint16_t us_words[][5]={{0x549e,0x5490,0x547b,0x0b1e,0x54ed},
+                        {0x42bc,0x429c,0x4d60,0,0},
+                        {0x432a,0xba6c,0x42bc,0x429c,0x4d60},
+                        {0x7e3c,0x432a,0xba6c,0x42bc,0x429c}};
+                    unsigned n=k85-16u;
+                    const uint16_t *words=jp ? jp_words[n] : us_words[n];
+                    assert(snap.mpr[2]==0x80u && snap.mpr[3]==(n>=2 ? 0x81u : 0x68u));
+                    if (n>=2) assert(snap.mpr[4]==0x69u);
+                    if (n==3) assert(snap.cpu.sp==0xf3u && snap.cpu.p==2u &&
+                        snap.cpu.a==0u && snap.cpu.x==0u && snap.cpu.y==2u);
+                    unsigned count=n==1 ? 3u : 5u;
+                    for (unsigned j=0;j<count;j++) {
+                        unsigned pos=(uint8_t)(snap.cpu.sp+1u+2u*j);
+                        uint16_t word=(uint16_t)(ram[0x100u+pos] |
+                            ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8));
+                        assert(word==words[j]);
+                    }
+                    ++k85;
+                    if (k85==sizeof path85/sizeof path85[0]) break;
                     step_list_probe(s,&game_frames);
                     continue;
                 }
@@ -1109,7 +1218,19 @@ int main(int argc,char **argv)
      * hooks. A collapsed source service can hide an intermediate PC. */
     const char *world_probe=getenv("FIRESTAFF_THERON_WORLD_PROBE");
     if (world_probe) {
-        assert(jp && (!strcmp(world_probe,"iiup") || !strcmp(world_probe,"control")));
+        assert(!strcmp(world_probe,"script") ||
+            (jp && (!strcmp(world_probe,"iiup") || !strcmp(world_probe,"control"))));
+        WorldReplay replay={0};
+        bool scripted=!strcmp(world_probe,"script");
+        const char *plan=getenv("FIRESTAFF_THERON_WORLD_PROBE_SCRIPT");
+        if (scripted) {
+            if (!world_replay_parse(plan,&replay)) {
+                fprintf(stderr,"WORLD invalid replay script\n");
+                theron_v1_native_frontend_close(s);
+                free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                return 1;
+            }
+        } else assert(!plan);
         const char *when=getenv("FIRESTAFF_THERON_WORLD_PROBE_FRAME");
         assert(when && *when);
         char *end=NULL;
@@ -1119,12 +1240,26 @@ int main(int argc,char **argv)
         static const uint8_t banks[]={0x6d,0x6d,0x6d,0x6d,0x6d,0x6e};
         bool seen[sizeof pcs/sizeof pcs[0]]={false};
         unsigned frames=0,steps=0,position_changes=0;
+        bool diagnostics=getenv("FIRESTAFF_THERON_WORLD_DIAGNOSTICS")!=NULL;
+        unsigned stop=stimulus+30u;
+        if (scripted && replay.end+30u>stop) stop=replay.end+30u;
+        WorldPadTrace trace={0};
+        trace.start=stimulus;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<500000000u && frames<stimulus+30u) {
+        while (steps++<500000000u && frames<stop) {
             TheronV1NativeSnapshot snap={0};
             bool valid=theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid;
+            if (scripted && theron_v1_native_frontend_game_started(s)) {
+                TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
+                if (port && port->sample_held!=world_pad_sample) {
+                    trace.original=port->sample_held; trace.context=port->sample_context;
+                    trace.port=port;
+                    port->sample_held=world_pad_sample; port->sample_context=&trace;
+                }
+                trace.frame=frames; trace.valid=valid; trace.before=snap;
+            }
             uint8_t x=ram[0x40], y=ram[0x41];
-            if (frames>=stimulus && valid) {
+            if (jp && frames>=stimulus && valid) {
                 for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
                     if (!seen[i] && snap.cpu.pc==pcs[i] && snap.mpr[6]==banks[i]) {
                         seen[i]=true;
@@ -1155,9 +1290,34 @@ int main(int argc,char **argv)
                  * stimulus uses the absolute native frame count. */
                 uint8_t held=frames<=240u ? THERON_PAD_RUN :
                     frames>270u && (frames-271u)%60u<20u ? THERON_PAD_I : 0;
-                if (frames>=stimulus) held=frames<stimulus+8u &&
+                if (scripted) held=world_replay_held(&replay,frames);
+                else if (frames>=stimulus) held=frames<stimulus+8u &&
                     !strcmp(world_probe,"iiup") ? THERON_PAD_II|THERON_PAD_UP : 0;
                 assert(theron_v1_native_frontend_pad(s,held,true));
+                if (diagnostics && frames>=stimulus-2u && frames<=stimulus+10u) {
+                    TheronV1NativeSnapshot end_snap={0};
+                    if (theron_v1_native_frontend_snapshot(s,&end_snap) && end_snap.cpu_valid) {
+                        unsigned bank=end_snap.mpr[end_snap.cpu.pc>>13];
+                        unsigned physical=bank*8192u+(end_snap.cpu.pc&8191u);
+                        unsigned bank6=end_snap.mpr[6];
+                        bool dispatch=bank6==0x6du &&
+                            !memcmp(cd+(0x6du-0x68u)*8192u+0x1395u,
+                                (const uint8_t[]){0x20,0xb0,0xd3},3);
+                        bool copy=bank6==0x6eu &&
+                            !memcmp(cd+(0x6eu-0x68u)*8192u+0x1fcu,
+                                (const uint8_t[]){0x73,0xb4,0x20,0x40,0x20,0x02,0x00},7);
+                        fprintf(stderr,"WORLD frame-end=%u next-held=%02x master=%llu "
+                            "phase=%u irq=%u pc=%04x physical=%06x mpr="
+                            "%02x,%02x,%02x,%02x,%02x,%02x,%02x,%02x "
+                            "dispatch-code=%u copy-code=%u active=%02x,%02x,%02x "
+                            "pad-latch=%02x command=%02x\n",
+                            frames,held,(unsigned long long)theron_v1_native_frontend_master(s),
+                            (unsigned)end_snap.phase,end_snap.irq_active,end_snap.cpu.pc,physical,
+                            end_snap.mpr[0],end_snap.mpr[1],end_snap.mpr[2],end_snap.mpr[3],
+                            end_snap.mpr[4],end_snap.mpr[5],end_snap.mpr[6],end_snap.mpr[7],
+                            dispatch,copy,ram[0x40],ram[0x41],ram[0x3f],ram[0x8b8],ram[0xbb]);
+                    }
+                }
                 assert(theron_v1_native_frontend_next_frame(s));
             }
         }
@@ -1169,11 +1329,59 @@ int main(int argc,char **argv)
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
         /* Control measures spontaneous changes. A shared TII or position
          * change alone is not proof of movement. */
-        bool ok=frames>=stimulus+30u && (!strcmp(world_probe,"control") ||
+        bool ok=frames>=stop && (scripted || !strcmp(world_probe,"control") ||
             (complete && position_changes));
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return ok ? 0 : 1;
+    }
+    if (panel_probe) {
+        /* Use the same physical input cadence as the native source probe.
+         * The directory entry is the expected checkpoint. */
+        const uint16_t endpoint=jp ? 0x7c80u : 0x7c7eu;
+        bool dispatch=false;
+        unsigned frames=0,game_frames=0,steps=0;
+        TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
+        while (frames<1200u && steps++<200000000u) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==0x4316u || pc==endpoint) {
+                TheronV1NativeSnapshot snap={0};
+                if (theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid &&
+                    snap.mpr[2]==0x80u && snap.mpr[3]==(pc==0x4316u ? 0x68u : 0x81u) &&
+                    snap.mpr[4]==0x69u) {
+                    if (pc==0x4316u) dispatch=true;
+                    else {
+                        const uint8_t expected[]={0x2a,0x43,0x6d,0x14,0xbc,0x42,0x9c,0x42,0x60,0x4d};
+                        assert(dispatch && snap.cpu.sp==0xf5u && snap.cpu.p==0u &&
+                            snap.cpu.a==0x2au && snap.cpu.x==(jp ? 0x80u : 0x7eu) &&
+                            snap.cpu.y==2u);
+                        for (unsigned j=0;j<sizeof expected;j++)
+                            assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+j)]==expected[j]);
+                        theron_v1_native_frontend_close(s);
+                        free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                        puts("PASS: live source panel directory boundary");
+                        return 0;
+                    }
+                }
+            }
+            result=theron_v1_native_frontend_step(s,200);
+            if (result==THERON_FRONTEND_AUDIO) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                assert(theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX));
+            } else if (result==THERON_FRONTEND_FRAME) {
+                ++frames;
+                if (theron_v1_native_frontend_game_started(s)) ++game_frames;
+                uint8_t held=game_frames && game_frames<=240u ? THERON_PAD_RUN :
+                    game_frames>270u && (game_frames-271u)%60u<20u ? THERON_PAD_I : 0;
+                assert(theron_v1_native_frontend_pad(s,held,true));
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+                assert(theron_v1_native_frontend_next_frame(s));
+            } else if (result!=THERON_FRONTEND_STEP) break;
+        }
+        fprintf(stderr,"Panel probe stopped pc=%04x result=%d frames=%u dispatch=%d\n",
+            theron_v1_native_frontend_pc(s),result,frames,dispatch);
+        return 1;
     }
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
@@ -1678,7 +1886,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5492u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0xe054u));
         }
         if (idle_stage) {
 

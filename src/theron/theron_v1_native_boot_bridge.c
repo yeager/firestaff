@@ -40,7 +40,7 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done;
+    bool ram_graphics,ram_done,bm_loaded;
     TheronV1CddaPlayContinuation play_continuation;
     bool ad_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     char track_md5[33];
@@ -434,6 +434,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_STAGE2_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
         }
         b->poll_due=false;
+        if (b->bm_loaded) {
+            TheronV1BmReadResult q=theron_v1_syscard_bm_read_empty_poll(&t->bm_read,&h->cpu);
+            if (q==THERON_BM_READ_RETURNED) {
+                t->bm_read=(TheronV1BmReadEmpty){0};
+                t->bm_active=false; t->service_wait=false;
+                b->bm_loaded=false; b->previous=h->cpu.p; b->phase=BOOT_LOADED;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (q==THERON_BM_READ_HIGH || q==THERON_BM_READ_LOW) return THERON_BOOT_BRIDGE_STEP;
+            return fail(b);
+        }
         r=b->bm.prefix.deleting ? theron_v1_cold_stage2_timed_bm_delete_poll(t) :
             theron_v1_cold_stage2_timed_bm_read_poll(t);
         if (r==THERON_STAGE2_TIMED_READY) return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
@@ -640,6 +651,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_STAGE2_TIMED_READY)
                 return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
             return advance_result(b,r);
+        }
+        if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe04eu || h->cpu.pc==0xe054u)) {
+            /* The loaded game retains its own caller frame across the
+             * source-owned backup service and resumes there after polling. */
+            if (t->service_wait) return fail(b);
+            t->service_wait=true;
+            if (!theron_v1_native_bm_begin(&b->bm,t,h->cpu.pc==0xe054u,b->speed)) {
+                t->service_wait=false; return boundary(b,0);
+            }
+            b->bm_loaded=true; b->previous=p; b->phase=BOOT_BM;
+            return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && (b->fade_active || h->cpu.pc==0xe02du)) {
             unsigned cycles=0;

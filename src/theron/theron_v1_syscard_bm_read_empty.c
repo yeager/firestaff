@@ -39,18 +39,51 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
         !b->storage.read_other || !b->storage.write_other || b->backup_enabled ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
         cpu->pc!=(deleting ? 0xe054u : 0xe04eu) || (cpu->p&0x28u) ||
-        !frame(b,cpu->sp,0,deleting ? 0x74 : 0x65,0x41) || !frame(b,cpu->sp,2,0xe5,0x40) ||
-        !frame(b,cpu->sp,4,0x4f,0x40) ||
-        !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || lo!=0xac || hi!=0x41 ||
-        !rd(b,0x20f3,cr) || !rd(b,0x20f7,&sel))
-        return false;
+        !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || !rd(b,0x20f3,cr) ||
+        !rd(b,0x20f7,&sel)) return false;
     (void)sel;
-    /* Admit the actual stage-two length $0199 and zero offset only. */
-    static const uint8_t request_tail[]={0x99,0x01,0x00,0x00};
-    for (unsigned i=0;i<sizeof request_tail;i++) {
+    bool stage=frame(b,cpu->sp,0,deleting ? 0x74 : 0x65,0x41) &&
+        frame(b,cpu->sp,2,0xe5,0x40) && frame(b,cpu->sp,4,0x4f,0x40) &&
+        lo==0xac && hi==0x41;
+    /* The later game call uses its own filename and destination. The
+     * source's empty directory path never dereferences either buffer. */
+    bool jp=lo==0x74;
+    bool game=b->mpr[3]==0x81 && b->mpr[4]==0x69 && hi==0x7c &&
+        (lo==0x72 || lo==0x74) &&
+        frame(b,cpu->sp,0,deleting ? (jp ? 0x0f : 0x0d) : (jp ? 0x00 : 0xfe),
+              deleting ? 0x7d : (jp ? 0x7d : 0x7c)) &&
+        frame(b,cpu->sp,2,jp ? 0x3e : 0x3c,0x7e) &&
+        frame(b,cpu->sp,4,0x2a,0x43) && frame(b,cpu->sp,6,0x6c,0xba) &&
+        frame(b,cpu->sp,8,0xbc,0x42) && frame(b,cpu->sp,10,0x9c,0x42) &&
+        frame(b,cpu->sp,12,0x60,0x4d);
+    /* The panel's zero-state initializer calls BM_READ and BM_DELETE
+     * from a separate BSR frame. Its outer stage frames remain live. */
+    bool panel=b->mpr[3]==0x81 && b->mpr[4]==0x69 && hi==0x7c &&
+        (lo==0x72 || lo==0x74) &&
+        frame(b,cpu->sp,0,deleting ? (jp ? 0x4e : 0x4c) : (jp ? 0x43 : 0x41),0x7d) &&
+        frame(b,cpu->sp,2,jp ? 0xd9 : 0xd7,0x7c) &&
+        frame(b,cpu->sp,4,0x2a,0x43) && frame(b,cpu->sp,6,0x6d,0x14) &&
+        frame(b,cpu->sp,8,0xbc,0x42) && frame(b,cpu->sp,10,0x9c,0x42) &&
+        frame(b,cpu->sp,12,0x60,0x4d);
+    if (!stage && !game && !panel) return false;
+    static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
+    static const uint8_t game_tail[]={0x88,0x00};
+    if (panel) {
+        static const uint8_t tail[]={0x99,0x01,0x00,0x00};
         uint8_t v;
-        if (!rd(b,(uint16_t)(0x20fcu+i),&v) || v!=request_tail[i])
-            return false;
+        if (!rd(b,0x20fa,&v) || v!=(jp ? 0x4b : 0x49) ||
+            !rd(b,0x20fb,&v) || v!=0x7e) return false;
+        for (unsigned i=0;i<sizeof tail;i++)
+            if (!rd(b,(uint16_t)(0x20fcu+i),&v) || v!=tail[i]) return false;
+    } else if (game) {
+        uint8_t v;
+        if (!rd(b,0x20fa,&v) || v!=(jp ? 0x4b : 0x49) ||
+            !rd(b,0x20fb,&v) || v!=0x7e) return false;
+        for (unsigned i=0;i<sizeof game_tail;i++)
+            if (!rd(b,(uint16_t)(0x20fcu+i),&v) || v!=game_tail[i]) return false;
+    } else for (unsigned i=0;i<sizeof stage_tail;i++) {
+        uint8_t v;
+        if (!rd(b,(uint16_t)(0x20fcu+i),&v) || v!=stage_tail[i]) return false;
     }
     const uint8_t *ram=b->storage.backup_ram;
     if (!ram || b->storage.backup_size<2048) return false;
@@ -101,8 +134,12 @@ static TheronV1BmReadResult begin(
                 b->mpr[i]!=(i==4 ? 0xf7 : prefix->mpr[i]))
                 return THERON_BM_READ_UNSUPPORTED;
     }
-    s->bus=b; s->sp=initial->sp; s->phase=0xff;
-    s->return_address=deleting ? 0x4174 : 0x4165;
+    s->bus=b; s->sp=initial->sp; s->phase=0xff; s->deleting=deleting;
+    if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(initial->sp+1u)),&lo) ||
+        !rd(b,(uint16_t)(0x2100u|(uint8_t)(initial->sp+2u)),&hi))
+        return THERON_BM_READ_ERROR;
+    s->return_address=(uint16_t)(lo|((uint16_t)hi<<8));
+    if (!rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi)) return THERON_BM_READ_ERROR;
     TheronV1ColdCpu c=*cpu;
     uint8_t saved[8],v;
     memcpy(saved,b->mpr,8);
@@ -183,8 +220,8 @@ TheronV1BmReadResult theron_v1_syscard_bm_read_empty_poll(
     if (s->signature_unwind) {
         if (!pop(b,cpu,&lo) || !pop(b,cpu,&hi) || lo!=0x43 || hi!=0xfc ||
             !pop(b,cpu,&lo) || !pop(b,cpu,&hi) ||
-            lo!=(s->return_address==0x4165 ? 0xe5 : 0x1c) ||
-            hi!=(s->return_address==0x4165 ? 0xf8 : 0xfa))
+            lo!=(s->deleting ? 0x1c : 0xe5) ||
+            hi!=(s->deleting ? 0xfa : 0xf8))
             return THERON_BM_READ_ERROR;
         cpu->a=0xff; nz(cpu,cpu->a);
     } else if (s->read_result ? cpu->a>2 : cpu->a!=1) return THERON_BM_READ_ERROR;

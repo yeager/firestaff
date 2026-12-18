@@ -14814,3 +14814,21 @@ The live callback now follows the source delay and VDC stream. Native scanout
 tracks whether the last presented image describes the latest scan. Pointer
 steering and clicks require a current image after a suppressed scan, while
 the last complete framebuffer remains available for presentation.
+
+## 2026-12-18 — follow the backup-memory read and delete callers
+
+The native path follows the regional backup-memory dispatcher and its
+signature check. An unformatted device returns through the source-defined
+read or delete caller frame. Paired live tests cover the handoff and
+isolated tests cover both caller types. The offline checker compares the
+bounded instruction owners against authenticated Track 02 bytes.
+
+The source panel now follows its three pad polls and conditional countdown.
+The regional callers retain the original return frames and update the
+live countdown byte. The zero-state directory initializer reaches the
+read service and the delete boundary with the original caller frames.
+Populated-directory deletion remains under development.
+
+The selected-list path also follows the additional source scan caller and
+its immediate command check. The native source owner preserves the saved
+list pointer and the outer return frame.

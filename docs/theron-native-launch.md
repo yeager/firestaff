@@ -801,3 +801,34 @@ The optional native frontend world diagnostic accepts
 It requires the original JP media and System Card font source. The diagnostic
 reports bank-qualified boundaries and coordinate changes. A shared routine or
 an isolated coordinate change does not establish dungeon movement parity.
+
+The backup-memory read and delete paths preserve the source caller frame
+when the device signature is absent. The native frontend checks the live
+regional handoff, and the offline checker covers the bounded dispatcher
+instructions. Device behavior beyond the implemented boundary remains
+under development.
+
+For a native input diagnostic, set `FIRESTAFF_THERON_WORLD_PROBE=script`,
+`FIRESTAFF_THERON_WORLD_PROBE_FRAME` and
+`FIRESTAFF_THERON_WORLD_PROBE_SCRIPT`. The script is a comma-separated
+sequence such as `run@400:297,i@728:20,ii@941:20,up@942:20`.
+Each event specifies a button, an absolute native frame and a duration.
+Use `none` for an empty script. Script mode accepts either regional disc;
+the fixed bank-boundary checks remain JP-specific. Optional
+`FIRESTAFF_THERON_WORLD_DIAGNOSTICS=1` records frame-end state near
+the selected frame. Pad samples are logged separately. Native frame counts
+and emulator frame counts have different origins and cannot be equated
+without a measured alignment. These diagnostics do not establish movement
+parity.
+
+The backup panel follows the source's repeated pad polls and countdown.
+Its native owner preserves the regional return frames. The paired live
+handoff reaches JP $7C80 / US $7C7E.
+
+The registered `theron_v1_native_panel_stage_jp` and
+`theron_v1_native_panel_stage_us` tests use the private System Card font
+source and original disc data to check the live panel entry and caller
+stack. The zero-state initializer preserves the separate read and delete
+frames. The live initializer reaches the populated-directory delete
+boundary. The selected-list scan has an additional source caller with its
+saved pointer and command check.

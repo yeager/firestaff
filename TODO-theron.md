@@ -3583,9 +3583,30 @@ verify native dungeon scanout and interactive keyboard and mouse play.
 
 ## 2026-12-18 — verify the live scene after the item callback
 
-Continue beyond JP $550C / US $5492 and verify native dungeon scanout and
+Continue the live scene path and verify native dungeon scanout and
 interactive keyboard and mouse play against original media. The optional
 world probe still needs a bank-qualified movement and no-input comparison.
 At native frame 4430, the JP control and II+up runs reported no coordinate
 changes or sampled world-route boundaries. The native and reference frame
 origins and physical-pad consumption still need to be aligned.
+
+## 2026-12-18 — continue the backup-memory dispatcher
+
+Continue after JP $755F / US $755D through the source VBlank wait and
+pad read. Verify the resulting native path through dungeon scanout and
+keyboard and mouse movement against the original media.
+
+The repeated backup-panel polls reach JP $7C80 / US $7C7E in the
+paired live probe. The initializer reads the existing record and currently
+stops at the populated-directory delete call $E054. Implement that source
+path, then verify dungeon scanout and movement with keyboard and mouse.
+
+The scripted native input probe reaches the selected-list command check.
+Continue the source path after JP $5AF4 / US $5A72 and compare the actual
+pad reads and scanout with the reference at corresponding guest events.
+
+The paired scripted native probe reaches $5AF6 / $5A74 after the
+selected-list scan. The test observes the requested pad nibbles near the
+reference input events, but the native probe stops before dungeon movement.
+The recorded reference and native frame clocks still need alignment by guest
+events and scanout.

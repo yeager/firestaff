@@ -71,6 +71,72 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
     CHECK(cpu.pc==0xe04e);
     TheronV1ColdCpu entry=cpu;
     TheronV1BmReadEmpty service={0};
+    if (timed>=5 && timed<=8) {
+        /* Source-defined call frames for stage-two and loaded-game BM
+         * read/delete. A blank physical backup takes the failed HUBM
+         * signature unwind before any directory data is accessed. */
+        bool game=timed>=7, deleting=(timed&1u)==0;
+        bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+                !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
+        memset(backup,0,sizeof backup);
+        cpu.pc=deleting ? 0xe054u : 0xe04eu;
+        if (game) {
+            CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x81));
+            CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x69));
+            const uint16_t frames[]={deleting ? (jp ? 0x7d0fu : 0x7d0du) :
+                (jp ? 0x7d00u : 0x7cfeu),jp ? 0x7e3eu : 0x7e3cu,
+                0x432a,0xba6c,0x42bc,0x429c,0x4d60};
+            for (unsigned i=0;i<sizeof frames/sizeof frames[0];i++) {
+                main[0x100u|(uint8_t)(cpu.sp+1u+2u*i)]=(uint8_t)frames[i];
+                main[0x100u|(uint8_t)(cpu.sp+2u+2u*i)]=(uint8_t)(frames[i]>>8);
+            }
+            main[0xf8]=jp ? 0x74 : 0x72;
+            main[0xf9]=0x7c;
+            main[0xfa]=jp ? 0x4b : 0x49;
+            main[0xfb]=0x7e;
+            main[0xfc]=0x88; main[0xfd]=0;
+        } else if (deleting) {
+            main[0x100u|(uint8_t)(cpu.sp+1u)]=0x74;
+            main[0x100u|(uint8_t)(cpu.sp+2u)]=0x41;
+        }
+        TheronV1ColdCpu initial=cpu;
+        uint8_t initial_mpr[8]; memcpy(initial_mpr,bus.mpr,8);
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); CHECK(vdc);
+        theron_v1_vdc_device_init(vdc);
+        TheronV1VdcDisplayClock video={0};
+        TheronV1HostLineClock line={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1HostAudioClockBridge bridge={0};
+        uint8_t control=0;
+        CHECK(theron_v1_vdc_display_frame_begin(&video,vdc));
+        CHECK(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,scan,NULL));
+        CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+        CHECK(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
+        TheronV1SceneColdHost host={.bus=bus,.cpu=cpu,.bound=true};
+        TheronV1ColdStage2Timed stage={.host=&host,.audio=&bridge,
+                                      .bound=true,.service_wait=true};
+        TheronV1NativeBmCoordinator coord={0};
+        CHECK(theron_v1_native_bm_begin(&coord,&stage,deleting,THERON_CPU_CLOCK_HIGH));
+        TheronV1CpuIrqSample idle={0};
+        TheronV1NativeBmResult result=THERON_NATIVE_BM_STEP;
+        unsigned steps=0;
+        while (result==THERON_NATIVE_BM_STEP && steps++<200)
+            result=theron_v1_native_bm_step(&coord,idle,speed,&q,20);
+        CHECK(result==THERON_NATIVE_BM_WAIT && stage.bm_read.signature_unwind &&
+              stage.bm_read.deleting==deleting);
+        cpu=host.cpu; service=stage.bm_read;
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_HIGH);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_LOW);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_LOW);
+        CHECK(theron_v1_syscard_bm_read_empty_poll(&service,&cpu)==THERON_BM_READ_RETURNED);
+        uint16_t resume=game ? (deleting ? (jp ? 0x7d10u : 0x7d0eu) :
+            (jp ? 0x7d01u : 0x7cffu)) : (deleting ? 0x4175u : 0x4166u);
+        CHECK(cpu.pc==resume && cpu.sp==(uint8_t)(initial.sp+2u) &&
+              cpu.a==0xff && (cpu.p&0x80) && !(cpu.p&4) &&
+              !memcmp(host.bus.mpr,initial_mpr,8) && !host.bus.backup_enabled);
+        for (unsigned i=0;i<sizeof backup;i++) CHECK(!backup[i]);
+        free(vdc); ok=true; goto done;
+    }
     if (timed==4) {
         const char *path=getenv("FIRESTAFF_THERON_BRAM_RESTART_JP");
         if (!path || strcmp(md5,THERON_TRACK02_MD5_JP_BIN)) { ok=true; goto done; }
@@ -300,7 +366,7 @@ int main(void)
     const char *ids[]={THERON_TRACK02_MD5_JP_BIN,THERON_TRACK02_MD5_JP_ISO,THERON_TRACK02_MD5_US_BIN,THERON_TRACK02_MD5_US_ISO};
     unsigned n=0;
     for (unsigned i=0;i<4;i++) if (paths[i]) {
-        for (unsigned mode=0;mode<5;mode++)
+        for (unsigned mode=0;mode<9;mode++)
             if (!run(paths[i],ids[i],getenv(i<2 ? "FIRESTAFF_THERON_BRAM_JP" : "FIRESTAFF_THERON_BRAM_US"),mode)) return 1;
         ++n;
     }

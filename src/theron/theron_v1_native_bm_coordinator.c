@@ -93,10 +93,17 @@ TheronV1NativeBmResult theron_v1_native_bm_step(TheronV1NativeBmCoordinator *c,
         }
         if (r!=THERON_BM_BODY_READY) goto fault;
         if (!c->prefix.startup_target) {
+            uint8_t lo,hi;
+            uint8_t sp=c->prefix.initial.sp;
+            if (!theron_v1_scene_cold_bus_read(&t->host->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(sp+1u)),&lo) ||
+                !theron_v1_scene_cold_bus_read(&t->host->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(sp+2u)),&hi)) goto fault;
             t->bm_read=(TheronV1BmReadEmpty){.bus=&t->host->bus,
-                .sp=c->prefix.initial.sp,.phase=0,
-                .return_address=c->prefix.deleting ? 0x4174 : 0x4165,
-                .signature_unwind=c->body.signature_unwind,.read_result=c->read_body};
+                .sp=sp,.phase=0,
+                .return_address=(uint16_t)(lo|((uint16_t)hi<<8)),
+                .signature_unwind=c->body.signature_unwind,.read_result=c->read_body,
+                .deleting=c->prefix.deleting};
             t->bm_active=true; c->active=false;
             return THERON_NATIVE_BM_WAIT;
         }
