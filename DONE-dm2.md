@@ -1558,3 +1558,43 @@ fail-closed, and other platform variants remain open.
 ## Creature direction on the magic map (2026-12-17)
 
 The map and scout centering now read DB4 direction from the source word in the edition's byte order. The record-pool regression covers all four directions in both byte orders. Original frame comparison remains open.
+
+## DOS magic-map production rendering (2026-12-18)
+
+`dm2_runtime_draw_magic_map` is the production PC-DOS M11 panel renderer and
+is called from `dm2_v1_runtime_render_frame`. It draws the live container
+panel, eligible hand-action icons and rune controls, then uses the retained
+SKSave/dungeon owners and GDAT atlases to render the bounded visible map grid,
+destination/teleporter markers, tile records, creatures, missiles and clouds.
+`dm2_v1_runtime_click_magic_map` applies the matching DOS scout destination
+transaction. This is separate from the callback-only
+`dm2_v1_draw_majic_map` helper, whose map-grid completion receipt remains
+unbound.
+
+The retail DOS real-media regression passed with seven map-panel/scout cases
+and six map-overlay cases. It checks opened-vs-closed frame changes, source
+label glyph pixels, marker pixels against the authentic container GDAT atlas,
+destination clicks, and overlay changes. It exercises an in-memory fixture
+derived from the supplied original archive/save; it is not an unmodified
+same-pose comparison against an original-executable screenshot.
+
+Remaining work: add and verify native map-panel owners for Mac, Amiga and FM
+Towns/other supported editions; finish and source-test record-bearing tile
+summary/material branches; compare corresponding frames from the original
+game where available. DOS success does not establish those routes or full
+map-chip parity.
+
+## DOS inventory poison status HUD (2026-12-18)
+
+Corrected the poison-status owner to match PC-DOS `SKW_DRAW_FOOD_WATER_POISON_PANEL`
+and SKProject SPX-v5 `DRAW_FOOD_WATER_POISON_PANEL`: the hero's `poisoned`
+timer count gates both the poison label and bar, while `poison` supplies the
+amount. The bar uses RAW4 rectangle `0x1f3`, palette index 8, floor 0 and
+maximum `0x0c00`. The runtime hero receipt now exposes the source counter.
+
+The registered `dm2_v1_dos_m11_poison_hud_real_media` test passes against the
+retail DOS-English archive. It starts two independent resume sessions and
+mutates only their in-memory SKSAVE candidates. The zero-count case checks
+that the poison label remains at the panel underlay; the active case checks
+the GDAT label pixels and transparency plus the scaled RAW4 bar pixels. The
+test also fails if rect `0x1f3` is absent. Original save bytes are not written.

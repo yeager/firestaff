@@ -21,21 +21,19 @@ SKWINDOS/dm2byb.cpp:948-965
 SKW_CLICK_INVENTORY_EYE and dm2bye.cpp:1095-1129
 SKW_DRAW_PLAYER_STAT_DISP.
 
-2026-12-17 DM2 DOS inventory food/water panel: production M11 now binds
-the source inventory-eye champion's live food, water, and poison values,
-draws category-7 food/water labels and source-scaled bars, and draws the
-poison label only while PoisonValue is nonzero. PC DOS source explicitly
-omits the poison bar because its required rectangle is unavailable. Label
-placement now follows the GDAT image dimensions through QUERY_BLIT_RECT;
-bar placement follows the linked RAW4 RECT_9 through SCALE_RECT. IMG9 8bpp
-labels retain direct palette indices; 4bpp labels use their GDAT palette.
-The DOS-English real-media test compares label pixels and transparency
-underlay, food/water fill and two-pixel black bar offsets, and the panel
-background outside those overlays. It passes. This proves the current DOS
-English New Game panel; it does not verify active poison text, French DOS,
-other platforms, same-pose screenshot parity, food consumption in this New
-Game party (it has no edible inventory item), or HP/stamina/mana text. Those
-remain open alongside item names and non-DOS inventory presentation.
+2026-12-17 DM2 DOS inventory food/water panel (updated 2026-12-18): production
+M11 binds the source inventory-eye champion and draws category-7 labels and
+RAW4-scaled bars. The earlier conclusion that DOS omits the poison bar was
+incorrect: the retail RAW4 table contains rect `0x1f3`. The source uses
+`hero.poisoned` to gate both poison label and bar, then scales `hero.poison`
+from 0 to `0x0c00`; the M11 path now follows those fields and draws the bar
+with source color 8. `dm2_v1_dos_m11_poison_hud_real_media` passes against the
+retail DOS-English archive with two read-only in-memory SKSAVE candidates:
+zero count verifies the poison label remains at its real panel underlay, and
+positive count verifies label pixels, transparency and the RAW4 poison bar.
+Remaining UI gaps include French DOS, other platform routes, same-pose
+original-executable comparison, food consumption when the save has no edible
+item, HP/stamina/mana text, and item names.
 References: SKProject `SKWINSPX/src/v4/skguidrw.cpp` (`DRAW_FOOD_WATER_POISON_PANEL`,
 `DRAW_POWER_STAT_BAR`), `skbltgfx.cpp` (`SCALE_RECT`), and
 `c_xrect.cpp`/Firestaff's translated RAW4 query path.
@@ -3680,18 +3678,12 @@ routine owns gameplay UI behavior; both are now `PARTIAL`. All four active
 DOS/SPX definitions also remain `PARTIAL` until their source state gates,
 remaining panels, callbacks, and supported platform routes are covered.
 
-2026-12-16 DM2 DOS food/water/poison HUD follow-up: the source-shaped
-`DM2_DRAW_FOOD_WATER_POISON_PANEL` receipt and compatibility helper are not a
-production panel. `dm2_runtime_populate_hud_party` binds live food/water/poison
-only while its stat bridge reads `source_party`; `DM2_V1_HudPartyState` and the
-DOS M11 renderer do not retain the selected panel mode or draw category-7
-images, food/water bars, labels, and conditional poison from authentic GDAT.
-`REFRESH_PLAYER_STAT_DISP` remains partial, and the named-symbol ledger's
-`IMPLEMENTED_PARITY` label was incorrect; both now record this feature as
-partial. Next, bind the source panel mode and selected hero through the real
-DOS UI event path, then admit authenticated rect/image/palette commands and
-compare a live panel capture with the original. Do not infer this panel from
-`party.curactmode` or a selected portrait alone.
+2026-12-16 DM2 DOS food/water/poison HUD follow-up (historical; superseded by
+the 2026-12-18 production-panel and poison-bar verification above): the
+source-shaped receipt was initially disconnected from M11. The later DOS
+renderer now uses the selected inventory-eye hero and authentic GDAT/RAW4
+materials. `REFRESH_PLAYER_STAT_DISP` and non-DOS/platform definitions remain
+partial; this historical note does not describe the current DOS path.
 
 2026-11-02 SKProject 14cd_102e audit correction:
 Compared DOS, SPX v4, SPX v5 and SKULLWIN recursive creature item counters.
@@ -3705,22 +3697,23 @@ IMPLEMENTED_PARITY disposition overstated completion; it and the active
 DOS/SPX definitions are now PARTIAL pending exact variant behavior and
 supported-platform route coverage.
 
-2026-11-02 SKProject magical-map rendering recheck: DOS `SKW_DRAW_MAJIC_MAP`/`SKW_29ee_1946`/`SKW_DRAW_MAP_CHIP`, SPX v4 `DRAW_MAJIC_MAP`/`_29ee_1946`/`DRAW_MAP_CHIP`, and both SPX v5 map renderer units establish panel flags, map origin/direction/destination markers, and render visible tiles. Firestaff's mapped GUI helpers are incomplete stubs: the grid only fills a background rectangle, map-chip drawing has placeholder comments, and the panel never calls the grid renderer. The SKProject-core receipt only describes requested side effects and has no production caller. Keep all source definitions partial pending a source-backed live panel/grid/chip renderer joined to the click transaction and supported platform routes.
+2026-11-02 SKProject magical-map rendering recheck (historical; superseded by the DOS runtime work recorded in `DONE-dm2.md`): DOS `SKW_DRAW_MAJIC_MAP`/`SKW_29ee_1946`/`SKW_DRAW_MAP_CHIP`, SPX v4 `DRAW_MAJIC_MAP`/`_29ee_1946`/`DRAW_MAP_CHIP`, and both SPX v5 map renderer units establish panel flags, map origin/direction/destination markers, and render visible tiles. The callback-only compatibility helpers described here remain incomplete, but a separate production M11 DOS renderer now draws the live panel and supported map-chip layers. The remaining gap is edition/platform coverage and unverified record-bearing tile/material branches, not absence of a DOS renderer.
 
-2026-11-27 SKProject `DRAW_MAJIC_MAP` source-order follow-up: the helper now draws command slots `0..min(v1e0b7a,3)-1` before direction controls using an explicit live-count callback, matching the three-entry `v1e0b40` source array. The map-grid completion callback remains unbound in production M11, so `map_drawn` stays false until an owner completes the visible-tile pass; full map rendering and click integration remain open.
+2026-11-27 SKProject `DRAW_MAJIC_MAP` source-order follow-up (callback-helper status only): the helper draws command slots `0..min(v1e0b7a,3)-1` before direction controls using an explicit live-count callback, matching the three-entry `v1e0b40` source array. Its map-grid completion callback remains unbound, so this helper's `map_drawn` receipt stays false. The production M11 DOS path is implemented separately and covered by the retail real-media map-panel test; other edition owners and remaining source branches remain open.
 
 2026-11-27 DM2 map-grid rect failure handling: `guidraw_29ee_1946` now skips the background fill unless expanded rect 99 resolves successfully, so a missing/failing layout callback cannot pass an uninitialized rectangle to the renderer. This is a fail-closed guard only; tile enumeration and map-chip drawing remain unimplemented.
 
-2026-12-04 magical-map audit correction: the source comparison above now
-records that `dm2_v1_runtime_collect_magic_map_grid` is already implemented as
-runtime data enumeration with per-cell selected-map, raw-tile, class-specific
-summary, and selector receipts. This narrows the remaining gap accurately:
-`DM2_V1_GuiDrawCallbacks` has no production M11 binder, no active map-container
-panel transition invokes `dm2_v1_draw_majic_map`, and `dm2_v1_draw_map_chip`
-still lacks the source's tile/material/palette selection and atlas composition.
-The outstanding grid is therefore not basic coordinate enumeration; it is the
-end-to-end DOS, SPX v4 and SPX v5 pixel renderer, panel/click state transaction,
-and supported edition/platform routing. Keep all source rows `PARTIAL`.
+2026-12-04 magical-map audit correction (itself superseded by the production
+DOS renderer): `dm2_v1_runtime_collect_magic_map_grid` provides source-ordered
+runtime cells with selected-map, raw-tile, class-specific summary, and selector
+receipts. Since that audit, `dm2_runtime_draw_magic_map` has become the
+production DOS M11 panel renderer and is called from
+`dm2_v1_runtime_render_frame`; `dm2_v1_runtime_click_magic_map` owns the DOS
+scout destination click transaction. The callback-only
+`DM2_V1_GuiDrawCallbacks` path still does not bind this renderer, so its
+`map_drawn` receipt remains false. Do not treat that helper receipt as the
+production DOS path. Keep source rows partial for editions and record/material
+branches without comparable live-media evidence.
 
 2026-11-27 magical-map implementation source trace: DOS
 `SKW_29ee_1946` (`dm2byf.cpp:6588-6746`) and SKULLWIN

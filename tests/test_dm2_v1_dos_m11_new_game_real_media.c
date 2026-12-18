@@ -9,6 +9,7 @@
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_inventory_panel.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_game_load_world_owner.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1708,10 +1709,11 @@ static int dos_inventory_status_pixels_check(
 {
     static const uint16_t fields[3] = {6u, 7u, 8u};
     static const uint16_t rects[3] = {0x1f4u, 0x1f5u, 0x1f6u};
-    static const uint16_t bar_rects[2] = {0x1f0u, 0x1f1u};
+    static const uint16_t bar_rects[3] = {0x1f0u, 0x1f1u, 0x1f3u};
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_InventoryPanelSurveyFrameReceipt survey;
     DM2_V1_SkprojectDrawFoodWaterPoisonPanelReceipt panel;
+    DM2_V1_BootExpandedRectReceipt poison_raw4;
     int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     int exact_labels = 1;
     int exact_bars = 1;
@@ -1730,6 +1732,15 @@ static int dos_inventory_status_pixels_check(
                 champion, (const void *)profile, (const void *)loader);
         return 0;
     }
+    memset(&poison_raw4, 0, sizeof(poison_raw4));
+    if (!dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 0x1f3u, &poison_raw4) || !poison_raw4.valid ||
+        !poison_raw4.raw4_hash || poison_raw4.rect.w <= 0 ||
+        poison_raw4.rect.h <= 0) {
+        fputs("authentic DOS RAW4 poison bar rect 0x1f3 is unavailable\n",
+              stderr);
+        return 0;
+    }
 
     for (int label = 0; label < 3; ++label) {
         DM2_V1_QueryGdatSummaryImageReceipt image;
@@ -1738,7 +1749,6 @@ static int dos_inventory_status_pixels_check(
         uint8_t *pixels = NULL;
         int16_t source_x = 0, source_y = 0;
         int width = 0, height = 0;
-        if (label == 2 && hero.poison == 0) continue;
         memset(&image, 0, sizeof(image));
         memset(&rect, 0, sizeof(rect));
         if (!dm2_v1_query_gdat_summary_image_receipt(
@@ -1769,6 +1779,44 @@ static int dos_inventory_status_pixels_check(
                     rect.w, rect.h, source_x, source_y, (int)format);
             dm2_v1_asset_free_pixels(pixels);
             return 0;
+        }
+        if (label == 2 && hero.poisoned == 0) {
+            /* Verify suppression against the actual panel underlay, not just
+             * the state receipt: zero count must leave no poison label art. */
+            for (int y = 0; y < rect.h; ++y) {
+                for (int x = 0; x < rect.w; ++x) {
+                    const int screen_x = rect.x + x;
+                    const int screen_y = rect.y + y;
+                    size_t offset = (size_t)screen_y * M11_FB_WIDTH +
+                                    (size_t)screen_x;
+                    uint8_t expected = prior_framebuffer[offset];
+                    if (screen_x >= panel_placement->destination.x &&
+                        screen_y >= panel_placement->destination.y &&
+                        screen_x < panel_placement->destination.x +
+                                   panel_placement->destination.w &&
+                        screen_y < panel_placement->destination.y +
+                                   panel_placement->destination.h) {
+                        int panel_x = panel_placement->source_x + screen_x -
+                                      panel_placement->destination.x;
+                        int panel_y = panel_placement->source_y + screen_y -
+                                      panel_placement->destination.y;
+                        uint8_t panel_index = panel_pixels[
+                            (size_t)panel_y * (size_t)panel_width +
+                            (size_t)panel_x];
+                        expected = panel_frame->palette16[panel_index & 15u];
+                    }
+                    if (framebuffer[offset] != expected) {
+                        exact_labels = 0;
+                        fprintf(stderr,
+                                "zero poison counter drew label pixels at %d,%d\n",
+                                screen_x, screen_y);
+                        y = rect.h;
+                        break;
+                    }
+                }
+            }
+            dm2_v1_asset_free_pixels(pixels);
+            continue;
         }
         for (size_t i = 0u; i < (size_t)width * (size_t)height; ++i) {
             if (image.metadata.bits_per_pixel == 4u && pixels[i] >= 16u) {
@@ -1839,19 +1887,24 @@ static int dos_inventory_status_pixels_check(
         dm2_v1_asset_free_pixels(pixels);
     }
 
-    for (int bar = 0; bar < 2; ++bar) {
-        const int16_t value = bar == 0 ? hero.food : hero.water;
-        const int16_t color = bar == 0 ? 5 : 14;
+    for (int bar = 0; bar < 3; ++bar) {
+        const int16_t value = bar == 0 ? hero.food :
+                              bar == 1 ? hero.water : hero.poison;
+        const int16_t color = bar == 0 ? 5 : bar == 1 ? 14 : 8;
+        const int16_t floor = bar == 2 ? 0 : -1024;
+        const int16_t ceiling = bar == 2 ? 0x0c00 : 0x0800;
         DM2_V1_InterfaceRect rect;
         DM2_V1_SkprojectDrawPowerStatBarReceipt plan;
-        int32_t ratio = ((int32_t)value + 1024) * 10000 / 3072;
+        int32_t ratio = ((int32_t)value - floor) * 10000 /
+                        ((int32_t)ceiling - floor);
         memset(&rect, 0, sizeof(rect));
         memset(&plan, 0, sizeof(plan));
+        if (bar == 2 && hero.poisoned == 0) continue;
         if (ratio > 10000) ratio = 10000;
         if ((ratio > 0 && !dm2_v1_boot_query_scale_rect(
                 profile, bar_rects[bar], ratio, 10000, &rect)) ||
             !dm2_v1_skproject_draw_power_stat_bar(
-                value, bar_rects[bar], (uint16_t)color, -1024, 0, 1,
+                value, bar_rects[bar], (uint16_t)color, floor, 0, 1,
                 &plan) || !plan.valid) {
             fprintf(stderr, "inventory status bar %d material unavailable\n", bar);
             return 0;
@@ -1905,6 +1958,112 @@ static int dos_inventory_status_pixels_check(
         }
     }
     return exact_labels && exact_bars;
+}
+
+static int dos_poison_resume_candidate_check(
+    M11_GameViewState *view, const char *archive, uint8_t *framebuffer,
+    int poisoned_count)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InventoryPanelSurveyFrameReceipt panel_frame;
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_V1_DungeonInputOwner input_owner;
+    const DM2_V1_AssetLoader *loader;
+    uint8_t *panel_pixels = NULL;
+    uint8_t *overlay_mask = NULL;
+    uint8_t *prior_frame = NULL;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    char save_path[1024];
+    int width = 0, height = 0;
+    int ok = 0;
+
+    memset(&hero, 0, sizeof(hero));
+
+    if (!view || !archive || !framebuffer ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile)) return 0;
+    loader = dm2_v1_boot_asset_loader(profile);
+    if (!loader) return 0;
+    if (snprintf(save_path, sizeof(save_path), "%s::data/sksave1.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !(candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+              profile->game_load_runtime_session_candidate) ||
+        candidate->party.heros_in_party < 1) {
+        fputs("FAIL: authentic retail SKSAVE did not prepare a resume candidate\n",
+              stderr);
+        return 0;
+    }
+
+    /* Mutate only the retained in-memory candidate. The retail save and
+     * archive remain read-only; commit publishes this test fixture to M11. */
+    candidate->party.hero[0].poisoned = (int8_t)poisoned_count;
+    candidate->party.hero[0].poison = poisoned_count ? 0x0600 : 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(profile)) {
+        fputs("FAIL: mutated retail SKSAVE candidate did not commit\n", stderr);
+        return 0;
+    }
+    /* Match m11_dm2_resume_from_save_path's post-commit handoff; then open
+     * inventory with the normal M11 input action. */
+    view->dm2State.startup_menu_active = 0;
+    view->dm2State.level_loaded = 1;
+    if (!dm2_v1_dungeon_input_owner_init(&input_owner, profile->graphics_md5) ||
+        !dos_click_source_event(view, &input_owner, 7u, 0) ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0) {
+        fputs("FAIL: resumed poison fixture could not select hero 0 through source input\n",
+              stderr);
+        return 0;
+    }
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    prior_frame = (uint8_t *)malloc(M11_FB_WIDTH * M11_FB_HEIGHT);
+    overlay_mask = (uint8_t *)calloc(1u, M11_FB_WIDTH * M11_FB_HEIGHT);
+    if (!prior_frame || !overlay_mask) goto done;
+    memcpy(prior_frame, framebuffer, M11_FB_WIDTH * M11_FB_HEIGHT);
+    if (M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) {
+        fputs("FAIL: M11 inventory input did not open after candidate Resume\n",
+              stderr);
+        goto done;
+    }
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&panel_frame, 0, sizeof(panel_frame));
+    memset(&placement, 0, sizeof(placement));
+    if (!dm2_v1_inventory_panel_survey_frame_receipt(loader, &panel_frame) ||
+        !panel_frame.valid ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, panel_frame.expanded_rect_index,
+            panel_frame.decoded_width, panel_frame.decoded_height,
+            &placement) ||
+        !(panel_pixels = dm2_v1_asset_load_image_field(
+              loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
+              &width, &height, &format)) ||
+        width != panel_frame.decoded_width || height != panel_frame.decoded_height ||
+        format != panel_frame.format ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+        hero.poisoned != poisoned_count ||
+        hero.poison != (poisoned_count ? 0x0600 : 0) ||
+        !dos_inventory_status_pixels_check(
+            profile, loader, framebuffer, overlay_mask, prior_frame,
+            panel_pixels, width, &placement, &panel_frame)) {
+        fprintf(stderr,
+                "FAIL: poisoned count %d produced incorrect DOS label/bar pixels (live count=%d poison=%d)\n",
+                poisoned_count, hero.poisoned, hero.poison);
+        goto done;
+    }
+    printf("PASS: mutated in-memory retail SKSAVE candidate with poisoned=%d has correct DOS inventory label/bar through M11 input\n",
+           poisoned_count);
+    ok = 1;
+done:
+    dm2_v1_asset_free_pixels(panel_pixels);
+    free(overlay_mask);
+    free(prior_frame);
+    return ok;
 }
 
 int main(int argc, char **argv)
@@ -1968,6 +2127,38 @@ int main(int argc, char **argv)
                 (unsigned int)framebuffer[0]);
         M11_GameView_Shutdown(&view);
         return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--poison-resume-only") == 0) {
+        int poison_ok = dos_poison_resume_candidate_check(
+            &view, archive, framebuffer, 0);
+        M11_GameView_Shutdown(&view);
+        if (!poison_ok) return 1;
+        M11_GameView_Init(&view);
+        if (!M11_GameView_Start(&view, &spec)) {
+            fputs("FAIL: second retail DOS launch for poison-positive case failed\n",
+                  stderr);
+            return 1;
+        }
+        view.bootProbeFastForward = 1;
+        for (draw_count = 0; draw_count < 220 &&
+                             !view.dm2DosMveIntroComplete; ++draw_count) {
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH,
+                              M11_FB_HEIGHT);
+        }
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!view.dm2DosMveIntroComplete ||
+            !view.dm2State.startup_menu_active) {
+            fputs("FAIL: second retail DOS launch did not reach SKULL menu\n",
+                  stderr);
+            poison_ok = 0;
+        } else {
+            poison_ok = dos_poison_resume_candidate_check(
+                &view, archive, framebuffer, 1);
+        }
+        M11_GameView_Shutdown(&view);
+        return poison_ok ? 0 : 1;
     }
     memset(&layout, 0, sizeof(layout));
     if (!dm2_v1_boot_startup_menu_pointer_layout(

@@ -96516,7 +96516,7 @@ static int m11_draw_dm2_source_inventory_status(
 {
     static const uint16_t label_rects[3] = {0x1f4u, 0x1f5u, 0x1f6u};
     uint16_t label_fields[3];
-    uint16_t bar_rects[2];
+    uint16_t bar_rects[3];
     const DM2_V1_BootProfile *profile;
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_QueryGdatSummaryImageReceipt summary;
@@ -96540,17 +96540,17 @@ static int m11_draw_dm2_source_inventory_status(
     label_fields[2] = panel.poison_text_icon.entry;
     bar_rects[0] = panel.food_bar_rect;
     bar_rects[1] = panel.water_bar_rect;
+    bar_rects[2] = panel.poison_bar_rect;
 
-    /* PC DOS draws food and water labels unconditionally.  Its source
-     * explicitly omits the poison bar because that rect is unavailable, but
-     * shows the poison label while PoisonValue is nonzero. */
+    /* PC DOS draws food and water labels unconditionally. Poison's count
+     * controls both the label and bar; the amount supplies the bar value. */
     for (int label = 0; label < 3; ++label) {
         uint8_t *pixels = NULL;
         int width = 0, height = 0;
         int16_t source_x = 0, source_y = 0;
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
         DM2_V1_InterfaceRect rect;
-        if (label == 2 && hero.poison == 0) continue;
+        if (label == 2 && hero.poisoned == 0) continue;
         if (!dm2_v1_query_gdat_summary_image_receipt(
                 loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
                 label_fields[label], &summary) || !summary.accepted ||
@@ -96592,13 +96592,15 @@ static int m11_draw_dm2_source_inventory_status(
         dm2_v1_asset_free_pixels(pixels);
     }
 
-    for (int bar = 0; bar < 2; ++bar) {
+    for (int bar = 0; bar < 3; ++bar) {
         DM2_V1_InterfaceRect rect;
         DM2_V1_SkprojectDrawPowerStatBarReceipt bar_plan;
-        int16_t value = bar == 0 ? hero.food : hero.water;
-        int16_t color = bar == 0 ? 5 : 14;
-        const int16_t min_value = -1024;
-        const int16_t max_value = 0x0800;
+        int16_t value = bar == 0 ? hero.food :
+                        bar == 1 ? hero.water : hero.poison;
+        int16_t color = bar == 0 ? 5 : bar == 1 ? 14 : 8;
+        const int16_t min_value = bar == 2 ? 0 : -1024;
+        const int16_t max_value = bar == 2 ? 0x0c00 : 0x0800;
+        if (bar == 2 && hero.poisoned == 0) continue;
         int32_t ratio = ((int32_t)value - min_value) * 10000 /
                         ((int32_t)max_value - min_value);
         if (ratio <= 0) continue;
