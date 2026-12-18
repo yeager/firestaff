@@ -1773,7 +1773,7 @@ static int m11_csb_media720_front_pile_contains(
         return cell < 0
             ? csb_v1_media720_f0638_front_pile_contains(
                 profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, 0, x, y)
-            : csb_v1_media720_f0638_front_pile_cell_contains(
+            : csb_v1_media720_f0638_pile_cell_contains(
                 profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, 0, cell, x, y);
     if (!m11_csb_is_amiga_profile(profile)) return -1;
     loader = &state->assetLoader;
@@ -1787,7 +1787,7 @@ static int m11_csb_media720_front_pile_contains(
     return cell < 0
         ? csb_v1_media720_f0638_front_pile_contains(
             loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, x, y)
-        : csb_v1_media720_f0638_front_pile_cell_contains(
+        : csb_v1_media720_f0638_pile_cell_contains(
             loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, cell, x, y);
 }
 
@@ -60788,6 +60788,32 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         return M11_GAME_INPUT_REDRAW;
     }
 
+    /* F0377's non-wall branch calls F0375 first, then tests
+     * C740..C743 in view-cell order and returns after F0374. */
+    if (!atariSt && (m11_csb_is_fmtowns_profile(profile) ||
+                     m11_csb_is_amiga_profile(profile)) &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        if (square >= 0 && !csb_v1_atari_f0377_front_is_wall(square)) {
+            for (int cell = 0; cell < 4; ++cell) {
+                if (m11_csb_media720_front_pile_contains(
+                        state, profile, cell, localX, localY) != 1) continue;
+                if (!csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+                        &((CSB_V1_BootProfile *)profile)->runtime, cell))
+                    return M11_GAME_INPUT_IGNORED;
+                DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+                m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "DROP")) return M11_GAME_INPUT_IGNORED;
+                m11_refresh_hash(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+    }
     /* F0377 tests C745/C746 after its C05 and object lanes. Restrict
      * this handoff to an undecorated front wall so the ornament lane keeps
      * ownership of all visible switches. */

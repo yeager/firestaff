@@ -305,11 +305,11 @@ static void test_f31_front_pile_zones(void)
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 200, 135) == 0 &&
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 114) == 0,
               "F31 F0638 front pile zones use inclusive C740/C741 edges");
-        check(csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 0, 24, 115) == 1 &&
-              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 1, 24, 115) == 0 &&
-              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 0, 112, 135) == 0 &&
-              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 1, 112, 135) == 1 &&
-              csb_v1_media720_f0638_front_pile_cell_contains(full, 52, 0, 2, 112, 135) == -1,
+        check(csb_v1_media720_f0638_pile_cell_contains(full, 52, 0, 0, 24, 115) == 1 &&
+              csb_v1_media720_f0638_pile_cell_contains(full, 52, 0, 1, 24, 115) == 0 &&
+              csb_v1_media720_f0638_pile_cell_contains(full, 52, 0, 0, 112, 135) == 0 &&
+              csb_v1_media720_f0638_pile_cell_contains(full, 52, 0, 1, 112, 135) == 1 &&
+              csb_v1_media720_f0638_pile_cell_contains(full, 52, 0, 2, 112, 135) == -1,
               "F0377 F0638 selects the actual left or right drop cell");
         {
             unsigned char be[52];
@@ -322,6 +322,27 @@ static void test_f31_front_pile_zones(void)
                   csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 1, 200, 135) == 0 &&
                   csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 0, 24, 115) == -1,
                   "Amiga F0638 reads big-endian C696 and rejects wrong byte order");
+        }
+        {
+            /* Native C739 is 72x26. C742/743 anchor top-left/right
+             * at (112,114)/(111,114), immediately above C740/741. */
+            unsigned char all[68] = {0};
+            memcpy(all, full, 52);
+            put16(all + 10, 743);
+            put16(all + 28, 9); put16(all + 30, 4);
+            put16(all + 32, 72); put16(all + 34, 26);
+            put16(all + 52, 4); put16(all + 54, 739);
+            put16(all + 56, 112); put16(all + 58, 114);
+            put16(all + 60, 3); put16(all + 62, 739);
+            put16(all + 64, 111); put16(all + 66, 114);
+            check(csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 2, 112, 89) == 1 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 2, 183, 114) == 1 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 3, 40, 89) == 1 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 3, 111, 114) == 1 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 2, 111, 114) == 0 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 3, 111, 115) == 0 &&
+                  csb_v1_media720_f0638_pile_cell_contains(all, sizeof(all), 0, 4, 111, 114) == -1,
+                  "F0377 F0638 selects the two front-square pile cells");
         }
         put16(full + 46, 4);
         check(csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 115) == -1,

@@ -1423,25 +1423,26 @@ int csb_v1_fmtowns_fountain_receipt_contains(
 static int media720_front_pile_contains(
     const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y)
 {
-    CSB_V1_LayoutRecordView zone[2], dimensions, viewport;
+    CSB_V1_LayoutRecordView zone, dimensions, viewport;
     int i, hit = 0;
-    if (cell < -1 || cell > 1 ||
+    static const unsigned types[4] = {3, 4, 4, 3};
+    if (cell < -1 || cell > 3 ||
         !layout_record(layout, size, big_endian, 4, &viewport) || viewport.type != 1)
         return -1;
-    /* ReDMCSB DEFS.H MEDIA720 M642=740. F0638 obtains the size
-     * from the type-9 parent; F0635 anchors C740 bottom-right and
-     * C741 bottom-left within C004. Reject a different layout graph. */
-    for (i = 0; i < 2; ++i) {
+    /* F0377/F0638 uses M642=740 plus the view cell. C740/741
+     * are bottom-right/left, C742/743 bottom-left/right. Each takes
+     * its dimensions from its own type-9 parent. */
+    for (i = 0; i < (cell >= 2 ? 4 : 2); ++i) {
         int left, top, width, height;
-        if (!layout_record(layout, size, big_endian, (uint16_t)(740 + i), &zone[i]) ||
-            zone[i].type != (unsigned)(3 + i) ||
-            !layout_record(layout, size, big_endian, zone[i].parent, &dimensions) ||
+        if (!layout_record(layout, size, big_endian, (uint16_t)(740 + i), &zone) ||
+            zone.type != types[i] ||
+            !layout_record(layout, size, big_endian, zone.parent, &dimensions) ||
             dimensions.type != 9 || dimensions.parent != 4 ||
             dimensions.data1 <= 0 || dimensions.data2 <= 0) return -1;
         width = dimensions.data1;
         height = dimensions.data2;
-        left = zone[i].data1 - (i == 0 ? width - 1 : 0);
-        top = zone[i].data2 - (height - 1);
+        left = zone.data1 - (types[i] == 3 ? width - 1 : 0);
+        top = zone.data2 - (height - 1);
         if ((cell < 0 || cell == i) && x >= 0 && x < 224 && y >= 0 && y < 136 &&
             x >= left && x < left + width && y >= top && y < top + height)
             hit = 1;
@@ -1449,11 +1450,19 @@ static int media720_front_pile_contains(
     return hit;
 }
 
+int csb_v1_media720_f0638_pile_cell_contains(
+    const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y)
+{
+    if (cell < 0 || cell > 3) return -1;
+    return media720_front_pile_contains(layout, size, big_endian, cell, x, y);
+}
+
 int csb_v1_media720_f0638_front_pile_cell_contains(
     const uint8_t *layout, size_t size, int big_endian, int cell, int x, int y)
 {
     if (cell < 0 || cell > 1) return -1;
-    return media720_front_pile_contains(layout, size, big_endian, cell, x, y);
+    return csb_v1_media720_f0638_pile_cell_contains(
+        layout, size, big_endian, cell, x, y);
 }
 
 int csb_v1_media720_f0638_front_pile_contains(
