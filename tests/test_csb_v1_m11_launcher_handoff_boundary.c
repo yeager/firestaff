@@ -4382,11 +4382,11 @@ static void expect_atari_first_mirror_from_fresh_start(
                     view->world.party.championCount == 0 &&
                     M11_GameView_GetFrontMirrorOrdinal(view) == 4,
                 "authentic Atari input reaches retail C127 ordinal 4 from the new-game spawn");
-    /* ReDMCSB DUNVIEW's Atari source aperture begins at 48,33. The C127
-     * front-wall portrait is projected at 96,35 with size 32x29, so use its
-     * actual on-screen center (160,82), not the old PC34-relative point. */
+    /* ReDMCSB BASE.C:975-986 copies the Atari viewport to (0,33).
+     * The C127 portrait at viewport (96,35), size 32x29, therefore
+     * has screen center (112,82). C160 uses screen coordinates. */
     expect_true(M11_GameView_HandlePointerButton(
-                    view, 160, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view->candidateMirrorPanelActive &&
                     view->candidateMirrorOrdinal == 4 &&
                     view->world.party.championCount == 1 &&
@@ -4456,7 +4456,7 @@ static void expect_atari_first_mirror_from_fresh_start(
                         M11_GameView_GetFrontMirrorOrdinal(view) == 5,
                     "Atari corridor reaches the second retail C127 mirror");
         expect_true(M11_GameView_HandlePointerButton(
-                        view, 160, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
                         view->candidateMirrorPanelActive &&
                         view->world.party.championCount == 2,
