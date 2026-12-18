@@ -3076,3 +3076,11 @@ test exercises this route with authentic assets and an independent captured
 display fixture, comparing it with explicit two-stage composition.
 Rejected HUD state leaves the frame and receipts unchanged. This test
 checks the pipeline binding and does not establish same-frame scene parity.
+
+The party-cell and continuous-pose game scene entry points also expose HUD
+composition through `nexus_v1_game_scene_render_hud` and
+`nexus_v1_game_scene_render_pose_hud`. Both derive the scene transforms
+before composing the caller's HUD state. The retail LEV01 integration test
+compares both routes against separate scene and HUD composition and checks
+that rejected HUD state preserves the published outputs. Its display state
+is an independent fixture. Live VDP state ownership remains open.

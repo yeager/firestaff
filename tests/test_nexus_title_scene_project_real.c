@@ -1498,6 +1498,94 @@ int main(int argc, char **argv)
                                                     return 103;
                                             }
                                             {
+                                                const char *menu_path = getenv("FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE");
+                                                const char *stabg_path = getenv("FIRESTAFF_NEXUS_STABG_FILE");
+                                                if (menu_path && stabg_path) {
+                                                    int menu_size, stabg_size, pose;
+                                                    uint8_t *menu = load(menu_path, &menu_size);
+                                                    uint8_t *stabg = load(stabg_path, &stabg_size);
+                                                    Nexus_UI_Manager ui;
+                                                    Nexus_V1_HudLeaderMarker marker;
+                                                    Nexus_V1_HudSceneInput hud = {0};
+                                                    Nexus_V1_HudSceneReceipt hud_receipt, saved_hud;
+                                                    Nexus_V1_Vdp2SceneInput display = game_display;
+                                                    static Nexus_V1_Vdp2SceneFrame expected_hud;
+                                                    if (!menu || !stabg || menu_size != 89060 || stabg_size != 53744 ||
+                                                        !nexus_v1_hud_leader_marker_load(menu, (size_t)menu_size, 1, &marker))
+                                                        return 125;
+                                                    nexus_ui_manager_init(&ui);
+                                                    if (nexus_ui_load_stabg(&ui, stabg, stabg_size, NULL) <= 0) return 126;
+                                                    display.display = work.surface;
+                                                    hud.scene = &display; hud.ui = &ui; hud.marker = &marker;
+                                                    hud.party_count = 2; hud.leader_slot = 0;
+                                                    hud.character_base = 0x20000; hud.name_page_base = 0x60000;
+                                                    hud.marker_state.display_state_verified = 1;
+                                                    hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
+                                                    hud.marker_command_index = 80;
+                                                    for (pose = 0; pose < 2; ++pose) {
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192))
+                                                            return 127;
+                                                        if (pose) {
+                                                            if (!nexus_v1_live_gameplay_scene_render(&pipeline_frame,
+                                                                    &game_scene, &work, 5, &camera,
+                                                                    camera.origin_translation, camera.angles, 0, 0,
+                                                                    dm, (size_t)dm_size, parent, parent, live_nodes,
+                                                                    128, &live_camera, &live_window, &gameplay)) return 128;
+                                                        } else if (!nexus_v1_game_scene_render(&pipeline_frame, &game_scene,
+                                                                &work, &game, 1, 5, 0xe666, camera.angles, &camera,
+                                                                0, 0, dm, (size_t)dm_size, parent, parent, live_nodes,
+                                                                128, &live_camera, &live_window, &gameplay)) return 129;
+                                                        if (!nexus_v1_hud_scene_compose(&expected_hud, &hud, &hud_receipt))
+                                                            return 130;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192)) return 131;
+                                                        if (pose) {
+                                                            if (!nexus_v1_game_scene_render_pose_hud(&pipeline_frame,
+                                                                    &game_scene, &work, &game, 1, 5, &camera,
+                                                                    camera.origin_translation, camera.angles, 0, 0,
+                                                                    dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                                    &live_camera, &live_window, &hud, &gameplay,
+                                                                    &hud_receipt)) return 132;
+                                                        } else if (!nexus_v1_game_scene_render_hud(&pipeline_frame,
+                                                                &game_scene, &work, &game, 1, 5, 0xe666, camera.angles,
+                                                                &camera, 0, 0, dm, (size_t)dm_size, parent, parent,
+                                                                live_nodes, 128, &live_camera, &live_window, &hud,
+                                                                &gameplay, &hud_receipt)) return 133;
+                                                        if (!hud_receipt.marker.valid || !gameplay.composition.valid ||
+                                                            memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud))) return 134;
+                                                    }
+                                                    saved_hud = hud_receipt;
+                                                    {
+                                                        Nexus_V1_SceneCamera saved_camera = live_camera;
+                                                        Nexus_V1_SceneWindow saved_window = live_window;
+                                                        Nexus_V1_GameplaySceneRenderReceipt saved_gameplay = gameplay;
+                                                        hud.name_page_base = 0x40000;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            nexus_v1_game_scene_render_hud(&pipeline_frame, &game_scene,
+                                                                &work, &game, 1, 5, 0xe666, camera.angles, &camera,
+                                                                0, 0, dm, (size_t)dm_size, parent, parent, live_nodes,
+                                                                128, &live_camera, &live_window, &hud, &gameplay,
+                                                                &hud_receipt) ||
+                                                            memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)) ||
+                                                            memcmp(&live_camera, &saved_camera, sizeof(saved_camera)) ||
+                                                            memcmp(&live_window, &saved_window, sizeof(saved_window)) ||
+                                                            memcmp(&gameplay, &saved_gameplay, sizeof(gameplay)) ||
+                                                            memcmp(&hud_receipt, &saved_hud, sizeof(saved_hud))) return 135;
+                                                    }
+                                                    nexus_ui_manager_free(&ui);
+                                                    free(stabg); free(menu);
+                                                    puts("PASS source HUD with party-cell and continuous-pose scenes");
+                                                }
+                                            }
+                                            {
                                                 const char *root = getenv("FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR");
                                                 if (root && *root) {
                                                     char path[4096];
