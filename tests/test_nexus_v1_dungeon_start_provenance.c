@@ -102,6 +102,17 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
                 (bounds.x1 != loaded_bounds.x1 || bounds.z1 != loaded_bounds.z1 ||
                  bounds.x2 != loaded_bounds.x2 || bounds.z2 != loaded_bounds.z2)))
                 goto done;
+            if (kind == 0) {
+                uint8_t previous[16] = {0}, proposed[16] = {0};
+                previous[1] = proposed[1] = (uint8_t)x;
+                previous[3] = proposed[3] = (uint8_t)y;
+                proposed[8] = 0;
+                proposed[9] = 100;
+                if (nexus_v1_level_saturn_bounded_motion_collision(&engine->current_level,
+                        previous, 16, proposed, 16) !=
+                    nexus_v1_saturn_cell_motion_collision(previous, 16, proposed, 16, &bounds))
+                    goto done;
+            }
             /* These two records were read by SH-2 0x0601b224..0x0601b230
              * during the retained LEV01 backward-movement capture. */
             if (level == 1 && kind == 0 && ref == 3U &&

@@ -40,6 +40,15 @@ int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
 int32_t nexus_v1_saturn_bounds_entry(const Nexus_V1_SaturnPoint path[2],
     const Nexus_V1_SaturnCellBounds *bounds);
 
+/* The bounded-cell branch at SH-2 0x06019686..0x0601973c.
+ * The two 16-byte placements use Saturn byte order. The proposed position
+ * is rebased to the previous cell before the reverse path is tested.
+ * Return the edge angle, 1 for the source's circular-bound hit, or -1
+ * for no hit or invalid input. Cell lookup and other branches are separate. */
+int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
+    size_t previous_size, const uint8_t *proposed, size_t proposed_size,
+    const Nexus_V1_SaturnCellBounds *bounds);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

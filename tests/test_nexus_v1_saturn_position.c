@@ -50,6 +50,22 @@ int main(void)
         CHECK(nexus_v1_saturn_bounds_entry(NULL, &bounds) == -1);
     }
     {
+        uint8_t previous[16] = {0}, proposed[16] = {0};
+        Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
+        /* Proposed X is in the next grid cell, rebased to +60. */
+        proposed[1] = 1;
+        proposed[8] = 0xff;
+        proposed[9] = 0xec;
+        CHECK(nexus_v1_saturn_cell_motion_collision(previous, 16, proposed, 16, &bounds) == 0x8000);
+        CHECK(nexus_v1_saturn_cell_motion_collision(previous, 15, proposed, 16, &bounds) == -1);
+        bounds.x1 = bounds.z1 = 0;
+        bounds.x2 = 10;
+        bounds.z2 = -128;
+        CHECK(nexus_v1_saturn_cell_motion_collision(previous, 16, proposed, 16, &bounds) == 1);
+        previous[9] = 11;
+        CHECK(nexus_v1_saturn_cell_motion_collision(previous, 16, proposed, 16, &bounds) == -1);
+    }
+    {
         Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
         CHECK(nexus_v1_saturn_point_in_bounds(-40, -40, &bounds) == 1);
         CHECK(nexus_v1_saturn_point_in_bounds(40, 40, &bounds) == 1);

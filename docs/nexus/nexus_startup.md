@@ -2935,3 +2935,20 @@ The four-frame Ymir capture records 15 returns. Twelve return `0x8000`
 and three return -1. The native implementation matched all 15 when
 checked against the retained register snapshots with
 `scripts/verify_nexus_saturn_bounds_entry.py`.
+
+### Bounded-cell motion
+
+The branch at `0x06019686..0x0601973c` selects bounds for the previous
+cell, rebases the proposed offset into that cell, and checks the reverse
+path. The native `nexus_v1_level_saturn_bounded_motion_collision`
+combines the loaded-level selector and this calculation. The caller still
+owns the other collision branches and the response to the returned angle.
+The source also selects a circular comparison when the low byte of the
+last bound is `0x80`. This branch is covered by arithmetic unit tests
+and awaits an observed retail capture.
+
+For the four-frame Ymir capture, the bounds-entry verifier reconstructs
+the placements and matches all 15 native results. With `--level`, it
+also checks the selected bounds against hash-verified LEV01. Supply
+`--motion-trace`, `--library` and `--level` together to reproduce that
+check. The retained trace exposes the high words used by this branch.

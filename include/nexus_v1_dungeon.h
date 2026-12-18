@@ -2321,6 +2321,11 @@ int nexus_v1_level_get_cell_geometry(const Nexus_V1_Level *level, int x, int y,
  * output rules match nexus_v1_saturn_cell_bounds. */
 int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
                                       Nexus_V1_SaturnCellBounds *bounds);
+/* Evaluate the bounded-cell collision branch using the previous placement's
+ * cell. The return matches nexus_v1_saturn_cell_motion_collision. */
+int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *level,
+    const uint8_t *previous, size_t previous_size,
+    const uint8_t *proposed, size_t proposed_size);
 int nexus_v1_level_structure1f_spatial_receipt(
     const Nexus_V1_Level *level,
     Nexus_V1_DgnStructure1FSpatialReceipt *out_receipt);

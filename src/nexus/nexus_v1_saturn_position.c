@@ -143,6 +143,38 @@ static int16_t placement_word(const uint8_t *p)
     return (int16_t)(value < 0x8000u ? (int)value : (int)value - 65536);
 }
 
+static int16_t saturn_wrap_word(int32_t value)
+{
+    uint16_t word = (uint16_t)value;
+    return word < 0x8000U ? (int16_t)word : (int16_t)((int32_t)word - 65536);
+}
+
+int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
+    size_t previous_size, const uint8_t *proposed, size_t proposed_size,
+    const Nexus_V1_SaturnCellBounds *bounds)
+{
+    Nexus_V1_SaturnPoint path[2];
+    if (!previous || previous_size < 16 || !proposed || proposed_size < 16 || !bounds)
+        return -1;
+    path[1].x = placement_word(previous + 8);
+    path[1].z = placement_word(previous + 12);
+    /* A low byte of 0x80 in the final bound selects the circle path. */
+    if (((uint16_t)bounds->z2 & 0xffU) == 0x80U) {
+        int64_t dx = (int32_t)path[1].x - bounds->x1;
+        int64_t dz = (int32_t)path[1].z - bounds->z1;
+        uint32_t sum = (uint32_t)(dx * dx + dz * dz);
+        int32_t distance = sum <= INT32_MAX ? (int32_t)sum :
+            (int32_t)((int64_t)sum - INT64_C(4294967296));
+        int32_t radius = bounds->x2;
+        return distance <= radius * radius ? 1 : -1;
+    }
+    path[0].x = saturn_wrap_word(placement_word(proposed + 8) +
+        ((int32_t)placement_word(proposed) - placement_word(previous)) * 80);
+    path[0].z = saturn_wrap_word(placement_word(proposed + 12) +
+        ((int32_t)placement_word(proposed + 2) - placement_word(previous + 2)) * 80);
+    return nexus_v1_saturn_bounds_entry(path, bounds);
+}
+
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3])
 {
@@ -343,4 +375,17 @@ int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
     cell[7] = (uint8_t)ref;
     return nexus_v1_saturn_cell_bounds(cell, sizeof(cell), level->saturn_cell_bounds_table,
         level->saturn_cell_bounds_table_size, bounds);
+}
+
+int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *level,
+    const uint8_t *previous, size_t previous_size,
+    const uint8_t *proposed, size_t proposed_size)
+{
+    Nexus_V1_SaturnCellBounds bounds;
+    if (!previous || previous_size < 16 || !proposed || proposed_size < 16 ||
+        nexus_v1_level_saturn_cell_bounds(level, placement_word(previous),
+            placement_word(previous + 2), &bounds) != 0)
+        return -1;
+    return nexus_v1_saturn_cell_motion_collision(previous, previous_size,
+        proposed, proposed_size, &bounds);
 }
