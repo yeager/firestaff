@@ -3200,3 +3200,20 @@ library and the original DM.BIN.
 python3 -B scripts/verify_nexus_ymir_collision_probe_placements.py \
   <capture> <dm-bin> <native-library>
 ```
+
+### Last-probe collision response
+
+For the single-hit mask `0x10`, the source at
+`0x060192b2..0x06019300` compares the hit angle and its perpendicular
+with the requested angle adjusted by `0x1555`. The native
+`nexus_v1_saturn_collision_last_probe_response` reproduces this branch
+and preserves the secondary-word flag. Other masks remain unhandled.
+
+The paired Ymir dispatch writes and response registers verify 153 live
+`0x10` cases. The capture is retained outside Git in
+`nexus_collision_response_20261218`. Run the check with the native library.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_last_probe_response.py \
+  <capture>/dispatch <capture>/9442 <native-library>
+```

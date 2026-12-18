@@ -60,6 +60,13 @@ int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
 int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
     unsigned index, uint16_t *angle_out, int32_t *scale_out);
 
+/* Resolve the 060192b2..06019300 response for a hit on probe 4 alone.
+ * The hit and secondary values are source words. A secondary value of
+ * 0xffff means absent. Return zero without changing response for other
+ * masks, an absent hit, or a null output. */
+int nexus_v1_saturn_collision_last_probe_response(unsigned mask,
+    uint16_t requested, uint16_t hit, uint16_t secondary, uint32_t *response);
+
 /* Whether the source movement caller retries along a collision angle.
  * actor_mode is byte 1 of the source actor record. Other response handling
  * remains owned by the caller. */

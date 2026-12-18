@@ -46,6 +46,20 @@ int main(void)
                 CHECK(output[0] == 7);
             }
         }
+        {
+            uint32_t response = 123;
+            /* Captured final-probe-only hit at frame 1387. */
+            CHECK(nexus_v1_saturn_collision_last_probe_response(0x10, 0xf1e3,
+                0xc000, 0xffff, &response));
+            CHECK(response == 0xc000001aU);
+            CHECK(nexus_v1_saturn_collision_last_probe_response(0x10, 0x31e3,
+                0, 0, &response));
+            CHECK(response == 0x3aU);
+            CHECK(!nexus_v1_saturn_collision_last_probe_response(8, 0, 0, 0, &response));
+            CHECK(!nexus_v1_saturn_collision_last_probe_response(0x10, 0, 0xffff,
+                0, &response));
+            CHECK(response == 0x3aU);
+        }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));

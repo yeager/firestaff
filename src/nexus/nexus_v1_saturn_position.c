@@ -205,6 +205,31 @@ int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
     return 1;
 }
 
+static int32_t saturn_collision_axis_distance(int32_t first, int32_t second)
+{
+    int32_t difference = first - second;
+    if (saturn_wrap_word((uint16_t)difference) < 0) difference = -difference;
+    if (saturn_wrap_word((uint16_t)difference) > 0x4000) difference = 0x8000 - difference;
+    return saturn_wrap_word((uint16_t)difference);
+}
+
+int nexus_v1_saturn_collision_last_probe_response(unsigned mask,
+    uint16_t requested, uint16_t hit, uint16_t secondary, uint32_t *response)
+{
+    int32_t reference, edge, parallel, perpendicular;
+    uint16_t selected;
+    if (!response || mask != 0x10U || hit == 0xffffU) return 0;
+    /* 060192b2..06019300 compares the source axis distances at
+     * 06017bac and chooses the nearer of the hit and its perpendicular. */
+    reference = saturn_wrap_word((uint16_t)(requested - 0x1555U));
+    edge = saturn_wrap_word(hit);
+    parallel = saturn_collision_axis_distance(reference, edge);
+    perpendicular = saturn_collision_axis_distance(reference, edge + 0x4000);
+    selected = (uint16_t)(perpendicular >= parallel ? edge : edge + 0x4000);
+    *response = ((uint32_t)selected << 16) | (secondary == 0xffffU ? 0x1aU : 0x3aU);
+    return 1;
+}
+
 int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode)
 {
     /* SH-2 06018d7c..06018d94 enters the angle retry only when
