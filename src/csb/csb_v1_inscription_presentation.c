@@ -461,6 +461,53 @@ static int layout_record(const uint8_t *layout, size_t size, int be,
     return 0;
 }
 
+int csb_v1_media720_f0635_amiga_panel_anchor(
+    const uint8_t *layout, size_t size, int zone, int required_type,
+    int w, int h, int *x, int *y)
+{
+    CSB_V1_LayoutRecordView rec[3];
+    int found[3] = {0};
+    uint16_t ranges;
+    size_t off;
+    int ax, ay;
+    if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
+        zone < 102 || zone > 32767 || layout_u16(layout, 1) != 0xfc0d) return 0;
+    ranges = layout_u16(layout + 2, 1);
+    if (!ranges || ranges > (size - 4) / 4) return 0;
+    off = 4 + (size_t)ranges * 4;
+    for (unsigned r = 0; r < ranges; ++r) {
+        unsigned first = layout_u16(layout + 4 + 4*r, 1);
+        unsigned last = layout_u16(layout + 6 + 4*r, 1);
+        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
+        for (unsigned n = first; n <= last; ++n, off += 8) {
+            int k = n == 100 ? 0 : n == 101 ? 1 : n == (unsigned)zone ? 2 : -1;
+            if (k < 0) continue;
+            if (found[k]) return 0;
+            found[k] = 1;
+            rec[k].type = layout_u16(layout + off, 1);
+            rec[k].parent = layout_u16(layout + off + 2, 1);
+            rec[k].data1 = (int16_t)layout_u16(layout + off + 4, 1);
+            rec[k].data2 = (int16_t)layout_u16(layout + off + 6, 1);
+        }
+    }
+    if (!found[0] || !found[1] || !found[2] ||
+        rec[0].type != 9 || rec[0].parent != 4 ||
+        rec[0].data1 <= 0 || rec[0].data2 <= 0 ||
+        rec[1].type != 0 || rec[1].parent != 100 || rec[2].parent != 101 ||
+        (required_type >= 0 && rec[2].type != required_type)) return 0;
+    ax = rec[1].data1 - ((rec[0].data1 + 1) >> 1) + rec[2].data1;
+    ay = rec[1].data2 - ((rec[0].data2 + 1) >> 1) + rec[2].data2;
+    switch (rec[2].type) {
+    case 0: *x = ax - ((w+1)>>1); *y = ay - ((h+1)>>1); break;
+    case 1: *x = ax; *y = ay; break;
+    case 4: *x = ax; *y = ay - (h-1); break;
+    case 8: *x = ax; *y = ay - ((h+1)>>1); break;
+    default: return 0;
+    }
+    return *x >= 0 && *y >= 0 && (int64_t)*x + w <= 224 &&
+           (int64_t)*y + h <= 136;
+}
+
 int csb_v1_fmtowns_f0281_rename_origin(
     const uint8_t *layout, size_t size, int title, int *out_x, int *out_y)
 {

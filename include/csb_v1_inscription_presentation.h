@@ -175,6 +175,13 @@ int csb_v1_inscription_media720_f0635_lines(
     const uint8_t *layout, size_t size, int big_endian,
     int out_center_x[4], int out_bottom_y[4]);
 
+/* COORD.C F0635: Amiga C696 zone relative to the centered C101 panel.
+ * required_type is the source alignment type, or -1 to accept types 0..8
+ * supported by the panel renderer. Returns the fully visible bitmap origin. */
+int csb_v1_media720_f0635_amiga_panel_anchor(
+    const uint8_t *layout, size_t size, int zone, int required_type,
+    int width, int height, int *out_x, int *out_y);
+
 /* Resolve the native MEDIA720 F0107 wall-ornament anchor from C696.  The
  * caller supplies the already-scaled bitmap dimensions because F0635 places
  * the decoded/derived bitmap against the source layout anchor. */

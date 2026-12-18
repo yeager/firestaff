@@ -1,3 +1,13 @@
+## CSB panel geometry and front-door visibility (2026-12-18)
+
+The Amiga scroll and object-description paths now share the F0635
+C696 panel-anchor parser, removing duplicate geometry code. Focused
+inscription and inventory tests cover the supported layouts.
+DUNVIEW.C F0124 and the adjacent F0115 callers split the object
+traversal around a moving door. The near-side objects now follow
+that source cell order. Far-side composition and dynamic groups
+remain open.
+
 ## CSB Amiga scrolls and native corridor ordering (2026-12-18)
 
 PANEL.C F0342/F0340 and F0292 now supply the Amiga MAGICMAP

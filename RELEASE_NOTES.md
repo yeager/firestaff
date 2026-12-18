@@ -9,6 +9,7 @@
 
 - Advance native Theron regional field iteration and idle indexed CD
   transfer, with original-media JP/US regression coverage.
+- Consolidate CSB Amiga panel geometry and correct near-side objects at moving doors.
 
 - Advance the native Theron nested field-copy path and reduce repeated pad
   signature lookup overhead.

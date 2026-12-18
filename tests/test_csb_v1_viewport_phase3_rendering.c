@@ -4948,6 +4948,67 @@ static void test_csb_f0115_d3_side_door_objects(void)
     }
 }
 
+static void test_csb_f0115_front_door_object_passes(void)
+{
+    /* DUNVIEW.C F0116-0124: front doors split 0x0218 and 0x0349
+     * around F0111. The near row is drawn after the door, even while
+     * it is moving (states 2/3). D1 side doors expose one near cell. */
+    const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v)
+        for (int depth = 1; depth <= 3; ++depth)
+            for (int side = -1; side <= 1; ++side)
+                for (int state = 2; state <= 4; ++state) {
+                    CSB_V1_RuntimeProfile runtime;
+                    CSB_V1_DungeonData dungeon;
+                    CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+                    uint8_t raw[256] = {0};
+                    memset(&runtime, 0, sizeof(runtime));
+                    memset(&dungeon, 0, sizeof(dungeon));
+                    dungeon.level_count = 1;
+                    dungeon.level_widths[0] = 7;
+                    dungeon.level_heights[0] = 5;
+                    dungeon.level_offsets[0] = 160;
+                    dungeon.square_bytes = 1;
+                    dungeon.raw_map_data_base = 160;
+                    dungeon.square_first_thing_base = 200;
+                    dungeon.square_first_thing_count = 1;
+                    dungeon.raw_data = raw;
+                    dungeon.raw_size = sizeof(raw);
+                    dungeon.thing_type_counts[THING_TYPE_DOOR] = 1;
+                    dungeon.thing_data_bases[THING_TYPE_DOOR] = 32;
+                    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 4;
+                    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+                    raw[160 + (3 + side) * 5 + 4 - depth] =
+                        (uint8_t)((4u << 5) | 0x10u | 8u | state);
+                    /* F0172 reads the door as the first thing. */
+                    write_fixture_u16(raw, 200, (uint16_t)(THING_TYPE_DOOR << 10));
+                    write_fixture_u16(raw, 32, (uint16_t)(THING_TYPE_WEAPON << 10));
+                    for (int cell = 0; cell < 4; ++cell) {
+                        uint16_t next = cell < 3 ? (uint16_t)(((cell + 1) << 14) |
+                            (THING_TYPE_WEAPON << 10) | (cell + 1)) : THING_ENDOFLIST;
+                        write_fixture_u16(raw, cell * 4, next);
+                        write_fixture_u16(raw, cell * 4 + 2, 8u);
+                    }
+                    runtime.dungeon_handle = &dungeon;
+                    runtime.variant_id = variants[v];
+                    runtime.party_x = 3;
+                    runtime.party_y = 4;
+                    size_t count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
+                    int expected = depth == 1 && side != 0 ? 1 : 2;
+                    check_int("csb.f0115.front_door.near_count", (int)count, expected);
+                    if ((int)count != expected) continue;
+                    if (expected == 1)
+                        check_int("csb.f0115.front_door.near_cell",
+                            overlays[0].object_info.relative_cell, side < 0 ? 2 : 3);
+                    else {
+                        check_int("csb.f0115.front_door.first",
+                            overlays[0].object_info.relative_cell, side > 0 ? 2 : 3);
+                        check_int("csb.f0115.front_door.last",
+                            overlays[1].object_info.relative_cell, side > 0 ? 3 : 2);
+                    }
+                }
+}
+
 static void test_csb_f0115_d2_d3_corridor_order_other_editions(void)
 {
     /* DUNVIEW.C F0116/17:6476/6618 and F0119/20:7018/7211
@@ -8908,6 +8969,7 @@ int main(void)
     test_csb_f0115_d2_side_door_objects();
     test_csb_f0115_d3_side_door_objects();
     test_csb_f0115_d2_d3_corridor_order_other_editions();
+    test_csb_f0115_front_door_object_passes();
     test_csb_f0172_fakewall_object_visibility();
     test_csb_f0115_d1_corridor_cells_other_editions();
     test_csb_f0115_closed_side_door_objects();

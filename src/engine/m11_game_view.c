@@ -14949,43 +14949,6 @@ int m11_csb_draw_amiga_chest_panel(
     return 1;
 }
 
-/* COORD.C F0635 resolves C560 through C101/C100. The Amiga
- * C696 words are big-endian, unlike the PC/FMTowns map helper. */
-static int m11_csb_amiga_scroll_anchor(const uint8_t *layout, size_t size,
-                                        int w, int h, int *x, int *y)
-{
-    int records[3][4] = {{0}}, found[3] = {0};
-    unsigned ranges;
-    size_t off;
-    if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
-        layout[0] != 0xfc || layout[1] != 0x0d) return 0;
-    ranges = ((unsigned)layout[2] << 8) | layout[3];
-    if (!ranges || ranges > (size - 4) / 4) return 0;
-    off = 4 + (size_t)ranges * 4;
-    for (unsigned r = 0; r < ranges; ++r) {
-        unsigned first = ((unsigned)layout[4+4*r] << 8) | layout[5+4*r];
-        unsigned last = ((unsigned)layout[6+4*r] << 8) | layout[7+4*r];
-        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
-        for (unsigned n = first; n <= last; ++n, off += 8) {
-            int k = n == 100 ? 0 : n == 101 ? 1 : n == 560 ? 2 : -1;
-            if (k < 0) continue;
-            if (found[k]) return 0;
-            found[k] = 1;
-            for (int j = 0; j < 4; ++j)
-                records[k][j] = (int16_t)(((unsigned)layout[off+2*j] << 8) |
-                                           layout[off+2*j+1]);
-        }
-    }
-    if (!found[0] || !found[1] || !found[2] ||
-        records[0][0] != 9 || records[0][1] != 4 ||
-        records[1][0] != 0 || records[1][1] != 100 ||
-        records[2][0] != 0 || records[2][1] != 101 ||
-        records[0][2] <= 0 || records[0][3] <= 0) return 0;
-    *x = records[1][2] - ((records[0][2]+1)>>1) + records[2][2] - ((w+1)>>1);
-    *y = records[1][3] - ((records[0][3]+1)>>1) + records[2][3] - ((h+1)>>1);
-    return *x >= 0 && *y >= 0 && *x + w <= 224 && *y + h <= 136;
-}
-
 /* PANEL.C F0805 resolves the first group one square ahead once, then
  * substitutes every CREANAME. A31M/A35M take C700 rows 107..134. */
 static int m11_csb_amiga_resolve_creature_scroll(
@@ -15082,8 +15045,8 @@ int m11_csb_draw_amiga_scroll_panel(
             return 1;
     if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
-        !m11_csb_amiga_scroll_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-                                     1, 1, &anchor_x, &anchor_y)) return 0;
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            560, 0, 1, 1, &anchor_x, &anchor_y)) return 0;
     panel = M11_AssetLoader_Load(&state->assetLoader, 23u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
         return 0;
@@ -15101,8 +15064,8 @@ int m11_csb_draw_amiga_scroll_panel(
         size_t len = strlen(lines[i]);
         int x, y = anchor_y - (((7 * line_count) - 2) >> 1) - 6 - 4 + 7 * i;
         if (!len || len > 36 ||
-            !m11_csb_amiga_scroll_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-                                         (int)len * 6 - 1, 5, &x, &anchor_x)) continue;
+            !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            560, 0, (int)len * 6 - 1, 5, &x, &anchor_x)) continue;
         for (size_t c = 0; c < len; ++c) {
             unsigned char glyph = (unsigned char)lines[i][c];
             if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
@@ -15112,49 +15075,6 @@ int m11_csb_draw_amiga_scroll_panel(
         }
     }
     return 1;
-}
-
-/* PANEL.C F0342/F0335. C504..C506 and C556 are relative to C101.
- * The native Amiga C696 records are big-endian. */
-static int m11_csb_amiga_description_zone(
-    const uint8_t *layout, size_t size, int zone, int w, int h, int *x, int *y)
-{
-    int rec[3][4] = {{0}}, found[3] = {0};
-    unsigned ranges;
-    size_t off;
-    if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
-        layout[0] != 0xfc || layout[1] != 0x0d) return 0;
-    ranges = ((unsigned)layout[2] << 8) | layout[3];
-    if (!ranges || ranges > (size - 4) / 4) return 0;
-    off = 4 + (size_t)ranges * 4;
-    for (unsigned r = 0; r < ranges; ++r) {
-        unsigned first = ((unsigned)layout[4+4*r] << 8) | layout[5+4*r];
-        unsigned last = ((unsigned)layout[6+4*r] << 8) | layout[7+4*r];
-        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
-        for (unsigned n = first; n <= last; ++n, off += 8) {
-            int k = n == 100 ? 0 : n == 101 ? 1 : n == (unsigned)zone ? 2 : -1;
-            if (k < 0) continue;
-            if (found[k]) return 0;
-            found[k] = 1;
-            for (int j = 0; j < 4; ++j)
-                rec[k][j] = (int16_t)(((unsigned)layout[off+2*j] << 8) | layout[off+2*j+1]);
-        }
-    }
-    if (!found[0] || !found[1] || !found[2] || rec[0][0] != 9 || rec[0][1] != 4 ||
-        rec[1][0] != 0 || rec[1][1] != 100 || rec[2][1] != 101) return 0;
-    {
-        int bx = rec[1][2] - ((rec[0][2]+1)>>1);
-        int by = rec[1][3] - ((rec[0][3]+1)>>1);
-        int ax = bx + rec[2][2], ay = by + rec[2][3];
-        switch (rec[2][0]) {
-        case 0: *x = ax - ((w+1)>>1); *y = ay - ((h+1)>>1); break;
-        case 1: *x = ax; *y = ay; break;
-        case 4: *x = ax; *y = ay - (h-1); break;
-        case 8: *x = ax; *y = ay - ((h+1)>>1); break;
-        default: return 0;
-        }
-    }
-    return *x >= 0 && *y >= 0 && *x + w <= 224 && *y + h <= 136;
 }
 
 /* Ordinary non-consumable junk. Compass, bones and consumables have
@@ -15196,14 +15116,14 @@ int m11_csb_draw_amiga_object_description(
     n = snprintf(weight_text, sizeof(weight_text), "%s%d%s%d%s",
                  prefix, weight / 10, decimal, weight % 10, unit);
     if (n <= 0 || (size_t)n >= sizeof(weight_text)) return 0;
-    if (!m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            504, 26, 26, &cx, &cy) ||
-        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            505, 16, 16, &ix, &iy) ||
-        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            506, (int)len*6-1, 5, &nx, &ny) ||
-        !m11_csb_amiga_description_zone(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            556, 1, 1, &tx, &ty)) return 0;
+    if (!csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            504, -1, 26, 26, &cx, &cy) ||
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            505, -1, 16, 16, &ix, &iy) ||
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            506, -1, (int)len*6-1, 5, &nx, &ny) ||
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            556, -1, 1, 1, &tx, &ty)) return 0;
     panel = M11_AssetLoader_Load(&state->assetLoader, 20u);
     circle = M11_AssetLoader_Load(&state->assetLoader, 29u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
