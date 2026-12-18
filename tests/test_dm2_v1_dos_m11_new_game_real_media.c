@@ -887,12 +887,218 @@ static int dos_inventory_source_rect_unique_point(
     return 0;
 }
 
+static int dos_expand_item_weight_template(
+    const char *template_text, int32_t weight, char *out, size_t capacity)
+{
+    size_t i = 0u, used = 0u;
+    if (!template_text || !out || capacity == 0u || weight < 0) return 0;
+    out[0] = '\0';
+    while (template_text[i]) {
+        int variable = -1;
+        if ((unsigned char)template_text[i] == 0x01u) {
+            unsigned char encoded = (unsigned char)template_text[i + 1u];
+            if (encoded < 0x20u) return 0;
+            variable = (int)encoded - 0x20;
+            i += 2u;
+        } else if (template_text[i] == '.' && template_text[i + 1u] == 'Z') {
+            unsigned token = 0u;
+            for (size_t digit = 0u; digit < 3u; ++digit) {
+                unsigned char ch = (unsigned char)template_text[i + 2u + digit];
+                if (ch < '0' || ch > '9') return 0;
+                token = token * 10u + (unsigned)(ch - '0');
+            }
+            variable = (int)token;
+            i += 5u;
+        }
+        if (variable >= 0) {
+            char number[16];
+            int value, count;
+            if (variable == 10) value = (int)(weight / 10);
+            else if (variable == 11) value = (int)(weight % 10);
+            else return 0;
+            count = snprintf(number, sizeof(number), "%d", value);
+            if (count <= 0 || (size_t)count >= sizeof(number) ||
+                (size_t)count >= capacity - used) return 0;
+            memcpy(out + used, number, (size_t)count);
+            used += (size_t)count;
+            out[used] = '\0';
+        } else {
+            unsigned char ch = (unsigned char)template_text[i++];
+            if (ch < 0x20u || ch >= 0x7fu || used + 1u >= capacity)
+                return 0;
+            out[used++] = (char)ch;
+            out[used] = '\0';
+        }
+    }
+    return used != 0u;
+}
+
+static int dos_item_survey_string_pixels_check(
+    const uint8_t *framebuffer, const uint8_t *font, const uint8_t *palette,
+    int x, int baseline, const char *text, int color,
+    int *out_checked, int *out_mismatches)
+{
+    int checked = 0, mismatches = 0;
+    if (!framebuffer || !font || !palette || !text ||
+        color < 0 || color >= 16) return 0;
+    for (size_t i = 0; i < 32u && text[i]; ++i) {
+        unsigned ch = (unsigned char)text[i];
+        if (ch >= 128u) return 0;
+        for (int row = 0; row < 5; ++row) {
+            for (int column = 0; column < 5; ++column) {
+                int px = x + (int)i * 6 + column;
+                int py = baseline - 4 + row;
+                if (!(font[row * 128 + ch] & (0x10u >> column)) ||
+                    px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                    py >= M11_FB_HEIGHT) continue;
+                ++checked;
+                mismatches += framebuffer[(size_t)py * M11_FB_WIDTH +
+                    (size_t)px] != palette[color];
+            }
+        }
+    }
+    if (out_checked) *out_checked = checked;
+    if (out_mismatches) *out_mismatches = mismatches;
+    return checked > 0 && mismatches == 0;
+}
+
+static int dos_inventory_item_survey_check(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    uint32_t expected_item)
+{
+    DM2_V1_RuntimeItemSurveySource source;
+    DM2_V1_GdatNameReceipt item_name;
+    DM2_V1_GdatTextReceipt weight_template;
+    DM2_V1_GdatRaw4BlitPlacement eye, name_anchor, weight_anchor;
+    DM2_V1_InterfacePalette palette;
+    DM2_ImageFormat eye_format = DM2_IMG_FMT_UNKNOWN;
+    const uint8_t *font = NULL;
+    uint8_t *eye_pixels = NULL;
+    uint32_t font_hash = 0u;
+    char expected_weight[DM2_V1_CMDSTR_TEXT_CAP];
+    int name_checked = 0, name_mismatches = 0;
+    int weight_checked = 0, weight_mismatches = 0;
+    int eye_width = 0, eye_height = 0;
+    int eye_x, eye_y, pressed = 0;
+
+    memset(&source, 0, sizeof(source));
+    memset(&item_name, 0, sizeof(item_name));
+    memset(&weight_template, 0, sizeof(weight_template));
+    memset(&eye, 0, sizeof(eye));
+    memset(&name_anchor, 0, sizeof(name_anchor));
+    memset(&weight_anchor, 0, sizeof(weight_anchor));
+    if (!view || !profile || !loader || !framebuffer ||
+        dm2_v1_runtime_get_leader_hand_object() != expected_item ||
+        !dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
+        !source.valid || source.source_record != expected_item ||
+        !source.name_valid || source.name[0] == '\0' || !source.weight_valid ||
+        !dm2_v1_query_gdat_item_name_receipt(
+            loader, source.category, source.item_type, &item_name) ||
+        !item_name.accepted ||
+        strcmp(source.name, item_name.text) != 0 ||
+        !dm2_v1_query_gdat_text_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x1f,
+            &weight_template) || !weight_template.accepted ||
+        !dos_expand_item_weight_template(weight_template.text,
+            source.weight_tenths, expected_weight, sizeof(expected_weight)) ||
+        !(eye_pixels = dm2_v1_asset_load_image_field(
+              loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
+              &eye_width, &eye_height, &eye_format)) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x222u, eye_width, eye_height, &eye) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x1fau,
+            (int)(strlen(source.name) * 6u) - 1, 5, &name_anchor) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x22cu, 1, 1, &weight_anchor) ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) {
+        dm2_v1_asset_free_pixels(eye_pixels);
+        return 0;
+    }
+    dm2_v1_asset_free_pixels(eye_pixels);
+    if (eye_width <= 0 || eye_height <= 0 || eye_format == DM2_IMG_FMT_UNKNOWN)
+        return 0;
+
+    eye_x = eye.destination.x + 1;
+    eye_y = eye.destination.y + 1;
+    if (M11_GameView_HandlePointerButton(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || !view->dm2State.inventoryEyeHeld) return 0;
+    pressed = 1;
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (dm2_v1_runtime_get_leader_hand_object() != expected_item ||
+        !dos_item_survey_string_pixels_check(
+            framebuffer, font, palette.palette16,
+            name_anchor.destination.x, name_anchor.destination.y + 4,
+            source.name, 13, &name_checked, &name_mismatches)) {
+        fprintf(stderr, "DM2 item survey name pixels: checked=%d mismatches=%d\n",
+                name_checked, name_mismatches);
+        goto done;
+    }
+    {
+        size_t cursor = 0u, text_length = strlen(expected_weight);
+        int line = 0;
+        while (cursor < text_length) {
+            size_t end = text_length;
+            char segment[19];
+            size_t segment_length;
+            int checked = 0, mismatches = 0;
+            if (end - cursor > 18u) {
+                end = cursor + 17u;
+                while (end > cursor && expected_weight[end] != ' ') --end;
+                if (end == cursor) goto done;
+            }
+            segment_length = end - cursor;
+            if (segment_length == 0u || segment_length >= sizeof(segment))
+                goto done;
+            memcpy(segment, expected_weight + cursor, segment_length);
+            segment[segment_length] = '\0';
+            if (!dos_item_survey_string_pixels_check(
+                    framebuffer, font, palette.palette16,
+                    weight_anchor.destination.x,
+                    weight_anchor.destination.y + line * 7,
+                    segment, 13, &checked, &mismatches)) {
+                fprintf(stderr,
+                        "DM2 item survey weight pixels: line=%d checked=%d mismatches=%d\n",
+                        line, checked, mismatches);
+                goto done;
+            }
+            weight_checked += checked;
+            weight_mismatches += mismatches;
+            cursor = end;
+            while (cursor < text_length && expected_weight[cursor] == ' ')
+                ++cursor;
+            ++line;
+        }
+    }
+    if (!weight_checked || weight_mismatches ||
+        M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || view->dm2State.inventoryEyeHeld ||
+        dm2_v1_runtime_get_leader_hand_object() != expected_item) goto done;
+    pressed = 0;
+    puts("PASS: authentic DM2 DOS item survey shows source name/weight and preserves held item");
+    return 1;
+
+done:
+    if (pressed)
+        (void)M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    return 0;
+}
+
 static int dos_inventory_item_click_roundtrip(
-    M11_GameViewState *view, DM2_V1_BootProfile *profile)
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    uint8_t *framebuffer)
 {
     int champion;
     uint32_t held_before;
-    if (!view || !profile) return 0;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    if (!view || !profile || !framebuffer || !loader) return 0;
     /* DOS click-slot events consume v1e0976. Opening CHARSHEET must select
      * the authenticated event hero through the source inventory-eye route. */
     if (view->inventoryPanelActive && M11_GameView_HandleInput(
@@ -985,6 +1191,12 @@ static int dos_inventory_item_click_roundtrip(
                         (unsigned)slot_after);
                 return 0;
             }
+        }
+        if (!dos_inventory_item_survey_check(
+                view, profile, loader, framebuffer, item)) {
+            fputs("DM2 DOS item survey did not match source text or preserve the held record\n",
+                  stderr);
+            return 0;
         }
         input_result = M11_GameView_HandlePointerButton(
             view, rect.rect.x + rect.rect.w / 2,
@@ -2893,7 +3105,7 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
-        if (!dos_inventory_item_click_roundtrip(&view, profile)) {
+        if (!dos_inventory_item_click_roundtrip(&view, profile, framebuffer)) {
             fputs("FAIL: resumed DM2 DOS inventory source click transaction failed\n",
                   stderr);
             M11_GameView_Shutdown(&view);

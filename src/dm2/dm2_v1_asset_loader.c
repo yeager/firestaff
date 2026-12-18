@@ -3504,6 +3504,48 @@ int dm2_v1_query_gdat_item_name_receipt(
         loader, category, index, ITEM_NAME_FIELD, out_receipt);
 }
 
+int dm2_v1_query_gdat_text_receipt(
+    const DM2_V1_AssetLoader *loader,
+    int category,
+    int index,
+    int field,
+    DM2_V1_GdatTextReceipt *out_receipt)
+{
+    DM2_V1_GdatTextReceipt receipt;
+    const uint8_t *raw;
+    const uint8_t *text;
+    uint8_t decoded[DM2_V1_CMDSTR_TEXT_CAP];
+    size_t text_size = 0u;
+    size_t text_len = 0u;
+
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    memset(&receipt, 0, sizeof(receipt));
+    if (!out_receipt || !loader || category < 0 || category > 0xff ||
+        index < 0 || index > 0xff || field < 0 || field > 0xff) return 0;
+    raw = dm2_v1_asset_load_text_sized(loader, category, index, field,
+                                       &text_size);
+    if (!raw || text_size > sizeof(decoded) ||
+        !dm2_v1_decode_gdat_text(loader, raw, text_size, decoded,
+                                 sizeof(decoded), &text) ||
+        !dm2_v1_text_has_nul(text, text_size, &text_len) ||
+        text_len >= sizeof(receipt.text)) return 0;
+
+    receipt.category = (uint8_t)category;
+    receipt.index = (uint8_t)index;
+    receipt.field = (uint8_t)field;
+    receipt.byte_count = (uint16_t)text_len;
+    memcpy(receipt.text, text, text_len);
+    receipt.text[text_len] = '\0';
+    receipt.text_hash = dm2_fnv1a_bytes(raw, text_size);
+    receipt.receipt_hash = dm2_gdat_file_receipt_hash(
+        (uint32_t)category, (uint32_t)index,
+        ((uint32_t)(uint8_t)field << 16) | (uint32_t)text_len,
+        receipt.text_hash);
+    receipt.accepted = 1u;
+    *out_receipt = receipt;
+    return 1;
+}
+
 int dm2_v1_query_cmdstr_name_receipt(
     const DM2_V1_AssetLoader *loader,
     int category,

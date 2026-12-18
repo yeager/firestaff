@@ -798,6 +798,19 @@ typedef struct {
     uint32_t receipt_hash;
 } DM2_V1_GdatNameReceipt;
 
+/* Bounded, cipher-decoded QUERY_GDAT_TEXT output. Unlike an item-name
+ * receipt this preserves colons and SKSTR control tokens for the caller. */
+typedef struct {
+    uint8_t accepted;
+    uint8_t category;
+    uint8_t index;
+    uint8_t field;
+    uint16_t byte_count;
+    char text[DM2_V1_CMDSTR_TEXT_CAP];
+    uint32_t text_hash;
+    uint32_t receipt_hash;
+} DM2_V1_GdatTextReceipt;
+
 typedef struct {
     uint8_t accepted;
     uint8_t found;
@@ -1232,6 +1245,12 @@ int dm2_v1_query_gdat_item_name_receipt(
     int category,
     int index,
     DM2_V1_GdatNameReceipt *out_receipt);
+int dm2_v1_query_gdat_text_receipt(
+    const DM2_V1_AssetLoader *loader,
+    int category,
+    int index,
+    int field,
+    DM2_V1_GdatTextReceipt *out_receipt);
 int dm2_v1_query_cmdstr_name_receipt(
     const DM2_V1_AssetLoader *loader,
     int category,
