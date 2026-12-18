@@ -3014,3 +3014,19 @@ original-media HUD baseline. The live portrait checks now pass.
 
 The A33 handoff passes with the matching Swedish catalog and the corrected
 loose-graphics rollback fixture.
+
+## PC I34 startup source scope
+
+ReDMCSB identifies I34E/I34M as Dungeon Master for PC 3.4, not a
+Chaos Strikes Back PC edition (Documentation/Readme.htm). COMPILE.H
+assigns DM.EXE to C02 and FIRES to C03. STARTUP2.C excludes I34 from
+the F0437 title call and proceeds directly to F0435 LoadGame. LOADSAVE.C
+sets the I34 dungeon ID to DM. The 60/20/20/2 compatibility sequence
+comes from TITLE.C's A31E/A35E branch and has no verified I34 timing
+claim. DM.C launches the selected video executable with IBMIO and FIRES;
+it does not call the separately compiled ANIM executable.
+
+Native PC startup parity remains unverified. Establish the intended
+product and inspect its original launcher/video data before replacing the
+compatibility sequence. No CSB PC I34 media or source route has been
+identified in ReDMCSB.
