@@ -24604,6 +24604,14 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
         m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
         m11_audio_emit_source_sound_with_volume(
             state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
+        /* ENTRANCE.C F0441:924-927 calls F0814 after F0709.
+         * TOWNSIO.C F0814 arms G4116 without resetting G4117. The
+         * independently running F2262 clock owns subsequent CDDA steps. */
+        if (!state->csbFmtownsCddaFadeInitialized) {
+            state->csbFmtownsCddaFade.volume = 100;
+            state->csbFmtownsCddaFadeInitialized = 1;
+        }
+        state->csbFmtownsCddaFade.active = 1;
         state->csbFmtownsTimerAAccumulatorUs = 0u;
         state->csbFmtownsFrameTimerARemaining = 0u;
         state->csbFmtownsEntranceRattleTicks = 0u;

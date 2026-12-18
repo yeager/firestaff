@@ -6387,11 +6387,19 @@ int main(void)
      * primary-mouse command (COMMAND.C:342; layout-696 (244,45) 55x14).
      * Exercise the real F31E/F31J Game handoff through that visible box,
      * rather than using a host-only keyboard shortcut. */
+    /* F0814 arms the fade after the switch sound without resetting the
+     * source CDDA volume, even if a previous fade was interrupted. */
+    view.csbFmtownsCddaFadeInitialized = 1;
+    view.csbFmtownsCddaFade.volume = 73;
+    view.csbFmtownsCddaFade.active = 0;
     result = M11_GameView_HandlePointerButton(&view, 250, 50,
                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
     CHECK(result == M11_GAME_INPUT_REDRAW &&
               view.csbState.startup_entrance_opening_active,
           "F31 Game C407 pointer command enters the source-owned Prison transition");
+    CHECK(view.csbFmtownsCddaFade.active && view.csbFmtownsCddaFade.volume == 73,
+          "F31 Enter arms F0814 without resetting the source CDDA volume");
+    view.csbFmtownsCddaFade.volume = 100;
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
