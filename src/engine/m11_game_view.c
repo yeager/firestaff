@@ -15730,6 +15730,10 @@ int m11_csb_blit_amiga_inventory_movement_arrows(
     return 1;
 }
 
+static void m11_hatch_rect(unsigned char *framebuffer, int width, int height,
+                           int x, int y, int w, int h,
+                           unsigned char sourceColor, int sourceColorPattern);
+
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -15992,6 +15996,18 @@ static int m11_csb_present_amiga_runtime_surface(
                 (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
                     framebuffer_width, framebuffer_height, x + 6*i, 33 + y,
                     (unsigned char)text[i], 4u, 0, 1);
+    }
+    /* STARTUP2.C F0456 disables C009 (unless inventory is open),
+     * C013 and C011. BLITFILL.C F0136 / GRF1.C F1032 apply G3209's
+     * alternating black pixels in screen coordinates, preserving the rest. */
+    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+        if (!state->inventoryPanelActive)
+            m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
+                           233, 124, 87, 45, 0u, 1);
+        m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
+                       233, 42, 87, 33, 0u, 1);
+        m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
+                       233, 77, 87, 45, 0u, 1);
     }
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
