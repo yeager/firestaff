@@ -16,6 +16,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
+    if (theron_v1_syscard_ad_child(b,sp,0,0xf3ca)) return true;
     if (theron_v1_syscard_cd_sense_frame(b,sp,0,0xf065)) return true;
     if (theron_v1_syscard_cdda_play_context(b,sp,0)) return true;
     if (frame(b,sp,0,0xd1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,2)) return true;

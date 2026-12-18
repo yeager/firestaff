@@ -1,3 +1,9 @@
+## 2026-12-18 — continue indexed scene and ADPCM paths
+
+Continue the held-Run path beyond JP $5685 and US $560B and the idle
+path beyond $36C3. Verify AD_TRANS error recovery and subsequent source
+calls before claiming complete dungeon play.
+
 ## 2026-12-18 — continue after the regional field iteration
 
 Extend the held-Run path after JP $5471 and US $53F7. Continue the idle

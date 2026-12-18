@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Advance native Theron regional indexed operations and live ADPCM transfers.
+- Add comparison of the selected New Game title state against reference captures.
+
 - Advance native Theron regional address stepping and nested VDC iteration.
   Speed up live CD source checks while retaining memory validity checks.
 - Add an opt-in native Theron title capture and reference comparison tool.

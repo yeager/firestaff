@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_ad_trans.h"
 #include "theron_v1_syscard_cdda_play_continue.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cdda_pause_continue.h"
@@ -41,7 +42,7 @@ struct TheronV1NativeBootBridge {
     unsigned phase,irq_return_phase,pause_phase;
     bool ram_graphics,ram_done;
     TheronV1CddaPlayContinuation play_continuation;
-    bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
+    bool ad_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     char track_md5[33];
 };
 
@@ -558,6 +559,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         uint8_t p=h->cpu.p;
+        if (b->phase==BOOT_LOADED && (b->ad_active || h->cpu.pc==0xe033u)) {
+            unsigned cycles=0;
+            TheronV1AdTransResult r=theron_v1_syscard_ad_trans_step(
+                &h->bus,&h->cpu,&cycles);
+            if (r==THERON_AD_TRANS_INVALID) return b->ad_active ? fail(b) : boundary(b,0);
+            b->ad_active=r!=THERON_AD_TRANS_RETURN;
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && h->cpu.pc==0xe009u) {
             uint8_t v[4];
             for (unsigned i=0;i<4;i++)

@@ -12,4 +12,35 @@ static inline bool theron_v1_syscard_cd_stage_bank(const TheronV1SceneColdMapped
     return first>=0x6c && first<=0x84 && (first&3u)==0 &&
         b->mpr[4]==first+1u && b->mpr[5]==first+2u && b->mpr[6]==first+3u;
 }
+/* $36BC invokes AD_TRANS while the stage descriptor owns the stack. */
+static inline bool theron_v1_syscard_ad_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off,uint16_t raw)
+{
+    uint8_t lo,hi;
+    return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
+        (uint16_t)(lo|((uint16_t)hi<<8))==raw;
+}
+static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off)
+{
+    uint8_t op,lo,hi;
+    return b && b->mpr[2]==0x80 &&
+        ((b->mpr[3]==0x81 && b->mpr[4]==0x79 && b->mpr[5]==0x7a && b->mpr[6]==0x7b) ||
+         (theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68)) &&
+        theron_v1_syscard_ad_frame(b,sp,off,0x36be) &&
+        theron_v1_syscard_ad_frame(b,sp,off+2u,0x3141) &&
+        theron_v1_syscard_ad_frame(b,sp,off+6u,0x3117) &&
+        theron_v1_syscard_ad_frame(b,sp,off+8u,0x4f64) &&
+        theron_v1_syscard_ad_frame(b,sp,off+10u,0x49b1) &&
+        theron_v1_scene_cold_bus_read(b,0x36bc,&op) && op==0x20 &&
+        theron_v1_scene_cold_bus_read(b,0x36bd,&lo) && lo==0x33 &&
+        theron_v1_scene_cold_bus_read(b,0x36be,&hi) && hi==0xe0;
+}
+static inline bool theron_v1_syscard_ad_child(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off,uint16_t raw)
+{
+    return theron_v1_syscard_ad_frame(b,sp,off,raw) &&
+        theron_v1_syscard_ad_outer(b,sp,off+2u);
+}
 #endif

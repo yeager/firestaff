@@ -1,5 +1,12 @@
 # Theron native launch ownership
 
+## Indexed stage and ADPCM transfer
+
+The held-Run path reaches JP $5685 and US $560B after the regional
+item return and indexed lookup. The idle path returns from $E033 at
+$36BF and reaches $36C3. AD_TRANS uses the live CD command and ADPCM
+DMA owners. Error recovery and the next caller remain open.
+
 ## Regional address stepping
 
 The source-owned held-Run path now returns from the nested address and

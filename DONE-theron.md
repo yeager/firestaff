@@ -1,3 +1,9 @@
+## 2026-12-18 — execute indexed ADPCM transfer
+
+The idle path returns from the live System Card AD_TRANS command at $36C3.
+The held-Run path executes the regional item return, guard and indexed
+lookup through JP $5685 and US $560B. The next calls remain open.
+
 ## 2026-12-18 — advance regional address stepping
 
 The held-Run path executes the source-owned address step and nested scale

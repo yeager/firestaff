@@ -12,17 +12,26 @@ TITLE_RGB_SHA256 = {
 }
 
 
+SELECTED_RGB_SHA256 = {
+    "US": "68cf1de6272140adacabbf321d8c728ea81d1cbda5dedccf7823bac2ccc485bb",
+    "JP": "685a2cfb7e111197105764e3d69c8fe4a889527791f0103a176eb9ecbda3f232",
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", choices=TITLE_RGB_SHA256, required=True)
+    parser.add_argument("--stage", choices=("title", "selected"), default="title",
+                        help="title at reference frame 800 or selected NEW GAME at 815")
     parser.add_argument("--reference-prefix", type=Path, required=True)
     parser.add_argument("--native-ppm", type=Path, required=True)
     args = parser.parse_args()
     receipt = Path(str(args.reference_prefix) + ".receipt").read_text()
     fields = dict(line.split("=", 1) for line in receipt.splitlines()[1:] if "=" in line)
     required = {
-        "capture_boundary": "after_VDC_RunFrame", "rendered_frame": "800",
-        "input_script_frame": "800", "surface_width": "512",
+        "capture_boundary": "after_VDC_RunFrame",
+        "rendered_frame": "815" if args.stage == "selected" else "800",
+        "input_script_frame": "815" if args.stage == "selected" else "800", "surface_width": "512",
         "surface_height": "242", "surface_opp": "4",
         "surface_format": "0004208208600210", "display_rect": "0,4,256,232",
     }
@@ -40,7 +49,8 @@ def main():
             offset = 4 * (y * 512 + x)
             reference.extend(raw[offset:offset+3][::-1])
     digest = hashlib.sha256(reference).hexdigest()
-    if digest != TITLE_RGB_SHA256[args.region]:
+    expected = SELECTED_RGB_SHA256 if args.stage == "selected" else TITLE_RGB_SHA256
+    if digest != expected[args.region]:
         sys.exit("FAIL: reference title RGB identity differs: " + digest)
     ppm = args.native_ppm.read_bytes()
     header = re.match(rb"P6\n256 240\n255\n", ppm)
@@ -49,7 +59,7 @@ def main():
     pixels = ppm[header.end():]
     native = pixels[256 * 3 : 233 * 256 * 3]
     mismatches = sum(reference[i:i+3] != native[i:i+3] for i in range(0, len(reference), 3))
-    print(f"{args.region}: {mismatches}/59392 pixels differ; reference RGB SHA256 {digest}")
+    print(f"{args.region} {args.stage}: {mismatches}/59392 pixels differ; reference RGB SHA256 {digest}")
     return int(mismatches != 0)
 
 

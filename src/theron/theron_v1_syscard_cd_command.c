@@ -64,10 +64,12 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
     bool resolve=c.pc>=0xf104u && c.pc<=0xf123u;
     bool encode=c.pc>=0xf327u && c.pc<=0xf336u;
     if (resolve) {
-        if (!frame(b,c.sp,0,0x15,0xec) || !outer(b,c.sp,2))
+        if (!(theron_v1_syscard_ad_child(b,c.sp,0,0xf3bb) ||
+              (frame(b,c.sp,0,0x15,0xec) && outer(b,c.sp,2))))
             return THERON_CD_COMMAND_INVALID;
     } else if (encode) {
-        if (c.x!=4 || c.y!=1 || !frame(b,c.sp,0,0x1c,0xec) || !outer(b,c.sp,2))
+        if (c.x!=4 || c.y!=1 || !(theron_v1_syscard_ad_child(b,c.sp,0,0xf3c2) ||
+            (frame(b,c.sp,0,0x1c,0xec) && outer(b,c.sp,2))))
             return THERON_CD_COMMAND_INVALID;
     } else if (!outer(b,c.sp,0)) return THERON_CD_COMMAND_INVALID;
     uint8_t v;
@@ -100,7 +102,9 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
         if (!wr(b,c.pc==0xf113 ? 0x20fe : c.pc==0xf11a ? 0x20fd : 0x20fc,c.a))
             return THERON_CD_COMMAND_INVALID;
         c.pc+=2; n=4; break;
-    case 0xf123: c.sp=(uint8_t)(c.sp+2u); c.pc=0xec16; n=7; break;
+    case 0xf123:
+        c.pc=theron_v1_syscard_ad_child(b,c.sp,0,0xf3bb) ? 0xf3bc : 0xec16;
+        c.sp=(uint8_t)(c.sp+2u); n=7; break;
     case 0xec16: c.x=4; nz(&c,c.x); c.pc=0xec18; n=2; break;
     case 0xec18: c.y=1; nz(&c,c.y); c.pc=0xec1a; n=2; break;
     case 0xec1a:
@@ -117,7 +121,9 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
             c.pc==0xf32e ? 0x224du : 0x224eu)+c.y),c.a))
             return THERON_CD_COMMAND_INVALID;
         c.pc+=3; n=5; break;
-    case 0xf336: c.sp=(uint8_t)(c.sp+2u); c.pc=0xec1d; n=7; break;
+    case 0xf336:
+        c.pc=theron_v1_syscard_ad_child(b,c.sp,0,0xf3c2) ? 0xf3c3 : 0xec1d;
+        c.sp=(uint8_t)(c.sp+2u); n=7; break;
     case 0xec1d:
         *cycles=0; return THERON_CD_COMMAND_READY;
     default: return THERON_CD_COMMAND_INVALID;

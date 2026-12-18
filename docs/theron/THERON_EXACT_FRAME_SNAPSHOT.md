@@ -214,3 +214,33 @@ creates its output exclusively. The comparator checks the reference receipt,
 format, frame and region-specific RGB identity before comparing pixels.
 The private capture and native export are not required by CI. A changed
 reference format or title image requires a fresh evidence review.
+
+### Selected NEW GAME
+
+The same private reference procedure can compare the selected NEW GAME
+image after an actual I input. Use `run@400:240,i@810:20` for the
+reference replay and frame 815 for the snapshot. The native export uses
+direct start, Run for the first 240 game frames, then I starting after game
+frame 270, and exports at native frame 301. Both regions matched all
+59,392 pixels with the crop above. The normalized RGB SHA-256 values were
+
+- US `68cf1de6272140adacabbf321d8c728ea81d1cbda5dedccf7823bac2ccc485bb`
+- JP `685a2cfb7e111197105764e3d69c8fe4a889527791f0103a176eb9ecbda3f232`
+
+Repeat the reference command above with the changed script and frame,
+using a fresh prefix such as `$PRIVATE_DIR/selected`. Then run
+
+```bash
+FIRESTAFF_THERON_NATIVE_TITLE_PPM="$PRIVATE_DIR/native-selected.ppm" \
+FIRESTAFF_THERON_NATIVE_TITLE_STAGE=selected \
+  python3 scripts/run_theron_v1_cd_drive_test.py --kind handoff-us \
+  --test "$NATIVE_TEST" --scratch "$PRIVATE_DIR/scratch"
+python3 scripts/compare_theron_title_scanout.py --stage selected --region US \
+  --reference-prefix "$PRIVATE_DIR/selected" \
+  --native-ppm "$PRIVATE_DIR/native-selected.ppm"
+```
+
+For JP use `--kind handoff` and `--region JP`. The selection image
+establishes a matching visual state after I, with independently timed
+sessions. It does not establish input latency, a shared CPU boundary,
+successful entry into the dungeon, or parity during the subsequent fade.

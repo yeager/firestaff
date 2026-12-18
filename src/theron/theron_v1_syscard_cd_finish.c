@@ -54,7 +54,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool statusframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return theron_v1_syscard_cd_sense_frame(b,sp,off,0xf07d) || (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
+{ return theron_v1_syscard_ad_child(b,sp,off,0xf3e2) || theron_v1_syscard_cd_sense_frame(b,sp,off,0xf07d) || (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
     (frame(b,sp,off,0xb4,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
     ((frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x45,0xee) || frame(b,sp,off,0xf1,0xee) || frame(b,sp,off,0xe6,0xec) ||
     frame(b,sp,off,0x18,0xf0)) && outer(b,sp,off+2u)); }
