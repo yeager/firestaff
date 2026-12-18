@@ -3031,13 +3031,10 @@ product and inspect its original launcher/video data before replacing the
 compatibility sequence. No CSB PC I34 media or source route has been
 identified in ReDMCSB.
 
-## FM Towns credits clock
+## FM Towns credits timing verification
 
-ReDMCSB `ENTRANCE.C` F0442 waits 1800 iterations with
-`F0022_MAIN_Delay(1)` and checks for input. `BASE.C` F0022 waits via
-`M526_WaitVerticalBlank`, which `DEFS.H` maps to F0693 and
-`FMTOWNS.H` maps to `VSYNC` for F31. Firestaff currently counts
-F31 credits using the Timer-A accumulator in `M11_GameView`.
-Verify the selected video mode's VBlank cadence and model its ownership
-separately before claiming exact credits timing. The source does not
-establish that VSYNC and Timer A are the same clock.
+F31 credits use a separate nominal 60 Hz video clock following
+ReDMCSB `ENTRANCE.C` F0442, `BASE.C` F0022 and F0693/VSYNC.
+The source does not establish that VSYNC and Timer A are the same clock.
+Compare the precise video cadence with a matching hardware or emulator trace
+before claiming cycle-exact timing.
