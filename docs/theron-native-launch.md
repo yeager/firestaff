@@ -870,3 +870,7 @@ $3547 cursor initialization. The $3545 and $3558 calls use the live bank
 values for the $3565 and $3C59 remaps. The live initializer tests reach
 $34EA. A separate ordered Run/I replay reaches $355B through $3518 on
 both editions. The instruction tests also cover the empty-list return.
+
+The live record replay continues from $355B through the transfer helper to
+$E036. The test stops at the System Card entry and checks the live bank
+shadow and nested return addresses. The observed $20FF value is zero.

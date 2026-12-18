@@ -29,18 +29,35 @@ static bool ret(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     uint8_t op,lo,hi;
-    return b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
-        b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+    bool alternate=theron_v1_syscard_ad_frame(b,sp,off+2,0x355d);
+    bool banks=b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        b->mpr[5]==0x6a && b->mpr[6]==0x6b;
+    unsigned base=off+2;
+    if (alternate) {
+        banks=theron_v1_syscard_ad_frame(b,sp,off+4,0x3548);
+        for (unsigned j=0;j<4;j++) {
+            uint8_t v;
+            if (!rd(b,(uint16_t)(0x3b7eu+j),&v) || b->mpr[3+j]!=v) banks=false;
+        }
+        base=off+4;
+    }
+    bool direct=!alternate && theron_v1_syscard_ad_frame(b,sp,base+10,0x49d0);
+    return b->mpr[2]==0x80 && banks &&
         theron_v1_syscard_ad_frame(b,sp,off,0x3863) &&
-        theron_v1_syscard_ad_frame(b,sp,off+2,0x361b) &&
-        theron_v1_syscard_ad_frame(b,sp,off+4,0x3141) &&
-        theron_v1_syscard_ad_frame(b,sp,off+6,0x0080) &&
-        theron_v1_syscard_ad_frame(b,sp,off+8,0x3117) &&
-        theron_v1_syscard_ad_frame(b,sp,off+10,0x4f64) &&
-        theron_v1_syscard_ad_frame(b,sp,off+12,0x49d0) &&
-        theron_v1_syscard_ad_frame(b,sp,off+14,0x42bc) &&
-        theron_v1_syscard_ad_frame(b,sp,off+16,0x429c) &&
-        theron_v1_native_stage_root_frame(b,sp,off+20) &&
+        (alternate || theron_v1_syscard_ad_frame(b,sp,off+2,0x361b)) &&
+        theron_v1_syscard_ad_frame(b,sp,base+2,0x3141) &&
+        theron_v1_syscard_ad_frame(b,sp,base+4,0x0080) &&
+        theron_v1_syscard_ad_frame(b,sp,base+6,0x3117) &&
+        theron_v1_syscard_ad_frame(b,sp,base+8,0x4f64) &&
+        (direct ?
+         (theron_v1_syscard_ad_frame(b,sp,base+12,0x42bc) &&
+          theron_v1_syscard_ad_frame(b,sp,base+14,0x429c) &&
+          theron_v1_native_stage_root_frame(b,sp,base+12)) :
+         (theron_v1_syscard_ad_frame(b,sp,base+10,0x4c29) &&
+          theron_v1_syscard_ad_frame(b,sp,base+12,0x4a18) &&
+          theron_v1_syscard_ad_frame(b,sp,base+14,0x42bc) &&
+          theron_v1_syscard_ad_frame(b,sp,base+16,0x429c) &&
+          theron_v1_native_stage_root_frame(b,sp,base+14))) &&
         rd(b,0x3861,&op) && op==0x20 && rd(b,0x3862,&lo) && lo==0x36 &&
         rd(b,0x3863,&hi) && hi==0xe0;
 }

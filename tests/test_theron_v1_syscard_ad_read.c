@@ -35,8 +35,79 @@ static bool write_io(void *ctx,uint32_t a,uint8_t v)
     }
     return false;
 }
+/* Test-only caller frames. The alternate layout and its mapping were
+ * observed in the native $355B path. The direct and panel frames exercise
+ * the existing source-defined callers independently of a running game. */
+static void check_outer_contexts(void)
+{
+    static const uint16_t direct[]={0x3863,0x361b,0x3141,0x0080,0x3117,0x4f64,
+        0x49d0,0x42bc,0x429c,0x4d60,0x401d};
+    static const uint16_t panel[]={0x3863,0x361b,0x3141,0x0080,0x3117,0x4f64,
+        0x4c29,0x4a18,0x42bc,0x429c,0x4d60,0x401d};
+    static const uint16_t alternate[]={0x3863,0x355d,0x3548,0x3141,0x0080,
+        0x3117,0x4f64,0x4c29,0x4a18,0x42bc,0x429c,0x4d60,0x401d};
+    const uint16_t *layouts[]={direct,panel,alternate};
+    const unsigned counts[]={sizeof direct/sizeof direct[0],
+        sizeof panel/sizeof panel[0],sizeof alternate/sizeof alternate[0]};
+    for (unsigned layout=0;layout<3;layout++) for (unsigned depth=0;depth<3;depth++) {
+        uint8_t ram[8192]={0},backup[2048]={0};
+        uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+        Io io={0};
+        TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+            backup,sizeof backup,NULL,0,read_io,write_io,&io};
+        uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+        if (layout==2) for (unsigned k=0;k<4;k++) {
+            mpr[3+k]=(uint8_t)(0x7c+k);
+            ram[0x1b7e + k]=mpr[3+k];
+        }
+        TheronV1SceneColdMappedBus bus;
+        assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+        ram[0x1861]=0x20; ram[0x1862]=0x36; ram[0x1863]=0xe0; ram[0xff]=0xff;
+        const unsigned off=depth*2u;
+        uint8_t *stack=ram+0x1e1;
+        if (depth==1) { stack[0]=0x09; stack[1]=0xf4; }
+        if (depth==2) {
+            stack[0]=0xf7; stack[1]=0xf6; stack[2]=0x46; stack[3]=0xf4;
+        }
+        for (unsigned k=0;k<counts[layout];k++) {
+            uint16_t w=layouts[layout][k];
+            stack[off+2*k]=(uint8_t)w; stack[off+2*k+1]=(uint8_t)(w>>8);
+        }
+        const uint16_t pcs[]={0xe036,0xf6db,0xf337};
+        const uint16_t next[]={0xf407,0xf6de,0xf339};
+        TheronV1ColdCpu cpu={.pc=pcs[depth],.sp=0xe0};
+        unsigned cycles;
+        /* Saved stream pointer is data, not a return address. */
+        for (unsigned k=0;k<off+2u*counts[layout];k++) {
+            if (k>=off && layouts[layout][(k-off)/2u]==0x4d60) continue;
+            stack[k]^=1; TheronV1ColdCpu copy=cpu;
+            assert(theron_v1_syscard_ad_read_step(&bus,&copy,&cycles)==THERON_AD_READ_INVALID);
+            assert(!memcmp(&cpu,&copy,sizeof cpu)); stack[k]^=1;
+        }
+        for (unsigned k=0;k<8;k++) {
+            bus.mpr[k]^=1; TheronV1ColdCpu copy=cpu;
+            assert(theron_v1_syscard_ad_read_step(&bus,&copy,&cycles)==THERON_AD_READ_INVALID);
+            bus.mpr[k]^=1;
+        }
+        for (unsigned k=0;k<3;k++) {
+            ram[0x1861+k]^=1; TheronV1ColdCpu copy=cpu;
+            assert(theron_v1_syscard_ad_read_step(&bus,&copy,&cycles)==THERON_AD_READ_INVALID);
+            ram[0x1861+k]^=1;
+        }
+        if (layout==2) for (unsigned k=0;k<4;k++) {
+            ram[0x1b7e + k]^=1; TheronV1ColdCpu copy=cpu;
+            assert(theron_v1_syscard_ad_read_step(&bus,&copy,&cycles)==THERON_AD_READ_INVALID);
+            ram[0x1b7e + k]^=1;
+        }
+        assert(theron_v1_syscard_ad_read_step(&bus,&cpu,&cycles)==THERON_AD_READ_STEP);
+        assert(cpu.pc==next[depth] && cpu.sp==0xe0);
+        free(cd);
+    }
+}
+
 int main(void)
 {
+    check_outer_contexts();
     static uint8_t ram[8192], backup[2048];
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     Io io={.control=0xc0};

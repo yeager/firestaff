@@ -37,6 +37,7 @@ __attribute__((visibility("default"))) int stage_run(uint8_t *mem,
     TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
     const uint8_t m[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0}; memcpy(b.mpr,m,8);
     if (owner==7) b.mpr[3]=0x68;
+    if (owner==8) memcpy(b.mpr+3,mem+0x3b7e,4);
     if (owner==0) return theron_v1_native_stage_49d3_step(&b,cpu,cycles);
     if (owner==2) return theron_v1_native_stage_descriptor_step(&b,cpu,cycles);
     if (owner==3) return loaded_stage_record_35f6(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
@@ -44,6 +45,7 @@ __attribute__((visibility("default"))) int stage_run(uint8_t *mem,
     if (owner==5) return loaded_stage_record_34ea(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==6) return loaded_stage_record_3518(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     if (owner==7) return loaded_stage_record_3530(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    if (owner==8) return loaded_stage_record_355b(&b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     return theron_v1_native_boot_return_step(&b,cpu,cycles);
 }
 /* Preserve live MPR changes across the remap owner's instruction steps. */
@@ -74,7 +76,7 @@ def compile_stage(source, loaded_source, include, cc, work):
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558"))
+        ("stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -455,6 +457,44 @@ def verify_record(dll, track, edition):
         assert cpu.pc==0x3118 and cpu.sp==0xe6 and cpu.a==0x34
         if carry: assert mem[0x307a]==0x55
     print(f"{edition}: {branches} empty-return/carry-branch comparisons passed")
+    # $355B shares the AD_READ transfer helper with a distinct caller.
+    # Check the real source up to each external service handoff; service
+    # responses below are explicit instruction vectors, not device emulation.
+    assert image[0x355b:0x3564]==bytes.fromhex("20 5f 38 20 86 3b 20 7f 36 60")[:9]
+    assert image[0x385f:0x3876]==bytes.fromhex(
+        "44 08 20 36 e0 c9 00 d0 f7 60 a9 26 8d 37 38 a9 20 8d 38 38 44 c1 60")
+    image[0x3b7e:0x3b82]=bytes((image[0x3008]+0x14+j)&255 for j in range(4))
+    stage_frames=[(0,0x3548)]+[(off+2,value) for off,value in frames]
+    mem=image.copy(); stack(mem,0xe0,stage_frames)
+    cpu=cpu_model.CPU(0x355b,0x55,0x12,0x34,0,0xe0)
+    transfer_steps=0
+    while cpu.pc!=0x3836 and transfer_steps<12:
+        compare(dll,mem,cpu,8); transfer_steps+=1
+    assert cpu.pc==0x3836 and cpu.sp==0xda
+    assert mem[0x3837:0x3839]==bytes.fromhex("26 20")
+    # Resume at the BSR return, preserving the caller's stack. The actual
+    # $3836 and $E036 owners are outside this verifier's device scope.
+    mem=image.copy(); stack(mem,0xdc,[(0,0x3860),(2,0x355d)]+
+        [(off+4,value) for off,value in stage_frames])
+    cpu=cpu_model.CPU(0x3875,0,0x12,0x34,0,0xdc)
+    compare(dll,mem,cpu,8); transfer_steps+=1
+    assert cpu.pc==0x3861 and cpu.sp==0xde
+    compare(dll,mem,cpu,8); transfer_steps+=1
+    assert cpu.pc==0xe036 and cpu.sp==0xdc
+    for response in (0,1,255):
+        mem=image.copy(); stack(mem,0xde,[(0,0x355d)]+
+            [(off+2,value) for off,value in stage_frames])
+        cpu=cpu_model.CPU(0x3864,response,0x12,0x34,0,0xde)
+        for _ in range(3):
+            if cpu.pc in (0x385f,0x355e): break
+            compare(dll,mem,cpu,8); transfer_steps+=1
+        assert cpu.pc==(0x355e if response==0 else 0x385f)
+    for off,_ in stage_frames:
+        if off==18: continue  # saved stream pointer is data
+        bad=image.copy(); stack(bad,0xe0,stage_frames)
+        bad[0x2100|((0xe0+off+1)&255)] ^= 1
+        reject(dll,bad,cpu_model.CPU(0x355b,0,0,0,0,0xe0),8)
+    print(f"{edition}: {transfer_steps} $355B transfer/poll comparisons and frame rejection passed")
     print(f"{edition}: {count} stage record/reset/scan comparisons and frame rejection passed")
 
 

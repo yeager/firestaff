@@ -3629,7 +3629,7 @@ keyboard and mouse movement against the original media. Other AD_READ
 destinations remain unsupported.
 # 2026-12-18 — continue after the stage initializer
 
-Continue the live $355B handoff after the $3C59 remap. The empty-list
-path branches from $34EA to $3516. Verify the
+Continue the live $E036 handoff after $355B with $20FF set to zero.
+The empty-list path branches from $34EA to $3516. Verify the
 remaining initializer paths, live dungeon scanout, and keyboard and mouse
 movement against the original editions.

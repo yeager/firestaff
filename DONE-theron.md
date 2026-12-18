@@ -14888,3 +14888,10 @@ verifier checks CPU, memory, cycle and MPR changes against original bytes.
 Paired live frontend tests follow the initializer through $34EA. A separate
 Run/I input replay reaches $355B through the ordered $3518 record path on
 both original editions. This replay does not establish dungeon entry.
+
+## 2026-12-18 — follow the stage transfer call
+
+The ordered live replay now follows $355B through $385F, $3836 and $3861
+to the $E036 System Card entry. It checks the saved mappings and nested
+return frames on both original editions. The transfer caller recognizes the
+additional $3548 stack frame. The zero-mode AD_READ path remains to be verified.
