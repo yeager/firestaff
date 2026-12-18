@@ -1428,9 +1428,19 @@ int main(int argc,char **argv)
             free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
             return 1;
         }
-        const uint16_t choice_jp[]={0x5b44,0x5b53,0x5b55,0x5b57,0x5b58,0x5b5a,0x5b5c,0x5ca7};
-        const uint16_t choice_us[]={0x5ac2,0x5ad1,0x5ad3,0x5ad5,0x5ad6,0x5ad8,0x5ada,0x5c25};
+        const char *service_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE");
+        if (service_check && (!choice_check || strcmp(service_check,"1"))) {
+            fprintf(stderr,"WORLD choice service requires choice output and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
+        const uint16_t choice_jp[]={0x5b44,0x5b53,0x5b55,0x5b57,0x5b58,0x5b5a,0x5b5c,
+            0x5ca7,0x5ca9,0x5cac,0x5cb3,0x53e8,0x53eb};
+        const uint16_t choice_us[]={0x5ac2,0x5ad1,0x5ad3,0x5ad5,0x5ad6,0x5ad8,0x5ada,
+            0x5c25,0x5c27,0x5c2a,0x5c31,0x536e,0x5371};
         unsigned choice_index=0;
+        const unsigned choice_limit=service_check ? sizeof choice_jp/sizeof choice_jp[0] : 8u;
         bool choice_done=false;
         WorldPadTrace trace={0};
         trace.start=stimulus;
@@ -1449,11 +1459,10 @@ int main(int argc,char **argv)
             TheronV1NativeSnapshot snap={0};
             bool valid=theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid;
             if (choice_check && valid && snap.mpr[2]==0x80 && snap.mpr[3]==0x68 &&
-                choice_index<sizeof choice_jp/sizeof choice_jp[0] &&
-                snap.cpu.pc==(jp ? choice_jp : choice_us)[choice_index]) {
+                choice_index<choice_limit && snap.cpu.pc==(jp ? choice_jp : choice_us)[choice_index]) {
                 if (choice_index==0u || choice_index==1u || choice_index==7u) {
                     unsigned depth=choice_index==0u ? 2u : choice_index==1u ? 4u : 6u;
-                    const uint8_t expected[]={(uint8_t)(jp ? 0x8a : 0x10),(uint8_t)(jp ? 0x57 : 0x57)};
+                    const uint8_t expected[]={(uint8_t)(jp ? 0x8a : 0x10),0x57};
                     for (unsigned j=0;j<2u;j++)
                         assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+depth+j)]==expected[j]);
                     if (choice_index==7u) {
@@ -1461,11 +1470,29 @@ int main(int argc,char **argv)
                         assert(ram[0x100u|(uint8_t)(snap.cpu.sp+2u)]==(jp ? 0x5b : 0x5a));
                         assert(ram[0x100u|(uint8_t)(snap.cpu.sp+3u)]==(jp ? 0x46 : 0xc4));
                         assert(ram[0x100u|(uint8_t)(snap.cpu.sp+4u)]==(jp ? 0x5b : 0x5a));
-                        choice_done=true;
                     }
                 }
+                if (choice_index>=8u && choice_index<=10u) {
+                    unsigned field=jp ? 0x5ca6u : 0x5c24u;
+                    assert(snap.cpu.a==0xf0u);
+                    if (choice_index>=9u)
+                        assert(cd[(0x80u-0x68u)*8192u+(field&0x1fffu)]==0xf0u);
+                }
+                if (choice_index>=11u) {
+                    const uint16_t expected[]={jp ? 0x5cb5u : 0x5c33u,
+                        jp ? 0x5b5eu : 0x5adcu,jp ? 0x5b46u : 0x5ac4u};
+                    const unsigned offsets[]={0u,2u,4u};
+                    for (unsigned i=0;i<3u;i++) {
+                        unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u+offsets[i]);
+                        uint16_t actual=(uint16_t)(ram[0x100u+pos] |
+                            ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8));
+                        assert(actual==expected[i]);
+                    }
+                    if (choice_index==12u)
+                        assert(snap.cpu.a==cd[(0x80u-0x68u)*8192u+(0x4fb8u&0x1fffu)]);
+                }
                 ++choice_index;
-                if (choice_done) break;
+                if (choice_index==choice_limit) { choice_done=true; break; }
             }
             if (scripted && theron_v1_native_frontend_game_started(s)) {
                 TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
@@ -1551,7 +1578,7 @@ int main(int argc,char **argv)
             frames>=stop && (scripted || !strcmp(world_probe,"control") ||
                 (complete && position_changes));
         if (choice_check)
-            fprintf(stderr,"WORLD choice-output ordered=%u/8\n",choice_index);
+            fprintf(stderr,"WORLD choice-output ordered=%u/%u\n",choice_index,choice_limit);
         if (trace.verify_replay) {
             uint32_t required=0;
             for (unsigned i=0;i<replay.count;i++) {

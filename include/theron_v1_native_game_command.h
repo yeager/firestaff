@@ -1,0 +1,15 @@
+#ifndef THERON_V1_NATIVE_GAME_COMMAND_H
+#define THERON_V1_NATIVE_GAME_COMMAND_H
+#include "theron_v1_scene_cold_host.h"
+
+/* Authenticate the bounded command and position instructions in original media. */
+bool theron_v1_native_game_command_source(const uint8_t *,size_t,const char *);
+/* Match only the source-qualified live bank and instruction. A match does
+ * not establish that the caller has reached this code through gameplay. */
+bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *,uint16_t);
+/* Execute one instruction, including real stack writes for JSR and TII.
+ * The caller owns clock advancement, IRQ sampling, and subsequent callees.
+ * No instruction outside these four PCs and $C1FC is supported. */
+bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+#endif

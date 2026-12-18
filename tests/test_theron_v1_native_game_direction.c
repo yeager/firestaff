@@ -1,4 +1,5 @@
 #include "theron_v1_native_game_direction.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_game_irq_return.h"
 #include "theron_v1_scene_direction_zero.h"
@@ -16,6 +17,11 @@
 
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+
+static bool command_sample(void *context,uint8_t p,TheronV1CpuIrqSample *out)
+{
+    (void)context; *out=(TheronV1CpuIrqSample){p,0,0}; return true;
+}
 
 /* Independent projection of $D328 through the first dispatch. The caller
  * supplies controlled RAM; all executed instructions come from the original track. */
@@ -45,6 +51,8 @@ static void check(const char *path,const char *md5)
     long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
     uint8_t *track=malloc((size_t)len); assert(track);
     assert(fread(track,1,(size_t)len,f)==(size_t)len); fclose(f);
+    assert(theron_v1_native_game_command_source(track,(size_t)len,md5));
+    assert(!theron_v1_native_game_command_source(track,(size_t)len,"invalid"));
     TheronV1NativeGameDirectionSource source={0};
     TheronV1SceneDirectionZeroSource reference={0};
     TheronV1SceneDirectionDisplaySource display_source={0};
@@ -997,6 +1005,59 @@ static void check(const char *path,const char *md5)
         TheronV1NativeGameDirection bad={0};
         assert(!theron_v1_native_game_direction_begin(&bad,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
         cd[offset]^=1u;
+    }
+    /* The source-qualified handoffs are deliberately constructed.
+     * They verify instruction effects, not cold gameplay reachability. */
+    {
+        TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
+        TheronV1NativeGameTimed game={.timed=&timed,.bound=true,
+            .sample=command_sample,.direction_source=source,.direction_enabled=true,
+            .previous_p=4};
+        uint16_t vector=0;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6d));
+        host.cpu=(TheronV1ColdCpu){0xd395,3,7,9,4,0xf0};
+        uint64_t before=line.master.elapsed_master;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==0xd3b0 && host.cpu.sp==0xee && ram[0x1ef]==0x97 &&
+            ram[0x1f0]==0xd3 && line.master.elapsed_master==before+21u);
+        host.cpu.pc=0xd3cb;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==0xcd87 && host.cpu.sp==0xee &&
+            line.master.elapsed_master==before+33u);
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==(source.jp?0x453a:0x4540) && host.cpu.sp==0xec &&
+            ram[0x1ed]==0x89 && ram[0x1ee]==0xcd &&
+            line.master.elapsed_master==before+54u);
+        /* The far trampoline is caller-owned. Test the returned store
+         * independently with its actual source opcode. */
+        host.cpu.pc=0xcd8d; host.cpu.a=3;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==0xcd8f && ram[0xbb]==3 &&
+            line.master.elapsed_master==before+66u);
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        host.cpu=(TheronV1ColdCpu){0xc1fc,3,7,9,4,0xf0};
+        ram[0xb4]=3; ram[0xb5]=3; ram[0x40]=2; ram[0x41]=3;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==0xc203 && host.cpu.sp==0xf0 && host.cpu.a==3 &&
+            host.cpu.x==7 && host.cpu.y==9 && host.cpu.p==4 &&
+            ram[0x40]==3 && ram[0x41]==3 && ram[0x1f0]==9 &&
+            ram[0x1ef]==3 && ram[0x1ee]==7 &&
+            line.master.elapsed_master==before+153u);
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+        assert(!theron_v1_native_game_command_owns(&host.bus,0xc1fc));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        uint8_t saved=cd[6u*8192u+0x1fcu];
+        cd[6u*8192u+0x1fcu]^=1u;
+        host.cpu.pc=0xc1fc;
+        unsigned cycles=0;
+        assert(!theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&cycles));
+        cd[6u*8192u+0x1fcu]=saved;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
     }
     free(vdc); free(cd); free(ram);
 }

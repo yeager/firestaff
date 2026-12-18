@@ -1054,3 +1054,17 @@ toggle values. Live execution of the nested service remains open.
 
 Sprite overflow uses the active scanline's 16-pixel SAT units at the current
 scanline timing boundary. Sprite collision and subline timing remain open.
+
+## Direction command instruction boundaries
+
+The timed game owner can execute the bounded $D395, $D3CB, $CD87, $CD8D
+and $C1FC instructions when the live mapping and source bytes agree.
+The JSR instructions leave the real return words on the stack, and TII
+copies the two source bytes using the live bus. The original-media tests
+use controlled entry states. The $D3B0 callee, far trampoline and subsequent
+instructions still need to be connected before claiming native movement.
+
+Set `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE=1` alongside the existing
+choice-output check to verify the ordered live path through the self-modified
+branch and the first item-service load at JP $53EB / US $5371. The check
+uses the original input replay and validates the nested return words.

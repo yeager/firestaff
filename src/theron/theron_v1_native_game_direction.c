@@ -1,11 +1,13 @@
 #include "theron_v1_native_game_direction.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_direction_zero.h"
 
 bool theron_v1_native_game_direction_source(const uint8_t *track,size_t n,
     const char *md5,TheronV1NativeGameDirectionSource *out)
 {
     TheronV1SceneDirectionZeroSource source;
-    if (!out || !theron_v1_scene_direction_zero_read(track,n,md5,&source)) return false;
+    if (!out || !theron_v1_scene_direction_zero_read(track,n,md5,&source) ||
+        !theron_v1_native_game_command_source(track,n,md5)) return false;
     *out=(TheronV1NativeGameDirectionSource){true,source.jp};
     return true;
 }

@@ -15105,3 +15105,15 @@ Instruction comparisons cover both values and caller layouts in both editions.
 
 The VDC display clock latches sprite overflow and its IRQ when enabled. Tests
 cover the 16-unit limit, wide sprites and horizontally offscreen entries.
+
+## 2026-12-18 — bounded direction command instructions
+
+The timed owner recognizes the source-qualified $D395, $D3CB, $CD87,
+$CD8D and $C1FC instructions in their live banks. Original JP and US
+media tests cover stack writes, transfer cycles and changed source bytes.
+The caller and far trampoline still need to reach these instructions from
+native startup before movement can be verified.
+
+The ordered original JP/US input replay also reaches the world-choice
+self-modification and the first item-service load at $53EB / $5371.
+The optional live check verifies the nested stack and the loaded byte.

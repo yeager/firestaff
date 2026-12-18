@@ -3674,3 +3674,9 @@ and interactive keyboard and mouse play with original media.
 
 Continue after the mapped return at $3142 and verify native dungeon scanout and
 interactive play with original media.
+
+## 2026-12-18 — connect direction command successors
+
+Connect the $D3B0 callee and far trampoline to the source-qualified command
+instructions. Verify a native cold-start path and compare movement and
+no-input runs against the original game.

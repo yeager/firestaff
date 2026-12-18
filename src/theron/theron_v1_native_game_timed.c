@@ -1,3 +1,4 @@
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_timed.h"
 #include <string.h>
 #include "theron_v1_syscard_vblank_wait.h"
@@ -1931,6 +1932,29 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         int result=colors_wait_step(g,speed,budget);
         if (result<0) goto fault;
         return result ? THERON_NATIVE_GAME_TIMED_FRAME : THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    /* These source-qualified main-loop instructions are independent of
+     * the IRQ direction owner. Never infer a call or movement from input.
+     * An actual predecessor must have left the live PC and MPRs here. */
+    if (g->direction_enabled &&
+        theron_v1_native_game_command_owns(&t->host->bus,cpu->pc)) {
+        uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+        uint64_t maximum=29u*ratio;
+        TheronV1AdpcmSchedule probe=*t->audio->audio;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,maximum,budget) ||
+            theron_v1_adpcm_schedule_advance(&probe,maximum)!=THERON_V1_ADPCM_ADVANCE_OK)
+            goto fault;
+        uint8_t previous=cpu->p;
+        unsigned cycles=0;
+        if (!theron_v1_native_game_command_step(&t->host->bus,cpu,
+                g->direction_source.jp,&cycles) || !cycles || cycles>29u)
+            goto fault;
+        g->previous_p=previous;
+        t->pending_master=cycles*ratio;
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (d!=THERON_STAGE2_TIMED_READY) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
     }
     uint8_t p=cpu->p;
     TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_step(t,speed,budget);
