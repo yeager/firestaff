@@ -534,3 +534,6 @@ The held-Run bank selector and $4DBB slot command reach the source far-call
 handoff at $6E3E. The selected CD RAM bank remains live across transfers.
 The $4A84 IRQ scene callee also executes its source VDC setup and pointer
 helper, with the original nested return frames.
+The $6E3E VBlank/pad loop accepts the US $7549 and JP $754B wait paths and
+returns to $528E. A source-backed regression verifies the sprite CLA, VCE
+address selection and all sixteen transferred palette words.

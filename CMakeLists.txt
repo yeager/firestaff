@@ -72788,6 +72788,17 @@ if(BUILD_TESTING AND TARGET firestaff_theron)
     add_test(NAME theron_v1_native_irq_555e COMMAND test_theron_v1_native_irq_555e)
     set_tests_properties(theron_v1_native_irq_555e PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_sprite_palette tests/test_theron_v1_native_sprite_palette.c)
+    target_link_libraries(test_theron_v1_native_sprite_palette PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_sprite_palette PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_sprite_palette PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_sprite_palette COMMAND test_theron_v1_native_sprite_palette)
+    set_tests_properties(theron_v1_native_sprite_palette PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+
     add_executable(test_theron_v1_native_irq_next tests/test_theron_v1_native_irq_next.c)
     target_link_libraries(test_theron_v1_native_irq_next PRIVATE firestaff_theron)
     if(MSVC)
