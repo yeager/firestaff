@@ -71948,6 +71948,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
             set_tests_properties(theron_v1_native_jp_font_transfer PROPERTIES
                 ENVIRONMENT "FIRESTAFF_THERON_VERIFY_JP_FONT_BIND=1"
                 LABELS "theron;real_data;font" SKIP_RETURN_CODE 77)
+            add_test(NAME theron_v1_native_jp_small_font_transfer COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+                --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+                --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+            set_tests_properties(theron_v1_native_jp_small_font_transfer PROPERTIES
+                ENVIRONMENT "FIRESTAFF_THERON_VERIFY_JP_SMALL_FONT=1"
+                LABELS "theron;real_data;font" SKIP_RETURN_CODE 77)
         endif()
         add_test(NAME theron_v1_native_idle_extended_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"

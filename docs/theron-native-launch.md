@@ -1,5 +1,25 @@
 # Theron native launch ownership
 
+## Regional record work return
+
+The source advances the record pointer and restores the saved work fields
+through JP $505D / US $5053. Live tests cover the nested VDC writes and
+regional caller return.
+
+## Regional callback return
+
+The held-Run path resumes through the pointer restore and VDC callbacks
+to JP $5251 / US $50D2. The source-owned stack and cycle transitions
+remain active across the nested calls.
+
+## Regional row composition
+
+The plane loop preserves the source SXY, INX and AND behavior. Paired
+original-media tests check the register and flag transitions.
+
+The live source row and VDC helpers return to JP $527D / US $523F.
+The native owner checks the record caller chain during composition.
+
 ## Regional glyph output return
 
 The held-Run path resumes after the glyph transfer and reaches JP $533E
@@ -737,10 +757,12 @@ System Card 3 image into a directory outside the repository.
 
 ```sh
 python3 scripts/import_theron_jp_font.py /path/to/syscard3.pce /path/to/theron-jp-font.bin
+python3 scripts/import_theron_jp_font.py --small /path/to/syscard3.pce /path/to/theron-jp-font-small.bin
 ```
 
 The importer refuses to overwrite an existing file or write into the
 repository. The runtime verifies the bitmap data and never loads or executes
 the System Card image. Without the font asset the JP path stops before
-reading the first glyph byte. The current native service supports the
-16-by-16 transfer. The alternate 12-by-12 path remains open.
+reading the first glyph byte. The optional `theron-jp-font-small.bin`
+contains the separately authenticated 12-by-12 source bytes and requires
+the main bitmap asset alongside it. Both files are verified at launch.

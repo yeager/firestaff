@@ -24,6 +24,9 @@ class FontImportTest(unittest.TestCase):
         font = module.extract(card)
         self.assertEqual(len(font), module.FONT_SIZE)
         self.assertEqual(hashlib.sha256(font).hexdigest(), module.FONT_SHA256)
+        small = module.extract(card, small=True)
+        self.assertEqual(len(small), module.SMALL_FONT_SIZE)
+        self.assertEqual(hashlib.sha256(small).hexdigest(), module.SMALL_FONT_SHA256)
         damaged = bytearray(card)
         damaged[-1] ^= 1
         with self.assertRaises(ValueError):

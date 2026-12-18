@@ -1,5 +1,18 @@
 # Unreleased development notes
 
+- Support the Theron JP alternate glyph transfer using an authenticated,
+  user-local bitmap asset.
+
+- Correct the Theron row plane mask operation.
+
+- Restore Theron regional record work fields after nested VDC callbacks.
+
+- Resume Theron record pointer restoration and nested VDC callbacks.
+
+- Correct the Theron row plane loop to advance X after the register swap.
+
+- Compose Theron regional glyph rows through the record pointer restore.
+
 - Resume Theron regional glyph output through the source geometry setup.
 
 - Continue Theron regional glyph entry and support an authenticated bitmap-only JP font asset.

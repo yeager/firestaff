@@ -16,7 +16,7 @@
 typedef struct {
     TheronV1NativeFrontend *session;
     Theron_V1_Viewport *viewport;
-    uint8_t *track02,*track19,*ram,*cd,*backup,*jp_font;
+    uint8_t *track02,*track19,*ram,*cd,*backup,*jp_font,*jp_font_small;
     size_t size02,size19;
     TheronV1NativeZip zip;
     TheronV1NativeJpZip jpzip;
@@ -93,7 +93,7 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
     if (o->jpzip.cue) theron_v1_native_jp_zip_close(&o->jpzip);
     else if (o->zip.img) theron_v1_native_zip_close(&o->zip);
     else { free(o->track02); free(o->track19); }
-    free(o->ram); free(o->cd); free(o->backup); free(o->jp_font);
+    free(o->ram); free(o->cd); free(o->backup); free(o->jp_font); free(o->jp_font_small);
     free(o);
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
@@ -246,6 +246,25 @@ static M11_TheronNativeOwner *m11_theron_native_open(
                 free(subchannel); goto fail;
             }
         }
+        for (unsigned i=0;i<3 && !o->jp_font_small;i++) {
+            if (!font_roots[i] || !FSP_JoinPath(candidate,sizeof candidate,font_roots[i],
+                    "theron-jp-font-small.bin") || !FSP_FileExists(candidate)) continue;
+            FILE *font=fopen(candidate,"rb");
+            if (!font) { free(subchannel); goto fail; }
+            o->jp_font_small=malloc(THERON_V1_JP_SMALL_FONT_BYTES);
+            bool valid=o->jp_font_small && fread(o->jp_font_small,1,
+                THERON_V1_JP_SMALL_FONT_BYTES,font)==THERON_V1_JP_SMALL_FONT_BYTES &&
+                fgetc(font)==EOF && !ferror(font);
+            fclose(font);
+            TheronV1JpFontAsset verified={0};
+            if (!valid || !o->jp_font || !theron_v1_jp_font_asset_bind(&verified,
+                    o->jp_font,THERON_V1_JP_FONT_BYTES) ||
+                !theron_v1_jp_font_asset_bind_small(&verified,o->jp_font_small,
+                    THERON_V1_JP_SMALL_FONT_BYTES)) {
+                fprintf(stderr,"Theron: invalid or unpaired JP small font asset\n");
+                free(subchannel); goto fail;
+            }
+        }
     }
     TheronV1NativeFrontendConfig c={
         .track02=o->track02,.track19=o->track19,.size02=o->size02,.size19=o->size19,
@@ -262,7 +281,9 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         .jp_audio13=o->jpzip.audio13,.jp_size13=o->jpzip.size13,
         .jp_audio17=o->jpzip.audio17,.jp_size17=o->jpzip.size17,
         .jp_zip_path=packed_jp ? archive : NULL,
-        .jp_font=o->jp_font,.jp_font_size=o->jp_font ? THERON_V1_JP_FONT_BYTES : 0
+        .jp_font=o->jp_font,.jp_font_size=o->jp_font ? THERON_V1_JP_FONT_BYTES : 0,
+        .jp_font_small=o->jp_font_small,
+        .jp_font_small_size=o->jp_font_small ? THERON_V1_JP_SMALL_FONT_BYTES : 0
     };
     o->session=theron_v1_native_frontend_open(&c);
     free(subchannel);

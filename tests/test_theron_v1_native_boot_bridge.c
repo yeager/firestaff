@@ -306,6 +306,89 @@ int main(int argc,char **argv)
         }
         if (!plane_seen && stage->runtime.host.cpu.pc==(jp ? 0x537c : 0x5302)) {
             plane_seen=true;
+            /* Probe the authentic plane loop on private RAM. SXY exchanges
+             * X/Y without flags, then the two INX instructions advance X.
+             * The live source determines both the branch and operands. */
+            TheronV1SceneColdMappedBus probe=*bus;
+            TheronV1ColdCpu c=stage->runtime.host.cpu;
+            uint8_t *main_copy=malloc(probe.storage.main_size);
+            uint8_t *cd_copy=malloc(probe.storage.cd_size);
+            uint8_t *backup_copy=malloc(probe.storage.backup_size);
+            TheronV1ColdMemoryValidity validity;
+            assert(main_copy && cd_copy && backup_copy);
+            memcpy(main_copy,probe.storage.main_ram,probe.storage.main_size);
+            memcpy(cd_copy,probe.storage.cd_ram,probe.storage.cd_size);
+            memcpy(backup_copy,probe.storage.backup_ram,probe.storage.backup_size);
+            probe.storage.main_ram=main_copy; probe.storage.cd_ram=cd_copy;
+            probe.storage.backup_ram=backup_copy;
+            if (probe.validity) { validity=*probe.validity; probe.validity=&validity; }
+            uint16_t swap_pc=(uint16_t)((jp ? 0x537c : 0x5302)+43u);
+            uint8_t op=0;
+            assert(theron_v1_scene_cold_bus_read(&probe,swap_pc,&op) && op==0x02);
+            assert(theron_v1_scene_cold_bus_read(&probe,(uint16_t)(swap_pc+1),&op) && op==0xe8);
+            assert(theron_v1_scene_cold_bus_read(&probe,(uint16_t)(swap_pc+2),&op) && op==0xe8);
+            for (unsigned j=0;j<1000 && c.pc!=swap_pc;j++) {
+                unsigned cycles=0;
+                assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+                assert(cycles);
+            }
+            assert(c.pc==swap_pc);
+            uint8_t x=c.x,y=c.y,p=c.p;
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==swap_pc+1 && c.x==y && c.y==x && c.p==p && cycles==3);
+            for (unsigned j=1;j<=2;j++) {
+                uint8_t old_x=c.x;
+                assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+                assert(c.pc==swap_pc+1+j && c.x==(uint8_t)(old_x+1) && c.y==x && cycles==2);
+                assert((c.p&0x82u)==((c.x==0 ? 2u : 0u)|(c.x&0x80u)));
+            }
+            /* The source uses ORA ($04),Y on the plain path and AND
+             * ($04),Y after EOR #$FF on the masked path. Check both
+             * against the actual live indirect operand and resulting flags. */
+            unsigned logic_seen=0;
+            uint16_t base=jp ? 0x537c : 0x5302;
+            for (unsigned j=0;j<10000 && logic_seen!=3u;j++) {
+                unsigned off=(uint16_t)(c.pc-base);
+                if (off==31u || off==39u) {
+                    unsigned bit=off==31u ? 1u : 2u;
+                    uint8_t opcode,operand,lo,hi,value;
+                    assert(theron_v1_scene_cold_bus_read(&probe,c.pc,&opcode));
+                    assert(theron_v1_scene_cold_bus_read(&probe,(uint16_t)(c.pc+1),&operand));
+                    assert(opcode==(off==31u ? 0x11 : 0x31) && operand==4);
+                    assert(theron_v1_scene_cold_bus_read(&probe,0x2004,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&probe,0x2005,&hi));
+                    assert(theron_v1_scene_cold_bus_read(&probe,
+                        (uint16_t)((lo|((uint16_t)hi<<8))+c.y),&value));
+                    uint8_t expected=off==31u ? (uint8_t)(c.a|value) : (uint8_t)(c.a&value);
+                    uint8_t flags=(uint8_t)((c.p&~0x82u)|(expected&0x80u)|(expected==0 ? 2u : 0u));
+                    assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+                    assert(c.pc==base+off+2 && c.a==expected && c.p==flags && cycles==7);
+                    logic_seen|=bit;
+                } else {
+                    assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+                }
+            }
+            assert(logic_seen==3u);
+            /* PLA restores the plane mask, DEC updates N/Z for BNE. */
+            for (unsigned j=0;j<1000 && c.pc!=base+46u;j++) {
+                assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            }
+            assert(c.pc==base+46u);
+            uint8_t saved,flags;
+            assert(theron_v1_scene_cold_bus_read(&probe,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&saved));
+            uint8_t old_sp=c.sp;
+            flags=(uint8_t)((c.p&~0x82u)|(saved&0x80u)|(saved==0 ? 2u : 0u));
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==base+47u && c.a==saved && c.sp==(uint8_t)(old_sp+1u) &&
+                c.p==flags && cycles==4);
+            uint8_t expected=(uint8_t)(saved-1u);
+            p=(uint8_t)((c.p&~0x82u)|(expected&0x80u)|(expected==0 ? 2u : 0u));
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==base+48u && c.a==expected && c.p==p && cycles==2);
+            assert(theron_v1_native_loaded_entry_step(&probe,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==base+((p&2u) ? 50u : 21u) && c.p==p && cycles==((p&2u) ? 2u : 4u));
+            free(main_copy); free(cd_copy); free(backup_copy);
             before_plane[0]=ram[0x0e]; before_plane[1]=ram[0x0f]; before_plane[2]=ram[0x10];
         }
         if (!item_copy_seen && stage->runtime.host.cpu.pc==(jp ? 0x533e : 0x52c8)) {
@@ -952,7 +1035,7 @@ int main(int argc,char **argv)
     assert(ram[2]==(uint8_t)pointer && ram[3]==(uint8_t)(pointer>>8));
     assert(row_branch_checked==jp);
     assert(item_copy_seen && item_copy_ptr==(jp ? 0x56e1 : 0x5667) &&
-        before_vdc_cpu.x==0xff && before_vdc_cpu.y==32 && ram[0x1e8]==0x56 && ram[0x1e9]==(uint8_t)item_copy_ptr && ram[0x1ea]==9);
+        before_vdc_cpu.x==0xff && before_vdc_cpu.y==16 && ram[0x1e8]==0x56 && ram[0x1e9]==(uint8_t)item_copy_ptr && ram[0x1ea]==9);
     assert(ram[0x1e6]==(uint8_t)(jp ? 0x56ac : 0x5632) &&
         ram[0x1e7]==(uint8_t)((jp ? 0x56ac : 0x5632)>>8));
     for (unsigned j=0;j<8;j++) {

@@ -3555,3 +3555,23 @@ with original media. The per-line scanout difference remains unresolved.
 
 Continue after JP $533E / US $52FD, including the row output and
 caller return. Verify native dungeon scanout and interactive play.
+
+## 2026-12-18 — continue record pointer restoration
+
+Continue from JP $527D / US $523F through the caller and subsequent
+record processing. Verify native dungeon scanout and interactive play.
+
+## 2026-12-18 — continue after the VDC callback
+
+Continue from JP $5251 / US $50D2 through the next record iteration.
+Verify native dungeon scanout and interactive play with original media.
+
+## 2026-12-18 — continue the restored record caller
+
+Continue from JP $505D / US $5053 and verify native dungeon scanout
+and interactive play against original media.
+
+## 2026-12-18 — continue beyond the alternate JP glyph
+
+Verify subsequent record processing after the native JP $F1C8 return and
+compare dungeon scanout and interactive play against original media.

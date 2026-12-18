@@ -14687,3 +14687,39 @@ against the source routine for all supported lead and trail combinations.
 The held-Run path resumes after the regional glyph transfer and reaches
 JP $533E / US $52FD through the source geometry setup. The JP font
 transfer is checked against the authenticated bitmap asset.
+
+## 2026-12-18 — compose regional glyph rows
+
+The held-Run path executes the source row composition and reaches the
+JP $527D / US $523F pointer restore. The live caller chain is checked
+through the row and VDC helpers.
+
+## 2026-12-18 — correct the row plane register
+
+The source swaps X and Y, then advances X twice. The native plane
+composition now follows those instructions. Paired boot tests check the
+registers and flags against the live original instruction bytes.
+
+## 2026-12-18 — resume regional VDC callbacks
+
+The held-Run path executes the source pointer restore, row service and
+VDC callbacks through JP $5251 / US $50D2. The native owner preserves
+the live stack and applies the source register and cycle transitions.
+
+## 2026-12-18 — restore regional record work fields
+
+The held-Run path advances the record pointer and restores the saved
+work fields through JP $505D / US $5053. The nested VDC address writes
+and callback returns retain their source timing.
+
+## 2026-12-18 — correct the row plane mask
+
+The second bit-plane operation now applies the source AND instruction.
+Paired live tests check the source opcode, result and status flags.
+
+## 2026-12-18 — authenticate and expand the alternate JP font
+
+The native service follows the source's packed 12-by-12 glyph expansion
+and restores its mapped banks. The bitmap-only asset is authenticated
+separately. The live JP test checks the expanded destination bytes against
+the original card's bitmap data.

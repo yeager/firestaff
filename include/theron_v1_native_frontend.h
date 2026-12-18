@@ -40,6 +40,9 @@ typedef struct {
     /* Optional authenticated bitmap-only JP font asset, borrowed until close. */
     const uint8_t *jp_font;
     size_t jp_font_size;
+    /* Optional separate 12-by-12 bitmap data, borrowed until close. */
+    const uint8_t *jp_font_small;
+    size_t jp_font_small_size;
 } TheronV1NativeFrontendConfig;
 
 typedef enum {

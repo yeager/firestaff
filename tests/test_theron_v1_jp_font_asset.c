@@ -52,6 +52,20 @@ int main(int argc,char **argv)
             assert(!memcmp(rows,bitmap+i*32u,32));
         }
         assert(!theron_v1_jp_font_asset_glyph(&font,THERON_V1_JP_FONT_GLYPHS,rows));
+        const uint8_t *small=card+512+0x30000;
+        assert(theron_v1_jp_font_asset_bind_small(&font,small,THERON_V1_JP_SMALL_FONT_BYTES));
+        for (unsigned i=0;i<THERON_V1_JP_FONT_GLYPHS;i++) {
+            for (unsigned j=0;j<THERON_V1_JP_SMALL_FONT_READ_BYTES;j++) {
+                uint8_t value=0;
+                assert(theron_v1_jp_font_asset_small_byte(&font,(uint16_t)i,j,&value));
+                assert(value==small[i*THERON_V1_JP_SMALL_FONT_STRIDE+j]);
+            }
+        }
+        uint8_t value=0x5a;
+        assert(!theron_v1_jp_font_asset_small_byte(&font,THERON_V1_JP_FONT_GLYPHS,0,&value));
+        assert(!theron_v1_jp_font_asset_small_byte(&font,0,THERON_V1_JP_SMALL_FONT_READ_BYTES,&value));
+        assert(value==0x5a && !theron_v1_jp_font_asset_bind_small(&font,small,1));
+        assert(!theron_v1_jp_font_asset_bind_small(&font,bitmap,THERON_V1_JP_SMALL_FONT_BYTES));
         uint8_t *changed=malloc(THERON_V1_JP_FONT_BYTES); assert(changed);
         memcpy(changed,bitmap,THERON_V1_JP_FONT_BYTES); changed[0]^=1;
         assert(!theron_v1_jp_font_asset_bind(&font,changed,THERON_V1_JP_FONT_BYTES));

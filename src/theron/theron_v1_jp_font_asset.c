@@ -12,7 +12,29 @@ bool theron_v1_jp_font_asset_bind(TheronV1JpFontAsset *out, const uint8_t *bytes
     if (!out || !bytes || size != THERON_V1_JP_FONT_BYTES ||
         !m12_bytes_md5_hex(bytes,size,digest) ||
         strcmp(digest,"5345539febbd75c9142f81303f2fab68")) return false;
-    *out=(TheronV1JpFontAsset){bytes,size,JP_FONT_TAG};
+    *out=(TheronV1JpFontAsset){.bytes=bytes,.size=size,.tag=JP_FONT_TAG};
+    return true;
+}
+
+bool theron_v1_jp_font_asset_bind_small(TheronV1JpFontAsset *font,
+    const uint8_t *bytes,size_t size)
+{
+    char digest[33];
+    if (!font || font->tag!=JP_FONT_TAG || !font->bytes || !bytes ||
+        size!=THERON_V1_JP_SMALL_FONT_BYTES ||
+        !m12_bytes_md5_hex(bytes,size,digest) ||
+        strcmp(digest,"543c8d6ccf4c6e9d09597bc488c59ee7")) return false;
+    font->small_bytes=bytes; font->small_size=size;
+    return true;
+}
+
+bool theron_v1_jp_font_asset_small_byte(const TheronV1JpFontAsset *font,
+    uint16_t ordinal,unsigned index,uint8_t *out)
+{
+    if (!font || font->tag!=JP_FONT_TAG || !font->small_bytes ||
+        font->small_size!=THERON_V1_JP_SMALL_FONT_BYTES || !out ||
+        ordinal>=THERON_V1_JP_FONT_GLYPHS || index>=THERON_V1_JP_SMALL_FONT_READ_BYTES) return false;
+    *out=font->small_bytes[(size_t)ordinal*THERON_V1_JP_SMALL_FONT_STRIDE+index];
     return true;
 }
 

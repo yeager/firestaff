@@ -109,6 +109,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         ((c->jp_audio13!=NULL)!=(c->jp_audio17!=NULL)) ||
         (c->jp_audio13 && (c->cue || c->ccd || c->ccd_bytes)) ||
         ((c->jp_font!=NULL)!=(c->jp_font_size!=0)) ||
+        ((c->jp_font_small!=NULL)!=(c->jp_font_small_size!=0)) ||
+        (c->jp_font_small && !c->jp_font) ||
         (c->jp_zip_path && !c->jp_audio13)) return NULL;
     TheronV1NativeFrontend *s=calloc(1,sizeof *s);
     if (!s) return NULL;
@@ -116,6 +118,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
     s->storage=c->storage;
     if (c->jp_font) {
         if (!theron_v1_jp_font_asset_bind(&s->jp_font,c->jp_font,c->jp_font_size)) goto fail;
+        if (c->jp_font_small && !theron_v1_jp_font_asset_bind_small(&s->jp_font,
+                c->jp_font_small,c->jp_font_small_size)) goto fail;
         s->profile.native_jp_font=&s->jp_font;
     }
     s->psg_events=calloc(PSG_EVENT_CAPACITY,sizeof *s->psg_events);
