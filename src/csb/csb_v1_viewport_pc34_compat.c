@@ -7407,7 +7407,11 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * wall set. F31 uses C00/C07 for the two D3 front directions. */
     if (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
         cfg->wall_set_index >= 0 && cfg->wall_set_index < 4)
         vp.media720_stairs_base = 108 + cfg->wall_set_index * 40;
     vp.event73_count_thieves_eye = cfg->event73_count_thieves_eye;

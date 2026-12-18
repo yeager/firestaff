@@ -127,6 +127,39 @@ static int verify_original_unreadable_inscription_clip(
     return 1;
 }
 
+static int verify_original_stair_zones(const unsigned char *graphics, size_t size)
+{
+    static const int zones[] = {811, 812, 824, 825};
+    /* ReDMCSB DUNVIEW.C F0127:8241-8273 uses C06/C13 for the
+     * two D0C halves, rather than the D1L bitmaps C04/C11. */
+    static const int offsets[] = {6, 6, 13, 13};
+    CSB_V1_AmigaGraphicsItem layout;
+    unsigned char pixels[640u * 400u];
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset)
+        return 0;
+    for (unsigned int wall_set = 0u; wall_set < 4u; ++wall_set) {
+        for (size_t i = 0u; i < sizeof(zones) / sizeof(zones[0]); ++i) {
+            uint16_t width = 0u, height = 0u;
+            int x = 0, y = 0;
+            unsigned int graphic = 108u + wall_set * 40u + (unsigned int)offsets[i];
+            if (!csb_v1_amiga_graphics_decode_item(graphics, size,
+                    (uint16_t)graphic, pixels, sizeof(pixels), &width, &height) ||
+                !csb_v1_media720_f0635_amiga_object_origin(
+                    graphics + layout.dataOffset, layout.decompressedByteCount,
+                    zones[i], width, height, 0, 0, &x, &y)) {
+                fprintf(stderr, "FAIL: Amiga C696 stair set %u zone %d\n",
+                        wall_set, zones[i]);
+                return 0;
+            }
+        }
+    }
+    puts("PASS: original Amiga C696 resolves D0C C06/C13 stair halves");
+    return 1;
+}
+
 static int verify_original_floor_ornament_zones(
     const unsigned char *graphics, size_t size)
 {
@@ -302,6 +335,7 @@ int main(void)
         !decode_range(graphics.bytes, graphics.size, 259u, 384u, "wall") ||
         !verify_original_unreadable_inscription_clip(graphics.bytes,
                                                       graphics.size) ||
+        !verify_original_stair_zones(graphics.bytes, graphics.size) ||
         !verify_original_floor_ornament_zones(graphics.bytes,
                                                graphics.size) ||
         !verify_original_object_zones(graphics.bytes, graphics.size) ||

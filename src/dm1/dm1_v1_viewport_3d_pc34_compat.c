@@ -2818,7 +2818,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 d0c_y >= 0 && d0c_y < state->dungeon_height) {
                 size_t cell = (size_t)d0c_y * (size_t)state->dungeon_width + d0c_x;
                 int left = state->dungeon_stairs_up_grid[cell] ? 811 : 824;
-                int graphic = state->media720_stairs_base + (left == 811 ? 4 : 11);
+                int graphic = state->media720_stairs_base + (left == 811 ? 6 : 13);
                 if (graphic > 0) {
                     (void)dm1_viewport_3d_draw_native_zone_graphic(
                         state, step->square, graphic, 0, left);
@@ -4509,10 +4509,11 @@ static int dm1_viewport_3d_media720_stairs_graphic(
     static const int offsets[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
     int down = zone >= 813;
     int ordinal = zone - (down ? 813 : 800);
-    /* F0127 uses the same left bitmap for both halves of D0C. */
+    /* ReDMCSB DUNVIEW.C F0127 uses C06/C13 for D0C, mirrored
+     * across its two halves. These are distinct from C04/C11 at D1L. */
     if (state && state->media720_stairs_base > 0) {
-        if (zone == 811 || zone == 812) return state->media720_stairs_base + 4;
-        if (zone == 824 || zone == 825) return state->media720_stairs_base + 11;
+        if (zone == 811 || zone == 812) return state->media720_stairs_base + 6;
+        if (zone == 824 || zone == 825) return state->media720_stairs_base + 13;
         /* C832/C833 share the C17 side-stair bitmap. */
         if (zone == 832 || zone == 833) return state->media720_stairs_base + 17;
         /* C826/C827 share the C14 side-stair bitmap. */

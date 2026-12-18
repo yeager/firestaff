@@ -3881,8 +3881,7 @@ output remains unverified.
 
 F31J F0805 preserves the source font controls across wrapped creature names.
 F31J message baselines follow F0046/F0644 for ASCII and Japanese fragments.
-Focused source regressions passed on trv2. The F20J runtime integration
-test was added but the full runtime suite and Japanese raster remain
+Focused source regressions passed on trv2. The Japanese raster remains
 unverified.
 
 Ceiling passes now reject a requested view that differs from the runtime
@@ -3909,3 +3908,11 @@ API regression passed on trv2. F20E/J are DM1 FM Towns executables and
 do not establish a CSB Atari variant. The earlier F20J-only level-message
 branch and its synthetic test were removed. Full original-frame timing
 comparison remains open.
+
+## CSB Amiga stair graphics
+
+Amiga now binds its native M645 stair family and C696 positions. D0C
+uses C06/C13 frames instead of the D1L frames. The focused linked
+production probe passed on trv2 after reproducing 16 failures. Original
+Amiga GRAPHICS.DAT positions were checked for all four wall sets.
+Full interactive visual comparison remains open.

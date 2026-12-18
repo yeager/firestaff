@@ -14091,7 +14091,7 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
         wall_set = dungeon->map_wall_set[level];
         if (wall_set < 0 || wall_set >= 4 ||
-            graphic_index != 108 + wall_set * 40 + (down ? 11 : 4)) return 0;
+            graphic_index != 108 + wall_set * 40 + (down ? 13 : 6)) return 0;
         return csb_v1_media720_f0635_stairs_front_d12_origin(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
@@ -14189,8 +14189,7 @@ static int m11_csb_amiga_floor_pit_geometry(
         state->csbState.runtime_amiga_floor_pit_requested[bit / 32u] |=
             UINT32_C(1) << (bit % 32u);
     }
-    if (!valid_pair ||
-        !(loader = &state->assetLoader)->csbAmigaData ||
+    if (!(loader = &state->assetLoader)->csbAmigaData ||
         loader->csbAmigaDataSize <= 0 ||
         !csb_v1_amiga_graphics_item(loader->csbAmigaData,
             (size_t)loader->csbAmigaDataSize, 696u, &layout_item) ||
@@ -14200,6 +14199,29 @@ static int m11_csb_amiga_floor_pit_geometry(
             (size_t)loader->csbAmigaDataSize - (size_t)layout_item.dataOffset) {
         return 0;
     }
+    /* ReDMCSB DUNVIEW.C F0096:2517 and F0676–F0127 select the
+     * M645 + WallSet * 40 stair family. F0104/F0105 position its
+     * C800–C833 records using the same F0635 edge alignment as other
+     * native viewport bitmaps, with no object-pile offset. */
+    if (zone_index >= 800 && zone_index <= 833) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        const CSB_V1_DungeonData *dungeon =
+            profile ? profile->runtime.dungeon_handle : NULL;
+        int level = profile ? profile->runtime.current_level : -1;
+        int wall_set, first;
+        if (!dungeon || level < 0 || level >= dungeon->level_count)
+            return 0;
+        wall_set = dungeon->map_wall_set[level];
+        if (wall_set < 0 || wall_set >= 4) return 0;
+        first = 108 + wall_set * 40;
+        if (graphic_index < first || graphic_index >= first + 18) return 0;
+        return csb_v1_media720_f0635_amiga_object_origin(
+            loader->csbAmigaData + layout_item.dataOffset,
+            layout_item.decompressedByteCount, zone_index,
+            bitmap_width, bitmap_height, 0, 0, out_x, out_y);
+    }
+    if (!valid_pair) return 0;
     /* F0104/F0105 use the same C696 layout for the native side
      * wall faces. C715 is not a wall zone in the MEDIA720 route. */
     {

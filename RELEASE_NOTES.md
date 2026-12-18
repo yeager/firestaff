@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns entrance door offsets and Amiga stair graphics.
+
 - Correct native CSB F31/Amiga HUD bar shadows.
 
 - Correct CSB Japanese text placement and guard ceiling rendering against mismatched view coordinates.
