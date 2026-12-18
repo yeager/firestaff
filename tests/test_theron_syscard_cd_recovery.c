@@ -31,10 +31,11 @@ int main(void)
         r=theron_v1_syscard_cd_recovery_step(&b,&c,&n);
     assert(r==THERON_CD_RECOVERY_RESUME && c.pc==0xec62 && c.a==6 &&
         c.sp==0xf9 && ram[0x29b]==0 && d.writes==2 && !(d.reset&2));
-    c=(TheronV1ColdCpu){.pc=0xec66,.sp=0xf9,.a=6}; r=THERON_CD_RECOVERY_STEP;
-    for (unsigned i=0;i<16 && r==THERON_CD_RECOVERY_STEP;i++)
+    ram[0x1f8]=0x68; ram[0x1f9]=0xec;
+    c=(TheronV1ColdCpu){.pc=0xe20b,.sp=0xf7,.a=6}; r=THERON_CD_RECOVERY_STEP;
+    for (unsigned i=0;i<16 && c.pc!=0xec69 && r==THERON_CD_RECOVERY_STEP;i++)
         r=theron_v1_syscard_cd_recovery_step(&b,&c,&n);
-    assert(r==THERON_CD_RECOVERY_RESUME && c.pc==0xec6b && (c.p&1));
+    assert(r==THERON_CD_RECOVERY_STEP && c.pc==0xec69 && c.sp==0xf9 && !(c.p&1));
     for (unsigned i=0;i<8;i++) ram[0x260+i]=(uint8_t)(i+0x40);
     c=(TheronV1ColdCpu){.pc=0xec66,.sp=0xf9,.a=3,.x=0x44}; r=THERON_CD_RECOVERY_STEP;
     for (unsigned i=0;i<128 && r==THERON_CD_RECOVERY_STEP;i++)
@@ -45,20 +46,16 @@ int main(void)
     for (unsigned i=0;i<16 && r==THERON_CD_RECOVERY_STEP;i++)
         r=theron_v1_syscard_cd_recovery_step(&b,&c,&n);
     assert(r==THERON_CD_RECOVERY_BOUNDARY && c.pc==0xe213);
-    /* $ECEB -> $E20B -> $ECEE, with the live descriptor caller chain. */
-    setup(&b,&d);
+    /* $E20B compares $06 and $02. $06 and other non-$02 values
+     * branch to $E263 CLC. $02 enters the sense command. */
     const uint8_t frames[]={0x42,0x38,0xf7,0x36,0x41,0x31};
-    memcpy(ram+0x1fa,frames,sizeof frames);
-    c=(TheronV1ColdCpu){.pc=0xeceb,.sp=0xf9,.a=6};
-    assert(theron_v1_syscard_cd_finish_step(&b,&c,&n)==THERON_CD_FINISH_BOUNDARY);
-    r=THERON_CD_RECOVERY_STEP;
+    setup(&b,&d); memcpy(ram+0x1fa,frames,sizeof frames);
+    c=(TheronV1ColdCpu){.pc=0xeceb,.sp=0xf9,.a=6}; r=THERON_CD_RECOVERY_STEP;
     for (unsigned i=0;i<16 && r==THERON_CD_RECOVERY_STEP;i++)
         r=theron_v1_syscard_cd_recovery_step(&b,&c,&n);
-    assert(r==THERON_CD_RECOVERY_RESUME && c.pc==0xecee && (c.p&1) && c.sp==0xf9);
+    assert(r==THERON_CD_RECOVERY_RESUME && c.pc==0xecee && !(c.p&1) && c.sp==0xf9);
     assert(theron_v1_syscard_cd_finish_step(&b,&c,&n)==THERON_CD_FINISH_STEP);
-    assert(c.pc==0xecf0 && n==2);
-    assert(theron_v1_syscard_cd_finish_step(&b,&c,&n)==THERON_CD_FINISH_RETURN);
-    assert(c.pc==0x3843 && c.sp==0xfb && c.a==6);
+    assert(c.pc==0xecf1 && n==4);
     setup(&b,&d);
     memcpy(ram+0x1fa,frames,sizeof frames);
     for (unsigned i=0;i<8;i++) ram[0x260+i]=(uint8_t)(0x40+i);

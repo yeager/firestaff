@@ -94,8 +94,8 @@ static void run(const char *path,const char *md5,size_t base,uint16_t jsr,const 
     assert(theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles)==THERON_CDDA_PAUSE_CONTINUE_STEP);
     assert(cpu.pc==0xefdf);
     cpu.pc=0xefe6;
-    assert(theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles)==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY);
-    assert(!cycles);
+    assert(theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles)==THERON_CDDA_PAUSE_CONTINUE_STEP);
+    assert(cpu.pc==0xe20b && cycles==7);
     /* $E900 and selection must accept only the genuine $EFCF frame. */
     cpu.pc=0xe900; cpu.sp=0xf9;
     main[0x1fa]=0xd1; main[0x1fb]=0xef;
@@ -114,7 +114,7 @@ static void run(const char *path,const char *md5,size_t base,uint16_t jsr,const 
     free(raw); free(main); free(cd);
 }
 static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr,
-    const uint8_t *subbytes,size_t subsize,bool playing)
+    const uint8_t *subbytes,size_t subsize,bool playing,unsigned fault)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
     long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
@@ -159,15 +159,27 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
         if (r==THERON_CDDA_PLAY_HANDSHAKE_RETURN) { handshake=true; break; }
     }
     assert(handshake && cpu.pc==0xefd2);
-    bool nested=false;
-    for (unsigned i=0;i<200000;i++) {
+    bool nested=false,prefix=false;
+    unsigned status_calls=0;
+    for (unsigned i=0;i<500000;i++) {
+        if (cpu.pc==0xe9c5u && ++status_calls==fault && fault) {
+            assert(theron_v1_scene_cold_bus_write(&bus,0x229b,1));
+        }
+        if (cpu.pc==0xef94u || cpu.pc==0xefc2u) prefix=true;
+        if (prefix) {
+            TheronV1CddaPausePrefixResult p=theron_v1_syscard_cdda_pause_prefix_step(&bus,&cpu,&cycles);
+            assert(p!=THERON_CDDA_PAUSE_PREFIX_INVALID && cycles);
+            assert(theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
+            if (p==THERON_CDDA_PAUSE_PREFIX_SUBQ) { prefix=false; nested=true; }
+            continue;
+        }
         if (cpu.pc==0xe900u) nested=true;
         if (nested) {
             TheronV1CddaPlayHandshakeResult h=theron_v1_syscard_cdda_play_handshake_step(&bus,&cpu,&cycles);
             assert(h!=THERON_CDDA_PLAY_HANDSHAKE_INVALID && cycles);
             assert(theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
             if (h==THERON_CDDA_PLAY_HANDSHAKE_RETURN) {
-                assert(cpu.pc==0xefb2u); nested=false;
+                assert(cpu.pc==0xefb2u || cpu.pc==0xefd2u); nested=false;
             }
             continue;
         }
@@ -181,8 +193,9 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
     assert(done);
     assert(cpu.pc==(uint16_t)(ret+1u) && cpu.sp==0xff);
     if (playing) assert(audio.live.mode==THERON_CDDA_PAUSED);
+    if (fault) assert(status_calls>=fault+1u);
     uint8_t expected[10];
-    theron_v1_cd_subchannel_reply(sub,playing ? 0u : 2u,expected);
+    theron_v1_cd_subchannel_reply(sub,playing && fault!=2u ? 0u : 2u,expected);
     assert(!memcmp(main+0x256,expected,10));
     assert(drive.phase==THERON_CD_BUS_FREE);
     theron_v1_cd_subchannel_close(sub); free(raw); free(main); free(cd);
@@ -196,9 +209,11 @@ int main(void)
         uint8_t *sub=malloc(size);
         assert(sub && fread(sub,1,size,stdin)==size && fgetc(stdin)==EOF);
         if (!us) { free(sub); return 77; }
-        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false);
-        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x44acu,sub,size,false);
-        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true);
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,0);
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x44acu,sub,size,false,0);
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true,0);
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,1);
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true,2);
         free(sub); puts("PASS: authentic US CD_PAUSE through live $DD and RTS"); return 0;
     }
     uint8_t q[10]; const uint8_t *payload=NULL;

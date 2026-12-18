@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cd_recovery.h"
+#include "theron_v1_syscard_cdda_pause_prefix.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
 static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
@@ -62,7 +63,14 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool status(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return frame(b,sp,off,0x61,0xec) && outer(b,sp,off+2u); }
+{ return (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
+    (frame(b,sp,off,0xb4,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
+    (frame(b,sp,off,0x61,0xec) && outer(b,sp,off+2u)); }
+static bool pause_error(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return (frame(b,sp,off,0xbb,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
+        (frame(b,sp,off,0xe8,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u));
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
@@ -79,11 +87,13 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
         valid=frame(b,cpu->sp,0,0xcf,0xe9) && status(b,cpu->sp,2);
     else if (pc>=0xe9cau && pc<=0xe9d2u) valid=status(b,cpu->sp,0);
     else if (pc>=0xe20bu && pc<=0xe266u)
-        valid=(frame(b,cpu->sp,0,0x68,0xec) || frame(b,cpu->sp,0,0xed,0xec)) &&
-            outer(b,cpu->sp,2);
+        valid=pause_error(b,cpu->sp,0) ||
+            ((frame(b,cpu->sp,0,0x68,0xec) || frame(b,cpu->sp,0,0xed,0xec)) &&
+             outer(b,cpu->sp,2));
     else if (pc>=0xf318u && pc<=0xf326u) {
         unsigned off=pc==0xf318u ? 0u : pc==0xf319u || pc==0xf325u ? 1u : pc==0xf326u ? 0u : 2u;
-        valid=frame(b,cpu->sp,off,0xf3,0xec) && outer(b,cpu->sp,off+2u);
+        valid=(frame(b,cpu->sp,off,0xf3,0xec) && outer(b,cpu->sp,off+2u)) ||
+            (frame(b,cpu->sp,off,0xed,0xef) && theron_v1_syscard_cdda_pause_context(b,cpu->sp,off+2u));
     } else valid=outer(b,cpu->sp,0);
     if (!valid) return THERON_CD_RECOVERY_INVALID;
     if (pc==0xec62u || pc==0xec6bu || pc==0xeceeu) {
@@ -126,9 +136,10 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
     case 0xe8ff: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID; n=7; break;
     case 0xec69: c.pc=(c.p&1u) ? 0xec6b : 0xec73; n=(c.p&1u) ? 2 : 4; break;
     case 0xec66: case 0xeceb:
-        if (!call(b,&c,0xe20b,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+        if (!call(b,&c,0xe20b,3)) return THERON_CD_RECOVERY_INVALID;
+        n=7; break;
     case 0xe20b: cmp(&c,6); c.pc=0xe20d; n=2; break;
-    case 0xe20d: c.pc=(c.p&2u) ? 0xe265 : 0xe20f; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe20d: c.pc=(c.p&2u) ? 0xe263 : 0xe20f; n=(c.p&2u) ? 4 : 2; break;
     case 0xe20f: cmp(&c,2); c.pc=0xe211; n=2; break;
     case 0xe211: c.pc=(c.p&2u) ? 0xe213 : 0xe263; n=(c.p&2u) ? 2 : 4; break;
     case 0xe263: c.p&=(uint8_t)~1u; c.pc=0xe264; n=2; break;

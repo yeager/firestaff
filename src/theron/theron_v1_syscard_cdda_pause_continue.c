@@ -1,6 +1,7 @@
 #include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cd_finish.h"
+#include "theron_v1_syscard_cd_recovery.h"
 
 /* System Card 3 CD_PAUSE $EFD2..$EFDE. The live $E900 result
  * selects the data-in phase. $EA3B owns the actual transfer. */
@@ -35,6 +36,16 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
     if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xffu ||
         b->mpr[1]!=0xf8u || b->mpr[7]!=0 || (cpu->p&0x28u)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
     uint16_t pc=cpu->pc;
+    /* The shared classifier clears carry for $06 and other non-$02
+     * statuses. $02 enters the sense command at $E213, still a boundary.
+     * The same owner handles the $E9C5 reset and $F318 retry restore. */
+    if ((pc>=0xe20bu && pc<=0xe266u) || (pc>=0xe8e3u && pc<=0xe8ffu) ||
+        (pc>=0xe9cau && pc<=0xe9d2u) || (pc>=0xf318u && pc<=0xf326u)) {
+        TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,cpu,cycles);
+        if (r==THERON_CD_RECOVERY_BOUNDARY) return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
+        return r==THERON_CD_RECOVERY_STEP ? THERON_CDDA_PAUSE_CONTINUE_STEP :
+            THERON_CDDA_PAUSE_CONTINUE_INVALID;
+    }
     /* $EFDF calls $E9C5. Reuse the live status/message handshake with
      * the $EFE1 return frame. The same helper owns its nested BSRs. */
     if ((pc>=0xe9c5u && pc<=0xea26u) ||
@@ -131,7 +142,17 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
             return THERON_CDDA_PAUSE_CONTINUE_INVALID;
         ++c.sp; nz(&c,c.x); ++c.pc; n=4; break;
     case 0xf0f8: if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID; n=7; break;
-    case 0xefb9: case 0xefe6: case 0xea75:
+    case 0xefb9: case 0xefe6: case 0xefeb: {
+        uint16_t dest=pc==0xefeb ? 0xf318 : 0xe20b;
+        uint16_t raw=(uint16_t)(pc+2u);
+        if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw))
+            return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        c.pc=dest; n=7; break;
+    }
+    case 0xefbc: c.pc=(c.p&1u) ? 0xefbe : 0xef94; n=(c.p&1u) ? 2 : 4; break;
+    case 0xefe9: c.pc=(c.p&1u) ? 0xeff0 : 0xefeb; n=(c.p&1u) ? 4 : 2; break;
+    case 0xefee: c.pc=0xefc2; n=4; break;
+    case 0xea75:
         *cycles=0; return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
     case 0xea3b: case 0xea67:
         if (!read8(b,0x1800,&c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;

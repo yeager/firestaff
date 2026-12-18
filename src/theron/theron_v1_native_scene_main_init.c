@@ -254,16 +254,15 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
                 rd(b,(uint16_t)(((unsigned)h<<8|l)+c.y),&c.a));
             nz(&c,c.a); c.pc+=2; n=7; break;
         }
-        case 17: case 37: case 45: case 27: {
-            if(off==27) v=s->sprite[off+1];
-            else NEED(rd(b,(uint16_t)(0x2000u|s->sprite[off+1]),&v));
+        case 17: case 37: case 45: {
+            NEED(rd(b,(uint16_t)(0x2000u|s->sprite[off+1]),&v));
             c.p=(uint8_t)((c.p&~1u)|(c.a>=v)); nz(&c,(uint8_t)(c.a-v));
-            c.pc+=2; n=off==27?2:4; break;
+            c.pc+=2; n=4; break;
         }
-        case 25:
+        case 25: case 29:
             v=s->sprite[off+1]; c.p=(uint8_t)((c.p&~1u)|(c.a>=v));
             nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=2; break;
-        case 19: case 29: case 39: case 47: case 58: {
+        case 19: case 27: case 31: case 39: case 47: case 58: {
             uint8_t op=s->sprite[off], rel=s->sprite[off+1];
             bool take=op==0xd0 ? !(c.p&2u) : op==0x90 ? !(c.p&1u) : !!(c.p&1u);
             c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)rel:0)); n=take?4:2; break;

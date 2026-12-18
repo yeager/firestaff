@@ -140,3 +140,11 @@ bool theron_v1_native_stage_424b_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_native_stage_4250_owns(uint16_t pc);
 bool theron_v1_native_stage_4250_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+
+bool theron_v1_native_stage_4267_owns(uint16_t pc);
+bool theron_v1_native_stage_4267_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+
+bool theron_v1_native_stage_4278_owns(uint16_t pc);
+bool theron_v1_native_stage_4278_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);

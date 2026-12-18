@@ -14454,3 +14454,10 @@ memory. Focused JP/US tests verify the writes. The scene fixture takes a
 different branch, so the complete nested return remains unverified.
 
 The $4250 startup path and $43A1 helper now execute through $4267 on JP and US.
+
+The $4267 startup path now executes the $42A6 copy loop through $4278 on JP and US.
+
+CD_PAUSE now executes the carry-clear retry path after a failed status check.
+The source $E20B carry result is corrected and tested with injected failures.
+
+The $4278 startup path executes the live countdown through $427B on JP and US.

@@ -460,3 +460,13 @@ fixture takes the other branch. The $5D91/$5DA9 targets remain boundaries.
 
 The held-Run path continues through $4250 and the $43A1 helper to $4267 on
 both regions. The helper uses live indirect reads and returns via the stack.
+
+The held-Run path executes the $42A6 copy loop through $4278 on both regions.
+The loop preserves X and returns through its live stack frame.
+
+CD_PAUSE retries the live request on the source's carry-clear recovery path.
+The $E213 request-sense branch remains an explicit boundary.
+
+The held-Run path executes the $42BF countdown through $427B. The rollover
+branch is supported with a guarded $43D6 call, but the paired startup run does
+not take that branch.
