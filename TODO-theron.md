@@ -3583,5 +3583,5 @@ verify native dungeon scanout and interactive keyboard and mouse play.
 
 ## 2026-12-18 — continue the selected list subroutine
 
-Continue from JP $54B3 / US $5439 and verify native dungeon scanout and
+Continue from JP $5506 / US $548C and verify native dungeon scanout and
 interactive keyboard and mouse play against original media.

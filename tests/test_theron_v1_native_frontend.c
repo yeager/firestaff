@@ -11,10 +11,21 @@
 #include <string.h>
 
 /* Test-only open bus and unimplemented external peripheral registers. */
+static bool capture_vdc_upload;
+static uint8_t expected_vdc_upload[512];
+static unsigned vdc_upload_count,vdc_upload_size;
 static bool io_read(void *ctx,uint32_t a,uint8_t *v)
 { (void)ctx; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool io_write(void *ctx,uint32_t a,uint8_t v)
-{ (void)ctx; (void)v; return a>=0x1fe000u && a<=0x1fffffu; }
+{
+    (void)ctx;
+    if (capture_vdc_upload && (a==0x1fe002u || a==0x1fe003u)) {
+        assert(vdc_upload_count<vdc_upload_size &&
+            a==0x1fe002u+(vdc_upload_count&1u) && v==expected_vdc_upload[vdc_upload_count]);
+        ++vdc_upload_count;
+    }
+    return a>=0x1fe000u && a<=0x1fffffu;
+}
 static uint8_t *load(const char *path,size_t *size)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -445,6 +456,79 @@ int main(int argc,char **argv)
             assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
         }
         assert(streamed && graphics_call);
+        bool record=false, delay=false, vdc=false;
+        for (steps=0;steps<100000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x54edu : 0x5473u) && !record) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe9u && snap.cpu.p==(jp ? 0x00u : 0x40u) &&
+                    snap.cpu.a==(jp ? 0x02u : 0x01u) && snap.cpu.x==(jp ? 0x0cu : 0x06u) &&
+                    snap.cpu.y==(jp ? 0x02u : 0x01u));
+                record=true;
+            }
+            if (pc==(jp ? 0x54f4u : 0x547au) && !delay) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe7u && snap.cpu.p==0u && snap.cpu.a==0x2au &&
+                    snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==(jp ? 0x02u : 0x01u));
+                delay=true;
+            }
+            if (pc==(jp ? 0x551au : 0x54a0u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe2u && snap.cpu.p==0x80u && snap.cpu.a==0x2au &&
+                    snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==0u);
+                const uint8_t expected_jp[]={0x02,0x55,0x0c,0xf5,0x54,0x0c,0x02,0xe5,0x5c};
+                const uint8_t expected_us[]={0x88,0x54,0x06,0x7b,0x54,0x06,0x01,0x63,0x5c};
+                const uint8_t *expected=jp ? expected_jp : expected_us;
+                for (unsigned i=0;i<sizeof expected_jp;i++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]==expected[i]);
+                vdc=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(record && delay && vdc);
+        bool upload=false, uploaded=false;
+        for (steps=0;steps<100000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x53d8u : 0x535eu) && !upload) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                TheronV1SceneColdMappedBus bus;
+                uint8_t lo,hi;
+                assert(theron_v1_scene_cold_bus_bind(&bus,&c.storage,snap.mpr,false));
+                assert(theron_v1_scene_cold_bus_read(&bus,0x2004,&lo) &&
+                    theron_v1_scene_cold_bus_read(&bus,0x2005,&hi));
+                uint16_t source=(uint16_t)(lo|((uint16_t)hi<<8));
+                vdc_upload_size=2u*(snap.cpu.x ? snap.cpu.x : 256u);
+                assert(vdc_upload_size<=sizeof expected_vdc_upload);
+                for (unsigned i=0;i<vdc_upload_size;i++)
+                    assert(theron_v1_scene_cold_bus_read(&bus,
+                        (uint16_t)(source+(uint8_t)(snap.cpu.y+i)),&expected_vdc_upload[i]));
+                /* The live frontend routes VDC writes directly to its device.
+                 * Probe the same owner with a copied CPU and the live source
+                 * bus so the test callback can observe each data-port write. */
+                TheronV1ColdCpu probe=snap.cpu;
+                vdc_upload_count=0; capture_vdc_upload=true;
+                unsigned instructions=0;
+                while (probe.pc!=(jp ? 0x5506u : 0x548cu) && instructions++<1024u) {
+                    unsigned cycles=0;
+                    assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_STEP);
+                }
+                capture_vdc_upload=false;
+                assert(instructions<1024u && vdc_upload_count==vdc_upload_size);
+                upload=true;
+            }
+            if (pc==(jp ? 0x5506u : 0x548cu)) {
+                if (!upload || vdc_upload_count!=vdc_upload_size)
+                    fprintf(stderr,"VDC upload observed=%u writes=%u expected=%u\n",
+                        upload,vdc_upload_count,vdc_upload_size);
+                assert(upload && vdc_upload_count==vdc_upload_size);
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xe4u && snap.cpu.p==2u && snap.cpu.x==0u &&
+                    snap.cpu.a==(jp ? 0xe7u : 0xe6u) && snap.cpu.y==(jp ? 0x18u : 0x0cu));
+                uploaded=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(uploaded);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1212,7 +1296,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5439u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x548cu));
         }
         if (idle_stage) {
 

@@ -14775,3 +14775,11 @@ The list resumes after the shared item service, applies the source-selected
 OR or AND to live bytes, restores its registers and calls the graphics
 service at JP $54B3 / US $5439. The offline checker covers the mutable
 instruction and the return and stream operations.
+
+## 2026-12-18 — upload the selected graphics row
+
+The regional graphics service selects the live record, waits through the
+source delay and transfers its words to the VDC. Paired tests probe the
+upload owner with the live source bus, compare its data writes with source
+bytes and check the frontend's return registers.
+The row and record owners also have offline instruction comparisons.
