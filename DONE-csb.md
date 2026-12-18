@@ -1,3 +1,10 @@
+## CSB Atari inventory verification (2026-12-18)
+
+The F1/F2 original-media oracle now follows the selected inventory owner,
+source text spacing, name and load rendering, and food-panel overlays.
+The focused F1/F2 checks pass with the private CSBWin media and save.
+The full test remains unverified against a freshly linked runtime.
+
 ## CSB Atari rest viewport (2026-12-18)
 
 The S20E/S21E rest screen clears the native viewport and prints WAKE UP

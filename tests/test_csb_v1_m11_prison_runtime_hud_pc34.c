@@ -7,6 +7,7 @@
  */
 
 #include "m11_game_view.h"
+#include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "asset_loader_m11.h"
 #include "render_sdl_m11.h"
 #include "csb_v1_boot.h"
@@ -657,6 +658,14 @@ static void format_csbwin_life_force(unsigned int value, char out[4])
 /* Reconstruct exactly the source TextToViewport calls from CSBCode.cpp
  * ShowHideInventory and Character.cpp PrintLifeForces.  M653 is raw item
  * 0x822d and TextOut_OneLine starts at its supplied y minus four rows. */
+static void draw_atari_inventory_text(const M11_FontState *font,
+    unsigned char *pixels, int x, int y, const char *text)
+{
+    for (; *text; ++text, x += 6)
+        (void)M11_Font_DrawChar(font, pixels, 224, 136, x, y,
+                               (unsigned char)*text, 13u, 12, 1);
+}
+
 static int draw_atari_st_csbwin_inventory_life_forces(
     const char *graphics_path, const struct ChampionState_Compat *champion,
     unsigned char *pixels)
@@ -698,13 +707,10 @@ static int draw_atari_st_csbwin_inventory_life_forces(
 
         format_csbwin_life_force(values[index], value_text);
         format_csbwin_life_force(maximums[index], maximum_text);
-        M11_Font_DrawString(&font, pixels, 224, 136, 5, y, labels[index],
-                            13u, -1, 1);
-        M11_Font_DrawString(&font, pixels, 224, 136, 55, y, value_text,
-                            13u, -1, 1);
-        M11_Font_DrawString(&font, pixels, 224, 136, 73, y, "/", 13u, -1, 1);
-        M11_Font_DrawString(&font, pixels, 224, 136, 79, y, maximum_text,
-                            13u, -1, 1);
+        draw_atari_inventory_text(&font, pixels, 5, y, labels[index]);
+        draw_atari_inventory_text(&font, pixels, 55, y, value_text);
+        draw_atari_inventory_text(&font, pixels, 73, y, "/");
+        draw_atari_inventory_text(&font, pixels, 79, y, maximum_text);
     }
     ok = 1;
 done:
@@ -716,6 +722,25 @@ done:
  * C0128 viewport. Character state and health/stamina/mana retain separate
  * owners, but backpack icons are DrawItem crops from C232's atlas geometry;
  * this checks the complete source-owned layer that this route publishes. */
+/* F0345 paints these native graphics over C017 when the action hand is
+ * empty. Coordinates are relative to G0296. */
+static int overlay_atari_food_graphic(const char *path, unsigned index,
+    unsigned char *dst, int x, int y, int w, int h, unsigned char key)
+{
+    unsigned char *src = NULL;
+    int width = 0, height = 0;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt = {0};
+    if (!csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            path, index, &src, &width, &height, &receipt) || !receipt.valid ||
+        !src || width != w || height != h) { free(src); return 0; }
+    for (int row = 0; row < h; ++row)
+        for (int col = 0; col < w; ++col)
+            if (src[row * w + col] != key)
+                dst[(y + row) * 224 + x + col] = src[row * w + col];
+    free(src);
+    return 1;
+}
+
 static int check_atari_st_c017_inventory_viewport(
     const char *graphics_path, const M11_GameViewState *view,
     const unsigned char *framebuffer)
@@ -736,15 +761,15 @@ static int check_atari_st_c017_inventory_viewport(
             graphics_path, 17u, &expected, &width, &height, &receipt) ||
         !receipt.valid || width != 224 || height != 136 ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(graphics_path, &layout) ||
-        !layout.valid || view->world.party.activeChampionIndex < 0 ||
-        view->world.party.activeChampionIndex >= view->world.party.championCount ||
-        view->world.party.activeChampionIndex >= CHAMPION_MAX_PARTY) {
+        /* PANEL.C F0355 owns G0423 independently of the leader G0411. */
+        !layout.valid || view->dm1InventoryChampionOrdinal <= 0 ||
+        view->dm1InventoryChampionOrdinal > view->world.party.championCount ||
+        view->dm1InventoryChampionOrdinal > CHAMPION_MAX_PARTY) {
         free(expected);
         return 0;
     }
     profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
-    champion = &view->world.party.champions[
-        view->world.party.activeChampionIndex];
+    champion = &view->world.party.champions[view->dm1InventoryChampionOrdinal - 1];
     for (int source_slot = 0;
          source_slot < (int)CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_COUNT;
          ++source_slot) {
@@ -834,15 +859,104 @@ static int check_atari_st_c017_inventory_viewport(
         }
         free(atlas);
     }
+    if (view->v1FoodWaterPanelActive) {
+        const CSB_V1_Champion *native = &profile->runtime.party_state
+            .Champions[view->dm1InventoryChampionOrdinal - 1];
+        if (!overlay_atari_food_graphic(graphics_path, 20, expected, 80, 52, 144, 73, 8) ||
+            !overlay_atari_food_graphic(graphics_path, 30, expected, 112, 60, 48, 9, 12) ||
+            !overlay_atari_food_graphic(graphics_path, 31, expected, 112, 83, 48, 9, 12) ||
+            (native->PoisonEventCount && !overlay_atari_food_graphic(
+                graphics_path, 32, expected, 112, 105, 96, 15, 12))) {
+            free(expected); return 0;
+        }
+        for (int bar = 0; bar < 2; ++bar) {
+            int value = bar ? native->Water : native->Food;
+            int width = value + 1024;
+            unsigned char color = value < -512 ? 8u : value < 0 ? 11u : bar ? 14u : 5u;
+            int y = bar ? 92 : 69;
+            if (width == 3072) --width;
+            width >>= 5;
+            for (int r = 0; r < 7; ++r)
+                for (int c = 0; c <= width; ++c)
+                    expected[(y + 2 + r) * 224 + 115 + c] = 0;
+            for (int r = 0; r < 7; ++r)
+                for (int c = 0; c <= width; ++c)
+                    expected[(y + r) * 224 + 113 + c] = color;
+        }
+    }
     if (!draw_atari_st_csbwin_inventory_life_forces(
             graphics_path, champion, expected)) {
         free(expected);
         return 0;
     }
+    /* F0292 writes the inventory owner's name and title at viewport (3,3).
+     * G0411 remains the leader; G0423 owns the selected inventory. */
+    {
+        unsigned char text_pixels[320 * 200] = {0};
+        char name[CHAMPION_NAME_LENGTH + 1];
+        char title[CHAMPION_TITLE_TEXT_CAPACITY];
+        int title_x, text_width;
+        unsigned char color = view->dm1InventoryChampionOrdinal - 1 ==
+                              atari_st_native_leader(view) ? 9u : 13u;
+        for (row = 0; row < 6; ++row)
+            memcpy(text_pixels + (size_t)(36 + row) * 320u + 48u,
+                   expected + (size_t)(3 + row) * 224u, 224u);
+        format_hud_name(champion->name, name);
+        format_hud_title(champion->title, title);
+        draw_atari_f0040_text(&view->originalFont, text_pixels, 51, 36,
+                              name, color, 12u);
+        title_x = 51 + (int)strlen(name) * 6;
+        if (title[0] && title[0] != ',' && title[0] != ';' && title[0] != '-')
+            title_x += 6;
+        draw_atari_f0040_text(&view->originalFont, text_pixels, title_x, 36,
+                              title, color, 12u);
+        text_width = (int)strlen(title) * 6;
+        if (text_width) text_width += title_x - 51;
+        else text_width = (int)strlen(name) * 6;
+        for (row = 0; row < 6; ++row)
+            memcpy(expected + (size_t)(3 + row) * 224u + 3u,
+                   text_pixels + (size_t)(36 + row) * 320u + 51u,
+                   (size_t)text_width);
+    }
+    /* F0292 also prints LOAD and its decimal value at (104,132)
+     * and (148,132), with opaque C12 glyph backgrounds. */
+    {
+        unsigned char text_pixels[320 * 200] = {0};
+        int owner = view->dm1InventoryChampionOrdinal - 1;
+        const CSB_V1_Champion *native = &profile->runtime.party_state.Champions[owner];
+        unsigned maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(
+            &profile->runtime, owner);
+        char kg[4], max_kg[4], value[16];
+        unsigned char color = (unsigned char)CSB_ChampionPanel_LoadColor(
+            (int)native->Load, (int)maximum);
+        format_csbwin_life_force(native->Load / 10u, kg);
+        format_csbwin_life_force((maximum + 5u) / 10u, max_kg);
+        snprintf(value, sizeof(value), "%s.%u/%s", kg, native->Load % 10u, max_kg);
+        draw_atari_f0040_text(&view->originalFont, text_pixels, 48 + 104, 33 + 128,
+                              "LOAD ", color, 12u);
+        draw_atari_f0040_text(&view->originalFont, text_pixels, 48 + 148, 33 + 128,
+                              value, color, 12u);
+        for (row = 0; row < 6; ++row) {
+            memcpy(expected + (size_t)(128 + row) * 224u + 104u,
+                   text_pixels + (size_t)(161 + row) * 320u + 152u, 30u);
+            memcpy(expected + (size_t)(128 + row) * 224u + 148u,
+                   text_pixels + (size_t)(161 + row) * 320u + 196u,
+                   strlen(value) * 6u);
+        }
+    }
     matches = 1;
     for (row = 0; row < height; ++row) {
         if (memcmp(framebuffer + (size_t)(33 + row) * 320u + 48u,
                    expected + (size_t)row * 224u, 224u) != 0) {
+            for (int col = 0; col < 224; ++col) {
+                unsigned char actual = framebuffer[(33 + row) * 320 + 48 + col];
+                unsigned char wanted = expected[row * 224 + col];
+                if (actual != wanted) {
+                    fprintf(stderr, "C017 mismatch at %d,%d: %u != %u\n",
+                            col, row, actual, wanted);
+                    break;
+                }
+            }
             matches = 0;
             break;
         }
@@ -1563,8 +1677,8 @@ int main(void)
         CHECK(M11_GameView_HandleInput(
                   &view, M12_MENU_INPUT_CHAMPION_2_INVENTORY) ==
                   M11_GAME_INPUT_REDRAW && view.inventoryPanelActive &&
-                  view.world.party.activeChampionIndex == 1 &&
-                  !view.v1FoodWaterPanelActive,
+                  view.dm1InventoryChampionOrdinal == 2 &&
+                  view.v1FoodWaterPanelActive,
               "stock CSBWin F2 switches to the second restored champion inventory");
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, 320, 200);

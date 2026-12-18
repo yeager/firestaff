@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB Atari F1/F2 original-media inventory verification oracle.
+
 - Restore the native CSB Atari rest viewport and wake label.
 
 - Correct CSB Amiga floor and door click geometry, wall presses, rest controls and light selection order.
