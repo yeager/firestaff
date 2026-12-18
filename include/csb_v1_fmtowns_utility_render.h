@@ -126,6 +126,12 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* Draw F7042's empty zoom/palette panels and initial selected swatch.
+ * This leaves portraits, text and the rest of the surface untouched. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    uint8_t *pixels, size_t pixel_capacity);
+
 /* Draw only F7042's six Japanese editor buttons onto an existing C06
  * surface. This does not initialize the editor or draw party data. */
 int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(

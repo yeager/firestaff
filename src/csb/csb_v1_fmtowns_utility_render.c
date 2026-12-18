@@ -319,6 +319,40 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     return 1;
 }
 
+static C06_Box c06_japanese_scaled_box(C06_Box box)
+{
+    return (C06_Box){box.left * 2, box.right * 2 + 1,
+                     box.top * 2, box.bottom * 2 + 1};
+}
+
+int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    /* CEDTDATA.C G2274, G2277/G2278, G7024..G7026 and G7041.
+     * F7042 draws swatches 1..15 after F7036 selects swatch 0. */
+    static const uint8_t palette[16] = {
+        0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
+    };
+    unsigned int index;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
+        return 0;
+    c06_japanese_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
+                     6, C03_DARK_BROWN, C00_BLACK, pixels);
+    c06_japanese_box(c06_japanese_scaled_box((C06_Box){284,305,41,171}),
+                     4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    for (index = 1u; index < 16u; ++index) {
+        int y = 43 + (int)index * 8;
+        c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,y,y+6}),
+                          palette[index], pixels);
+    }
+    c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
+                     2, C15_WHITE, palette[0], pixels);
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityMenuReceipt *menu,

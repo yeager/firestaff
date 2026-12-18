@@ -5012,6 +5012,14 @@ int main(void)
         if (fmtowns_bios_host_current_pc34()) {
             uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
+                      &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[88u * 640u + 574u] == 15u &&
+                      pixels[102u * 640u + 572u] == 12u &&
+                      pixels[130u * 640u + 320u] == 3u &&
+                      pixels[300u * 640u + 10u] == 0xaau,
+                  "F31J F7042 initial panels use native swatches and preserve other pixels");
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                       &utility_handoff, &utility_menu, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
