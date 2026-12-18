@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve DM1 wall sensor precedence over earlier wall text.
+
 - Correct DM2 DOS inventory-eye press/release and native eye image placement.
 
 - Correct DM1 viewport wall sensor ordering, including zero ornament ordinals and sensors after champion portraits.

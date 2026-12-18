@@ -2069,6 +2069,32 @@ static void test_closed_fakewall_wall_sensor_follows_redmcsb(void)
         ASSERT_EQ(portrait, 13, "mirror portrait survives later sensor");
     }
 
+    /* A visible TextString precedes the sensor in native Thing order.
+     * F0172 assigns the sensor's M552 after the inscription. */
+    {
+        struct DungeonTextString_Compat text;
+        unsigned char textRaw[4];
+        int inscription = -1;
+        unsigned short sensor = make_thing_in_cell(THING_TYPE_SENSOR, 0, 2);
+        memset(&text, 0, sizeof(text));
+        text.visible = 1;
+        textRaw[0] = (unsigned char)(sensor & 0xffu);
+        textRaw[1] = (unsigned char)(sensor >> 8);
+        textRaw[2] = textRaw[3] = 0;
+        things.textStrings = &text;
+        things.textStringCount = 1;
+        things.thingCounts[THING_TYPE_TEXTSTRING] = 1;
+        things.rawThingData[THING_TYPE_TEXTSTRING] = textRaw;
+        squareFirstThings[0] = make_thing_in_cell(THING_TYPE_TEXTSTRING, 0, 2);
+        sensors[0].sensorType = 1;
+        sensors[0].ornamentOrdinal = 4;
+        ASSERT_EQ(M11_GameView_ProbeViewportRenderMetadata(
+                      &state, 0, 0, NULL, NULL, NULL, &wallOrdinal,
+                      NULL, &inscription, NULL), 1, "text and sensor sample");
+        ASSERT_EQ(wallOrdinal, 3, "last sensor suppresses earlier text");
+        ASSERT_EQ(inscription, -1, "earlier text does not render over sensor");
+    }
+
 }
 
 static M11_GameInputResult run_wall_c017_click_fixture(int c017IsHead,

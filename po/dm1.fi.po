@@ -2582,6 +2582,7 @@ msgstr "PELI ON JÄÄDYTETTY"
 #: src/engine/m11_game_view.c:99314 src/engine/m11_game_view.c:99315
 #: src/engine/m11_game_view.c:99334 src/engine/m11_game_view.c:99333
 #: src/engine/m11_game_view.c:99335 src/engine/m11_game_view.c:99424
+#: src/engine/m11_game_view.c:99442
 msgid "RESTART THIS GAME"
 msgstr "KÄYNNISTÄ TÄMÄ PELI UUDELLEEN"
 
@@ -2710,5 +2711,6 @@ msgstr "KÄYNNISTÄ TÄMÄ PELI UUDELLEEN"
 #: src/engine/m11_game_view.c:99315 src/engine/m11_game_view.c:99316
 #: src/engine/m11_game_view.c:99335 src/engine/m11_game_view.c:99334
 #: src/engine/m11_game_view.c:99336 src/engine/m11_game_view.c:99425
+#: src/engine/m11_game_view.c:99443
 msgid "QUIT GAME"
 msgstr "LOPETA PELI"

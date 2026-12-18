@@ -1,3 +1,10 @@
+## DM1 wall text and sensor precedence (2026-12-18)
+
+Visible wall text no longer overwrites a later sensor's ornament in the
+active viewport. Focused source-order regressions passed with an isolated
+linked M11 object and an unrelated missing-symbol stub. Matching original
+frame comparison remains open.
+
 ## DM1 wall sensor ornament ordering (2026-12-18)
 
 The active viewport now applies each visible wall sensor's ornament ordinal

@@ -27329,6 +27329,22 @@ static unsigned short m11_raw_next_thing(const struct DungeonThings_Compat* thin
     return F0512_DUNGEON_GetThingNext_Compat(things, thing);
 }
 
+/* F0172 applies visible wall things in chain order. A later sensor on
+ * the same face replaces a preceding TextString's M552 ordinal. */
+static int m11_has_later_wall_sensor(
+    const struct DungeonThings_Compat* things, unsigned short thing, int wallCell)
+{
+    int safety = 0;
+    thing = m11_raw_next_thing(things, thing);
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
+        if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR &&
+            (int)THING_GET_CELL(thing) == wallCell &&
+            THING_GET_INDEX(thing) < things->sensorCount) return 1;
+        thing = m11_raw_next_thing(things, thing);
+    }
+    return 0;
+}
+
 static unsigned short m11_get_first_square_thing(const struct GameWorld_Compat* world,
                                                  int mapIndex,
                                                  int mapX,
@@ -60094,7 +60110,7 @@ static int m11_sample_viewport_cell_for_wall_face(
      * (wallOrnamentCount + 1).  Hall of Champions mirror TextStrings are
      * invisible champion records paired with the C127 portrait/mirror wall
      * ornament route, whose map-local frame ordinal is the last wall
-     * ornament in DM1 map 0.  Sensor ornaments keep precedence. */
+     * ornament in DM1 map 0. Later sensors keep precedence. */
     if (DM1_V1_Viewport_SquareIsWallLikePc34Compat(cell.square) && cell.wallOrnamentOrdinal <= 0 &&
         state->world.dungeon && state->world.things && state->world.things->textStrings &&
         state->world.party.mapIndex >= 0 &&
@@ -60108,7 +60124,8 @@ static int m11_sample_viewport_cell_for_wall_face(
             if (THING_GET_TYPE(scanThing) == THING_TYPE_TEXTSTRING) {
                 int textIdx = THING_GET_INDEX(scanThing);
                 if ((int)THING_GET_CELL(scanThing) == visibleWallCell &&
-                    textIdx >= 0 && textIdx < state->world.things->textStringCount) {
+                    textIdx >= 0 && textIdx < state->world.things->textStringCount &&
+                    !m11_has_later_wall_sensor(state->world.things, scanThing, visibleWallCell)) {
                     if (state->mirrorCatalogAvailable && mapDesc->wallOrnamentCount > 0 &&
                         F0676_CHAMPION_MirrorCatalogGetOrdinalForTextStringIndex_Compat(
                             &state->mirrorCatalog, textIdx) >= 0) {
@@ -60162,7 +60179,8 @@ static int m11_sample_viewport_cell_for_wall_face(
                         if ((int)THING_GET_CELL(tScan) == visibleWallCell &&
                             tsIdx >= 0 &&
                             tsIdx < state->world.things->textStringCount &&
-                            state->world.things->textStrings[tsIdx].visible) {
+                            state->world.things->textStrings[tsIdx].visible &&
+                            !m11_has_later_wall_sensor(state->world.things, tScan, visibleWallCell)) {
                             /* ReDMCSB DUNGEON.C F0172/F0174 turns this
                              * visible wall TextString into the map-local
                              * synthetic inscription ornament before
