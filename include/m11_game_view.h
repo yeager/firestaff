@@ -1951,6 +1951,7 @@ typedef struct M11_GameViewState {
     /* Japanese C06 source selection: 0 chooser, 1 missing, 2 loading,
      * 3 damaged, 4 acknowledged, 5 ready to restore the chooser. */
     int csbFmtownsUtilityCsbDialogStage;
+    int csbFmtownsUtilityJapaneseEditorActive;
     uint16_t csbFmtownsUtilityAckVblanksRemaining;
     uint32_t csbFmtownsUtilityAckVblankPhase;
     /* CEDT001.C F7001's GAME / PORTRAIT / CANCEL dialog. */

@@ -161,6 +161,21 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
     uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity);
 
+/* Compose the F7042 editor from admitted source data. No file writes
+ * or host controls are performed by this renderer. */
+int csb_v1_fmtowns_utility_render_japanese_editor(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_champion, uint8_t selected_color,
+    int edit_field, uint8_t character_index, int cursor_visible,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* G2274 maps palette selection indices to native 4-bit pixel colors. */
+int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color);
+
 /* Draw the selected portrait's mirror, small image and 3x zoom as
  * F7040/F7031 do. The caller retains ownership of the editor surface. */
 int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(

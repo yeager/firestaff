@@ -20576,6 +20576,7 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityGameSourceDialogActive = 1;
     state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
     state->csbFmtownsUtilityCsbDialogStage = 0;
+    state->csbFmtownsUtilityJapaneseEditorActive = 0;
     state->csbFmtownsUtilityAckVblanksRemaining = 0u;
     state->csbFmtownsUtilityAckVblankPhase = 0u;
     state->csbFmtownsUtilitySaveDialogActive = 0;
@@ -20660,6 +20661,21 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
     CSB_V1_FmtownsUtilityRenderReceipt rendered;
     if (!state || !state->csbFmtownsUtilityBound) return 0;
     if (state->csbFmtownsUtilityJapaneseActive) {
+        if (state->csbFmtownsUtilityJapaneseEditorActive)
+            return state->csbFmtownsUtilityJapanesePixels &&
+                csb_v1_fmtowns_utility_render_japanese_editor(
+                    &state->csbFmtownsUtilityHandoffReceipt,
+                    &state->csbFmtownsUtilityMenuReceipt,
+                    &state->csbFmtownsUtilityFontReceipt,
+                    &state->csbFmtownsUtilityParty,
+                    &state->csbFmtownsUtilityPortraitReceipt,
+                    state->csbFmtownsUtilitySelectedChampion,
+                    state->csbFmtownsUtilitySelectedColor,
+                    state->csbFmtownsUtilityEditField,
+                    state->csbFmtownsUtilityEditCharacterIndex,
+                    state->csbFmtownsUtilityTextCursorVisible,
+                    state->csbFmtownsUtilityJapanesePixels,
+                    CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
         if (state->csbFmtownsUtilityCsbDialogStage) {
             if (state->csbFmtownsUtilityCsbDialogStage >= 2) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
@@ -20777,8 +20793,12 @@ static int m11_csb_fmtowns_utility_draw_portrait_pixel(
     state->csbFmtownsUtilityUndoModified =
         state->csbFmtownsUtilityPortraitModified[champion];
     state->csbFmtownsUtilityUndoAvailable = 1;
-    chunky[(size_t)source_y * CSB_FMTOWNS_PORTRAIT_WIDTH + source_x] =
-        state->csbFmtownsUtilitySelectedColor;
+    {
+        uint8_t color = state->csbFmtownsUtilitySelectedColor;
+        if (state->csbFmtownsUtilityJapaneseEditorActive &&
+            !csb_v1_fmtowns_utility_palette_color(color, &color)) return 0;
+        chunky[(size_t)source_y * CSB_FMTOWNS_PORTRAIT_WIDTH + source_x] = color;
+    }
     if (!csb_v1_fmtowns_portrait_encode_planar(
             chunky, sizeof(chunky),
             state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
@@ -20817,6 +20837,8 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
     }
     target = chunky[(size_t)source_y * 32u + (size_t)source_x];
     replacement = state->csbFmtownsUtilitySelectedColor;
+    if (state->csbFmtownsUtilityJapaneseEditorActive &&
+        !csb_v1_fmtowns_utility_palette_color(replacement, &replacement)) return 0;
     /* F7046 performs no F7044 draw when the selected colour already matches.
      * It nevertheless has a valid modal result and must not create a dirty
      * portrait merely because a user right-clicked it. */
@@ -21456,6 +21478,12 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         }
         return M11_GAME_INPUT_REDRAW;
     }
+    /* The Japanese C06 framebuffer is doubled. The remaining F7050
+     * command boxes use the original logical coordinates. */
+    if (state->csbFmtownsUtilityJapaneseEditorActive) {
+        x /= 2;
+        y /= 2;
+    }
     if (state->csbFmtownsUtilityGameSaveMediumDialogActive) {
         CSB_V1_FmtownsGameHandoffReceipt game;
         CSB_V1_FmtownsUserSaveReceipt save;
@@ -21763,6 +21791,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                  * the new champion before F7037 snapshots that portrait.
                  * Undo must never carry the previous champion's pixels. */
                 state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
+                if (state->csbFmtownsUtilityJapaneseEditorActive) {
+                    state->csbFmtownsUtilityEditField = 0;
+                    state->csbFmtownsUtilityEditCharacterIndex = (uint8_t)strlen(
+                        state->csbFmtownsUtilityParty.Champions[champion].Name);
+                    state->csbFmtownsUtilityTextCursorVisible = 1;
+                    state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
+                }
                 memcpy(state->csbFmtownsUtilityUndoPortrait,
                        state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
                        sizeof(state->csbFmtownsUtilityUndoPortrait));
@@ -21806,9 +21841,27 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         !csb_v1_fmtowns_utility_menu_action_at(
             &state->csbFmtownsUtilityMenuReceipt, (int16_t)x, (int16_t)y,
             &hit)) return M11_GAME_INPUT_REDRAW;
+    if (state->csbFmtownsUtilityJapaneseEditorActive &&
+        (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_SAVE_CHAMPIONS ||
+         hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_LOAD_CHAMPIONS ||
+         hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_MAKE_NEW_ADVENTURE)) {
+        /* The F31J file dialogs have their own source text and transactions.
+         * Never enter the English dialogs or write through their handlers. */
+        m11_set_status(state, "CSB FM TOWNS", "JAPANESE FILE DIALOG UNAVAILABLE");
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_QUIT) {
         /* CEDT006 returns to AUTOEXEC's F31E loop.  Rebind the original
          * SWITCHTW page; no made-up post-editor page is kept on screen. */
+        if (state->csbFmtownsUtilityJapaneseEditorActive) {
+            state->csbFmtownsUtilityBound = 0;
+            state->csbFmtownsUtilityJapaneseActive = 0;
+            state->csbFmtownsUtilityJapaneseEditorActive = 0;
+            free(state->csbFmtownsUtilityJapanesePixels);
+            state->csbFmtownsUtilityJapanesePixels = NULL;
+            return m11_csb_bind_fmtowns_switch(state, CSB_FMTOWNS_SWITCH_JAPANESE)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
         state->csbFmtownsUtilityBound = 0;
         memset(state->csbFmtownsUtilityPixels, 0,
                sizeof(state->csbFmtownsUtilityPixels));
@@ -21850,10 +21903,29 @@ static size_t m11_csb_fmtowns_utility_text_length(const char *text,
     return length;
 }
 
+/* F31J fields contain Shift-JIS bytes. Keep host edits on complete glyph
+ * boundaries so a partial pair cannot make the native text renderer fail. */
+static size_t m11_csb_fmtowns_utility_japanese_boundary(
+    const char *text, size_t length, size_t position)
+{
+    size_t at = 0u;
+    if (position > length) position = length;
+    while (at < position) {
+        unsigned char c = (unsigned char)text[at];
+        size_t width = ((c >= 0x81u && c <= 0x9fu) ||
+                        (c >= 0xe0u && c <= 0xfcu)) ? 2u : 1u;
+        if (width > position - at) break;
+        at += width;
+    }
+    return at;
+}
+
 int M11_GameView_CsbFmtownsUtilityTextInputActive(
     const M11_GameViewState *state)
 {
     return state && state->active && state->csbFmtownsUtilityBound &&
+           (!state->csbFmtownsUtilityJapaneseActive ||
+            state->csbFmtownsUtilityJapaneseEditorActive) &&
            state->csbFmtownsUtilityEditField >= 0 &&
            state->csbFmtownsUtilityEditField <= 1 &&
            !state->csbFmtownsUtilityGameSourceDialogActive &&
@@ -21892,6 +21964,10 @@ M11_GameInputResult M11_GameView_ConsumeCsbFmtownsUtilityTextInput(
               state->csbFmtownsUtilitySelectedChampion].Title;
     maximum = state->csbFmtownsUtilityEditField == 0 ? 7u : 19u;
     cursor = state->csbFmtownsUtilityEditCharacterIndex;
+    if (state->csbFmtownsUtilityJapaneseEditorActive) {
+        size_t length = m11_csb_fmtowns_utility_text_length(field, maximum);
+        cursor = m11_csb_fmtowns_utility_japanese_boundary(field, length, cursor);
+    }
     while (*text != '\0') {
         unsigned char character = (unsigned char)*text++;
         size_t length;
@@ -21902,7 +21978,10 @@ M11_GameInputResult M11_GameView_ConsumeCsbFmtownsUtilityTextInput(
               (character == ' ' && cursor != 0u))) continue;
         length = m11_csb_fmtowns_utility_text_length(field, maximum);
         if (cursor >= maximum) continue;
-        if (length >= maximum) length = maximum - 1u;
+        if (length >= maximum) {
+            if (state->csbFmtownsUtilityJapaneseEditorActive) continue;
+            length = maximum - 1u;
+        }
         memmove(field + cursor + 1u, field + cursor, length - cursor + 1u);
         field[cursor++] = (char)character;
         field[maximum] = '\0';
@@ -21932,11 +22011,18 @@ M11_GameInputResult M11_GameView_HandleCsbFmtownsUtilityTextKey(
     length = m11_csb_fmtowns_utility_text_length(field, maximum);
     cursor = state->csbFmtownsUtilityEditCharacterIndex;
     if (cursor > length) cursor = length;
+    if (state->csbFmtownsUtilityJapaneseEditorActive)
+        cursor = m11_csb_fmtowns_utility_japanese_boundary(field, length, cursor);
     switch (key) {
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_BACKSPACE:
             if (cursor == 0u) return M11_GAME_INPUT_IGNORED;
-            memmove(field + cursor - 1u, field + cursor, length - cursor + 1u);
-            --cursor;
+            {
+                size_t previous = state->csbFmtownsUtilityJapaneseEditorActive
+                    ? m11_csb_fmtowns_utility_japanese_boundary(field, length, cursor - 1u)
+                    : cursor - 1u;
+                memmove(field + previous, field + cursor, length - cursor + 1u);
+                cursor = previous;
+            }
             break;
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_CLEAR:
             memset(field, 0, maximum + 1u);
@@ -21944,11 +22030,19 @@ M11_GameInputResult M11_GameView_HandleCsbFmtownsUtilityTextKey(
             break;
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_LEFT:
             if (cursor == 0u) return M11_GAME_INPUT_IGNORED;
-            --cursor;
+            cursor = state->csbFmtownsUtilityJapaneseEditorActive
+                ? m11_csb_fmtowns_utility_japanese_boundary(field, length, cursor - 1u)
+                : cursor - 1u;
             break;
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_RIGHT:
             if (cursor >= length) return M11_GAME_INPUT_IGNORED;
-            ++cursor;
+            {
+                size_t next = cursor + 1u;
+                if (state->csbFmtownsUtilityJapaneseEditorActive && next < length)
+                    next = m11_csb_fmtowns_utility_japanese_boundary(field, length, next) == cursor
+                        ? next + 1u : next;
+                cursor = next;
+            }
             break;
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_HOME: cursor = 0u; break;
         case M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_END: cursor = length; break;
@@ -46150,21 +46244,45 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         CSB_V1_FmtownsGameHandoffReceipt game;
         CSB_V1_FmtownsUserSaveReceipt save;
+        CSB_V1_FmtownsStartupState loaded;
+        CSB_V1_FmtownsStartupPortraitReceipt portraits;
         char path[FSP_PATH_MAX];
-        int valid = profile && m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+        int valid;
+        memset(&loaded, 0, sizeof(loaded));
+        memset(&portraits, 0, sizeof(portraits));
+        valid = profile && m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
             csb_v1_fmtowns_game_handoff_open(profile, CSB_FMTOWNS_SWITCH_JAPANESE, &game) &&
-            csb_v1_fmtowns_game_user_save_open(profile, &game, path, &save);
+            csb_v1_fmtowns_game_user_save_open(profile, &game, path, &save) &&
+            csb_v1_fmtowns_game_load_user_save_state(&save, &loaded) &&
+            loaded.party.ChampionCount > 0 &&
+            csb_v1_fmtowns_game_load_user_save_portraits(&save, &portraits);
         if (!valid) {
             /* F7051 closes G7071 and displays G7082 on a failed native
              * read. No recovery rename is performed by this read-only path. */
             state->csbFmtownsUtilityCsbDialogStage = 3;
         } else {
-            /* The Japanese editor's subsequent handoff is not yet
-             * implemented. Preserve the chooser and original file. */
+            state->csbFmtownsUtilityParty = loaded.party;
+            state->csbFmtownsUtilityPortraitReceipt = portraits;
+            memcpy(state->csbFmtownsUtilityOriginalPortraits, portraits.source_bytes,
+                   sizeof(state->csbFmtownsUtilityOriginalPortraits));
+            memset(state->csbFmtownsUtilityPortraitModified, 0,
+                   sizeof(state->csbFmtownsUtilityPortraitModified));
+            state->csbFmtownsUtilityUndoAvailable = 0;
+            state->csbFmtownsUtilitySelectedChampion = 0u;
+            state->csbFmtownsUtilitySelectedColor = 0u;
+            state->csbFmtownsUtilityEditField = 0;
+            state->csbFmtownsUtilityEditCharacterIndex =
+                (uint8_t)strlen(loaded.party.Champions[0].Name);
+            state->csbFmtownsUtilityTextCursorVisible = 1;
+            state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
             state->csbFmtownsUtilityCsbDialogStage = 0;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
-            m11_set_status(state, "CSB FM TOWNS", "JAPANESE EDITOR UNAVAILABLE");
+            state->csbFmtownsUtilityJapaneseEditorActive = 1;
+            if (!m11_csb_redraw_fmtowns_utility(state)) {
+                state->csbFmtownsUtilityJapaneseEditorActive = 0;
+                state->csbFmtownsUtilityGameSourceDialogActive = 1;
+            }
         }
+        csb_v1_fmtowns_game_startup_state_free(&loaded);
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }

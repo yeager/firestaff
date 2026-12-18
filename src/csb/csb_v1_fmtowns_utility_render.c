@@ -625,15 +625,23 @@ static C06_Box c06_japanese_scaled_box(C06_Box box)
                      box.top * 2, box.bottom * 2 + 1};
 }
 
+static const uint8_t c06_japanese_palette[16] = {
+    0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
+};
+
+int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
+{
+    if (!out_color || index >= 16u) return 0;
+    *out_color = c06_japanese_palette[index];
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     uint8_t *pixels, size_t pixel_capacity)
 {
     /* CEDTDATA.C G2274, G2277/G2278, G7024..G7026 and G7041.
      * F7042 draws swatches 1..15 after F7036 selects swatch 0. */
-    static const uint8_t palette[16] = {
-        0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
-    };
     unsigned int index;
     if (!handoff || !handoff->valid || !handoff->static_art_verified ||
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE || !pixels ||
@@ -646,10 +654,10 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
     for (index = 1u; index < 16u; ++index) {
         int y = 43 + (int)index * 8;
         c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,y,y+6}),
-                          palette[index], pixels);
+                          c06_japanese_palette[index], pixels);
     }
     c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
-                     2, C15_WHITE, palette[0], pixels);
+                     2, C15_WHITE, c06_japanese_palette[0], pixels);
     return 1;
 }
 
@@ -701,6 +709,56 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                 (boxes[index].bottom - 2 - 14) * 2,
                 C15_WHITE, C00_BLACK, menu->source_bytes + offset, count, pixels))
             return 0;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_render_japanese_editor(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_champion, uint8_t selected_color,
+    int edit_field, uint8_t character_index, int cursor_visible,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    CSB_V1_FmtownsUtilitySkillLabelsReceipt skills;
+    CSB_V1_FmtownsUtilityVitalsReceipt vitals;
+    uint8_t color;
+    if (!pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        selected_color >= 16u || edit_field < -1 || edit_field > 1 ||
+        (edit_field >= 0 && character_index > (edit_field ? 19u : 7u)) ||
+        (cursor_visible != 0 && cursor_visible != 1) ||
+        !csb_v1_fmtowns_utility_skill_labels_open(handoff, &skills) ||
+        !csb_v1_fmtowns_utility_vitals_open(handoff, &vitals)) return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    if (!csb_v1_fmtowns_utility_draw_japanese_editor_buttons(handoff, menu, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(handoff, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_editor_roster(handoff, font, party, portraits,
+            selected_champion, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_selected_portrait(handoff, portraits,
+            selected_champion, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_editor_fields(handoff, font, party,
+            selected_champion, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_editor_skills(handoff, font, &skills, party,
+            selected_champion, pixels, pixel_capacity) ||
+        !csb_v1_fmtowns_utility_draw_japanese_editor_vitals(handoff, font, &vitals, party,
+            selected_champion, pixels, pixel_capacity)) return 0;
+    if (selected_color != 0u) {
+        /* F7036 restores the old swatch and highlights the selected one. */
+        c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
+                          c06_japanese_palette[0], pixels);
+        color = c06_japanese_palette[selected_color];
+        c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,
+            43+(int)selected_color*8,49+(int)selected_color*8}), 2,
+            C15_WHITE, color, pixels);
+    }
+    if (edit_field >= 0 && cursor_visible) {
+        int x = (15 + 1 + (int)character_index*6)*2;
+        int top = (edit_field ? 100 : 87)*2;
+        int bottom = (edit_field ? 108 : 95)*2+1;
+        c06_japanese_fill((C06_Box){x,x+1,top,bottom}, C15_WHITE, pixels);
     }
     return 1;
 }

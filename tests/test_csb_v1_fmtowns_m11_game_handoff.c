@@ -5017,6 +5017,7 @@ int main(void)
                 roster_party.ChampionCount = 1;
                 memset(roster_party.Champions[0].Name, 0, sizeof(roster_party.Champions[0].Name));
                 roster_party.Champions[0].Name[0] = 'A';
+                roster_party.Champions[0].SkillExperience[1] = 500u;
                 {
                     CSB_V1_FmtownsUtilitySkillLabelsReceipt skills;
                     CHECK(csb_v1_fmtowns_utility_skill_labels_open(&utility_handoff, &skills) &&
@@ -5071,6 +5072,24 @@ int main(void)
                           &utility_handoff, &utility_font, &roster_party, &mini_portraits,
                           0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
                       "F31J roster rejects incomplete multibyte names");
+                roster_party.Champions[0].Name[0] = 'A';
+                {
+                    uint8_t color = 0u;
+                    CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_editor(
+                              &utility_handoff, &utility_menu, &utility_font,
+                              &roster_party, &mini_portraits, 0u, 3u, 0, 1u, 1,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[174u * 640u + 44u] == 15u &&
+                              csb_v1_fmtowns_utility_palette_color(3u, &color) &&
+                              color == 2u &&
+                              !csb_v1_fmtowns_utility_palette_color(16u, &color),
+                          "F31J complete editor composes the cursor and source palette");
+                    CHECK(!csb_v1_fmtowns_utility_render_japanese_editor(
+                              &utility_handoff, &utility_menu, &utility_font,
+                              &roster_party, &mini_portraits, 0u, 16u, 0, 1u, 1,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J complete editor rejects an invalid palette selection");
+                }
             }
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
@@ -6051,12 +6070,68 @@ int main(void)
         }
         CHECK(tick == sizeof(framebuffer),
               "F31J C06 presentation maps the ROM-bound 640x400 chooser to M11");
+        {
+            M11_GameViewState *saved = malloc(sizeof(*saved));
+            CHECK(saved != NULL, "Allocate isolated F31J editor input fixture");
+            if (saved) {
+                uint8_t decoded[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+                *saved = view;
+                /* Exercise the live input handlers on a copy of the admitted
+                 * MINI party and portraits. No original save is written. */
+                view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                view.csbFmtownsUtilityJapaneseEditorActive = 1;
+                view.csbFmtownsUtilityParty = mini_party;
+                view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                view.csbFmtownsUtilitySelectedChampion = 0u;
+                view.csbFmtownsUtilityEditField = 0;
+                view.csbFmtownsUtilityTextCursorVisible = 1;
+                memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
+                       sizeof(view.csbFmtownsUtilityParty.Champions[0].Name));
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "\x82\xa0" "A", 3u);
+                result = M11_GameView_HandlePointerButton(
+                    &view, 580, 134, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilitySelectedColor == 3u,
+                      "F31J editor selects the native doubled-coordinate swatch");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 314, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          csb_v1_fmtowns_portrait_decode_planar(
+                              view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
+                          decoded[0] == 2u,
+                      "F31J portrait input uses the source swatch mapping");
+                view.csbFmtownsUtilityEditCharacterIndex = 3u;
+                (void)M11_GameView_HandleCsbFmtownsUtilityTextKey(
+                    &view, M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_LEFT);
+                result = M11_GameView_HandleCsbFmtownsUtilityTextKey(
+                    &view, M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_BACKSPACE);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Name, "A") == 0 &&
+                          view.csbFmtownsUtilityEditCharacterIndex == 0u,
+                      "F31J text input preserves complete Shift-JIS glyphs");
+                view = *saved;
+                free(saved);
+            }
+        }
+        /* This fixture has no CSBGAME slot. Select a path beneath a
+         * nonexistent directory without creating or changing any save. */
+        CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                           "firestaff-no-such-fixture-dir/CSBGAME.DAT"),
+              "F31J C06 missing-save fixture selects an isolated absent path");
         result = M11_GameView_HandlePointerButton(
             &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityCsbDialogStage == 1,
+              "F31J C06 displays the native retry dialog for an absent CSB save");
+        result = M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityGameSourceDialogActive &&
-                  strcmp(view.lastOutcome, "CSB SAVE MEDIA REQUIRED") == 0,
-              "F31J C06 rejects a CSB choice until an authentic saved-game medium is admitted");
+                  view.csbFmtownsUtilityCsbDialogStage == 0,
+              "F31J C06 cancel returns from the retry dialog");
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
         result = M11_GameView_HandlePointerButton(
             &view, 320, 252, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
