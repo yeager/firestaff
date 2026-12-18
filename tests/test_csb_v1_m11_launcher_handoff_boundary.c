@@ -8769,7 +8769,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    attribute_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                    attribute_bad += frame[(116 + y) * 320 + 108 + x] != expected;
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
@@ -9295,7 +9295,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             int value = i == 0 ? 10 : i == 1 ? 30 : 20;
             unsigned char color = i == 0 ? 8u : i == 1 ? 7u : 13u;
             const char *runs[3] = {labels[i], current, maximum};
-            int xs[3] = {156, 222, 240};
+            int xs[3] = {108, 174, 192};
             (void)snprintf(current, sizeof(current), "%3d", value);
             for (int run = 0; run < 3; ++run)
                 for (int c = 0; runs[run][c]; ++c)
@@ -9321,7 +9321,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (unsigned char)rank[c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                         ++samples;
-                        bad += frame[(87 + row) * 320 + 156 + c * 6 + col] != v;
+                        bad += frame[(87 + row) * 320 + 108 + c * 6 + col] != v;
                     }
         } else ++bad;
         {
@@ -9333,7 +9333,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     unsigned char v = panel->pixels[(94 - 85 + row) * 144 + 28 + col];
                     if (v == 8u) continue;
                     ++empty_samples;
-                    bad += frame[(94 + row) * 320 + 156 + col] != v;
+                    bad += frame[(94 + row) * 320 + 108 + col] != v;
                 }
             if (!empty_samples) ++bad;
         }
