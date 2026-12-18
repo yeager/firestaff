@@ -2592,6 +2592,7 @@ msgstr "게임 정지됨"
 #: src/engine/m11_game_view.c:99817 src/engine/m11_game_view.c:99933
 #: src/engine/m11_game_view.c:99934 src/engine/m11_game_view.c:99954
 #: src/engine/m11_game_view.c:99957 src/engine/m11_game_view.c:99960
+#: src/engine/m11_game_view.c:99895
 msgid "RESTART THIS GAME"
 msgstr "이 게임 다시 시작"
 
@@ -2730,5 +2731,6 @@ msgstr "이 게임 다시 시작"
 #: src/engine/m11_game_view.c:99818 src/engine/m11_game_view.c:99934
 #: src/engine/m11_game_view.c:99935 src/engine/m11_game_view.c:99955
 #: src/engine/m11_game_view.c:99958 src/engine/m11_game_view.c:99961
+#: src/engine/m11_game_view.c:99896
 msgid "QUIT GAME"
 msgstr "게임 종료"

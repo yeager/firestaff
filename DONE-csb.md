@@ -4205,3 +4205,11 @@ F0797 now uses the native Amiga floor and ceiling flip rule without a live
 campaign runtime. The original A33 and A31E handoff tests changed from one
 failure each to zero failures. The source reference selects the Amiga rule
 independently of the startup flag. Full matching capture comparison remains open.
+
+## CSB Atari entrance opening geometry
+
+F0438 now uses the native opening-door boxes after the first step, while
+retaining the separate closed-door boxes for the initial page. The original
+STX/MINI test changed from four first-frame crop failures to zero. Two
+unused CSB inventory text helpers were removed after confirming that the
+active presentation routes already use their own implementations.
