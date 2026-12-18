@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the native CSB Atari rest viewport and wake label.
+
 - Correct CSB Amiga floor and door click geometry, wall presses, rest controls and light selection order.
 
 - Correct CSB door buttons, cross-map scent, monster fear and poison reactions, and teleporter sound ownership.

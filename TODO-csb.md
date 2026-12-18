@@ -1,3 +1,13 @@
+## CSB Atari rest-view verification
+
+The original-media HUD test also reports three pre-existing CSBWin F1/F2
+inventory failures on the unchanged baseline. Investigate the F1 source-icon
+composition, F2 champion switch and F2 source-icon composition separately.
+
+Compare the complete Atari rest screen, including the overlapping HUD,
+against a matching original capture. The focused original-media check covers
+the unobscured viewport only.
+
 ## CSB Amiga interactive presentation verification
 
 Compare native rest-view composition and wall interactions against matching

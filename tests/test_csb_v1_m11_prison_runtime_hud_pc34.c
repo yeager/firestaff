@@ -2954,6 +2954,26 @@ int main(void)
             }
         }
     }
+        if (view.csbAtariStRuntimeHandoffComplete && view.originalFontAvailable) {
+            unsigned char expected[320 * 200] = {0};
+            int matches = 1;
+            int saved_resting = view.resting;
+            view.resting = 1;
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            draw_atari_f0040_text(&view.originalFont, expected,
+                                 48 + 93, 33 + 69 - 4, "WAKE UP", 4, 0);
+            for (y = 33; y < 169; ++y)
+                /* The C232 HUD overlaps the rightmost viewport columns. */
+                for (x = 48; x < 233; ++x)
+                    if (framebuffer[y * 320 + x] != expected[y * 320 + x]) {
+                        if (matches) fprintf(stderr, "Wake mismatch %d,%d: %u != %u\n",
+                            x, y, framebuffer[y * 320 + x], expected[y * 320 + x]);
+                        matches = 0;
+                    }
+            CHECK(matches, "Atari F0379 clears and prints the native wake viewport");
+            view.resting = saved_resting;
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+        }
     M11_GameView_Shutdown(&view);
     if (atari_mini && atari_mini[0] && spec.savePath)
         check_atari_vi_altar_route(&spec);

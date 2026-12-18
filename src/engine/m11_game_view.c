@@ -12110,7 +12110,9 @@ static int m11_csb_present_atari_st_cached_viewport(
     CSB_V1_RuntimeProfile *runtime;
     uint32_t seed;
     int result;
-    if (!boot || !framebuffer || width < 320 || height < 200) return 0;
+    if (!boot || !framebuffer || width < 320 || height < 200 ||
+        (boot->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         boot->variant_id != CSB_V1_VARIANT_ST21_EN)) return 0;
     runtime = &boot->runtime;
     /* F0002 retains the last F0128 page while resting or in inventory.
      * The inventory compositor replaces this viewport with C017. A long
@@ -97645,6 +97647,23 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          * if native presentation failed. */
         if (m11_csb_present_atari_st_cached_viewport(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight)) {
+            /* COMMAND.C F0379 (MEDIA191, S20E/S21E) clears G0296
+             * and prints WAKE UP at viewport-local (93,69). F0040
+             * starts four rows above its baseline. Retain the HUD pass. */
+            if (csb_state->resting || csb_state->world.partyIsResting ||
+                (csb_state->csbBootProfile &&
+                 ((const CSB_V1_BootProfile *)csb_state->csbBootProfile)
+                     ->runtime.csbwin_party_sleeping)) {
+                for (int row = 33; row < 169; ++row)
+                    memset(framebuffer + (size_t)row * framebufferWidth + 48, 0, 224);
+                if (csb_state->originalFontAvailable) {
+                    const char *label = "WAKE UP";
+                    for (int i = 0; label[i]; ++i)
+                        (void)M11_Font_DrawChar(&csb_state->originalFont, framebuffer,
+                            framebufferWidth, framebufferHeight, 48 + 93 + 6*i,
+                            33 + 69 - 4, (unsigned char)label[i], 4u, 0, 1);
+                }
+            }
             /* The 224x136 viewport is a complete, independently owned
              * Viewport.cpp source surface.  C232 is an additional HUD layer;
              * an unavailable C232 bitmap must not discard that verified page

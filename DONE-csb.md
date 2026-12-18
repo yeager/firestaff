@@ -1,3 +1,10 @@
+## CSB Atari rest viewport (2026-12-18)
+
+The S20E/S21E rest screen clears the native viewport and prints WAKE UP
+at the source position while retaining the HUD. A focused original-media
+check compares the visible viewport with the original font raster. The HUD
+overlap is excluded from that comparison.
+
 ## CSB Amiga input and presentation follow-up (2026-12-18)
 
 Open-floor drops and door-button clicks now use native click cells. Wall
