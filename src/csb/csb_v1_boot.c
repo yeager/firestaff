@@ -10142,8 +10142,12 @@ int csb_v1_boot_scan_assets(CSB_V1_BootProfile *profile, const char *data_dir)
 int csb_v1_boot_probe_available(const char *data_dir)
 {
     CSB_V1_BootProfile profile;
+    int available;
     csb_v1_boot_profile_init(&profile);
-    return csb_v1_boot_scan_assets(&profile, data_dir) == 0 ? 1 : 0;
+    available = csb_v1_boot_scan_assets(&profile, data_dir) == 0;
+    /* A probe does not transfer ownership of the scanned native media. */
+    csb_v1_boot_cleanup(&profile);
+    return available;
 }
 
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)

@@ -4220,3 +4220,10 @@ F31E and F31J now accept the source C216 Control-Q shortcut at the idle
 entrance. Repeated keys and modal credits or opening animations do not
 trigger it. The focused input test and M11/main-loop objects compiled on trv2.
 The separate mouse exit path remains to be verified.
+
+## CSB temporary media scan ownership
+
+Temporary CSB probes and startup receipts now release their scanned native
+media after copying the metadata. Receipt creation rejects paths and hashes
+that cannot fit without truncation. The boundary test fails on the previous
+implementation and passes with the fix. Original-media checks remain separate.

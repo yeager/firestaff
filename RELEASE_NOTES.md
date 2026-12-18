@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Release temporary CSB scan media and reject truncated startup identities.
+
 - Restore the CSB FM Towns entrance Control-Q shortcut.
 
 - Correct CSB Atari opening-door crop geometry and remove two unused inventory text helpers.

@@ -160,6 +160,39 @@ static void test_startup_receipt_dungeon_drift_requires_reissue(void)
           receipt.receipt_hash != 0u);
 }
 
+static void test_startup_receipt_rejects_truncated_identity(void)
+{
+    CSB_V1_StartupRealReceipt receipt;
+    char path[CSB_V1_STARTUP_REAL_PATH_CAP + 1];
+    char hash[CSB_V1_STARTUP_REAL_MD5_CAP + 1];
+    const char *fields[5] = {"root", "graphics", "dungeon", "a", "b"};
+    int i;
+
+    memset(path, 'p', sizeof(path));
+    path[CSB_V1_STARTUP_REAL_PATH_CAP - 1] = '\0';
+    memset(hash, 'a', sizeof(hash));
+    hash[CSB_V1_STARTUP_REAL_MD5_CAP - 1] = '\0';
+    CHECK(csb_v1_startup_real_receipt_from_profile_fields(
+              path, path, path, hash, hash, 1u, 2u,
+              CSB_V1_VARIANT_REFERENCE_I34_EN, CSB_V1_ASSET_GFX_ARCHIVE_GRAPHICS,
+              4, 1, 1, 1, &receipt) && receipt.matched);
+
+    path[CSB_V1_STARTUP_REAL_PATH_CAP - 1] = 'p';
+    path[CSB_V1_STARTUP_REAL_PATH_CAP] = '\0';
+    hash[CSB_V1_STARTUP_REAL_MD5_CAP - 1] = 'a';
+    hash[CSB_V1_STARTUP_REAL_MD5_CAP] = '\0';
+    for (i = 0; i < 5; ++i) {
+        const char *saved = fields[i];
+        fields[i] = i < 3 ? path : hash;
+        CHECK(!csb_v1_startup_real_receipt_from_profile_fields(
+                  fields[0], fields[1], fields[2], fields[3], fields[4],
+                  1u, 2u, CSB_V1_VARIANT_REFERENCE_I34_EN,
+                  CSB_V1_ASSET_GFX_ARCHIVE_GRAPHICS, 4, 1, 1, 1, &receipt));
+        CHECK(!receipt.matched && receipt.receipt_hash == 0u);
+        fields[i] = saved;
+    }
+}
+
 int main(void)
 {
     CSB_V1_SaveHeader built, read;
@@ -181,6 +214,7 @@ int main(void)
     test_entrance_delay_owns_no_door_frame();
     test_startup_receipt_clears_graphics_md5_drift();
     test_startup_receipt_dungeon_drift_requires_reissue();
+    test_startup_receipt_rejects_truncated_identity();
 
     csb_v1_startup_real_receipt_init(&receipt);
     if (!root || !root[0]) {
