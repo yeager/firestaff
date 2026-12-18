@@ -3694,10 +3694,13 @@ cold start against the original game.
 
 ## 2026-12-18 — continue the world graphics call
 
-Continue after the world-choice item-service prefix and verify the native
+Continue after the world-choice saved-pointer restoration and verify the native
 dungeon view and movement from keyboard and mouse.
 
 ## 2026-12-18 — continue the cold main initializer
 
 Trace the remaining main-gate calls and far-call continuations from a native
 cold start through dungeon scanout and interactive movement.
+
+Continue the main presentation outline call and $407A far-call path.
+Verify their actual cold-start reachability and native dungeon scanout.

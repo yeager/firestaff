@@ -1098,7 +1098,11 @@ through the returned graphics call and the field-copy call. Add
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE_TAIL=1` to check 32 milestones
 through the next item-service entry. Add
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_ITEM=1` to check 37 milestones
-through the nested item service. Native movement remains unverified.
+through the nested item service. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RETURN=1` to check 43 milestones
+through the return and saved-pointer restoration. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_DELAY=1` to check 50 milestones
+through the nested delay helper. Native movement remains unverified.
 
 The mapped-input probe can press Button I after the first zero poll using
 `FIRESTAFF_THERON_VERIFY_MAPPED_INPUT=1` with the mapped-stream probe.
@@ -1117,7 +1121,16 @@ owner preserves the inline $C141 descriptor and resumes at the source return.
 The bounded tests do not establish cold reachability to dungeon movement.
 
 The optional `FIRESTAFF_THERON_WORLD_TRACE_COLD_MAIN=1` probe samples
-main-gate PCs during the world replay. The current JP/US replay reached
+main-gate PCs during the world replay. An earlier JP/US replay reached
 37 item milestones without observing those bank-$68 main-gate PCs.
 Sampling can miss collapsed operations, so this does not prove cold-path
 unreachability.
+
+The main initializer also owns the nested $C141 helper, its TII transfers
+and source branches through the external $C761 call. Constructed branch tests
+cover the helper frame and preserve the unresolved callee boundary.
+
+The main presentation gate covers the live $4077 call to $4DBD/$4DBC.
+The zero-flag branch returns to $407A. The nonzero branch preserves the
+outline call at $BA4A/$BACD and its inline data as an external boundary.
+These branch tests use constructed registers and original code.

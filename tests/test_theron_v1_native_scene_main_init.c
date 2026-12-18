@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_main_init.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_media_internal.h"
@@ -113,6 +114,56 @@ static void check_alternate_install(const uint8_t *media,size_t size,const char 
     free(cd); free(ram);
 }
 
+/* Exercise the nested $C141 caller using the authenticated source. The
+ * register/RAM values are a constructed branch vector, not a cold snapshot. */
+static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,bool jp)
+{
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    size_t base=jp ? 0x81800u : 0x82000u;
+    assert(scene_media_copy_user(media,size,md5,base,cd,8192));
+    assert(scene_media_copy_user(media,size,md5,base+6u*8192u,cd+6u*8192u,8192));
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+        .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+    uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x69,0x6a,0x6e,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1NativeMainInitSource source;
+    assert(theron_v1_native_main_init_read(media,size,md5,&source));
+    TheronV1NativeMainInit state={.active=true,.saved_mpr=0x6b};
+    TheronV1ColdCpu cpu={.pc=0xc141,.sp=0xf0,.p=0,.x=0,.y=3};
+    ram[0x1f1]=jp ? 0x1f : 0x25; ram[0x1f2]=0x46;
+    ram[0x36]=ram[0x37]=0xff;
+    unsigned cycles=0;
+    bool helper=false,copy=false,callee=false;
+    for (unsigned i=0;i<200;i++) {
+        uint16_t at=cpu.pc;
+        if (cpu.pc>=(jp?0x453a:0x4540) && cpu.pc<=(jp?0x4577:0x457d)) {
+            if (at==(jp?0x453a:0x4540)) {
+                helper=true;
+                ram[0x100u+(uint8_t)(cpu.sp+1u)]^=1;
+                assert(!theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles));
+                ram[0x100u+(uint8_t)(cpu.sp+1u)]^=1;
+            }
+            assert(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles));
+        } else {
+            TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
+                &source,&state,&bus,&cpu,&cycles);
+            assert(r!=THERON_MAIN_INIT_INVALID);
+            if (at==0xc145) {
+                copy=true; assert(cycles==29 && ram[0xba]==0xff && ram[0xbb]==0xff);
+            }
+            if (r==THERON_MAIN_INIT_FAR_CHILD && cpu.pc==0xc761) {
+                assert(state.external_resume_pc==0xc1d1 && cycles==7);
+                callee=true; break;
+            }
+        }
+        assert(cycles);
+    }
+    assert(helper && copy && callee);
+    free(cd); free(ram);
+}
+
 static void test(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -133,6 +184,8 @@ static void test(const char *path,const char *md5,bool jp)
     /* Bank $82 is loaded from a later CD extent in each regional image. */
     assert(scene_media_copy_user(media,(size_t)len,md5,jp?0x267800u:0x268000u,
         cd+26u*8192u,8192u));
+    media[0]^=1; /* Restore the authenticated source after the negative check. */
+    check_nested_c141(media,(size_t)len,md5,jp);
     check_panel_return(media,(size_t)len,md5,jp);
     check_alternate_install(media,(size_t)len,md5,jp);
     free(media);

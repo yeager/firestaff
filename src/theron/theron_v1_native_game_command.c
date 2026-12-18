@@ -113,7 +113,7 @@ bool theron_v1_native_game_command_helper_owns(
     const TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
 {
     if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
-        b->mpr[6]!=0x6du) return false;
+        (b->mpr[6]!=0x6du && b->mpr[6]!=0x6eu)) return false;
     unsigned base=jp?0x453au:0x4540u;
     if (pc<base || pc>=base+sizeof helper) return false;
     unsigned off=pc-base;
@@ -159,7 +159,11 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         /* Only the live $CD87 JSR frame belongs to this helper instance. */
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (lo!=0x89u || hi!=0xcdu) return false;
+        if (b->mpr[6]==0x6eu) {
+            if (lo!=0x43u || hi!=0xc1u ||
+                !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5))
+                return false;
+        } else if (lo!=0x89u || hi!=0xcdu) return false;
         W(0x20d8,c.a); c.pc+=2; n=4; break;
     case 2: W(0x20d9,c.y); c.pc+=2; n=4; break;
     case 4: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
@@ -211,7 +215,8 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (lo!=0x8au || hi!=0xcdu) return false;
+        if (b->mpr[6]==0x6eu ? (lo!=0x44u || hi!=0xc1u) :
+            (lo!=0x8au || hi!=0xcdu)) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
     default: return false;

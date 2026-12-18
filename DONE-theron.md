@@ -15158,3 +15158,16 @@ timed tests cover original media.
 
 The world-choice item service now accepts the exact nested caller frame.
 JP/US live replay reaches 37 ordered milestones through $5419/$539F.
+
+The world item service returns through $5B73/$5AF1 and restores the saved
+pointer. Regional replay covers 43 milestones through $5B4D/$5ACB.
+The nested cold initializer executes the $C141 helper and branches to the
+explicit $C761 callee boundary in bounded original-media tests.
+
+The main presentation gate executes both flag branches through the direct
+return or the source outline call. Original-media tests check stack and
+mapper effects.
+
+The world-choice return restores its saved pointer and enters the nested
+$4F7A delay helper. Original JP/US replay reaches 50 ordered milestones
+through $59E3/$5961 with zero input mismatches.

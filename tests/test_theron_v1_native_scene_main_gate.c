@@ -17,6 +17,62 @@ static void service_return(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu)
     cpu->pc=(uint16_t)(((unsigned)hi<<8|lo)+1u);
 }
 
+/* Exercise both authentic branches through their first external JSR.
+ * The external target is deliberately not simulated. */
+static void presentation(const TheronV1NativeSceneMainSource *source,
+    TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd,bool jp)
+{
+    unsigned base=jp ? 0x4dbd : 0x4dbc;
+    memcpy(cd+(base&8191u),source->present,sizeof source->present);
+    for (unsigned flag=0;flag<2;flag++) {
+        memset(ram,0,8192);
+        bus->mpr[2]=0x68; bus->mpr[5]=0x83; bus->mpr[6]=0x84;
+        ram[0]=0x68; ram[0xe08u+(jp ? 0u : 1u)]=flag ? 0x80 : 0;
+        TheronV1ColdCpu cpu={.pc=0x4077,.p=0x04,.sp=0xff};
+        unsigned cycles=0,steps=0,total=0;
+        for (;steps<40;steps++) {
+            TheronV1NativeSceneMainResult r=
+                theron_v1_native_scene_main_step(source,bus,&cpu,&cycles);
+            assert(r!=THERON_NATIVE_MAIN_INVALID && cycles);
+            total+=cycles;
+            if (r==THERON_NATIVE_MAIN_CALL || cpu.pc==0x407a) break;
+        }
+        assert(steps<40 && ram[0xe08u+(jp ? 0u : 1u)]==0);
+        if (flag) {
+            assert(cpu.pc==(jp ? 0xba4a : 0xbacd));
+            uint8_t lo,hi;
+            assert(theron_v1_scene_cold_bus_read(bus,0x2100u|(uint8_t)(cpu.sp+1u),&lo));
+            assert(theron_v1_scene_cold_bus_read(bus,0x2100u|(uint8_t)(cpu.sp+2u),&hi));
+            assert(((unsigned)hi<<8|lo)==base+21u);
+            assert(bus->mpr[5]==0x70 && bus->mpr[6]==0x84 && ram[7]==10 && cpu.a==8);
+            assert(total==75);
+            service_return(bus,&cpu);
+            assert(cpu.pc==base+22u);
+            /* The outline routine consumes the five inline bytes. */
+            cpu.pc+=5;
+            assert(theron_v1_native_scene_main_step(source,bus,&cpu,&cycles)==THERON_NATIVE_MAIN_STEP);
+            assert(cycles==7 && cpu.pc==0x407a && cpu.sp==0xff);
+        } else {
+            assert(cpu.pc==0x407a && cpu.sp==0xff);
+            assert(bus->mpr[6]==0x84 && bus->mpr[5]==0x83 && ram[7]==0);
+            assert(total==23);
+        }
+    }
+    bus->mpr[2]=0x68;
+    TheronV1ColdCpu cpu={.pc=(uint16_t)base,.p=0x04,.sp=0xff},before=cpu;
+    unsigned cycles=99;
+    cd[base&8191u]^=1;
+    assert(theron_v1_native_scene_main_step(source,bus,&cpu,&cycles)==THERON_NATIVE_MAIN_INVALID);
+    assert(!memcmp(&cpu,&before,sizeof cpu));
+    cd[base&8191u]^=1;
+    /* An unrelated caller must not be accepted at the same entry. */
+    ram[0x1fe]=0x79; ram[0x1ff]=0x41;
+    cpu.sp=0xfd; before=cpu;
+    assert(theron_v1_native_scene_main_step(source,bus,&cpu,&cycles)==THERON_NATIVE_MAIN_INVALID);
+    assert(!memcmp(&cpu,&before,sizeof cpu));
+
+}
+
 static void test(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -89,6 +145,8 @@ static void test(const char *path,const char *md5,bool jp)
     assert(!theron_v1_native_scene_main_owns(&source,&bus,cpu.pc));
     bus.mpr[2]=0x68; cd[0x50]^=1;
     assert(theron_v1_native_scene_main_step(&source,&bus,&cpu,&cycles)==THERON_NATIVE_MAIN_INVALID);
+    cd[0x50]^=1; bus.mpr[2]=0x68;
+    presentation(&source,&bus,ram,cd,jp);
     free(ram); free(cd);
     printf("PASS %s main gate\n",jp ? "JP" : "US");
 }

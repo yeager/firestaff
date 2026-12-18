@@ -1470,14 +1470,28 @@ int main(int argc,char **argv)
             free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
             return 1;
         }
+        const char *return_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RETURN");
+        if (return_check && (!item_check || strcmp(return_check,"1"))) {
+            fprintf(stderr,"WORLD choice return requires choice item and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
+        const char *delay_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_DELAY");
+        if (delay_check && (!return_check || strcmp(delay_check,"1"))) {
+            fprintf(stderr,"WORLD choice delay requires choice return and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
         const uint16_t choice_jp[]={0x5b44,0x5b53,0x5b55,0x5b57,0x5b58,0x5b5a,0x5b5c,
             0x5ca7,0x5ca9,0x5cac,0x5cb3,0x53e8,0x53eb,0x5cb6,0x5cd1,0x5ceb,0x5cda,0x54b3,
-            0x54b6,0x54b9,0x54ba,0x54bb,0x5b5f,0x5b63,0x5b6a,0x5b6d,0x5c77,0x5b70,0x5cae,0x5cb0,0x5cb3,0x53e8,0x53eb,0x53fa,0x5402,0x5405,0x5419};
+            0x54b6,0x54b9,0x54ba,0x54bb,0x5b5f,0x5b63,0x5b6a,0x5b6d,0x5c77,0x5b70,0x5cae,0x5cb0,0x5cb3,0x53e8,0x53eb,0x53fa,0x5402,0x5405,0x5419,0x5b73,0x5b47,0x5b48,0x5b4a,0x5b4b,0x5b4d,0x4f7a,0x4f7c,0x4f7f,0x4f86,0x4f88,0x5b50,0x59e3};
         const uint16_t choice_us[]={0x5ac2,0x5ad1,0x5ad3,0x5ad5,0x5ad6,0x5ad8,0x5ada,
             0x5c25,0x5c27,0x5c2a,0x5c31,0x536e,0x5371,0x5c34,0x5c4f,0x5c69,0x5c58,0x5439,
-            0x543c,0x543f,0x5440,0x5441,0x5add,0x5ae1,0x5ae8,0x5aeb,0x5bf5,0x5aee,0x5c2c,0x5c2e,0x5c31,0x536e,0x5371,0x5380,0x5388,0x538b,0x539f};
+            0x543c,0x543f,0x5440,0x5441,0x5add,0x5ae1,0x5ae8,0x5aeb,0x5bf5,0x5aee,0x5c2c,0x5c2e,0x5c31,0x536e,0x5371,0x5380,0x5388,0x538b,0x539f,0x5af1,0x5ac5,0x5ac6,0x5ac8,0x5ac9,0x5acb,0x4f7a,0x4f7c,0x4f7f,0x4f86,0x4f88,0x5ace,0x5961};
         unsigned choice_index=0;
-        const unsigned choice_limit=item_check ? sizeof choice_jp/sizeof choice_jp[0] : tail_check ? 32u : fields_check ? 28u :
+        const unsigned choice_limit=delay_check ? sizeof choice_jp/sizeof choice_jp[0] : return_check ? 43u : item_check ? 37u : tail_check ? 32u : fields_check ? 28u :
             graphics_check ? 22u : resume_check ? 18u : service_check ? 13u : 8u;
         bool choice_done=false;
         const bool trace_main=getenv("FIRESTAFF_THERON_WORLD_TRACE_COLD_MAIN")!=NULL;
@@ -1599,7 +1613,7 @@ int main(int argc,char **argv)
                         ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==
                         (jp ? 0x5b46 : 0x5ac4));
                 }
-                if (choice_index>=32u) {
+                if (choice_index>=32u && choice_index<=36u) {
                     const unsigned depth=choice_index>=34u && choice_index<=35u ? 1u : 0u;
                     unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u+depth);
                     assert((uint16_t)(ram[0x100u+pos] |
@@ -1609,6 +1623,21 @@ int main(int argc,char **argv)
                     assert((uint16_t)(ram[0x100u+pos] |
                         ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==
                         (jp ? 0x5b72 : 0x5af0));
+                }
+                if (choice_index>=37u && choice_index<=42u) {
+                    unsigned depth=choice_index==37u ? 4u :
+                        (choice_index==38u ? 2u : choice_index<=40u ? 1u : 0u);
+                    unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u+depth);
+                    assert((uint16_t)(ram[0x100u+pos] |
+                        ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==
+                        (jp ? 0x578a : 0x5710));
+                }
+                if (choice_index>=43u && choice_index<=47u) {
+                    unsigned depth=choice_index==44u || choice_index==45u || choice_index==46u ? 2u : 0u;
+                    unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u+depth);
+                    assert((uint16_t)(ram[0x100u+pos] |
+                        ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==
+                        (jp ? 0x5b4f : 0x5acd));
                 }
                 ++choice_index;
                 if (choice_index==choice_limit) { choice_done=true; break; }
