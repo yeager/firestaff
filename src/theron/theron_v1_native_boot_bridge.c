@@ -16,6 +16,7 @@
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_syscard_cdda_play_handshake.h"
 #include "theron_v1_jp_original_disc.h"
 #include "theron_v1_track02.h"
@@ -561,7 +562,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             /* The $440F caller resumes at its original $4412 JMP after
              * CD_PLAY. Other callers retain their explicit boundary. */
             static const uint8_t code[]={0x4c,0xf5,0x40};
-            static const uint8_t frame[]={0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40};
+            static const uint8_t frame[]={0xbc,0x42,0x9c,0x42};
             bool resume=b->phase==BOOT_LOADED && h->cpu.pc==0x4412u &&
                 h->bus.mpr[0]==0xffu && h->bus.mpr[1]==0xf8u &&
                 h->bus.mpr[2]==0x80u && h->bus.mpr[3]==0x81u &&
@@ -574,7 +575,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             for (unsigned j=0;resume && j<sizeof frame;j++)
                 resume=theron_v1_scene_cold_bus_read(&h->bus,
                     (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+j)),&v) && v==frame[j];
-            if (!resume) return boundary(b,0);
+            if (!resume || !theron_v1_native_stage_root_frame(&h->bus,h->cpu.sp,0))
+                return boundary(b,0);
             b->play_done=false;
         }
         TheronV1CpuIrqSample s; bool handled=false;

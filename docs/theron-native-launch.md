@@ -906,3 +906,15 @@ The JP idle and input probes use the original System Card font bytes.
 The long idle probe now checks the bank-qualified $511B handoff for both
 editions after the glyph path. These probes use BIOS bytes only as test
 reference data.
+
+The ordered Run/I replay follows the alternate $4C0E record path through
+$34FA, $3511 and the $448C reader. It continues through $45EB, the regional
+$75C8/$75C6 scan and the $6DA4 transfer to $6DBA on both editions. The $73
+transfer increments both source and destination. The instruction verifier
+checks the reader, builder, scan and transfer against original code bytes.
+The two valid stage caller frames are checked as pairs. External callee
+returns are supplied as explicit test boundaries. Dungeon entry and
+interactive play remain unverified.
+
+The pad wrapper and bank trampoline check the source caller and wrapper as
+a pair. The verifier covers the seven BSR callers and two slot callers.

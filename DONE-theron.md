@@ -14927,3 +14927,20 @@ returns, bank changes, service selection and guarded branch paths.
 The JP stage probes now bind the original font data. The long idle probe
 checks the same bank-qualified $511B handoff on both editions, and records
 the first scene counter transition only once.
+
+## 2026-12-18 — follow the selected stage record and panel scan
+
+The live Run/I replay follows the $4C0E record path, including the $34FA
+table scan, $3511 restoration and $448C record reader. Direct-page stores
+address the mapped $2000 page. The ordered replay continues through $45EB,
+the regional $75C8/$75C6 scan and the $6DA4 transfer to $6DBA on both
+original editions.
+
+The $73 transfer increments both source and destination. The source checks
+also accept both paired stage caller frames while rejecting crossed frames.
+Instruction comparisons cover the reader, builder, panel scan and transfer.
+External callee returns are explicit test boundaries.
+
+The pad wrappers and bank trampoline now match each source caller to its
+wrapper. Tests cover all seven BSR callers, both slot callers and rejection
+of crossed frames.

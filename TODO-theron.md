@@ -3633,3 +3633,9 @@ Continue the live stage path after $49B4 and verify the remaining
 caller handoffs. The empty-list path branches from $34EA to
 $3516. Verify the remaining initializer paths, live dungeon scanout, and keyboard and mouse
 movement against the original editions.
+
+## 2026-12-18 — continue the panel input handoff
+
+Continue the native path after $6DBA on both editions. Verify the following
+input dispatch, dungeon scanout and interactive keyboard and mouse play
+against original media.

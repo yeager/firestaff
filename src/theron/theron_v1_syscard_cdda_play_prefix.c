@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cdda_play_prefix.h"
+#include "theron_v1_native_boot_pointer.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -49,7 +50,8 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     /* Only the two authenticated regional track-13/17 setup calls. */
     if (b->mpr[2]==0x80u && a==0x4411u) {
         if (!frame(b,sp,off+2u,0x42bcu) || !frame(b,sp,off+4u,0x429cu) ||
-            !frame(b,sp,off+8u,0x401du)) return false;
+            !(frame(b,sp,off+8u,0x401du) ||
+              theron_v1_native_stage_root_frame(b,sp,off+2u))) return false;
     } else if (b->mpr[2]!=0x68u || (a!=0x440du && a!=0x4411u)) return false;
     return rd(b,(uint16_t)(a-2u),&op) && rd(b,(uint16_t)(a-1u),&l) &&
         rd(b,a,&h) && op==0x20u && l==0x12u && h==0xe0u;
