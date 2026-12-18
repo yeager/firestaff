@@ -21,6 +21,7 @@ bool theron_v1_native_cold_stage2_bind(TheronV1NativeColdStage2 *out,
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
         !theron_v1_scene_cold_bus_bind(&bus,storage,mpr,false)) return false;
     const char *id=receipt->track02_md5;
+    bus.jp_font=profile->native_jp_font;
     if ((strcmp(id,THERON_TRACK02_MD5_JP_BIN) && strcmp(id,THERON_TRACK02_MD5_JP_ISO) &&
          strcmp(id,THERON_TRACK02_MD5_US_BIN) && strcmp(id,THERON_TRACK02_MD5_US_ISO)) ||
         memcmp(receipt->bytes+2u,prefix,sizeof prefix) ||

@@ -716,3 +716,25 @@ The held-Run path saves the source work registers and prepares the
 regional record through JP $52D9 or US $5280. The native path reaches
 the JP System Card entry $E060 or the distinct US entry $5DD5. The
 next service remains a boundary while its source branches are implemented.
+
+## Regional glyph service and JP font data
+
+The held-Run and long idle-resume paths reach JP $F1BA and US $52C8.
+The JP source converts Shift-JIS coordinates to a compact font ordinal
+and transfers 32 bitmap bytes when the font asset is available.
+The US source reads glyph data through the live CD RAM mapping.
+
+The native frontend accepts an optional bitmap-only JP font asset named
+`theron-jp-font.bin` beside the selected media or in the data directory's
+`theron` folder. Import it once from a user-owned, authenticated headered
+System Card 3 image into a directory outside the repository.
+
+```sh
+python3 scripts/import_theron_jp_font.py /path/to/syscard3.pce /path/to/theron-jp-font.bin
+```
+
+The importer refuses to overwrite an existing file or write into the
+repository. The runtime verifies the bitmap data and never loads or executes
+the System Card image. Without the font asset the JP path stops before
+reading the first glyph byte. The current native service supports the
+16-by-16 transfer. The alternate 12-by-12 path remains open.

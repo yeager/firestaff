@@ -37,6 +37,9 @@ typedef struct {
     /* Optional original JP ZIP pathname for other audio tracks. The path
      * is copied on open. Members are authenticated before playback. */
     const char *jp_zip_path;
+    /* Optional authenticated bitmap-only JP font asset, borrowed until close. */
+    const uint8_t *jp_font;
+    size_t jp_font_size;
 } TheronV1NativeFrontendConfig;
 
 typedef enum {

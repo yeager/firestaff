@@ -14,6 +14,7 @@
 typedef struct { uint64_t tick; uint16_t offset; uint8_t value; } PsgEvent;
 struct TheronV1NativeFrontend {
     Theron_V1_BootProfile profile;
+    TheronV1JpFontAsset jp_font;
     TheronV1CdMedia *track02,*track19;
     TheronV1CdSubchannel *subchannel;
     TheronV1CdDrive cd;
@@ -107,11 +108,16 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         ((c->jp_audio17!=NULL)!=(c->jp_size17!=0)) ||
         ((c->jp_audio13!=NULL)!=(c->jp_audio17!=NULL)) ||
         (c->jp_audio13 && (c->cue || c->ccd || c->ccd_bytes)) ||
+        ((c->jp_font!=NULL)!=(c->jp_font_size!=0)) ||
         (c->jp_zip_path && !c->jp_audio13)) return NULL;
     TheronV1NativeFrontend *s=calloc(1,sizeof *s);
     if (!s) return NULL;
     s->viewport=c->viewport; s->mouse=c->mouse;
     s->storage=c->storage;
+    if (c->jp_font) {
+        if (!theron_v1_jp_font_asset_bind(&s->jp_font,c->jp_font,c->jp_font_size)) goto fail;
+        s->profile.native_jp_font=&s->jp_font;
+    }
     s->psg_events=calloc(PSG_EVENT_CAPACITY,sizeof *s->psg_events);
     if (!s->psg_events) goto fail;
     theron_v1_psg_init(&s->psg);

@@ -3544,3 +3544,9 @@ Measure per-line write and draw ordering before changing VDC scheduling.
 Implement the source-bound JP $E060 and US $5DD5 continuations, including
 the live coordinate and font table branches. Verify dungeon scanout and
 interactive play on original media.
+
+## 2026-12-18 — continue regional glyph rendering
+
+Continue the JP path after $52FF and the US caller after $52C8.
+Verify the resulting scanout and interactive play
+with original media. The per-line scanout difference remains unresolved.

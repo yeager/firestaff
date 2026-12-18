@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Continue Theron regional glyph entry and support an authenticated bitmap-only JP font asset.
+
 - Advance Theron regional record preparation and output to the glyph service.
 
 - Correct CSB F31 historical scent pursuit and D0 side ceiling routing.

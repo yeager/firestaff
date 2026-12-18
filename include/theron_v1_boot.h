@@ -17,6 +17,7 @@
 #include "theron_v1_scene_assets.h"
 #include "theron_v1_startup_sequence.h"
 #include "theron_v1_compact_font.h"
+#include "theron_v1_jp_font_asset.h"
 #include "theron_v1_scene_draw_jp_owned.h"
 #include "theron_v1_scene_record_payload_jp.h"
 #include "theron_v1_scene_slot.h"
@@ -252,6 +253,8 @@ typedef struct {
     TheronV1StartupSequenceSource startup_sequence_source;
     char startup_sequence_md5[33];
     TheronV1SceneColdBootstrap scene_cold_bootstrap;
+    /* Optional borrowed bitmap-only asset for the native JP font service. */
+    const TheronV1JpFontAsset *native_jp_font;
 } Theron_V1_BootProfile;
 
 /* ── Boot API ──────────────────────────────────────────────────────── */

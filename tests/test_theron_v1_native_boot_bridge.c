@@ -123,6 +123,17 @@ int main(int argc,char **argv)
     unsigned mouse_mode=mode&1u;
     bool absent=mode>=2u;
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile); assert(profile);
+    TheronV1JpFontAsset font={0};
+    uint8_t *font_card=NULL;
+    const char *card_path=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    if (card_path) {
+        size_t card_size=0;
+        font_card=load(card_path,&card_size);
+        assert(card_size==262656u);
+        assert(theron_v1_jp_font_asset_bind(&font,font_card+512u+0x10000u,
+            THERON_V1_JP_FONT_BYTES));
+        profile->native_jp_font=&font;
+    }
     assert(theron_v1_scene_cold_bootstrap_read(t2,n2,argv[2],&profile->scene_cold_bootstrap));
     profile->assets_verified=1; memcpy(profile->graphics_md5,argv[2],33);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
@@ -156,6 +167,7 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,"invalid"));
     assert(theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(bridge);
+    assert(stage && stage->runtime.host.bus.jp_font==profile->native_jp_font);
     assert(stage && stage->runtime.host.cpu.pc==0x4002);
     if (!mouse_mode) {
         assert(!theron_v1_native_boot_bridge_bind_cdda_cue(bridge,"/nonexistent/invalid.cue"));
@@ -1282,7 +1294,7 @@ cleanup_case:
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
-    free(power); free(vdc); free(ram); free(cd); free(profile);
+    free(power); free(vdc); free(ram); free(cd); free(profile); free(font_card);
     }
     free(t2); free(t19);
     return 0;

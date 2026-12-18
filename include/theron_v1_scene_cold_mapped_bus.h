@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "theron_v1_jp_font_asset.h"
 
 #define THERON_COLD_BUS_MAIN_BYTES 8192u
 #define THERON_COLD_BUS_CD_BYTES (32u * 8192u)
@@ -40,6 +41,7 @@ typedef struct {
     uint8_t mpr[8];
     bool backup_enabled, bound;
     TheronV1ColdMemoryValidity *validity;
+    const TheronV1JpFontAsset *jp_font;
 } TheronV1SceneColdMappedBus;
 
 /* Bind caller-owned live storage and an explicit MPR state. No memory is reset.

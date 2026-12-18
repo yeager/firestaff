@@ -41,6 +41,7 @@ bool theron_v1_native_cold_runtime_bind(TheronV1NativeColdRuntime *out,
         return false;
     TheronV1SceneColdMappedBus bus;
     if (!theron_v1_scene_cold_bus_bind(&bus,storage,mpr,false)) return false;
+    bus.jp_font=profile->native_jp_font;
     /* This entry is the alternate $40FA path. Preserve live CD RAM and
      * authenticate only the instruction window about to execute. */
     if (memcmp(storage->cd_ram+24u*8192u+0xfau,b->bytes+0xfau,

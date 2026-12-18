@@ -70,17 +70,29 @@ int main(int argc,char **argv)
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
         .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
     };
+    bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
     bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
     bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
     bool run_stage=pointer_stage || getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
-    bool idle_extended=getenv("FIRESTAFF_THERON_VERIFY_IDLE_EXTENDED")!=NULL;
+    bool idle_long=getenv("FIRESTAFF_THERON_VERIFY_IDLE_LONG")!=NULL;
+    bool idle_extended=idle_long || getenv("FIRESTAFF_THERON_VERIFY_IDLE_EXTENDED")!=NULL;
     bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
     const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
-    if (run_stage || idle_stage || corrupt_pad || corrupt_stage ||
+    if (font_bind || run_stage || idle_stage || corrupt_pad || corrupt_stage ||
         getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM") ||
         getenv("FIRESTAFF_THERON_NATIVE_FRAME_PPM")) c.mouse=false;
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);
+    uint8_t *font_card=NULL;
+    if (font_bind) {
+        const char *card=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+        if (!jp || !card) return 77;
+        size_t size=0;
+        font_card=load(card,&size);
+        assert(size==262656u);
+        c.jp_font=font_card+512u+0x10000u;
+        c.jp_font_size=THERON_V1_JP_FONT_BYTES;
+    }
     if (jp) c.cue=getenv("FIRESTAFF_THERON_JP_CUE");
     else {
         c.ccd=getenv("FIRESTAFF_THERON_US_CCD"); c.img=getenv("FIRESTAFF_THERON_US_IMG");
@@ -89,6 +101,8 @@ int main(int argc,char **argv)
     TheronV1NativeFrontendConfig invalid=c; invalid.md5_02="invalid";
     assert(!theron_v1_native_frontend_open(&invalid));
     uint8_t invalid_subchannel=0;
+    invalid=c; invalid.jp_font=&invalid_subchannel; invalid.jp_font_size=1;
+    assert(!theron_v1_native_frontend_open(&invalid));
     invalid=c; invalid.subchannel=&invalid_subchannel; invalid.subchannel_size=1;
     assert(!theron_v1_native_frontend_open(&invalid));
     invalid.subchannel_size=0;
@@ -102,6 +116,49 @@ int main(int argc,char **argv)
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
     check_live_snapshot(s);
     free(subchannel);
+    if (font_bind) {
+        const uint16_t path[]={0xf12c,0xf1ba,0xf1c8,0xf1e2,0x52ff};
+        size_t index=0;
+        unsigned frames=0,game_frames=0,steps=0;
+        TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
+        while (steps++<50000000u && frames<360u && index<sizeof path/sizeof path[0]) {
+            if (theron_v1_native_frontend_pc(s)==path[index] &&
+                ++index==sizeof path/sizeof path[0]) break;
+            result=theron_v1_native_frontend_step(s,200);
+            assert(result!=THERON_FRONTEND_BOUNDARY && result!=THERON_FRONTEND_ERROR);
+            if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+            }
+            if (result==THERON_FRONTEND_FRAME) {
+                ++frames;
+                if (theron_v1_native_frontend_game_started(s)) ++game_frames;
+                uint8_t held=game_frames && game_frames<=240 ? THERON_PAD_RUN :
+                    game_frames>270 && (game_frames-271)%60<20 ? THERON_PAD_I : 0;
+                assert(theron_v1_native_frontend_pad(s,held,true));
+                assert(theron_v1_native_frontend_next_frame(s));
+                result=THERON_FRONTEND_STEP;
+            }
+        }
+        assert(index==sizeof path/sizeof path[0]);
+        TheronV1NativeSnapshot snap={0};
+        assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+        assert(snap.cpu.pc==0x52ffu && snap.mpr[3]==0x68u &&
+            snap.mpr[4]==0x69u && snap.mpr[5]==0x6au && snap.mpr[6]==0x6bu);
+        unsigned ordinal=ram[0xf8u]|((unsigned)ram[0xf9u]<<8);
+        unsigned dest=ram[0xfau]|((unsigned)ram[0xfbu]<<8);
+        assert(ordinal<THERON_V1_JP_FONT_GLYPHS && dest+32u<=0x10000u);
+        for (unsigned i=0;i<32u;i++) {
+            unsigned address=dest+i, bank=snap.mpr[address>>13], offset=address&0x1fffu;
+            uint8_t actual;
+            if (bank>=0x68u && bank<=0x87u) actual=cd[(bank-0x68u)*8192u+offset];
+            else { assert(bank>=0xf8u && bank<=0xfbu); actual=ram[offset]; }
+            assert(actual==c.jp_font[ordinal*32u+i]);
+        }
+        theron_v1_native_frontend_close(s);
+        free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+        return 0;
+    }
     /* Optional private title export. The normal live frontend owns all pixels.
      * This mode is never enabled by the test suite. */
     const char *title_path=getenv("FIRESTAFF_THERON_NATIVE_TITLE_PPM");
@@ -327,7 +384,10 @@ int main(int argc,char **argv)
             jp ? 0x526c : 0x522e,jp ? 0x526e : 0x5230,
             jp ? 0x5271 : 0x5233,jp ? 0x5275 : 0x5237,
             jp ? 0x527b : 0x523d,jp ? 0x52d9 : 0x5280,
-            jp ? 0x52e5 : 0x5285,jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5};
+            jp ? 0x52e5 : 0x5285,jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5,
+            jp ? 0xf124 : 0x5dfa,jp ? 0xf1e3 : 0x5dfd,
+            jp ? 0xf270 : 0x5e01,jp ? 0xf12c : 0x528d,
+            jp ? 0xf1ba : 0x52c8};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -350,12 +410,31 @@ int main(int argc,char **argv)
             sizeof idle_wait_path/sizeof idle_wait_path[0] : 9u;
         unsigned idle_windows=0;
         uint8_t idle_count_before=0;
+        /* Observe the live alternate caller, including the regional glyph
+         * call. The same addresses also occur in other bank mappings. */
+        const uint16_t idle_long_path[]={0x3ad2,0x40f5,
+            jp ? 0x50df : 0x50b3,jp ? 0x505a : 0x5050,
+            jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5,
+            jp ? 0xf270 : 0x5dfa,jp ? 0xf12c : 0x528d,
+            jp ? 0xf1ba : 0x52c8};
+        size_t idle_long_index=0;
         PointerProbe pointer_probe={0};
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<50000000u && frames<(idle_extended ? 650u : 450u) &&
+        while (steps++<(idle_long ? 500000000u : 50000000u) &&
+            frames<(idle_long ? 1100u : idle_extended ? 650u : 450u) &&
             result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (idle_long && game_frames>=940u &&
+                idle_long_index<sizeof idle_long_path/sizeof idle_long_path[0] &&
+                pc==idle_long_path[idle_long_index]) {
+                TheronV1NativeSnapshot snap={0};
+                assert(theron_v1_native_frontend_snapshot(s,&snap));
+                bool match=idle_long_index==0 ? snap.mpr[2]==0x82u :
+                    snap.mpr[2]==0x80u && (idle_long_index==1 ?
+                    snap.mpr[3]==0x81u : snap.mpr[3]==0x68u);
+                if (match) ++idle_long_index;
+            }
             if (idle_stage) {
                 if (pc==0x4291u) idle_call=true;
                 if (idle_call && pc==0x40ccu) nested=true;
@@ -417,7 +496,7 @@ int main(int argc,char **argv)
                 if (idle_far_target && idle_wait_index<idle_wait_limit &&
                     pc==idle_wait_path[idle_wait_index]) {
                     ++idle_wait_index;
-                    if (idle_wait_index==idle_wait_limit) break;
+                    if (!idle_long && idle_wait_index==idle_wait_limit) break;
                 }
             }
             if (pc==0x4910u) selected=true;
@@ -581,7 +660,7 @@ int main(int argc,char **argv)
                 pc==callback_path[stage_callback_index]) {
                 stage_item_callback=true;
                 ++stage_callback_index;
-                if (stage_callback_index==sizeof callback_path/sizeof callback_path[0]) break;
+                if (run_stage && stage_callback_index==sizeof callback_path/sizeof callback_path[0]) break;
             }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
@@ -618,6 +697,11 @@ int main(int argc,char **argv)
                     unsigned tick=game_frames-461u;
                     if (tick%12u<6u) held=input[(tick/12u)%sizeof input];
                 }
+                if (idle_long && game_frames>700u) {
+                    unsigned tick=game_frames-701u;
+                    held=tick<240u ? THERON_PAD_RUN :
+                        (tick-240u)%60u<20u ? THERON_PAD_I : 0;
+                }
                 if (pointer_stage) {
                     theron_v1_native_frontend_pointer(s,160,100,pointer_click,false,true);
                     if (pointer_short && pointer_click)
@@ -644,6 +728,11 @@ int main(int argc,char **argv)
         if (run_stage && !stage_parameter_return)
             fprintf(stderr,"Stage handoffs scroll=%d bank=%d slot=%d record=%d far=%d slot2=%d search=%d clear=%d vblank=%d next=%d clear2=%d return=%d parameters=%d lookup=%d return2=%d\n",
                 stage_scroll_return,stage_bank_dispatch,stage_slot_call,stage_slot_return,stage_pad_far,stage_pad_slot,stage_sprite_search,stage_sprite_clear,stage_vblank,stage_next_bank,stage_bank_clear,stage_bank_return,stage_parameters,stage_parameter_lookup,stage_parameter_return);
+        if (idle_long) {
+            assert(idle_long_index==sizeof idle_long_path/sizeof idle_long_path[0]);
+            assert(result==THERON_FRONTEND_BOUNDARY &&
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x52c8u));
+        }
         if (idle_stage) {
 
             assert(frames && idle_call && nested && scanned && descriptor && service &&

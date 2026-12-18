@@ -69705,6 +69705,25 @@ if(BUILD_TESTING)
         LABELS "dm1;pc34;native;synthetic;source-runtime")
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_jp_font_asset tests/test_theron_v1_jp_font_asset.c)
+    target_link_libraries(test_theron_v1_jp_font_asset PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_jp_font_asset PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_jp_font_asset PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_jp_font_asset COMMAND test_theron_v1_jp_font_asset)
+    add_test(NAME theron_v1_jp_font_ordinals COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_font_ordinals.py"
+        "$<TARGET_FILE:test_theron_v1_jp_font_asset>")
+    set_tests_properties(theron_v1_jp_font_ordinals PROPERTIES
+        LABELS "theron;font;real_data" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_jp_font_import COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_import_theron_jp_font.py")
+    set_tests_properties(theron_v1_jp_font_asset theron_v1_jp_font_import PROPERTIES
+        LABELS "theron;font")
+endif()
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_glyph_prepare.c")
     add_executable(test_theron_v1_jp_glyph_prepare tests/test_theron_v1_jp_glyph_prepare.c)
     target_link_libraries(test_theron_v1_jp_glyph_prepare PRIVATE firestaff_theron)
@@ -71914,6 +71933,22 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_pointer_short_stage_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_idle_long_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_idle_long_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_IDLE_LONG=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        if(region STREQUAL "jp")
+            add_test(NAME theron_v1_native_jp_font_transfer COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+                --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+                --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+            set_tests_properties(theron_v1_native_jp_font_transfer PROPERTIES
+                ENVIRONMENT "FIRESTAFF_THERON_VERIFY_JP_FONT_BIND=1"
+                LABELS "theron;real_data;font" SKIP_RETURN_CODE 77)
+        endif()
         add_test(NAME theron_v1_native_idle_extended_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"

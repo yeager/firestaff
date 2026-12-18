@@ -14668,3 +14668,16 @@ matched US trace is within three CPU cycles at $5302.
 The held-Run path saves the live work registers, prepares the regional
 record pointer and reaches JP $E060 / US $5DD5. The source bytes and
 enclosing stack frames are checked at each supported step.
+
+## 2026-12-18 — continue regional glyph entry
+
+The JP path executes the source coordinate conversion and compact font
+ordinal calculation, then transfers 32 authenticated bitmap bytes and
+returns to $52FF. The US path reads glyph bytes from the live CD RAM
+window and resumes the record output at $52C8. Original-media tests
+cover the held-Run and long idle-resume paths.
+
+A bitmap-only JP font asset can be imported from a user-owned authenticated
+System Card 3 image. The native frontend accepts the verified bitmap asset
+without mapping or executing firmware. The ordinal conversion was compared
+against the source routine for all supported lead and trail combinations.
