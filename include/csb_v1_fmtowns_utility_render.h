@@ -126,6 +126,15 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7032/F7033 top-row portraits and ASCII names. Rejects Japanese
+ * multibyte names until their F0952 layout is supported here. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity);
+
 /* Draw the selected portrait's mirror, small image and 3x zoom as
  * F7040/F7031 do. The caller retains ownership of the editor surface. */
 int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(

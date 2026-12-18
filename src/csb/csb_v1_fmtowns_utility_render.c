@@ -319,6 +319,67 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     return 1;
 }
 
+int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity)
+{
+    static const int name_x[4] = {4,71,138,205};
+    static const int portrait_x[4] = {11,78,145,211};
+    uint8_t decoded[CSB_V1_MAX_CHAMPIONS][CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+    unsigned int i, x, y;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !font || !font->valid || font->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !party || party->ChampionCount < 1 || party->ChampionCount > 4 ||
+        selected_index >= party->ChampionCount || !portraits || !portraits->valid ||
+        portraits->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
+        return 0;
+    for (i = 0u; i < (unsigned int)party->ChampionCount; ++i) {
+        const uint8_t *name = (const uint8_t *)party->Champions[i].Name;
+        size_t at;
+        for (at = 0u; at < 8u && name[at]; ++at)
+            if (name[at] < 0x20u || name[at] >= 0x20u + C06_FONT_GLYPHS)
+                return 0;
+        if (at == 8u || !csb_v1_fmtowns_portrait_decode_planar(
+                portraits->source_bytes[i], CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                decoded[i], sizeof(decoded[i]))) return 0;
+    }
+    for (i = 0u; i < (unsigned int)party->ChampionCount; ++i) {
+        int left = name_x[i];
+        const uint8_t *name = (const uint8_t *)party->Champions[i].Name;
+        c06_japanese_fill((C06_Box){left*2, (left+44)*2+1, 6, 23},
+                          C01_DARK_GRAY, pixels);
+        /* F7338 uses the C06 5x6 font, six logical pixels per
+         * character, with the baseline at logical y=9. */
+        for (x = 0u; x < 8u && name[x]; ++x) {
+            unsigned int row, col;
+            for (row = 0u; row < 6u; ++row) {
+                uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + name[x]-0x20u];
+                for (col = 0u; col < 5u; ++col) {
+                    int px = (left+2+(int)x*6+(int)col)*2;
+                    int py = (5+(int)row)*2;
+                    c06_japanese_fill((C06_Box){px,px+1,py,py+1},
+                        bits & (0x10u >> col) ? (i == selected_index ? C09_GOLD : C15_WHITE)
+                                               : C01_DARK_GRAY, pixels);
+                }
+            }
+        }
+        c06_japanese_box((C06_Box){portrait_x[i]*2,(portrait_x[i]+31)*2+1,28,85},
+                         2, i == selected_index ? C15_WHITE : C00_BLACK,
+                         C01_DARK_GRAY, pixels);
+        for (y = 0u; y < 29u; ++y)
+            for (x = 0u; x < 32u; ++x) {
+                int px = (portrait_x[i]+(int)x)*2, py = (14+(int)y)*2;
+                c06_japanese_fill((C06_Box){px,px+1,py,py+1}, decoded[i][y*32u+x], pixels);
+            }
+    }
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,

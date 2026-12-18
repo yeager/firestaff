@@ -5012,6 +5012,27 @@ int main(void)
         if (fmtowns_bios_host_current_pc34()) {
             uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            {
+                CSB_V1_PartyState roster_party = mini_party;
+                roster_party.ChampionCount = 1;
+                memset(roster_party.Champions[0].Name, 0, sizeof(roster_party.Champions[0].Name));
+                roster_party.Champions[0].Name[0] = 'A';
+                CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                          csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
+                              sizeof(portrait_pixels)) &&
+                          pixels[28u * 640u + 22u] == portrait_pixels[0] &&
+                          pixels[300u * 640u + 10u] == 0xaau,
+                      "F31J F7032/F7033 draw ASCII name and native top portrait");
+                roster_party.Champions[0].Name[0] = (char)0x82;
+                CHECK(!csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                      "F31J roster rejects unsupported multibyte names");
+            }
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
                       CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
                       sizeof(portrait_pixels)) &&
