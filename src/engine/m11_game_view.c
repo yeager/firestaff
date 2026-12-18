@@ -21924,15 +21924,22 @@ int M11_GameView_CsbFmtownsUtilityFunctionKey(
 {
     M11_GameInputResult action = M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || !state->csbFmtownsUtilityBound ||
-        !state->csbBootProfile || number < 1 || number > 6 ||
-        state->csbFmtownsUtilityGameSourceDialogActive ||
+        !state->csbBootProfile || number < 1 || number > 6) return 0;
+    /* F7071's G2263 accepts Return for its one-choice dialog. The
+     * multi-choice input tables have no G2305 shortcuts. While a dialog
+     * owns input, ignore these keys here so host F5/F6 cannot save or
+     * change speed behind the source dialog. */
+    if (state->csbFmtownsUtilityGameSourceDialogActive ||
         state->csbFmtownsUtilityGameSaveMediumDialogActive ||
         state->csbFmtownsUtilityCsbDialogStage ||
         state->csbFmtownsUtilityFilePickerActive ||
         state->csbFmtownsUtilitySaveDialogActive ||
         state->csbFmtownsUtilityLoadDialogActive ||
         (state->csbFmtownsUtilityJapaneseActive &&
-         !state->csbFmtownsUtilityJapaneseEditorActive)) return 0;
+         !state->csbFmtownsUtilityJapaneseEditorActive)) {
+        if (result) *result = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
     state->csbFmtownsUtilityStrokeActive = 0;
     state->csbFmtownsUtilityPaletteDragActive = 0;
     if (number <= 4) {

@@ -35,9 +35,16 @@ int main(void)
         view->csbFmtownsUtilityPortraitReceipt.source_bytes[1][0] != 0x42 ||
         view->csbFmtownsUtilityUndoPortrait[0] != 0x19) ++failures;
     view->csbFmtownsUtilityGameSourceDialogActive = 1;
-    if (M11_GameView_CsbFmtownsUtilityFunctionKey(view, 5, &result) ||
-        !view->csbFmtownsUtilityBound) ++failures;
+    result = M11_GAME_INPUT_REDRAW;
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 5, &result) ||
+        result != M11_GAME_INPUT_IGNORED || !view->csbFmtownsUtilityBound ||
+        !view->csbFmtownsUtilityGameSourceDialogActive) ++failures;
     view->csbFmtownsUtilityGameSourceDialogActive = 0;
+    view->csbFmtownsUtilityCsbDialogStage = 3;
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 6, &result) ||
+        result != M11_GAME_INPUT_IGNORED ||
+        view->csbFmtownsUtilityCsbDialogStage != 3) ++failures;
+    view->csbFmtownsUtilityCsbDialogStage = 0;
     if (M11_GameView_CsbFmtownsUtilityFunctionKey(view, 0, &result) ||
         M11_GameView_CsbFmtownsUtilityFunctionKey(view, 7, &result)) ++failures;
     /* No original SWITCHTW is installed in this fixture. Quit must release
