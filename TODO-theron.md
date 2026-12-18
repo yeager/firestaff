@@ -3538,3 +3538,9 @@ native dungeon scanout and interactive play.
 The matched US CPU trace is within three cycles at $5302. Frame-end
 SAT and VCE agree, while scanout still differs in a tile-local region.
 Measure per-line write and draw ordering before changing VDC scheduling.
+
+## 2026-12-18 — continue the regional glyph service
+
+Implement the source-bound JP $E060 and US $5DD5 continuations, including
+the live coordinate and font table branches. Verify dungeon scanout and
+interactive play on original media.

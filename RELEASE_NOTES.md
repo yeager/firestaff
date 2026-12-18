@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Advance Theron regional record preparation and output to the glyph service.
+
 - Correct CSB F31 historical scent pursuit and D0 side ceiling routing.
 - Account for Theron VDC and VCE I/O wait cycles in reset and scene transfers.
 

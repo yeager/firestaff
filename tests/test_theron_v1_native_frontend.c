@@ -221,13 +221,20 @@ int main(int argc,char **argv)
         bool vdc=!strcmp(corrupt_stage,"vdc");
         bool plane=!strcmp(corrupt_stage,"plane");
         bool row=!strcmp(corrupt_stage,"row");
-        bool item=!strcmp(corrupt_stage,"item"),corrupted=false;
-        assert(service || vdc || plane || row || item);
-        uint16_t entry=service ? (jp ? 0x5419u : 0x539fu) :
+        bool item=!strcmp(corrupt_stage,"item");
+        bool prepare=!strcmp(corrupt_stage,"record_prepare");
+        bool work=!strcmp(corrupt_stage,"record_work");
+        bool output=!strcmp(corrupt_stage,"record_output"),corrupted=false;
+        assert(service || vdc || plane || row || item || prepare || work || output);
+        uint16_t entry=prepare ? (jp ? 0x50f5u : 0x50c3u) :
+            work ? (jp ? 0x525eu : 0x5220u) :
+            output ? (jp ? 0x52d9u : 0x5280u) :
+            service ? (jp ? 0x5419u : 0x539fu) :
             vdc ? (jp ? 0x5498u : 0x541eu) :
             plane ? (jp ? 0x537cu : 0x5302u) :
             item ? (jp ? 0x5599u : 0x551fu) : (jp ? 0x53b2u : 0x5338u);
-        unsigned last=service ? 36u : vdc ? 14u : item ? 18u : 53u;
+        unsigned last=prepare ? 26u : work ? 30u : output ? (jp ? 36u : 12u) :
+            service ? 36u : vdc ? 14u : item ? 18u : 53u;
         unsigned frames=0,game_frames=0,steps=0,after=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<50000000u && frames<360u) {
@@ -314,7 +321,13 @@ int main(int argc,char **argv)
             jp ? 0x5038 : 0x5031,jp ? 0x503a : 0x5033,
             jp ? 0x50df : 0x50b3,jp ? 0x50ca : 0x50a4,
             jp ? 0x503d : 0x5036,jp ? 0x503f : 0x5038,
-            jp ? 0x5042 : 0x503b,jp ? 0x505a : 0x5050};
+            jp ? 0x5042 : 0x503b,jp ? 0x505a : 0x5050,
+            jp ? 0x50f5 : 0x50c3,jp ? 0x5101 : 0x50cf,
+            jp ? 0x525e : 0x5220,jp ? 0x5263 : 0x5225,
+            jp ? 0x526c : 0x522e,jp ? 0x526e : 0x5230,
+            jp ? 0x5271 : 0x5233,jp ? 0x5275 : 0x5237,
+            jp ? 0x527b : 0x523d,jp ? 0x52d9 : 0x5280,
+            jp ? 0x52e5 : 0x5285,jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,

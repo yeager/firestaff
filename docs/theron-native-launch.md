@@ -709,3 +709,10 @@ Idle CD reads retain the selected aligned four-bank window. The live idle
 tests traverse multiple windows and reach $49AB, which remains a boundary.
 Fault-injection tests change only live RAM and verify rejection of corrupted
 pad signatures in both regions.
+
+## Regional record output
+
+The held-Run path saves the source work registers and prepares the
+regional record through JP $52D9 or US $5280. The native path reaches
+the JP System Card entry $E060 or the distinct US entry $5DD5. The
+next service remains a boundary while its source branches are implemented.

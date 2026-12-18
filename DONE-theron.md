@@ -14662,3 +14662,9 @@ Absolute VDC and VCE accesses and VCE palette transfers now charge the
 source I/O wait cycles. Original JP/US handoff probes verify the
 instruction costs and distinguish direct ST0/ST1/ST2 writes. The
 matched US trace is within three CPU cycles at $5302.
+
+## 2026-12-18 — prepare regional record output
+
+The held-Run path saves the live work registers, prepares the regional
+record pointer and reaches JP $E060 / US $5DD5. The source bytes and
+enclosing stack frames are checked at each supported step.
