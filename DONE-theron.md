@@ -14681,3 +14681,9 @@ A bitmap-only JP font asset can be imported from a user-owned authenticated
 System Card 3 image. The native frontend accepts the verified bitmap asset
 without mapping or executing firmware. The ordinal conversion was compared
 against the source routine for all supported lead and trail combinations.
+
+## 2026-12-18 — resume regional glyph output
+
+The held-Run path resumes after the regional glyph transfer and reaches
+JP $533E / US $52FD through the source geometry setup. The JP font
+transfer is checked against the authenticated bitmap asset.

@@ -1,5 +1,11 @@
 # Theron native launch ownership
 
+## Regional glyph output return
+
+The held-Run path resumes after the glyph transfer and reaches JP $533E
+and US $52FD through the source geometry setup. The JP transfer requires
+the optional authenticated bitmap asset described below.
+
 ## VDC and VCE wait cycles
 
 Absolute I/O accesses incur the PCE Fast I/O cycle steal. Direct

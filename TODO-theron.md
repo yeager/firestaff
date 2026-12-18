@@ -3550,3 +3550,8 @@ interactive play on original media.
 Continue the JP path after $52FF and the US caller after $52C8.
 Verify the resulting scanout and interactive play
 with original media. The per-line scanout difference remains unresolved.
+
+## 2026-12-18 — continue glyph geometry
+
+Continue after JP $533E / US $52FD, including the row output and
+caller return. Verify native dungeon scanout and interactive play.

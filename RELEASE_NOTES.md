@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Resume Theron regional glyph output through the source geometry setup.
+
 - Continue Theron regional glyph entry and support an authenticated bitmap-only JP font asset.
 
 - Advance Theron regional record preparation and output to the glyph service.

@@ -155,6 +155,18 @@ int main(int argc,char **argv)
             else { assert(bank>=0xf8u && bank<=0xfbu); actual=ram[offset]; }
             assert(actual==c.jp_font[ordinal*32u+i]);
         }
+        /* Follow the returned glyph into the caller's geometry setup. */
+        const uint16_t post[]={0x52ff,0x5303,0x5318,0x5305,0x5307,0x533e};
+        size_t post_index=0;
+        for (unsigned n=0;n<10000u && post_index<sizeof post/sizeof post[0];n++) {
+            if (theron_v1_native_frontend_pc(s)==post[post_index]) {
+                ++post_index;
+                if (post_index==sizeof post/sizeof post[0]) break;
+            }
+            result=theron_v1_native_frontend_step(s,200);
+            assert(result==THERON_FRONTEND_STEP);
+        }
+        assert(post_index==sizeof post/sizeof post[0]);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -387,7 +399,8 @@ int main(int argc,char **argv)
             jp ? 0x52e5 : 0x5285,jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5,
             jp ? 0xf124 : 0x5dfa,jp ? 0xf1e3 : 0x5dfd,
             jp ? 0xf270 : 0x5e01,jp ? 0xf12c : 0x528d,
-            jp ? 0xf1ba : 0x52c8};
+            jp ? 0xf1b9 : 0x52c8,
+            jp ? 0xf1ba : 0x52fd};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -416,7 +429,8 @@ int main(int argc,char **argv)
             jp ? 0x50df : 0x50b3,jp ? 0x505a : 0x5050,
             jp ? 0x52fc : 0x528a,jp ? 0xe060 : 0x5dd5,
             jp ? 0xf270 : 0x5dfa,jp ? 0xf12c : 0x528d,
-            jp ? 0xf1ba : 0x52c8};
+            jp ? 0xf1b9 : 0x52c8,
+            jp ? 0xf1ba : 0x52fd};
         size_t idle_long_index=0;
         PointerProbe pointer_probe={0};
         unsigned frames=0,game_frames=0,steps=0;
@@ -731,7 +745,7 @@ int main(int argc,char **argv)
         if (idle_long) {
             assert(idle_long_index==sizeof idle_long_path/sizeof idle_long_path[0]);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x52c8u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x52fdu));
         }
         if (idle_stage) {
 
