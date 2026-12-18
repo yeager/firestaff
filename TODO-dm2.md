@@ -1,18 +1,19 @@
-2026-12-18 DM2 DOS inventory eye: mouse-down now holds the source
-v1e0228-equivalent state until release, and the eye uses the original
-CHARSHEET/0 fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test
-uses the same decoded placement as the eye image. A focused public-input
-probe with the original DOS GRAPHICS.DAT verified press and release with a
-synthetic M11 state. A separate original-media probe verified both 16x16
-IMG9 images and their placement. The full DOS M11 real-media test still
-stops at an earlier portrait-status check when linked to older libraries,
-so the new framebuffer check has not yet been reached in that configuration.
+2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
+v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
+fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test uses the same
+decoded placement as the eye image. The original-media M11 flow now passes
+the source press/release state and the active GDAT image checks. A release
+ordering bug let the generic squad recompute consume the mouse-up; it is
+fixed by handling the held eye before that recompute. The full DOS M11 test
+still finds one CHARSHEET framebuffer mismatch at (174,56) after the eye
+checks. Exact whole-panel composition remains open.
 The DOS empty-hand skill panel now draws source GDAT labels, class names,
 levels and abilities at RAW4 anchors. A focused original-GDAT probe with
 injected panel values checked 99 label pixels without mismatches. The
 source's transient skill-change highlighting and random enchantment bonus
 are not represented by this read-only presentation query. The full runtime
-framebuffer test has not yet been reached with the older linked libraries.
+framebuffer test reaches the skill panel but still stops at the (174,56)
+CHARSHEET pixel mismatch noted above.
 The detailed item survey remains unimplemented. Verify it and the full
 runtime path before claiming eye-flow parity. References:
 SKWINDOS/dm2bya.cpp:1995-2058 SKW_24a5_1532 and
@@ -20,6 +21,18 @@ SKWINDOS/dm2byf.cpp:716-810 SKW_DRAW_ITEM_SURVEY,
 SKWINDOS/dm2byb.cpp:948-965
 SKW_CLICK_INVENTORY_EYE and dm2bye.cpp:1095-1129
 SKW_DRAW_PLAYER_STAT_DISP.
+
+2026-12-18 DM2 spell mode hand sentinel: SKWIN uses `curactmode == 2` for
+spell mode, so `dm2_v1_runtime_get_active_hand()` correctly returns -1 while
+the spell champion and rune tail are active. M11 had treated that sentinel as
+an unavailable physical hand, making click-to-cast fail before the source
+owner and preventing the spell panel from reopening after a rejected cast.
+The runtime now admits -1 only for the selected hero in source spell mode;
+normal action-hand calls still require 0 or 1. Authentic DOS tests cover
+event 101 then event 108 for a rejected incantation, the 0x20 rune-clear
+result, and reopening spell mode after a rejected Fireball. Source references:
+SKProject `SKWINSPX/src/v5/skhero.cpp:2973-2997` and
+`SKWINSPX/src/v5/skevents.cpp:2738-2786`. Non-DOS spell mode remains open.
 
 2026-12-17 DM2 DOS inventory food/water panel (updated 2026-12-18): production
 M11 binds the source inventory-eye champion and draws category-7 labels and

@@ -11,8 +11,23 @@ open.
 The eye control follows the source press/release lifetime and uses the
 original CHARSHEET images at the decoded RAW4 placement. A focused public
 input probe used original DOS graphics with synthetic state. Separate
-original-media probes checked both images and their placement. Full panel
-composition and the complete framebuffer test remain unverified.
+original-media probes checked both images and their placement. The retail
+M11 path now releases the held eye before the generic squad recompute, which
+otherwise consumed the mouse-up. The authentic eye press/release and active
+image checks pass inside the broader DOS test. Full panel composition remains
+open because that test later finds a CHARSHEET pixel mismatch at (174,56).
+
+## DM2 DOS spell-mode hand sentinel (2026-12-18)
+
+SKWIN spell mode uses `curactmode == 2`, so no physical action hand is
+selected while the source spell champion and rune tail are active. M11 now
+passes that `-1` sentinel through the native cast owner; the runtime admits it
+only for the selected hero in source spell mode. The same guard accepts the
+sentinel when reopening the panel after a rejected cast. Authentic DOS tests
+verify event 101/108 rejection clears a lone rune with failure class `0x20`,
+and a rejected Fireball can reopen spell mode without inventing a hand.
+References: SKProject `SKWINSPX/src/v5/skhero.cpp:2973-2997` and
+`SKWINSPX/src/v5/skevents.cpp:2738-2786`.
 
 ## DM2 spell selection mode (2026-12-17)
 

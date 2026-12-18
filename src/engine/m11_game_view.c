@@ -33347,7 +33347,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (dm2_caster < 0 || dm2_caster >= DM2_MAX_HEROES ||
             state->spellBuffer.runeCount < 1 ||
             state->spellBuffer.runeCount > 4 ||
-            dm2_hand < 0 ||
+            /* SKWINSPX/v5/skevents.cpp:2738-2757 consumes the spell-mode
+             * sentinel; it does not require an action-hand index here. */
             !dm2_v1_runtime_set_spell_runes(
                 dm2_caster, dm2_runes,
                 state->spellBuffer.runeCount) ||
@@ -54150,6 +54151,14 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
+    /* SKW_CLICK_INVENTORY_EYE releases its held control directly. Do this
+     * before the generic squad recompute, which otherwise consumes every
+     * DM2 mouse-up and leaves the eye image stuck down. */
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2State.inventoryEyeHeld) {
+        state->dm2State.inventoryEyeHeld = 0;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
         int icon = m11_dm1_formation_icon_at(x, y);
         /* COMMAND.C C129/F0703 restores the picked source icon when the
@@ -54170,13 +54179,6 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
      * then (for a container action hand) reopens it through non-eye F0333.
      * Handle this before generic drag release routing: the eye is a held
      * control, never an inventory drag source. */
-    /* SKW_CLICK_INVENTORY_EYE releases capture when the button is up.
-     * This temporary view never changes the selected champion. */
-    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        state->dm2State.inventoryEyeHeld) {
-        state->dm2State.inventoryEyeHeld = 0;
-        return M11_GAME_INPUT_REDRAW;
-    }
     if (state->v1EyePressActive) {
         return m11_finish_v1_eye_press(state) ? M11_GAME_INPUT_REDRAW :
                                                 M11_GAME_INPUT_IGNORED;

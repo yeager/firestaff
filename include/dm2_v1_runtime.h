@@ -387,7 +387,10 @@ int  dm2_v1_runtime_commit_source_game_load(
 /* Execute source-owned Long Light/Darkness/Light, fixed shields and the
  * four attribute-aura branches of DM2_CAST_SPELL_PLAYER for the selected
  * c_hero. The existing rune tail is the input; rune-entry mana has already
- * been charged by c_events. Other successful branches remain fail-closed. */
+ * been charged by c_events. Hand 0/1 identifies a physical action hand;
+ * -1 is admitted only for the selected hero in source spell mode, where
+ * curactmode 2 intentionally has no physical hand. Other successful branches
+ * remain fail-closed. */
 int dm2_v1_runtime_cast_spell_player(
     int hero_index, int hand_index,
     DM2_V1_RuntimeSpellCastReceipt *out_receipt);
@@ -1792,8 +1795,10 @@ int dm2_v1_runtime_recompute_player_pos(void);
 /* Select the living DM2 champion that owns an M11 rune-cast request without
  * routing the operation through ACTIVATE_ACTION_HAND's item-action gate. */
 int dm2_v1_runtime_select_spell_champion(int hero_index);
-/* SPX/DOS SET_SPELLING_CHAMPION publishes spell mode while preserving the
- * physical active hand used by CAST_SPELL_PLAYER. */
+/* SPX/DOS SET_SPELLING_CHAMPION publishes curactmode 2. In that mode the
+ * active-hand query returns -1 because there is no physical hand selection. */
+/* `spell_hand` is a physical hand 0/1 when entering from action mode; -1 is
+ * accepted only when reopening for the already selected curactmode-2 caster. */
 int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand);
 /* Read the source party.curacthero owner as a zero-based champion index.
  * Returns -1 until an authenticated GAME_LOAD party is live. */

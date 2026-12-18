@@ -6108,10 +6108,18 @@ int dm2_v1_runtime_cast_spell_player(
     uint8_t enchant_mask;
     int empty_flask_hand = -1;
     int spell_index, spell_skill = 0;
+    int spell_mode_no_hand;
 
     memset(&receipt, 0, sizeof(receipt));
     receipt.hand_index = hand_index;
     if (out_receipt) *out_receipt = receipt;
+
+    /* SKWINSPX/v5/skevents.cpp:2738-2757 casts from the selected spell
+     * champion's runes; curactmode 2 is not a physical hand. */
+    spell_mode_no_hand = hero_index >= 0 && hero_index < DM2_MAX_HEROES &&
+        rt->source_party_valid &&
+        rt->source_party.curactmode == 2 &&
+        rt->source_party.curacthero == hero_index + 1;
 
     if (!rt->boot || !rt->source_party_valid ||
         !rt->boot->source_game_load_session_ready ||
@@ -6119,7 +6127,8 @@ int dm2_v1_runtime_cast_spell_player(
         rt->source_party.heros_in_party <= 0 ||
         rt->source_party.heros_in_party > DM2_MAX_HEROES ||
         hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
-        hand_index < 0 || hand_index > 1 || rt->dungeon_level < 0 ||
+        (hand_index < 0 && !(hand_index == -1 && spell_mode_no_hand)) ||
+        hand_index > 1 || rt->dungeon_level < 0 ||
         rt->dungeon_level > 0xff) {
         return 0;
     }
@@ -26849,6 +26858,15 @@ int dm2_v1_runtime_select_spell_champion(int hero_index)
 
 int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand)
 {
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    /* SKWINSPX/v5/skhero.cpp:2973-2997 uses curactmode 2 as the spell
+     * sentinel. Reopening its panel therefore has no physical hand index. */
+    if (spell_hand == -1) {
+        return hero_index >= 0 && hero_index < DM2_MAX_HEROES &&
+            rt->source_party_valid && rt->source_party.curactmode == 2 &&
+            rt->source_party.curacthero == hero_index + 1 &&
+            dm2_v1_runtime_select_spell_champion(hero_index);
+    }
     if (spell_hand < 0 || spell_hand > 1) return 0;
     return dm2_v1_runtime_select_spell_champion(hero_index);
 }

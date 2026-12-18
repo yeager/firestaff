@@ -412,7 +412,8 @@ static int dos_new_game_spell_input(
     M11_GameViewState *view, const DM2_V1_DungeonInputOwner *owner)
 {
     for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
-        DM2_V1_RuntimeSourceHeroStateReceipt initial, entered, recanted, cast;
+        DM2_V1_RuntimeSourceHeroStateReceipt initial = {0}, entered = {0};
+        DM2_V1_RuntimeSourceHeroStateReceipt rejected = {0}, recanted = {0};
         unsigned triangle;
         if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &initial) ||
             initial.cur_hp <= 0 || initial.cur_mp < 1 ||
@@ -421,22 +422,44 @@ static int dos_new_game_spell_input(
         triangle = 95u + (unsigned)((initial.party_position -
                                       view->dm2State.party_dir) & 3);
         if (!dos_click_source_event(view, owner, triangle, 1) ||
-            !view->spellPanelOpen ||
-            !dos_click_source_event(view, owner, 101u, 0) ||
-            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &entered) ||
-            entered.rune_count != 1 || entered.cur_mp >= initial.cur_mp ||
-            !dos_click_source_event(view, owner, 107u, 0) ||
-            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &recanted) ||
-            recanted.rune_count != 0 || recanted.cur_mp != entered.cur_mp)
+            !view->spellPanelOpen) {
+            fprintf(stderr, "FAIL: DOS spell triangle event %u did not open the panel for hero %d (party=%u facing=%u)\n",
+                    triangle, i, initial.party_position,
+                    view->dm2State.party_dir);
             return 0;
+        }
+        if (!dos_click_source_event(view, owner, 101u, 0) ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &entered)) {
+            fprintf(stderr, "FAIL: DOS spell rune event 101 did not reach hero %d\n", i);
+            return 0;
+        }
+        if (entered.rune_count != 1 || entered.cur_mp >= initial.cur_mp) {
+            fprintf(stderr, "FAIL: DOS rune entry state hero %d: rune_count=%u MP %d -> %d\n",
+                    i, entered.rune_count, initial.cur_mp, entered.cur_mp);
+            return 0;
+        }
+        if (!dos_click_source_event(view, owner, 107u, 0) ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &recanted) ||
+            recanted.rune_count != 0 || recanted.cur_mp != entered.cur_mp) {
+            fprintf(stderr, "FAIL: DOS spell recant event 107 did not preserve entered state for hero %d\n", i);
+            return 0;
+        }
         if (recanted.cur_mp > 0) {
             if (!dos_click_source_event(view, owner, 101u, 0) ||
                 !dos_click_source_event(view, owner, 108u, 0) ||
-                !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &cast) ||
-                cast.rune_count != 0 || cast.cur_mp >= recanted.cur_mp)
+                !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &rejected) ||
+                rejected.rune_count != 0 || rejected.cur_mp >= recanted.cur_mp ||
+                view->spellPanelOpen ||
+                strcmp(view->inspectTitle, "DM2 SPELL REJECTED") != 0 ||
+                !strstr(view->inspectDetail, "0X20")) {
+                fprintf(stderr, "FAIL: DOS invalid spell click did not consume the source rune (hero=%d count=%u MP=%d/%d panel=%d title=%s detail=%s)\n",
+                        i, rejected.rune_count, rejected.cur_mp, recanted.cur_mp,
+                        view->spellPanelOpen, view->inspectTitle,
+                        view->inspectDetail);
                 return 0;
+            }
         }
-        puts("PASS: new-game DOS spell panel debits mana and recants");
+        puts("PASS: new-game DOS spell mode enters/recants and casts with the source no-hand sentinel");
         return 1;
     }
     puts("SKIP: new-game DOS has no eligible champion for spell input");
@@ -1623,10 +1646,14 @@ static int dos_inventory_eye_hold_check(
     int x = placement.destination.x + 1;
     int y = placement.destination.y + 1;
     int selected = dm2_v1_runtime_get_inventory_eye_champion_index();
-    if (M11_GameView_HandlePointerButton(view, x, y,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+    M11_GameInputResult press = M11_GameView_HandlePointerButton(
+        view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (press != M11_GAME_INPUT_REDRAW ||
         !view->dm2State.inventoryEyeHeld ||
         dm2_v1_runtime_get_inventory_eye_champion_index() != selected) {
+        fprintf(stderr, "DM2 eye press: result=%d held=%d hero=%d expected=%d\n",
+                press, view->dm2State.inventoryEyeHeld,
+                dm2_v1_runtime_get_inventory_eye_champion_index(), selected);
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -1690,7 +1717,15 @@ static int dos_inventory_eye_hold_check(
     if (M11_GameView_HandlePointerButtonRelease(view, x, y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         view->dm2State.inventoryEyeHeld ||
-        dm2_v1_runtime_get_inventory_eye_champion_index() != selected) ok = 0;
+        dm2_v1_runtime_get_inventory_eye_champion_index() != selected) {
+        fprintf(stderr, "DM2 eye release: held=%d hero=%d expected=%d\n",
+                view->dm2State.inventoryEyeHeld,
+                dm2_v1_runtime_get_inventory_eye_champion_index(), selected);
+        ok = 0;
+    }
+    if (!ok) fprintf(stderr, "DM2 eye active image differs from authentic GDAT at %d,%d %dx%d\n",
+                     placement.destination.x, placement.destination.y,
+                     placement.destination.w, placement.destination.h);
     dm2_v1_asset_free_pixels(pixels);
     (void)profile;
     return ok;
@@ -2574,6 +2609,10 @@ int main(int argc, char **argv)
                 }
                 if (inventory_overlay_mask[offset]) continue;
                 if (framebuffer[offset] != expected) {
+                    fprintf(stderr, "DM2 inventory frame mismatch at %d,%d: got=%u expected=%u\n",
+                            placement.destination.x + column,
+                            placement.destination.y + row,
+                            framebuffer[offset], expected);
                     exact_pixels = 0;
                     break;
                 }
@@ -2582,9 +2621,12 @@ int main(int argc, char **argv)
         dm2_v1_asset_free_pixels(pixels);
         free(inventory_overlay_mask);
         free(prior_inventory_frame);
-        if (!exact_pixels ||
-            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
-                M11_GAME_INPUT_REDRAW || view.inventoryPanelActive) {
+        M11_GameInputResult close_result = M11_GameView_HandleInput(
+            &view, M12_MENU_INPUT_BACK);
+        if (!exact_pixels || close_result != M11_GAME_INPUT_REDRAW ||
+            view.inventoryPanelActive) {
+            fprintf(stderr, "DM2 inventory close result=%d active=%d\n",
+                    close_result, view.inventoryPanelActive);
             fputs("FAIL: DM2 DOS CHARSHEET pixels or close route differ from retail GDAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
@@ -2921,17 +2963,22 @@ int main(int argc, char **argv)
                         M11_GameView_Shutdown(&view);
                         return 1;
                     }
-                    /* A lone power rune is rejected by the source cast
-                     * owner and cleared without refunding its mana. */
+                    /* A lone power rune gets source failure class 0x20,
+                     * which clears the rune tail (c_events.cpp:2738-2786). */
                     DM2_V1_RuntimeSourceHeroStateReceipt cast = {0};
                     if (!dos_click_source_event(&view, &owner, 101u, 0) ||
                         !dos_click_source_event(&view, &owner, 108u, 0) ||
                         !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &cast) ||
-                        cast.rune_count != 0 || cast.cur_mp >= recanted.cur_mp) {
-                        fputs("FAIL: DM2 DOS cast click did not consume the incomplete incantation\n", stderr);
+                        cast.rune_count != 0 || view.spellPanelOpen ||
+                        strcmp(view.inspectTitle, "DM2 SPELL REJECTED") != 0 ||
+                        !strstr(view.inspectDetail, "0X20")) {
+                        fprintf(stderr, "FAIL: DM2 DOS invalid spell state hero=%d count=%u panel=%d title=%s detail=%s\n",
+                                i, cast.rune_count, view.spellPanelOpen,
+                                view.inspectTitle, view.inspectDetail);
                         M11_GameView_Shutdown(&view);
                         return 1;
                     }
+                    puts("PASS: DM2 DOS spell click uses source spell-mode sentinel and clears invalid rune");
                     tested = 1;
                     break;
                 }

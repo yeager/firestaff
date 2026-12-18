@@ -113,6 +113,8 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    hero = dm2_v1_runtime_get_active_champion_index();
+    if (hero < 0 || hero >= DM2_MAX_HEROES) hero = 0;
     /* SKSAVE1's real active hero cannot admit Fireball.  The native owner
      * must still consume that rejected input and apply the original rune-tail
      * rule; prior M11 code falsely reported it as an unavailable owner. */
@@ -120,15 +122,34 @@ int main(void)
     view.spellBuffer.runes[1] = DM2_RUNE_FUL;
     view.spellBuffer.runes[2] = DM2_RUNE_IR;
     view.spellBuffer.runeCount = 3;
+    if (!dm2_v1_runtime_select_spell_champion(hero) ||
+        (!dm2_v1_runtime_activate_action_hand(hero, 0) &&
+         !dm2_v1_runtime_activate_action_hand(hero, 1))) {
+        fputs("FAIL: DOS M11 could not select an action hand for the rejected spell\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    view.dm1SpellCasting.magicCasterIndex = hero;
     if (!M11_GameView_CastSpell(&view) || view.spellPanelOpen ||
-        strcmp(view.inspectTitle, "DM2 SPELL REJECTED") != 0) {
+        strcmp(view.inspectTitle, "DM2 SPELL REJECTED") != 0 ||
+        dm2_v1_runtime_get_active_hand() != -1) {
         fputs("FAIL: DOS M11 did not consume the authentic Fireball rejection\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
     }
     if (!M11_GameView_OpenSpellPanel(&view)) {
-        fputs("FAIL: DOS M11 did not reopen its spell panel after rejection\n",
+        fprintf(stderr, "FAIL: DOS M11 did not reopen spell panel after rejection (caster=%d active=%d hand=%d title=%s detail=%s)\n",
+                view.dm1SpellCasting.magicCasterIndex,
+                dm2_v1_runtime_get_active_champion_index(),
+                dm2_v1_runtime_get_active_hand(), view.inspectTitle,
+                view.inspectDetail);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (dm2_v1_runtime_get_active_hand() != -1) {
+        fputs("FAIL: reopening DOS spell mode invented a physical hand selection\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
