@@ -157,6 +157,19 @@ bool theron_v1_native_game_direction_begin(TheronV1NativeGameDirection *o,
         hash=hash_byte(hash,v);
     }
     if (hash!=(s->jp?UINT32_C(0x1044f807):UINT32_C(0x3e4f5373))) return false;
+    /* The post-RTS caller lives in bank 68, including region-specific
+     * shadow operands. Authenticate it before accepting the direction call. */
+    hash=UINT32_C(2166136261);
+    for (unsigned i=0;i<94u;i++) {
+        if (!read8(&h->bus,(uint16_t)((s->jp?0x4720u:0x4726u)+i),&v))
+            return false;
+        hash=hash_byte(hash,v);
+    }
+    if (hash!=(s->jp?UINT32_C(0x23ac58a3):UINT32_C(0x2e419367))) return false;
+    static const uint8_t caller_map[]={0x08,0x48,0x18,0x65,0,0x53,0x40,0x68,0x28,0x60};
+    for (unsigned i=0;i<sizeof caller_map;i++)
+        if (!read8(&h->bus,(uint16_t)((s->jp?0x4505u:0x450bu)+i),&v) ||
+            v!=caller_map[i]) return false;
     *o=(TheronV1NativeGameDirection){.host=h,.audio=audio,.speed=speed,.jp=s->jp,
         .active=true,.mpr0=h->bus.mpr[0],.mpr1=h->bus.mpr[1],
         .mpr2=h->bus.mpr[2],.mpr6=h->bus.mpr[6],.entry_sp=h->cpu.sp};
@@ -283,6 +296,54 @@ static bool stack_return(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,
     return true;
 }
 
+/* Transfer ownership after the direction RTS and its clock time have
+ * completed. The caller resumes at its original BRA with the popped frame
+ * still in stack RAM. A second transfer is rejected. */
+bool theron_v1_native_game_direction_continue_caller(TheronV1NativeGameDirection *o)
+{
+    if (!o || !o->active || !o->boundary || o->caller_active || o->faulted ||
+        o->remaining_master || !o->host) return false;
+    TheronV1SceneColdMappedBus *b=&o->host->bus;
+    TheronV1ColdCpu c=o->host->cpu;
+    uint16_t raw=o->jp?0x471fu:0x4725u;
+    uint8_t low,high;
+    if (b->mpr[0]!=o->mpr0 || b->mpr[1]!=o->mpr1 ||
+        b->mpr[2]!=o->mpr2 || b->mpr[6]!=o->mpr6 ||
+        c.pc!=(uint16_t)(raw+1u) || c.sp!=(uint8_t)(o->entry_sp+2u) ||
+        !read8(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),&low) ||
+        !read8(b,(uint16_t)(0x2100u|c.sp),&high) ||
+        (uint16_t)(low|((uint16_t)high<<8))!=raw ||
+        !source_instruction(b,c.pc,0x80u,0x06u,0,2u)) return false;
+    o->boundary=false;
+    o->caller_active=true;
+    return true;
+}
+
+/* The mapped $CC4D entry is a JSR, with the caller's raw return
+ * address still on the hardware stack. Authenticate the live bank before
+ * transferring to this bounded pending-input owner. */
+bool theron_v1_native_game_direction_continue_pending(TheronV1NativeGameDirection *o)
+{
+    if (!o || !o->active || !o->caller_active || !o->caller_mapped ||
+        o->pending_active || o->faulted || o->remaining_master || !o->host) return false;
+    TheronV1SceneColdMappedBus *b=&o->host->bus;
+    TheronV1ColdCpu c=o->host->cpu;
+    uint16_t raw;
+    if (c.pc!=0xcc4du || c.sp!=o->entry_sp || (c.p&0x2cu)!=4u ||
+        b->mpr[0]!=o->mpr0 || b->mpr[1]!=o->mpr1 || b->mpr[2]!=o->mpr2 ||
+        b->mpr[6]!=o->caller_mpr6 || !stack_return(b,&c,&raw) ||
+        raw!=(o->jp?0x4774u:0x477au)) return false;
+    uint32_t hash=UINT32_C(2166136261);
+    for (unsigned i=0;i<0x33u;i++) {
+        uint8_t v;
+        if (!read8(b,(uint16_t)(0xcc4du+i),&v)) return false;
+        hash=hash_byte(hash,v);
+    }
+    if (hash!=(o->jp?UINT32_C(0xd5c3e498):UINT32_C(0x0f0bbc58))) return false;
+    o->pending_active=true;
+    return true;
+}
+
 /* Execute source-translated direction instructions against the live bus.
  * The caller resumes after RTS and master-clock advancement is resumable. */
 TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
@@ -292,7 +353,7 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
         !o->host->bound || !o->host->bus.bound) return THERON_GAME_DIRECTION_ERROR;
     TheronV1SceneColdMappedBus *b=&o->host->bus;
     if (b->mpr[0]!=o->mpr0 || b->mpr[1]!=o->mpr1 ||
-        b->mpr[2]!=o->mpr2 || b->mpr[6]!=o->mpr6) goto fail;
+        b->mpr[2]!=o->mpr2 || b->mpr[6]!=(o->caller_mapped?o->caller_mpr6:o->mpr6)) goto fail;
     if (o->audio->line->between_frames) return THERON_GAME_DIRECTION_FRAME;
     if (o->remaining_master) {
         uint64_t used=0;
@@ -316,8 +377,26 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
             !source_instruction(b,c.pc,0x80u,0x06u,0,2u)) goto fail;
         return THERON_GAME_DIRECTION_RETURN;
     }
+    if (o->caller_active) {
+        uint16_t ret=o->jp?0x4774u:0x477au,raw;
+        if (c.pc==0xcc4du && !o->pending_active) {
+            if (c.sp!=o->entry_sp || !stack_return(b,&c,&raw) || raw!=ret)
+                goto fail;
+            return THERON_GAME_DIRECTION_CALLER_CALL;
+        }
+        if (o->pending_active && c.pc==0xcc80u) {
+            if (c.sp!=o->entry_sp || !stack_return(b,&c,&raw) || raw!=ret ||
+                !source_instruction(b,c.pc,0xaeu,0x09u,0x29u,3u)) goto fail;
+            return THERON_GAME_DIRECTION_PENDING_QUEUE;
+        }
+        if (c.pc==(o->jp?0x477du:0x4783u)) {
+            if (c.sp!=(uint8_t)(o->entry_sp+2u) ||
+                !source_instruction(b,c.pc,0x60u,0,0,1u)) goto fail;
+            return THERON_GAME_DIRECTION_CALLER_RETURN;
+        }
+    }
     unsigned off=(uint16_t)(c.pc-entry(o->jp));
-    unsigned moff=(uint16_t)(c.pc-mapper(o->jp));
+    unsigned moff=(uint16_t)(c.pc-(o->caller_active?(o->jp?0x4505u:0x450bu):mapper(o->jp)));
     unsigned delta=o->jp?0u:14u;
     if (c.pc==(uint16_t)(0xd312u+delta) && !direction_frame(b,&c,delta,false))
         goto fail;
@@ -412,7 +491,11 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
     unsigned mode_off=(uint16_t)(c.pc-(0xd419u+delta));
     unsigned dispatch_off=(uint16_t)(c.pc-(0xd3c8u+delta));
     unsigned table_off=(uint16_t)(c.pc-(0xd515u+delta));
-    if (table_off>=115u && dispatch_off>=82u && off>0x8du && moff>=10u && post_off>=148u && handler_off>=12u &&
+    unsigned caller_off=(uint16_t)(c.pc-(o->jp?0x4720u:0x4726u));
+    unsigned pending_off=(uint16_t)(c.pc-0xcc4du);
+    if (caller_off<94u && !o->caller_active) goto fail;
+    if (pending_off<0x33u && !o->pending_active) goto fail;
+    if (pending_off>=0x33u && caller_off>=94u && table_off>=115u && dispatch_off>=82u && off>0x8du && moff>=10u && post_off>=148u && handler_off>=12u &&
         collision_off>=21u && search_off>=21u && search_more>=25u && search_tail>=45u && search_end>=3u &&
         mode_off>=39u && display_off>=85u && refresh_off>=25u &&
         sub_off>=22u && reset_off>=45u && callee_off>=41u && helper_off>=31u)
@@ -428,13 +511,252 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
      * boundary in the original regional listing. No opcode is decoded.
      * Operands are pinned here and checked against the live mapped bytes. */
     uint16_t key=c.pc;
-    if (!o->jp) {
-        if (key>=0x44edu && key<0x44f7u) key=(uint16_t)(key-6u);
+    if (o->pending_active && pending_off<0x33u) key=c.pc;
+    else if (o->caller_active && moff<10u) key=(uint16_t)(key-(o->jp?0x1eu:0x24u));
+    else if (!o->jp) {
+        if (o->caller_active && caller_off<94u) key=(uint16_t)(key-6u);
+        else if (key>=0x44edu && key<0x44f7u) key=(uint16_t)(key-6u);
         else key=(uint16_t)(key-14u);
     }
     uint8_t op=0,lo=0,hi=0;
     uint16_t addr=0;
     switch (key) {
+    case 0xcc4du: /* lda 0x2e06 */
+        op=0xadu; lo=(o->jp?0x06u:0x07u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0xcc50u: /* beq 0xcc80 */
+        op=0xf0u; lo=0x2eu; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0xcc52u: /* lda 0xcb */
+        op=0xa5u; lo=0xcbu; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_a5;
+    case 0xcc54u: /* and #0x01 */
+        op=0x29u; lo=0x01u; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0xcc56u: /* bne 0xcc7f */
+        op=0xd0u; lo=0x27u; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_d0;
+    case 0xcc58u: /* lda 0x2e02 */
+        op=0xadu; lo=(o->jp?0x02u:0x03u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0xcc5bu: /* beq 0xcc62 */
+        op=0xf0u; lo=0x05u; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0xcc5du: /* inc 0x2e03 */
+        op=0xeeu; lo=(o->jp?0x03u:0x04u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ee;
+    case 0xcc60u: /* bra 0xcc6a */
+        op=0x80u; lo=0x08u; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_80;
+    case 0xcc62u: /* lda 0x2e04 */
+        op=0xadu; lo=(o->jp?0x04u:0x05u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0xcc65u: /* beq 0xcc7f */
+        op=0xf0u; lo=0x18u; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0xcc67u: /* inc 0x2e05 */
+        op=0xeeu; lo=(o->jp?0x05u:0x06u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ee;
+    case 0xcc6au: /* inc 0x2922 */
+        op=0xeeu; lo=0x22u; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ee;
+    case 0xcc6du: /* inc 0x2923 */
+        op=0xeeu; lo=0x23u; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ee;
+    case 0xcc70u: /* lda 0x2e06 */
+        op=0xadu; lo=(o->jp?0x06u:0x07u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0xcc73u: /* sta 0x2e7a */
+        op=0x8du; lo=(o->jp?0x7au:0x7bu); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_8d;
+    case 0xcc76u: /* lda 0x2e07 */
+        op=0xadu; lo=(o->jp?0x07u:0x08u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0xcc79u: /* sta 0x2e3a */
+        op=0x8du; lo=(o->jp?0x3au:0x3bu); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_8d;
+    case 0xcc7cu: /* stz 0x2e06 */
+        op=0x9cu; lo=(o->jp?0x06u:0x07u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_9c;
+    case 0xcc7fu: /* rts  */
+        op=0x60u; lo=0; hi=0;
+        if (!source_instruction(b,c.pc,op,lo,hi,1u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_60;
+    case 0x4720u: /* bra 0x4728 */
+        op=0x80u; lo=0x06u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_80;
+    case 0x4722u: /* stz 0x2920 */
+        op=0x9cu; lo=0x20u; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_9c;
+    case 0x4725u: /* stz 0x2921 */
+        op=0x9cu; lo=0x21u; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_9c;
+    case 0x4728u: /* lda 0x28b8 */
+        op=0xadu; lo=0xb8u; hi=0x28u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x472bu: /* and #0x02 */
+        op=0x29u; lo=0x02u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0x472du: /* beq 0x4742 */
+        op=0xf0u; lo=0x13u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0x472fu: /* lda 0x28b8 */
+        op=0xadu; lo=0xb8u; hi=0x28u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x4732u: /* and #0xf0 */
+        op=0x29u; lo=0xf0u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0x4734u: /* beq 0x4742 */
+        op=0xf0u; lo=0x0cu; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0x4736u: /* sta 0xcd */
+        op=0x85u; lo=0xcdu; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_85;
+    case 0x4738u: /* lda 0x290c */
+        op=0xadu; lo=0x0cu; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x473bu: /* bne 0x4775 */
+        op=0xd0u; lo=0x38u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_d0;
+    case 0x473du: /* inc 0x290c */
+        op=0xeeu; lo=0x0cu; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ee;
+    case 0x4740u: /* bra 0x475c */
+        op=0x80u; lo=0x1au; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_80;
+    case 0x4742u: /* stz 0x290c */
+        op=0x9cu; lo=0x0cu; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_9c;
+    case 0x4745u: /* stz 0xcd */
+        op=0x64u; lo=0xcdu; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_64;
+    case 0x4747u: /* lda 0x291d */
+        op=0xadu; lo=0x1du; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x474au: /* and #0x0d */
+        op=0x29u; lo=0x0du; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0x474cu: /* sta 0xc5 */
+        op=0x85u; lo=0xc5u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_85;
+    case 0x474eu: /* lda 0x28b8 */
+        op=0xadu; lo=0xb8u; hi=0x28u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x4751u: /* and #0x0d */
+        op=0x29u; lo=0x0du; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0x4753u: /* ldx 0x2e06 */
+        op=0xaeu; lo=(o->jp?0x06u:0x07u); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ae;
+    case 0x4756u: /* bne 0x475c */
+        op=0xd0u; lo=0x04u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_d0;
+    case 0x4758u: /* cmp 0xc5 */
+        op=0xc5u; lo=0xc5u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_c5;
+    case 0x475au: /* beq 0x4775 */
+        op=0xf0u; lo=0x19u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_f0;
+    case 0x475cu: /* sta 0xcb */
+        op=0x85u; lo=0xcbu; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_85;
+    case 0x475eu: /* lda 0x2eba */
+        op=0xadu; lo=(o->jp?0xbau:0xbbu); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x4761u: /* lsr a */
+        op=0x4au; lo=0x00u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,1u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_4a;
+    case 0x4762u: /* lda 0x2e3a */
+        op=0xadu; lo=(o->jp?0x3au:0x3bu); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x4765u: /* ror a */
+        op=0x6au; lo=0x00u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,1u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_6a;
+    case 0x4766u: /* sta 0xc7 */
+        op=0x85u; lo=0xc7u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_85;
+    case 0x4768u: /* lda 0x2e7a */
+        op=0xadu; lo=(o->jp?0x7au:0x7bu); hi=0x2eu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x476bu: /* sta 0xc9 */
+        op=0x85u; lo=0xc9u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_85;
+    case 0x476du: /* lda #0x05 */
+        op=0xa9u; lo=0x05u; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_a9;
+    case 0x476fu: /* jsr 0x4505 */
+        op=0x20u; lo=(o->jp?0x05u:0x0bu); hi=0x45u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_20;
+    case 0x4772u: /* jsr 0xcc4d */
+        op=0x20u; lo=0x4du; hi=0xccu;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_20;
+    case 0x4775u: /* lda 0x28b8 */
+        op=0xadu; lo=0xb8u; hi=0x28u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_ad;
+    case 0x4778u: /* and #0x0d */
+        op=0x29u; lo=0x0du; hi=0x00u;
+        if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_29;
+    case 0x477au: /* sta 0x291d */
+        op=0x8du; lo=0x1du; hi=0x29u;
+        if (!source_instruction(b,c.pc,op,lo,hi,3u)) goto fail;
+        addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_8d;
     case 0xd515u:
         op=0x0au;
         if (!source_instruction(b,c.pc,op,lo,hi,1u)) goto fail;
@@ -1980,6 +2302,7 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
     case 0x44ecu:
         op=0x53u;
         lo=0x08u;
+        if (o->caller_active) lo=0x40u;
         if (!source_instruction(b,c.pc,op,lo,hi,2u)) goto fail;
         addr=(uint16_t)(lo|((uint16_t)hi<<8)); goto translated_53;
     case 0x44eeu:
@@ -2320,6 +2643,9 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
         if (!read8(b,(uint16_t)(addr+(op==0xbd?c.x:0u)),&v)) goto fail;
         if (op==0xae) c.x=v; else c.a=v;
         nz(&c,v); c.pc+=3; cycles=5; goto executed;
+    translated_64:
+        if (!write8(b,(uint16_t)(0x2000u|lo),0)) goto fail;
+        c.pc+=2; cycles=4; goto executed;
     translated_8d: translated_9c:
         if (!write8(b,addr,op==0x8d?c.a:0)) goto fail;
         c.pc+=3; cycles=5; goto executed;
@@ -2398,7 +2724,10 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
         if (op==0x68) { c.a=v; nz(&c,v); } else c.p=v;
         ++c.pc; cycles=4; goto executed;
     translated_53:
-        if (lo!=8u || !theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) goto fail;
+        if (o->caller_active) {
+            if (lo!=0x40u || !theron_v1_scene_cold_bus_set_mpr(b,6,c.a)) goto fail;
+            o->caller_mapped=true; o->caller_mpr6=c.a;
+        } else if (lo!=8u || !theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) goto fail;
         c.pc+=2; cycles=5; goto executed;
     translated_60: {
         uint8_t high;
@@ -2407,8 +2736,14 @@ TheronV1NativeGameDirectionResult theron_v1_native_game_direction_step(
         if (c.pc==(uint16_t)(0xd2f8u+delta)) {
             if (raw!=(o->jp?0x471fu:0x4725u)) goto fail;
             o->boundary=true;
+        } else if (c.pc==0xcc7fu && o->pending_active) {
+            if (raw!=(o->jp?0x4774u:0x477au) ||
+                c.sp!=(uint8_t)(o->entry_sp+2u)) goto fail;
+            o->pending_active=false;
         } else if (moff==9u) {
-            if ((uint16_t)(raw+1u)!=(uint16_t)(entry(o->jp)+10u)) goto fail;
+            uint16_t expected=o->caller_active?(o->jp?0x4771u:0x4777u):
+                (uint16_t)(entry(o->jp)+9u);
+            if (raw!=expected) goto fail;
         } else if (c.pc==(uint16_t)(0xd4ebu+delta)) {
             if (raw!=(uint16_t)(0xd2feu+delta) && raw!=(uint16_t)(0xd3b7u+delta) &&
                 raw!=(uint16_t)(0xd3c5u+delta) && raw!=(uint16_t)(0xd40du+delta))

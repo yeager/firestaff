@@ -15006,3 +15006,17 @@ $313F and the nonzero $3607 branch. The $3625 bank-save and mapper calls retain
 the live bank values and validate the nested return frames. Original JP and
 US ZIP tests reach $3583 after the bank swap. The optional test checks the
 stream writes, saved banks and JSR return word.
+
+## 2026-12-18 — continue the stage and direction callers
+
+The stage bank mapper restores the live banks and returns to $3653, then
+reaches $354E with the source JSR frame. The direction caller executes its
+post-RTS instructions and mapper call, then the native pending-input routine
+runs through its return or the $CC80 queue boundary. Original-track tests
+cover the controlled direction paths and reject changed source and frames.
+Original JP/US ZIP tests cover the stage handoff through $354E.
+
+The stage bank source verifier compares 622 additional instruction steps per
+region against original track bytes, including CPU flags, cycles, memory,
+stack and mapped banks. Mutation cases reject changed source and caller state.
+The constructed instruction vectors complement the ordered original ZIP tests.

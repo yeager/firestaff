@@ -963,3 +963,14 @@ The optional post-$4A1B ZIP test follows the live ID $50 stream through
 $4F5E, $313F and the $3607 nonzero branch. It reaches $3583 after $3625
 saves and remaps the banks, with the nested return frames checked. Dungeon
 entry and interactive play remain unverified.
+
+The stage bank mapper continues to $354E with its live JSR frame. The
+optional ZIP regression checks the bank shadows and return words. The native
+direction owner also continues the post-RTS caller and $CC4D pending-input
+routine, yielding at $CC80 when queue processing is required. These direction
+checks use controlled CPU and stack inputs and do not establish live dungeon
+reachability.
+
+The stage bank verifier also compares 622 instruction steps per region using
+original track bytes and constructed CPU, stack and bank states. The ordered
+ZIP test independently checks the live source path.

@@ -3657,3 +3657,9 @@ mouse movement through the real frontend with original media.
 The paired original ZIP replay reaches $3583 with the live bank shadows and
 return frame. Continue the source caller and verify dungeon scanout and
 interactive movement with original media.
+
+## 2026-12-18 — continue stage and input queue ownership
+
+Continue the stage caller after $354E and the pending-input queue at $CC80.
+Verify live dungeon entry, scanout and interactive keyboard and mouse play
+with original media.

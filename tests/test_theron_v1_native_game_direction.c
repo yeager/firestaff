@@ -55,11 +55,14 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_scene_direction_display_read(track,(size_t)len,md5,&display_source));
     assert(theron_v1_scene_direction_sub312_read(track,(size_t)len,md5,&subsource));
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)len,md5,banks));
+    TheronV1SceneColdBanks6CTo6F *more=malloc(sizeof *more); assert(more);
+    assert(theron_v1_scene_cold_banks6c_6f_read(track,(size_t)len,md5,more));
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(ram && cd && vdc);
     memcpy(cd,banks->bytes,sizeof banks->bytes); free(banks);
+    memcpy(cd+4u*8192u,more->bytes,sizeof more->bytes); free(more);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
     TheronV1SceneColdHost host={0};
@@ -227,7 +230,7 @@ static void check(const char *path,const char *md5)
             if (host.cpu.pc==(uint16_t)(0xd5c1u+delta)) {
                 assert(!entered && route==THERON_DIRECTION_ZERO_CALL_D5C1);
                 entered=true;
-                assert(host.bus.mpr[3]==0x6b);
+                assert(host.bus.mpr[3]==0x6b && host.bus.mpr[6]==0x6b);
         if (!called) assert(ram[0x911]==expected.last_2911);
                 assert(ram[0x912]==expected.last_dirs_2912 && ram[0x920]==expected.phase_2920);
                 assert(ram[0x921]==expected.step_2921 && ram[0x91e]==expected.tmp_291e);
@@ -608,7 +611,7 @@ static void check(const char *path,const char *md5)
                 r=THERON_GAME_DIRECTION_STEP;
             }
         }
-        assert(host.bus.mpr[3]==0x6b);
+        assert(host.bus.mpr[3]==0x6b && host.bus.mpr[6]==0x6b);
         if (!called) assert(ram[0x911]==expected.last_2911);
         if (!called) assert(ram[0x920]==(reset_applied?0u:expected.phase_2920));
         assert(ram[0x921]==expected.step_2921);
@@ -729,6 +732,132 @@ static void check(const char *path,const char *md5)
     host.cpu=(TheronV1ColdCpu){(uint16_t)(0xd26bu+delta),0,0,0,0x0c,0xf0};
     TheronV1NativeGameDirection owner={0};
     assert(!theron_v1_native_game_direction_begin(&owner,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+    /* The original caller resumes at $4720/$4726 after the direction
+     * RTS. Exercise both no-change exits and the map/JSR handoff with
+     * controlled work RAM and the authenticated original instructions. */
+    for (unsigned scenario=0;scenario<5;scenario++) {
+        memset(ram,0,8192);
+        ram[0]=0x68;
+        ram[0x1f1]=source.jp?0x1f:0x25; ram[0x1f2]=0x47;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x81));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+        host.cpu=(TheronV1ColdCpu){(uint16_t)(0xd26bu+delta),0,0,0,0x04,0xf0};
+        TheronV1NativeGameDirection caller={0};
+        assert(theron_v1_native_game_direction_begin(&caller,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+        TheronV1NativeGameDirectionResult cr=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;cr==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200);
+            cr=theron_v1_native_game_direction_step(&caller,10000);
+        }
+        assert(cr==THERON_GAME_DIRECTION_RETURN);
+        assert(theron_v1_native_game_direction_continue_caller(&caller));
+        assert(!theron_v1_native_game_direction_continue_caller(&caller));
+        /* $28B8, $291D, $2E06/$2E07 and live shadow values. */
+        const uint8_t input[]={0,0x12,1,1,1};
+        ram[0x8b8]=input[scenario];
+        ram[0x91d]=scenario==3?1:0;
+        ram[0x90c]=0;
+        ram[0xe06+shadow]=scenario==4?1:0;
+        ram[0xeba+shadow]=1; ram[0xe3a+shadow]=0x85;
+        ram[0xe7a+shadow]=0x73;
+        cr=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;cr==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200);
+            cr=theron_v1_native_game_direction_step(&caller,10000);
+        }
+        bool call=scenario==1 || scenario==2 || scenario==4;
+        assert(cr==(call?THERON_GAME_DIRECTION_CALLER_CALL:THERON_GAME_DIRECTION_CALLER_RETURN));
+        if (call) {
+            assert(host.cpu.pc==0xcc4d && host.cpu.sp==0xf0);
+            assert(ram[0x1f1]==(source.jp?0x74:0x7a) && ram[0x1f2]==0x47);
+            assert(host.bus.mpr[3]==0x6b && host.bus.mpr[6]==0x6d);
+            assert(ram[0xcb]==(scenario==1?0:1));
+            assert(ram[0xc7]==0xc2 && ram[0xc9]==0x73);
+            assert(ram[0x90c]==(scenario==1?1:0));
+        } else {
+            assert(host.cpu.pc==(source.jp?0x477du:0x4783u) && host.cpu.sp==0xf2);
+            assert(ram[0x91d]==(scenario==3?1:0));
+            assert(host.bus.mpr[3]==0x6b && host.bus.mpr[6]==0x6b);
+        }
+        if (scenario==1) {
+            TheronV1NativeGameDirection bad=caller;
+            ram[0x1f1]^=1u;
+            assert(theron_v1_native_game_direction_step(&bad,10000)==THERON_GAME_DIRECTION_ERROR);
+            ram[0x1f1]^=1u;
+        }
+    }
+    /* The $CC4D pending-input owner runs on the mapped original $6D
+     * bank. The queue handoff keeps the JSR frame on the live stack. */
+    for (unsigned scenario=0;scenario<5;scenario++) {
+        memset(ram,0,8192);
+        ram[0]=0x68;
+        ram[0x1f1]=source.jp?0x1f:0x25; ram[0x1f2]=0x47;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x81));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+        host.cpu=(TheronV1ColdCpu){(uint16_t)(0xd26bu+delta),0,0,0,0x04,0xf0};
+        TheronV1NativeGameDirection o={0};
+        assert(theron_v1_native_game_direction_begin(&o,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+        TheronV1NativeGameDirectionResult r=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;r==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200); r=theron_v1_native_game_direction_step(&o,10000);
+        }
+        assert(r==THERON_GAME_DIRECTION_RETURN);
+        assert(theron_v1_native_game_direction_continue_caller(&o));
+        ram[0x8b8]=1; ram[0x91d]=0; ram[0xe06+shadow]=0;
+        r=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;r==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200); r=theron_v1_native_game_direction_step(&o,10000);
+        }
+        assert(r==THERON_GAME_DIRECTION_CALLER_CALL && host.cpu.pc==0xcc4d);
+        if (!scenario) {
+            TheronV1NativeGameDirection bad=o;
+            unsigned offset=5u*8192u+(0xcc4du&8191u);
+            cd[offset]^=1u;
+            assert(!theron_v1_native_game_direction_continue_pending(&bad));
+            cd[offset]^=1u;
+            ram[0x1f1]^=1u;
+            assert(!theron_v1_native_game_direction_continue_pending(&bad));
+            ram[0x1f1]^=1u;
+            uint8_t m=host.bus.mpr[6]; host.bus.mpr[6]^=1u;
+            assert(!theron_v1_native_game_direction_continue_pending(&bad));
+            host.bus.mpr[6]=m;
+        }
+        assert(theron_v1_native_game_direction_continue_pending(&o));
+        assert(!theron_v1_native_game_direction_continue_pending(&o));
+        ram[0xe06+shadow]=scenario?0x22:0;
+        ram[0xe07+shadow]=0x33;
+        ram[0xcb]=scenario==1?1:0;
+        ram[0xe02+shadow]=scenario==2?1:0;
+        ram[0xe04+shadow]=scenario==3?1:0;
+        ram[0x922]=0x10; ram[0x923]=0x20;
+        r=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;r==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200); r=theron_v1_native_game_direction_step(&o,10000);
+        }
+        if (!scenario) {
+            assert(r==THERON_GAME_DIRECTION_PENDING_QUEUE && host.cpu.pc==0xcc80 &&
+                host.cpu.sp==0xf0);
+        } else {
+            assert(r==THERON_GAME_DIRECTION_CALLER_RETURN &&
+                host.cpu.pc==(source.jp?0x477du:0x4783u) && host.cpu.sp==0xf2);
+            if (scenario==2 || scenario==3) {
+                assert(ram[0x922]==0x11 && ram[0x923]==0x21);
+                assert(ram[0xe7a+shadow]==0x22 && ram[0xe3a+shadow]==0x33);
+                assert(ram[0xe06+shadow]==0);
+                assert(ram[(scenario==2?0xe03:0xe05)+shadow]==1);
+            } else assert(ram[0x922]==0x10 && ram[0xe06+shadow]==0x22);
+        }
+    }
+    /* Reject a changed original caller byte before execution. */
+    {
+        unsigned offset=2u*8192u+((source.jp?0x4747u:0x474du)&8191u);
+        ram[0x1f1]=source.jp?0x1f:0x25; ram[0x1f2]=0x47;
+        host.cpu=(TheronV1ColdCpu){(uint16_t)(0xd26bu+delta),0,0,0,0x04,0xf0};
+        cd[offset]^=1u;
+        TheronV1NativeGameDirection bad={0};
+        assert(!theron_v1_native_game_direction_begin(&bad,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+        cd[offset]^=1u;
+    }
     free(vdc); free(cd); free(ram);
 }
 int main(void)
