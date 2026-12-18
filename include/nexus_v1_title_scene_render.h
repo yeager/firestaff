@@ -139,4 +139,18 @@ int nexus_v1_live_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
     Nexus_V1_TitleSceneRenderReceipt *receipt);
 
+/* Select the live pose-derived title graph and insert the source menu.
+ * Camera, window, frame and receipt change only on success. */
+int nexus_v1_live_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_SceneCamera *previous_camera,
+    const int32_t entity_position[3], const uint16_t entity_angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    const Nexus_V1_TitleSceneMenuInput *menu, Nexus_V1_TitleSceneMenuReceipt *receipt);
+
 #endif

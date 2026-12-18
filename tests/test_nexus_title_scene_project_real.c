@@ -1426,6 +1426,47 @@ int main(int argc, char **argv)
                                     memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
                                     memcmp(&menu_result, &saved_result, sizeof(saved_result))) return 101;
                                 menu_descriptors[48] ^= 1U;
+                                {
+                                    static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                    Nexus_V1_SceneCamera live_camera, saved_camera;
+                                    Nexus_V1_SceneWindow live_window, saved_window;
+                                    Nexus_V1_TitleSceneRenderReceipt live_scene;
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        !nexus_v1_live_title_scene_render(&pipeline_frame, &scene,
+                                            &work, &camera, camera.origin_translation, camera.angles,
+                                            0, 0, dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                            &live_camera, &live_window, &live_scene)) return 102;
+                                    expected_surface = *work.surface;
+                                    if (!nexus_v1_title_menu_vdp1_draw_words(&expected_surface, layout, 5,
+                                            menu_descriptors, 50, 1, title, (size_t)title_size,
+                                            base.cram, base.cram_size, &menu_raster, &expected_batch) ||
+                                        !nexus_v1_vdp2_scene_compose_title(&expected_frame, &expected_display,
+                                            &expected_composition)) return 103;
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        !nexus_v1_live_title_scene_render_menu(&pipeline_frame, &scene,
+                                            &work, &camera, camera.origin_translation, camera.angles,
+                                            0, 0, dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                            &live_camera, &live_window, &menu, &menu_result) ||
+                                        memcmp(&pipeline_frame, &expected_frame, sizeof(expected_frame)) ||
+                                        memcmp(work.surface, &expected_surface, sizeof(expected_surface)) ||
+                                        memcmp(&menu_result.menu, &expected_batch, sizeof(expected_batch))) return 104;
+                                    saved_camera = live_camera; saved_window = live_window;
+                                    saved_frame = pipeline_frame; saved_result = menu_result;
+                                    menu_descriptors[48] ^= 1U;
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        nexus_v1_live_title_scene_render_menu(&pipeline_frame, &scene,
+                                            &work, &camera, camera.origin_translation, camera.angles,
+                                            0, 0, dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                            &live_camera, &live_window, &menu, &menu_result) ||
+                                        memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                        memcmp(&menu_result, &saved_result, sizeof(saved_result)) ||
+                                        memcmp(&live_camera, &saved_camera, sizeof(saved_camera)) ||
+                                        memcmp(&live_window, &saved_window, sizeof(saved_window))) return 105;
+                                    menu_descriptors[48] ^= 1U;
+                                }
                                 free(title);
                                 pipeline_frame = frame;
                                 puts("PASS: source menu scene composition and atomic rejection");

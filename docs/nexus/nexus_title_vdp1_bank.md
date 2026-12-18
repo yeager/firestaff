@@ -150,3 +150,8 @@ the pinned display snapshots and joins the matching marker frame to the
 captured VDP1 commands and textures. All 1,451 source-owned framebuffer words
 match, including 382 marker words. The separate layout snapshot uses a
 different marker frame and cannot establish that framebuffer comparison.
+
+`nexus_v1_live_title_scene_render_menu` selects the source graph from the
+entity pose before composing the menu. The title scene regression compares
+this path with separate live scene and menu composition steps. A rejected
+menu leaves the camera, window, frame and receipt unchanged.
