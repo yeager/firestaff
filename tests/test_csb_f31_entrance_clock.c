@@ -21,18 +21,22 @@ int main(void)
         s->csbState.startup_entrance_opening_delay_ticks = 20;
         s->csbState.startup_entrance_dismissed = 0;
         s->csbFmtownsTimerAAccumulatorUs = 0;
+        s->csbFmtownsCreditsVblankPhase = 0u;
         s->csbFmtownsFrameTimerARemaining = 0;
         s->csbFmtownsEntranceFinalFrame = 0;
         if (M11_GameView_IdleTickIntervalMs(s, 100) != 16u) ++failures;
         int finished = 0;
         for (unsigned int host = 1; host <= 125; ++host) {
-            /* F0438 waits three G0317 ticks after each composite,
-             * including the unobstructed final page, before F0710. */
-            unsigned int source = host * 16000u / 16632u;
-            int expected = source < 20u ? 0 :
-                source >= 110u ? 31 : 1 + (int)((source - 20u) / 3u);
+            /* F0022 waits 20 video VSYNCs. Once F0438 starts, its
+             * three-tick deadlines belong to the separate Timer A. */
+            unsigned int video = host * 16000u * 60u / 1000000u;
+            unsigned int first_host = (20u * 1000000u + 959999u) / 960000u;
+            unsigned int source = host < first_host ? 0u :
+                (host - first_host) * 16000u / 16632u;
+            int expected = video < 20u ? 0 :
+                source >= 90u ? 31 : 1 + (int)(source / 3u);
             (void)M11_GameView_AdvanceIdleTick(s);
-            if (source >= 113u) {
+            if (video >= 20u && source >= 93u) {
                 if (s->csbState.startup_entrance_opening_active ||
                     s->csbState.startup_entrance_active) ++failures;
                 finished = 1;

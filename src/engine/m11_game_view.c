@@ -24612,6 +24612,7 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
             state->csbFmtownsCddaFadeInitialized = 1;
         }
         state->csbFmtownsCddaFade.active = 1;
+        state->csbFmtownsCreditsVblankPhase = 0u;
         state->csbFmtownsTimerAAccumulatorUs = 0u;
         state->csbFmtownsFrameTimerARemaining = 0u;
         state->csbFmtownsEntranceRattleTicks = 0u;
@@ -45962,16 +45963,29 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_boot_startup_active_from_capture(state)) {
-            /* F31 ENTRANCE.C F0441 delays 20 Timer-A ticks before
-             * F0438. F0438 MEDIA674 then waits three G0317 ticks
-             * between composites. The 16 ms host wake is a scheduler
-             * quantum; TOWNSIO.C F2262 increments G0317 every 16632 us. */
+            /* F0441's F0022 waits for 20 video VSYNCs. F0438 then
+             * waits three G0317 Timer-A ticks between composites.
+             * These source clocks have distinct ownership. */
             if (m11_csb_is_fmtowns_profile(csb_profile) &&
                 state->csbState.startup_entrance_opening_active) {
                 if (state->csbFmtownsEntranceSoundRemainingUs > 16000u)
                     state->csbFmtownsEntranceSoundRemainingUs -= 16000u;
                 else
                     state->csbFmtownsEntranceSoundRemainingUs = 0u;
+                if (state->csbState.startup_entrance_opening_step == 0 &&
+                    state->csbState.startup_entrance_opening_delay_ticks > 0) {
+                    uint16_t remaining = (uint16_t)
+                        state->csbState.startup_entrance_opening_delay_ticks;
+                    if (csb_v1_fmtowns_switch_advance_vblanks(
+                            &state->csbFmtownsCreditsVblankPhase, &remaining, 16000u)) {
+                        state->csbState.startup_entrance_opening_step = 1;
+                        /* C03 is started at the first F0438 composite. */
+                        m11_audio_emit_source_sound_with_volume(
+                            state, 3, 127, M11_AUDIO_MARKER_NONE);
+                    }
+                    state->csbState.startup_entrance_opening_delay_ticks = remaining;
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 uint32_t elapsed = state->csbFmtownsTimerAAccumulatorUs + 16000u;
                 if (elapsed < M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
                     state->csbFmtownsTimerAAccumulatorUs = elapsed;
@@ -45998,10 +46012,6 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                     if (action == 2 &&
                         state->csbFmtownsEntranceSoundRemainingUs != 0u)
                         return M11_GAME_INPUT_REDRAW;
-                } else if (state->csbState.startup_entrance_opening_delay_ticks == 1) {
-                    /* C03_SOUND_DOOR_RATTLE_ENTRANCE is index 3 in DATA.C. */
-                    m11_audio_emit_source_sound_with_volume(
-                        state, 3, 127, M11_AUDIO_MARKER_NONE);
                 }
             }
             CSB_V1_StartupIdleReceipt_PC34 startup_receipt;
