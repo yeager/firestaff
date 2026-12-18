@@ -14,6 +14,8 @@
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_v1_fmtowns_f0093_viewport_palette.h"
+#include "csb_v1_f0093_replacement_palette_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_champion_panel_hud_pc34_compat.h"
@@ -5913,25 +5915,55 @@ int main(void)
         }
     }
     {
-        int level;
-        int matched_level = -1;
+        int level, matched_level = -1, map_valid = 0;
+        const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        struct DungeonMapDesc_Compat map;
+        CSB_V1_F0093Graphics558ReceiptPc34 graphics;
+        CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
+        if (dungeon && profile->runtime.current_level >= 0 &&
+            profile->runtime.current_level < dungeon->level_count &&
+            profile->runtime.current_level < CSB_V1_MAX_MAPS) {
+            int m = profile->runtime.current_level;
+            int count = dungeon->map_creature_type_count[m];
+            size_t offset = (size_t)dungeon->level_offsets[m] +
+                (size_t)dungeon->level_widths[m] * (size_t)dungeon->level_heights[m];
+            memset(&map, 0, sizeof(map));
+            if (dungeon->raw_data && dungeon->level_offsets[m] >= 0 &&
+                dungeon->level_widths[m] > 0 && dungeon->level_heights[m] > 0 && count >= 0 &&
+                (size_t)count <= sizeof(map.allowedCreatureTypes) &&
+                dungeon->raw_size > 0 && offset <= (size_t)dungeon->raw_size &&
+                (size_t)count <= (size_t)dungeon->raw_size - offset) {
+                map.creatureTypeCount = (unsigned char)count;
+                memcpy(map.allowedCreatureTypes, dungeon->raw_data + offset, (size_t)count);
+                map_valid = csb_v1_f0093_pc34_graphics558_receipt(&graphics) &&
+                    csb_v1_f0093_build_replacement_palette_receipt_pc34(&map, &graphics, &owners);
+            }
+        }
         CHECK(M11_Render_CopyIndexedPaletteRgb6(presented_palette),
               "F31 live dungeon publishes an indexed source palette");
         for (level = 0; level < 6; ++level) {
+            uint8_t expected[256][3] = {{0}};
             int color;
+            for (color = 0; color < 16; ++color)
+                memcpy(expected[color], view.csbFmtownsDungeonPaletteRgb6[level][color], 3u);
+            /* F0695 changes slots 9 and 10 using the current map's ordered
+             * creature owners before F0097 publishes the dungeon row. */
+            if (map_valid)
+                csb_v1_fmtowns_f0093_viewport_palette(expected, level,
+                    owners.palette_9.assigned ? owners.palette_9.replacement_set_index : 8,
+                    owners.palette_10.assigned ? owners.palette_10.replacement_set_index : 12);
             for (color = 0; color < 16; ++color) {
-                if (memcmp(presented_palette[color],
-                           view.csbFmtownsDungeonPaletteRgb6[level][color],
-                           3u) != 0) break;
+                if (memcmp(presented_palette[color], expected[color], 3u) != 0) break;
             }
             if (color == 16) {
                 matched_level = level;
                 break;
             }
         }
-        CHECK(matched_level >= 0 &&
-                  memcmp(presented_palette[8],
-                         view.csbFmtownsEntrancePaletteRgb6[8], 3u) != 0,
+        CHECK(map_valid && matched_level >= 0 &&
+                  memcmp(presented_palette, view.csbFmtownsEntrancePaletteRgb6,
+                         sizeof(view.csbFmtownsEntrancePaletteRgb6)) != 0,
               "F31 post-Entrance frame selects LIGHT0--LIGHT5, not C28");
     }
     for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
