@@ -21360,6 +21360,59 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
     return M11_GAME_INPUT_REDRAW;
 }
 
+/* CEDT006.C F7050 shares champion selection between mouse commands
+ * C01..C04 and the F1..F4 entries in CEDTDATA.C G2305. */
+static M11_GameInputResult m11_csb_fmtowns_utility_select_champion(
+    M11_GameViewState *state, int champion)
+{
+    if (champion < state->csbFmtownsUtilityParty.ChampionCount) {
+        if (champion != state->csbFmtownsUtilitySelectedChampion) {
+            /* CEDT006.C F7050 calls F7040(..., true), which selects
+             * the new champion before F7037 snapshots that portrait.
+             * Undo must never carry the previous champion's pixels. */
+            state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
+            if (state->csbFmtownsUtilityJapaneseEditorActive) {
+                state->csbFmtownsUtilityEditField = 0;
+                state->csbFmtownsUtilityEditCharacterIndex = (uint8_t)strlen(
+                    state->csbFmtownsUtilityParty.Champions[champion].Name);
+                state->csbFmtownsUtilityTextCursorVisible = 1;
+                state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
+            }
+            memcpy(state->csbFmtownsUtilityUndoPortrait,
+                   state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
+                   sizeof(state->csbFmtownsUtilityUndoPortrait));
+            state->csbFmtownsUtilityUndoModified =
+                state->csbFmtownsUtilityPortraitModified[champion];
+            state->csbFmtownsUtilityUndoAvailable = 1;
+        }
+        if (!m11_csb_redraw_fmtowns_utility(state))
+            return M11_GAME_INPUT_IGNORED;
+    }
+    return M11_GAME_INPUT_REDRAW;
+}
+
+/* C17 is shared by the QUIT button and the F5 entry in G2305. */
+static M11_GameInputResult m11_csb_fmtowns_utility_quit(M11_GameViewState *state)
+{
+    /* CEDT006 returns to AUTOEXEC's F31E loop.  Rebind the original
+     * SWITCHTW page; no made-up post-editor page is kept on screen. */
+    if (state->csbFmtownsUtilityJapaneseEditorActive) {
+        state->csbFmtownsUtilityBound = 0;
+        state->csbFmtownsUtilityJapaneseActive = 0;
+        state->csbFmtownsUtilityJapaneseEditorActive = 0;
+        free(state->csbFmtownsUtilityJapanesePixels);
+        state->csbFmtownsUtilityJapanesePixels = NULL;
+        return m11_csb_bind_fmtowns_switch(state, CSB_FMTOWNS_SWITCH_JAPANESE)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    state->csbFmtownsUtilityBound = 0;
+    memset(state->csbFmtownsUtilityPixels, 0,
+           sizeof(state->csbFmtownsUtilityPixels));
+    if (!m11_csb_bind_fmtowns_switch(state, CSB_FMTOWNS_SWITCH_ENGLISH))
+        return M11_GAME_INPUT_IGNORED;
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     M11_GameViewState *state, int x, int y, int button_mask)
 {
@@ -21784,40 +21837,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
-    /* CEDTDATA.C G2272_MouseInputs[0..3] and F7050 first select only an
-     * existing source champion.  The retained MINI.DAT portrait receipt is
-     * re-expanded; no temporary host portrait is ever installed. */
     champion = x >= 4 && x <= 48 ? 0 :
                x >= 71 && x <= 115 ? 1 :
                x >= 138 && x <= 182 ? 2 :
                x >= 205 && x <= 249 ? 3 : -1;
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
-        champion >= 0 && y >= 3 && y <= 42) {
-        if (champion < state->csbFmtownsUtilityParty.ChampionCount) {
-            if (champion != state->csbFmtownsUtilitySelectedChampion) {
-                /* CEDT006.C F7050 calls F7040(..., true), which selects
-                 * the new champion before F7037 snapshots that portrait.
-                 * Undo must never carry the previous champion's pixels. */
-                state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
-                if (state->csbFmtownsUtilityJapaneseEditorActive) {
-                    state->csbFmtownsUtilityEditField = 0;
-                    state->csbFmtownsUtilityEditCharacterIndex = (uint8_t)strlen(
-                        state->csbFmtownsUtilityParty.Champions[champion].Name);
-                    state->csbFmtownsUtilityTextCursorVisible = 1;
-                    state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
-                }
-                memcpy(state->csbFmtownsUtilityUndoPortrait,
-                       state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
-                       sizeof(state->csbFmtownsUtilityUndoPortrait));
-                state->csbFmtownsUtilityUndoModified =
-                    state->csbFmtownsUtilityPortraitModified[champion];
-                state->csbFmtownsUtilityUndoAvailable = 1;
-            }
-            if (!m11_csb_redraw_fmtowns_utility(state))
-                return M11_GAME_INPUT_IGNORED;
-        }
-        return M11_GAME_INPUT_REDRAW;
-    }
+        champion >= 0 && y >= 3 && y <= 42)
+        return m11_csb_fmtowns_utility_select_champion(state, champion);
     /* CEDTDATA.C G2272_MouseInputs[6] and CEDT006.C F7043 derive the
      * source colour from (y - 43) / 8. */
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
@@ -21862,22 +21888,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         return M11_GAME_INPUT_REDRAW;
     }
     if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_QUIT) {
-        /* CEDT006 returns to AUTOEXEC's F31E loop.  Rebind the original
-         * SWITCHTW page; no made-up post-editor page is kept on screen. */
-        if (state->csbFmtownsUtilityJapaneseEditorActive) {
-            state->csbFmtownsUtilityBound = 0;
-            state->csbFmtownsUtilityJapaneseActive = 0;
-            state->csbFmtownsUtilityJapaneseEditorActive = 0;
-            free(state->csbFmtownsUtilityJapanesePixels);
-            state->csbFmtownsUtilityJapanesePixels = NULL;
-            return m11_csb_bind_fmtowns_switch(state, CSB_FMTOWNS_SWITCH_JAPANESE)
-                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
-        }
-        state->csbFmtownsUtilityBound = 0;
-        memset(state->csbFmtownsUtilityPixels, 0,
-               sizeof(state->csbFmtownsUtilityPixels));
-        if (!m11_csb_bind_fmtowns_switch(state, CSB_FMTOWNS_SWITCH_ENGLISH))
-            return M11_GAME_INPUT_IGNORED;
+        return m11_csb_fmtowns_utility_quit(state);
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_REVERT) {
         if (!m11_csb_fmtowns_utility_revert_portrait(state))
             return M11_GAME_INPUT_IGNORED;
@@ -21904,6 +21915,35 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
      * is substituted. Revert, undo and the catalog-bound F7002 load above
      * remain bounded to admitted F31 source records. */
     return M11_GAME_INPUT_REDRAW;
+}
+
+/* F7050 dispatches G2305 keyboard commands before C16 text input.
+ * Modal dialogs retain their own input ownership. */
+int M11_GameView_CsbFmtownsUtilityFunctionKey(
+    M11_GameViewState *state, int number, M11_GameInputResult *result)
+{
+    M11_GameInputResult action = M11_GAME_INPUT_IGNORED;
+    if (!state || !state->active || !state->csbFmtownsUtilityBound ||
+        !state->csbBootProfile || number < 1 || number > 6 ||
+        state->csbFmtownsUtilityGameSourceDialogActive ||
+        state->csbFmtownsUtilityGameSaveMediumDialogActive ||
+        state->csbFmtownsUtilityCsbDialogStage ||
+        state->csbFmtownsUtilityFilePickerActive ||
+        state->csbFmtownsUtilitySaveDialogActive ||
+        state->csbFmtownsUtilityLoadDialogActive ||
+        (state->csbFmtownsUtilityJapaneseActive &&
+         !state->csbFmtownsUtilityJapaneseEditorActive)) return 0;
+    state->csbFmtownsUtilityStrokeActive = 0;
+    state->csbFmtownsUtilityPaletteDragActive = 0;
+    if (number <= 4) {
+        action = m11_csb_fmtowns_utility_select_champion(state, number - 1);
+    } else if (number == 5) {
+        action = m11_csb_fmtowns_utility_quit(state);
+    } else if (m11_csb_fmtowns_utility_undo_portrait(state)) {
+        action = M11_GAME_INPUT_REDRAW;
+    }
+    if (result) *result = action;
+    return 1;
 }
 
 static size_t m11_csb_fmtowns_utility_text_length(const char *text,

@@ -2692,6 +2692,8 @@ int M11_GameView_MapTheronPresentedControlPointToSource(
     int presentedY,
     int* outX,
     int* outY);
+int M11_GameView_CsbFmtownsUtilityFunctionKey(
+    M11_GameViewState* state, int number, M11_GameInputResult* result);
 int M11_GameView_CsbFmtownsUtilityTextInputActive(
     const M11_GameViewState* state);
 int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState* state);

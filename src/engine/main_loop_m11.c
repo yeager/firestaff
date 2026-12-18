@@ -4782,6 +4782,19 @@ static M12_MenuInput m11_map_script_token(const char* token, size_t len);
 static int m11_push_script_event_token(const char* token, size_t len);
 static int m11_script_event_token_is_valid(const char* token, size_t len);
 static int m11_game_view_is_dm1(const M11_GameViewState* gameView);
+static int m11_csb_fmtowns_utility_function_number(int key)
+{
+    switch (key) {
+        case SDLK_F1: return 1;
+        case SDLK_F2: return 2;
+        case SDLK_F3: return 3;
+        case SDLK_F4: return 4;
+        case SDLK_F5: return 5;
+        case SDLK_F6: return 6;
+        default: return 0;
+    }
+}
+
 static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
                                             const char* token,
                                             size_t len,
@@ -12869,6 +12882,13 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
     if (strncmp(buffer, "key:", 4) == 0) {
         int keycode = m11_script_keycode_from_name(buffer + 4);
         M12_MenuInput input = m11_boot_probe_key_input(gameView, keycode);
+        M11_GameInputResult utilityResult;
+        int functionNumber = m11_csb_fmtowns_utility_function_number(keycode);
+        if (functionNumber && M11_GameView_CsbFmtownsUtilityFunctionKey(
+                gameView, functionNumber, &utilityResult)) {
+            if (outResult) *outResult = utilityResult;
+            return 1;
+        }
         if (keycode == SDLK_F5) {
             if (outResult) {
                 *outResult = M11_GameView_QuickSave(gameView)
@@ -13956,6 +13976,12 @@ static int m11_csb_fmtowns_utility_handle_keydown(
 {
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
+    int functionNumber = m11_csb_fmtowns_utility_function_number(key);
+    if (functionNumber &&
+        M11_GameView_CsbFmtownsUtilityFunctionKey(gameView, functionNumber, &result)) {
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (!M11_GameView_CsbFmtownsUtilityTextInputActive(gameView)) return 0;
     switch (key) {
         case SDLK_BACKSPACE: mapped = M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_BACKSPACE; break;
