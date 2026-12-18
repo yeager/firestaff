@@ -13074,7 +13074,7 @@ static void m11_draw_csb_fmtowns_object_panel_indicator(
  * C545/C546, with C12 transparent. The eye reflects statistics 1..6
  * in ReDMCSB order, which map to STR..ANTIFIRE in the runtime.
  * Luck is excluded. The mouth reflects food, water and poison. */
-static unsigned int m11_csb_fmtowns_face_border_graphic(
+static unsigned int m11_csb_inventory_face_border_graphic(
     const CSB_V1_Champion *champ, int eye)
 {
     if (!champ) return 0u;
@@ -13112,7 +13112,7 @@ static void m11_draw_csb_fmtowns_eye_button(
             const CSB_V1_Champion *champ =
                 &bp->runtime.party_state.Champions[owner];
             for (int i = 0; i < 2; ++i) {
-                unsigned int graphic = m11_csb_fmtowns_face_border_graphic(champ, i);
+                unsigned int graphic = m11_csb_inventory_face_border_graphic(champ, i);
                 const M11_AssetSlot *border;
                 if (!m11_csb_install_runtime_source_graphic(state, graphic)) continue;
                 border = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
@@ -15229,6 +15229,39 @@ static void m11_csb_draw_amiga_language_statistics(
     }
 }
 
+/* CHAMDRAW.C F0292:910-944 draws C033/C034 around C545/C546.
+ * Food, water and poison affect the mouth, while the six displayed
+ * statistics affect the eye. Both borders use C12 transparency. */
+static int m11_csb_draw_amiga_inventory_face_borders(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    CSB_V1_F31InventorySlotRectangle face[2];
+    const CSB_V1_Champion *champ;
+    int owner;
+    if (!state || !profile || !fb || width < 320 || height < 200) return 0;
+    if (!state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || !profile->runtime.party_state_valid)
+        return 1;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 1;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return 1;
+    if (!csb_v1_media720_f0635_f31_face_rectangles(state->csbAmigaLayout696,
+            state->csbAmigaLayout696Size, 1, face)) return 0;
+    for (int i = 0; i < 2; ++i) {
+        const M11_AssetSlot *border = M11_AssetLoader_Load(
+            &state->assetLoader, m11_csb_inventory_face_border_graphic(champ, i));
+        if (!border || !border->loaded || !border->pixels ||
+            border->width < 18 || border->height < 18 ||
+            face[i].width != 16 || face[i].height != 16) return 0;
+        M11_AssetLoader_BlitRegion(border, 0, 0, 18, 18, fb, width, height,
+                                   face[i].x - 1, 33 + face[i].y - 1, 12);
+    }
+    return 1;
+}
+
 /* CHAMDRAW.C F0291 and PANEL.C F0355 use the selected native CHARDESC
  * and C696's thirty C507..C536 slot zones. OBJECT.C F0038 copies each
  * 16x16 icon opaquely from the C042..C048 atlases after the body-slot frame.
@@ -15989,6 +16022,9 @@ static int m11_csb_present_amiga_runtime_surface(
     m11_csb_draw_amiga_status_names(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (!m11_csb_draw_amiga_inventory_slots(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height))
+        goto done;
+    if (!m11_csb_draw_amiga_inventory_face_borders(
             state, profile, framebuffer, framebuffer_width, framebuffer_height))
         goto done;
     m11_csb_draw_amiga_inventory_values(

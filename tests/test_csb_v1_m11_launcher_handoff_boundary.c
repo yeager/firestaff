@@ -4021,6 +4021,46 @@ static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
                                     rects[1].x - 1 + col] != box[row * bw + col];
     expect_true(bad == 0, "Amiga F0291 draws all thirty original opaque inventory icons");
     expect_true(border_bad == 0, "Amiga F0291 draws C035 acting-hand frame");
+    {
+        /* CHAMDRAW.C F0292:910-944 selects C033/C034 independently for
+         * mouth and eye. Check the original border pixels outside C545/C546;
+         * the interior can be covered by the native control glyph. */
+        CSB_V1_F31InventorySlotRectangle face[2];
+        uint8_t borders[2][4096];
+        uint16_t widths[2] = {0}, heights[2] = {0};
+        CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
+        int ready = csb_v1_media720_f0635_f31_face_rectangles(
+            graphics + layout.dataOffset, layout.decompressedByteCount, 1, face);
+        for (int i = 0; i < 2; ++i)
+            ready = ready && csb_v1_amiga_graphics_decode_item(graphics, size,
+                33u + (unsigned)i, borders[i], sizeof(borders[i]),
+                &widths[i], &heights[i]) && widths[i] >= 18 && heights[i] >= 18;
+        unsigned int mismatches = 0, compared = 0;
+        if (ready) for (int phase = 0; phase < 3; ++phase) {
+            champ->Food = phase == 1 ? -1 : 0;
+            champ->Water = 0;
+            champ->PoisonEventCount = 0;
+            for (int s = CSB_V1_STAT_STR; s <= CSB_V1_STAT_ANTIFIRE; ++s) {
+                champ->Statistics[s][CSB_V1_STAT_MAX] = 30;
+                champ->Statistics[s][CSB_V1_STAT_CUR] = phase == 2 ? 29 : 30;
+            }
+            memset(frame, 0xff, 320u * 200u);
+            M11_GameView_Draw(view, frame, 320, 200);
+            for (int i = 0; i < 2; ++i) {
+                int wounded = (i == 0 && phase == 1) || (i == 1 && phase == 2);
+                for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+                    uint8_t pixel = borders[wounded][y * widths[wounded] + x];
+                    if ((x != 0 && x != 17 && y != 0 && y != 17) || pixel == 12u)
+                        continue;
+                    ++compared;
+                    mismatches += frame[(33 + face[i].y - 1 + y) * 320 +
+                                        face[i].x - 1 + x] != pixel;
+                }
+            }
+        }
+        expect_true(ready && compared > 0 && mismatches == 0,
+                    "Amiga F0292 selects original mouth and eye borders independently");
+    }
     profile->runtime.party_state.Champions[0] = saved;
     profile->runtime.acting_champion_ordinal = acting;
     view->inventoryPanelActive = inventory;
