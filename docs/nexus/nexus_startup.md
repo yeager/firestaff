@@ -3217,3 +3217,20 @@ The paired Ymir dispatch writes and response registers verify 153 live
 python3 -B scripts/verify_nexus_ymir_last_probe_response.py \
   <capture>/dispatch <capture>/9442 <native-library>
 ```
+
+### Fixed collision responses
+
+The default mask branch at `0x06019400` tests three source scratch
+words and returns `0x02` or `0x22`. The native
+`nexus_v1_saturn_collision_fixed_response` accepts those words explicitly.
+They can retain values from earlier calls, so callers must establish
+their source state. The special angle branches remain separate.
+
+Paired Ymir dispatch writes and response registers verify 150 live
+`0x0c` cases. The evidence is retained outside Git in
+`nexus_collision_default_20261218`.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_fixed_response.py \
+  <capture>/dispatch <capture>/response <native-library>
+```

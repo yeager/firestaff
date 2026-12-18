@@ -205,6 +205,19 @@ int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
     return 1;
 }
 
+int nexus_v1_saturn_collision_fixed_response(unsigned mask,
+    const uint16_t *secondary, size_t count, uint32_t *response)
+{
+    /* 06019290..060192ae routes the special masks elsewhere.
+     * 06019400..06019418 tests the three source scratch words. */
+    if (!secondary || count < 3 || !response || !mask || mask > 31 ||
+        mask == 1 || mask == 2 || mask == 3 || mask == 8 ||
+        mask == 16 || mask == 24) return 0;
+    *response = secondary[0] == 0xffffU && secondary[1] == 0xffffU &&
+        secondary[2] == 0xffffU ? 2U : 0x22U;
+    return 1;
+}
+
 static int32_t saturn_collision_axis_distance(int32_t first, int32_t second)
 {
     int32_t difference = first - second;

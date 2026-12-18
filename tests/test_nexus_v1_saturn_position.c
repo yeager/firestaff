@@ -60,6 +60,19 @@ int main(void)
                 0, &response));
             CHECK(response == 0x3aU);
         }
+        {
+            uint16_t secondary[3] = {0xffff, 0xffff, 0xffff};
+            uint32_t response = 123;
+            CHECK(nexus_v1_saturn_collision_fixed_response(4, secondary, 3, &response));
+            CHECK(response == 2);
+            /* The captured 0x0c path retains a source scratch word. */
+            secondary[0] = 0xfe8c;
+            CHECK(nexus_v1_saturn_collision_fixed_response(0x0c, secondary, 3, &response));
+            CHECK(response == 0x22);
+            CHECK(!nexus_v1_saturn_collision_fixed_response(0x10, secondary, 3, &response));
+            CHECK(!nexus_v1_saturn_collision_fixed_response(4, secondary, 2, &response));
+            CHECK(response == 0x22);
+        }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));

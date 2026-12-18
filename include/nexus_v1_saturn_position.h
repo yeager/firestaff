@@ -60,6 +60,13 @@ int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
 int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
     unsigned index, uint16_t *angle_out, int32_t *scale_out);
 
+/* Resolve the fixed response at 06019400 for masks outside the special
+ * angle branches. The three source scratch words correspond to probes
+ * 1, 2 and 3. They may retain values from earlier calls.
+ * Return zero without changing response when the branch is unavailable. */
+int nexus_v1_saturn_collision_fixed_response(unsigned mask,
+    const uint16_t *secondary, size_t count, uint32_t *response);
+
 /* Resolve the 060192b2..06019300 response for a hit on probe 4 alone.
  * The hit and secondary values are source words. A secondary value of
  * 0xffff means absent. Return zero without changing response for other
