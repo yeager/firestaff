@@ -2499,7 +2499,9 @@ static void check_f31_english_water_description(M11_GameViewState *view)
                             (unsigned char)labels[charge][c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                         ++count;
-                        if (frame[(vy + 55 + row) * 320 + vx + 108 + 6*c + col] !=
+                        /* PANEL.C F0342 sets the F0335 baseline to 87.
+                         * F0644 rasterizes the six-row cell at baseline - 4. */
+                        if (frame[(vy + 83 + row) * 320 + vx + 108 + 6*c + col] !=
                             expected) ++wrong;
                     }
             CHECK(count > 0 && wrong == 0,
@@ -2555,7 +2557,7 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                 /* Circle and text are verified independently below. */
                 if ((px >= 106 && px < 132 && py >= 54 && py < 80) ||
                     (px >= 83 && px < 99 && py >= 57 && py < 66) ||
-                    (px >= 108 && px < 210 && py >= 55 && py <= 67) ||
+                    (px >= 108 && px < 222 && py >= 83 && py <= 95) ||
                     (px >= 134 && py >= 66 && py <= 71)) continue;
                 ++pixels;
                 if (frame[(vy + py) * 320 + vx + px] != expected) ++errors;
@@ -2583,7 +2585,8 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                         int expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)lines[line][c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13 : 12;
-                        int pos = (vy + 59 + 7 * line - 4 + row) * 320 +
+                        /* F0342:1208 sets the F0335 baseline to 87. */
+                        int pos = (vy + 87 + 7 * line - 4 + row) * 320 +
                                   vx + 108 + 6 * c + col;
                         ++pixels;
                         if (frame[pos] != expected) ++errors;
