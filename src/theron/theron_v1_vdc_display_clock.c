@@ -23,7 +23,18 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
          * the hardware's horizontal latch at line start. */
         unsigned dc=clock->scan.display_counter;
         unsigned first=clock->scan.display_start_counter;
-        if (dc>=first && dc-first<clock->scan.display_height) {
+        if (dc==first) {
+            /* PCE Fast latches burst mode at VDW entry before drawing
+             * the first line. Later CR changes do not change this latch. */
+            clock->dma_burst=!(clock->device->ports.registers[5]&0xc0u);
+            if (!clock->dma_burst && clock->device->dma.started) {
+                clock->device->dma.running=false;
+                clock->device->dma.started=false;
+                clock->device->dma.write_phase=false;
+                clock->device->dma.master_remainder=0;
+            }
+        }
+        if (!clock->dma_burst && dc>=first && dc-first<clock->scan.display_height) {
             Theron_V1_VdcDevice *d=clock->device;
             if (dc==first) d->background_y_counter=d->ports.registers[8]&0x1ffu;
             else ++d->background_y_counter;
@@ -64,15 +75,7 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
     if (event>=0) {
         /* VDW latches burst mode. An in-progress DMA is cancelled when
          * display fetching starts; an unstarted request remains pending. */
-        if (clock->scan.display_counter==clock->scan.display_start_counter) {
-            clock->dma_burst=!(clock->device->ports.registers[5]&0xc0u);
-            if (!clock->dma_burst && clock->device->dma.started) {
-                clock->device->dma.running=false;
-                clock->device->dma.started=false;
-                clock->device->dma.write_phase=false;
-                clock->device->dma.master_remainder=0;
-            }
-        } else if (clock->scan.display_counter==clock->scan.vblank_counter) {
+        if (clock->scan.display_counter==clock->scan.vblank_counter) {
             clock->dma_burst=true;
         }
         /* At the horizontal display boundary IncRCR advances the counter.
@@ -136,7 +139,7 @@ bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,uint8_t *s
 bool theron_v1_vdc_display_at_start(const TheronV1VdcDisplayClock *clock)
 {
     if (!clock || !clock->device || clock->vblank_phase ||
-        !clock->scan.active || !clock->scan.line_started ||
+        !clock->scan.active || !clock->scan.line_started || clock->dma_burst ||
         clock->scan.display_counter != clock->scan.display_start_counter ||
         clock->scan.display_start_counter + clock->scan.display_height !=
             clock->scan.vblank_counter ||

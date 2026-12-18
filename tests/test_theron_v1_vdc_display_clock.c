@@ -54,6 +54,38 @@ int main(void)
         assert(begin_line(&clock)>=0);
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
     }
+    /* Burst mode is sampled before the first active line. Enabling BG
+     * during that line cannot turn fetches on until the next VDW. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->background_y_counter=123;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=6;++line) {
+        assert(begin_line(&clock)==0);
+        if (line==5) {
+            assert(clock.dma_burst && !theron_v1_vdc_display_at_start(&clock));
+            vdc->ports.registers[5]=0x80;
+        }
+        if (line>=5) assert(vdc->background_y_counter==123);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    while (clock.scan.active) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<=5;++line) {
+        assert(begin_line(&clock)==0);
+        if (line==5) assert(!clock.dma_burst && theron_v1_vdc_display_at_start(&clock));
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    while (clock.scan.active) {
+        assert(begin_line(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
     /* BYR reloads at VDW entry, then advances once per display line.
      * Byte writes reload the counter even when BYR is unchanged. */
     clock=(TheronV1VdcDisplayClock){0};
@@ -62,6 +94,7 @@ int main(void)
     vdc->ports.registers[13]=4;
     vdc->ports.registers[14]=8;
     vdc->ports.registers[8]=0x1fd;
+    vdc->ports.registers[5]=0x80; /* Enable display fetches at VDW entry. */
     assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
     for (unsigned line=0;line<=9;++line) {
         assert(begin_line(&clock)==0);
@@ -275,7 +308,7 @@ int main(void)
     vdc->ports.registers[5]=0x80;
     theron_v1_vdc_dma_begin(&vdc->dma);
     assert(theron_v1_vdc_display_dma_advance(&clock,8,0) && vdc->dma.started);
-    for (unsigned line=0;line<5;line++) {
+    for (unsigned line=0;line<=5;line++) {
         assert(begin_line(&clock)==0);
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
     }

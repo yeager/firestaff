@@ -54,6 +54,18 @@ bool theron_v1_vce_scan_begin(TheronV1VceScanFrame *frame, uint32_t *pixels,
     return true;
 }
 
+bool theron_v1_vce_scan_overscan_line(TheronV1VceScanFrame *frame,
+    const TheronV1VcePalettePorts *vce, uint8_t control)
+{
+    if (!scan_layout_valid(frame) || !frame->active || frame->finished ||
+        !vce || frame->next_line>=frame->height) return false;
+    uint32_t *out=frame->pixels+(size_t)frame->next_line*frame->stride;
+    uint32_t color=theron_v1_vce_color_rgba(vce->colors[0x100],control);
+    for (unsigned x=0;x<frame->width;++x) out[x]=color;
+    ++frame->next_line;
+    return true;
+}
+
 bool theron_v1_vce_scan_line_control(TheronV1VceScanFrame *frame,
     const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
     uint16_t background_x, uint16_t background_y, uint8_t control)

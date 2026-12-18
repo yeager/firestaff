@@ -28,6 +28,9 @@ bool theron_v1_vce_scan_begin(TheronV1VceScanFrame *frame, uint32_t *pixels,
 /* PCE Fast default color map. Bit 7 strips colorburst. */
 uint32_t theron_v1_vce_color_rgba(uint16_t color, uint8_t control);
 /* Sample the live VCE control at this line's draw boundary. */
+/* PCE Fast DrawOverscan emits VCE $100 during latched burst mode. */
+bool theron_v1_vce_scan_overscan_line(TheronV1VceScanFrame *frame,
+    const TheronV1VcePalettePorts *vce, uint8_t control);
 bool theron_v1_vce_scan_line_control(TheronV1VceScanFrame *frame,
     const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
     uint16_t background_x, uint16_t background_y, uint8_t control);

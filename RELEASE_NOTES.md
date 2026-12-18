@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Advance Theron sprite flags and stage parameters through their live banked source paths.
+
+- Correct native Theron VDC burst-mode timing and backdrop selection.
+
 - Prevent native Theron pointer presses from clicking the previous selection when cursor steering ends.
 
 - Advance native Theron startup through the VBlank wait and preserve VCE grayscale scanlines.

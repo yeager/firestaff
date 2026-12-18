@@ -42,3 +42,8 @@ VCE control bit 7 selects colorburst removal. The native scanline samples the
 control at each line and uses the default PCE Fast VDC_SetPixelFormat mapping
 (mednafen/src/pce_fast/vdc.cpp:266-400). The full 512-color domain is checked
 against that mapping. The authenticated US frame uses color mode.
+
+Burst mode is latched at VDW entry and emits VCE $100 for the frame.
+The PCE Fast reference is mednafen/src/pce_fast/vdc.cpp:1194-1201,
+1330-1340 and 1401-1405. A control change after the latch takes effect
+at the next VDW entry.

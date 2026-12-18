@@ -94,7 +94,11 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                 if (s->started && control!=s->active_control) ok=false;
                 else {
                     s->started=true; s->active_control=control;
-                    ok=theron_v1_vce_scan_line_control(&s->frame,d,s->input.vce,
+                    if (clock->dma_burst)
+                        ok=theron_v1_vce_scan_overscan_line(&s->frame,s->input.vce,
+                            *s->input.vce_control);
+                    else
+                        ok=theron_v1_vce_scan_line_control(&s->frame,d,s->input.vce,
                         d->ports.registers[7]&0x3ffu,*s->input.background_y,
                         *s->input.vce_control);
                     /* An unknown word was actually fetched by an enabled

@@ -14531,3 +14531,7 @@ and US. VCE grayscale control is sampled per line and preserves exact mapped
 gray levels in the host palette.
 Native pointer presses retain their initial direct or steering mode. A
 steering press is blocked until release if the source cursor disappears.
+VDC burst mode now latches before the first active line and publishes VCE
+$100 throughout the latched frame.
+The $532B flag handlers, regional $74F2/$74F4 bank clear and $42D3 stage
+parameter reader now reach $42F2 on original JP and US media.

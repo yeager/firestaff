@@ -553,3 +553,5 @@ samples VCE colorburst control on each line.
 A pointer press that begins in a steerable cursor mode cannot become a
 physical click if the source cursor disappears. Release the button to begin
 a new press.
+The $532B flag handlers and regional bank-clear wrapper now return to the
+$42D3 stage parameter reader, which reaches $42F2 on JP and US.
