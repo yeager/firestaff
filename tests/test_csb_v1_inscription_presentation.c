@@ -421,6 +421,18 @@ static void test_f31_door_button(void)
             }
         }
     }
+    {
+        unsigned char be[sizeof(layout)];
+        for (size_t i = 0; i < sizeof(layout); i += 2) {
+            be[i] = layout[i + 1]; be[i + 1] = layout[i];
+        }
+        check(csb_v1_media720_f0377_door_button_contains(be, sizeof(be), 1, 167, 43) &&
+              csb_v1_media720_f0377_door_button_contains(be, sizeof(be), 1, 174, 51) &&
+              !csb_v1_media720_f0377_door_button_contains(be, sizeof(be), 1, 160, 44) &&
+              !csb_v1_media720_f0377_door_button_contains(be, sizeof(be), 1, 175, 51) &&
+              !csb_v1_media720_f0377_door_button_contains(be, sizeof(be), 0, 171, 48),
+              "Amiga F0377 C05 uses big-endian C1953 native bounds");
+    }
     check(!csb_v1_fmtowns_f0377_door_button_contains(NULL, 0, 171, 48),
           "F31 F0377 rejects missing layout");
     put16(layout + 10, 5);

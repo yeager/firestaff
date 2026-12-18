@@ -1791,6 +1791,25 @@ static int m11_csb_media720_front_pile_contains(
             loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, cell, x, y);
 }
 
+/* The Amiga button uses the same C1953 geometry with big-endian
+ * C696. Resolve the native record instead of using a host rectangle. */
+static int m11_csb_amiga_door_button_contains(
+    const M11_GameViewState *state, int x, int y)
+{
+    CSB_V1_AmigaGraphicsItem item;
+    const M11_AssetLoader *loader;
+    if (!state || !(loader = &state->assetLoader)->csbAmiga ||
+        !loader->csbAmigaData || loader->csbAmigaDataSize <= 0 ||
+        !csb_v1_amiga_graphics_item(loader->csbAmigaData,
+            (size_t)loader->csbAmigaDataSize, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > (size_t)loader->csbAmigaDataSize ||
+        (size_t)item.decompressedByteCount > (size_t)loader->csbAmigaDataSize - item.dataOffset)
+        return 0;
+    return csb_v1_media720_f0377_door_button_contains(
+        loader->csbAmigaData + item.dataOffset, item.decompressedByteCount, 1, x, y);
+}
+
 static int m11_csb_f31j_inscription_glyph(
     void *context, uint8_t lead, uint8_t trail, uint8_t glyph[32])
 {
@@ -60623,7 +60642,9 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         static const int kCsbDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
         const int doorButtonHit = atariSt
             ? m11_csb_atari_c05_contains(localX, localY)
-            : m11_csb_is_fmtowns_profile(profile)
+            : m11_csb_is_amiga_profile(profile)
+                ? m11_csb_amiga_door_button_contains(state, localX, localY)
+                : m11_csb_is_fmtowns_profile(profile)
                 ? csb_v1_fmtowns_f0377_door_button_contains(
                     profile->fmtowns_layout696_bytes,
                     profile->fmtowns_layout696_size, localX, localY)
