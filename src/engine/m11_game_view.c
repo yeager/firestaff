@@ -10820,9 +10820,12 @@ static int m11_csb_present_atari_st_entrance(
          * and increments the right box's left edge by four pixels
          * before composing each Atari frame. */
         const int offset = step * 4;
-        const int left_visible = 105 - offset;
-        const int right_visible = 127 - offset;
-        const int right_x = 105 + offset;
+        /* DATA.C G0010/G0011 are the closed-screen zones. F0438
+         * instead starts from G0007/G0008 (0..100 and 109..231)
+         * and shrinks those zones before each opening composite. */
+        const int left_visible = (step ? 101 : 105) - offset;
+        const int right_visible = (step ? 123 : 127) - offset;
+        const int right_x = (step ? 109 : 105) + offset;
         if (left_visible > 0) {
             for (int row = 0; row < 161; ++row) {
                 memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width,

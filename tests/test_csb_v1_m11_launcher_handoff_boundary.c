@@ -9804,10 +9804,10 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
              * and places C003 at x=4 in bitmap [5]. F0438 reads [1]
              * at x=0 and [5] at x=4 on its first iteration. */
             expect_true(frame_matches_asset_slot_rect(
-                            framebuffer, left, 4, 0, 0, 30, 101, 161),
+                            framebuffer, left, 4, 0, 0, 30, 97, 161),
                         "Atari ST F0438 first step blits C002's source-owned crop");
             expect_true(frame_matches_asset_slot_rect(
-                            framebuffer, right, 0, 0, 109, 30, 123, 161),
+                            framebuffer, right, 0, 0, 113, 30, 119, 161),
                         "Atari ST F0438 first step shifts and crops C003 at G0008");
         }
         for (tick = 0; tick < 130; ++tick) {
