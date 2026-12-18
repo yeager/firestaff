@@ -13855,6 +13855,20 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
+    if ((zone_index == 716 && graphic_index == 94) ||
+        (zone_index == 717 && graphic_index == 93)) {
+        return csb_v1_media720_f0635_object_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
+    }
+    if ((zone_index == 702 && graphic_index == 104) ||
+        (zone_index == 703 && graphic_index == 103) ||
+        (zone_index == 707 && graphic_index == 99) ||
+        (zone_index == 708 && graphic_index == 98)) {
+        return csb_v1_media720_f0635_object_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
+    }
     if ((zone_index == 704 && graphic_index == 107) ||
         (zone_index == 709 && graphic_index == 102) ||
         (zone_index == 712 && graphic_index == 97) ||
@@ -88632,15 +88646,19 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
             .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE) {
         state->v1FoodWaterPanelActive = 1;
     }
-    if (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
-        unsigned short hand = state->world.party.champions[championIndex]
-            .inventory[CHAMPION_SLOT_ACTION_HAND];
-        /* F0347 selects F0345 for an empty or ordinary action hand. */
-        state->v1FoodWaterPanelActive =
-            hand == THING_NONE || hand == THING_ENDOFLIST ||
-            (THING_GET_TYPE(hand) != THING_TYPE_SCROLL &&
-             THING_GET_TYPE(hand) != THING_TYPE_CONTAINER);
+    if (m11_source_is_csb(state)) {
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        if (m11_csb_is_fmtowns_profile(profile) ||
+            (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                         profile->variant_id == CSB_V1_VARIANT_ST21_EN))) {
+            unsigned short hand = state->world.party.champions[championIndex]
+                .inventory[CHAMPION_SLOT_ACTION_HAND];
+            /* F0347 selects F0345 for an empty or ordinary action hand. */
+            state->v1FoodWaterPanelActive =
+                hand == THING_NONE || hand == THING_ENDOFLIST ||
+                (THING_GET_TYPE(hand) != THING_TYPE_SCROLL &&
+                 THING_GET_TYPE(hand) != THING_TYPE_CONTAINER);
+        }
     }
     m11_clear_v1_mouth_visual(state);
     /* PANEL.C F0355:2427-2432 -> CHAMDRAW.C F0292:1060-1075 ->

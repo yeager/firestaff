@@ -2914,6 +2914,15 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
              * painting a wall for it would cover that already drawn zone. */
             if (state->source_graphics_required &&
                 d0_element != DM1_VP_ELEMENT_WALL) continue;
+            if (state->csb_native_wall_front_ornaments &&
+                d0_element == DM1_VP_ELEMENT_WALL) {
+                /* F31 F0125/F0126 draw C01/C00 directly via F0104.
+                 * The parity-dependent F0105 branch excludes F31. */
+                int left = step->square == DM1_VIEW_SQUARE_D0L;
+                if (dm1_viewport_3d_draw_native_zone_graphic(
+                        state, step->square, left ? 94 : 93, 0,
+                        left ? 716 : 717)) continue;
+            }
         }
 
         /* Amiga/other source-backed sessions provide wall and floor material
@@ -4506,7 +4515,13 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
     if ((state->floor_pit_geometry_callback &&
-        (((zone_index == 710 && graphic_index == 101) ||
+        (((zone_index == 716 && graphic_index == 94) ||
+          (zone_index == 717 && graphic_index == 93) ||
+          (zone_index == 702 && graphic_index == 104) ||
+          (zone_index == 703 && graphic_index == 103) ||
+          (zone_index == 707 && graphic_index == 99) ||
+          (zone_index == 708 && graphic_index == 98) ||
+          (zone_index == 710 && graphic_index == 101) ||
           (zone_index == 711 && graphic_index == 100) ||
           (zone_index == 713 && graphic_index == 96) ||
           (zone_index == 714 && graphic_index == 95)) ||
@@ -5212,9 +5227,14 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
      * Then calls F0107_DUNGEONVIEW_IsDrawnWallOrnamentAnAlcove_CPSF
      * for the appropriate wall ornament position. */
     if (element == DM1_VP_ELEMENT_WALL) { /* C00_ELEMENT_WALL */
-        bool flip_h = state->parity_flip;
-        DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        int zone = square == DM1_VIEW_SQUARE_D3L2 ? 702 : 703;
+        int graphic = dm1_v1_graphic_wallset0_index_pc34((int)native_wall);
+        if (!state->csb_native_wall_front_ornaments ||
+            !dm1_viewport_3d_draw_native_zone_graphic(state, square, graphic, 0, zone)) {
+            bool flip_h = state->parity_flip;
+            DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
+            dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        }
 
         /* F0107 wall ornament overlay.
          * Source: DUNVIEW.C:6263-6264 (D3L2) · DUNVIEW.C:6330-6331 (D3R2) */
@@ -5413,9 +5433,14 @@ void dm1_viewport_3d_draw_csb_near_wall(DM1_Viewport3DState *state,
     /* ReDMCSB DUNVIEW.C F0678:6848-6862 / F0679:6879-6893
      * draw the outer wall bitmap and return. Neither calls F0107. */
     if (element == DM1_VP_ELEMENT_WALL) {
-        bool flip_h = state->parity_flip;
-        DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        int zone = square == DM1_VIEW_SQUARE_D2L2 ? 707 : 708;
+        int graphic = dm1_v1_graphic_wallset0_index_pc34((int)native_wall);
+        if (!state->csb_native_wall_front_ornaments ||
+            !dm1_viewport_3d_draw_native_zone_graphic(state, square, graphic, 0, zone)) {
+            bool flip_h = state->parity_flip;
+            DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
+            dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        }
         return;
     }
 

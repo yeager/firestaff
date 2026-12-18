@@ -7661,6 +7661,119 @@ static void test_native_side_wall_layout(void)
     }
 }
 
+static int test_back_layout_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[8] = { 7, 10, 8, 9, 6, 5, 4, 3 };
+    (void)user;
+    if (index != 104 && index != 103 && index != 99 && index != 98) return 0;
+    *pixels = bitmap;
+    *width = 4;
+    *height = 2;
+    return 1;
+}
+
+static int test_back_layout_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    (void)user;
+    if (width != 4 || height != 2 ||
+        !((graphic == 104 && zone == 702) || (graphic == 103 && zone == 703) ||
+          (graphic == 99 && zone == 707) || (graphic == 98 && zone == 708)))
+        return 0;
+    *x = zone == 702 || zone == 707 ? 20 : 180;
+    *y = zone == 702 || zone == 703 ? 30 : 60;
+    return 1;
+}
+
+static void test_native_back_wall_layout(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], background[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = background;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_back_layout_graphic;
+    cfg.floor_pit_geometry_callback = test_back_layout_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int party_y = 3; party_y <= 4; ++party_y) {
+        for (int depth = 2; depth <= 3; ++depth) {
+            for (int right = 0; right <= 1; ++right) {
+                int x = right ? 180 : 20, y = depth == 3 ? 30 : 60;
+                memset(aspects, 1, sizeof(aspects));
+                cfg.viewport_pixels = background;
+                csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+                memcpy(screen, background, sizeof(screen));
+                cfg.viewport_pixels = screen;
+                aspects[(party_y - depth) * 7 + (right ? 5 : 1)] = 0;
+                csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+                check_int("csb.back.wall.origin", screen[y * 320 + x], 7);
+                check_int("csb.back.wall.direction", screen[y * 320 + x + 2], 8);
+                check_int("csb.back.wall.transparent", screen[y * 320 + x + 1],
+                    background[y * 320 + x + 1]);
+            }
+        }
+    }
+}
+
+static int test_d0_wall_layout_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[8] = { 7, 10, 8, 9, 6, 5, 4, 3 };
+    (void)user;
+    if (index != 94 && index != 93) return 0;
+    *pixels = bitmap;
+    *width = 4;
+    *height = 2;
+    return 1;
+}
+
+static int test_d0_wall_layout_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    (void)user;
+    if (width != 4 || height != 2 ||
+        !((graphic == 94 && zone == 716) ||
+          (graphic == 93 && zone == 717))) return 0;
+    *x = zone == 716 ? 0 : 220;
+    *y = 10;
+    return 1;
+}
+
+static void test_native_d0_wall_layout(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[49], aspects[49], screen[320 * 200], background[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = background;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_d0_wall_layout_graphic;
+    cfg.floor_pit_geometry_callback = test_d0_wall_layout_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int party_y = 3; party_y <= 4; ++party_y) {
+        for (int right = 0; right <= 1; ++right) {
+            int x = right ? 220 : 0;
+            memset(aspects, 1, sizeof(aspects));
+            cfg.viewport_pixels = background;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+            memcpy(screen, background, sizeof(screen));
+            cfg.viewport_pixels = screen;
+            aspects[party_y * 7 + (right ? 4 : 2)] = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+            check_int("csb.d0.wall.origin", screen[10 * 320 + x], 7);
+            check_int("csb.d0.wall.direction", screen[10 * 320 + x + 2], 8);
+            check_int("csb.d0.wall.transparent", screen[10 * 320 + x + 1],
+                background[10 * 320 + x + 1]);
+        }
+    }
+}
+
 static void test_native_d3_wall_parity(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -8452,6 +8565,8 @@ int main(void)
     test_native_d3_teleporter_footprints();
     test_native_d2_outer_walls();
     test_native_d3_wall_parity();
+    test_native_d0_wall_layout();
+    test_native_back_wall_layout();
     test_native_side_wall_layout();
     test_native_center_wall_layout();
     test_native_center_wall_opaque();

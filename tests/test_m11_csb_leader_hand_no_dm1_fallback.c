@@ -965,6 +965,49 @@ int main(void)
               "CSB right-click C007 route opens runtime-backed inventory");
         state.inventoryPanelActive = 1;
 
+        /* F0347 chooses F0345 for every non-scroll, non-container
+         * action hand. The Atari renderer consumes this state flag. */
+        {
+            static const unsigned short hands[] = {
+                THING_NONE, (unsigned short)(THING_TYPE_WEAPON << 10),
+                (unsigned short)(THING_TYPE_SCROLL << 10),
+                (unsigned short)(THING_TYPE_CONTAINER << 10)
+            };
+            M11_GameViewState *saved_state = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            unsigned char saved_raw[sizeof(raw)];
+            if (!saved_state || !saved_profile) {
+                free(saved_state); free(saved_profile); return 1;
+            }
+            memcpy(saved_state, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            memcpy(saved_raw, raw, sizeof(raw));
+            for (int variant = 0; variant < 2; ++variant) {
+                for (int i = 0; i < 4; ++i) {
+                    memcpy(&state, saved_state, sizeof(state));
+                    memcpy(&profile, saved_profile, sizeof(profile));
+                    memcpy(raw, saved_raw, sizeof(raw));
+                    profile.variant_id = profile.runtime.variant_id =
+                        variant ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+                    state.inventoryPanelActive = 0;
+                    state.dm1InventoryChampionOrdinal = 0;
+                    state.v1FoodWaterPanelActive = 0;
+                    profile.runtime.party_state.Champions[0]
+                        .Slots[CSB_V1_SLOT_ACTION_HAND] = hands[i];
+                    check(M11_GameView_HandleInput(&state,
+                              M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                              M11_GAME_INPUT_REDRAW && state.inventoryPanelActive,
+                          "Atari C007 opens inventory");
+                    check(state.v1FoodWaterPanelActive == (i < 2),
+                          "Atari F0347 selects food only for ordinary action hands");
+                }
+            }
+            memcpy(&state, saved_state, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
+            memcpy(raw, saved_raw, sizeof(raw));
+            free(saved_state); free(saved_profile);
+        }
+
         check(M11_GameView_GetObjectIconIndexForThing(&state, dagger) == 32,
               "CSB object icon accessor uses CSB runtime dungeon records without DM1 world.things");
         check(M11_GameView_GetV1InventorySlotIconIndex(

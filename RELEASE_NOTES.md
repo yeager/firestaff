@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns rear and side walls and Atari food/water panel selection.
+
 - Correct CSB native wall, background and side-door composition, and inventory chest and slot presentation.
 - Preserve the CSB source order for blocked archenemy movement.
 

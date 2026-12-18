@@ -1,3 +1,13 @@
+## CSB rear walls and Atari food panel (2026-12-18)
+
+ReDMCSB DUNVIEW.C F0676–F0679 and F0125/F0126 select
+native F31 rear and D0 side wall zones without the older bitmap
+mirror branch. Controlled raster tests cover both directions and
+original CDATA/CJDATA geometry was checked. PANEL.C F0347 selects
+the food/water panel for ordinary action-hand contents on Atari
+ST 2.0 and 2.1 as well as F31. A focused input test covers the
+selection. Interactive comparison remains open.
+
 ## CSB blocked archenemy movement (2026-12-18)
 
 ReDMCSB GROUP.C F0209 allows the archenemy's double step after
