@@ -724,6 +724,38 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x14u,
           "restored falsewall TOGGLE uses its source-owned SET arm");
 
+    {
+        static CSB_V1_RuntimeProfile saved;
+        uint8_t head[2] = {raw[62], raw[63]};
+        saved = profile;
+        put_le16(raw, 62u, 0xfffeu);
+        for (unsigned function = 5; function <= 6; ++function) {
+            memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+            memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+                   sizeof(profile.csbwin_timeline_event_queue_slot));
+            restore_single_timer_fixture(&profile);
+            profile.csbwin_timers[0].valid = 1u;
+            profile.csbwin_timers[0].truncated = 0u;
+            profile.csbwin_timers[0].source_index = 0u;
+            profile.csbwin_timers[0].function = (uint8_t)function;
+            profile.csbwin_timers[0].level = 0u;
+            profile.csbwin_timers[0].ubyte5 = 0u;
+            profile.csbwin_timers[0].ubyte6 = 0u;
+            profile.csbwin_timers[0].ubyte7 = 0u;
+            profile.csbwin_timers[0].ubyte8 = 0u;
+            profile.csbwin_timers[0].ubyte9 = 0u;
+            profile.csbwin_timers[0].time = profile.game_time;
+            check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                      csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      profile.csbwin_num_timer == 0 &&
+                      profile.csbwin_timers[0].function == DM1_EVENT_NONE &&
+                      profile.timeline_queue.eventCount == 0,
+                  "empty room timer releases its consumed native handle");
+        }
+        profile = saved;
+        raw[62] = head[0]; raw[63] = head[1];
+    }
+
     /* ProcessTT_OPENROOM changes DB2::show directly.  A newly visible sole
      * DB2 under the party reaches CSBWin's QuePrintLines source path through
      * the bounded F0168 runtime receipt, never a host message log. */
@@ -754,12 +786,18 @@ int main(void)
     strcpy(profile.csb_party_text_rows_receipt.rows[3], "BEFORE");
     profile.csb_party_text_row_colors[3] = 9u;
     profile.csb_party_text_row_game_times[3] = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 1u &&
               profile.timeline_queue.eventCount == 0 &&
               profile.csbwin_text_message_receipt.valid &&
               strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0,
           "TT_OPENROOM exposes only its real DB2/F0168 party message");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "TT_OPENROOM text update releases the consumed native TIMER");
+
     check(profile.csb_party_text_rows_receipt.valid &&
               strcmp(profile.csb_party_text_rows_receipt.rows[2], "BEFORE") == 0 &&
               strcmp(profile.csb_party_text_rows_receipt.rows[3], "HEL") == 0 &&
@@ -779,6 +817,8 @@ int main(void)
     put_le16(raw, 106u, 1u);
     profile.csbwin_timers[0].ubyte9 = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[102] == 0u && raw[106] == 0u &&
@@ -792,6 +832,8 @@ int main(void)
                sizeof(profile.csbwin_timeline_event_queue_slot));
         profile.csbwin_timers[0].ubyte9 = (uint8_t)action_index;
         profile.csbwin_timers[0].time = profile.game_time;
+        restore_single_timer_fixture(&profile);
+        profile.csbwin_timers[0].function = 5u;
         check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   raw[102] == (action_index == 0 ? 1u : 0u) &&
@@ -816,6 +858,8 @@ int main(void)
     profile.party_x = profile.party_y = 0;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[102] == 1u && raw[106] == 17u &&
@@ -824,6 +868,35 @@ int main(void)
               profile.csbwin_text_message_receipt.text_thing ==
                   (uint16_t)((CSB_TEST_THING_TYPE_TEXTSTRING << 10) | 1u),
           "TT_OPENROOM prints newly visible DB2s in list order");
+
+    {
+        static CSB_V1_RuntimeProfile saved;
+        CSB_V1_DungeonData saved_dungeon = dungeon;
+        uint8_t saved_raw[sizeof(raw)];
+        saved = profile;
+        memcpy(saved_raw, raw, sizeof(raw));
+        dungeon.thing_data_bases[CSB_V1_THING_TYPE_GROUP] = 112;
+        dungeon.thing_type_counts[CSB_V1_THING_TYPE_GROUP] = 1;
+        put_le16(raw, 62u, (uint16_t)(CSB_V1_THING_TYPE_GROUP << 10));
+        put_le16(raw, 112u, 0xfffeu);
+        put_le16(raw, 114u, 0x1234u);
+        memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+        memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+               sizeof(profile.csbwin_timeline_event_queue_slot));
+        restore_single_timer_fixture(&profile);
+        profile.csbwin_timers[0].function = 5u;
+        profile.csbwin_timers[0].ubyte9 = 1u;
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.csbwin_num_timer == 0 &&
+                  profile.csbwin_timers[0].function == DM1_EVENT_NONE &&
+                  raw[114] == 0x34u && raw[115] == 0x12u,
+              "TT_OPENROOM releases its TIMER for an inert-only list");
+        profile = saved;
+        dungeon = saved_dungeon;
+        memcpy(raw, saved_raw, sizeof(raw));
+    }
 
     /* A group after the text is inert to OPENROOM. It must not
      * prevent the text's CLEAR, or have its own record changed. */
@@ -837,6 +910,8 @@ int main(void)
     put_le16(raw, 114u, 0x1234u);
     profile.csbwin_timers[0].ubyte9 = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[102] == 0u && raw[114] == 0x34u && raw[115] == 0x12u,
@@ -864,6 +939,8 @@ int main(void)
     put_le16(raw, 102u, 0u);
     profile.csbwin_global_variables[1] = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 0u &&
               profile.csbwin_global_variables[1] == 0x55aau,
@@ -886,6 +963,8 @@ int main(void)
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 5u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 0u &&
               !profile.csbwin_text_message_receipt.valid &&
@@ -915,7 +994,13 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 1u &&
               profile.timeline_queue.eventCount == 0,
           "DSA-free TT_STONEROOM retains its positioned DB2 owner");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "TT_STONEROOM text update releases the consumed native TIMER");
 
+
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 6u;
     /* Two DB2s at the selected position both change. The third is at
      * another position and must remain untouched. */
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
@@ -934,6 +1019,8 @@ int main(void)
               raw[102] == 1u && raw[106] == 1u && raw[110] == 0u,
           "TT_STONEROOM updates every matching-position DB2");
     dungeon.thing_type_counts[CSB_TEST_THING_TYPE_TEXTSTRING] = 1;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 6u;
 
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,

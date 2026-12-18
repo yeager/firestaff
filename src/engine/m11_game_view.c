@@ -12112,7 +12112,7 @@ static void m11_draw_csb_fmtowns_english_scroll(
     /* The English route only accepts the source's ASCII glyph stream.
      * Japanese and special substitutions retain their separate owners. */
     for (p = text; *p; ++p)
-        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u))
+        if (*p != '\n' && csb_v1_f31e_scroll_glyph_pc34((unsigned char)*p) < 0)
             return;
     int center_lines = csb_v1_f31e_scroll_center_lines_pc34(text);
     if (!center_lines) return;
@@ -12133,11 +12133,8 @@ static void m11_draw_csb_fmtowns_english_scroll(
         if (!len) continue;
         int y = vy + csb_v1_f31e_scroll_line_top_pc34(anchor_y, center_lines, i);
         for (size_t c = 0; c < len; ++c) {
-            unsigned char glyph = (unsigned char)lines[i][c];
-            /* PANEL.C F0340:760-782 selects the scroll glyphs in M653.
-             * F31E uses the same uppercase and punctuation remapping. */
-            if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
-            else if (glyph >= 0x7bu) glyph -= 96u;
+            unsigned char glyph = (unsigned char)csb_v1_f31e_scroll_glyph_pc34(
+                (unsigned char)lines[i][c]);
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                 x + (int)c * 6, y, glyph, 0u, 15, 1);
         }
@@ -12254,8 +12251,9 @@ static void m11_draw_csb_fmtowns_japanese_scroll(
             if (line->length >= sizeof(bounded)) continue;
             memcpy(bounded, row, line->length);
             bounded[line->length] = 0u;
-            (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
-                vx + anchor_x, y - 15, bounded, 1, 0u, 15u);
+            (void)csb_v1_f31j_scroll_label_raster(bounded, line->length + 1u,
+                m11_csb_f31j_inscription_glyph, NULL, fb, (size_t)width,
+                width, height, vx, vy, anchor_x, line->baseline_y);
         } else if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
                    M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695u) {
             int x = vx + anchor_x - ((6 * (int)line->length - 1) >> 1);

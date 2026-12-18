@@ -2340,8 +2340,13 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 CSB_V1_CSBWIN_DSA_PENDING_SWITCH_ACTIONS) {
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         }
+        /* LOCATIONREL::Integer discards bits above the 18-bit location.
+         * STKOP_Message replaces only p, and only for an accepted count. */
+        aux &= 0x3ffffu;
         if (context->override_state_valid && context->override_p) {
-            aux = context->override_position;
+            if (!context->set_override_p || context->override_position > 3u)
+                return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+            aux = (aux & ~(3u << 16)) | (context->override_position << 16);
             context->override_p = 0;
         }
         pending_parameter_messages[*pending_parameter_message_count].delay = v;
@@ -2752,7 +2757,10 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             }
             if (monster_values[1] == UINT32_MAX) break;
             memcpy(monster_before, monster_values, sizeof(monster_before));
-            if (count > 2u) {
+            /* CSBWin DSA.cpp STKOP_MonsterStore uses unsigned
+             * (num - 2) in its four-entry loop. Counts 0 and 1 therefore
+             * underflow and copy all four entries; count 2 copies none. */
+            if (count != 2u) {
                 uint32_t hp_count = count - 2u;
                 if (hp_count > 4u) hp_count = 4u;
                 if (v > CSB_V1_CSBWIN_DSA_VARIABLE_COUNT - 3u ||
@@ -4066,6 +4074,7 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
     int pending_teleporter_copy_count = 0;
     int pending_parameter_message_count = 0;
     int override_requested = 0;
+    int override_consumed = 0;
     int dynamic_jump_requested = 0;
     uint32_t pending_adjust_skills_parameters[5] = { 0u, 0u, 0u, 0u, 0u };
     int staged_saves_disabled;
@@ -4166,6 +4175,19 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
                     return CSB_V1_CSBWIN_DSA_STACK_MALFORMED;
                 }
             }
+            /* GetTarget consumes Override_P even for MSG_NULL. The
+             * LOCATIONREL position occupies bits 16..17. */
+            if (context_candidate.override_state_valid &&
+                context_candidate.override_p) {
+                if (!context_candidate.set_override_p ||
+                    context_candidate.override_position > 3u) {
+                    return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+                }
+                target_location = (target_location & ~(3u << 16)) |
+                    (context_candidate.override_position << 16);
+                context_candidate.override_p = 0;
+                override_consumed = 1;
+            }
             if (message_type == 0u) {
                 /* MSG_NULL consumes the same operands but exits before
                  * QueueDSASwitchAction in the source. */
@@ -4214,6 +4236,22 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
                     context->parameter_count, stack, &depth,
                     &destination_location)) {
                 return CSB_V1_CSBWIN_DSA_STACK_MALFORMED;
+            }
+            /* Each GetTarget decodes a LOCATIONREL. The first call
+             * consumes Override_P before the second call, even when the
+             * source teleporter is subsequently absent. */
+            source_location &= 0x3ffffu;
+            destination_location &= 0x3ffffu;
+            if (context_candidate.override_state_valid &&
+                context_candidate.override_p) {
+                if (!context_candidate.set_override_p ||
+                    context_candidate.override_position > 3u) {
+                    return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+                }
+                source_location = (source_location & ~(3u << 16)) |
+                    (context_candidate.override_position << 16);
+                context_candidate.override_p = 0;
+                override_consumed = 1;
             }
             if (!context->copy_teleporter || pending_teleporter_copy_count >=
                 CSB_V1_CSBWIN_DSA_PENDING_SWITCH_ACTIONS) {
@@ -4681,6 +4719,10 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
                     pending_parameter_messages,
                     &pending_parameter_message_count);
                 if (rc != CSB_V1_CSBWIN_DSA_STACK_OK) return rc;
+                if (subcode == 42u && context->override_state_valid &&
+                    context->override_p && !context_candidate.override_p) {
+                    override_consumed = 1;
+                }
             }
         } else return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         candidate.next_state = next_state;
@@ -5206,7 +5248,7 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
                    sizeof(candidate.last_teleporter_copy_destination_after));
         }
     }
-    if (override_requested && !context->set_override_p(
+    if ((override_requested || override_consumed) && !context->set_override_p(
             context->override_user, context_candidate.override_p,
             context_candidate.override_position)) {
         return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;

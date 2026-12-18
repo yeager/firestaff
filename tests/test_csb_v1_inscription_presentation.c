@@ -143,9 +143,35 @@ static void test_f31j_mixed_label(void)
           pixels[0] == 7, "F31J missing glyph remains unchanged");
 }
 
+static void test_f31j_scroll_label_viewport(void)
+{
+    static uint8_t screen[320 * 200];
+    uint8_t text[31];
+    for (size_t i = 0; i < 15; ++i) {
+        text[2 * i] = 0x82u;
+        text[2 * i + 1] = 0xa0u;
+    }
+    text[30] = 0;
+    memset(screen, 7, sizeof(screen));
+    check(csb_v1_f31j_scroll_label_raster(text, sizeof(text),
+        test_f31j_glyph, NULL, screen, 320, 320, 200, 0, 33, 163, 30) &&
+        screen[(33 + 15) * 320 + 43] == 0 &&
+        screen[(33 + 15) * 320 + 223] == 15 &&
+        screen[(33 + 15) * 320 + 224] == 7 &&
+        screen[(33 + 30) * 320 + 282] == 7,
+        "F31J scroll glyphs clip at the viewport rather than painting the HUD");
+    memset(screen, 7, sizeof(screen));
+    check(!csb_v1_f31j_scroll_label_raster(text, sizeof(text),
+        test_f31j_glyph, NULL, screen, 320, 320, 200, 100, 33, 163, 30) &&
+        screen[(33 + 15) * 320 + 143] == 7,
+        "F31J scroll rejects a viewport outside the screen");
+}
+
+
 static void test_f31j_egb_inscription(void)
 {
     test_f31j_mixed_label();
+    test_f31j_scroll_label_viewport();
     uint8_t pixels[64 * 64];
     const uint8_t text[] = {0x82, 0xa0, 0x82, 0xa2, '\n', 0x82, 0xa0, 0};
     const uint8_t invalid[] = {0x82, 0xa0, 0x82, 0};
@@ -1337,6 +1363,14 @@ int main(void)
               "F31E invalid scroll line rejected");
     }
     {
+        check(csb_v1_f31e_scroll_glyph_pc34('A') == 1 &&
+              csb_v1_f31e_scroll_glyph_pc34('Z') == 26 &&
+              csb_v1_f31e_scroll_glyph_pc34('a') == 'a' &&
+              csb_v1_f31e_scroll_glyph_pc34(0x7bu) == 27 &&
+              csb_v1_f31e_scroll_glyph_pc34(0x7fu) == 31 &&
+              csb_v1_f31e_scroll_glyph_pc34(0x80u) < 0 &&
+              csb_v1_f31e_scroll_glyph_pc34(0x1bu) < 0,
+              "F0340 maps the complete F0168 scroll glyph bank");
         check(csb_v1_f31e_scroll_center_lines_pc34("ONE") == 1 &&
               csb_v1_f31e_scroll_center_lines_pc34("ONE\n") == 1 &&
               csb_v1_f31e_scroll_center_lines_pc34("ONE\n\n") == 1 &&

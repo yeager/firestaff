@@ -1852,6 +1852,157 @@ static void test_csbwin_authenticated_case_opcode_family(void)
     csb_v1_chaos_cleanup(&state);
 }
 
+typedef struct {
+    int calls;
+    uint32_t target;
+} MessageOverrideProbe;
+
+static int message_override_probe(void *user, uint32_t delay, uint32_t action,
+                                  uint32_t target, int route, uint8_t *type)
+{
+    MessageOverrideProbe *p = user;
+    (void)delay; (void)action; (void)route;
+    ++p->calls;
+    p->target = target;
+    *type = 102u;
+    return 1;
+}
+
+typedef struct {
+    int calls;
+    uint32_t source;
+    uint32_t destination;
+} CopyOverrideProbe;
+
+static int copy_override_probe(void *user, uint32_t source, uint32_t destination)
+{
+    CopyOverrideProbe *p = user;
+    ++p->calls;
+    p->source = source;
+    p->destination = destination;
+    return 0; /* No source teleporter, still consumes GetTarget's override. */
+}
+
+static int parameter_override_probe(void *user, uint32_t delay, uint32_t type,
+                                    uint32_t target, const uint32_t *parameters,
+                                    uint32_t count, uint8_t *event_type)
+{
+    MessageOverrideProbe *p = user;
+    (void)delay; (void)type; (void)parameters; (void)count;
+    ++p->calls;
+    p->target = target;
+    *event_type = 102u;
+    return 1;
+}
+
+static void test_stack_message_and_copy_override(void)
+{
+    /* L32 target, L 1, L 0, L 7, MESSAGE; COPYTELEPORTER32
+     * has two absolute targets. Both consume an inherited override. */
+    uint16_t message[] = { 0x0786u, 0x1234u, 2u, 0x0686u, 1u,
+                           0x0686u, 0u, 0x0686u, 7u, 0x0a8bu };
+    uint16_t copy[] = { 0x028eu, 0x1234u, 2u, 0x5678u, 1u };
+    CSB_V1_DSAImportedAction action = {0};
+    CSB_V1_ChaosMagicState state;
+    CSB_V1_CSBWinDSAStackContext context = {0};
+    CSB_V1_CSBWinDSAStackExecution execution;
+    OverridePProbe override = {0};
+    MessageOverrideProbe message_probe = {0};
+    CopyOverrideProbe copy_probe = {0};
+
+    csb_v1_chaos_init(&state);
+    action.dsa_id = 7u;
+    action.state_index = 4u;
+    action.program_words = message;
+    action.program_word_count = sizeof(message) / sizeof(message[0]);
+    state.imported_actions = &action;
+    state.imported_action_count = 1;
+    context.override_state_valid = 1;
+    context.override_p = 1;
+    context.override_position = 3u;
+    context.set_override_p = override_p_probe;
+    context.override_user = &override;
+    context.queue_parameter_message = parameter_override_probe;
+    context.dungeon_user = &message_probe;
+    check(csb_v1_csbwin_dsa_execute_authenticated_stack_action(
+              &state, 7, 4u, 0, &context, &execution) ==
+              CSB_V1_CSBWIN_DSA_STACK_OK &&
+              message_probe.calls == 1 && message_probe.target == 0x31234u &&
+              override.calls == 1 && override.enabled == 0 &&
+              context.override_p == 0,
+          "CSBWin/DSA.cpp STKOP_Message",
+          "parameter message replaces position only and publishes override consumption");
+
+    action.program_words = copy;
+    action.program_word_count = sizeof(copy) / sizeof(copy[0]);
+    context.override_p = 1;
+    context.copy_teleporter = copy_override_probe;
+    context.dungeon_user = &copy_probe;
+    check(csb_v1_csbwin_dsa_execute_authenticated_stack_action(
+              &state, 7, 4u, 0, &context, &execution) ==
+              CSB_V1_CSBWIN_DSA_STACK_OK &&
+              copy_probe.calls == 1 && copy_probe.source == 0x31234u &&
+              copy_probe.destination == 0x15678u &&
+              override.calls == 2 && override.enabled == 0 &&
+              context.override_p == 0,
+          "CSBWin/DSA.cpp EX_COPYTELEPORTER GetTarget",
+          "first target consumes override before a missing source is detected");
+
+    state.imported_actions = NULL;
+    state.imported_action_count = 0;
+    csb_v1_chaos_cleanup(&state);
+}
+
+static void test_message_consumes_position_override(void)
+{
+    /* EX_OVERRIDE position 3, then MESSAGE32 to position 2. */
+    uint16_t message[] = { 0x1642u, 0x184fu, 0x1234u, 2u };
+    /* MSG_NULL still calls GetTarget, consuming an inherited override. */
+    uint16_t null_message[] = { 0x180fu, 0x1234u, 2u };
+    CSB_V1_DSAImportedAction action = {0};
+    CSB_V1_ChaosMagicState state;
+    CSB_V1_CSBWinDSAStackContext context = {0};
+    CSB_V1_CSBWinDSAStackExecution execution;
+    OverridePProbe override = {0};
+    MessageOverrideProbe probe = {0};
+
+    csb_v1_chaos_init(&state);
+    action.dsa_id = 7u;
+    action.state_index = 4u;
+    action.program_words = message;
+    action.program_word_count = 4;
+    state.imported_actions = &action;
+    state.imported_action_count = 1;
+    context.override_state_valid = 1;
+    context.set_override_p = override_p_probe;
+    context.override_user = &override;
+    context.queue_switch_action = message_override_probe;
+    context.dungeon_user = &probe;
+    check(csb_v1_csbwin_dsa_execute_authenticated_stack_action(
+              &state, 7, 4u, 0, &context, &execution) ==
+              CSB_V1_CSBWIN_DSA_STACK_OK &&
+              probe.calls == 1 && probe.target == 0x31234u &&
+              override.calls == 1 && override.enabled == 0 &&
+              context.override_p == 0,
+          "CSBWin/DSA.cpp EX_OVERRIDE + GetTarget + EX_MESSAGE",
+          "MESSAGE32 replaces only target position and clears the override");
+
+    action.program_words = null_message;
+    action.program_word_count = 3;
+    context.override_p = 1;
+    context.override_position = 1;
+    check(csb_v1_csbwin_dsa_execute_authenticated_stack_action(
+              &state, 7, 4u, 0, &context, &execution) ==
+              CSB_V1_CSBWIN_DSA_STACK_OK &&
+              probe.calls == 1 && override.calls == 2 &&
+              override.enabled == 0 && context.override_p == 0,
+          "CSBWin/DSA.cpp GetTarget + MSG_NULL",
+          "null message consumes an inherited override without scheduling");
+    state.imported_actions = NULL;
+    state.imported_action_count = 0;
+    csb_v1_chaos_cleanup(&state);
+}
+
 static void test_csbwin_authenticated_override_opcode_family(void)
 {
     /* Data.h DSAoverrideCmd: OVERRIDE_P with compact position 3/state 1,
@@ -2072,6 +2223,8 @@ int main(void)
     test_csbwin_authenticated_question_gosub_continuation();
     test_csbwin_authenticated_fetch_opcode_family();
     test_csbwin_authenticated_case_opcode_family();
+    test_stack_message_and_copy_override();
+    test_message_consumes_position_override();
     test_csbwin_authenticated_override_opcode_family();
     test_csbwin_authenticated_dynamic_transfer_opcode_family();
 

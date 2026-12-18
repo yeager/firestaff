@@ -1252,6 +1252,69 @@ static void test_fetch_default_position(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+/* Cell@ uses FindFirstTeleporter/FindFirstDoor, not the list head. */
+static void test_cell_record_search(void)
+{
+    uint8_t raw[96] = {0};
+    uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_RuntimeDSAFilterBinding binding;
+    uint32_t values[5];
+    int ok = 0;
+
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&binding, 0, sizeof(binding));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.csbwin_extended_features_valid = 1;
+    profile.dungeon_handle = &dungeon;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 66;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 70;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 72;
+    dungeon.thing_data_bases[1] = 80;
+    dungeon.thing_data_bases[0] = 88;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_type_counts[0] = 1;
+    make_imported_false_pit_tail(tail);
+    csb_v1_chaos_import_extended_save_dsas(
+        &profile.csbwin_extended_dsa_state, tail, sizeof(tail));
+    binding.dsa_id = 19u;
+    if (csb_v1_runtime_prepare_csbwin_dsa_filter_stack_runner(
+            &profile, &binding, 1u, 0, 0u, &runner) == 1) {
+        raw[66] = 0xa8u; /* Active teleporter cell without a DB1 record. */
+        ok = runner.get_cell_info(&profile, 0u, values) == 1 &&
+             values[0] == 5u && values[1] == 0u;
+        raw[66] = 0xb8u; /* DB3 followed by DB1. */
+        raw[70] = 0; raw[71] = 0x0cu;
+        raw[72] = 0; raw[73] = 4;
+        raw[80] = 0xfe; raw[81] = 0xff;
+        raw[82] = 0; raw[83] = 0x6c;
+        ok = ok && runner.get_cell_info(&profile, 0u, values) == 1 &&
+             values[1] == 8u && values[2] == 3u && values[3] == 3u;
+        raw[66] = 0x90u; /* Door cell, DB3 followed by DB0. */
+        raw[72] = 0; raw[73] = 0;
+        raw[88] = 0xfe; raw[89] = 0xff;
+        raw[90] = 0x25; raw[91] = 0;
+        ok = ok && runner.get_cell_info(&profile, 0u, values) == 1 &&
+             values[0] == 4u && values[1] == 2u &&
+             values[3] == 1u && values[4] == 2u;
+    }
+    check(ok, "Cell@ searches the DB chain and ignores absent teleporter flags");
+    profile.dungeon_handle = NULL;
+    csb_v1_chaos_cleanup(&profile.csbwin_extended_dsa_state);
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_false_pit_runtime_receipt(void)
 {
     uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
@@ -1675,6 +1738,7 @@ int main(void)
     test_talents_store_runtime_receipt();
     test_teleporter_cell_kind();
     test_fetch_default_position();
+    test_cell_record_search();
     test_false_pit_runtime_receipt();
     test_cause_poison_runtime_save_transaction();
     test_cause_poison_dead_champion();

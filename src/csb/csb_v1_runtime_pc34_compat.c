@@ -37346,6 +37346,30 @@ static int csb_v1_runtime_dsa_normalize_object_property(
     }
 }
 
+/* CSBWin FindFirstDoor/FindFirstTeleporter search the square's
+ * linked Thing list rather than assuming the first record matches. */
+static const uint8_t *csb_v1_runtime_dsa_cell_record(
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y,
+    int wanted_type, int *out_size)
+{
+    int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    int guard;
+    for (guard = 0; thing >= 0 && thing != THING_NONE &&
+         thing != THING_ENDOFLIST && guard < 128; ++guard) {
+        const uint8_t *record;
+        int type, size;
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2) return NULL;
+        if (type == wanted_type) {
+            *out_size = size;
+            return record;
+        }
+        thing = (int)csb_v1_runtime_read_u16(record);
+    }
+    return NULL;
+}
+
 static int csb_v1_runtime_dsa_get_cell_info(void *user,
                                              uint32_t location,
                                              uint32_t out_values[5])
@@ -37358,10 +37382,7 @@ static int csb_v1_runtime_dsa_get_cell_info(void *user,
     int map_y = (int)(location & 0x1fu);
     int raw_square;
     int room_type;
-    int thing_type;
-    int thing_index;
     int thing_size;
-    int thing;
     uint16_t word2;
     uint16_t word4;
 
@@ -37398,15 +37419,11 @@ static int csb_v1_runtime_dsa_get_cell_info(void *user,
         if ((raw_square & 0x04) != 0) out_values[1] |= 0x04u;
         break;
     case 5: /* roomTELEPORTER */
+        record = csb_v1_runtime_dsa_cell_record(
+            dungeon, level, map_x, map_y, 1, &thing_size);
+        if (!record || thing_size < 6) break;
         if ((raw_square & 0x08) != 0) out_values[1] |= 0x08u;
         if ((raw_square & 0x04) != 0) out_values[1] |= 0x04u;
-        thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
-        if (thing < 0) break;
-        record = csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
-                                                  &thing_type, &thing_index,
-                                                  &thing_size);
-        (void)thing_index;
-        if (!record || thing_type != 1 || thing_size < 6) break;
         word2 = csb_v1_runtime_read_u16(record + 2);
         word4 = csb_v1_runtime_read_u16(record + 4);
         out_values[2] = ((uint32_t)(word2 >> 10) & 0x03u) |
@@ -37417,13 +37434,9 @@ static int csb_v1_runtime_dsa_get_cell_info(void *user,
                         (((uint32_t)word2 >> 5) & 0x001fu);
         break;
     case 4: /* roomDOOR */
-        thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
-        if (thing < 0) break;
-        record = csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
-                                                  &thing_type, &thing_index,
-                                                  &thing_size);
-        (void)thing_index;
-        if (!record || thing_type != 0 || thing_size < 4) break;
+        record = csb_v1_runtime_dsa_cell_record(
+            dungeon, level, map_x, map_y, 0, &thing_size);
+        if (!record || thing_size < 4) break;
         word2 = csb_v1_runtime_read_u16(record + 2);
         if ((raw_square & 0x04) != 0) out_values[1] |= 0x01u;
         if ((word2 & 0x0020u) != 0) out_values[1] |= 0x02u;
@@ -40374,10 +40387,40 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         thing = csb_v1_dungeon_get_first_thing(
             profile->dungeon_handle, timer->level, timer->ubyte6,
             timer->ubyte7);
-        if (thing < 0 || thing == 0xfffe || thing == 0xffff) return 1;
+        if (thing == 0xfffe) {
+            /* The source room handler visits no Things and schedules
+             * nothing. GetNextTimerEntry already released this TIMER. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
+            return 1;
+        }
+        if (thing < 0 || thing == 0xffff) return 1;
         text_record = csb_v1_runtime_mutable_thing_record(
             profile->dungeon_handle, (uint16_t)thing, &thing_type, &thing_size);
         if (!text_record) return 1;
+        if (thing_type != CSB_THING_TYPE_TEXTSTRING &&
+            thing_type != CSB_V1_THING_TYPE_ACTUATOR) {
+            int cursor = thing, visited = 0;
+            /* ProcessTT_OPENROOM ignores non-DB2, non-DB3 Things.
+             * Only claim a complete inert-only chain. A text or actuator
+             * keeps the original routing and its separate ownership. */
+            while (cursor != 0xfffe && cursor != 0xffff && cursor >= 0 &&
+                   visited++ < 128) {
+                int type, size;
+                const uint8_t *item = csb_v1_dungeon_get_thing_record(
+                    profile->dungeon_handle, (uint16_t)cursor,
+                    &type, NULL, &size);
+                if (!item || size < 2 ||
+                    type == CSB_THING_TYPE_TEXTSTRING ||
+                    type == CSB_V1_THING_TYPE_ACTUATOR) break;
+                cursor = csb_v1_runtime_read_u16(item);
+            }
+            if (cursor == 0xfffe) {
+                csb_v1_runtime_retire_csbwin_dispatched_timer(
+                    profile, queue_slot, timer_index);
+                return 1;
+            }
+        }
         if (thing_type == CSB_THING_TYPE_TEXTSTRING) {
             if (thing_size < 4) return 1;
             if (csb_v1_runtime_read_u16(text_record) != 0xfffeu) {
@@ -40428,6 +40471,9 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                         memset(&profile->csbwin_text_message_receipt, 0,
                                sizeof(profile->csbwin_text_message_receipt));
                 }
+                /* A validated text/inert-only chain schedules no TIMER. */
+                csb_v1_runtime_retire_csbwin_dispatched_timer(
+                    profile, queue_slot, timer_index);
                 return 1;
             }
             text_word = csb_v1_runtime_read_u16(text_record + 2);
@@ -40455,6 +40501,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 memset(&profile->csbwin_text_message_receipt, 0,
                        sizeof(profile->csbwin_text_message_receipt));
             }
+            /* A sole DB2 has no successor; GetNextTimerEntry released
+             * the original TIMER before ProcessTT_OPENROOM. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
             return 1;
         }
     }
@@ -40483,7 +40533,14 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         thing = csb_v1_dungeon_get_first_thing(
             profile->dungeon_handle, timer->level, timer->ubyte6,
             timer->ubyte7);
-        if (thing < 0 || thing == 0xfffe || thing == 0xffff) return 1;
+        if (thing == 0xfffe) {
+            /* The source room handler visits no Things and schedules
+             * nothing. GetNextTimerEntry already released this TIMER. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
+            return 1;
+        }
+        if (thing < 0 || thing == 0xffff) return 1;
         text_record = csb_v1_runtime_mutable_thing_record(
             profile->dungeon_handle, (uint16_t)thing, &thing_type, &thing_size);
         if (!text_record) return 1;
@@ -40511,6 +40568,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                     text_word, timer->ubyte9);
                 csb_v1_runtime_write_u16(matches[i] + 2, text_word);
             }
+            /* A validated DB2-only chain has no actuator callbacks or
+             * successors. GetNextTimerEntry releases TT_STONEROOM. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
             return 1;
         }
     }

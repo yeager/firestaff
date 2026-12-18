@@ -117,6 +117,8 @@ int csb_v1_media720_f0386_action_icon_geometry(
 
 /* F31E F0341/F0340/F0644 scroll line top, in viewport coordinates. */
 /* F0341 excludes the final blank line after two trailing line feeds. */
+/* F0340 maps the F0168 scroll glyph bank to M653 indices. */
+int csb_v1_f31e_scroll_glyph_pc34(unsigned char glyph);
 int csb_v1_f31e_scroll_center_lines_pc34(const char *text);
 int csb_v1_f31e_scroll_line_top_pc34(int anchor_y, int line_count, int line_index);
 
@@ -330,6 +332,15 @@ int csb_v1_f31j_japanese_label_raster(
     const uint8_t *text, size_t size, CSB_V1_F31JGlyphProvider provider,
     void *context, uint8_t *pixels, size_t stride, int width, int height,
     int x, int y, int centered, uint8_t foreground, uint8_t background);
+
+/* F0340 draws into the 224x136 viewport bitmap. The screen framebuffer
+ * may have a larger stride and contains HUD pixels outside that bitmap. */
+int csb_v1_f31j_scroll_label_raster(
+    const uint8_t *text, size_t size, CSB_V1_F31JGlyphProvider provider,
+    void *context, uint8_t *screen, size_t stride, int screen_width,
+    int screen_height, int viewport_x, int viewport_y, int center_x,
+    int baseline_y);
+
 
 int csb_v1_f31j_inscription_raster(
     const uint8_t *text, size_t text_size, int plaque_width,

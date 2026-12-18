@@ -325,6 +325,26 @@ int csb_v1_f31j_japanese_label_raster(
     return 1;
 }
 
+int csb_v1_f31j_scroll_label_raster(
+    const uint8_t *text, size_t size, CSB_V1_F31JGlyphProvider provider,
+    void *context, uint8_t *screen, size_t stride, int screen_width,
+    int screen_height, int viewport_x, int viewport_y, int center_x,
+    int baseline_y)
+{
+    /* PANEL.C F0340:796 and TEXT2.C F0644: the destination is
+     * G0296, not the screen. F31J places the 16px glyph at Y - 15. */
+    if (!screen || screen_width < 224 || screen_height < 136 ||
+        stride < (size_t)screen_width ||
+        stride > (size_t)-1 / (size_t)screen_height ||
+        viewport_x < 0 || viewport_x > screen_width - 224 ||
+        viewport_y < 0 || viewport_y > screen_height - 136 ||
+        baseline_y < -1 || baseline_y > 32768) return 0;
+    return csb_v1_f31j_japanese_label_raster(text, size, provider, context,
+        screen + (size_t)viewport_y * stride + (size_t)viewport_x,
+        stride, 224, 136, center_x, baseline_y - 15, 1, 0, 15);
+}
+
+
 int csb_v1_f31j_inscription_raster(
     const uint8_t *text, size_t text_size, int plaque_width,
     const int anchor_x[4], const int anchor_y[4],
@@ -1143,6 +1163,15 @@ int csb_v1_media720_f0292_status_name_origin(
 }
 
 /* PANEL.C F0341:984-1004 counts lines before centering. */
+/* PANEL.C F0340 maps uppercase and the F0168 special glyphs. */
+int csb_v1_f31e_scroll_glyph_pc34(unsigned char glyph)
+{
+    if (glyph < 0x20u || glyph > 0x7fu) return -1;
+    if (glyph >= 'A' && glyph <= 'Z') return glyph - 64;
+    if (glyph >= 0x7bu) return glyph - 96;
+    return glyph;
+}
+
 int csb_v1_f31e_scroll_center_lines_pc34(const char *text)
 {
     size_t length;

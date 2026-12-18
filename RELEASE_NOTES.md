@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB DSA target overrides, cell record traversal, timer retirement and F31E scroll glyph handling.
+
 - Correct CSB DSA level origins, teleporter classification, empty-target timer retirement and F31 text baselines.
 
 - Correct CSB DSA cell and extension handling, terminal timers and F31 panel text geometry.

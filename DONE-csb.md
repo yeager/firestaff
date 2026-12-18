@@ -1,3 +1,15 @@
+## CSB DSA targets, timer ownership and scroll glyphs (2026-12-18)
+
+DSA MESSAGE and COPYTELEPORTER consume position overrides according to the
+source target rules. Cell queries inspect the matching linked records.
+Native TT5/TT6 handles retire after terminal empty, text-only or inert work.
+
+F31E scroll glyph validation and drawing share the source mapping. F31J scroll
+text is clipped to the native viewport. DSA count handling preserves the
+source unsigned loop boundary. Focused
+synthetic tests cover the extended glyph. It was absent from the local
+original dungeon text examined so far.
+
 ## CSB coordinate, timer and map text parity (2026-12-18)
 
 DSA location conversion uses the source level origin, and fingerprint and
