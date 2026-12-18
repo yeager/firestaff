@@ -9274,8 +9274,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             char rank[40];
             /* PANEL.C F0351:2052 uses C13 on Atari. The upgraded C07
              * color is restricted to the later MEDIA593 branch. */
-            /* CEDTDATA.C stores each rank in an eleven-character field. */
-            (void)snprintf(rank, sizeof(rank), "%-11s FIGHTER", ranks[level - 2]);
+            /* S20/S21 PANEL.C G0428 strings have no field padding. */
+            (void)snprintf(rank, sizeof(rank), "%s FIGHTER", ranks[level - 2]);
             for (int c = 0; rank[c]; ++c)
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {

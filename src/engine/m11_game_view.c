@@ -6478,10 +6478,16 @@ static int m11_csb_atari_st_draw_statistics(
         int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, i | 0x8000);
         if (level <= 1) continue;
         if (level > 16) level = 16;
-        /* PANEL.C F0351 concatenates the padded 11-character CEDTDATA.C
-         * rank and a space before the skill name, including on S20/S21. */
+        /* S20/S21 use PANEL.C's unpadded G0428 strings. The F31 formatter
+         * uses CEDTDATA.C's 11-character rank field, so remove only the
+         * trailing rank padding before drawing the Atari row. */
         if (!CSB_ChampionPanel_FormatF0351Skill(level, i, line, sizeof(line)))
             return 0;
+        {
+            size_t rank_length = 11u;
+            while (rank_length && line[rank_length - 1u] == ' ') --rank_length;
+            memmove(line + rank_length, line + 11u, strlen(line + 11u) + 1u);
+        }
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
                 48 + 108 + 6 * c, y - 4, (unsigned char)line[c],
