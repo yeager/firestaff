@@ -16602,6 +16602,30 @@ static int m11_csb_prepare_amiga_a35m_appb_selection(M11_GameViewState *state)
     return 1;
 }
 
+/* APPBLANG.C F1298/F1299 remember A35M language on the original disk.
+ * Firestaff keeps that preference in its own local settings instead. Alt
+ * bypasses the remembered choice, matching the original selector behavior. */
+static int m11_csb_amiga35_saved_language(void)
+{
+    M12_Config config;
+    if (SDL_GetModState() & SDL_KMOD_ALT) return -1;
+    M12_Config_Load(&config, NULL);
+    return config.csbAmiga35LanguageIndex >= 0 &&
+           config.csbAmiga35LanguageIndex <= 2
+        ? config.csbAmiga35LanguageIndex : -1;
+}
+
+static void m11_csb_amiga35_remember_language(uint8_t language_index)
+{
+    M12_Config config;
+    if (language_index > 2u) return;
+    M12_Config_Load(&config, NULL);
+    if (config.csbAmiga35LanguageIndex != (int)language_index) {
+        config.csbAmiga35LanguageIndex = (int)language_index;
+        (void)M12_Config_Save(&config);
+    }
+}
+
 static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state,
                                                          uint8_t language_index)
 {
@@ -16644,6 +16668,7 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
      * Rebind the boot-owned world while APPB still owns input. */
     if (!csb_v1_boot_bind_amiga_startup_language(profile, language_index))
         return 0;
+    if (is_a35m) m11_csb_amiga35_remember_language(language_index);
     profile->runtime.state = CSB_STATE_GAME;
     state->csbState.startup_title_active = 0;
     state->csbState.startup_entrance_active = 1;
@@ -23945,7 +23970,13 @@ static int m11_csb_apply_boot_runtime_receipt(
             state, &receipt->receipts.init_state);
         state->csbState.startup_title_active = 1;
         state->csbState.startup_entrance_active = 0;
-        if (m11_csb_prepare_amiga_a35m_appb_selection(state)) return 1;
+        if (m11_csb_prepare_amiga_a35m_appb_selection(state)) {
+            int language = m11_csb_amiga35_saved_language();
+            if (language >= 0)
+                (void)m11_csb_complete_amiga_appb_language_handoff(
+                    state, (uint8_t)language);
+            return 1;
+        }
         m11_set_status(state, "CSB AMIGA", "A35M APPB DECODE FAILED");
         return 0;
     }
@@ -38243,8 +38274,11 @@ static int m11_start_with_menu_newgame_policy(
                     (selected_variant == CSB_V1_VARIANT_AMIGA35_EN
                          ? (!state->csbState.startup_entrance_active ||
                             state->csbState.startup_title_active)
-                         : (!state->csbState.startup_title_active ||
-                            !state->csbAmigaAppbSelectionActive))) {
+                         : !((state->csbState.startup_title_active &&
+                              state->csbAmigaAppbSelectionActive) ||
+                             (!state->csbState.startup_title_active &&
+                              state->csbState.startup_entrance_active &&
+                              !state->csbAmigaAppbSelectionActive)))) {
                     return 0;
                 }
                 variant = selected_variant == CSB_V1_VARIANT_AMIGA35_EN

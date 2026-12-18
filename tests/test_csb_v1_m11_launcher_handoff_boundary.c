@@ -24,6 +24,8 @@
 #endif
 
 #include "m11_game_view.h"
+#include "config_m12.h"
+#include "fs_portable_compat.h"
 #include "../src/engine/m11_csb_amiga_credits_input.h"
 #include "../src/engine/m11_csb_atari_st_fade.h"
 #include "../src/engine/m11_csb_amiga_credits_fade.h"
@@ -10278,6 +10280,10 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     M11_BootProbeReceipt probe;
     M12_LaunchIntent intent;
     int version_index;
+    char config_path[128], config_tmp[144];
+    const char *old_config;
+    char *saved_config = NULL;
+    SDL_Keymod saved_mod = SDL_GetModState();
 
     if (!data_dir || !data_dir[0]) {
         expect_skip("FIRESTAFF_CSB_AMIGA35_DATA_DIR not set");
@@ -10310,6 +10316,23 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                     strcmp(intent.versionId, "amiga35-multi") == 0 &&
                     intent.options.versionIndex == version_index,
                 "forced A35M version choice survives handoff without A31 fallback");
+    /* Keep this opt-in integration test away from the user's settings. */
+    old_config = getenv("FIRESTAFF_CONFIG_PATH");
+    if (old_config) {
+        saved_config = malloc(strlen(old_config) + 1u);
+        if (!saved_config) { M12_StartupMenu_Destroy(&menu); return; }
+        strcpy(saved_config, old_config);
+    }
+    snprintf(config_path, sizeof(config_path), "csb-a35m-test-%llu.toml",
+             (unsigned long long)SDL_GetTicksNS());
+    snprintf(config_tmp, sizeof(config_tmp), "%s.tmp", config_path);
+    if (FSP_PathExists(config_path) || FSP_PathExists(config_tmp) ||
+        FSP_SetEnv("FIRESTAFF_CONFIG_PATH", config_path, 1) != 0) {
+        expect_true(0, "A35M uses an isolated configuration path");
+        free(saved_config);
+        M12_StartupMenu_Destroy(&menu);
+        return;
+    }
     M11_GameView_Init(&view);
     expect_true(M11_GameView_OpenSelectedMenuEntry(&view, &menu) == 1,
                 "M11 opens Amiga 3.5 multilingual through native APPB");
@@ -10456,6 +10479,20 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
     {
+        M12_Config config;
+        M12_Config_Load(&config, NULL);
+        expect_true(config.csbAmiga35LanguageIndex == 0,
+                    "A35M stores the selected language in Firestaff settings");
+        SDL_SetModState(SDL_KMOD_NONE);
+        M11_GameView_Init(&view);
+        expect_true(M11_GameView_OpenSelectedMenuEntry(&view, &menu) == 1 &&
+                    !view.csbAmigaAppbSelectionActive &&
+                    view.csbState.startup_entrance_active &&
+                    ((const CSB_V1_BootProfile *)view.csbBootProfile)->amiga_language_index == 0u,
+                    "A35M starts with the remembered language");
+        M11_GameView_Shutdown(&view);
+    }
+    {
         static const struct {
             int x;
             int y;
@@ -10470,9 +10507,12 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
              language_choice < sizeof(language_choices) /
                  sizeof(language_choices[0]);
              ++language_choice) {
+            SDL_SetModState(SDL_KMOD_ALT);
             M11_GameView_Init(&view);
-            expect_true(M11_GameView_OpenSelectedMenuEntry(&view, &menu) == 1,
-                        "A35M reopens its authentic APPB selector for each language");
+            expect_true(M11_GameView_OpenSelectedMenuEntry(&view, &menu) == 1 &&
+                        view.csbAmigaAppbSelectionActive,
+                        "Alt reopens the A35M language selector");
+            SDL_SetModState(SDL_KMOD_NONE);
             profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
             expect_true(M11_GameView_HandlePointerButton(
                             &view, language_choices[language_choice].x,
@@ -10486,6 +10526,12 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
             M11_GameView_Shutdown(&view);
         }
     }
+    SDL_SetModState(saved_mod);
+    if (saved_config) FSP_SetEnv("FIRESTAFF_CONFIG_PATH", saved_config, 1);
+    else FSP_UnsetEnv("FIRESTAFF_CONFIG_PATH");
+    free(saved_config);
+    remove(config_path);
+    remove(config_tmp);
     M12_StartupMenu_Destroy(&menu);
 }
 

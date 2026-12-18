@@ -19,6 +19,8 @@ enum {
 typedef struct {
     int languageIndex;
     int languageExplicit;
+    /* CSB A35M native game language, -1 until selected (0 EN, 1 FR, 2 DE). */
+    int csbAmiga35LanguageIndex;
     int graphicsIndex;
     int rendererBackendIndex;
     int windowModeIndex;

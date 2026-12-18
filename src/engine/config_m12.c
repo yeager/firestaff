@@ -280,6 +280,7 @@ void M12_Config_SetDefaults(M12_Config* config) {
     memset(config, 0, sizeof(*config));
     config->languageIndex = M12_Config_GetAutoLanguageIndex();
     config->languageExplicit = 0;
+    config->csbAmiga35LanguageIndex = -1;
     config->graphicsIndex = 0;
     config->rendererBackendIndex = 0;
     config->windowModeIndex = 1;
@@ -413,6 +414,10 @@ static void m12_parse_line(M12_Config* config, char* line) {
 
     if (m12_string_equals(key, "language_index")) {
         config->languageIndex = m12_parse_int(value, config->languageIndex);
+        return;
+    }
+    if (m12_string_equals(key, "csb_amiga35_language_index")) {
+        config->csbAmiga35LanguageIndex = m12_parse_int(value, -1);
         return;
     }
     if (m12_string_equals(key, "language_explicit")) {
@@ -1063,6 +1068,7 @@ int M12_Config_Save(const M12_Config* config) {
     fprintf(fp, "# Firestaff startup menu config\n");
     fprintf(fp, "language_index = %d\n", config->languageIndex);
     fprintf(fp, "language_explicit = %d\n", config->languageExplicit ? 1 : 0);
+    fprintf(fp, "csb_amiga35_language_index = %d\n", config->csbAmiga35LanguageIndex);
     fprintf(fp, "presentation_mode_index = %d\n", config->graphicsIndex);
     fprintf(fp, "graphics_index = %d\n", config->graphicsIndex);
     fputs("presentation_mode = ", fp);
@@ -1418,6 +1424,7 @@ int M12_Config_ExportJSON(const M12_Config* config, const char* exportPath) {
     /* ── Global settings ── */
     fprintf(fp, "  \"language_index\": %d,\n", config->languageIndex);
     fprintf(fp, "  \"language_explicit\": %d,\n", config->languageExplicit ? 1 : 0);
+    fprintf(fp, "  \"csb_amiga35_language_index\": %d,\n", config->csbAmiga35LanguageIndex);
     fprintf(fp, "  \"graphics_index\": %d,\n", config->graphicsIndex);
     fprintf(fp, "  \"renderer_backend_index\": %d,\n", config->rendererBackendIndex);
     fprintf(fp, "  \"window_mode_index\": %d,\n", config->windowModeIndex);
@@ -1778,6 +1785,7 @@ int M12_Config_ImportJSON(M12_Config* config, const char* importPath) {
 
         SET_INT("language_index", languageIndex)
         SET_INT("language_explicit", languageExplicit)
+        SET_INT("csb_amiga35_language_index", csbAmiga35LanguageIndex)
         SET_INT("graphics_index", graphicsIndex)
         SET_INT("renderer_backend_index", rendererBackendIndex)
         SET_INT("window_mode_index", windowModeIndex)

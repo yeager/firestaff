@@ -8,7 +8,9 @@ After a selection, F1299 creates the corresponding marker on a writable
 original volume and removes the other markers. A31M has no corresponding
 automatic selection branch.
 
-Firestaff currently shows the A35M selector on each launch. The original
-media must remain read-only. Reproducing the remembered choice would
-require a separate Firestaff setting and an equivalent way to force the
-selector. No original disk marker is created or deleted.
+Firestaff stores the selected A35M language in its local settings after
+a successful native handoff. Hold Alt while starting CSB to show the
+selector again. Missing or invalid settings also show the selector.
+The A31M and single-language editions retain their original startup paths.
+Original media remains read-only. Firestaff never creates or deletes
+language markers on the game disk.
