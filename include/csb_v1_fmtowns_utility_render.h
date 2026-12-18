@@ -126,6 +126,15 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7039's health, stamina and mana lines. F7271 clears the statistics
+ * area separately before the caller draws skill levels and these lines. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityVitalsReceipt *labels,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity);
+
 /* F7038 draws the selected champion's name/title editing fields and
  * underscores. Cursor drawing remains owned by F7027. */
 int csb_v1_fmtowns_utility_draw_japanese_editor_fields(

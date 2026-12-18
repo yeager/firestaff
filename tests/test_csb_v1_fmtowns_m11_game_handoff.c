@@ -5017,6 +5017,17 @@ int main(void)
                 roster_party.ChampionCount = 1;
                 memset(roster_party.Champions[0].Name, 0, sizeof(roster_party.Champions[0].Name));
                 roster_party.Champions[0].Name[0] = 'A';
+                {
+                    CSB_V1_FmtownsUtilityVitalsReceipt labels;
+                    CHECK(csb_v1_fmtowns_utility_vitals_open(&utility_handoff, &labels) &&
+                              labels.valid && labels.source_fnv1a == 0x6ded403bu,
+                          "F31J F7039 labels bind the original UTILJ source");
+                    CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
+                              &utility_handoff, &utility_font, &labels, &roster_party,
+                              0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[300u * 640u + 10u] == 0xaau,
+                          "F31J F7039 draws native stat labels and values in place");
+                }
                 CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_roster(
                           &utility_handoff, &utility_font, &roster_party, &mini_portraits,
                           0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&

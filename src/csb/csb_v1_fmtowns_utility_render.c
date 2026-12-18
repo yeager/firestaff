@@ -5,6 +5,7 @@
 #include "fmtowns_bios_host.h"
 #include "fmtowns_tbios_shim.h"
 
+#include <stdio.h>
 #include <string.h>
 
 enum {
@@ -362,6 +363,45 @@ static int c06_japanese_source_text_info(const uint8_t *value, size_t capacity,
         for (size_t i = 0u; i < at; ++i)
             if (value[i] >= 0x20u + C06_FONT_GLYPHS) return 0;
     *length = at;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityVitalsReceipt *labels,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    const CSB_V1_Champion *champion;
+    int values[3];
+    char lines[3][32];
+    unsigned int line;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !font || !font->valid || font->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !labels || !labels->valid || !party || party->ChampionCount < 1 ||
+        party->ChampionCount > 4 || selected_index >= party->ChampionCount ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
+        return 0;
+    champion = &party->Champions[selected_index];
+    values[0] = champion->MaximumHealth;
+    values[1] = champion->MaximumStamina / 10;
+    values[2] = champion->MaximumMana;
+    for (line = 0u; line < 3u; ++line) {
+        const uint8_t *label = labels->labels + line*12u;
+        int written;
+        if (label[11] != 0u) return 0;
+        for (size_t j = 0u; j < 11u; ++j)
+            if (label[j] < 0x20u || label[j] >= 0x20u + C06_FONT_GLYPHS)
+                return 0;
+        written = snprintf(lines[line], sizeof(lines[line]), "%s %d",
+                           (const char *)label, values[line]);
+        if (written < 0 || (size_t)written >= sizeof(lines[line])) return 0;
+    }
+    for (line = 0u; line < 3u; ++line)
+        c06_japanese_c06_font_text(font, 17, 154+(int)line*7, 13, C00_BLACK,
+            (const uint8_t *)lines[line], strlen(lines[line]), pixels);
     return 1;
 }
 
