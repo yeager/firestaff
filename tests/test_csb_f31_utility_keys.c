@@ -26,6 +26,22 @@ int main(void)
         !view->csbFmtownsUtilityUndoAvailable ||
         !view->csbFmtownsUtilityUndoModified ||
         view->csbFmtownsUtilityUndoPortrait[0] != 0x42) ++failures;
+    /* F31E uses the same F7040/F7027 cursor transition as F31J. */
+    view->csbFmtownsUtilityJapaneseActive = 0;
+    view->csbFmtownsUtilityJapaneseEditorActive = 0;
+    view->csbFmtownsUtilityEditField = 1;
+    view->csbFmtownsUtilityEditCharacterIndex = 0;
+    strcpy(view->csbFmtownsUtilityParty.Champions[0].Name, "DEF");
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 1, &result) ||
+        view->csbFmtownsUtilitySelectedChampion != 0 ||
+        view->csbFmtownsUtilityEditField != 0 ||
+        view->csbFmtownsUtilityEditCharacterIndex != 3 ||
+        !view->csbFmtownsUtilityTextCursorVisible) ++failures;
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 2, &result) ||
+        view->csbFmtownsUtilitySelectedChampion != 1 ||
+        view->csbFmtownsUtilityEditCharacterIndex != 3) ++failures;
+    view->csbFmtownsUtilityJapaneseActive = 1;
+    view->csbFmtownsUtilityJapaneseEditorActive = 1;
     if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 4, &result) ||
         view->csbFmtownsUtilitySelectedChampion != 1) ++failures;
     /* The synthetic editor has no raster. Undo still exchanges the source

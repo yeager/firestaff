@@ -21360,6 +21360,23 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
     return M11_GAME_INPUT_REDRAW;
 }
 
+/* F7040 calls F7027 for the selected champion's name in both F31E
+ * and F31J. The editor must accept keys immediately after a game load or
+ * champion change, even if the user has not clicked a text field. */
+static void m11_csb_fmtowns_utility_select_name(
+    M11_GameViewState *state, uint16_t champion)
+{
+    size_t length = 0u;
+    if (champion >= state->csbFmtownsUtilityParty.ChampionCount) return;
+    while (length < 7u &&
+           state->csbFmtownsUtilityParty.Champions[champion].Name[length])
+        ++length;
+    state->csbFmtownsUtilityEditField = 0;
+    state->csbFmtownsUtilityEditCharacterIndex = (uint8_t)length;
+    state->csbFmtownsUtilityTextCursorVisible = 1;
+    state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
+}
+
 /* CEDT006.C F7050 shares champion selection between mouse commands
  * C01..C04 and the F1..F4 entries in CEDTDATA.C G2305. */
 static M11_GameInputResult m11_csb_fmtowns_utility_select_champion(
@@ -21371,13 +21388,7 @@ static M11_GameInputResult m11_csb_fmtowns_utility_select_champion(
              * the new champion before F7037 snapshots that portrait.
              * Undo must never carry the previous champion's pixels. */
             state->csbFmtownsUtilitySelectedChampion = (uint16_t)champion;
-            if (state->csbFmtownsUtilityJapaneseEditorActive) {
-                state->csbFmtownsUtilityEditField = 0;
-                state->csbFmtownsUtilityEditCharacterIndex = (uint8_t)strlen(
-                    state->csbFmtownsUtilityParty.Champions[champion].Name);
-                state->csbFmtownsUtilityTextCursorVisible = 1;
-                state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
-            }
+            m11_csb_fmtowns_utility_select_name(state, (uint16_t)champion);
             memcpy(state->csbFmtownsUtilityUndoPortrait,
                    state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
                    sizeof(state->csbFmtownsUtilityUndoPortrait));
@@ -21600,6 +21611,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return M11_GAME_INPUT_REDRAW;
         }
         state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
+        m11_csb_fmtowns_utility_select_name(state, 0u);
         m11_set_status(state, "CSB FM TOWNS", "GAME SAVE LOADED");
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -21727,6 +21739,8 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 memset(state->csbFmtownsUtilityPortraitModified, 0,
                        sizeof(state->csbFmtownsUtilityPortraitModified));
                 state->csbFmtownsUtilityUndoAvailable = 0;
+                state->csbFmtownsUtilitySelectedChampion = 0u;
+                m11_csb_fmtowns_utility_select_name(state, 0u);
                 loaded = 1;
             }
             csb_v1_fmtowns_game_startup_state_free(&save_state);
