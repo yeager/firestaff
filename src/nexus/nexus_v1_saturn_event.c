@@ -27,3 +27,37 @@ int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
                          NEXUS_V1_SATURN_EVENT_CAPACITY;
     return 1;
 }
+
+static uint16_t read_be16(const uint8_t *data) {
+    return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
+}
+
+int nexus_v1_saturn_event_route(const uint8_t *dm_bin, size_t size,
+                                int32_t event_id, uint32_t *target_offset) {
+    static const struct {
+        size_t offset;
+        uint16_t word;
+    } instructions[] = {
+        {0x286, 0x70fe}, {0x288, 0xe13b}, {0x28a, 0x3012},
+        {0x28c, 0x8b01}, {0x292, 0x4000}, {0x294, 0x6103},
+        {0x296, 0xc707}, {0x298, 0x001d}, {0x29a, 0x0023}
+    };
+    uint16_t word;
+    int32_t relative, target;
+    size_t i, entry;
+    if (!dm_bin || !target_offset || size < 0x32a ||
+        event_id < 2 || event_id > 60) return 0;
+    for (i = 0; i < sizeof(instructions) / sizeof(instructions[0]); ++i) {
+        if (read_be16(dm_bin + instructions[i].offset) != instructions[i].word)
+            return 0;
+    }
+    entry = 0x2b4 + (size_t)(event_id - 2) * 2;
+    word = read_be16(dm_bin + entry);
+    relative = (word & 0x8000U) ? (int32_t)word - 0x10000 : (int32_t)word;
+    target = 0x29e + relative;
+    /* All case bodies in this dispatcher lie in this code interval. */
+    if (target < 0x32a || target > 0xb5c || (target & 1) ||
+        (size_t)target + 2 > size) return 0;
+    *target_offset = (uint32_t)target;
+    return 1;
+}

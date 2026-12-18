@@ -430,3 +430,14 @@ count writes, cursor advances and reset against the captured trace. Run
 compare the native implementation. The capture is retained outside the
 repository on the external evidence disk. It establishes pad input and queue
 behavior and leaves mouse action semantics unverified.
+
+The early dispatcher at `DM.BIN:0x286` resolves IDs 2–60 through a signed
+16-bit relative table at `0x2b4`, based at `0x29e`. The native
+`nexus_v1_saturn_event_route` checks the dispatch instructions and resolves
+a case offset from an authenticated image. It does not execute the case.
+A second Ymir debug capture recorded the actual table reads for IDs 18, 19
+and 32. The reads identify targets `0x890`, `0x868` and `0x822`,
+respectively. The source and trace can be checked with
+`python3 scripts/verify_nexus_saturn_event_dispatch.py <DM.BIN> <capture-directory>`.
+The capture is retained on the external evidence disk. Target behavior and
+native state transitions require further verification.

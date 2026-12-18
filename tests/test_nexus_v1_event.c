@@ -134,6 +134,32 @@ int main(void) {
                "retail DM.BIN event-name pool receipt");
         expect(retail_event_count == 61,
                "retail DM.BIN event-name pool has 61 names");
+        {
+            static const struct { int id; uint32_t target; } routes[] = {
+                {18, 0x890}, {19, 0x868}, {32, 0x822},
+                {44, 0x8c0}, {46, 0xb5c}
+            };
+            size_t i;
+            uint32_t target = 0;
+            for (i = 0; i < sizeof(routes) / sizeof(routes[0]); ++i) {
+                expect(nexus_v1_saturn_event_route(
+                           retail_dm_bin, (size_t)retail_dm_bin_size,
+                           routes[i].id, &target) &&
+                       target == routes[i].target,
+                       "retail relative event case target");
+            }
+            expect(!nexus_v1_saturn_event_route(
+                       retail_dm_bin, (size_t)retail_dm_bin_size, 1, &target) &&
+                   !nexus_v1_saturn_event_route(
+                       retail_dm_bin, (size_t)retail_dm_bin_size, 61, &target) &&
+                   !nexus_v1_saturn_event_route(retail_dm_bin, 0x329, 18, &target),
+                   "out-of-range event routes are rejected");
+            retail_dm_bin[0x298] ^= 1;
+            expect(!nexus_v1_saturn_event_route(
+                       retail_dm_bin, (size_t)retail_dm_bin_size, 18, &target),
+                   "changed dispatcher instruction is rejected");
+            retail_dm_bin[0x298] ^= 1;
+        }
         free(retail_dm_bin);
         } else if (retail_load_status == 0) {
             puts("note: retail DM.BIN absent; event-name receipt skipped");

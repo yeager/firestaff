@@ -2,6 +2,7 @@
 #define NEXUS_V1_SATURN_EVENT_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #define NEXUS_V1_SATURN_EVENT_CAPACITY 8
 
@@ -26,5 +27,12 @@ int nexus_v1_saturn_event_push(Nexus_V1_SaturnEventQueue *queue,
                                Nexus_V1_SaturnEvent event);
 int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
                               Nexus_V1_SaturnEvent *output);
+
+/* Resolve the relative case target in the early retail dispatcher.
+ * The caller must authenticate DM.BIN before use. The result is a file
+ * offset, and does not establish the behavior of the target routine.
+ * Return 1 on success and 0 for an invalid image, ID or output pointer. */
+int nexus_v1_saturn_event_route(const uint8_t *dm_bin, size_t size,
+                                int32_t event_id, uint32_t *target_offset);
 
 #endif
