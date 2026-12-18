@@ -7281,9 +7281,45 @@ static TheronV1LoadedEntryResult loaded_stage_record_355b(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
-/* $355E calls the stream cursor adjustment. Its nested $3BAD operation
- * updates the live cursor before the subtraction at $3B92. */
 /* $3561 publishes the record cursor to the CD transfer registers. */
+/* $3549 resumes the record initializer after publishing its cursor. */
+static TheronV1LoadedEntryResult loaded_stage_record_3549(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x20,0x9b,0x32,0x18,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x3141) || !stage_record_saved_bank(b,cpu->sp,0) ||
+        !dir_frame(b,cpu->sp,4,0x3117) || !dir_frame(b,cpu->sp,6,0x4f64) ||
+        !dir_frame(b,cpu->sp,8,0x4c29) || !dir_frame(b,cpu->sp,10,0x4a18) ||
+        !dir_frame(b,cpu->sp,12,0x42bc) || !dir_frame(b,cpu->sp,14,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,12))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    for (unsigned j=0;j<4;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x3b7eu+j),&v) ||
+            (b->mpr[3+j]!=v && !(cpu->pc>=0x354cu && b->mpr[3]>=0x68 &&
+             b->mpr[3]<=0x84 && b->mpr[3+j]==b->mpr[3]+j)))
+            return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned j=0;j<sizeof code;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x3549u+j),&v) || v!=code[j])
+            return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x3549:
+        if (!push(b,&c,0x35) || !push(b,&c,0x4b)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x329b; n=7; break;
+    case 0x354c: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x354d:
+        if (!dir_pop(b,&c,&v) || v!=0x41 || !dir_pop(b,&c,&v) || v!=0x31)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3142; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 static TheronV1LoadedEntryResult loaded_stage_record_3561(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -7327,6 +7363,10 @@ static TheronV1LoadedEntryResult loaded_stage_record_3561(
         if (!theron_v1_scene_cold_bus_write(b,c.pc==0x3682 ? 0x3006 : c.pc==0x3685 ? 0x37d0 :
             c.pc==0x368b ? 0x3007 : 0x37d1,c.a)) return THERON_LOADED_ENTRY_INVALID;
         c.pc+=3; n=5; break;
+    case 0x3564:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x48 || hi!=0x35)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3549; n=7; break;
     case 0x3691:
         if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x63 || hi!=0x35)
             return THERON_LOADED_ENTRY_INVALID;
@@ -7336,6 +7376,8 @@ static TheronV1LoadedEntryResult loaded_stage_record_3561(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* $355E calls the stream cursor adjustment. Its nested $3BAD operation
+ * updates the live cursor before the subtraction at $3B92. */
 static TheronV1LoadedEntryResult loaded_stage_record_355e(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -14429,8 +14471,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         ((cpu->pc>=0x3badu && cpu->pc<=0x3bdcu && dir_frame(b,cpu->sp,0,0x3b91)) ||
          (cpu->pc>=0x3ba4u && cpu->pc<=0x3bacu && dir_frame(b,cpu->sp,0,0x3bdd))))
         return loaded_stage_record_3bad(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x80 && cpu->pc>=0x3549u && cpu->pc<=0x354du && dir_frame(b,cpu->sp,0,0x3141))
+        return loaded_stage_record_3549(b,cpu,cycles);
     if (b && cpu && b->mpr[2]==0x80 &&
-        (cpu->pc==0x3561u || (cpu->pc>=0x367fu && cpu->pc<=0x3691u && dir_frame(b,cpu->sp,0,0x3563))))
+        (cpu->pc==0x3561u || cpu->pc==0x3564u || (cpu->pc>=0x367fu && cpu->pc<=0x3691u && dir_frame(b,cpu->sp,0,0x3563))))
         return loaded_stage_record_3561(b,cpu,cycles);
     if (b && cpu && b->mpr[2]==0x80 &&
         (cpu->pc==0x355eu || cpu->pc==0x3b86u || cpu->pc==0x3b88u ||

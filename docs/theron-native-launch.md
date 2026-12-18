@@ -895,3 +895,14 @@ The ordered live replay continues through $3D02 and the $3561 cursor
 publish call to $3564. The $367F helper writes the cursor to both transfer
 register pairs and restores its caller frame. The replay still stops before
 dungeon entry.
+
+The resumed dispatcher follows the $3564 return through the $329B bank
+lookup and the $4C2A conditional restoration. The $4F31 and $3879 calls
+return through their checked frames before the $4A19 branch reaches $49B4.
+The live replay stops there on both editions. The next $4C00 call and dungeon
+scanout remain to be verified in the live path.
+
+The JP idle and input probes use the original System Card font bytes.
+The long idle probe now checks the bank-qualified $511B handoff for both
+editions after the glyph path. These probes use BIOS bytes only as test
+reference data.

@@ -84,11 +84,24 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==18) r=loaded_stage_record_3cbc(&b,cpu,cycles);
     if (owner==19) r=loaded_stage_record_3d02(&b,cpu,cycles);
     if (owner==20) r=loaded_stage_record_3561(&b,cpu,cycles);
+    if (owner==21) r=loaded_stage_record_3549(&b,cpu,cycles);
 
 
     if (owner==10) r=loaded_stage_record_3c2a(&b,cpu,cycles);
     memcpy(mpr,b.mpr,8);
     return r==THERON_LOADED_ENTRY_STEP;
+}
+
+__attribute__((visibility("default"))) int stage_run_boot(uint8_t *mem,
+    TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t *mpr,int owner)
+{
+    TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
+    memcpy(b.mpr,mpr,8);
+    bool ok=owner==0 ? theron_v1_native_boot_return_step(&b,cpu,cycles) :
+            owner==1 ? theron_v1_native_stage_49d3_step(&b,cpu,cycles) :
+                       theron_v1_native_stage_3879_step(&b,cpu,cycles);
+    memcpy(mpr,b.mpr,8);
+    return ok;
 }
 
 """
@@ -103,7 +116,7 @@ def compile_stage(source, loaded_source, include, cc, work):
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561"))
+        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -131,10 +144,27 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     dll.stage_run_tail.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
                                   C.POINTER(C.c_uint), C.POINTER(C.c_uint8), C.c_int]
     dll.stage_run_tail.restype = C.c_int
+    dll.stage_run_boot.argtypes = [C.POINTER(C.c_uint8), C.POINTER(cpu_model.CPU),
+                                  C.POINTER(C.c_uint), C.POINTER(C.c_uint8), C.c_int]
+    dll.stage_run_boot.restype = C.c_int
     return dll
 
 def step_ref(mem, cpu):
     op=mem[cpu.pc]
+    if op==0x02:  # SXY swaps registers without changing flags.
+        cpu.x,cpu.y=cpu.y,cpu.x; cpu.pc=(cpu.pc+1)&65535
+        return 3
+    if op==0x71:  # ADC (zp),Y
+        z=mem[(cpu.pc+1)&65535]
+        addr=(mem[0x2000|z]|(mem[0x2000|((z+1)&255)]<<8))+cpu.y
+        v=mem[addr&65535]; a=cpu.a; total=a+v+(cpu.p&1); result=total&255
+        cpu.p=(cpu.p&~0x41)|int(total>255)|(0x40 if (~(a^v)&(a^result)&128) else 0)
+        cpu.a=result; cpu_model.nz(cpu,result); cpu.pc=(cpu.pc+2)&65535
+        return 7
+    if op==0x8c:  # STY absolute
+        addr=mem[(cpu.pc+1)&65535]|(mem[(cpu.pc+2)&65535]<<8)
+        mem[addr]=cpu.y; cpu.pc=(cpu.pc+3)&65535
+        return 5
     if op==0x8e:  # STX absolute
         addr=mem[(cpu.pc+1)&65535]|(mem[(cpu.pc+2)&65535]<<8)
         mem[addr]=cpu.x; cpu.pc=(cpu.pc+3)&65535
@@ -337,6 +367,9 @@ def verify_record(dll, track, edition):
         return track[(offset//2048)*2352+16+offset%2048]
     image=bytearray(65536)
     image[0x3000:0x4000]=bytes(user_byte(base+a) for a in range(0x3000,0x4000))
+    # The record path now validates the saved stream mappings on return.
+    # This legacy instruction vector starts with the same mapped banks.
+    image[0x3b7e:0x3b82]=bytes.fromhex("81 69 6a 6b")
     assert image[0x34e1:0x34f2]==bytes.fromhex(
         "ad 01 30 8d cc 37 20 2c 3a b0 2a 20 85 37 ad 04 30")
     assert image[0x3a1a:0x3a23]==bytes.fromhex("a9 0b 85 00 a9 30 85 01 60")
@@ -622,8 +655,9 @@ def compare_tail(dll, mem, cpu, mpr, owner):
     else:
         wanted=step_ref(expected,ref)
     cycles=C.c_uint(999)
-    result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
-        C.byref(cpu),C.byref(cycles),mpr,owner)
+    runner=dll.stage_run_boot if owner in (22,23,24) else dll.stage_run_tail
+    result=runner((C.c_uint8*65536).from_buffer(mem),
+        C.byref(cpu),C.byref(cycles),mpr,owner-22 if owner in (22,23,24) else owner)
     assert result and cpu_model.state(cpu)==cpu_model.state(ref) and cycles.value==wanted and mem==expected and list(mpr)==ref_mpr, (
         f"owner={owner} pc={oldpc:04x} result={result} state={cpu_model.state(cpu)} "
         f"expected={cpu_model.state(ref)} cycles={cycles.value}/{wanted} mpr={list(mpr)}/{ref_mpr}")
@@ -1033,6 +1067,245 @@ def verify_resume(dll, track, edition):
     print(f"{edition}: {count} $3561/$367F resume comparisons and guard rejection passed")
 
 
+def verify_record_finish(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x3549:0x354e]==bytes.fromhex("20 9b 32 18 60")
+    outer=[(0,0x3141),(2,0x0080),(4,0x3117),(6,0x4f64),
+           (8,0x4c29),(10,0x4a18),(12,0x42bc),(14,0x429c),(16,0x2468),(18,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    count=0
+    for carry in (0,1):
+        mem=setup(); cpu=cpu_model.CPU(0x3549,0x55,0x12,0x34,carry,0xe0); mpr=mapping()
+        compare_tail(dll,mem,cpu,mpr,21); count+=1
+        assert cpu.pc==0x329b and cpu.sp==0xde
+        assert mem[0x21df:0x21e1]==bytes.fromhex("4b 35")
+        # The nested $329B routine is independently owned. Its return is
+        # represented by the real RTS instruction and its actual frame.
+        cpu.pc=0x354c
+        cpu.sp=0xe0
+        for _ in range(2):
+            compare_tail(dll,mem,cpu,mpr,21); count+=1
+        assert cpu.pc==0x3142 and cpu.sp==0xe2 and not (cpu.p&1)
+    for problem in ("frame","code","mapping"):
+        mem=setup(); cpu=cpu_model.CPU(0x3549,0,0,0,0,0xe0); mpr=mapping()
+        if problem=="frame": mem[0x21e1]^=1
+        elif problem=="code": mem[0x3549]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+        result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,21)
+        assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999
+    print(f"{edition}: {count} $3549 handoff/CLC/RTS comparisons and guard rejection passed")
+
+
+def verify_boot_extension(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    bank_start=(224 if edition=="jp" else 225)+0x3e7
+    start=bank_start*2048
+    image[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                                 for a in range(start,start+8192))
+    assert image[0x329b:0x32a8]==bytes.fromhex("ac 00 30 20 fd 31 b1 00 f0 36 8c 7a 30")
+    assert image[0x32ac:0x32b2]==bytes.fromhex("18 6d 08 30 53 08")
+    assert image[0x4c2a:0x4c30]==bytes.fromhex("b0 03 20 f4 4e 60")
+    outer=[(0,0x354b),(2,0x3141),(4,0x0080),(6,0x3117),(8,0x4f64),
+           (10,0x4c29),(12,0x4a18),(14,0x42bc),(16,0x429c),(18,0x2468),(20,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x3000]=0
+        return mem
+    def mapping(banks=(0x7c,0x7d,0x7e,0x7f)):
+        return (C.c_uint8*8)(0xff,0xf8,0x80,*banks,0)
+    count=0
+    # The descriptor terminator returns directly. The nonzero descriptor
+    # reaches the first nested BSR, whose body is a separate owner.
+    for marker in (0,1):
+        mem=setup(); mem[0x307b]=marker
+        cpu=cpu_model.CPU(0x329b,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+        for _ in range(24):
+            if cpu.pc in (0x354c,0x32a8): break
+            compare_tail(dll,mem,cpu,mpr,22); count+=1
+        else: raise AssertionError(f"329b prefix did not finish: {cpu.pc:04x}")
+        assert cpu.pc==(0x354c if marker==0 else 0x32a8)
+        assert cpu.sp==(0xe2 if marker==0 else 0xe0)
+    # Enter the authentic bank-changing suffix with a controlled accumulator
+    # and original code. Each TAM is compared with the live mapping.
+    for bank in (0x68,0x6c,0x80,0x84):
+        mem=setup(); mem[0x3008]=bank-4
+        mem[0x2000:0x2002]=bytes.fromhex("00 60")
+        mem[0x6001:0x6004]=bytes((5,6,7))
+        cpu=cpu_model.CPU(0x32ac,4,0x12,0,0,0xe0); mpr=mapping()
+        for _ in range(40):
+            if cpu.pc==0x354c: break
+            compare_tail(dll,mem,cpu,mpr,22); count+=1
+        else: raise AssertionError(f"329b remap did not return: {cpu.pc:04x}")
+        assert list(mpr)[3:7]==list(range(bank,bank+4)) and cpu.sp==0xe2
+    # $4C2A has two carry outcomes. The nested call is a handoff, and
+    # the carry-set path returns through the caller's actual frame.
+    for carry in (0,1):
+        mem=setup(); stack(mem,0xe0,[(0,0x4a18),(2,0x42bc),(4,0x429c),
+                                     (6,0x2468),(8,0x401d)])
+        cpu=cpu_model.CPU(0x4c2a,0x55,0x12,0x34,carry,0xe0)
+        mpr=mapping((0x68,0x69,0x6a,0x6b))
+        for _ in range(3):
+            if cpu.pc in (0x4ef4,0x4a19): break
+            compare_tail(dll,mem,cpu,mpr,23); count+=1
+        assert cpu.pc==(0x4a19 if carry else 0x4ef4)
+        assert cpu.sp==(0xe2 if carry else 0xde)
+    for bank in range(0x68,0x85,4):
+        mem=setup(); stack(mem,0xe0,[(0,0x4a18),(2,0x42bc),(4,0x429c),
+                                     (6,0x2468),(8,0x401d)])
+        cpu=cpu_model.CPU(0x4c2a,0,0,0,0,0xe0); mpr=mapping(tuple(range(bank,bank+4)))
+        compare_tail(dll,mem,cpu,mpr,23); count+=1
+    # A taken $4C2C call reaches the live $4EF4 prefix under the same
+    # selected mapping. Stop at its first nested service call.
+    for bank in (0x68,0x84):
+        mem=setup(); stack(mem,0xe0,[(0,0x4c2e),(2,0x4a18),(4,0x42bc),
+                                     (6,0x429c),(8,0x2468),(10,0x401d)])
+        cpu=cpu_model.CPU(0x4ef4,0,0,0,0,0xe0)
+        mpr=mapping(tuple(range(bank,bank+4)))
+        for _ in range(12):
+            if cpu.pc==0x4f31: break
+            compare_tail(dll,mem,cpu,mpr,22); count+=1
+        else: raise AssertionError(f"4EF4 prefix failed: {cpu.pc:04x}")
+        assert cpu.sp==0xde
+    for pc in (0x329b,0x32ac):
+        for problem in ("frame","code","mapping"):
+            mem=setup(); cpu=cpu_model.CPU(pc,0,0,0,0,0xe0); mpr=mapping()
+            if problem=="frame": mem[0x21e1]^=1
+            elif problem=="code": mem[pc]^=1
+            else: mpr[3]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_boot((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,0)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, (hex(pc),problem)
+    # Noncontiguous/unaligned banks, bad frames and code must reject.
+    for problem in ("bank","alignment","frame","code"):
+        mem=setup(); stack(mem,0xe0,[(0,0x4a18),(2,0x42bc),(4,0x429c),
+                                     (6,0x2468),(8,0x401d)])
+        cpu=cpu_model.CPU(0x4c2a,0,0,0,0,0xe0); mpr=mapping((0x68,0x69,0x6a,0x6b))
+        if problem=="bank": mpr[4]^=1
+        elif problem=="alignment":
+            for j in range(4): mpr[3+j]=0x69+j
+        elif problem=="frame": mem[0x21e1]^=1
+        else: mem[0x4c2a]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+        result=dll.stage_run_boot((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,1)
+        assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, problem
+    print(f"{edition}: {count} $329B/$4C2A boot comparisons and guard rejection passed")
+
+
+def verify_boot_services(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    start=((224 if edition=="jp" else 225)+0x3e7)*2048
+    image[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                                 for a in range(start,start+8192))
+    assert image[0x4f31:0x4f48]==bytes.fromhex(
+        "a9 7c 85 02 a9 4d 85 03 ad 7b 4d 0a a8 b1 02 85 00 c8 b1 02 85 01 60")
+    assert image[0x3879:0x38c3]==bytes.fromhex(
+        "b2 00 20 c4 38 18 69 03 a8 ad cc 37 91 00 ad cd 37 c8 91 00 c8 "
+        "a2 01 02 b1 00 02 91 00 c8 e8 02 b1 00 02 91 00 c8 ad d0 37 "
+        "91 00 c8 ad d1 37 91 00 a0 01 18 ad d0 37 71 00 91 00 "
+        "ad d1 37 c8 71 00 91 00 b2 00 1a 92 00 18 60")
+    def mapping(bank):
+        return (C.c_uint8*8)(0xff,0xf8,0x80,*range(bank,bank+4),0)
+    outer=[(0,0x4c24),(2,0x4a18),(4,0x42bc),(6,0x429c),(8,0x2468),(10,0x401d)]
+    count=0
+    # $49B4 selects the stream reader, calls the $4C00 service, then
+    # branches to $49D8. The service itself is outside this verifier.
+    assert image[0x49b4:0x49bb]==bytes.fromhex("44 2b 20 00 4c 80 1d")
+    for edition_bank in (0x81,):
+        mem=image.copy()
+        stack(mem,0xe0,[(0,0x42bc),(2,0x429c),(4,0x4d60),(6,0x401d)])
+        mem[0x201c:0x201e]=bytes.fromhex("7b 4d")
+        cpu=cpu_model.CPU(0x49b4,0x55,0x12,0x34,0,0xe0)
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,edition_bank,0x69,0x6a,0x6b,0)
+        for _ in range(8):
+            if cpu.pc==0x49b6: break
+            compare_tail(dll,mem,cpu,mpr,23); count+=1
+        else: raise AssertionError(f"49B4 reader did not return: {cpu.pc:04x}")
+        assert cpu.sp==0xe0
+        compare_tail(dll,mem,cpu,mpr,23); count+=1
+        assert cpu.pc==0x4c00 and cpu.sp==0xde
+        # Model only the service's RTS boundary here.
+        cpu.sp=0xe0; cpu.pc=0x49b9
+        compare_tail(dll,mem,cpu,mpr,23); count+=1
+        assert cpu.pc==0x49d8
+    for pc in (0x49b4,0x49b6,0x49b9):
+        for problem in ("bank","frame","code"):
+            mem=image.copy()
+            stack(mem,0xe0,[(0,0x42bc),(2,0x429c),(4,0x4d60),(6,0x401d)])
+            cpu=cpu_model.CPU(pc,0,0,0,0,0xe0)
+            mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+            if problem=="bank": mpr[3]=0x80
+            elif problem=="frame": mem[0x21e1]^=1
+            else: mem[0x49b4]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_boot((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,1)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, (hex(pc),problem)
+    # The table reader and its nested byte reader run under each aligned
+    # stream mapping, using the original pointer table.
+    for bank in (0x68,0x6c,0x80,0x84):
+        for index in (0,1,3):
+            mem=image.copy(); stack(mem,0xe0,outer)
+            mem[0x4d7b]=index
+            cpu=cpu_model.CPU(0x4f48,0x55,0x12,0x34,0,0xe0); mpr=mapping(bank)
+            for _ in range(45):
+                if cpu.pc==0x4c25: break
+                compare_tail(dll,mem,cpu,mpr,23); count+=1
+            else: raise AssertionError(f"4F31 failed to return: {cpu.pc:04x}")
+            assert cpu.sp==0xe2
+    # $3879 calls the self-modifying index multiplier at $38C4. The
+    # source record and destination overlap in the same live flat bus.
+    for bank in (0x68,0x84):
+        for index in (0,1,7,0x7f):
+            mem=image.copy()
+            stack(mem,0xe0,[(0,0x4f0d),(2,0x4c2e),(4,0x4a18),(6,0x42bc),
+                             (8,0x429c),(10,0x2468),(12,0x401d)])
+            mem[0x2000:0x2002]=bytes.fromhex("00 60")
+            mem[0x6000]=index
+            cpu=cpu_model.CPU(0x3879,0x55,0x12,0x34,0,0xe0); mpr=mapping(bank)
+            for _ in range(80):
+                if cpu.pc==0x4f0e: break
+                compare_tail(dll,mem,cpu,mpr,24); count+=1
+            else: raise AssertionError(f"3879 failed to return: {cpu.pc:04x}")
+            assert cpu.sp==0xe2
+            assert mem[0x38c3]==((index*2)&255)
+    for bank in (0x68,0x84):
+        mem=image.copy(); stack(mem,0xe0,[(0,0x42bc),(2,0x429c),(4,0x2468),(6,0x401d)])
+        cpu=cpu_model.CPU(0x4a19,0,0,0,0,0xe0); mpr=mapping(bank)
+        compare_tail(dll,mem,cpu,mpr,23); count+=1
+        assert cpu.pc==0x49d8
+    for owner,pc,layout in (
+        (23,0x4f31,[(0,0x4f49),(2,0x4c24),(4,0x4a18),(6,0x42bc),(8,0x429c),(10,0x2468),(12,0x401d)]),
+        (24,0x3879,[(0,0x4f0d),(2,0x4c2e),(4,0x4a18),(6,0x42bc),(8,0x429c),(10,0x2468),(12,0x401d)]),
+        (23,0x4a19,[(0,0x42bc),(2,0x429c),(4,0x2468),(6,0x401d)])):
+        for problem in ("bank","alignment","frame","code"):
+            mem=image.copy(); stack(mem,0xe0,layout)
+            cpu=cpu_model.CPU(pc,0,0,0,0,0xe0); mpr=mapping(0x68)
+            if problem=="bank": mpr[4]^=1
+            elif problem=="alignment":
+                for j in range(4): mpr[3+j]=0x69+j
+            elif problem=="frame": mem[0x21e1]^=1
+            else: mem[pc]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_boot((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,owner-22)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999, (hex(pc),problem)
+    print(f"{edition}: {count} $4F31/$3879/$4A19 service comparisons and guard rejection passed")
+
+
 def main():
     root=Path(__file__).resolve().parents[2]
     p=argparse.ArgumentParser(description=__doc__)
@@ -1060,5 +1333,8 @@ def main():
         verify_backref(dll,track,a.edition)
         verify_transfer(dll,track,a.edition)
         verify_resume(dll,track,a.edition)
+        verify_record_finish(dll,track,a.edition)
+        verify_boot_extension(dll,track,a.edition)
+        verify_boot_services(dll,track,a.edition)
 if __name__=="__main__":
     main()

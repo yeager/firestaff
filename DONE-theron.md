@@ -14916,3 +14916,14 @@ $3D02 with the source and destination mappings checked.
 The $3561 call publishes the live record cursor to the CD transfer registers.
 The native $367F helper returns to $3564 with the original saved mappings
 and caller frames checked. The paired live replay reaches $3564.
+
+## 2026-12-18 — follow the resumed stage dispatcher
+
+The native record path resumes after cursor publication and follows the
+restored bank mapping through $3549, $329B, $4C2A, $4F31, $3879 and $4A19.
+The paired live replay reaches $49B4. Source comparisons cover the nested
+returns, bank changes, service selection and guarded branch paths.
+
+The JP stage probes now bind the original font data. The long idle probe
+checks the same bank-qualified $511B handoff on both editions, and records
+the first scene counter transition only once.
