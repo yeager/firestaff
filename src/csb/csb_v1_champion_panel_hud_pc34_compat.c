@@ -490,7 +490,9 @@ int CSB_ChampionPanel_FormatF0351Skill(int level, int skill, char *out, size_t o
     if (!out || !outSize) return 0;
     out[0] = '\0';
     if (level < 2 || level > 16 || skill < 0 || skill >= 4) return 0;
-    written = snprintf(out, outSize, "%s %s", ranks[level - 2], skills[skill]);
+    /* CEDTDATA.C G0428 pads each rank to 11 characters.
+     * PANEL.C F0351 appends a further space before the skill name. */
+    written = snprintf(out, outSize, "%-11s %s", ranks[level - 2], skills[skill]);
     return written >= 0 && (size_t)written < outSize;
 }
 

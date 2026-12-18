@@ -14819,9 +14819,9 @@ static const char *m11_csb_amiga_f0351_text(
 {
     static const char *const english[] = {
         "FIGHTER", "NINJA", "WIZARD", "PRIEST",
-        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
-        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
-        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+        "NEOPHYTE   ", "NOVICE     ", "APPRENTICE ", "JOURNEYMAN ", "CRAFTSMAN  ",
+        "ARTISAN    ", "ADEPT      ", "EXPERT     ", "` MASTER   ", "a MASTER   ",
+        "b MASTER   ", "c MASTER   ", "d MASTER   ", "e MASTER   ", "ARCHMASTER "
     };
     static const char *const statistics[] = {
         "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"

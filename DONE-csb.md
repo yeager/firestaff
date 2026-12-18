@@ -3916,3 +3916,10 @@ uses C06/C13 frames instead of the D1L frames. The focused linked
 production probe passed on trv2 after reproducing 16 failures. Original
 Amiga GRAPHICS.DAT positions were checked for all four wall sets.
 Full interactive visual comparison remains open.
+
+## CSB English statistics spacing
+
+The FM Towns and Amiga F0351 paths preserve the 11-character rank
+field from CEDTDATA.C before the separator and skill name. The focused
+champion-panel test passed on trv2 after reproducing the spacing failure.
+Original raster comparison remains open.

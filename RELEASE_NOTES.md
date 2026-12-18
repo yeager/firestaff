@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve source spacing in CSB English statistics panels.
+
 - Correct CSB FM Towns entrance door offsets and Amiga stair graphics.
 
 - Correct native CSB F31/Amiga HUD bar shadows.

@@ -427,11 +427,11 @@ static void test_f0351_skill_spacing(void)
 {
     char line[40];
     assert(CSB_ChampionPanel_FormatF0351Skill(2, 0, line, sizeof(line)));
-    assert(!strcmp(line, "NEOPHYTE FIGHTER"));
+    assert(!strcmp(line, "NEOPHYTE    FIGHTER"));
     assert(CSB_ChampionPanel_FormatF0351Skill(3, 1, line, sizeof(line)));
-    assert(!strcmp(line, "NOVICE NINJA"));
+    assert(!strcmp(line, "NOVICE      NINJA"));
     assert(CSB_ChampionPanel_FormatF0351Skill(16, 3, line, sizeof(line)));
-    assert(!strcmp(line, "ARCHMASTER WIZARD"));
+    assert(!strcmp(line, "ARCHMASTER  WIZARD"));
     assert(!CSB_ChampionPanel_FormatF0351Skill(1, 0, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 4, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 0, line, 4));
