@@ -20465,7 +20465,16 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
     }
 }
 
-static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
+/* F2275 ends in F0740, which pauses the CD device without losing its
+ * position. Keep the CD owner independent of the animation's visual buffers. */
+static void m11_csb_pause_fmtowns_title_cdda(M11_GameViewState *state)
+{
+    if (state && state->csbFmtownsCddaPlaying && !state->csbFmtownsCddaPaused &&
+        M11_Audio_PauseCdda(&state->audioState))
+        state->csbFmtownsCddaPaused = 1;
+}
+
+static void m11_csb_release_fmtowns_title_visual(M11_GameViewState *state)
 {
     if (state && state->csbFmtownsSwooshActive) {
         (void)M11_Audio_StopDm2MacMovie(&state->audioState);
@@ -20474,15 +20483,6 @@ static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
         state->csbFmtownsSwooshAccumulatorUs = 0u;
     }
     if (!state) return;
-    /* F2275 ends in F0740_MUSIC_Pause (ANIM.C line 2329). The title owner
-     * then releases its stream at the SWITCHTW boundary, so this is a stop,
-     * not the F0738 resume path used for a temporary music-off transition. */
-    if (state->csbFmtownsCddaPlaying) {
-        (void)M11_Audio_StopCdda(&state->audioState);
-        state->csbFmtownsCddaPlaying = 0;
-        state->csbFmtownsCddaPaused = 0;
-    }
-    state->csbFmtownsCddaSourceTicksRemaining = 0u;
     free(state->csbFmtownsTitleBytes);
     state->csbFmtownsTitleBytes = NULL;
     state->csbFmtownsTitleByteCount = 0u;
@@ -20497,6 +20497,18 @@ static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
     state->csbFmtownsStoryActive = 0;
     state->csbFmtownsEndingActive = 0;
     state->csbFmtownsEndingFinished = 0;
+}
+
+static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
+{
+    if (!state) return;
+    if (state->csbFmtownsCddaPlaying) {
+        (void)M11_Audio_StopCdda(&state->audioState);
+        state->csbFmtownsCddaPlaying = 0;
+        state->csbFmtownsCddaPaused = 0;
+    }
+    state->csbFmtownsCddaSourceTicksRemaining = 0u;
+    m11_csb_release_fmtowns_title_visual(state);
 }
 
 static void m11_csb_release_fmtowns_switch(M11_GameViewState *state)
@@ -21927,7 +21939,10 @@ static int m11_csb_bind_fmtowns_title(M11_GameViewState *state,
     if (!m11_csb_is_fmtowns_profile(profile) ||
         (!profile->asset_root[0] && (!packed_bytes || packed_size == 0u)))
         return 0;
-    m11_csb_release_fmtowns_title(state);
+    /* A new ANM owner may follow F0740 or F0750. Its first TR, if
+     * present, replaces the paused disc track through F0719. */
+    m11_csb_pause_fmtowns_title_cdda(state);
+    m11_csb_release_fmtowns_title_visual(state);
     m11_csb_release_fmtowns_switch(state);
     m11_dm2_release_fmtowns_title(state);
     if (packed_bytes && packed_size != 0u) {
@@ -22108,8 +22123,9 @@ static int m11_csb_present_fmtowns_title(M11_GameViewState *state,
  * F2275 ends or accepts a permitted STORY key. */
 static void m11_csb_finish_fmtowns_standalone_animation(M11_GameViewState *state)
 {
+    m11_csb_pause_fmtowns_title_cdda(state);
     if (m11_csb_bind_fmtowns_switch(state, state->csbFmtownsSwitchReturnLanguage)) {
-        m11_csb_release_fmtowns_title(state);
+        m11_csb_release_fmtowns_title_visual(state);
     } else {
         state->csbFmtownsTitleFinished = 1;
     }
@@ -22155,12 +22171,7 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
              * termination. Keep the final original frame visible until the
              * host's normal return-to-launcher action releases this view;
              * do not route a victory through SWITCHTW or a PC34 end screen. */
-            if (state->csbFmtownsCddaPlaying) {
-                (void)M11_Audio_StopCdda(&state->audioState);
-                state->csbFmtownsCddaPlaying = 0;
-                state->csbFmtownsCddaPaused = 0;
-            }
-            state->csbFmtownsCddaSourceTicksRemaining = 0u;
+            m11_csb_pause_fmtowns_title_cdda(state);
             state->csbFmtownsTitleFinished = 1;
             state->csbFmtownsEndingFinished = 1;
         } else {

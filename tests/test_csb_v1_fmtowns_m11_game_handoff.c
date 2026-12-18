@@ -4350,6 +4350,37 @@ int main(void)
     }
     CHECK(view.csbFmtownsSwitchVblanksRemaining == 0u,
           "F31 Story return observes the source SWITCHTW VBlank wait");
+    {
+        /* Synthetic CDDA isolates F0740 from the optional original CUE/BIN.
+         * Force the active ANM to EOF after binding it, then use the real
+         * idle handoff. Pausing must preserve the stream and source position. */
+        static const uint8_t pcm[4096] = {0};
+        int bound = M11_GameView_HandlePointerButton(
+            &view, (int)(story_button->x + story_button->width / 2u),
+            (int)(story_button->y + story_button->height / 2u),
+            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW;
+        int played = bound && M11_Audio_PlayCdda(&view.audioState, pcm,
+                                                 sizeof(pcm), 1);
+        CHECK(played, "F31 Story completion opens synthetic CDDA transport");
+        if (played) {
+            view.csbFmtownsCddaPlaying = 1;
+            view.csbFmtownsCddaPaused = 0;
+            view.csbFmtownsCddaSourceTicksRemaining = 123u;
+            view.csbFmtownsTitlePlayback.offset = view.csbFmtownsTitlePlayback.size;
+            view.csbFmtownsFrameTimerARemaining = 1u;
+            for (tick = 0u; tick < 4u && !view.csbFmtownsSwitchBound; ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(view.csbFmtownsSwitchBound && view.csbFmtownsCddaPlaying &&
+                      view.csbFmtownsCddaPaused && view.audioState.cddaPlaying &&
+                      view.audioState.cddaPaused &&
+                      view.csbFmtownsCddaSourceTicksRemaining == 123u,
+                  "F31 F0740 pauses CDDA without discarding its position");
+            (void)M11_Audio_StopCdda(&view.audioState);
+            view.csbFmtownsCddaPlaying = 0;
+            view.csbFmtownsCddaPaused = 0;
+            view.csbFmtownsCddaSourceTicksRemaining = 0u;
+        }
+    }
     memset(&direct_session, 0, sizeof(direct_session));
     memset(&direct_runtime, 0, sizeof(direct_runtime));
     CHECK(csb_v1_boot_startup_runtime_asset_session_open_pc34(
