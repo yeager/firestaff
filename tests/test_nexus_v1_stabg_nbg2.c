@@ -85,11 +85,22 @@ int main(void)
     if (!nexus_v1_vdp2_scene_decode_nbg2(before, &input, &receipt)) goto manager_done;
     /* Frame 300 contains maps 1 and 6 at cells (1,0) and (9,0).
      * Replace only those names with independently allocated source tiles. */
-    memcpy(vram + 0x20000, panels->characters, 2 * 48 * 64);
-    memcpy(cram, panels->cram, sizeof(panels->cram));
-    for (slot = 0; slot < 2; ++slot) for (y = 0; y < 6; ++y)
-        memcpy(vram + 0x60000 + (y * 64 + 1 + slot * 8) * 4,
-               panels->names[slot][y], 8 * 4);
+    {
+        uint8_t saved = panels->names[0][0][0][0];
+        panels->names[0][0][0][0] = 1;
+        if (nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x60000, 1, 0))
+            goto manager_done;
+        panels->names[0][0][0][0] = saved;
+        if (nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x20000, 1, 0) ||
+            nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x60000, 40, 0) ||
+            fingerprint(vram, 0x80000) != UINT64_C(0x1bca631b6500a9c6) ||
+            fingerprint(cram, 4096) != UINT64_C(0x54057c8d63f03f81))
+            goto manager_done;
+    }
+    /* Build the two-slot variant to preserve the captured empty slots. */
+    if (!nexus_v1_stabg_nbg2_build(panels, &manager, maps, 2, 0x20000) ||
+        !nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x60000, 1, 0))
+        goto manager_done;
     if (!nexus_v1_vdp2_scene_decode_nbg2(after, &input, &receipt)) goto manager_done;
     for (y = 0; y < 48; ++y) for (x = 8; x < 136; ++x) {
         size_t p = y * 320 + x;

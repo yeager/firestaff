@@ -14,6 +14,7 @@ typedef struct {
     uint8_t characters[NEXUS_STABG_NBG2_MAX_SLOTS * NEXUS_STABG_NBG2_TILES_PER_SLOT][64];
     uint8_t cram[512];
     size_t slot_count;
+    uint32_t character_base;
 } Nexus_V1_StabgNbg2Panels;
 
 /* Build 8bpp NBG2 character data and two-word names from the cached,
@@ -24,5 +25,14 @@ typedef struct {
 int nexus_v1_stabg_nbg2_build(Nexus_V1_StabgNbg2Panels *output,
     const Nexus_UI_Manager *manager, const int *maps, size_t count,
     uint32_t character_base);
+
+/* Copy the generated tiles into a caller-reserved 64x64 two-word name
+ * page and VRAM character span. The caller grants the first 512 CRAM bytes.
+ * All addresses are byte offsets. The page and character span must not
+ * overlap. Buffers must not alias each other or the source. Failure leaves
+ * both memories unchanged. Register configuration remains with the caller. */
+int nexus_v1_stabg_nbg2_upload(const Nexus_V1_StabgNbg2Panels *panels,
+    uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size,
+    uint32_t name_page_base, unsigned first_column, unsigned first_row);
 
 #endif

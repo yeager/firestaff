@@ -24,6 +24,7 @@ int nexus_v1_stabg_nbg2_build(Nexus_V1_StabgNbg2Panels *output,
     }
     memset(&result, 0, sizeof(result));
     result.slot_count = count;
+    result.character_base = character_base;
     for (i = 0; i < 256U; ++i) {
         uint16_t color = surface->source_palette_bgr555[i];
         result.cram[i * 2U] = (uint8_t)(color >> 8U);
@@ -42,5 +43,41 @@ int nexus_v1_stabg_nbg2_build(Nexus_V1_StabgNbg2Panels *output,
         }
     }
     *output = result;
+    return 1;
+}
+
+int nexus_v1_stabg_nbg2_upload(const Nexus_V1_StabgNbg2Panels *panels,
+    uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size,
+    uint32_t name_page_base, unsigned first_column, unsigned first_row)
+{
+    size_t slot, x, y, tile, bytes;
+    uint32_t base;
+    if (!panels || !vram || !cram || vram_size != 0x80000U ||
+        cram_size != 4096U || !panels->slot_count ||
+        panels->slot_count > NEXUS_STABG_NBG2_MAX_SLOTS ||
+        (name_page_base & 0x3fffU) || name_page_base > 0x80000U - 0x4000U ||
+        first_column > 64U - panels->slot_count * 8U || first_row > 64U - 6U)
+        return 0;
+    base = panels->character_base;
+    bytes = panels->slot_count * NEXUS_STABG_NBG2_TILES_PER_SLOT * 64U;
+    if ((base & 31U) || base >= 0x80000U || bytes > 0x80000U - base ||
+        (base < name_page_base + 0x4000U && name_page_base < base + bytes))
+        return 0;
+    /* Validate names before writing either destination. */
+    for (slot = 0; slot < panels->slot_count; ++slot)
+        for (y = 0; y < 6U; ++y) for (x = 0; x < 8U; ++x) {
+            const uint8_t *name = panels->names[slot][y][x];
+            uint32_t address;
+            tile = slot * 48U + y * 8U + x;
+            address = (((uint32_t)name[2] << 8U) | name[3]) * 32U;
+            if (name[0] || name[1] || address != base + tile * 64U) return 0;
+        }
+    memcpy(vram + base, panels->characters, bytes);
+    memcpy(cram, panels->cram, sizeof(panels->cram));
+    for (slot = 0; slot < panels->slot_count; ++slot)
+        for (y = 0; y < 6U; ++y)
+            memcpy(vram + name_page_base +
+                   ((first_row + y) * 64U + first_column + slot * 8U) * 4U,
+                   panels->names[slot][y], 8U * 4U);
     return 1;
 }

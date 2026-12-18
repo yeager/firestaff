@@ -2614,6 +2614,12 @@ The caller supplies the character VRAM address and owns the map placement,
 palette reservation and display registers. The builder does not establish
 live slot selection or upload timing.
 
+`nexus_v1_stabg_nbg2_upload` copies the generated data into a reserved
+64x64 name page, character span and the first 512 CRAM bytes. It checks
+address bounds, name consistency and overlap before changing memory.
+The caller supplies the page offset and first cell and configures the
+matching registers. The reserved memory must belong to this upload.
+
 The `nexus_v1_stabg_nbg2_real` test checks all four generated panels and
 compares the first two with the authentic frame-300 NBG2 pixels using
 independently allocated character data. Set `FIRESTAFF_NEXUS_STABG_FILE`
