@@ -1,3 +1,11 @@
+## DM2 DOS eye skill and ability labels (2026-12-18)
+
+The empty-hand eye view draws source GDAT labels, class names, levels and
+abilities using native rectangle anchors and font data. A focused original-GDAT
+probe checked 99 label pixels with injected values. Full framebuffer parity,
+transient skill highlighting, random enchantment bonuses and item survey remain
+open.
+
 ## DM2 DOS inventory eye control (2026-12-18)
 
 The eye control follows the source press/release lifetime and uses the

@@ -1631,6 +1631,50 @@ static int dos_inventory_eye_hold_check(
     }
     memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (dm2_v1_runtime_get_leader_hand_object() == 0u ||
+        dm2_v1_runtime_get_leader_hand_object() == 0xffffu) {
+        const uint8_t *font = NULL;
+        uint32_t font_hash = 0u;
+        DM2_V1_InterfacePalette palette;
+        DM2_V1_GdatNameReceipt strength;
+        DM2_V1_GdatRaw4BlitPlacement labels, values;
+        int checked = 0, mismatches = 0;
+        if (!dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                &font, &font_hash) || !font || !font_hash ||
+            !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
+                &palette) ||
+            !dm2_v1_query_cmdstr_name_receipt(loader, 7, 0, 0x21, &strength) ||
+            !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, 0x22d, 1, 1, &labels) ||
+            !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, 0x22f, 1, 1, &values)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        /* Compare foreground pixels of the first ability label at its
+         * source baseline. The skill rows may vary with the selected hero. */
+        for (size_t i = 0; strength.text[i]; ++i) {
+            unsigned ch = (unsigned char)strength.text[i];
+            if (ch >= 128u) continue;
+            for (int row = 0; row < 5; ++row)
+                for (int col = 0; col < 5; ++col) {
+                    int px = labels.destination.x + (int)i * 6 + col;
+                    int py = values.destination.y - 4 + row;
+                    if (!(font[row * 128 + ch] & (0x10u >> col)) ||
+                        px < 0 || px >= M11_FB_WIDTH ||
+                        py < 0 || py >= M11_FB_HEIGHT) continue;
+                    ++checked;
+                    mismatches += framebuffer[py * M11_FB_WIDTH + px] !=
+                                  palette.palette16[13];
+                }
+        }
+        if (!checked || mismatches) {
+            fprintf(stderr, "DM2 DOS skill label pixels: checked=%d mismatches=%d\n",
+                    checked, mismatches);
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+    }
     for (int row = 0; row < placement.destination.h; ++row) {
         for (int col = 0; col < placement.destination.w; ++col) {
             uint8_t index = pixels[(size_t)(placement.source_y + row) *

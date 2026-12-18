@@ -156,6 +156,16 @@ typedef struct {
     uint8_t hand_cooldown[3];
 } DM2_V1_RuntimeSourceHeroStateReceipt;
 
+/* Read-only inputs to SKW_24a5_1532's inventory-eye skill panel. */
+typedef struct {
+    int16_t current[DM2_NUM_ABILITIES];
+    int16_t maximum[DM2_NUM_ABILITIES];
+    int16_t major_skill_level[4];
+} DM2_V1_RuntimeInventorySkillPanel;
+
+int dm2_v1_runtime_get_inventory_skill_panel(
+    DM2_V1_RuntimeInventorySkillPanel *out_panel);
+
 /* Source DB4 movement committed by the timer's MOVE_RECORD_TO owner. This
  * receipt is published only after the full relocation transaction commits. */
 typedef struct DM2_V1_RuntimeCreatureMovementReceipt {

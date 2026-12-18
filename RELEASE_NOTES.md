@@ -3,6 +3,9 @@
 - Preserve DM1 wall sensor precedence over earlier wall text.
 
 - Correct DM2 DOS inventory-eye press/release and native eye image placement.
+- Draw the DM2 DOS inventory-eye skill and ability panel with source GDAT
+  text, font, palette and rectangle anchors. Transient skill highlighting
+  and random enchantment bonuses still need source-state integration.
 
 - Correct DM1 viewport wall sensor ordering, including zero ornament ordinals and sensors after champion portraits.
 

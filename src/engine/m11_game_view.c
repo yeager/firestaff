@@ -96024,6 +96024,114 @@ static void m11_draw_dm2_inventory_eye(
     dm2_v1_asset_free_pixels(pixels);
 }
 
+/* SKW_24a5_1532 (SKWINDOS/dm2bya.cpp:1995) uses the source
+ * RAW4 anchors and DRAW_VP_STR's transparent, five-pixel font. */
+static void m11_draw_dm2_panel_string(
+    uint8_t *framebuffer, int width, int height, const uint8_t *font,
+    const uint8_t *palette, int x, int baseline, const char *text, int color)
+{
+    if (!framebuffer || !font || !palette || !text || color < 0 || color >= 16)
+        return;
+    for (size_t i = 0; i < 32u && text[i]; ++i) {
+        unsigned ch = (unsigned char)text[i];
+        if (ch >= 128u) continue;
+        for (int row = 0; row < 5; ++row) {
+            uint8_t bits = font[row * 128 + ch];
+            for (int col = 0; col < 5; ++col) {
+                int px = x + (int)i * 6 + col;
+                int py = baseline - 4 + row;
+                if ((bits & (0x10u >> col)) && px >= 0 && px < width &&
+                    py >= 0 && py < height)
+                    framebuffer[(size_t)py * (size_t)width + (size_t)px] =
+                        palette[color];
+            }
+        }
+    }
+}
+
+static int m11_draw_dm2_dos_skill_panel(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width, int height,
+    const DM2_V1_AssetLoader *loader)
+{
+    /* Source table1d6712[level+4], for levels 2..16. */
+    static const uint8_t skill_text[15] = {
+        4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+    };
+    const DM2_V1_BootProfile *profile;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_RuntimeInventorySkillPanel panel;
+    DM2_V1_GdatRaw4BlitPlacement labels, values;
+    int y;
+    if (!state || !framebuffer || !loader ||
+        !(profile = (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        !dm2_v1_runtime_get_inventory_skill_panel(&panel) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                         &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x22d, 1, 1, &labels) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x22f, 1, 1, &values))
+        return 0;
+    y = labels.destination.y;
+    for (int skill = 0; skill < 4; ++skill) {
+        int level = panel.major_skill_level[skill];
+        DM2_V1_GdatNameReceipt name;
+        if (level <= 1) continue;
+        if (level > 16) level = 16;
+        if (dm2_v1_query_cmdstr_name_receipt(loader, 7, 0,
+                                              skill_text[level - 2], &name)) {
+            /* SKW_FORMAT_SKSTR expands byte 1 followed by '1' through
+             * SKW_QUERY_GDAT_TEXT(7, ddata.v1e0994, ..., 0). */
+            char *token = strchr(name.text, 1);
+            if (token && token[1] == '1') {
+                DM2_V1_GdatNameReceipt class_name;
+                char expanded[DM2_V1_CMDSTR_TEXT_CAP * 2u];
+                if (dm2_v1_query_cmdstr_name_receipt(
+                        loader, 7, 0, skill, &class_name)) {
+                    *token = '\0';
+                    snprintf(expanded, sizeof(expanded), "%s%s%s",
+                             name.text, class_name.text, token + 2);
+                    m11_draw_dm2_panel_string(framebuffer, width, height,
+                        font, palette.palette16, labels.destination.x, y,
+                        expanded, 13);
+                }
+            }
+        }
+        y += 7; /* ddata.strxplus */
+    }
+    y = values.destination.y;
+    for (int ability = 1; ability <= 6; ++ability) {
+        DM2_V1_GdatNameReceipt name;
+        DM2_V1_SkprojectFmtNumReceipt current, maximum;
+        char max_text[6] = "/";
+        int color = panel.current[ability] < panel.maximum[ability] ? 8 :
+                    panel.current[ability] > panel.maximum[ability] ? 7 : 13;
+        if (dm2_v1_query_cmdstr_name_receipt(loader, 7, 0,
+                                              0x20 + ability, &name))
+            m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                palette.palette16, labels.destination.x, y, name.text, 13);
+        if (dm2_v1_skproject_fmt_num((uint16_t)panel.current[ability], 1, 3,
+                                      &current) &&
+            dm2_v1_skproject_fmt_num((uint16_t)panel.maximum[ability], 1, 3,
+                                      &maximum)) {
+            memcpy(max_text + 1, maximum.returned_text, 4);
+            m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                palette.palette16, values.destination.x, y,
+                current.returned_text, color);
+            m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                palette.palette16, values.destination.x + 18, y, max_text, 13);
+        }
+        y += 7;
+    }
+    return 1;
+}
+
 static int m11_draw_dm2_source_inventory_status(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
@@ -96266,9 +96374,17 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
-        (void)m11_draw_dm2_source_inventory_status(
-            state, framebuffer, framebuffer_width, framebuffer_height,
-            loader, &survey);
+        if (is_dos && state->dm2State.inventoryEyeHeld &&
+            (dm2_v1_runtime_get_leader_hand_object() == 0u ||
+             dm2_v1_runtime_get_leader_hand_object() == 0xffffu)) {
+            (void)m11_draw_dm2_dos_skill_panel(
+                state, framebuffer, framebuffer_width, framebuffer_height,
+                loader);
+        } else {
+            (void)m11_draw_dm2_source_inventory_status(
+                state, framebuffer, framebuffer_width, framebuffer_height,
+                loader, &survey);
+        }
         if (is_dos)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);

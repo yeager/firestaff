@@ -7,9 +7,17 @@ synthetic M11 state. A separate original-media probe verified both 16x16
 IMG9 images and their placement. The full DOS M11 real-media test still
 stops at an earlier portrait-status check when linked to older libraries,
 so the new framebuffer check has not yet been reached in that configuration.
-The detailed item survey and skill panel shown while the eye is held remain
-unimplemented. Verify those panels and the full runtime path before claiming
-eye-flow parity. References: SKWINDOS/dm2byb.cpp:948-965
+The DOS empty-hand skill panel now draws source GDAT labels, class names,
+levels and abilities at RAW4 anchors. A focused original-GDAT probe with
+injected panel values checked 99 label pixels without mismatches. The
+source's transient skill-change highlighting and random enchantment bonus
+are not represented by this read-only presentation query. The full runtime
+framebuffer test has not yet been reached with the older linked libraries.
+The detailed item survey remains unimplemented. Verify it and the full
+runtime path before claiming eye-flow parity. References:
+SKWINDOS/dm2bya.cpp:1995-2058 SKW_24a5_1532 and
+SKWINDOS/dm2byf.cpp:716-810 SKW_DRAW_ITEM_SURVEY,
+SKWINDOS/dm2byb.cpp:948-965
 SKW_CLICK_INVENTORY_EYE and dm2bye.cpp:1095-1129
 SKW_DRAW_PLAYER_STAT_DISP.
 

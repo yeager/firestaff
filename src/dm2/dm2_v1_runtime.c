@@ -27918,6 +27918,37 @@ int dm2_v1_runtime_get_source_hero_state(
     return 1;
 }
 
+int dm2_v1_runtime_get_inventory_skill_panel(
+    DM2_V1_RuntimeInventorySkillPanel *out_panel)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_HeroSkills skills;
+    DM2_V1_Hero hero;
+    int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (!out_panel || champion < 0) return 0;
+    hero = rt->source_party.hero[champion];
+    memset(out_panel, 0, sizeof(*out_panel));
+    for (int a = 0; a < DM2_NUM_ABILITIES; ++a) {
+        /* A presentation query must not consume the game's random stream.
+         * The source's temporary enchantment bonus is random when active. */
+        int current = (int)hero.ability[a][0] + hero.eability[a];
+        int maximum = hero.ability[a][1];
+        out_panel->current[a] = (int16_t)(current < 10 ? 10 :
+                                        current > 220 ? 220 : current);
+        out_panel->maximum[a] = (int16_t)(maximum < 10 ? 10 :
+                                        maximum > 220 ? 220 : maximum);
+    }
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor) {
+            skills.skill[major * 4 + minor] = hero.skill[major][minor];
+            skills.sbonus[major * 4 + minor] = hero.sbonus[major][minor];
+        }
+    for (int major = 0; major < 4; ++major)
+        out_panel->major_skill_level[major] = dm2_v1_query_player_skill_lv(
+            &skills, major, 1, rt->source_sleeping != 0);
+    return 1;
+}
+
 int dm2_v1_runtime_last_creature_movement_receipt(
     DM2_V1_RuntimeCreatureMovementReceipt *out_receipt) {
     if (!out_receipt || !g_dm2_runtime.last_creature_movement.sequence) {
