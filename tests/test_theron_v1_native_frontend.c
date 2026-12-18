@@ -74,14 +74,14 @@ int main(int argc,char **argv)
         bool stage_product_end=false,stage_row=false,stage_bank80=false;
         bool stage_stream=false,stage_object=false,stage_object_return=false;
         bool stage_next_object=false,stage_next_return=false,stage_third_object=false;
-        bool stage_control_done=false,stage_control_return=false,stage_graphics_return=false,stage_next_logic=false,stage_sprite_return=false,stage_list_return=false,stage_sprite_record_return=false,stage_pointer_return=false,stage_scene_call=false,stage_scene_return=false,stage_scene_sub=false;
+        bool stage_control_done=false,stage_control_return=false,stage_graphics_return=false,stage_next_logic=false,stage_sprite_return=false,stage_list_return=false,stage_sprite_record_return=false,stage_pointer_return=false,stage_scene_call=false,stage_scene_return=false,stage_scene_sub=false,stage_sprite_palette=false,stage_sprite_palette_return=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
             0x40cf,0x40e4,0x313f,0x36cc,0x37d8,0xe009
         };
         size_t idle_return_index=0;
-        bool idle_scene_tail=false, idle_scene_count=false, idle_scene_call=false, idle_scene_return=false, idle_scene_sub=false;
+        bool idle_scene_tail=false, idle_scene_count=false, idle_scene_call=false, idle_scene_return=false, idle_scene_sub=false, idle_sprite_palette=false, idle_sprite_return=false;
         uint8_t idle_count_before=0;
         unsigned frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
@@ -116,7 +116,9 @@ int main(int argc,char **argv)
                 }
                 if (idle_scene_count && pc==0x5ddbu) idle_scene_call=true;
                 if (idle_scene_call && pc==0x5d4fu) idle_scene_return=true;
-                if (idle_scene_return && pc==0x5d93u) { idle_scene_sub=true; break; }
+                if (idle_scene_return && pc==0x5d93u) idle_scene_sub=true;
+                if (idle_scene_sub && pc==0x5e0eu) idle_sprite_palette=true;
+                if (idle_sprite_palette && pc==0x5d68u) { idle_sprite_return=true; break; }
             }
             if (pc==0x4910u) selected=true;
             if (selected && pc==0x40e4u) cleared=true;
@@ -176,7 +178,9 @@ int main(int argc,char **argv)
             if (stage_sprite_record_return && pc==0x5d1cu) stage_pointer_return=true;
             if (stage_pointer_return && pc==0x5ddbu) stage_scene_call=true;
             if (stage_scene_call && pc==0x5d4fu) stage_scene_return=true;
-            if (stage_scene_return && pc==0x5d93u) { stage_scene_sub=true; break; }
+            if (stage_scene_return && pc==0x5d93u) stage_scene_sub=true;
+            if (stage_scene_sub && pc==0x5e0eu) stage_sprite_palette=true;
+            if (stage_sprite_palette && pc==0x5d68u) { stage_sprite_palette_return=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -195,13 +199,13 @@ int main(int argc,char **argv)
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
         if (idle_stage) {
-            assert(frames && idle_call && nested && scanned && descriptor && service && transfer && cd_call && cd_return && tail_clear && tail_return && caller_return && idle_scene_tail && idle_scene_count && idle_scene_call && idle_scene_return && idle_scene_sub);
+            assert(frames && idle_call && nested && scanned && descriptor && service && transfer && cd_call && cd_return && tail_clear && tail_return && caller_return && idle_scene_tail && idle_scene_count && idle_scene_call && idle_scene_return && idle_scene_sub && idle_sprite_palette && idle_sprite_return);
             assert(ram[0x5a]==0);
             assert(idle_return_index==sizeof idle_return_path/sizeof idle_return_path[0]);
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
