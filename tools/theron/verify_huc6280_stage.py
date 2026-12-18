@@ -83,6 +83,8 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==17) r=loaded_stage_record_3c96(&b,cpu,cycles);
     if (owner==18) r=loaded_stage_record_3cbc(&b,cpu,cycles);
     if (owner==19) r=loaded_stage_record_3d02(&b,cpu,cycles);
+    if (owner==20) r=loaded_stage_record_3561(&b,cpu,cycles);
+
 
     if (owner==10) r=loaded_stage_record_3c2a(&b,cpu,cycles);
     memcpy(mpr,b.mpr,8);
@@ -101,7 +103,7 @@ def compile_stage(source, loaded_source, include, cc, work):
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02"))
+        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -996,6 +998,41 @@ def verify_transfer(dll, track, edition):
     print(f"{edition}: {count} $3D02 TII/return comparisons and guard rejection passed")
 
 
+def verify_resume(dll, track, edition):
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x3561:0x3565]==bytes.fromhex("20 7f 36 60")
+    assert image[0x367f:0x3692]==bytes.fromhex(
+        "ad 7c 3b 8d 06 30 8d d0 37 ad 7d 3b 8d 07 30 8d d1 37 60")
+    outer=[(0,0x3548),(2,0x3141),(4,0x0080),(6,0x3117),(8,0x4f64),
+           (10,0x4c29),(12,0x4a18),(14,0x42bc),(16,0x429c),(18,0x2468),(20,0x401d)]
+    def setup():
+        mem=image.copy(); stack(mem,0xe0,outer)
+        mem[0x3b7e:0x3b82]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x3b7c:0x3b7e]=bytes.fromhex("56 34")
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    mem=setup(); cpu=cpu_model.CPU(0x3561,0x55,0x12,0x34,0,0xe0); mpr=mapping()
+    count=0
+    while cpu.pc!=0x3564 and count<12:
+        compare_tail(dll,mem,cpu,mpr,20); count+=1
+    assert cpu.pc==0x3564 and cpu.sp==0xe0 and cpu.a==0x34
+    assert mem[0x3006:0x3008]==mem[0x37d0:0x37d2]==bytes.fromhex("56 34")
+    for pc,sp,layout in ((0x3561,0xe0,outer),(0x367f,0xde,[(0,0x3563)]+[(o+2,v) for o,v in outer])):
+        for corrupt in ("frame","code","mapping"):
+            mem=setup(); stack(mem,sp,layout); cpu=cpu_model.CPU(pc,0,0,0,0,sp); mpr=mapping()
+            if corrupt=="frame": mem[0x2100|((sp+1)&255)]^=1
+            elif corrupt=="code": mem[pc]^=1
+            else: mpr[3]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); cycles=C.c_uint(999)
+            result=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,20)
+            assert not result and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and cycles.value==999
+    print(f"{edition}: {count} $3561/$367F resume comparisons and guard rejection passed")
+
+
 def main():
     root=Path(__file__).resolve().parents[2]
     p=argparse.ArgumentParser(description=__doc__)
@@ -1022,5 +1059,6 @@ def main():
         verify_header(dll,track,a.edition)
         verify_backref(dll,track,a.edition)
         verify_transfer(dll,track,a.edition)
+        verify_resume(dll,track,a.edition)
 if __name__=="__main__":
     main()

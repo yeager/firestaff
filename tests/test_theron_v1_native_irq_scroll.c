@@ -1018,6 +1018,73 @@ static void check_stage_3d02(FILE *f,unsigned sector)
     free(before); free(cd);
 }
 
+/* $3561 publishes the source cursor through the $367F helper. The code
+ * comes from the original stage payload. The cursor and call frame are
+ * explicit test inputs, and do not claim a live gameplay state. */
+static void check_stage_3561(FILE *f,bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned sector=(jp ? 224u : 225u)+0x3e3u;
+    for (unsigned i=0;i<2;i++) {
+        assert(!fseek(f,(long)(sector+i)*2352+16,SEEK_SET));
+        assert(fread(ram+0x1000u+i*2048u,1,2048,f)==2048);
+    }
+    static const uint8_t stack[]={0x48,0x35,0x41,0x31,0x80,0x00,0x17,0x31,
+        0x64,0x4f,0x29,0x4c,0x18,0x4a,0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    memcpy(ram+0x1ec,stack,sizeof stack);
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    memcpy(ram+0x1b7e,mpr+3,4);
+    ram[0x1b7c]=ram[0x1002]; ram[0x1b7d]=ram[0x1003];
+    uint8_t lo=ram[0x1b7c],hi=ram[0x1b7d];
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu cpu={.pc=0x3561,.sp=0xeb,.p=1};
+    unsigned cycles;
+    for (unsigned j=0;j<4;j++) {
+        ram[0x1561u+j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); ram[0x1561u+j]^=1;
+    }
+    for (unsigned j=0;j<sizeof stack;j++) {
+        if (j==5 || j>=18) continue; /* Beyond the checked outer frame. */
+        ram[0x1ecu+j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); ram[0x1ecu+j]^=1;
+    }
+    for (unsigned j=0;j<8;j++) {
+        bus.mpr[j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); bus.mpr[j]^=1;
+    }
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x367f && cpu.sp==0xe9 && cycles==7);
+    assert(ram[0x1ea]==0x63 && ram[0x1eb]==0x35);
+    for (unsigned j=0;j<19;j++) {
+        ram[0x167fu+j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); ram[0x167fu+j]^=1;
+    }
+    for (unsigned j=0;j<2;j++) {
+        ram[0x1eau+j]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&copy,sizeof cpu)); ram[0x1eau+j]^=1;
+    }
+    static const uint16_t pcs[]={0x367f,0x3682,0x3685,0x3688,0x368b,0x368e,0x3691};
+    static const unsigned clocks[]={5,5,5,5,5,5,7};
+    for (unsigned j=0;j<sizeof pcs/sizeof pcs[0];j++) {
+        assert(cpu.pc==pcs[j]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==clocks[j]);
+    }
+    assert(cpu.pc==0x3564 && cpu.sp==0xeb && cpu.a==hi);
+    assert(ram[0x1006]==lo && ram[0x17d0]==lo &&
+        ram[0x1007]==hi && ram[0x17d1]==hi);
+    free(cd);
+}
+
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
@@ -1025,6 +1092,7 @@ static void check(const char *path,unsigned sector)
     check_stage_34e1(f,sector==0x4d0);
     check_stage_3516(f,sector==0x4d0);
     check_stage_3d02(f,sector);
+    check_stage_3561(f,sector==0x4d0);
     check_stage_3530_3545_3558(f,sector==0x4d0);
     check_sprite(f,sector);
     check_alt(f,sector);

@@ -890,3 +890,8 @@ provides a reference for comparing lifted code against original instructions.
 Its lifters target x86. Theron's Quest uses HuC6280, so the stage verifier
 compares the native owners with the project’s HuC6280 instruction model and
 original bytes.
+
+The ordered live replay continues through $3D02 and the $3561 cursor
+publish call to $3564. The $367F helper writes the cursor to both transfer
+register pairs and restores its caller frame. The replay still stops before
+dungeon entry.

@@ -14910,3 +14910,9 @@ header, selects the destination banks and follows the overlapping copy through
 $3D02. The instruction verifier checks both caller frames, bank changes and
 transfer results against original bytes. The paired live replay stops at
 $3D02 with the source and destination mappings checked.
+
+## 2026-12-18 — resume the stage record caller
+
+The $3561 call publishes the live record cursor to the CD transfer registers.
+The native $367F helper returns to $3564 with the original saved mappings
+and caller frames checked. The paired live replay reaches $3564.
