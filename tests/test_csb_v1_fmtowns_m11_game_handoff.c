@@ -8266,6 +8266,9 @@ int main(void)
                         fmtowns_bios_host_unbind_pc34();
                         (void)fmtowns_tbios_shim_load_rom_pc34(NULL, 0u);
                         free(rom);
+                        /* Restore the source frame before the next panel
+                         * snapshot. The last draw used the synthetic name. */
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
                     }
                 }
 
