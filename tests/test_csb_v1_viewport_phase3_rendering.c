@@ -1376,13 +1376,13 @@ static void test_native_d2_side_ceiling_pits(void)
         raw[4 * 7 + 1] = 0xac;
         calls = 0;
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-        check_int("ceiling.d2_sides.closed_fakewall_visible_field", calls, 0);
+        check_int("ceiling.d2_sides.visible_field_keeps_other_squares", calls, 2);
         raw[4 * 7 + 1] = 0x20;
     }
     raw[2 * 7 + 1] = 0x00;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d2_foreground_wall_excluded", calls, 0);
+    check_int("ceiling.d2_wall_keeps_other_squares", calls, 2);
 }
 
 static int test_d1_side_ceiling_graphic(void *user, int index,
@@ -1706,7 +1706,7 @@ static void test_native_d2c_ceiling_pit(void)
         check_int("ceiling.d2c.closed_fakewall", calls, 0);
         raw[3 * 7 + 1] = 0xac;
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-        check_int("ceiling.d2c.visible_field", calls, 0);
+        check_int("ceiling.d2c.visible_field_has_ceiling", calls, 1);
         raw[3 * 7 + 1] = 0x20;
         calls = 1;
     }
@@ -1740,7 +1740,7 @@ static void test_native_d2c_ceiling_pit(void)
     raw[49 + 3 * 7 + 1] = 0x48;
     raw[3 * 7 + 3] |= 0x10;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d2c.foreground_unsupported", calls, 0);
+    check_int("ceiling.d2c.foreground_keeps_ceiling", calls, 1);
 }
 
 
@@ -2946,6 +2946,82 @@ static int test_d2c_foreground_object(
     receipt->saw_ceiling = screen[19 * stride + 67] == 7;
     screen[19 * stride + 67] = 9;
     return 1;
+}
+
+static int test_d2_ceiling_d1_floor_graphic(void *user, int graphic,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t ceiling[] = {7};
+    static const uint8_t floor[] = {9};
+    (void)user;
+    if (graphic == 65) *pixels = ceiling;
+    else if (graphic == 55 || graphic == 61 || graphic == 67) *pixels = floor;
+    else return 0;
+    *width = *height = 1;
+    return 1;
+}
+
+static int test_d2_ceiling_d1_floor_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (!((graphic == 65 && zone == 865) ||
+          ((graphic == 55 || graphic == 61) && zone == 859) ||
+          (graphic == 67 && zone == 868)) ||
+        width != 1 || height != 1) return 0;
+    *calls |= graphic == 65 ? 1 : 2;
+    *x = 100;
+    *y = 30;
+    return 1;
+}
+
+static void test_native_d2_ceiling_before_d1_floor_without_things(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime = {0};
+    CSB_V1_DungeonData dungeon = {0};
+    uint8_t raw[98], grid[49], screen[320 * 200];
+    int calls = 0;
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[49 + 3 * 7 + 1] = 0x48; /* D2C ceiling */
+    raw[3 * 7 + 2] = 0x48;      /* D1C floor */
+    grid[2 * 7 + 3] = 0x48;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2_ceiling_d1_floor_graphic;
+    cfg.floor_pit_geometry_callback = test_d2_ceiling_d1_floor_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2_before_d1_without_things.passes", calls, 3);
+    check_int("ceiling.d2_before_d1_without_things.nearer_floor",
+              screen[30 * 320 + 100], 9);
+    /* Both ceilings overlap in this synthetic geometry. D1C is nearer. */
+    raw[3 * 7 + 2] = 0x20;
+    grid[2 * 7 + 3] = 0x20;
+    raw[49 + 3 * 7 + 2] = 0x48;
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2_before_d1_without_things.two_ceilings", calls, 3);
+    check_int("ceiling.d2_before_d1_without_things.nearer_ceiling",
+              screen[30 * 320 + 100], 9);
 }
 
 static void test_native_d2c_ceiling_before_object(void)
@@ -11012,6 +11088,7 @@ int main(void)
     test_native_d0c_stairs();
     test_native_d0c_ceiling_pit();
     test_native_d0c_ceiling_before_object();
+    test_native_d2_ceiling_before_d1_floor_without_things();
     test_native_d2c_ceiling_before_object();
     test_native_d2c_object_before_d1_ceiling();
     test_native_d2c_pit_ceiling_before_object();

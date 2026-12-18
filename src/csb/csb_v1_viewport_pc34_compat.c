@@ -5013,17 +5013,16 @@ typedef struct {
     int inline_d2;
 } CSB_V1_ViewportSquarePassContext;
 
-/* Restrict the inline F0115 path to ordinary D2 object/group passes.
- * Other effects retain their existing handling until they can be
- * interleaved at the same source boundaries. */
-static int csb_v1_viewport_can_inline_d2_things(
+/* F0112 must run in square order even when D2 has no things.
+ * Other effects retain their existing handling until their passes can
+ * be interleaved at the same source boundaries. */
+static int csb_v1_viewport_can_inline_d2_passes(
     const CSB_V1_ViewportConfig *cfg, const CSB_V1_ViewportThingPlan *plan,
     int dir, int x, int y)
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
     size_t count;
-    int found = 0;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
         runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
@@ -5046,6 +5045,19 @@ static int csb_v1_viewport_can_inline_d2_things(
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
             if (cfg->runtime_explosions->entries[i].reserved0 &&
                 cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
+    /* A square with an unreadable thing chain remains on the existing
+     * fallback path. F0112 itself does not traverse the chain. */
+    for (int side = -1; side <= 1; ++side) {
+        int sx, sy, raw, has_overlay = 0;
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 2, side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0 || !(raw & 0x10)) continue;
+        for (size_t i = 0; i < plan->count && i < CSB_V1_THING_PLAN_CAPACITY; ++i)
+            if (plan->overlays[i].forward == 2 && plan->overlays[i].side == side)
+                has_overlay = 1;
+        if (!has_overlay && !csb_v1_viewport_d2c_nonvisual_things(
+                dungeon, runtime->current_level, sx, sy)) return 0;
+    }
     count = plan->count;
     if (count > CSB_V1_THING_PLAN_CAPACITY) return 0;
     for (size_t i = 0; i < count; ++i) {
@@ -5064,9 +5076,8 @@ static int csb_v1_viewport_can_inline_d2_things(
         if (type != 1 && type != 2 &&
             !(type == 6 && (raw & 0x04)) &&
             !(type == 5 && (raw & 0x0c) != 0x0c)) return 0;
-        found = 1;
     }
-    return found;
+    return 1;
 }
 
 static void csb_v1_viewport_draw_square_pass(
@@ -7567,7 +7578,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     square_pass.inline_d2 = !deferred_field_pass &&
         !csb_v1_viewport_interleave_native_side_flux(cfg, party_dir, party_x, party_y) &&
         !csb_v1_viewport_native_side_teleporters(cfg, party_dir, party_x, party_y, 1, 0) &&
-        csb_v1_viewport_can_inline_d2_things(
+        csb_v1_viewport_can_inline_d2_passes(
             cfg, &square_pass.things, party_dir, party_x, party_y);
     if (square_pass.inline_d2) {
         cfg->runtime_object_sprite_drawn_count = 0;
