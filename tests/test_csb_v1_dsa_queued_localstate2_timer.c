@@ -1030,6 +1030,10 @@ static void test_discard_text_runtime_receipt(void)
     profile.csbwin_text_message_receipt.text_thing = 0x0801u;
     profile.csbwin_text_message_receipt.source_game_time = 42u;
     strcpy(profile.csbwin_text_message_receipt.text, "source DB2 message");
+    profile.csb_party_text_rows_receipt.valid = 1;
+    strcpy(profile.csb_party_text_rows_receipt.rows[3], "source DB2 message");
+    profile.csb_party_text_row_colors[3] = 15u;
+    profile.csb_party_text_row_game_times[3] = 42u;
     profile.csbwin_extended_dsa_state.imported_actions = &action;
     profile.csbwin_extended_dsa_state.imported_action_count = 1;
 
@@ -1043,8 +1047,12 @@ static void test_discard_text_runtime_receipt(void)
               receipt.text_message_before.valid &&
               receipt.text_message_before.text_thing == 0x0801u &&
               !receipt.text_message_after.valid &&
-              !profile.csbwin_text_message_receipt.valid,
-          "DSA DiscardText clears only the source-owned DB2 text receipt");
+              !profile.csbwin_text_message_receipt.valid &&
+              !profile.csb_party_text_rows_receipt.valid &&
+              !profile.csb_party_text_rows_receipt.rows[3][0] &&
+              !profile.csb_party_text_row_colors[3] &&
+              !profile.csb_party_text_row_game_times[3],
+          "DSA DiscardText clears the source-owned C015 rows and receipt");
     profile.csbwin_text_message_receipt.valid = 1;
     profile.csbwin_text_message_receipt.text_thing = 0x0802u;
     check(csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(

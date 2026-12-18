@@ -3334,3 +3334,9 @@ bitmap selection. D2/D3 side objects follow native cell order for pits, teleport
 stairs and open fakewalls. Atari C015 messages are repainted with native
 cell spacing, row expiry and C02 word wrapping. Direct timer and DSA
 messages still lack complete row history.
+
+F31 wall materials now follow the flipped source cache on odd parity.
+Opening a pit or teleporter under the party processes floor sensors and
+records scent after the destination chain. Timer and DSA text now updates
+the C015 rows transactionally. DSA substitutions and asynchronous text
+queue timing remain open.

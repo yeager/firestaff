@@ -282,12 +282,23 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csb_party_text_rows_receipt.valid = 1;
+    profile.csb_party_text_rows_receipt.source_game_time = profile.game_time;
+    strcpy(profile.csb_party_text_rows_receipt.rows[3], "BEFORE");
+    profile.csb_party_text_row_colors[3] = 9u;
+    profile.csb_party_text_row_game_times[3] = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[102] == 1u &&
               profile.timeline_queue.eventCount == 0 &&
               profile.csbwin_text_message_receipt.valid &&
               strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0,
           "TT_OPENROOM exposes only its real DB2/F0168 party message");
+    check(profile.csb_party_text_rows_receipt.valid &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[2], "BEFORE") == 0 &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "HEL") == 0 &&
+              profile.csb_party_text_row_colors[2] == 9u &&
+              profile.csb_party_text_row_colors[3] == 15u,
+          "TT_OPENROOM queues C015 text after earlier rows");
     profile.party_x = 1;
     profile.party_y = 1;
     put_le16(raw, 104u, 0u);

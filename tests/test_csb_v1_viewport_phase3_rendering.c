@@ -8168,6 +8168,113 @@ static int test_d0_wall_layout_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+static int test_f31_wall_parity_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[8];
+    (void)user;
+    if (index < 93 || index > 107) return 0;
+    for (int y = 0; y < 2; ++y) {
+        bitmap[y * 4] = (uint8_t)(index % 7 + 1);
+        bitmap[y * 4 + 1] = 3;
+        bitmap[y * 4 + 2] = 4;
+        bitmap[y * 4 + 3] = 11;
+    }
+    *pixels = bitmap;
+    *width = 4;
+    *height = 2;
+    return 1;
+}
+
+static int test_f31_wall_parity_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    int expected;
+    (void)user;
+    if (width != 4 || height != 2) return 0;
+    switch (zone) {
+    case 702: expected = 104; *x = 10; break;
+    case 703: expected = 103; *x = 200; break;
+    case 707: expected = 99; *x = 10; break;
+    case 708: expected = 98; *x = 200; break;
+    case 710: expected = 101; *x = 10; break;
+    case 711: expected = 100; *x = 200; break;
+    case 713: expected = 96; *x = 10; break;
+    case 714: expected = 95; *x = 200; break;
+    case 716: expected = 94; *x = 10; break;
+    case 717: expected = 93; *x = 200; break;
+    case 704: expected = 107; *x = 100; break;
+    case 709: expected = 102; *x = 100; break;
+    case 712: expected = 97; *x = 100; break;
+    default: return 0;
+    }
+    *y = 30;
+    return graphic == expected;
+}
+
+static void test_f31_wall_parity_material(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.real_graphics_session = 1;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_f31_wall_parity_graphic;
+    cfg.floor_pit_geometry_callback = test_f31_wall_parity_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int variant = 0; variant < 2; ++variant) {
+        runtime.variant_id = variant ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        for (int parity = 0; parity < 2; ++parity) {
+            int party_y = 3 + parity;
+            for (int depth = 0; depth <= 3; ++depth) {
+                for (int side = -1; side <= 1; ++side) {
+                    if (side == 0 ? depth == 0 : depth == 3) continue;
+                    int graphic = side < 0 ? (int[]){94, 96, 101}[depth] :
+                                  side > 0 ? (int[]){93, 95, 100}[depth] :
+                                             (int[]){0, 97, 102, 107}[depth];
+                    int opposite = side < 0 ? (int[]){93, 95, 100}[depth] :
+                                   side > 0 ? (int[]){94, 96, 101}[depth] : graphic;
+                    int x = side < 0 ? 10 : side > 0 ? 200 : 100;
+                    memset(aspects, 1, sizeof(aspects));
+                    memset(screen, 0x55, sizeof(screen));
+                    aspects[(party_y - depth) * 7 + 3 + side] = 0;
+                    csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+                    check_int("csb.f31.wall.parity_left", screen[30 * 320 + x],
+                        parity ? 11 : graphic % 7 + 1);
+                    check_int("csb.f31.wall.parity_right", screen[30 * 320 + x + 3],
+                        parity ? opposite % 7 + 1 : 11);
+                }
+            }
+            /* F0676-F0679 use C702/C703 and C707/C708.
+             * Geometry remains bound to the destination zone's original
+             * graphic even when the opposite bitmap supplies the pixels. */
+            for (int depth = 2; depth <= 3; ++depth) {
+                for (int side = -2; side <= 2; side += 4) {
+                    int graphic = depth == 2 ? (side < 0 ? 99 : 98) :
+                                               (side < 0 ? 104 : 103);
+                    int opposite = depth == 2 ? (side < 0 ? 98 : 99) :
+                                                (side < 0 ? 103 : 104);
+                    int x = side < 0 ? 10 : 200;
+                    memset(aspects, 1, sizeof(aspects));
+                    memset(screen, 0x55, sizeof(screen));
+                    aspects[(party_y - depth) * 7 + 3 + side] = 0;
+                    csb_v1_viewport_render_frame(&cfg, 0, 3, party_y);
+                    check_int("csb.f31.outer_wall.parity_left", screen[30 * 320 + x],
+                        parity ? 11 : graphic % 7 + 1);
+                    check_int("csb.f31.outer_wall.parity_right", screen[30 * 320 + x + 3],
+                        parity ? opposite % 7 + 1 : 11);
+                }
+            }
+        }
+    }
+}
+
 static void test_native_d0_wall_layout(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -9037,6 +9144,7 @@ int main(void)
     test_native_d2_outer_walls();
     test_native_d3_wall_parity();
     test_native_d0_field();
+    test_f31_wall_parity_material();
     test_native_d0_wall_layout();
     test_native_back_wall_layout();
     test_native_side_wall_layout();

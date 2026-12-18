@@ -4516,11 +4516,38 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
     int width = 0;
     int height = 0;
 
+    int material_graphic = graphic_index;
+    /* F31 F0128:8408-8413 installs G3048's flipped opposite
+     * wall in G2107. F0119/F0120/F0122/F0123/F0125/F0126
+     * then call F0104 with that cached bitmap at the original zone. */
+    if (state && state->fmtowns_background_parity && state->parity_flip) {
+        switch (zone_index) {
+        case 702: case 703: case 707: case 708: case 710: case 711:
+        case 713: case 714: case 716: case 717:
+            switch (graphic_index) {
+            case 93: material_graphic = 94; break;
+            case 94: material_graphic = 93; break;
+            case 95: material_graphic = 96; break;
+            case 96: material_graphic = 95; break;
+            case 98: material_graphic = 99; break;
+            case 99: material_graphic = 98; break;
+            case 100: material_graphic = 101; break;
+            case 101: material_graphic = 100; break;
+            case 103: material_graphic = 104; break;
+            case 104: material_graphic = 103; break;
+            default: break;
+            }
+            if (material_graphic != graphic_index) flipped = 1;
+            break;
+        default: break;
+        }
+    }
+
     if (!state || !state->viewport_pixels || graphic_index <= 0) return 0;
     frame = dm1_viewport_3d_get_wall_frame(square);
     if (!frame || !state->graphic_provider_callback ||
         !state->graphic_provider_callback(state->graphic_provider_user_data,
-                                          graphic_index, &pixels, &width, &height) ||
+                                          material_graphic, &pixels, &width, &height) ||
         !pixels) {
         return 0;
     }
@@ -4851,8 +4878,8 @@ static void dm1_viewport_3d_draw_d3_side_square(
  *
  * Source: DUNVIEW.C:6707-6714 (D3C), 7299-7306 (D2C), 7833-7840 (D1C)
  * ──────────────────────────────────────────────────────────────────────── */
-/* F0765 draws the F31 center wall at its C696 bitmap origin without
- * mirroring or transparency. The PC wall frame has different bounds. */
+/* F0765 draws the F31 center wall at its C696 origin without transparency.
+ * F0128 selects the flipped cache on odd parity. */
 static int dm1_viewport_3d_draw_csb_center_wall(
     DM1_Viewport3DState *state, DM1_WallSetIndex wall, int zone)
 {
@@ -4875,7 +4902,9 @@ static int dm1_viewport_3d_draw_csb_center_wall(
             int vx = dx + x;
             if (vx >= 0 && vx < 224)
                 state->viewport_pixels[vy * state->viewport_stride + vx] =
-                    pixels[y * width + x];
+                    pixels[y * width +
+                        ((state->fmtowns_background_parity && state->parity_flip)
+                            ? width - 1 - x : x)];
         }
     }
     return 1;

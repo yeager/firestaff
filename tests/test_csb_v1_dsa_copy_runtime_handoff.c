@@ -774,6 +774,12 @@ static void test_textfetch_textsay_runtime_binding(void)
     runner.dsa_id = action.dsa_id;
     runner.state_index = action.state_index;
 
+    profile.game_time = 42u;
+    profile.csb_party_text_rows_receipt.valid = 1;
+    profile.csb_party_text_rows_receipt.source_game_time = 41u;
+    strcpy(profile.csb_party_text_rows_receipt.rows[3], "BEFORE");
+    profile.csb_party_text_row_colors[3] = 9u;
+    profile.csb_party_text_row_game_times[3] = 41u;
     memset(&receipt, 0, sizeof(receipt));
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, &action, NULL, 0, NULL) == 1 &&
@@ -786,6 +792,12 @@ static void test_textfetch_textsay_runtime_binding(void)
               receipt.text_message_after.source_color == 4 &&
               strcmp(receipt.text_message_after.text, "HEL") == 0,
           "TEXT@ and TEXTSAY publish a real DB2/F0507 text receipt");
+    check(profile.csb_party_text_rows_receipt.valid &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[2], "BEFORE") == 0 &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "HEL") == 0 &&
+              profile.csb_party_text_row_colors[2] == 9u &&
+              profile.csb_party_text_row_colors[3] == 4u,
+          "TEXTSAY publishes its C015 row and retains the previous color");
 
     memset(&profile.csbwin_text_message_receipt, 0,
            sizeof(profile.csbwin_text_message_receipt));
@@ -795,8 +807,10 @@ static void test_textfetch_textsay_runtime_binding(void)
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, &action, NULL, 0, NULL) == 0 &&
               !profile.csbwin_text_message_receipt.valid &&
-              profile.csbwin_text_message_receipt.text[0] == '\0',
-          "failed later DSA text opcode cannot publish a DB2 text receipt");
+              profile.csbwin_text_message_receipt.text[0] == '\0' &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[2], "BEFORE") == 0 &&
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "HEL") == 0,
+          "failed later DSA text opcode cannot publish a DB2 text receipt or rows");
 }
 
 static void test_copyteleporter_runtime_receipt(void)

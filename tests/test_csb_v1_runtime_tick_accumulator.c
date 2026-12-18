@@ -3744,6 +3744,52 @@ static void test_f0249_pit_then_teleporter_skips_intermediate_sensor(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* TIMELINE.C F0249:1388-1390 calls F0267 on the party after
+ * opening a pit. F0267:799-842 processes the final square through F0276
+ * when the map handoff completes, including a once-only C001 sensor. */
+static void test_csb_open_pit_triggers_destination_sensor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[1] = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 104;
+    dungeon.thing_type_counts[3] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)(2u << 5);
+    raw[9 + real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    raw[9 + real_format_square_offset(2, 2)] = (uint8_t)(3u << 5);
+    /* Header + two map descriptors + level-1 column 1. */
+    test_put_le16(raw, 84, 0);
+    test_put_le16(raw, 100, (uint16_t)(3u << 10));
+    test_put_le16(raw, 104, 0xfffeu);
+    test_put_le16(raw, 106, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_put_le16(raw, 108, (uint16_t)((DM1_EFFECT_SET << 3) | 0x04u));
+    test_put_le16(raw, 110, make_sensor_target(2, 2, 0));
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1,
+          "F0249 moves the party through the newly opened pit");
+    CHECK((test_get_le16(raw, 106) & 0x7fu) == 0,
+          "F0267/F0276 disables the once-only sensor at the pit destination");
+    CHECK(p.pc34_party_scents.count == 1,
+          "F0267 records the party's cross-map scent");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_open_pit_moves_empty_party(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -21776,6 +21822,7 @@ int main(void)
     test_f0267_public_chain_edition_limit();
     test_f0267_self_teleporter_rotated_cell();
     test_f0249_chained_teleporter_skips_intermediate_sensor();
+    test_csb_open_pit_triggers_destination_sensor();
     test_csb_open_pit_moves_empty_party();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();

@@ -612,6 +612,15 @@ static int csb_v1_runtime_dsa_set_wing_talents(void *user,
 static void csb_v1_runtime_add_party_steal_skill_experience(
     CSB_V1_RuntimeProfile *profile,
     int amount);
+static void csb_v1_runtime_apply_party_floor_sensor_consequences(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_InputCommandRuntimeResult *result);
+static void csb_v1_runtime_record_party_scent(
+    CSB_V1_RuntimeProfile *profile, int source_x, int source_y,
+    int destination_level, int destination_x, int destination_y);
+static int csb_v1_runtime_party_at_move_source(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_InputCommandRuntimeResult *result);
 static void csb_v1_runtime_trigger_remote_sensor_event_after(
     CSB_V1_RuntimeProfile *profile,
     int level,
@@ -5497,15 +5506,19 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
     length = strlen(text);
     if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS ||
         strchr(text, '\n') != NULL) return 0;
-    memset(&profile->csbwin_text_message_receipt, 0,
-           sizeof(profile->csbwin_text_message_receipt));
-    profile->csbwin_text_message_receipt.valid = 1;
-    /* CSBWin DSA.cpp passes the color to PrintWithSubstitution, and
-     * Graphics.cpp::BltOneChar uses its low four bitplanes. */
-    profile->csbwin_text_message_receipt.source_color = (uint8_t)(color & 15);
-    profile->csbwin_text_message_receipt.text_thing = THING_NONE;
-    profile->csbwin_text_message_receipt.source_game_time = profile->game_time;
-    memcpy(profile->csbwin_text_message_receipt.text, text, length + 1u);
+    {
+        CSB_V1_RuntimeTextMessageReceipt message;
+        memset(&message, 0, sizeof(message));
+        message.valid = 1;
+        /* CSBWin Graphics.cpp::PrintWithSubstitution queues a line feed
+         * followed by the text. Publish it through the same C015 owner as
+         * an OPENROOM message so previous rows remain visible. */
+        message.source_color = (uint8_t)(color & 15);
+        message.text_thing = THING_NONE;
+        message.source_game_time = profile->game_time;
+        memcpy(message.text, text, length + 1u);
+        csb_v1_runtime_publish_party_text_message(profile, &message);
+    }
     return 1;
 }
 
@@ -5547,12 +5560,17 @@ static int csb_v1_runtime_dsa_discard_text(void *user)
     CSB_V1_RuntimeProfile *profile = (CSB_V1_RuntimeProfile *)user;
 
     if (!profile) return 0;
-    /* CSBWin DSA.cpp STKOP_DiscardText delegates to the current text owner.
-     * Firestaff has exactly one such owner: the authenticated TT_OPENROOM
-     * DB2/F0168 receipt.  Clearing an absent source receipt is the original
-     * no-op; it must never manufacture a generic host message surface. */
+    /* CSBWin SCROLLING_TEXT::DiscardText clears all four C015 rows,
+     * their timeouts and the current message. The DSA runs against a
+     * candidate, so these changes are committed only after success. */
     memset(&profile->csbwin_text_message_receipt, 0,
            sizeof(profile->csbwin_text_message_receipt));
+    memset(&profile->csb_party_text_rows_receipt, 0,
+           sizeof(profile->csb_party_text_rows_receipt));
+    memset(profile->csb_party_text_row_colors, 0,
+           sizeof(profile->csb_party_text_row_colors));
+    memset(profile->csb_party_text_row_game_times, 0,
+           sizeof(profile->csb_party_text_row_game_times));
     return 1;
 }
 
@@ -28280,10 +28298,19 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
     result.movement_destination_y = record->mapY;
     result.old_party_level = record->mapIndex;
     result.new_party_level = record->mapIndex;
-    /* F0250/F0251 write OPEN before F0249 moves the party and resident
-     * Things. The existing F0267 party chain consumes only this real square;
-     * unsupported resident Thing categories remain untouched. */
+    result.old_party_x = record->mapX;
+    result.old_party_y = record->mapY;
+    result.old_party_dir = profile->party_dir & 3;
+    /* F0249 calls F0267 with the same source and destination. After
+     * resolving the chain, F0267 records scent on a location change and
+     * processes source/final F0276 sensors, including a same-square turn. */
     csb_v1_runtime_apply_destination_chain(profile, &result, 0);
+    if (!csb_v1_runtime_party_at_move_source(profile, &result)) {
+        csb_v1_runtime_record_party_scent(profile, result.old_party_x,
+            result.old_party_y, profile->current_level, profile->party_x,
+            profile->party_y);
+    }
+    csb_v1_runtime_apply_party_floor_sensor_consequences(profile, &result);
 }
 
 /* F0264 treats C15 as levitating over pits in the F31 source. F0249
@@ -38993,7 +39020,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             }
             csb_v1_runtime_write_u16(text_record + 2, next_text_word);
             if (message_receipt.valid) {
-                profile->csbwin_text_message_receipt = message_receipt;
+                csb_v1_runtime_publish_party_text_message(profile, &message_receipt);
             } else if (target_is_party_square &&
                        profile->csbwin_text_message_receipt.valid &&
                        profile->csbwin_text_message_receipt.text_thing ==
@@ -40722,6 +40749,16 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         profile->csbwin_text_message_receipt =
             profile_candidate.csbwin_text_message_receipt;
     }
+    /* The candidate owns the complete C015 state. Multiple SAY/TEXTSAY
+     * operations can leave the final message unchanged while changing rows. */
+    profile->csb_party_text_rows_receipt =
+        profile_candidate.csb_party_text_rows_receipt;
+    memcpy(profile->csb_party_text_row_colors,
+           profile_candidate.csb_party_text_row_colors,
+           sizeof(profile->csb_party_text_row_colors));
+    memcpy(profile->csb_party_text_row_game_times,
+           profile_candidate.csb_party_text_row_game_times,
+           sizeof(profile->csb_party_text_row_game_times));
     if (party_talents_changed) {
         for (i = 0; i < candidate.party_champion_count; ++i) {
             profile->party_state.Champions[i].Talents =
