@@ -1271,6 +1271,8 @@ struct CSB_V1_ViewportRuntimeExplosionSpriteBlit {
     int depth_index;
     int transparent_color;
     int uses_f0791_blit;
+    int f31_native_scale;
+    int f31_bitmap_flip;
     /* F0115 D0C uses F0133 pattern units, not an ordinary F0114 sprite. */
     int d0c_pattern;
     int d0c_first_unit;

@@ -110,3 +110,46 @@ int CSB_V1_CommandInputGeometryProcessPointerPc34Compat(
     *out_bridge = bridge;
     return dispatch;
 }
+
+int CSB_V1_AtariInventoryControlFromPointer(
+    int viewport_x, int viewport_y, int screen_x, int screen_y,
+    int *out_command)
+{
+    /* ReDMCSB COMMAND.C G0449:412-414 uses literal Atari screen
+     * coordinates. COORD.C G2067/G2068 places its viewport at (0,33).
+     * These boxes do not come from the PC34 C562/C564/C566 zones. */
+    static const struct { int command, left, right; } boxes[] = {
+        {140, 174, 182}, {145, 188, 204}, {11, 210, 218}
+    };
+    int x = screen_x - viewport_x;
+    int y = screen_y - viewport_y;
+    unsigned int i;
+    if (out_command) *out_command = 0;
+    if (y < 3 || y > 11) return 0;
+    for (i = 0; i < sizeof(boxes) / sizeof(boxes[0]); ++i) {
+        if (x >= boxes[i].left && x <= boxes[i].right) {
+            if (out_command) *out_command = boxes[i].command;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int CSB_V1_AtariChampionStatusCommandFromPointer(
+    int champion_index, int inventory_ordinal, int candidate_ordinal,
+    int local_x, int screen_y)
+{
+    /* COMMAND.C F0380:2158-2161 rejects G0299. CLIKCHAM.C F0367
+     * resolves the selected inventory first, then G0455's name and
+     * two hand boxes from COMMAND.C:204-215. */
+    if (champion_index < 0 || champion_index >= 4 || candidate_ordinal ||
+        local_x < 0 || local_x > 42 || screen_y < 0 || screen_y > 28)
+        return 0;
+    if (inventory_ordinal == champion_index + 1 || screen_y <= 6)
+        return 16 + champion_index;
+    if (screen_y >= 10 && screen_y <= 25) {
+        if (local_x >= 4 && local_x <= 19) return 20 + 2 * champion_index;
+        if (local_x >= 24 && local_x <= 39) return 21 + 2 * champion_index;
+    }
+    return 0;
+}

@@ -47,6 +47,17 @@ int CSB_V1_CommandInputGeometryProcessPointerPc34Compat(
     CSB_V1_CommandInputGeometryResultPc34Compat* out_geometry,
     CSB_V1_InputCommandBridgeResult* out_bridge);
 
+/* Atari G0449 installs literal screen boxes for C140/C145/C011.
+ * Translate them into the host viewport coordinate system. */
+int CSB_V1_AtariInventoryControlFromPointer(
+    int viewport_x, int viewport_y, int screen_x, int screen_y,
+    int *out_command);
+
+/* Resolve C012..C015 through Atari G0455 and F0367. Zero means inert. */
+int CSB_V1_AtariChampionStatusCommandFromPointer(
+    int champion_index, int inventory_ordinal, int candidate_ordinal,
+    int local_x, int screen_y);
+
 const char* CSB_V1_CommandInputGeometrySourceEvidencePc34Compat(void);
 
 #ifdef __cplusplus

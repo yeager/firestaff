@@ -2564,6 +2564,11 @@ msgstr "PELI ON JÄÄDYTETTY"
 #: src/engine/m11_game_view.c:98687 src/engine/m11_game_view.c:98697
 #: src/engine/m11_game_view.c:98689 src/engine/m11_game_view.c:98738
 #: src/engine/m11_game_view.c:98753 src/engine/m11_game_view.c:98758
+#: src/engine/m11_game_view.c:98767 src/engine/m11_game_view.c:98784
+#: src/engine/m11_game_view.c:98797 src/engine/m11_game_view.c:98805
+#: src/engine/m11_game_view.c:98803 src/engine/m11_game_view.c:98833
+#: src/engine/m11_game_view.c:98848 src/engine/m11_game_view.c:98860
+#: src/engine/m11_game_view.c:98863
 msgid "RESTART THIS GAME"
 msgstr "KÄYNNISTÄ TÄMÄ PELI UUDELLEEN"
 
@@ -2674,5 +2679,10 @@ msgstr "KÄYNNISTÄ TÄMÄ PELI UUDELLEEN"
 #: src/engine/m11_game_view.c:98688 src/engine/m11_game_view.c:98698
 #: src/engine/m11_game_view.c:98690 src/engine/m11_game_view.c:98739
 #: src/engine/m11_game_view.c:98754 src/engine/m11_game_view.c:98759
+#: src/engine/m11_game_view.c:98768 src/engine/m11_game_view.c:98785
+#: src/engine/m11_game_view.c:98798 src/engine/m11_game_view.c:98806
+#: src/engine/m11_game_view.c:98804 src/engine/m11_game_view.c:98834
+#: src/engine/m11_game_view.c:98849 src/engine/m11_game_view.c:98861
+#: src/engine/m11_game_view.c:98864
 msgid "QUIT GAME"
 msgstr "LOPETA PELI"

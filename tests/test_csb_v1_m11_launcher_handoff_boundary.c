@@ -10363,6 +10363,58 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     M12_StartupMenu_Destroy(&menu);
 }
 
+/* PANEL.C F0355:2267-2284 checks the requested champion and held
+ * controls before changing G0423 on each native edition. */
+static void test_csb_inventory_source_guards_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate CSB inventory guard fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(!view->inventoryPanelActive && !view->dm1InventoryChampionOrdinal,
+                    "CSB F0355 rejects a dead champion on every edition");
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        view->v1EyePressActive = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(!view->inventoryPanelActive && !view->dm1InventoryChampionOrdinal,
+                    "CSB F0355 preserves held eye control on every edition");
+        view->v1EyePressActive = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                    "CSB F0355 opens a living champion on every edition");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(!view->inventoryPanelActive, "CSB F0355 closes the same inventory");
+        profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+        expect_true(M11_GameView_ToggleInventoryPanel(view) == 0 && !view->inventoryPanelActive,
+                    "CSB direct inventory toggle rejects a dead champion");
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        view->v1EyePressActive = 1;
+        expect_true(M11_GameView_ToggleInventoryPanel(view) == 0 && !view->inventoryPanelActive,
+                    "CSB direct inventory toggle respects held eye");
+        view->v1EyePressActive = 0;
+        expect_true(M11_GameView_ToggleInventoryPanel(view) == 1 &&
+                    view->dm1InventoryChampionOrdinal == 1,
+                    "CSB direct inventory toggle uses the native owner");
+        expect_true(M11_GameView_ToggleInventoryPanel(view) == 0,
+                    "CSB direct inventory toggle closes through the native owner");
+    }
+    free(profile); free(view);
+}
+
 /* MENU.C F0412 rejects a dead caster before lookup. F0408 clears
  * symbols even on this failure, without spending RNG or scheduling work. */
 static void expect_csb_dead_caster_clears_symbols(void)
@@ -10497,6 +10549,7 @@ static void test_fmtowns_native_acting_owner_without_media(void) {
 
 
 int main(void) {
+    test_csb_inventory_source_guards_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();
     const char *atari_only = getenv("FIRESTAFF_CSB_ATARI_ST_ONLY");

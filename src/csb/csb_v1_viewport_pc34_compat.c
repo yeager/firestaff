@@ -21,6 +21,7 @@
  */
 
 #include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_fmtowns_f0115_aspect.h"
 #include "csb_v1_csbgraphics_runtime_plan.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0111_door_pc34_compat.h"
@@ -3270,6 +3271,25 @@ int csb_v1_viewport_runtime_projectile_overlay_placement(
         return 0;
     }
 
+    if (placement.forward == 2 && placement.side == 0) {
+        /* F0115:5660-5683: G2028[D2C] is 6. The C2900
+         * source zone uses the view-relative cell, not the thing cell.
+         * COORD.C G3023 supplies the actual anchor to the raster plan. */
+        const int view_cell = (projectile_cell - party_dir) & 3;
+        static const int anchor_x[4] = {92, 132, 136, 88};
+        placement.view_square = 11;
+        placement.source_zone = 2900 + 6 * 4 + view_cell;
+        placement.viewport_x = anchor_x[view_cell];
+        placement.viewport_y = 47;
+        placement.visible = 1;
+        csb_v1_viewport_runtime_projectile_sprite_rect(
+            placement.source_zone, placement.viewport_x, placement.viewport_y,
+            &placement.source_zone_row, &placement.sprite_x, &placement.sprite_y,
+            &placement.sprite_w, &placement.sprite_h);
+        if (out_placement) *out_placement = placement;
+        return 1;
+    }
+
     if (placement.forward == 0 && placement.side == 0) {
         /* ReDMCSB DUNVIEW.C:8294, 4830, 5668-5683: D0C
          * processes only view cells 0/1. Thing cells are absolute; the
@@ -4006,6 +4026,25 @@ static void csb_v1_viewport_draw_native_field_at(
 /* F0119-F0121 draw the D2 ceiling pit before the teleporter field.
  * Admit empty scenes where nearer squares cannot obscure the field
  * and no other field consumes RNG. */
+/* F0172:2670-2683 and F0115:4806ff leave text/sensors
+ * without a sprite. Validate the entire chain before a deferred pass. */
+static int csb_v1_viewport_d2c_nonvisual_things(
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y)
+{
+    int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    int remaining = 64;
+    if (thing < 0 || thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
+    while (thing != THING_ENDOFLIST && remaining-- > 0) {
+        int type = (thing >> 10) & 15;
+        if (thing == THING_NONE ||
+            (type != THING_TYPE_TEXTSTRING && type != THING_TYPE_SENSOR) ||
+            !csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing, NULL, NULL, NULL))
+            return 0;
+        thing = csb_v1_runtime_next_thing(dungeon, (uint16_t)thing);
+    }
+    return thing == THING_ENDOFLIST;
+}
+
 static int csb_v1_viewport_can_defer_d2_ceiling_field(
     const CSB_V1_ViewportConfig *cfg, int dir, int x, int y, int target_side)
 {
@@ -4014,6 +4053,7 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
     const uint8_t *pixels = NULL;
     CSB_V1_ViewportRuntimeThingOverlay overlays[80];
     int sx, sy, ax, ay, above, raw, width = 0, height = 0, paired = 0;
+    int projectile_slot = -1;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
         runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
@@ -4033,7 +4073,7 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
             csb_v1_viewport_runtime_map_from_relative(dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
             if (forward == 2 && side == target_side) {
-                if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x1c) != 0x0c)
+                if (raw < 0 || ((raw >> 5) & 7) != 5 || (raw & 0x0c) != 0x0c)
                     return 0;
             } else {
                 /* D2L and D2R field zones are disjoint. The opposite
@@ -4065,21 +4105,58 @@ static int csb_v1_viewport_can_defer_d2_ceiling_field(
             }
         }
     }
-    if (cfg->runtime_projectiles)
-        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
-            if (cfg->runtime_projectiles->entries[i].reserved3 &&
-                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return 0;
+    if (cfg->runtime_projectiles) {
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+            const struct ProjectileInstance_Compat *p = &cfg->runtime_projectiles->entries[i];
+            if (!p->reserved3 || p->slotIndex < 0) continue;
+            if (target_side || projectile_slot >= 0 || p->mapIndex != runtime->current_level ||
+                p->mapX != (dir == 1 ? x + 2 : dir == 3 ? x - 2 : x) ||
+                p->mapY != (dir == 0 ? y - 2 : dir == 2 ? y + 2 : y)) return 0;
+            projectile_slot = p->slotIndex;
+        }
+    }
     if (cfg->runtime_explosions)
         for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
             if (cfg->runtime_explosions->entries[i].reserved0 &&
                 cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
-    if (csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80)) return 0;
+    {
+        size_t count = csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80);
+        if (projectile_slot >= 0 && count) return 0;
+        if (count) {
+            /* F0121:7365-7380 draws ceiling, F0115 things, then F0113.
+             * Only the center square may have sprites in this late pass. */
+            if (target_side || count > 80) return 0;
+            for (size_t i = 0; i < count; ++i) {
+                if (overlays[i].forward != 2 || overlays[i].side != 0) return 0;
+                if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) {
+                    if (!cfg->object_sprite_drawer_source_bound || !cfg->object_sprite_drawer)
+                        return 0;
+                } else if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP) {
+                    if (!cfg->group_sprite_drawer_source_bound || !cfg->group_sprite_drawer)
+                        return 0;
+                } else return 0;
+            }
+        }
+        /* Reject uncollected things on the target, including effects. */
+        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 2, target_side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (projectile_slot >= 0) {
+            int first = csb_v1_dungeon_get_first_thing(dungeon, runtime->current_level, sx, sy);
+            if (first < 0 || ((first >> 10) & 15) != THING_TYPE_PROJECTILE ||
+                (first & 0x03ff) != projectile_slot ||
+                !csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)first, NULL, NULL, NULL) ||
+                csb_v1_runtime_next_thing(dungeon, (uint16_t)first) != THING_ENDOFLIST)
+                return 0;
+        } else if ((raw & 0x10) && !count &&
+            (target_side || !csb_v1_viewport_d2c_nonvisual_things(
+                dungeon, runtime->current_level, sx, sy))) return 0;
+    }
     if (target_side && (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
             73, &pixels, &width, &height) ||
             !pixels || width <= 0 || height <= 0)) return 0;
     if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data, 76,
         &pixels, &width, &height) || !pixels || width <= 0 || height <= 0) return 0;
-    return paired ? 2 : 1;
+    return projectile_slot >= 0 ? 3 : paired ? 2 : 1;
 }
 
 /* Admit a D1 teleporter whose visible dynamic sprites all belong
@@ -4226,7 +4303,9 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     for (int pass = 0; pass < (interleave ? 2 : 1); ++pass) {
         if (interleave && pass == 1) {
             const CSB_V1_RuntimeProfile *runtime = cfg->runtime_profile;
-            if (interleave == 9) {
+            if (interleave == 10) {
+                /* D2C field follows its projectile pass after the viewport. */
+            } else if (interleave == 9) {
                 /* F0119 completes D2L before F0120 starts D2R. */
                 csb_v1_viewport_draw_native_field_at(cfg, 2, -1,
                     dm1_v1_field_graphic_index_pc34());
@@ -4711,6 +4790,7 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
     const CSB_V1_DungeonData *dungeon;
     const uint8_t *pixels = NULL;
     int sx, sy, above, raw, width = 0, height = 0, ox, oy;
+    int target_x, target_y, target_explosion = 0, target_projectile = 0;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
         runtime->party_dir != dir || runtime->party_x != x ||
@@ -4724,12 +4804,87 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
+    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 2, 0,
+                                               &target_x, &target_y);
+    /* F0115:5916ff restarts the square list for explosions after the
+     * object/group pass. Admit a single ordinary D2C explosion only. */
+    if (cfg->runtime_projectiles) {
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+            const struct ProjectileInstance_Compat *p = &cfg->runtime_projectiles->entries[i];
+            if (!p->reserved3 || p->slotIndex < 0) continue;
+            if (target_projectile || p->mapIndex != runtime->current_level ||
+                p->mapX != target_x || p->mapY != target_y) return;
+            target_projectile = 1;
+        }
+    }
+    if (cfg->runtime_explosions) {
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+            const struct ExplosionInstance_Compat *e = &cfg->runtime_explosions->entries[i];
+            if (!e->reserved0 || e->slotIndex < 0) continue;
+            if (target_projectile || target_explosion || e->mapIndex != runtime->current_level ||
+                e->mapX != target_x || e->mapY != target_y ||
+                e->explosionType == C050_EXPLOSION_FLUXCAGE) return;
+            target_explosion = 1;
+        }
+    }
     for (int forward = 0; forward <= 2; ++forward) {
         for (int side = forward ? 0 : -1; side <= (forward ? 0 : 1); ++side) {
             csb_v1_viewport_runtime_map_from_relative(
                 dir, x, y, forward, side, &sx, &sy);
             raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || (raw & 0x10)) return;
+            if (raw < 0) return;
+            if (raw & 0x10) {
+                /* F0121:7365-7368 draws F0112 before F0115.
+                 * The runtime thing pass follows this ceiling pass. Admit
+                 * only a D2C corridor or open pit with a supported thing pass
+                 * and clear adjacent lanes. F0121:7353-7368 falls through
+                 * from the pit bitmap to F0112 and then F0115. */
+                CSB_V1_ViewportRuntimeThingOverlay overlays[80];
+                size_t count;
+                /* F0121:7260-7290 draws front stairs before jumping
+                 * to T0121015. F0172:2651-2665 normalizes an open
+                 * fakewall to a corridor. Both reach F0112 before F0115. */
+                int type = (raw >> 5) & 7;
+                int front_stairs = type == 3 && ((raw >> 3) & 1) != (dir & 1);
+                int open_fakewall = type == 6 && (raw & 0x04);
+                /* F0172:2684-2691 normalizes a teleporter without
+                 * both OPEN and VISIBLE to a corridor. No field follows
+                 * F0121's ceiling and thing passes in this case. */
+                int hidden_teleporter = type == 5 && (raw & 0x0c) != 0x0c;
+                if (forward != 2 || side != 0 ||
+                    (type != 1 && !(type == 2 && (raw & 0x08)) &&
+                     !front_stairs && !open_fakewall && !hidden_teleporter &&
+                     !(type == 5 && (raw & 0x0c) == 0x0c && defer_field))) return;
+                count = csb_v1_viewport_runtime_collect_thing_overlays(
+                    runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+                if (count > sizeof(overlays) / sizeof(overlays[0])) return;
+                if (target_explosion || target_projectile) {
+                    int first = csb_v1_dungeon_get_first_thing(
+                        dungeon, runtime->current_level, target_x, target_y);
+                    if (count || first < 0 || first == THING_ENDOFLIST ||
+                        first == THING_NONE || ((first >> 10) & 15) !=
+                            (target_projectile ? THING_TYPE_PROJECTILE : THING_TYPE_EXPLOSION) ||
+                        csb_v1_runtime_next_thing(dungeon, (unsigned short)first) != THING_ENDOFLIST)
+                        return;
+                } else if (!count && !csb_v1_viewport_d2c_nonvisual_things(
+                        dungeon, runtime->current_level, target_x, target_y)) return;
+                for (size_t i = 0; i < count; ++i)
+                    if (overlays[i].forward != 2 || overlays[i].side != 0 ||
+                        (overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
+                         overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP))
+                        return;
+                for (int depth = 1; depth <= 2; ++depth) {
+                    for (int lateral = -1; lateral <= 1; lateral += 2) {
+                        int nx, ny, neighbor;
+                        csb_v1_viewport_runtime_map_from_relative(
+                            dir, x, y, depth, lateral, &nx, &ny);
+                        neighbor = csb_v1_dungeon_get_raw_square(
+                            dungeon, runtime->current_level, nx, ny);
+                        if (neighbor < 0 || ((neighbor >> 5) & 7) != 1 ||
+                            (neighbor & 0x10)) return;
+                    }
+                }
+            }
             /* F0121 reaches F0112 through the corridor branch. F0172
              * DUNGEON.C:2628-2692 normalizes closed pits, open fakewalls
              * and invisible/closed teleporters to corridors. F0121
@@ -4737,21 +4892,15 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
              * D2C target may differ; keep foreground rows unobstructed. */
             if (((raw >> 5) & 7) != 1) {
                 int type = (raw >> 5) & 7;
-                if (forward != 2 || (type != 2 &&
+                /* F0121 DUNVIEW.C:7260-7290 jumps from front stairs
+                 * to T0121015, which calls F0112 before F0115.
+                 * Side stairs and front doors bypass that label. */
+                int front_stairs = type == 3 && ((raw >> 3) & 1) != (dir & 1);
+                if (forward != 2 || (type != 2 && !front_stairs &&
                     (type != 6 || !(raw & 0x04)) &&
                     (type != 5 || ((raw & 0x0c) == 0x0c && !defer_field)))) return;
             }
         }
-    }
-    if (cfg->runtime_explosions) {
-        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
-            if (cfg->runtime_explosions->entries[i].reserved0 &&
-                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
-    }
-    if (cfg->runtime_projectiles) {
-        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
-            if (cfg->runtime_projectiles->entries[i].reserved3 &&
-                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
     }
     csb_v1_viewport_runtime_map_from_relative(dir, x, y, 2, 0, &sx, &sy);
     above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
@@ -5206,6 +5355,27 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                 &placement)) {
             continue;
         }
+        /* F0115:6100-6122 maps D2C through G2034 row 6.
+         * MEDIA720 uses C3014+row for centered explosions and
+         * C3031+2*row+frontCell otherwise. Rebirth has separate zones. */
+        if (placement.forward == 2 && placement.side == 0 &&
+            cfg->runtime_profile &&
+            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
+            explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
+            (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
+            int relative_cell = (explosion->cell - party_dir) & 3;
+            int front_cell = (relative_cell == 0 || relative_cell == 3) ? 0 : 1;
+            placement.view_square = DM1_VIEW_SQUARE_D2C;
+            placement.source_zone = explosion->centered ? 3014 + 6 : 3031 + 6 * 2 + front_cell;
+            placement.source_zone_row = 6;
+            placement.used_source_zone = 1;
+            csb_v1_viewport_runtime_explosion_sprite_rect(
+                placement.forward, placement.source_zone, placement.viewport_x,
+                placement.viewport_y, &placement.depth_index, &placement.sprite_x,
+                &placement.sprite_y, &placement.sprite_w, &placement.sprite_h);
+        }
         if (!csb_v1_viewport_runtime_bind_explosion_sprite(
                 explosion, &placement)) continue;
         /* ReDMCSB DUNVIEW.C F0115 lines 5916-6200 restarts the thing list
@@ -5215,6 +5385,37 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
             CSB_V1_ViewportRuntimeExplosionSpriteBlit blit;
             if (!csb_v1_viewport_runtime_explosion_sprite_blit(
                     &placement, &blit)) continue;
+            if (placement.forward == 2 && placement.side == 0 &&
+                cfg->runtime_profile &&
+                (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                 cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
+                explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
+                (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
+                /* F0115:6129 uses max(48, Attack+1)*G0216[D2] >> 8.
+                 * F0114:4530 bounds the even scale to 4..32. */
+                int attack = (int)explosion->attack + 1;
+                int scale = ((attack > 48 ? attack : 48) * 21 >> 8) & ~1;
+                blit.f31_native_scale = scale < 4 ? 4 : scale > 32 ? 32 : scale;
+                /* F0114:4539 selects the MEDIA720 native M614 bitmap.
+                 * The shared aspect binding above uses PC34 graphic numbers. */
+                blit.graphic_index =
+                    csb_v1_fmtowns_f0115_explosion_graphic(blit.aspect_index);
+                if (blit.graphic_index < 0) continue;
+                /* F0115:5952 selects F0675's H/V flip with M004(4).
+                 * F0115:6143 uses a separate M005(2) for F0791's
+                 * packed-row source offset, which is absent in indexed pixels. */
+                if (!cfg->field_random_state ||
+                    !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                        cfg->field_random_state, UINT16_C(3), &blit.f31_bitmap_flip))
+                    continue;
+                {
+                    int packed_row_flip;
+                    if (!csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+                            cfg->field_random_state, UINT16_C(1), &packed_row_flip))
+                        continue;
+                }
+            }
             if (placement.forward == 0 && placement.side == 0) {
                 int last_random, first_random;
                 /* DUNVIEW.C F0115:6032-6063 selects M636 and F0133
@@ -7309,8 +7510,11 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         deferred_field_pass = 4;
     else if (csb_v1_viewport_can_defer_d1_field(cfg, party_dir, party_x, party_y, 1))
         deferred_field_pass = 5;
-    if (!deferred_field_pass && csb_v1_viewport_can_defer_d2_ceiling_field(
-            cfg, party_dir, party_x, party_y, 0)) deferred_field_pass = 6;
+    if (!deferred_field_pass) {
+        int center_pass = csb_v1_viewport_can_defer_d2_ceiling_field(
+            cfg, party_dir, party_x, party_y, 0);
+        if (center_pass) deferred_field_pass = center_pass == 3 ? 10 : 6;
+    }
     if (!deferred_field_pass) {
         int side_pass = csb_v1_viewport_can_defer_d2_ceiling_field(
             cfg, party_dir, party_x, party_y, -1);
@@ -7330,7 +7534,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y,
         deferred_field_pass >= 7);
     csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,
-        deferred_field_pass == 6);
+        deferred_field_pass == 6 || deferred_field_pass == 10);
     csb_v1_viewport_draw_native_d1_side_ceiling_pits(cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_native_d1c_ceiling_pit(cfg, party_dir, party_x, party_y,
         vp.csb_defer_d1c_teleporter_field);
@@ -7424,6 +7628,9 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         cfg, party_dir, party_x, party_y);
     csb_v1_viewport_draw_runtime_explosion_overlays(
         cfg, party_dir, party_x, party_y);
+    if (deferred_field_pass == 10)
+        csb_v1_viewport_draw_native_field_at(cfg, 2, 0,
+            dm1_v1_field_graphic_index_pc34());
     if (!csb_v1_viewport_draw_native_mixed_d0_fields(cfg, party_dir, party_x, party_y)) {
         (void)csb_v1_viewport_native_side_teleporters(
             cfg, party_dir, party_x, party_y, 0, 1);

@@ -1398,6 +1398,10 @@ int csb_v1_f0026_main_get_bounded_value(
 void csb_v1_runtime_cleanup(CSB_V1_RuntimeProfile *profile);
 /* ReDMCSB SOUND.C F0064 source-owned sound request. Platform variants retain
  * their own spatial volume, delayed-event payload, and pending policy. */
+/* F0407's optional action cue, or CSB_V1_SOUND_NONE. */
+int csb_v1_runtime_f0407_action_sound_index_pc34(
+    CSB_V1_VariantId variant, int action_index);
+
 int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile, CsbV1AudioRequest *request);
 

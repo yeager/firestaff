@@ -35,6 +35,13 @@ int csb_v1_viewport_surface_blit_projectile_pc34(
     int source_width, int source_height, int x, int y,
     int draw_width, int draw_height, int flip_flags);
 
+/* F31 F0675/F0129 scaled bitmap, followed by F0791 viewport clipping. */
+int csb_v1_fmtowns_f0115_blit_scaled(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y,
+    int draw_width, int draw_height, int transparent_color,
+    const uint8_t palette[16], int bitmap_flip);
+
 /* Copy a native C3200 creature bitmap into the local F0128 aperture.
  * Stride belongs to the enclosing page. Pixels outside C004 are preserved. */
 int csb_v1_viewport_surface_blit_creature_pc34(

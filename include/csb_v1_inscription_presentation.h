@@ -135,7 +135,7 @@ typedef struct CSB_V1_F31FoodWaterLayout {
 
 /* F0344 offsets only the shadow's horizontal bounds. */
 typedef struct CSB_V1_F31FoodWaterBar {
-    int x, y, width, height, shadow_x, color;
+    int x, y, width, height, shadow_x, shadow_y, color;
 } CSB_V1_F31FoodWaterBar;
 int csb_v1_media720_f0344_food_water_bar(
     const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,

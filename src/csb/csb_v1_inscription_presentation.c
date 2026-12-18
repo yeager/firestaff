@@ -916,8 +916,9 @@ int csb_v1_media720_f0344_food_water_bar(
         layout->bar_width > 224 || layout->bar_height <= 0) return 0;
     if (amount < -1024) amount = -1024;
     if (amount > 2048) amount = 2048;
-    /* PANEL.C F0344 uses F0637's 0..10000 proportional zone.
-     * Its shadow copies the box and offsets only X1 and X2. */
+    /* PANEL.C F0344:1541-1557 uses F0637's proportional zone.
+     * F31 and Amiga boxes store left and top in slots 0 and 1,
+     * so the shadow shifts both coordinates. */
     percent = ((amount + 1024) * 10000) / 3072;
     width = layout->bar_width * percent / 10000;
     if (width <= 0) return 0;
@@ -926,6 +927,7 @@ int csb_v1_media720_f0344_food_water_bar(
     out->width = width;
     out->height = layout->bar_height;
     out->shadow_x = out->x + shadow_offset;
+    out->shadow_y = out->y + shadow_offset;
     out->color = amount < -512 ? 8 : amount < 0 ? 11 : bar == 0 ? 5 : 14;
     return 1;
 }

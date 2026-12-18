@@ -1,3 +1,160 @@
+## CSB D2C explosion source zones (2026-12-18)
+
+F31 D2C explosions now select the native C3020 or C3043/C3044 zone
+before the F0791 pass. A focused test covers directions and cells.
+The M11 zone resolution compiled on trv2. Original-pixel scaling and
+flip parity remain open, as do the separate rebirth and fluxcage paths.
+
+## CSB restored light timer (2026-12-18)
+
+Materialized CSBWin TT_LIGHT now uses its signed source word and
+retains the party-level four-tick continuation. The ordinary ReDMCSB
+C70 path remains unchanged. The focused test covers three light steps
+and timer requeue on trv2. No save format changes were made.
+
+## CSB D2C teleporter and projectile composition (2026-12-18)
+
+F31 D2C visible teleporters now support one matching projectile in
+source ceiling, projectile and field order when the nearby lanes are clear.
+Explosion anchors and mixed effects remain open. The focused viewport
+framebuffer and RNG tests passed on trv2.
+
+## CSB fixed-drop sensor handoff (2026-12-18)
+
+The bounded centered-golem drop route now processes a C004 remote
+sensor before placing carried equipment. Matching and nonmatching
+sensors retain the source timer behavior. Four focused cases passed on
+trv2. Other group and sensor combinations remain open.
+
+## CSB restored timer word values (2026-12-18)
+
+The runtime handlers for materialized CSBWin TT_72/74/75/77/78 now
+read the serialized word in source byte order. The focused timer bridge
+test covers the source values and poison continuation. No save format
+or import/export changes were made. Other timer families remain open.
+The combined runtime, viewport, inscription and timer tests passed on trv2.
+
+## CSB saved sound playback and carried drops (2026-12-18)
+
+Restored ST TT_20 events now use the CSBWin loud threshold and direct
+sound request path when no sound filter is active. The focused test
+covers both sides of the threshold and a pending sound.
+
+The bounded centered-golem DSA drop now places the fixed item before
+carried equipment and preserves the full-pool RNG behavior. Other
+fixed-drop combinations remain open. F31 D2C visible teleporters also
+retain the ceiling pass for validated text/sensor chains. The combined
+runtime, viewport and saved-sound tests passed on trv2.
+
+## CSB inventory entry and D2C text chains (2026-12-18)
+
+The direct inventory toggle now uses the same F0355 owner and guards
+as native champion input. A media-independent test covers dead and
+held-control cases across Atari, Amiga and FM Towns. The launcher
+boundary passed 62 checks on trv2 with six media checks skipped.
+
+F31 D2C sensor composition accepts validated text entries before the
+sensor and retains the source ceiling pass. Cycles remain rejected.
+The focused runtime and viewport tests passed and the engine compiled.
+
+## CSB inventory guards and saved sound (2026-12-18)
+
+PANEL.C F0355 now rejects dead champions and held controls on every
+native CSB edition. The focused input test covers Atari, Amiga and
+FM Towns. A saved TT_20 sound reads its ID from timerWord8 rather
+than the priority byte.
+
+The bounded cross-map DSA fixed-drop case supports one centered
+Stone Golem and preserves source allocation, cell selection and sound
+ordering. Other fixed-drop combinations remain open. The focused
+runtime tests and launcher boundary passed on trv2. Original-media
+launcher checks were skipped there because the media was unavailable.
+
+## CSB DSA carried-item sensor timers (2026-12-18)
+
+The bounded cross-map DSA carried-item drop now allocates the source
+C004 remote sensor timer in the saved heap. Allocation failure rejects
+the candidate transaction. A focused test checks the random state,
+reused timer slot and destination group removal. Fixed drops remain open.
+
+## CSB DSA sound requests and D2C sensor chains (2026-12-18)
+
+CSBWin DSA sound requests now preserve native signed IDs and zero
+volume without aborting the transaction. The raw request is published
+only after a successful transaction. Playback remains unimplemented.
+
+F31 D2C ceiling composition now follows the bounded sensor chain to
+select the last floor ornament as F0172 does. Unsupported types and
+cycles remain outside this path. Combined focused tests passed on trv2.
+
+## CSB native food bars and D2C sensor composition (2026-12-18)
+
+PANEL.C F0344 shifts the shadow in both coordinates for F31 and Amiga.
+The renderer now applies both offsets. The focused source test fails
+with the previous vertical position and passes with the correction.
+
+F31 D2C sensor squares now retain the floor-ornament and ceiling-pit
+passes when the sensor has no thing sprite. Mixed chains remain
+outside the bounded path. A synthetic raster fixture checks ordering.
+
+The combined runtime, DSA, viewport and input-geometry tests passed on
+trv2 and the engine object compiled. Original-frame parity remains open.
+
+## CSB native sound and saved sensor timers (2026-12-18)
+
+F31 D2C ceiling composition covers bounded visible overlay cases and
+continues to reject unsupported chains. F0407 action sounds use native
+selection and spatial volume where the source state is available.
+
+Floor sensor effects allocate and replace saved timer slots according
+to the CSBWin heap and duplicate rules. The bounded cross-map DSA
+handoff preserves source sensor behavior and destination group removal.
+Other sensor types and fixed item drops remain open.
+
+Combined runtime, DSA, viewport and input-geometry tests passed on trv2,
+and the engine object compiled. Original-frame parity remains unverified.
+
+## CSB D2C and saved timer follow-up (2026-12-18)
+
+F31 D2C front stairs, open fakewalls and hidden teleporters now share
+the bounded ceiling composition path. Focused framebuffer tests cover
+the relevant visibility states. The native creature sound selection
+uses the MEDIA720 table for F31 and Amiga.
+
+The bounded cross-map DSA party handoff also removes matching group
+timers from the saved timer heap and the materialized timeline. It
+preserves the remaining timer slot identities. This covers empty
+destination groups on sensor-free squares. Fixed possessions and
+sensor timer allocation with saved heaps remain open.
+
+The combined runtime, DSA, viewport and input-geometry tests passed
+on trv2. A local scan of the installed English and Japanese F31
+dungeons found no ordering errors in the collected group overlays.
+Those maps contained no object overlays in this scan. Original
+framebuffer parity remains unverified.
+
+## CSB native interaction and composition follow-up (2026-12-18)
+
+F31 D2C ceiling composition now admits bounded corridor and open-pit
+cases with objects, groups, projectiles or explosions. The projectile
+uses the source D2C zone and row. Focused framebuffer tests cover the
+supported directions and reject unsupported mixed chains.
+
+Atari status clicks now distinguish champion names and hands and respect
+the inventory and movement locks in F0367. Selected environmental sounds
+use the native Atari source ordinals. F31J level announcements use the
+F0819 name and the source Shift-JIS suffix for each base skill.
+
+DSA party arrival runs destination floor sensors after the map handoff.
+Bounded cross-map transfers remove an empty destination group first.
+The carried-weapon case also preserves the source random cell and sound
+when the random-state owner is unambiguous. Fixed drops and saved timer
+heaps remain open.
+
+Focused runtime, DSA, viewport and input-geometry tests passed on trv2.
+The engine compiled with the current source headers. These controlled
+tests do not establish original-frame or full-game parity.
+
 ## CSB Amiga action and item panels (2026-12-18)
 
 PANEL.C F0342/F0335 selects the compass direction, water-skin charge
@@ -3381,3 +3538,54 @@ route, as in GROUP.C F0201. Seeded tick tests cover the source branch.
 D0 side ceiling pits follow F0125/F0126 routing for stairs and doors.
 The full viewport phase-three test passed 4,292 checks on trv2 with
 current CSB and DM1 viewport sources.
+
+DSA TELEPORTPARTY now processes floor sensors for same-map corridor
+moves without a resident group, including source and destination HOLD
+sensors and their audio. Transit and cross-map DSA moves remain open.
+Atari door buttons update C05 only at D1C. The F0110 plan and raster
+tests cover all four projection lanes.
+
+F31 D2C front stairs reach the F0112 ceiling pass, while side stairs
+and front doors bypass it. The public viewport test covers all directions.
+The updated phase-three suite passed 4,308 checks on trv2.
+
+The F31 D2C ceiling pass also precedes verified foreground objects on
+an otherwise clear corridor. The public raster test checks the overlap.
+The phase-three suite passed 4,312 checks on trv2.
+
+Same-map DSA corridor teleports also remove destination groups without
+possessions or saved timer heaps before processing arrival sensors.
+A focused DSA test covers the group and active-state removal. Groups with
+possessions, saved timers, and transit destinations remain open.
+
+Cross-map corridor teleports now process the source floor sensor before
+the map handoff. Destination-side processing remains open. Atari inventory
+controls use the literal G0449 screen boxes and reject PC34 fallback hits.
+The geometry test covers each boundary and the intervening gaps.
+
+F31 D2C centered explosions now use the native attack-derived even
+scale and bitmap dimensions. The viewport regression suite covers the
+scale bounds and source-zone anchoring. Pixel parity remains unverified.
+
+Restored TT_12 clears the live damage display receipt when its timer
+identity matches. DSA group removal supports bounded C001/C002/C007
+sensors after fixed drops. F31 D2C explosion sampling uses the native
+six-bit half-ratio accumulator. Synthetic tests pass on trv2. Original
+frame comparison and additional group layouts remain open.
+
+Restored shield timers now mark the source-owned portrait status flags
+after successful identity checks. Stale timers preserve the flags.
+The timer bridge regression passes on trv2.
+
+F31 D2C now applies the source flip after scaling and advances both
+source random draws. DSA sensor handling also covers centered groups
+without drops. Focused synthetic tests pass on trv2. Packed-zone
+clipping and original frames remain unverified.
+
+Restored TT_11 marks the living champion action status. Bounded DSA
+party/object sensors distinguish arrival from object removal. F31 D2C
+selects native M614 graphic indices and smoke validation. Focused tests
+pass on trv2. Original-frame comparison remains open.
+
+DSA C003 sensors now check party arrival direction and preserve HOLD
+clearing on a mismatch. Sixteen source-focused cases pass on trv2.

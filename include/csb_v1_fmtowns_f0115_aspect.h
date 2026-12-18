@@ -28,4 +28,12 @@ csb_v1_fmtowns_f0115_aspect_plan(int graphic_info, int party_dir,
     return plan;
 }
 
+/* F0114 uses M614 + min(aspect, C2_POISON) for MEDIA720.
+ * DEFS.H:2318 places M614 at 348. Smoke shares the poison bitmap. */
+static inline int csb_v1_fmtowns_f0115_explosion_graphic(int aspect)
+{
+    if (aspect < 0 || aspect > 3) return -1;
+    return 348 + (aspect < 2 ? aspect : 2);
+}
+
 #endif

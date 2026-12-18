@@ -97,8 +97,64 @@ static void check_altar_bones_edition_ownership(void)
     }
 }
 
+/* CSBWin Timer.cpp::ProcessLightLevelTimer uses the signed serialized
+ * word and requeues a source-owned TT_LIGHT four ticks later. */
+static void test_materialized_light_timer(CSB_V1_VariantId variant)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_CSBWin512TimerSummary *timer;
+    int tick;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = variant;
+    profile.party_state_valid = 1;
+    profile.current_level = 2;
+    profile.party_state.MagicalLightAmount = 100;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_num_timer = 1u;
+    profile.csbwin_timer_summary_count = 1u;
+    profile.csbwin_timer_summary_total = 1u;
+    profile.csbwin_max_timers = 1u;
+    profile.csbwin_first_avail_timer = 1u;
+    profile.csbwin_timer_queue_summary_count = 1u;
+    profile.csbwin_timer_queue_summary_total = 1u;
+    profile.csbwin_timer_queue[0] = 0u;
+    timer = &profile.csbwin_timers[0];
+    timer->valid = 1;
+    timer->source_index = 0u;
+    timer->function = DM1_EVENT_LIGHT;
+    timer->ubyte6 = 0u;
+    timer->ubyte7 = 3u;
+    timer->level = 2u;
+    timer->time = DM1_MAP_TIME_MAKE(2u, profile.game_time);
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.MagicalLightAmount == 112 &&
+              timer->function == DM1_EVENT_LIGHT &&
+              timer->ubyte6 == 0u && timer->ubyte7 == 2u &&
+              timer->time == DM1_MAP_TIME_MAKE(2u, 4u) && profile.timeline_queue.eventCount == 1,
+          "TT_LIGHT applies serialized power and retains its source timer");
+    for (tick = 1; tick <= 4; ++tick) {
+        profile.game_time = (uint32_t)tick;
+        (void)csb_v1_runtime_tick_v1(&profile);
+    }
+    check(profile.party_state.MagicalLightAmount == 119 &&
+              timer->function == DM1_EVENT_LIGHT && timer->ubyte7 == 1u &&
+              timer->time == DM1_MAP_TIME_MAKE(2u, 8u),
+          "TT_LIGHT requeues the next power four ticks later");
+    for (tick = 5; tick <= 8; ++tick) {
+        profile.game_time = (uint32_t)tick;
+        (void)csb_v1_runtime_tick_v1(&profile);
+    }
+    check(profile.party_state.MagicalLightAmount == 124 &&
+              profile.timeline_queue.eventCount == 0,
+          "TT_LIGHT finishes the last step without a successor");
+    csb_v1_runtime_cleanup(&profile);
+}
+
 int main(void)
 {
+    test_materialized_light_timer(CSB_V1_VARIANT_ST20_EN);
+    test_materialized_light_timer(CSB_V1_VARIANT_FMTOWNS_EN);
     check_altar_bones_edition_ownership();
     int i;
     uint8_t raw[128] = { 0 };
@@ -589,6 +645,7 @@ int main(void)
     profile.party_state.Champions[0].CsbWinWord64 = 37;
     profile.party_state.Champions[0].ActionDefense = 37;
     profile.party_state.Champions[0].ActionIndex = 33u;
+    profile.party_state.Champions[0].CurrentHealth = 100;
     profile.csbwin_timers[0].function = 11u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -597,12 +654,20 @@ int main(void)
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].EnableActionEventIndex == -1 &&
-              profile.party_state.Champions[0].Attributes == 0u &&
+              profile.party_state.Champions[0].Attributes == 0x8000u &&
               profile.party_state.Champions[0].ActionDefense == 44 &&
               profile.party_state.Champions[0].CsbWinWord64 == 44 &&
               profile.party_state.Champions[0].ActionIndex == CSB_V1_ACTION_NONE,
           "restored action-enable timer clears the authenticated champion lock");
 
+    profile.party_state.Champions[0].CurrentHealth = 0;
+    profile.party_state.Champions[0].Attributes = 0x0008u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.Champions[0].Attributes == 0u,
+          "dead champion action expiry does not mark the action display");
+    profile.party_state.Champions[0].CurrentHealth = 100;
     profile.party_state.Champions[0].EnableActionEventIndex = 19;
     profile.party_state.Champions[0].Attributes = 0x0008u;
     profile.party_state.Champions[0].CsbWinWord64 = 37;
@@ -738,6 +803,7 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
 
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
+    profile.champion_display_damage[0] = 23u;
     profile.csbwin_timers[0].function = 12u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -745,15 +811,18 @@ int main(void)
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.party_state.Champions[0].HideDamageReceivedEventIndex == -1,
+              profile.party_state.Champions[0].HideDamageReceivedEventIndex == -1 &&
+              profile.champion_display_damage[0] == 0u,
           "restored hide-damage timer clears the authenticated source receipt");
 
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
+    profile.champion_display_damage[0] = 23u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.party_state.Champions[0].HideDamageReceivedEventIndex == 23,
+              profile.party_state.Champions[0].HideDamageReceivedEventIndex == 23 &&
+              profile.champion_display_damage[0] == 23u,
           "stale hide-damage timer identity cannot clear a champion receipt");
 
     raw[80] = 0x81u; /* Source byte-map door, terminal closing step. */
@@ -849,24 +918,28 @@ int main(void)
           "invisibility expiry fails closed rather than underflowing a zero count");
 
     profile.party_state.Champions[0].ShieldStrength = 100u;
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].function = 72u;
     profile.csbwin_timers[0].ubyte5 = 0u;
-    profile.csbwin_timers[0].ubyte6 = 30u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 30u;
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.party_state.Champions[0].ShieldStrength == 70u,
+              profile.party_state.Champions[0].ShieldStrength == 70u &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored champion-shield timer applies its exact saved defense delta");
 
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.party_state.Champions[0].ShieldStrength == 70u,
+              profile.party_state.Champions[0].ShieldStrength == 70u &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) == 0u,
           "stale champion-shield identity cannot change saved defense");
 
     profile.party_state.Champions[0].ShieldStrength = 10u;
@@ -911,24 +984,28 @@ int main(void)
           "Thieves Eye expiry fails closed rather than underflowing a zero count");
 
     profile.csbwin_character_tail_party_shield = 100;
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].function = 74u;
     profile.csbwin_timers[0].ubyte5 = 0u;
-    profile.csbwin_timers[0].ubyte6 = 30u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 30u;
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_party_shield == 70,
+              profile.csbwin_character_tail_party_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Party Shield timer applies its signed saved defense delta");
 
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_party_shield == 70,
+              profile.csbwin_character_tail_party_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) == 0u,
           "stale Party Shield identity cannot change saved defense");
 
     profile.csbwin_character_tail_party_shield = 10;
@@ -941,8 +1018,8 @@ int main(void)
               profile.csbwin_character_tail_party_shield == 10,
           "nonpositive Party Shield expiry remains fail-closed");
 
-    profile.csbwin_timers[0].ubyte6 = 11u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
@@ -950,24 +1027,28 @@ int main(void)
           "underflowing Party Shield expiry remains fail-closed");
 
     profile.csbwin_character_tail_spell_shield = 100;
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].function = 77u;
     profile.csbwin_timers[0].ubyte5 = 0u;
-    profile.csbwin_timers[0].ubyte6 = 30u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 30u;
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_spell_shield == 70,
+              profile.csbwin_character_tail_spell_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Spell Shield timer applies its signed saved defense delta");
 
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_spell_shield == 70,
+              profile.csbwin_character_tail_spell_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) == 0u,
           "stale Spell Shield identity cannot change saved defense");
 
     profile.csbwin_character_tail_spell_shield = 10;
@@ -980,8 +1061,8 @@ int main(void)
               profile.csbwin_character_tail_spell_shield == 10,
           "nonpositive Spell Shield expiry remains fail-closed");
 
-    profile.csbwin_timers[0].ubyte6 = 11u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
@@ -989,24 +1070,28 @@ int main(void)
           "underflowing Spell Shield expiry remains fail-closed");
 
     profile.csbwin_character_tail_fire_shield = 100;
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].function = 78u;
     profile.csbwin_timers[0].ubyte5 = 0u;
-    profile.csbwin_timers[0].ubyte6 = 30u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 30u;
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_fire_shield == 70,
+              profile.csbwin_character_tail_fire_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Fire Shield timer applies its signed saved defense delta");
 
+    profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_fire_shield == 70,
+              profile.csbwin_character_tail_fire_shield == 70 &&
+              (profile.party_state.Champions[0].Attributes & 0x1000u) == 0u,
           "stale Fire Shield identity cannot change saved defense");
 
     profile.csbwin_character_tail_fire_shield = 10;
@@ -1019,8 +1104,8 @@ int main(void)
               profile.csbwin_character_tail_fire_shield == 10,
           "nonpositive Fire Shield expiry remains fail-closed");
 
-    profile.csbwin_timers[0].ubyte6 = 11u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
@@ -1064,8 +1149,8 @@ int main(void)
     profile.party_state.Champions[0].PoisonEventCount = 1u;
     profile.csbwin_timers[0].function = 75u;
     profile.csbwin_timers[0].ubyte5 = 0u;
-    profile.csbwin_timers[0].ubyte6 = 3u;
-    profile.csbwin_timers[0].ubyte7 = 0u;
+    profile.csbwin_timers[0].ubyte6 = 0u;
+    profile.csbwin_timers[0].ubyte7 = 3u;
     profile.csbwin_timers[0].ubyte8 = 0u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
@@ -1088,8 +1173,8 @@ int main(void)
 
     profile.party_state.Champions[0].PoisonEventCount = 1u;
     profile.csbwin_timers[0].source_index = 0u;
-    profile.csbwin_timers[0].ubyte6 = 0u;
-    profile.csbwin_timers[0].ubyte7 = 1u;
+    profile.csbwin_timers[0].ubyte6 = 1u;
+    profile.csbwin_timers[0].ubyte7 = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&

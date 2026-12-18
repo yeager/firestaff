@@ -4672,7 +4672,7 @@ static void test_csb_f0185_generator_buzz(void)
         queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
         CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0185 generator dispatches");
         CHECK(p.audio_runtime.totalRequests == (unsigned)(1 + audible) &&
-              p.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ,
+              p.audio_runtime.lastPlayedSoundIndex == 17,
               "F0185 buzz is independent of the F0245 audible buzz");
         p.dungeon_handle = NULL;
         csb_v1_runtime_cleanup(&p);
@@ -5238,7 +5238,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "game-over CSB runtime blocks further V1 ticks after final knockout");
 }
 
-static void test_c37_group_approach_without_champions(void)
+static void test_c37_group_approach_without_champions(int media720)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -5263,7 +5263,7 @@ static void test_c37_group_approach_without_champions(void)
     test_put_le16(raw, 68, 0xffffu);
     test_put_le16(raw, 70, 0xfffeu);
     test_put_le16(raw, 72, 0u);
-    raw[74] = 9u;
+    raw[74] = (uint8_t)(media720 ? 4u : 9u);
     raw[75] = 0xffu;
     test_put_le16(raw, 76, 40u);
     test_put_le16(raw, 78, 0u);
@@ -5273,6 +5273,7 @@ static void test_c37_group_approach_without_champions(void)
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    if (media720) profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 0;
@@ -5306,7 +5307,9 @@ static void test_c37_group_approach_without_champions(void)
           "C37 empty-destination move increments later column first-thing counts");
     CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
               profile.audio_runtime.lastPlayedSoundIndex ==
-              CSB_V1_SOUND_MOVE_MUMMY_TROLIN_ANTMAN_STONE_GOLEM_GIGGLER_VEXIRK_DEMON &&
+              (media720
+               ? CSB_V1_SOUND_MOVE_SCREAMER_ROCKPILE_WORM_PAIN_RAT_SCORPION_OITU
+               : CSB_V1_SOUND_MOVE_MUMMY_TROLIN_ANTMAN_STONE_GOLEM_GIGGLER_VEXIRK_DEMON) &&
               profile.audio_runtime.totalRequests == 1u,
           "C37 empty-destination move requests source-mapped movement sound");
     CHECK(profile.active_group_state_count == 1u &&
@@ -7494,8 +7497,8 @@ static void test_c37_archenemy_blocked_scent_double_step(void)
           "blocked archenemy scent C37 dispatches");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 0) == (int)(4u << 10),
           "F0204 permits the archenemy to jump over the party");
-    CHECK(profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ ||
-              profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ,
+    CHECK(profile.audio_runtime.lastPlayedSoundIndex == 17 ||
+              profile.audio_runtime.pendingSoundIndex == 17,
           "F0209 requests the double-step buzz");
 }
 
@@ -17637,7 +17640,12 @@ static int test_csb_wall_damage_at_vitality(int vitality, unsigned seed, int act
     CHECK(p.csbwin_random_seed != seed && p.champion_pending_damage[0] > 0,
           "F0366 vitality fixture executes damage");
     CHECK(p.audio_runtime.totalRequests == 1 &&
-              p.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_PARTY_DAMAGED,
+              p.audio_runtime.lastPlayedSoundIndex ==
+                  ((variant == CSB_V1_VARIANT_ST20_EN ||
+                    variant == CSB_V1_VARIANT_ST21_EN ||
+                    variant == CSB_V1_VARIANT_ST_F20E ||
+                    variant == CSB_V1_VARIANT_ST_F20J)
+                       ? 18 : CSB_V1_SOUND_PARTY_DAMAGED),
           "F0366 requests one party-damaged sound for a damaging wall collision");
     return p.champion_pending_damage[0];
 }
@@ -17683,6 +17691,48 @@ static void test_csb_blocked_input_variant_policy(void)
     }
 }
 
+static void test_csb_f0407_action_sound(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        int expected = i < 4 ? CSB_V1_SOUND_NONE : 17;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.party_x = 1;
+        p.party_y = 1;
+        CHECK(csb_v1_runtime_f0407_action_sound_index_pc34(
+                  variants[i], DM1_ACTION_WAR_CRY) == expected &&
+              csb_v1_runtime_f0407_action_sound_index_pc34(
+                  variants[i], DM1_ACTION_BLOW_HORN) ==
+                  (expected == CSB_V1_SOUND_NONE ? expected : 18) &&
+              csb_v1_runtime_f0407_action_sound_index_pc34(
+                  variants[i], DM1_ACTION_CALM) == CSB_V1_SOUND_NONE,
+              "F0407 action cue follows MEDIA355 editions");
+        if (expected != CSB_V1_SOUND_NONE) {
+            CsbV1AudioRequest sound;
+            memset(&sound, 0, sizeof(sound));
+            sound.soundIndex = (int16_t)expected;
+            sound.mapX = 1;
+            sound.mapY = 2;
+            sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+            CHECK(csb_v1_runtime_request_source_sound(&p, &sound) &&
+                      p.audio_runtime.lastPlayedSoundIndex == expected &&
+                      p.audio_runtime.totalImmediatePlays == 1,
+                  "F0407 cue uses immediate native spatial dispatch");
+            if (variants[i] == CSB_V1_VARIANT_FMTOWNS_EN ||
+                variants[i] == CSB_V1_VARIANT_FMTOWNS_JA)
+                CHECK(sound.volume == 84, "F0407 Towns cue uses target distance");
+        }
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_f0313_zero_vitality(void)
 {
     /* F0313 uses the same modulus for 0 and 7. F0366 targets two
@@ -17692,6 +17742,8 @@ static void test_csb_f0313_zero_vitality(void)
     int seven = test_csb_wall_damage_at_vitality(7, seed, 5, CSB_V1_VARIANT_ST20_EN, 0);
     CHECK(test_csb_wall_damage_at_vitality(0, seed, 5, CSB_V1_VARIANT_AMIGA35_EN, 1) == 2,
           "F0151 out-of-map wall applies F0366 collision damage");
+    CHECK(test_csb_wall_damage_at_vitality(7, seed, 5, CSB_V1_VARIANT_ST21_EN, 0) == 2,
+          "F0366 ST21 uses native damage sound");
     CHECK(zero == 2 && seven == 2,
           "F0313 zero vitality uses the source defense modulus");
 }
@@ -22079,8 +22131,44 @@ static void test_stair_departure_skips_source_sensor(void)
     }
 }
 
+/* CHAMPION.C F0304 MEDIA689 and TEXT.C F0819/F0646. */
+static void test_f31j_level_message(void)
+{
+    static const char *const expected[4] = {
+        "\033ARI\202\315\220\355\216\155\202\314\213\132\217\160\202\252\214\374\217\343!",
+        "\033ARI\202\315\224\105\216\322\202\314\213\132\217\160\202\252\214\374\217\343!",
+        "\033ARI\202\315\221\155\227\265\202\314\213\132\217\160\202\252\214\374\217\343!",
+        "\033ARI\202\315\226\202\217\160\216\164\202\314\213\132\217\160\202\252\214\374\217\343!"
+    };
+    for (int base = 0; base < 4; ++base) {
+        CSB_V1_RuntimeProfile p;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = p.champion_count = 1;
+        p.game_time = 200;
+        p.csbwin_last_monster_attack_time = 190;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 0x12345678u;
+        CSB_V1_Champion *c = &p.party_state.Champions[0];
+        c->SkillExperienceValid = 1;
+        memcpy(c->Name, "ARI", 4);
+        c->MaximumHealth = c->MaximumStamina = 100;
+        c->SkillExperience[base] = c->SkillExperience[4 + 4 * base] = 490;
+        CHECK(csb_v1_runtime_add_skill_experience_pc34(
+                  &p, 0, 4 + 4 * base, 8) == 1,
+              "F31J F0304 awards the native skill");
+        CHECK(p.csb_party_text_rows_receipt.valid &&
+                  strcmp(p.csb_party_text_rows_receipt.rows[3], expected[base]) == 0 &&
+                  p.csb_party_text_row_colors[3] == 7,
+              "F31J level announcement uses F0819 name and native Shift-JIS suffix");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 int main(void)
 {
+    test_f31j_level_message();
     test_stair_departure_skips_source_sensor();
     test_party_teleporter_group_handoff();
     test_f0267_public_skips_transit_sensor();
@@ -22221,7 +22309,8 @@ int main(void)
     test_csb_f0245_generator_shared_stream();
     test_csb_f0245_party_text_message();
     test_timeline_corridor_text_and_generator_mutations();
-    test_c37_group_approach_without_champions();
+    test_c37_group_approach_without_champions(0);
+    test_c37_group_approach_without_champions(1);
     test_c37_group_approach_creates_empty_destination_thing_list();
     test_csb_bump_freeze_creation();
     test_c31_attack_entry_interleaves_aspect_and_timing();
@@ -22343,6 +22432,7 @@ int main(void)
     test_input_forward_c008_party_possession_sensor();
     test_csb_f0318_death_drops_slots_in_source_order();
     test_csb_f0313_zero_vitality();
+    test_csb_f0407_action_sound();
     test_csb_wall_collision_rejected_damage();
     test_csb_blocked_input_variant_policy();
     test_csb_map_handoff_discards_input();

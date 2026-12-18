@@ -1,8 +1,18 @@
 # Unreleased development notes
 
+- Correct CSB DSA party sensor direction handling.
+
+- Correct CSB saved action redraw, party sensors and F31 explosion graphic indices.
+
+- Correct CSB FM Towns explosion flips and empty-group sensor handling.
+
 - Preserve short Theron keyboard presses until the native pad reads them.
+- Restore CSB shield portrait redraw flags after saved timer expiry.
+
+- Correct CSB restored damage display, group sensors and FM Towns bitmap sampling.
 
 - Preserve quick Theron mouse clicks and account for absolute VDC write waits.
+- Correct native CSB FM Towns D2C explosion scaling.
 
 - Support the Theron JP alternate glyph transfer using an authenticated,
   user-local bitmap asset.
@@ -22,6 +32,41 @@
 - Continue Theron regional glyph entry and support an authenticated bitmap-only JP font asset.
 
 - Advance Theron regional record preparation and output to the glyph service.
+- Resolve F31 D2C explosion anchors through the native source zones.
+
+- Preserve CSBWin restored light-timer values and four-tick continuation.
+
+- Correct bounded F31 D2C teleporter and projectile composition order.
+
+- Preserve C004 sensor ordering during bounded CSB fixed and carried drops.
+
+- Correct CSB runtime interpretation of restored shield and poison timer words.
+
+- Correct bounded CSBWin restored sound timing, fixed-drop ordering and F31 D2C teleporter sensor composition.
+
+- Route CSB direct inventory toggles through native guards and preserve F31 D2C ceilings for text/sensor chains.
+
+- Correct CSB native inventory guards, saved sound IDs and bounded DSA fixed drops.
+
+- Preserve saved C004 sensor timers for bounded CSB DSA carried-item drops.
+
+- Preserve CSBWin DSA sound requests and resolve F31 D2C sensor-chain ornaments.
+
+- Correct CSB F31 and Amiga food-bar shadows and F31 D2C sensor ceiling composition.
+
+- Correct CSB F31 D2C visible overlays, native action sounds and bounded saved floor-sensor timer allocation and replacement.
+
+- Extend CSB F31 D2C ceiling coverage to front stairs, open fakewalls and hidden teleporters. Correct native creature sound selection and bounded DSA saved-timer handoffs.
+
+- Correct CSB F31 D2C ceiling ordering and projectile placement, Atari
+  champion status clicks and environmental sound indices, and F31J
+  level-up text. Extend bounded cross-map DSA party handoffs.
+
+- Correct CSB Atari inventory controls and cross-map DSA corridor departure sensors.
+
+- Restore the F31 D2C front-stair ceiling pass.
+
+- Process CSB same-map DSA corridor sensors and preserve the Atari D1C door-button click zone.
 
 - Correct CSB F31 historical scent pursuit and D0 side ceiling routing.
 - Account for Theron VDC and VCE I/O wait cycles in reset and scene transfers.

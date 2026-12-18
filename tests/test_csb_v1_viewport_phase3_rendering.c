@@ -1,5 +1,6 @@
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
+#include "csb_v1_viewport_surface_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
@@ -75,6 +76,8 @@ typedef struct {
     int frame;
     int max_frames;
     int attack;
+    int f31_native_scale;
+    int f31_bitmap_flip;
     int d0c_pattern;
     int d0c_first_unit;
     int d0c_last_unit;
@@ -187,6 +190,8 @@ static int test_explosion_sprite_drawer(
         capture->frame = blit->frame;
         capture->max_frames = blit->max_frames;
         capture->attack = blit->attack;
+        capture->f31_native_scale = blit->f31_native_scale;
+        capture->f31_bitmap_flip = blit->f31_bitmap_flip;
         capture->d0c_pattern = blit->d0c_pattern;
         capture->d0c_first_unit = blit->d0c_first_unit;
         capture->d0c_last_unit = blit->d0c_last_unit;
@@ -1704,9 +1709,37 @@ static void test_native_d2c_ceiling_pit(void)
         raw[3 * 7 + 1] = 0x20;
         calls = 1;
     }
+    /* F0121 jumps from STAIRS_FRONT to the F0112 tail.
+     * STAIRS_SIDE and DOOR_FRONT do not reach that tail. */
+    for (int dir = 0; dir < 4; ++dir) {
+        static const int dx[4] = {0, 1, 0, -1};
+        static const int dy[4] = {-1, 0, 1, 0};
+        int target = (3 + 2 * dx[dir]) * 7 + 3 + 2 * dy[dir];
+        memset(raw, 0x20, 49);
+        memset(raw + 49, 0x20, 49);
+        raw[49 + target] = 0x48;
+        runtime.party_dir = dir;
+        raw[target] = (uint8_t)(0x60 | (((dir & 1) ^ 1) << 3));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+        check_int("ceiling.d2c.front_stairs_geometry", calls, 1);
+        check_int("ceiling.d2c.front_stairs_pixel", screen[19 * 320 + 67], 7);
+        raw[target] = (uint8_t)(0x60 | ((dir & 1) << 3));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+        check_int("ceiling.d2c.side_stairs_excluded", calls, 0);
+        raw[target] = (uint8_t)(0x80 | (((dir & 1) ^ 1) << 3));
+        calls = 0;
+        csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+        check_int("ceiling.d2c.front_door_excluded", calls, 0);
+    }
+    runtime.party_dir = 0;
+    memset(raw, 0x20, 49);
+    memset(raw + 49, 0x20, 49);
+    raw[49 + 3 * 7 + 1] = 0x48;
     raw[3 * 7 + 3] |= 0x10;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d2c.foreground_unsupported", calls, 1);
+    check_int("ceiling.d2c.foreground_unsupported", calls, 0);
 }
 
 
@@ -2833,6 +2866,917 @@ static void test_native_d0c_ceiling_before_object(void)
     check_int("ceiling.d0c.object_once", receipt.calls, 1);
     check_int("ceiling.d0c.object_saw_ceiling", receipt.saw_ceiling, 1);
     check_int("ceiling.d0c.object_over_ceiling", screen[27], 9);
+}
+
+static int test_d2c_foreground_object(
+    void *user, const CSB_V1_ViewportRuntimeObjectSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    TestCeilingObjectReceipt *receipt = user;
+    (void)blit;
+    ++receipt->calls;
+    receipt->saw_ceiling = screen[19 * stride + 67] == 7;
+    screen[19 * stride + 67] = 9;
+    return 1;
+}
+
+static void test_native_d2c_ceiling_before_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.object_object_geometry", calls, 1);
+    check_int("ceiling.d2c.object_object_once", receipt.calls, 1);
+    check_int("ceiling.d2c.object_object_saw_ceiling", receipt.saw_ceiling, 1);
+    check_int("ceiling.d2c.object_object_over_ceiling", screen[19 * 320 + 67], 9);
+}
+
+static void test_native_d2c_pit_ceiling_before_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+    raw[240 + 3 * 7 + 1] = 0x58;
+    grid[3 * 7 + 1] = 0x58;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.pit_object_geometry", calls, 1);
+    check_int("ceiling.d2c.pit_object_once", receipt.calls, 1);
+    check_int("ceiling.d2c.pit_object_saw_ceiling", receipt.saw_ceiling, 1);
+    check_int("ceiling.d2c.pit_object_over_ceiling", screen[19 * 320 + 67], 9);
+}
+
+static int test_d2c_sensor_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t floor_pixels[2] = {6, 10};
+    if (index != 388) return test_d2c_ceiling_graphic(user, index, pixels, width, height);
+    *pixels = floor_pixels;
+    *width = 2;
+    *height = 1;
+    return 1;
+}
+
+static int test_d2c_sensor_floor_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    if (graphic != 388 || zone != 1506 || width != 2 || height != 1) return 0;
+    ++*(int *)user;
+    *x = 67;
+    *y = 19;
+    return 1;
+}
+
+static void test_native_d2c_sensor_ornament_ceiling(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    int calls = 0, floor_calls = 0;
+    uint8_t indices[1] = {0};
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 1;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_SENSOR << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+    raw[240 + 3 * 7 + 1] = 0x58;
+    grid[3 * 7 + 1] = 0x58;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_sensor_graphic;
+    cfg.floor_ornament_ordinal_callback = test_d2c_floor_ordinal;
+    cfg.floor_ornament_index_table = indices;
+    cfg.floor_ornament_index_table_count = 1;
+    cfg.floor_ornament_geometry_callback = test_d2c_sensor_floor_geometry;
+    cfg.floor_ornament_geometry_user_data = &floor_calls;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.sensor_floor_geometry", floor_calls, 1);
+    check_int("ceiling.d2c.sensor_geometry", calls, 1);
+    check_int("ceiling.d2c.sensor_ceiling_over_ornament", screen[19 * 320 + 67], 7);
+    /* Two sensors can occupy the same square. Their F0172 ordinal
+     * is supplied through the same floor callback as the single sensor. */
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 2;
+    write_fixture_u16(raw, 200, (uint16_t)((THING_TYPE_SENSOR << 10) | 1));
+    write_fixture_u16(raw, 208, THING_ENDOFLIST);
+    calls = floor_calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.sensors_floor", floor_calls, 1);
+    check_int("ceiling.d2c.sensors_ceiling", calls, 1);
+    check_int("ceiling.d2c.sensors_pixel", screen[19 * 320 + 67], 7);
+    /* A cyclic list cannot be admitted to the late pass. */
+    write_fixture_u16(raw, 208, (uint16_t)((THING_TYPE_SENSOR << 10) | 1));
+    calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.sensors_cycle", calls, 0);
+    /* F0172 skips text records before reading the sensor ordinal. */
+    dungeon.thing_type_counts[THING_TYPE_TEXTSTRING] = 1;
+    dungeon.thing_data_bases[THING_TYPE_TEXTSTRING] = 180;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_TEXTSTRING << 10));
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_SENSOR << 10));
+    write_fixture_u16(raw, 208, THING_ENDOFLIST);
+    calls = floor_calls = 0;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.text_sensor_floor", floor_calls, 1);
+    check_int("ceiling.d2c.text_sensor_ceiling", calls, 1);
+    check_int("ceiling.d2c.text_sensor_pixel", screen[19 * 320 + 67], 7);
+}
+
+static void test_native_d2c_stairs_fakewall_ceiling_before_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    /* F31 front stairs up/down and an open fakewall. A side stair
+     * and a closed fakewall must remain excluded. */
+    {
+        static const uint8_t squares[] = {0x78, 0x7c, 0xd4, 0x70, 0xd0};
+        for (size_t i = 0; i < sizeof(squares); ++i) {
+            raw[240 + 3 * 7 + 1] = grid[3 * 7 + 1] = squares[i];
+            calls = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.stairs_fakewall_geometry", calls, i < 3);
+            if (i < 3) {
+                check_int("ceiling.d2c.stairs_fakewall_saw_ceiling", receipt.saw_ceiling, 1);
+                check_int("ceiling.d2c.stairs_fakewall_pixel", screen[19 * 320 + 67], 9);
+            }
+        }
+    }
+}
+
+static void test_native_d2c_hidden_teleporter_ceiling_before_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    /* F0172 normalizes closed or invisible teleporters to corridors.
+     * An open visible teleporter has a separate field pass. */
+    {
+        static const uint8_t squares[] = {0xb0, 0xb4, 0xb8, 0xbc};
+        for (size_t i = 0; i < sizeof(squares); ++i) {
+            raw[240 + 3 * 7 + 1] = grid[3 * 7 + 1] = squares[i];
+            calls = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.hidden_teleporter_geometry", calls, i < 3);
+            if (i < 3) {
+                check_int("ceiling.d2c.hidden_teleporter_saw_ceiling", receipt.saw_ceiling, 1);
+                check_int("ceiling.d2c.hidden_teleporter_pixel", screen[19 * 320 + 67], 9);
+            }
+        }
+    }
+}
+
+static void test_native_d2c_visible_teleporter_ceiling_before_object(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2c_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    /* F0121 draws the ceiling and things before its visible field. */
+    {
+        static const uint8_t squares[] = {0xbc};
+        for (size_t i = 0; i < sizeof(squares); ++i) {
+            raw[240 + 3 * 7 + 1] = grid[3 * 7 + 1] = squares[i];
+            calls = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.visible_teleporter_geometry", calls, i == 0);
+            if (i == 0) {
+                check_int("ceiling.d2c.visible_teleporter_saw_ceiling", receipt.saw_ceiling, 1);
+                check_int("ceiling.d2c.visible_teleporter_pixel", screen[19 * 320 + 67], 4);
+                check_int("ceiling.d2c.visible_teleporter_field", screen[19 * 320 + 100], 4);
+                for (int j = 0; j < 2; ++j)
+                    expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                check_true("ceiling.d2c.visible_teleporter_rng", random_state == expected);
+            }
+        }
+    }
+}
+
+static void test_native_d2c_visible_teleporter_sensor(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 1;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_SENSOR << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2c_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    /* F0121 draws the ceiling and things before its visible field. */
+    {
+        static const uint8_t squares[] = {0xbc};
+        for (size_t i = 0; i < sizeof(squares); ++i) {
+            raw[240 + 3 * 7 + 1] = grid[3 * 7 + 1] = squares[i];
+            calls = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.teleporter_sensor_geometry", calls, i == 0);
+            if (i == 0) {
+                check_int("ceiling.d2c.teleporter_sensor_pixel", screen[19 * 320 + 67], 4);
+                check_int("ceiling.d2c.teleporter_sensor_field", screen[19 * 320 + 100], 4);
+                for (int j = 0; j < 2; ++j)
+                    expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                check_true("ceiling.d2c.teleporter_sensor_rng", random_state == expected);
+            }
+        }
+    }
+}
+
+static void test_native_d2c_explosion_zones(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint32_t random_state = UINT32_C(12345);
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions = {0};
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestRuntimeSpritePlacementCapture receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_EXPLOSION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_EXPLOSION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_EXPLOSION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    explosions.count = 1;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 1;
+    explosions.entries[0].cell = 0;
+    explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    explosions.entries[0].maxFrames = 5;
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.runtime_explosions = &explosions;
+    cfg.explosion_sprite_drawer = test_explosion_sprite_drawer;
+    cfg.explosion_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    for (int dir = 0; dir < 4; ++dir) {
+        for (int cell = 0; cell < 4; ++cell) {
+            runtime.party_dir = dir;
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 2, 0,
+                &explosions.entries[0].mapX, &explosions.entries[0].mapY);
+            explosions.entries[0].centered = 0;
+            explosions.entries[0].cell = (cell + dir) & 3;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+            /* Test placement via the public callback for D2C in all
+             * orientations, independent of the fixture's map layout. */
+            {
+                CSB_V1_ViewportRuntimeExplosionOverlayPlacement placement;
+                int mx, my;
+                csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 2, 0, &mx, &my);
+                check_int("explosion.d2c.placement",
+                    csb_v1_viewport_runtime_explosion_overlay_placement(
+                        dir, 3, 3, mx, my, (cell + dir) & 3, &placement), 1);
+            }
+            check_int("explosion.d2c.side_zone", receipt.source_zone,
+                    (cell == 0 || cell == 3) ? 3043 : 3044);
+        }
+    }
+    /* F0115 G0216[D2]=21, F0114 rounds down to even and bounds 4..32. */
+    for (int j = 0; j < 5; ++j) {
+        static const int attacks[] = {0, 48, 96, 160, 255};
+        static const int scales[] = {4, 4, 6, 12, 20};
+        runtime.party_dir = 0;
+        explosions.entries[0].centered = 1;
+        explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+        explosions.entries[0].mapX = 3;
+        explosions.entries[0].mapY = 1;
+        explosions.entries[0].attack = attacks[j];
+        memset(&receipt, 0, sizeof(receipt));
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("explosion.d2c.native_scale", receipt.f31_native_scale, scales[j]);
+    }
+    for (unsigned int seed = 0; seed < 16; ++seed) {
+        uint32_t expected = seed * UINT32_C(0x1020304) + 1;
+        random_state = expected;
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        int flip = (int)((expected >> 8) & 3u);
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        memset(&receipt, 0, sizeof(receipt));
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("explosion.d2c.f31_bitmap_flip", receipt.f31_bitmap_flip, flip);
+        check_true("explosion.d2c.f31_flip_rng", random_state == expected);
+    }
+    {
+        static const int types[] = {C000_EXPLOSION_FIREBALL, 1,
+            C006_EXPLOSION_POISON_BOLT, C007_EXPLOSION_POISON_CLOUD, C040_EXPLOSION_SMOKE};
+        static const int graphics[] = {348, 349, 350, 350, 350};
+        for (int i = 0; i < 5; ++i) {
+            explosions.entries[0].explosionType = types[i];
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("explosion.d2c.f31_native_graphic", receipt.graphic_index, graphics[i]);
+        }
+        explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    }
+    runtime.variant_id = CSB_V1_VARIANT_ST20_EN;
+    memset(&receipt, 0, sizeof(receipt));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("explosion.d2c.non_fmtowns_scale", receipt.f31_native_scale, 0);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+    memset(&receipt, 0, sizeof(receipt));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("explosion.d2c.japanese_scale", receipt.f31_native_scale, 20);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.party_dir = 0;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 1;
+    explosions.entries[0].centered = 1;
+    explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+    memset(&receipt, 0, sizeof(receipt));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("explosion.d2c.center_zone", receipt.source_zone, 3020);
+    check_int("explosion.d2c.row", receipt.source_zone_row, 6);
+}
+
+static int test_d2c_foreground_projectile(
+    void *user, const CSB_V1_ViewportRuntimeProjectileSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    TestCeilingObjectReceipt *receipt = user;
+    if (blit->source_zone != 2926) return 0;
+    ++receipt->calls;
+    receipt->saw_ceiling = screen[19 * stride + 67] == 7;
+    screen[19 * stride + 67] = 9;
+    return 1;
+}
+
+static void test_native_d2c_visible_teleporter_projectile(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    struct ProjectileList_Compat projectiles = {0};
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_PROJECTILE] = 1;
+    dungeon.thing_data_bases[THING_TYPE_PROJECTILE] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_PROJECTILE << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    projectiles.count = 1;
+    projectiles.entries[0].reserved3 = 1;
+    projectiles.entries[0].slotIndex = 0;
+    projectiles.entries[0].mapX = 3;
+    projectiles.entries[0].mapY = 1;
+    projectiles.entries[0].cell = 2;
+    projectiles.entries[0].projectileSubtype = 0;
+    projectiles.entries[0].reserved1 = THING_NONE;
+
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    cfg.field_random_state = &random_state;
+    cfg.runtime_projectiles = &projectiles;
+    cfg.projectile_sprite_drawer = test_d2c_foreground_projectile;
+    cfg.projectile_sprite_user = &receipt;
+    cfg.graphic_provider_callback = test_d2c_ceiling_field_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    /* F0121 draws the ceiling and things before its visible field. */
+    {
+        static const uint8_t squares[] = {0xbc};
+        for (size_t i = 0; i < sizeof(squares); ++i) {
+            raw[240 + 3 * 7 + 1] = grid[3 * 7 + 1] = squares[i];
+            calls = 0;
+            memset(&receipt, 0, sizeof(receipt));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("ceiling.d2c.teleporter_projectile_geometry", calls, i == 0);
+            if (i == 0) {
+                check_int("ceiling.d2c.teleporter_projectile_once", receipt.calls, 1);
+                check_int("ceiling.d2c.teleporter_projectile_saw_ceiling", receipt.saw_ceiling, 1);
+                check_int("ceiling.d2c.teleporter_projectile_pixel", screen[19 * 320 + 67], 4);
+                check_int("ceiling.d2c.teleporter_projectile_field", screen[19 * 320 + 100], 4);
+                for (int j = 0; j < 2; ++j)
+                    expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                check_true("ceiling.d2c.teleporter_projectile_rng", random_state == expected);
+            }
+        }
+    }
+}
+
+static int test_d2c_foreground_group(
+    void *user, const CSB_V1_ViewportRuntimeGroupSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    TestCeilingObjectReceipt *receipt = user;
+    (void)blit;
+    ++receipt->calls;
+    receipt->saw_ceiling = screen[19 * stride + 67] == 7;
+    screen[19 * stride + 67] = 9;
+    return 1;
+}
+
+static void test_native_d2c_ceiling_before_group(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_GROUP << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    raw[204] = 6;
+    raw[205] = 0x08;
+    write_fixture_u16(raw, 210, 0);
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.group_sprite_drawer_source_bound = 1;
+    cfg.group_sprite_drawer = test_d2c_foreground_group;
+    cfg.group_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.group_geometry", calls, 1);
+    check_int("ceiling.d2c.group_once", receipt.calls, 1);
+    check_int("ceiling.d2c.group_saw_ceiling", receipt.saw_ceiling, 1);
+    check_int("ceiling.d2c.group_over_ceiling", screen[19 * 320 + 67], 9);
+}
+
+static int test_d2c_foreground_explosion(
+    void *user, const CSB_V1_ViewportRuntimeExplosionSpriteBlit *blit,
+    uint8_t *screen, int stride)
+{
+    TestCeilingObjectReceipt *receipt = user;
+    (void)blit;
+    ++receipt->calls;
+    receipt->saw_ceiling = screen[19 * stride + 67] == 7;
+    screen[19 * stride + 67] = 9;
+    return 1;
+}
+
+static void test_native_d2c_ceiling_before_explosion(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint32_t random_state = UINT32_C(12345);
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions = {0};
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_EXPLOSION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_EXPLOSION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_EXPLOSION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    explosions.count = 1;
+    explosions.entries[0].reserved0 = 1;
+    explosions.entries[0].slotIndex = 0;
+    explosions.entries[0].mapX = 3;
+    explosions.entries[0].mapY = 1;
+    explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+    explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
+    explosions.entries[0].maxFrames = 5;
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.runtime_explosions = &explosions;
+    cfg.explosion_sprite_drawer = test_d2c_foreground_explosion;
+    cfg.explosion_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.explosion_geometry", calls, 1);
+    check_int("ceiling.d2c.explosion_once", receipt.calls, 1);
+    check_int("ceiling.d2c.explosion_saw_ceiling", receipt.saw_ceiling, 1);
+    check_int("ceiling.d2c.explosion_over_ceiling", screen[19 * 320 + 67], 9);
+}
+
+
+static void test_native_d2c_ceiling_before_projectile(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ProjectileList_Compat projectiles = {0};
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_PROJECTILE] = 1;
+    dungeon.thing_data_bases[THING_TYPE_PROJECTILE] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_PROJECTILE << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    projectiles.count = 1;
+    projectiles.entries[0].reserved3 = 1;
+    projectiles.entries[0].slotIndex = 0;
+    projectiles.entries[0].mapX = 3;
+    projectiles.entries[0].mapY = 1;
+    projectiles.entries[0].cell = 2;
+    projectiles.entries[0].projectileSubtype = 0;
+    projectiles.entries[0].reserved1 = THING_NONE;
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 1] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d2c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d2c_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.runtime_projectiles = &projectiles;
+    cfg.projectile_sprite_drawer = test_d2c_foreground_projectile;
+    cfg.projectile_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c.projectile_geometry", calls, 1);
+    check_int("ceiling.d2c.projectile_once", receipt.calls, 1);
+    check_int("ceiling.d2c.projectile_saw_ceiling", receipt.saw_ceiling, 1);
+    check_int("ceiling.d2c.projectile_over_ceiling", screen[19 * 320 + 67], 9);
 }
 
 static void test_native_d0c_ceiling_pit(void)
@@ -5919,26 +6863,38 @@ static void test_csb_f0115_projectile_blit_contracts(void)
                   placement.source_zone, -1);
 
         memset(&placement, 0, sizeof(placement));
-        check_int("csb.projectile_overlay.fallback_visible",
+        check_int("csb.projectile_overlay.d2c_visible",
                   csb_v1_viewport_runtime_projectile_overlay_placement(
                       0, 10, 10, 10, 8, 2, &placement),
                   1);
-        check_int("csb.projectile_overlay.fallback_zone",
-                  placement.source_zone, -1);
-        check_int("csb.projectile_overlay.fallback_x",
-                  placement.viewport_x, 112);
-        check_int("csb.projectile_overlay.fallback_y",
-                  placement.viewport_y, 70);
-        check_int("csb.projectile_overlay.fallback_source_row",
-                  placement.source_zone_row, -1);
-        check_int("csb.projectile_overlay.fallback_sprite_x",
-                  placement.sprite_x, 96);
-        check_int("csb.projectile_overlay.fallback_sprite_y",
-                  placement.sprite_y, 87);
-        check_int("csb.projectile_overlay.fallback_sprite_w",
-                  placement.sprite_w, 32);
-        check_int("csb.projectile_overlay.fallback_sprite_h",
-                  placement.sprite_h, 32);
+        check_int("csb.projectile_overlay.d2c_zone",
+                  placement.source_zone, 2926);
+        check_int("csb.projectile_overlay.d2c_x",
+                  placement.viewport_x, 136);
+        check_int("csb.projectile_overlay.d2c_y",
+                  placement.viewport_y, 47);
+        check_int("csb.projectile_overlay.d2c_source_row",
+                  placement.source_zone_row, 6);
+        check_int("csb.projectile_overlay.d2c_sprite_x",
+                  placement.sprite_x, 0);
+        check_int("csb.projectile_overlay.d2c_sprite_y",
+                  placement.sprite_y, 33);
+        check_int("csb.projectile_overlay.d2c_sprite_w",
+                  placement.sprite_w, 224);
+        check_int("csb.projectile_overlay.d2c_sprite_h",
+                  placement.sprite_h, 136);
+        for (int dir = 0; dir < 4; ++dir) {
+            for (int cell = 0; cell < 4; ++cell) {
+                int px, py;
+                csb_v1_viewport_runtime_map_from_relative(
+                    dir, 10, 10, 2, 0, &px, &py);
+                check_int("csb.projectile_overlay.d2c_visible_all",
+                    csb_v1_viewport_runtime_projectile_overlay_placement(
+                        dir, 10, 10, px, py, (cell + dir) & 3, &placement), 1);
+                check_int("csb.projectile_overlay.d2c_relative_zone",
+                          placement.source_zone, 2924 + cell);
+            }
+        }
         {
             int row = 99;
             int x = 0;
@@ -9142,8 +10098,44 @@ static void test_f31_native_wall_zone_geometry(void)
     check_int("native.zone.portrait.pixel", viewport[35 * 224 + 96], 4);
 }
 
+static void test_f31_scaled_bitmap_sampling(void)
+{
+    uint8_t source[15] = {1,2,3,4,5, 6,7,8,9,10, 11,12,13,14,15};
+    uint8_t screen[320 * 136];
+    uint8_t palette[16] = {0,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15};
+    memset(screen, 0x55, sizeof(screen));
+    check_int("f31.sample.blit", csb_v1_fmtowns_f0115_blit_scaled(
+        screen, 320, source, 5, 3, 10, 20, 3, 2, 10, NULL, 0), 1);
+    /* Ratios 106 and 96 start at 53 and 48 respectively. */
+    check_int("f31.sample.top.left", screen[20*320+10], 1);
+    check_int("f31.sample.top.mid", screen[20*320+11], 3);
+    check_int("f31.sample.top.right", screen[20*320+12], 5);
+    check_int("f31.sample.bottom.left", screen[21*320+10], 11);
+    check_int("f31.sample.bottom.mid", screen[21*320+11], 13);
+    check_int("f31.sample.bottom.right", screen[21*320+12], 15);
+    check_int("f31.sample.clip", csb_v1_fmtowns_f0115_blit_scaled(
+        screen, 320, source, 5, 3, -1, -1, 3, 2, 13, NULL, 0), 1);
+    check_int("f31.sample.clipped.transparent", screen[0], 0x55);
+    check_int("f31.sample.clipped.visible", screen[1], 15);
+    check_int("f31.sample.palette", csb_v1_fmtowns_f0115_blit_scaled(
+        screen, 320, source + 5, 5, 1, 30, 20, 5, 1, 10, palette, 0), 1);
+    check_int("f31.sample.smoke.six", screen[20*320+30], 12);
+    check_int("f31.sample.smoke.seven", screen[20*320+31], 1);
+    check_int("f31.sample.smoke.key", screen[20*320+34], 0x55);
+    for (int flip = 0; flip < 4; ++flip) {
+        memset(screen, 0x55, sizeof(screen));
+        check_int("f31.flip.blit", csb_v1_fmtowns_f0115_blit_scaled(
+            screen, 320, source, 5, 3, 10, 20, 3, 2, -1, NULL, flip), 1);
+        check_int("f31.flip.first", screen[20*320+10],
+                  (flip & 2) ? ((flip & 1) ? 15 : 11) : ((flip & 1) ? 5 : 1));
+        check_int("f31.flip.last", screen[21*320+12],
+                  (flip & 2) ? ((flip & 1) ? 1 : 5) : ((flip & 1) ? 11 : 15));
+    }
+}
+
 int main(void)
 {
+    test_f31_scaled_bitmap_sampling();
     test_f31_inscription_wall_patch();
     test_f31_wall_portrait();
     test_f31_native_wall_zone_geometry();
@@ -9208,6 +10200,18 @@ int main(void)
     test_native_d0c_stairs();
     test_native_d0c_ceiling_pit();
     test_native_d0c_ceiling_before_object();
+    test_native_d2c_ceiling_before_object();
+    test_native_d2c_pit_ceiling_before_object();
+    test_native_d2c_sensor_ornament_ceiling();
+    test_native_d2c_stairs_fakewall_ceiling_before_object();
+    test_native_d2c_hidden_teleporter_ceiling_before_object();
+    test_native_d2c_visible_teleporter_ceiling_before_object();
+    test_native_d2c_visible_teleporter_sensor();
+    test_native_d2c_visible_teleporter_projectile();
+    test_native_d2c_ceiling_before_group();
+    test_native_d2c_ceiling_before_explosion();
+    test_native_d2c_explosion_zones();
+    test_native_d2c_ceiling_before_projectile();
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_wall_teleporter();

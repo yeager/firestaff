@@ -16,6 +16,14 @@ int main(void)
     const uint8_t *map3 = dm1_v1_viewport_get_door_button_palette_remap_pc34(DM1_VIEW_DOOR_BUTTON_D3R);
     const uint8_t *map2 = dm1_v1_viewport_get_door_button_palette_remap_pc34(DM1_VIEW_DOOR_BUTTON_D2C);
     if (!map3 || !map2) return 2;
+    /* F0110 publishes C05 only for the native D1C button. D2/D3
+     * projections remain visible without changing the clickable zone. */
+    for (i = 0; i < DM1_VIEW_DOOR_BUTTON_COUNT; ++i) {
+        CSB_V1_ViewportDoorButtonPlanPc34 plan;
+        csb_v1_viewport_f0110_door_button_plan_pc34(1, i, &plan);
+        if (!plan.valid || plan.is_clickable != (i == DM1_VIEW_DOOR_BUTTON_D1C))
+            ++failures;
+    }
     for (i = 0; i < 16 * 9; ++i) src[i] = (uint8_t)((i % 16 + 3 * (i / 16)) % 10);
     memset(dst, 0x55, sizeof(dst));
     if (csb_v1_viewport_f0110_door_button_raster_pc34(src, 16, 9,

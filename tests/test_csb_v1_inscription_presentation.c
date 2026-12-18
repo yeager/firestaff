@@ -1273,9 +1273,10 @@ int main(void)
                           &layout, i, 512, shadow, &bar) &&
                       bar.x == layout.bar_x[i] && bar.y == layout.bar_y[i] &&
                       bar.shadow_x == bar.x + shadow &&
+                      bar.shadow_y == bar.y + shadow &&
                       bar.width == 30 && bar.height == 4 &&
                       bar.color == (i ? 14 : 5),
-                      "F31 F0344 shadow shifts only horizontally");
+                      "F31 F0344 shadow shifts left and top");
             }
         }
         check(!csb_v1_media720_f0344_food_water_bar(

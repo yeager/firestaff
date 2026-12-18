@@ -1,4 +1,5 @@
 #include "csb_v1_viewport_surface_pc34_compat.h"
+#include "csb_v1_fmtowns_f0115_scale.h"
 
 static const char s_source_evidence[] =
     "ReDMCSB VIEWPORT.C:21-23,62-96 M091_BITPLANE_SIZE(224,136); "
@@ -65,6 +66,41 @@ int csb_v1_viewport_surface_blit_projectile_pc34(
             color = source[(size_t)sy * (size_t)source_width + (size_t)sx];
             if (color != 10)
                 viewport[(size_t)dest_y * (size_t)stride + (size_t)dest_x] = color;
+        }
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_f0115_blit_scaled(
+    uint8_t *viewport, int stride, const uint8_t *source,
+    int source_width, int source_height, int x, int y,
+    int draw_width, int draw_height, int transparent_color,
+    const uint8_t palette[16], int bitmap_flip)
+{
+    int dy;
+    if (!viewport || !source || stride < CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34 ||
+        source_width <= 0 || source_height <= 0 ||
+        draw_width <= 0 || draw_height <= 0) return 0;
+    /* BLTSHRNK.C F0129/F0720/F0721 start each 6-bit accumulator
+     * at half the truncated ratio. F0791 clips after scaling. */
+    for (dy = 0; dy < draw_height; ++dy) {
+        int64_t dest_y = (int64_t)y + dy;
+        /* F0675 flips the scaled bitmap before F0791 draws it. */
+        int sy = csb_v1_fmtowns_f0115_sample(source_height, draw_height,
+            (bitmap_flip & 2) ? draw_height - 1 - dy : dy);
+        int dx;
+        if (dest_y < 0 || dest_y >= CSB_V1_VIEWPORT_SCREEN_HEIGHT_PC34) continue;
+        for (dx = 0; dx < draw_width; ++dx) {
+            int64_t dest_x = (int64_t)x + dx;
+            int sx;
+            uint8_t color;
+            if (dest_x < 0 || dest_x >= CSB_V1_VIEWPORT_SCREEN_WIDTH_PC34) continue;
+            sx = csb_v1_fmtowns_f0115_sample(source_width, draw_width,
+                (bitmap_flip & 1) ? draw_width - 1 - dx : dx);
+            color = source[(size_t)sy * (size_t)source_width + (size_t)sx];
+            if (palette) color = palette[color & 15u];
+            if (transparent_color >= 0 && color == (uint8_t)transparent_color) continue;
+            viewport[(size_t)dest_y * (size_t)stride + (size_t)dest_x] = color;
         }
     }
     return 1;
