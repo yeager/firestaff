@@ -510,6 +510,21 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
     } else {
         return 0;
     }
+    /* The shared Western start program uses the same cyclic marker spans as
+     * the Japanese layout. Resolve both markers from the live menu clock. */
+    if (title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+        size_t image, palette, first;
+        if (sprite_count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+            !nexus_v1_title_menu_marker_span(state->marker_clock.frame, &image, &palette))
+            return 0;
+        first = state->selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ? 0U :
+                state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE ? 1U : 2U;
+        memcpy(resolved, sprites, sizeof(resolved));
+        resolved[first].source_offset = resolved[first + 1U].source_offset = (uint32_t)image;
+        resolved[first].palette_offset = resolved[first + 1U].palette_offset = (uint32_t)palette;
+        resolved[first + 1U].flip_x = 1;
+        sprites = resolved;
+    }
     if (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
         title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap &&
         sprite_count == NEXUS_V1_TITLE_MENU_SPRITE_COUNT)

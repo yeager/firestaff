@@ -941,6 +941,13 @@ is still needed for an independent visual comparison.
 
 ### Startup idle counters
 
+English and French title-menu markers now resolve their texture and palette
+from the live marker clock. The right marker follows the mirrored layout used
+by the shared start program. The English New Game and Continue Ymir command
+captures confirm the right sprite's horizontal-flip bit. The regional real-media test checks all 15 frames
+against the corresponding retail texture and palette. The full Western title
+background and VDP composition remain separately verified work.
+
 The host already requests a redraw for each title idle tick. Title and champion
 idle counters now saturate at the maximum signed integer, keeping long-running
 startup screens from overflowing the counters.
