@@ -62393,7 +62393,8 @@ endif()
 
 add_executable(test_csb_fmtowns_story_input tests/test_csb_fmtowns_story_input.c)
 target_include_directories(test_csb_fmtowns_story_input PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src/engine)
+    ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/engine)
 add_test(NAME csb_fmtowns_story_input COMMAND test_csb_fmtowns_story_input)
 set_tests_properties(csb_fmtowns_story_input PROPERTIES LABELS "tier2;csb;fmtowns;startup;data_free")
 
