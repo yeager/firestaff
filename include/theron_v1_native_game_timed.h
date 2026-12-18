@@ -12,6 +12,7 @@
 #include "theron_v1_host_irq_tail.h"
 #include "theron_v1_native_pad_irq.h"
 #include "theron_v1_native_game_map.h"
+#include "theron_v1_native_game_direction.h"
 #include "theron_v1_native_scene_prelude.h"
 #include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_native_scene_main_init.h"
@@ -64,6 +65,9 @@ typedef struct {
     TheronV1NativeGameIrqReturn irq_return;
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
+    TheronV1NativeGameDirection direction;
+    TheronV1NativeGameDirectionSource direction_source;
+    bool direction_enabled;
     TheronV1NativeSceneMainSource scene_main_source;
     TheronV1NativeMainInitSource scene_init_source;
     TheronV1NativeMainInit scene_init;
@@ -254,6 +258,10 @@ bool theron_v1_native_game_timed_enable_pad(TheronV1NativeGameTimed *,
  * the subsequent IRQ continuation. */
 bool theron_v1_native_game_timed_enable_joypad(TheronV1NativeGameTimed *,
     const TheronV1NativeJoypadSource *);
+/* Continue the live direction routine after the joypad JSR. The original
+ * caller remains the next explicit boundary after RTS. */
+bool theron_v1_native_game_timed_enable_direction(TheronV1NativeGameTimed *,
+    const TheronV1NativeGameDirectionSource *);
 /* Opt in to the authenticated palette BSR target. The timed owner
  * executes the palette subroutine through RTS and leaves the caller
  * continuation at $42E9 JP/$42EC US. */

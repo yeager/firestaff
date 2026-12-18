@@ -681,6 +681,14 @@ bool theron_v1_native_game_timed_enable_joypad(TheronV1NativeGameTimed *g,
     g->joy_source=*source; g->joy_enabled=true; return true;
 }
 
+bool theron_v1_native_game_timed_enable_direction(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGameDirectionSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->joy_enabled ||
+        !source || !source->ready || source->jp!=g->joy_source.jp) return false;
+    g->direction_source=*source; g->direction_enabled=true; return true;
+}
+
 static uint16_t joy_base(bool jp) { return jp ? 0x470au : 0x4710u; }
 static uint16_t joy_map(bool jp) { return jp ? 0x4505u : 0x450bu; }
 static bool joy_begin(TheronV1NativeGameTimed *g)
@@ -831,6 +839,22 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_GAME_MAP_RETURN) g->map.active=false;
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
+    if (g->direction.active) {
+        bool instruction=!g->direction.remaining_master;
+        uint8_t p=cpu->p;
+        if (speed!=g->direction.speed) goto fault;
+        TheronV1NativeGameDirectionResult r=theron_v1_native_game_direction_step(
+            &g->direction,budget);
+        if (instruction && (r==THERON_GAME_DIRECTION_STEP ||
+            r==THERON_GAME_DIRECTION_FRAME)) g->previous_p=p;
+        if (r==THERON_GAME_DIRECTION_ERROR) goto fault;
+        if (r==THERON_GAME_DIRECTION_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r!=THERON_GAME_DIRECTION_STEP) {
+            g->direction.active=false;
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->joy_active) {
         if (speed!=g->pad_speed) goto fault;
         int r=joy_step(g,speed,budget);
@@ -840,6 +864,12 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             TheronV1NativeGameMapSource source={true,g->joy_source.jp};
             if (!theron_v1_native_game_map_begin(&g->map,&source,t->host,t->audio,speed))
                 goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==1 && g->direction_enabled && cpu->pc==(g->joy_source.jp?0xd26bu:0xd279u)) {
+            if (!theron_v1_native_game_direction_begin(&g->direction,&g->direction_source,
+                t->host,t->audio,speed)) goto fault;
+            g->joy_active=false;
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
         return r==1 ? THERON_NATIVE_GAME_TIMED_IRQ_HANDLER : THERON_NATIVE_GAME_TIMED_STEP;

@@ -16,6 +16,7 @@ static bool wr(void *ctx,uint32_t a,uint8_t v)
 { (void)ctx; (void)v; return a>=0x1fe000u && a<=0x1fffffu; }
 #include "theron_v1_native_jp_zip.h"
 #include "theron_v1_cd_subchannel.h"
+#include "theron_v1_scene_joypad_irq_source.h"
 /* Outputs of Mednafen CDAccess_Image::MakeSubPQ for the original JP
  * Rev 1 CUE layout, at every track boundary and stored INDEX 00 boundary.
  * Only Q[1..5], Q[7..9] are returned by PC Engine READ SUBCHANNEL Q.
@@ -193,6 +194,72 @@ static void check_short_pointer_click(void)
     assert(sample_pointer_pad_read(&s,THERON_PAD_UP,far,true)==THERON_PAD_UP);
     assert(sample_pointer_pad_read(&s,0,target,true)==0);
 }
+/* Host-only event state. A focus loss followed by regain before the next
+ * source read must not replay a pending key make or pointer click. */
+static void check_focus_loss(void)
+{
+    TheronV1NativeFrontend s={0};
+    s.power.bound=true;
+    s.key_pending=THERON_PAD_I|THERON_PAD_UP;
+    s.pointer_pending=THERON_PAD_II;
+    s.pointer_seen=s.pointer_left=s.pointer_right=true;
+    s.pointer_button_mode=POINTER_BUTTON_STEER;
+    s.pointer.owned=true;
+    s.power.pad.held=THERON_PAD_UP;
+    assert(theron_v1_native_frontend_pad(&s,0,false));
+    assert(!s.key_pending && !s.pointer_pending && !s.pointer_seen);
+    assert(!s.pointer_left && !s.pointer_right && !s.pointer.owned);
+    assert(s.pointer_button_mode==POINTER_BUTTON_IDLE && !s.power.pad.held);
+    assert(theron_v1_native_frontend_pad(&s,THERON_PAD_LEFT,true));
+    assert(s.power.pad.held==THERON_PAD_LEFT && !s.key_pending);
+}
+
+/* Button II + direction is the original game's turn chord. Exercise
+ * ordered host edges, including complete clicks between pad reads. */
+static void check_direction_chords(void)
+{
+    TheronV1NativeFrontend s={0};
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,true,true));
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_LEFT));
+    theron_v1_native_frontend_key_release(&s,10);
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,false,true));
+    assert(s.key_pending==(THERON_PAD_LEFT|THERON_PAD_II));
+    /* The source combines the two active-low nibbles. */
+    TheronV1SceneJoypadIrq irq={0};
+    uint8_t bits=s.key_pending;
+    (void)theron_v1_scene_pad_latch(&irq,(uint8_t)(~(bits>>4)&15u),
+        (uint8_t)(~bits&15u));
+    assert(irq.input_28b8==bits);
+    TheronV1SceneSpriteIrq sprites={0};
+    assert(theron_v1_scene_joypad_post(&irq,&sprites)==THERON_JOYPAD_CALL_CC4D);
+    assert(irq.zp_cd==THERON_PAD_LEFT);
+
+    /* Reverse order, including two physical keys bound to one direction. */
+    memset(&s,0,sizeof s); s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_RIGHT));
+    assert(theron_v1_native_frontend_key_make(&s,11,THERON_PAD_RIGHT));
+    theron_v1_native_frontend_key_release(&s,10);
+    s.key_pending=0; /* The direction nibble was already read. */
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,true,true));
+    theron_v1_native_frontend_key_release(&s,11);
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,false,true));
+    assert(s.key_pending==(THERON_PAD_RIGHT|THERON_PAD_II));
+
+    /* A released direction followed by a click is not a chord. */
+    memset(&s,0,sizeof s); s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_LEFT));
+    theron_v1_native_frontend_key_release(&s,10);
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,true,true));
+    assert(s.key_pending==THERON_PAD_LEFT);
+
+    /* Focus loss drops both queued chords and held identities. */
+    s.bridge=NULL; s.power.bound=true;
+    assert(theron_v1_native_frontend_pad(&s,0,false));
+    assert(!s.key_pending && !s.pointer_pending && !s.pointer_seen);
+    for (unsigned i=0;i<32;i++) assert(!s.direction_keys[i].bits);
+}
+
 static void check_debug_snapshot(void)
 {
     TheronV1NativeSnapshot snap;
@@ -221,6 +288,8 @@ static void check_debug_snapshot(void)
 int main(int argc,char **argv)
 {
     check_debug_snapshot();
+    check_direction_chords();
+    check_focus_loss();
     check_short_pointer_click();
     check_pointer_without_cursor();
     check_pointer_button_latch();

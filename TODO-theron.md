@@ -3645,3 +3645,9 @@ against original media.
 The ordered original ZIP replay reaches $48AE after the panel return and
 VBlank wait. Continue the following System Card transfer and verify native
 dungeon scanout and interactive keyboard and mouse play against original media.
+
+## 2026-12-18 — resume the direction caller
+
+Continue the source caller at $4720 JP and $4726 US after the native direction
+RTS. Verify the startup path reaches the dungeon and exercise keyboard and
+mouse movement through the real frontend with original media.

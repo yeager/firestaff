@@ -947,3 +947,14 @@ transport in memory. The ordered ZIP stage replay reaches $48AE after
 the $4253 return and the $615B retry-vector installation. The live VBlank
 IRQ increments $3B33 and releases the $48A9/$48AC wait. The loose-media
 replay still ends at $4328. These tests do not establish dungeon play.
+
+The timed joypad owner can hand the real regional direction JSR to a bounded
+native source-translated owner. It executes the direction routine through RTS
+and leaves the caller at $4720 JP or $4726 US. The paired original-track tests
+exercise controlled CPU and stack states, including the timed JSR and its
+21 master ticks. They do not establish that the live frontend reaches dungeon
+movement. The next caller and complete interactive play remain open.
+
+The standard-pad frontend preserves ordered keyboard and pointer edges for
+turn chords and clears pending input on focus loss. This remains separate from
+the optional physical PC Engine mouse mode.

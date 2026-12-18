@@ -257,6 +257,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1HostPadSource pad={0};
     TheronV1HostIrqTailSource pad_tail={0};
     TheronV1NativeJoypadSource joy={0};
+    TheronV1NativeGameDirectionSource direction={0};
     if (!theron_v1_native_game_ram_irq_source(track,n,md5,&ram_irq_source) ||
         !theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
         !theron_v1_native_scene_main_read(track,n,md5,&scene_main) ||
@@ -295,7 +296,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_irq_return_source(track,n,md5,&irq_return) ||
         !theron_v1_host_pad_source_read(track,n,md5,&pad) ||
         !theron_v1_host_irq_tail_source_read(track,n,md5,&pad_tail) ||
-        !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
+        !theron_v1_native_joypad_source_read(track,n,md5,&joy) ||
+        !theron_v1_native_game_direction_source(track,n,md5,&direction)) return false;
     TheronV1NativeGameTimed game=b->game;
     if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
         !theron_v1_native_game_timed_enable_scene_main(&game,&scene_main) ||
@@ -320,6 +322,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||
         !theron_v1_native_game_timed_enable_joypad(&game,&joy) ||
+        !theron_v1_native_game_timed_enable_direction(&game,&direction) ||
         !theron_v1_native_game_timed_enable_palette(&game,&palette) ||
         !theron_v1_native_game_timed_enable_display(&game,&display,&sprite) ||
         !theron_v1_native_game_timed_enable_display_tail(&game,&tail) ||

@@ -75,6 +75,10 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool fo
  * nibble is read. Held state is still published separately by pad().
  * Returns false for a physical mouse or before the standard pad attaches. */
 bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *,uint8_t bits);
+/* Ordered host key edges. The opaque key identity distinguishes aliases.
+ * Direction makes remain held for mouse-chord detection until release. */
+bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *,unsigned key,uint8_t bits);
+void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *,unsigned key);
 /* Absolute host pointer in the M11 320x200 presented coordinate system.
  * Publish observed changes only; a stationary pointer does not reclaim
  * ownership after keyboard/gamepad takeover. Unfocused samples release it. */

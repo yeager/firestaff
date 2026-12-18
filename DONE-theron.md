@@ -14985,3 +14985,16 @@ with their native TOC, subchannel and audio ownership. The ordered ZIP replay
 reaches $48AE after the $4253 return, $615B retry-vector installation and
 $432B pointer advance. The live VBlank IRQ increments $3B33 and releases the
 $48A9/$48AC wait. The legacy loose-media replay retains its $4328 endpoint.
+
+## 2026-12-18 — execute the native direction routine
+
+The timed joypad owner passes the authentic regional direction JSR to the
+native source-translated owner. Original JP and US track tests cover the
+nested direction, collision, table and nonzero-mode paths through RTS.
+Controlled CPU and stack inputs exercise the handoff and branch cases.
+The caller resumes at $4720 JP or $4726 US. Live frontend reachability of
+this routine and complete dungeon play remain unverified.
+
+The native standard-pad frontend retains ordered direction and mouse-button
+edges for turn chords and clears pending input on focus loss. Tests cover
+both event orders, aliases and focus regain before the next pad read.

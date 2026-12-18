@@ -13356,7 +13356,7 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode)
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(scancode);
         if (!theron_v1_host_native_pad_add(mode,input,0,&bits)) return false;
     }
-    return theron_v1_native_frontend_key_press(native,bits);
+    return theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
 }
 
 /* Observe held host controls. Host loop iterations are not source IRQs.
@@ -14066,6 +14066,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
     g_m11_debug_polled_at_counter = 0;
     while (SDL_PollEvent(&ev)) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (ev.type==SDL_EVENT_KEY_UP && gameView && M11_GameView_TheronNative(gameView)) {
+            SDL_Window *window=M11_Render_GetWindow();
+            if (window && ev.key.windowID==SDL_GetWindowID(window))
+                theron_v1_native_frontend_key_release(M11_GameView_TheronNative(gameView),
+                    (unsigned)ev.key.scancode);
+        }
         if (ev.type==SDL_EVENT_KEY_DOWN && gameView && M11_GameView_TheronNative(gameView)) {
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
@@ -14076,6 +14082,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         bool native_button_down=ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN;
         bool native_button_up=ev.type==SDL_EVENT_MOUSE_BUTTON_UP;
 #else
+        if (ev.type==SDL_KEYUP && gameView && M11_GameView_TheronNative(gameView)) {
+            SDL_Window *window=M11_Render_GetWindow();
+            if (window && ev.key.windowID==SDL_GetWindowID(window))
+                theron_v1_native_frontend_key_release(M11_GameView_TheronNative(gameView),
+                    (unsigned)ev.key.keysym.scancode);
+        }
         if (ev.type==SDL_KEYDOWN && gameView && M11_GameView_TheronNative(gameView)) {
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
@@ -14165,6 +14177,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
             ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+            if (gameView && M11_GameView_TheronNative(gameView)) {
+                SDL_Window *window=M11_Render_GetWindow();
+                if (!window || ev.window.windowID!=SDL_GetWindowID(window)) continue;
+                if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+                    (void)theron_v1_native_frontend_pad(
+                        M11_GameView_TheronNative(gameView),0,false);
+            }
             if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST && gameView) {
                 gameView->theronButtonIIHeld = 0;
                 M11_TheronStartHoldReset(theronStartHold);
@@ -15069,6 +15088,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_WINDOWEVENT &&
             ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && gameView) {
+            if (M11_GameView_TheronNative(gameView)) {
+                SDL_Window *window=M11_Render_GetWindow();
+                if (!window || ev.window.windowID!=SDL_GetWindowID(window)) continue;
+                (void)theron_v1_native_frontend_pad(
+                    M11_GameView_TheronNative(gameView),0,false);
+            }
             gameView->theronButtonIIHeld = 0;
             M11_TheronStartHoldReset(theronStartHold);
             continue;

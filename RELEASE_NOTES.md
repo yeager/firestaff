@@ -5,6 +5,7 @@
 - Correct CSB FM Towns load-text and Atari HUD palette test expectations using native source layouts.
 
 - Correct the CSB Amiga loose-graphics rollback test fixture.
+- Preserve Theron keyboard and mouse turn chords and clear pending input on focus loss.
 
 - Update CSB Amiga inventory mouth and eye borders from the active champion.
 - Remember the CSB A35M startup language locally and allow Alt to reopen the selector.
