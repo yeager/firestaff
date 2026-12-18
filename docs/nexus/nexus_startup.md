@@ -3295,3 +3295,15 @@ with the observed return. Its 25 samples do not exercise an early rejection.
 The level's bounded-motion query now applies that initial source rejection
 before testing the bounded path. A retail-data regression covers both
 early-return conditions across the bounded cells of all 16 levels.
+
+## Mouse movement comparison
+
+A paired Japanese retail Ymir run used the same saved state and initial
+A and Right inputs. Pad Up at capture frame 1560 produced 2,420 SH-2 reads
+at `0601947c` in the selected VDP1 frame range. A mouse connected at
+capture frame 1500 with a stationary left click at frame 1560 produced
+zero reads in that range. Both traces completed without dropped rows.
+
+This comparison covers that click and device timing only. The cursor
+position and mouse packet consumption remain unbound. The receipts are
+kept outside Git in `nexus_mouse_movement_aligned_20261218`.
