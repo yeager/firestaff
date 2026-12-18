@@ -670,7 +670,7 @@ static int decode_verified_nbg0_bitmap_plane(
     mpofn = NBG0_REG(0x3cU);
     craofa = NBG0_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
-        chctla != 0x1013U || (bmpna & 7U) != 0U || (mpofn & ~0x0770U) != 0U ||
+        chctla != 0x1013U || (bmpna & 7U) != 0U || (mpofn & ~0x0777U) != 0U ||
         (craofa & 7U) != 0U || (NBG0_REG(0xf8U) & 7U) != 4U ||
         (NBG0_REG(0x70U) & 0xf800U) != 0U || NBG0_REG(0x72U) != 0U ||
         (NBG0_REG(0x74U) & 0xf800U) != 0U || NBG0_REG(0x76U) != 0U ||
@@ -684,13 +684,14 @@ static int decode_verified_nbg0_bitmap_plane(
     receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.nbg0_bitmap_mode = 1;
     receipt.colour_code_256 = 1;
-    receipt.bitmap_vram_offset = 0;
+    receipt.bitmap_vram_offset = (int)((mpofn & 7U) << 17U);
     scroll_x = NBG0_REG(0x70U) & 0x7ffU;
     scroll_y = NBG0_REG(0x74U) & 0x7ffU;
     for (y = 0U; y < NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT; ++y) {
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
-            size_t source = (size_t)((y + scroll_y) & 255U) * 512U +
-                ((x + scroll_x) & 511U);
+            size_t source = ((size_t)receipt.bitmap_vram_offset +
+                (size_t)((y + scroll_y) & 255U) * 512U +
+                ((x + scroll_x) & 511U)) & 0x7ffffU;
             size_t destination = (size_t)y *
                 NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + x;
             uint8_t index = vdp2_vram[source];
@@ -1049,7 +1050,7 @@ static int compose_verified_priority_stack(
         STACK_REG(0x28U) != 0x1013U || STACK_REG(0x2aU) != 0x0002U ||
         STACK_REG(0x2cU) != 0U || STACK_REG(0x32U) != 0U ||
         STACK_REG(0x34U) != 0U || STACK_REG(0x3aU) != 0U ||
-        (STACK_REG(0x3cU) & ~0x0770U) != 0U || STACK_REG(0x40U) != 0U ||
+        (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || STACK_REG(0xe4U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & 0x20U) ||
         STACK_REG(0x114U) || STACK_REG(0x116U) || STACK_REG(0x118U) ||

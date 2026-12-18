@@ -31,7 +31,7 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
     Nexus_V1_Vdp2SceneGameplayReceipt composed;
     Nexus_V1_Vdp2SceneInput input = {0};
     uint8_t regs[512];
-    unsigned x, y, visible = 0;
+    unsigned x, y, base, total_visible = 0, total_composed = 0;
     int ok = 0;
     if (!plane || !frame) goto done;
     memcpy(regs, registers, sizeof(regs));
@@ -41,17 +41,26 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
     input.display_state_verified = 1; input.display = display;
-    if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
-        receipt.original_ymir_capture_verified) goto done;
-    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
-        uint8_t index = vram[((y + 200U) & 255U) * 512U + ((x + 400U) & 511U)];
-        if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
-        if (index) ++visible;
+    for (base = 0; base < 8U; ++base) {
+        unsigned visible = 0;
+        regs[0x3d] = (uint8_t)((regs[0x3d] & 0xf8U) | base);
+        if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+            receipt.original_ymir_capture_verified ||
+            receipt.bitmap_vram_offset != (int)(base << 17U)) goto done;
+        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+            unsigned address = ((base << 17U) + ((y + 200U) & 255U) * 512U +
+                                ((x + 400U) & 511U)) & 0x7ffffU;
+            uint8_t index = vram[address];
+            if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
+            if (index) ++visible;
+        }
+        if (receipt.written_pixels != visible ||
+            !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) ||
+            !composed.valid) goto done;
+        total_visible += visible;
+        total_composed += (unsigned)composed.nbg0_pixels;
     }
-    if (!visible || receipt.written_pixels != visible ||
-        !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) ||
-        !composed.valid || !composed.nbg0_pixels) goto done;
-    ok = 1;
+    ok = total_visible > 0 && total_composed > 0;
 done:
     free(frame); free(plane);
     return ok;
