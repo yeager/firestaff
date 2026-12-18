@@ -160,8 +160,10 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
         if (b->mpr[6]==0x6eu) {
-            if (lo!=0x43u || hi!=0xc1u ||
-                !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5))
+            bool visibility=lo==0x63u && hi==0xc7u &&
+                bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
+            if (!visibility && (lo!=0x43u || hi!=0xc1u ||
+                !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
         W(0x20d8,c.a); c.pc+=2; n=4; break;
@@ -215,7 +217,8 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6eu ? (lo!=0x44u || hi!=0xc1u) :
+        if (b->mpr[6]==0x6eu ?
+            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u)) :
             (lo!=0x8au || hi!=0xcdu)) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;

@@ -161,6 +161,30 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
         assert(cycles);
     }
     assert(helper && copy && callee);
+    /* Constructed $FFFF branch, using the authentic $C761 and $5B40 code.
+     * The live JSR frame from the preceding source step is preserved. */
+    assert(cpu.pc==0xc761 && state.external_resume_pc==0xc1d1);
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_FAR_CHILD && cpu.pc==(jp?0x453a:0x4540));
+    ram[0x100u+(uint8_t)(cpu.sp+1u)]^=1;
+    assert(!theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles));
+    ram[0x100u+(uint8_t)(cpu.sp+1u)]^=1;
+    for (unsigned i=0;i<100 && cpu.pc!=(jp?0xc765:0xc765);i++)
+        assert(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles));
+    assert(cpu.pc==0xc765);
+    ram[0x36]=ram[0x37]=0xff;
+    ram[0xda]=0;
+    cd[6u*8192u+0x761u]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    cd[6u*8192u+0x761u]^=1;
+    for (unsigned i=0;i<150 && cpu.pc!=0xc7d4;i++) {
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+        assert(cycles);
+    }
+    assert(cpu.pc==0xc7d4 && ram[0xad]==0xfe);
+    for (unsigned i=0;i<4;i++) assert(ram[0xae + i]==0);
     free(cd); free(ram);
 }
 

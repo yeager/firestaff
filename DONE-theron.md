@@ -15171,3 +15171,11 @@ mapper effects.
 The world-choice return restores its saved pointer and enters the nested
 $4F7A delay helper. Original JP/US replay reaches 50 ordered milestones
 through $59E3/$5961 with zero input mismatches.
+
+## 2026-12-19 — extend the native main and choice paths
+
+The main gate owns the optional $407A/$4084 initializer calls and flag test.
+The bounded $C761 sentinel path scans the original slot table through $C7D4.
+JP/US world replay reaches 51 ordered milestones through the nested toggle entry.
+The production build and six targeted original-data tests passed on trv2.
+Cold dungeon entry and interactive movement remain unverified.

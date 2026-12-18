@@ -24,6 +24,7 @@ static void presentation(const TheronV1NativeSceneMainSource *source,
 {
     unsigned base=jp ? 0x4dbd : 0x4dbc;
     memcpy(cd+(base&8191u),source->present,sizeof source->present);
+    memcpy(cd+0x7a,source->present_next,sizeof source->present_next);
     for (unsigned flag=0;flag<2;flag++) {
         memset(ram,0,8192);
         bus->mpr[2]=0x68; bus->mpr[5]=0x83; bus->mpr[6]=0x84;
@@ -58,9 +59,34 @@ static void presentation(const TheronV1NativeSceneMainSource *source,
             assert(total==23);
         }
     }
+    /* Both returns enter the same wrapper. Its two inline bytes belong to
+     * the caller and are consumed by the wrapper, not executed as code. */
+    unsigned cycles=0;
+    for (unsigned optional=0;optional<2;optional++) {
+        ram[0xdfcu+(jp?0u:1u)]=optional ? 0x80 : 0;
+        TheronV1ColdCpu c={.pc=0x407a,.p=0x04,.sp=0xff};
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&cycles)==THERON_NATIVE_MAIN_CALL);
+        assert(c.pc==(jp?0x45dd:0x45e3) && cycles==7 && c.sp==0xfd);
+        service_return(bus,&c); assert(c.pc==0x407d); c.pc+=2;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&cycles)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==0x4082 && cycles==5 && c.a==(optional?0x80:0));
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&cycles)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==(optional?0x4084:0x4089) && cycles==(optional?2u:4u));
+        if (optional) {
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&cycles)==THERON_NATIVE_MAIN_CALL);
+            assert(c.pc==(jp?0x45dd:0x45e3) && cycles==7);
+            service_return(bus,&c); assert(c.pc==0x4087); c.pc+=2;
+            assert(c.pc==0x4089 && c.sp==0xff);
+        }
+    }
+    cd[0x7d]^=1;
+    TheronV1ColdCpu bad={.pc=0x407a,.p=4,.sp=0xff};
+    assert(theron_v1_native_scene_main_step(source,bus,&bad,&cycles)==THERON_NATIVE_MAIN_INVALID);
+    assert(bad.pc==0x407a && bad.sp==0xff);
+    cd[0x7d]^=1;
     bus->mpr[2]=0x68;
     TheronV1ColdCpu cpu={.pc=(uint16_t)base,.p=0x04,.sp=0xff},before=cpu;
-    unsigned cycles=99;
+    cycles=99;
     cd[base&8191u]^=1;
     assert(theron_v1_native_scene_main_step(source,bus,&cpu,&cycles)==THERON_NATIVE_MAIN_INVALID);
     assert(!memcmp(&cpu,&before,sizeof cpu));

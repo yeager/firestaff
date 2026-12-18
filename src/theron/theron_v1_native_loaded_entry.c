@@ -13270,6 +13270,19 @@ static TheronV1LoadedEntryResult loaded_loop_list_toggle_call(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
     uint16_t base=jp ? 0x5d0e : 0x5c8c, target=jp ? 0x5c88 : 0x5c06;
+    uint16_t caller=jp ? 0x59e3 : 0x5961;
+    if (loaded_loop_mapping(b) && cpu && cycles && !(cpu->p&0x28u) &&
+        cpu->pc==caller && dir_frame(b,cpu->sp,0,jp ? 0x578a : 0x5710) &&
+        loaded_loop_outer(b,cpu->sp,6,jp ? 0x5729 : 0x56af)) {
+        uint8_t call[]={0x20,(uint8_t)base,(uint8_t)(base>>8)};
+        if (!loaded_cd_code_matches(b,caller,call,sizeof call))
+            return THERON_LOADED_ENTRY_INVALID;
+        TheronV1ColdCpu c=*cpu;
+        uint16_t ret=(uint16_t)(caller+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=base; *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
+    }
     uint8_t code[]={0x20,(uint8_t)target,(uint8_t)(target>>8)};
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         cpu->pc!=base || !dir_frame(b,cpu->sp,0,jp ? 0x59e5 : 0x5963) ||
@@ -15684,6 +15697,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         if ((rjp || rus) && (dir_frame(b,cpu->sp,0,rjp ? 0x5d15 : 0x5c93) ||
             dir_frame(b,cpu->sp,1,rjp ? 0x5d15 : 0x5c93)))
             return loaded_loop_list_toggle_wait(b,cpu,cycles,rjp);
+        if ((cpu->pc==0x59e3u && dir_frame(b,cpu->sp,0,0x578a)) ||
+            (cpu->pc==0x5961u && dir_frame(b,cpu->sp,0,0x5710)))
+            return loaded_loop_list_toggle_call(b,cpu,cycles,cpu->pc==0x59e3u);
         bool jp=cpu->pc==0x5d0eu, us=cpu->pc==0x5c8cu;
         if ((jp || us) && dir_frame(b,cpu->sp,0,jp ? 0x59e5 : 0x5963))
             return loaded_loop_list_toggle_call(b,cpu,cycles,jp);

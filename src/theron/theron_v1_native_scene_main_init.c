@@ -31,7 +31,9 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
         !code(t,n,md5,base,0x68,s.route_pc,s.route,sizeof s.route) ||
         !code(t,n,md5,base,0x68,s.route_inner_pc,s.route_inner,sizeof s.route_inner) ||
         !code(t,n,md5,base,0x6f,s.sprite_pc,s.sprite,sizeof s.sprite) ||
-        !code(t,n,md5,base,0x6e,0xc141,s.nested,sizeof s.nested)) return false;
+        !code(t,n,md5,base,0x6e,0xc141,s.nested,sizeof s.nested) ||
+        !code(t,n,md5,base,0x6e,0xc761,s.visibility,sizeof s.visibility) ||
+        !code(t,n,md5,base,0x68,jp?0x5b40:0x5b42,s.find_slot,sizeof s.find_slot)) return false;
     uint8_t expected[]={0xda,0x20,0,0x45,0x70,0xf5,0xfa,0x86,0x3e,0xa9,0xff,
         0x85,0x29,0x20,0,0,0x20,0,0x45,0,0,0x20,0,0x45,0x7f,0xf5,
         0x20,0,0x45,0xcd,0x41,0x60};
@@ -40,7 +42,9 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     expected[19]=jp?0xfc:0xae; expected[20]=jp?0xbb:0xbd;
     static const uint8_t first[]={0x82,0xa5,0x61,0xf0,0x09,0xda,0x8a,0x20,
         0x53,0xce,0xfa,0xe8,0x80,0xf3,0x60};
-    if (s.nested[0]!=0x20 || s.nested[1]!=(jp?0x3a:0x40) ||
+    if (memcmp(s.visibility,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86,0xba,0x64,0xbb},8) ||
+        s.visibility[0x2e]!=0x20 || s.find_slot[0]!=0xda || s.find_slot[31]!=0x60 ||
+        s.nested[0]!=0x20 || s.nested[1]!=(jp?0x3a:0x40) ||
         s.nested[2]!=0x45 || memcmp(s.nested+3,(const uint8_t[]){0x18,0x73,0x36,0x20,0xba,0x20,0x02,0x00,0x44,0x1d},10) ||
         s.nested[0x2a]!=0x86 || s.nested[0x35]!=0x64 ||
         memcmp(s.main,expected,sizeof expected) || memcmp(s.first,first,sizeof first) ||
@@ -122,7 +126,81 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
     unsigned n=0;
     uint8_t v,lo,hi;
     TheronV1NativeMainInitResult result=THERON_MAIN_INIT_STEP;
-    if(c.pc>=0xc141u && c.pc<0xc1dfu) {
+    if ((c.pc>=0xc761u && c.pc<0xc79fu) ||
+        (c.pc>=0x5b40u+(s->wrapper_pc==0x45e3u?2u:0u) &&
+         c.pc<0x5b60u+(s->wrapper_pc==0x45e3u?2u:0u))) {
+        bool jp=s->wrapper_pc==0x45ddu;
+        uint16_t find=(uint16_t)(jp?0x5b40u:0x5b42u);
+        bool slot=c.pc>=find && c.pc<find+32u;
+        NEED(f.active && b->mpr[6]==0x6eu &&
+            match(b,0xc761,s->visibility,sizeof s->visibility) &&
+            (!slot || match(b,find,s->find_slot,sizeof s->find_slot)));
+        unsigned off=slot ? c.pc-find : c.pc-0xc761u;
+        uint8_t op=slot?s->find_slot[off]:s->visibility[off];
+        uint8_t arg=slot ? (off+1u<sizeof s->find_slot?s->find_slot[off+1u]:0) :
+            (off+1u<sizeof s->visibility?s->visibility[off+1u]:0);
+        uint16_t addr=slot ? (off+2u<sizeof s->find_slot ? (uint16_t)(arg|((unsigned)s->find_slot[off+2u]<<8)) : 0) :
+            (off+2u<sizeof s->visibility ? (uint16_t)(arg|((unsigned)s->visibility[off+2u]<<8)) : 0);
+        if (!slot && off==0) {
+            NEED(call(b,&c,jp?0x453a:0x4540)); n=7;
+            f.external_resume_pc=0xc765; result=THERON_MAIN_INIT_FAR_CHILD;
+        } else if (!slot && off==3) return THERON_MAIN_INIT_INVALID;
+        else switch(op) {
+        case 0x86: case 0x84: case 0x64:
+            NEED(wr(b,(uint16_t)(0x2000u|arg),op==0x86?c.x:op==0x84?c.y:0));
+            c.pc+=2; n=4; break;
+        case 0x85: NEED(wr(b,(uint16_t)(0x2000u|arg),c.a)); c.pc+=2; n=4; break;
+        case 0xa5: case 0xa6:
+            NEED(rd(b,(uint16_t)(0x2000u|arg),&v));
+            if(op==0xa5) c.a=v; else c.x=v;
+            nz(&c,v); c.pc+=2; n=4; break;
+        case 0xa9: c.a=arg; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x82: c.x=0; ++c.pc; n=2; break;
+        case 0x8a: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xe8: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xca: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xda: NEED(push(b,&c,c.x)); ++c.pc; n=3; break;
+        case 0xfa: NEED(pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
+        case 0x1a: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0x29: c.a&=arg; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc9: case 0xc5: case 0xe0:
+            if(op==0xc5) NEED(rd(b,(uint16_t)(0x2000u|arg),&v)); else v=arg;
+            {uint8_t q=op==0xe0?c.x:c.a;
+             c.p=(uint8_t)((c.p&~1u)|(q>=v)); nz(&c,(uint8_t)(q-v));}
+            c.pc+=2; n=op==0xc5?4:2; break;
+        case 0x80: case 0x90: case 0xd0: case 0xf0: case 0x30: case 0x10: {
+            bool take=op==0x80 || (op==0x90 && !(c.p&1u)) ||
+                (op==0xd0 && !(c.p&2u)) || (op==0xf0 && (c.p&2u)) ||
+                (op==0x30 && (c.p&0x80u)) || (op==0x10 && !(c.p&0x80u));
+            c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)arg:0)); n=take?4:2; break;
+        }
+        case 0xbd: case 0x1d:
+            NEED(rd(b,(uint16_t)(addr+c.x),&v));
+            if(op==0xbd) c.a=v; else c.a|=v;
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0x73: case 0xf3: {
+            uint8_t q[7]; NEED(match(b,c.pc,slot?s->find_slot+off:s->visibility+off,7));
+            const uint8_t *p=slot?s->find_slot+off:s->visibility+off;
+            uint16_t dst=(uint16_t)(p[3]|((unsigned)p[4]<<8));
+            unsigned len=p[5]|((unsigned)p[6]<<8);
+            NEED((op==0x73 && len==2u) || (op==0xf3 && len==4u));
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            for(unsigned i=0;i<len;i++) {
+                NEED(rd(b,(uint16_t)(addr+(op==0xf3?(i&1u):i)),&v));
+                NEED(wr(b,(uint16_t)(dst+i),v));
+            }
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            (void)q; c.pc+=7; n=17+6*len; break;
+        }
+        case 0x20:
+            NEED(call(b,&c,addr)); n=7;
+            if(addr!=find) { f.external_resume_pc=(uint16_t)(c.pc==0x5136 || c.pc==0x513b ? 0xc7a6 : 0); result=THERON_MAIN_INIT_FAR_CHILD; }
+            break;
+        case 0x60: NEED(rts(b,&c)); n=7; break;
+        default: return THERON_MAIN_INIT_INVALID;
+        }
+        if(c.pc==0xc7d4u) { f.external_resume_pc=0xc7d4u; result=THERON_MAIN_INIT_FAR_CHILD; }
+    } else if(c.pc>=0xc141u && c.pc<0xc1dfu) {
         NEED(f.active && b->mpr[6]==0x6eu && match(b,0xc141,s->nested,sizeof s->nested));
         unsigned off=(unsigned)(c.pc-0xc141u);
         uint8_t op=s->nested[off];

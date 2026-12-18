@@ -56,6 +56,12 @@ bool theron_v1_native_scene_main_read(const uint8_t *track,size_t size,
         s.present[19]!=0x20 || s.present[20]!=(jp ? 0x4au : 0xcdu) ||
         s.present[21]!=0xba || s.present[26]!=0xff || s.present[27]!=0x60)
         return false;
+    if (!scene_media_copy_user(track,size,md5,base+0x7au,s.present_next,
+                               sizeof s.present_next)) return false;
+    const uint8_t next[]={0x20,(uint8_t)(jp?0x45dd:0x45e3),0x45,0xc7,0xd5,
+        0xad,(uint8_t)(jp?0xfc:0xfd),0x2d,0xf0,0x05,0x20,
+        (uint8_t)(jp?0x45dd:0x45e3),0x45,(uint8_t)(jp?0x60:0x12),(uint8_t)(jp?0xbc:0xbe)};
+    if (memcmp(s.present_next,next,sizeof next)) return false;
     s.tag=TAG; *out=s; return true;
 }
 
@@ -112,7 +118,8 @@ bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *s,
     case 0x4050: case 0x4053: case 0x4056: case 0x4058: case 0x405a:
     case 0x405d: case 0x4060: case 0x4062: case 0x4064: case 0x4067:
     case 0x4069: case 0x406b: case 0x406d: case 0x406f: case 0x4072:
-    case 0x4074: case 0x4077: return true;
+    case 0x4074: case 0x4077: case 0x407a: case 0x407f:
+    case 0x4082: case 0x4084: return true;
     default:
         if (pc>=s->wait_pc && pc<=s->wait_pc+11u) {
             unsigned off=pc-s->wait_pc;
@@ -248,6 +255,20 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         case 8: NEED(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
         case 9: NEED(pop(b,&c,&lo) && pop(b,&c,&hi)); c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u);
             n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=0x407au && c.pc<=0x4084u) {
+        NEED(matches(b,0x407a,s->present_next,sizeof s->present_next));
+        switch (c.pc) {
+        case 0x407a: case 0x4084:
+            NEED(call(b,&c,s->display_pc==0x4222u ? 0x45dd : 0x45e3));
+            n=7; result=THERON_NATIVE_MAIN_CALL; break;
+        case 0x407f:
+            NEED(rd(b,(uint16_t)(0x2d00u|s->present_next[6]),&c.a));
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0x4082:
+            c.pc=(c.p&2u) ? 0x4089 : 0x4084;
+            n=(c.p&2u) ? 4 : 2; break;
         default: return THERON_NATIVE_MAIN_INVALID;
         }
     } else switch (c.pc) {

@@ -1126,11 +1126,18 @@ main-gate PCs during the world replay. An earlier JP/US replay reached
 Sampling can miss collapsed operations, so this does not prove cold-path
 unreachability.
 
-The main initializer also owns the nested $C141 helper, its TII transfers
-and source branches through the external $C761 call. Constructed branch tests
-cover the helper frame and preserve the unresolved callee boundary.
+The main initializer owns the nested $C141 helper, its TII transfers and
+the bounded $C761 visibility prefix. The sentinel branch scans the source
+slot table through the $C7D4 boundary. Original-media tests exercise constructed
+entry frames. The non-sentinel continuation and scene dispatch remain incomplete.
 
 The main presentation gate covers the live $4077 call to $4DBD/$4DBC.
-The zero-flag branch returns to $407A. The nonzero branch preserves the
-outline call at $BA4A/$BACD and its inline data as an external boundary.
-These branch tests use constructed registers and original code.
+The zero-flag branch returns to $407A. The gate owns the optional
+$45DD/$45E3 initializer calls at $407A and $4084 and the intervening
+flag test through $4089. The outline call at $BA4A/$BACD remains an
+external boundary. These branch tests use constructed registers and original code.
+
+The world-choice replay can additionally set
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_TOGGLE=1` to check 51 ordered
+milestones through the nested list-toggle entry at $5D0E/$5C8C. The
+source-qualified caller frame is preserved. Dungeon movement remains unverified.

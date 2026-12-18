@@ -3704,3 +3704,9 @@ cold start through dungeon scanout and interactive movement.
 
 Continue the main presentation outline call and $407A far-call path.
 Verify their actual cold-start reachability and native dungeon scanout.
+
+## 2026-12-19 — continue visibility and presentation
+
+Connect the non-sentinel $C79F continuation, $C7D4 scene dispatch and
+$BA4A/$BACD outline call. Verify native dungeon entry and keyboard and mouse
+movement from a cold start against the original media.
