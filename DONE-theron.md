@@ -14748,3 +14748,10 @@ across the regional callers.
 The native list service preserves the live fields, decodes record pointers,
 copies permitted bytes, and restores the saved fields at the terminator.
 Paired tests check the nested source return frames.
+
+## 2026-12-18 — continue list field processing
+
+The native path dispatches the selected record, reads and scans its fields,
+restores the source cursor, and copies the active fields. Paired tests check
+branch outcomes, nested frames, the restored pointer, the patched operand,
+and the copied fields.

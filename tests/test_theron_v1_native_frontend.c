@@ -56,7 +56,7 @@ static void check_list_branch(const TheronV1NativeSnapshot *snap,
 {
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,storage,snap->mpr,false));
-    uint8_t mask=kind==2u ? 2u : 1u;
+    uint8_t mask=(kind==2u || kind==4u) ? 2u : 1u;
     for (unsigned set=0;set<2;set++) {
         TheronV1ColdCpu cpu=snap->cpu;
         cpu.p=(uint8_t)((cpu.p&~mask)|(set ? mask : 0u));
@@ -64,11 +64,34 @@ static void check_list_branch(const TheronV1NativeSnapshot *snap,
         unsigned cycles=0;
         uint16_t target=kind==0u ? (uint16_t)(cpu.pc+(set ? 2u : 11u)) :
             kind==1u ? (uint16_t)(cpu.pc+(set ? 2u : 4u)) :
-            set ? (uint16_t)(cpu.pc+2u) : (jp ? 0x5d86u : 0x5d04u);
-        unsigned expected_cycles=set ? 2u : 4u;
+            kind==2u ? (set ? (uint16_t)(cpu.pc+2u) : (jp ? 0x5d86u : 0x5d04u)) :
+            kind==3u ? (uint16_t)(cpu.pc+(set ? 2u : 6u)) :
+            (uint16_t)(cpu.pc+(set ? 0x24u : 2u));
+        unsigned expected_cycles=kind==4u ? (set ? 4u : 2u) : (set ? 2u : 4u);
         assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
         assert(cpu.pc==target && cycles==expected_cycles && cpu.p==before.p &&
             cpu.sp==before.sp && cpu.a==before.a && cpu.x==before.x && cpu.y==before.y);
+    }
+}
+static void check_list_caller_guard(const TheronV1NativeSnapshot *snap,
+    const TheronV1SceneColdBusStorage *storage,bool jp)
+{
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,storage,snap->mpr,false));
+    uint16_t caller=jp ? 0x5c59u : 0x5bd7u;
+    unsigned bank=snap->mpr[caller>>13];
+    assert(bank>=0x68u && bank<=0x87u);
+    unsigned offset=(bank-0x68u)*8192u+(caller&0x1fffu);
+    for (unsigned i=0;i<2;i++) {
+        unsigned at=offset+(i ? 10u : 4u);
+        storage->cd_ram[at]^=1u;
+        TheronV1ColdCpu cpu=snap->cpu,before=cpu;
+        unsigned cycles=123;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        storage->cd_ram[at]^=1u;
+        assert(r==THERON_LOADED_ENTRY_INVALID && cycles==123u && cpu.pc==before.pc &&
+            cpu.sp==before.sp && cpu.p==before.p && cpu.a==before.a &&
+            cpu.x==before.x && cpu.y==before.y);
     }
 }
 int main(int argc,char **argv)
@@ -244,6 +267,77 @@ int main(int argc,char **argv)
             ((uint16_t)ram[0x100u+(uint8_t)(sp+2u)]<<8));
         assert(outer==(jp ? 0x578au : 0x5710u));
         assert(memcmp(saved_fields,ram+0x18u,sizeof saved_fields)==0);
+        const uint16_t continuation[]={jp ? 0x5c32u : 0x5bb0u,
+            jp ? 0x5b74u : 0x5af2u, jp ? 0x5df3u : 0x5d71u,
+            jp ? 0x5c68u : 0x5be6u};
+        size_t next=0;
+        bool dispatch_branch=false,field_branch=false,caller_guard=false;
+        for (steps=0;steps<30000u && next<sizeof continuation/sizeof continuation[0];steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==continuation[next]) ++next;
+            if (next==sizeof continuation/sizeof continuation[0]) break;
+            if (pc==(jp ? 0x5b74u : 0x5af2u) && !caller_guard) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                check_list_caller_guard(&snap,&c.storage,jp); caller_guard=true;
+            }
+            if (pc==(jp ? 0x59dau : 0x5958u) || pc==(jp ? 0x5c35u : 0x5bb3u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                bool dispatch_test=pc==(jp ? 0x59dau : 0x5958u);
+                check_list_branch(&snap,&c.storage,jp,dispatch_test ? 3u : 4u);
+                if (dispatch_test) dispatch_branch=true; else field_branch=true;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        if (next!=sizeof continuation/sizeof continuation[0])
+            fprintf(stderr,"List continuation %zu/%zu pc=%04x\n",next,
+                sizeof continuation/sizeof continuation[0],theron_v1_native_frontend_pc(s));
+        assert(next==sizeof continuation/sizeof continuation[0] && dispatch_branch && field_branch && caller_guard);
+        assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+        sp=snap.cpu.sp;
+        inner=(uint16_t)(ram[0x100u+(uint8_t)(sp+4u)] |
+            ((uint16_t)ram[0x100u+(uint8_t)(sp+5u)]<<8));
+        outer=(uint16_t)(ram[0x100u+(uint8_t)(sp+6u)] |
+            ((uint16_t)ram[0x100u+(uint8_t)(sp+7u)]<<8));
+        assert(inner==(jp ? 0x59e2u : 0x5960u) && outer==(jp ? 0x578au : 0x5710u));
+        uint8_t restored_hi=ram[0x100u+(uint8_t)(sp+1u)];
+        uint8_t restored_lo=ram[0x100u+(uint8_t)(sp+2u)];
+        uint8_t field_value=0;
+        bool stored=false,restored=false;
+        for (steps=0;steps<30000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5c6cu : 0x5beau)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                field_value=snap.cpu.a; stored=true;
+            }
+            if (pc==(jp ? 0x5c75u : 0x5bf3u)) {
+                unsigned field=jp ? 0x5ca3u : 0x5c21u;
+                assert(stored && ram[0x1au]==restored_lo && ram[0x1bu]==restored_hi &&
+                    cd[(0x80u-0x68u)*8192u+(field&0x1fffu)]==field_value);
+                restored=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(restored);
+        uint8_t fields[4]={0};
+        bool copying=false,copied=false;
+        unsigned cd_bank=(0x80u-0x68u)*8192u;
+        for (steps=0;steps<30000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5c77u : 0x5bf5u) && !copying) {
+                unsigned field=jp ? 0x5ca2u : 0x5c20u;
+                memcpy(fields,cd+cd_bank+(field&0x1fffu),sizeof fields);
+                copying=true;
+            }
+            if (copying && pc==(jp ? 0x5c54u : 0x5bd2u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.x==4u && snap.cpu.y==0u && (snap.cpu.p&0x82u)==2u);
+                assert(!memcmp(cd+cd_bank+(0x4f8bu&0x1fffu),fields,sizeof fields));
+                assert(cd[cd_bank+(0x4fd1u&0x1fffu)]==0u);
+                copied=true; break;
+            }
+            assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
+        }
+        assert(copied);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1011,7 +1105,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5953u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5c2cu));
         }
         if (idle_stage) {
 
