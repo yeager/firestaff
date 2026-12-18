@@ -5003,6 +5003,26 @@ int main(void)
                   (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0xfd9986bfu :
                                                            0xdceefc60u),
           "verified F31 profile resolves its language-owned C06 menu bytes");
+    if (language == CSB_FMTOWNS_SWITCH_JAPANESE) {
+        CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+        CHECK(csb_v1_fmtowns_utility_missing_csb_open(&utility_handoff, &missing) &&
+                  missing.valid && missing.source_fnv1a == (0x44f6fe45u ^ 0xea72c7bdu),
+              "F31J C06 missing CSB and retry labels bind verified UTILJ spans");
+        if (missing.valid && fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CSB_V1_FmtownsUtilityRenderReceipt drawn;
+            CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                      &utility_handoff, &missing, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                      drawn.valid && drawn.pixel_fnv1a != 0u,
+                  "F31J missing CSB retry dialog renders through TBIOS");
+            free(pixels);
+        }
+        missing.valid = 0;
+        CHECK(!csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                  &utility_handoff, &missing, NULL, 0u, NULL),
+              "F31J missing CSB rejects unbound output");
+    }
     memset(&utility_game_source, 0, sizeof(utility_game_source));
     if (language == CSB_FMTOWNS_SWITCH_ENGLISH) {
         CHECK(csb_v1_fmtowns_utility_game_source_open(

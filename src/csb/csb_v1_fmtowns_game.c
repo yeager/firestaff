@@ -2985,6 +2985,32 @@ int csb_v1_fmtowns_utility_menu_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_missing_csb_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11d7cu,
+            out_receipt->message, sizeof(out_receipt->message)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x1167cu,
+            out_receipt->choices, sizeof(out_receipt->choices)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->message,
+            sizeof(out_receipt->message)) != 0x44f6fe45u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->choices,
+            sizeof(out_receipt->choices)) != 0xea72c7bdu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0x44f6fe45u ^ 0xea72c7bdu;
+    out_receipt->valid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_game_source_open(
     const CSB_V1_BootProfile *profile,
     CSB_V1_FmtownsSwitchLanguage language,

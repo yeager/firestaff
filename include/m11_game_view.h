@@ -1948,6 +1948,7 @@ typedef struct M11_GameViewState {
      * before an independently admitted original game-save medium is read. */
     int csbFmtownsUtilityGameSourceDialogActive;
     int csbFmtownsUtilityGameSaveMediumDialogActive;
+    int csbFmtownsUtilityMissingCsbDialogActive;
     /* CEDT001.C F7001's GAME / PORTRAIT / CANCEL dialog. */
     int csbFmtownsUtilitySaveDialogActive;
     /* CEDT001.C F7004's distinct GAME / PORTRAIT / CANCEL dialog. */

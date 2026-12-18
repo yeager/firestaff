@@ -126,6 +126,13 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7243 file-not-found retry/cancel dialog, rendered with F31J TBIOS glyphs. */
+int csb_v1_fmtowns_utility_render_japanese_missing_csb(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+
 /* After the CSB branch C06 waits for its selected native game-save medium in
  * drive A:.  This is intentionally a distinct modal: it must not fall
  * through to the retail CD's MINI.DAT bootstrap as though it were a save. */

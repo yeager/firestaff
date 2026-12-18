@@ -366,6 +366,14 @@ typedef struct CSB_V1_FmtownsUtilityMenuReceipt {
 /* C06's pre-editor source chooser is a separate UTILE string group.  Keep
  * it apart from the six bottom-row action labels: the strings carry both the
  * initial C0_GAME_SOURCE choice and the later A: medium prompt. */
+/* F7243's file-not-found retry dialog for the CSB source. */
+typedef struct {
+    int valid;
+    uint8_t message[41];
+    uint8_t choices[13];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityMissingCsbReceipt;
+
 typedef struct CSB_V1_FmtownsUtilityGameSourceReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;
@@ -593,6 +601,10 @@ int csb_v1_fmtowns_utility_menu_open(
     const CSB_V1_BootProfile *profile,
     CSB_V1_FmtownsSwitchLanguage language,
     CSB_V1_FmtownsUtilityMenuReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_missing_csb_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt);
 
 int csb_v1_fmtowns_utility_game_source_open(
     const CSB_V1_BootProfile *profile,

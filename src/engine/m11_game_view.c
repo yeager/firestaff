@@ -20569,6 +20569,7 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityFilePickerActive = 0;
     state->csbFmtownsUtilityGameSourceDialogActive = 1;
     state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
+    state->csbFmtownsUtilityMissingCsbDialogActive = 0;
     state->csbFmtownsUtilitySaveDialogActive = 0;
     state->csbFmtownsUtilityLoadDialogActive = 0;
     state->csbFmtownsUtilityEditField = -1;
@@ -20651,6 +20652,16 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
     CSB_V1_FmtownsUtilityRenderReceipt rendered;
     if (!state || !state->csbFmtownsUtilityBound) return 0;
     if (state->csbFmtownsUtilityJapaneseActive) {
+        if (state->csbFmtownsUtilityMissingCsbDialogActive) {
+            CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+            return state->csbFmtownsUtilityJapanesePixels &&
+                csb_v1_fmtowns_utility_missing_csb_open(
+                    &state->csbFmtownsUtilityHandoffReceipt, &missing) &&
+                csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                    &state->csbFmtownsUtilityHandoffReceipt, &missing,
+                    state->csbFmtownsUtilityJapanesePixels,
+                    CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
+        }
         return state->csbFmtownsUtilityGameSourceDialogActive &&
             state->csbFmtownsUtilityJapanesePixels &&
             csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
@@ -21315,6 +21326,30 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                         DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0 ||
         !state->csbBootProfile) return M11_GAME_INPUT_REDRAW;
     memset(&hit, 0, sizeof(hit));
+    if (state->csbFmtownsUtilityJapaneseActive &&
+        state->csbFmtownsUtilityMissingCsbDialogActive) {
+        char path[FSP_PATH_MAX];
+        if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
+            return M11_GAME_INPUT_REDRAW;
+        if (x >= 330 && x <= 475 && y >= 252 && y <= 287) {
+            /* F7243 returns 0x1810 on CANCEL. F7051 returns to the
+             * C06 startup loop, which asks for the source again. */
+            state->csbFmtownsUtilityMissingCsbDialogActive = 0;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        } else if (x >= 160 && x <= 297 && y >= 252 && y <= 287) {
+            /* RETRY repeats the original M742 open. A now-present file
+             * still needs the Japanese editor handoff, which is not yet
+             * admitted by the renderer. Keep the chooser available. */
+            if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                FSP_FileExists(path)) {
+                state->csbFmtownsUtilityMissingCsbDialogActive = 0;
+                state->csbFmtownsUtilityGameSourceDialogActive = 1;
+                m11_set_status(state, "CSB FM TOWNS", "JAPANESE EDITOR UNAVAILABLE");
+            }
+        } else return M11_GAME_INPUT_REDRAW;
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state->csbFmtownsUtilityGameSourceDialogActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
@@ -21331,7 +21366,22 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 return M11_GAME_INPUT_REDRAW;
             }
             if (x >= 160 && x <= 475 && y >= 204 && y <= 239) {
-                m11_set_status(state, "CSB FM TOWNS", "CSB SAVE MEDIA REQUIRED");
+                char path[FSP_PATH_MAX];
+                if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                    !FSP_FileExists(path)) {
+                    /* F7051 selects M742. A failed F7296 open returns 4;
+                     * F7243/F7247 select the C file-not-found message
+                     * and RETRY/CANCEL, with no synthetic disk prompt. */
+                    state->csbFmtownsUtilityGameSourceDialogActive = 0;
+                    state->csbFmtownsUtilityMissingCsbDialogActive = 1;
+                    if (!m11_csb_redraw_fmtowns_utility(state)) {
+                        state->csbFmtownsUtilityMissingCsbDialogActive = 0;
+                        state->csbFmtownsUtilityGameSourceDialogActive = 1;
+                        return M11_GAME_INPUT_IGNORED;
+                    }
+                } else {
+                    m11_set_status(state, "CSB FM TOWNS", "JAPANESE EDITOR UNAVAILABLE");
+                }
                 return M11_GAME_INPUT_REDRAW;
             }
             if (x >= 160 && x <= 475 && y >= 252 && y <= 287) {

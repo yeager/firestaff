@@ -286,6 +286,82 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     return 1;
 }
 
+/* F7070 advances by F7342's 13-pixel ANK or 18-pixel Japanese
+ * line height. F7339's Japanese baseline is 14 logical pixels below
+ * the glyph top. The native F31J surface doubles logical coordinates. */
+static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
+                                      uint8_t color, uint8_t *pixels)
+{
+    size_t start = 0u;
+    int baseline = 69;
+    while (start < size && message[start]) {
+        size_t end = start;
+        int width = 0, japanese = 0;
+        while (end < size && message[end] && message[end] != '\n') {
+            uint8_t c = message[end++];
+            japanese |= c >= 0x80u;
+            if ((c >= 0x81u && c <= 0x9fu) ||
+                (c >= 0xe0u && c <= 0xfcu)) {
+                if (end >= size || !message[end] || message[end] == '\n')
+                    return 0;
+                ++end;
+                width += 32;
+            } else width += 16;
+        }
+        if (end > start &&
+            !c06_japanese_text(318 - width / 2, (baseline - 14) * 2,
+                color, C01_DARK_GRAY, message + start, end - start, pixels))
+            return 0;
+        baseline += japanese ? 18 : 13;
+        if (end >= size || !message[end]) break;
+        start = end + 1u;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_render_japanese_missing_csb(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
+{
+    CSB_V1_FmtownsUtilityRenderReceipt receipt;
+    size_t split = 0u;
+    memset(&receipt, 0, sizeof(receipt));
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !missing || !missing->valid || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    while (split < sizeof(missing->choices) &&
+           missing->choices[split] != '\n' && missing->choices[split])
+        ++split;
+    if (split + 1u >= sizeof(missing->choices) || !missing->choices[split])
+        return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
+                     C01_DARK_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_dialog_title(missing->message, sizeof(missing->message),
+                                   C09_GOLD, pixels) ||
+        !c06_japanese_button((C06_Box){160, 297, 252, 287},
+                              missing->choices, split, pixels) ||
+        !c06_japanese_button((C06_Box){330, 475, 252, 287},
+                              missing->choices + split + 1u,
+                              sizeof(missing->choices) - split - 1u,
+                              pixels)) return 0;
+    receipt.valid = 1;
+    receipt.language = CSB_FMTOWNS_SWITCH_JAPANESE;
+    receipt.source_fnv1a = handoff->executable_fnv1a ^ missing->source_fnv1a;
+    receipt.pixel_fnv1a = fnv1a(pixels,
+        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    receipt.source_evidence =
+        "ReDMCSB CEDT016.C F7243/F7246/F7247; CEDTDATA.C "
+        "G2241/G2242/G7062; UTILJ.EXP P3 verified strings";
+    if (out_receipt) *out_receipt = receipt;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_render_game_source_dialog(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityGameSourceReceipt *game_source,
