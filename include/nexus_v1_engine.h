@@ -2608,6 +2608,7 @@ struct Nexus_V1_Engine {
     Nexus_V1_LevelAuxSourceReceipt hud_geometry_source;
     Nexus_HudElement hud_layout[NEXUS_HUD_LAYOUT_ENTRY_COUNT];
     Nexus_HitRect hud_hit_rects[NEXUS_HIT_RECT_COUNT];
+    Nexus_V1_SaturnInventoryMouseTable inventory_mouse_table;
     size_t hud_layout_count;
     size_t hud_hit_rect_count;
     int hud_geometry_bound;
@@ -3281,6 +3282,10 @@ int nexus_v1_hud_raw_hit_test(
     const Nexus_V1_Engine *engine,
     int screen_x, int screen_y,
     size_t *out_region_index, Nexus_HitRect *out_rect);
+/* Query the authenticated retail inventory action table. The caller owns
+ * selection of the active UI context and any event handling. */
+int nexus_v1_hud_inventory_mouse_hit_test(const Nexus_V1_Engine *engine,
+    int32_t x, int32_t y, Nexus_V1_SaturnMouseHit *hit);
 int nexus_v1_menu_bpk_decode_receipt_ready(const Nexus_V1_Engine *engine);
 /* Source identity for MENU.BPK. A parseable archive is not eligible for the
  * retail menu route until this receipt is hash-verified. */

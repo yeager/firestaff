@@ -7,6 +7,53 @@
 #include "nexus_v1_hud_hit_rects.h"
 #include "nexus_v1_iso_reader.h"
 
+static int verify_mouse_action_scan(const uint8_t *data, size_t size)
+{
+    /* Retail DM.BIN 0x3850c, in source order. */
+    static const int bounds[8][4] = {
+        {257,104,273,120}, {288,104,304,120}, {272,72,288,88},
+        {272,91,288,107}, {273,115,289,131}, {272,136,288,152},
+        {248,80,264,96}, {252,136,268,152}
+    };
+    const uint8_t *table;
+    Nexus_V1_SaturnMouseHit hit;
+    Nexus_V1_SaturnInventoryMouseTable bound, previous;
+    int x, y;
+    if (size < NEXUS_V1_MOUSE_ACTION_TABLE_OFFSET + 9 * NEXUS_V1_MOUSE_ACTION_RECORD_BYTES)
+        return 0;
+    table = data + NEXUS_V1_MOUSE_ACTION_TABLE_OFFSET;
+    memset(&bound, 0x5a, sizeof(bound));
+    previous = bound;
+    if (nexus_v1_saturn_inventory_mouse_table(data, NEXUS_V1_MOUSE_ACTION_TABLE_OFFSET, &bound) ||
+        memcmp(&bound, &previous, sizeof(bound)) ||
+        !nexus_v1_saturn_inventory_mouse_table(data, size, &bound) || !bound.bound ||
+        memcmp(bound.records, table, sizeof(bound.records))) return 0;
+    table = bound.records;
+    for (y = -1; y <= 224; ++y) for (x = -1; x <= 320; ++x) {
+        size_t expected = 0;
+        int result;
+        while (expected < 8 && (x < bounds[expected][0] || x > bounds[expected][2] ||
+               y < bounds[expected][1] || y > bounds[expected][3])) ++expected;
+        memset(&hit, 0x5a, sizeof(hit));
+        result = nexus_v1_saturn_mouse_hit_scan(table, 9 * NEXUS_V1_MOUSE_ACTION_RECORD_BYTES,
+                                                x, y, &hit);
+        if (result != (expected < 8) ||
+            (result && (hit.index != expected || hit.event != 44 || hit.argument != (int)expected)))
+            return 0;
+    }
+    memset(&hit, 0x5a, sizeof(hit));
+    {
+        Nexus_V1_SaturnMouseHit original = hit;
+        if (nexus_v1_saturn_mouse_hit_scan(table, 8 * NEXUS_V1_MOUSE_ACTION_RECORD_BYTES,
+                                          -1, -1, &hit) != -1 ||
+            memcmp(&hit, &original, sizeof(hit)) ||
+            nexus_v1_saturn_mouse_hit_scan(table, 9 * NEXUS_V1_MOUSE_ACTION_RECORD_BYTES,
+                                          -1, -1, &hit) != 0 ||
+            memcmp(&hit, &original, sizeof(hit))) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
@@ -76,6 +123,11 @@ int main(void)
                     "FAIL: DM.BIN is not the authenticated retail source\n");
             return 1;
         }
+    }
+    if (!verify_mouse_action_scan(data, (size_t)size)) {
+        free(data);
+        fprintf(stderr, "FAIL: retail mouse action scanner mismatch\n");
+        return 1;
     }
     if (nexus_v1_hud_hit_rects_parse_dm_bin(
             data, (size_t)size, rects, NEXUS_HIT_RECT_COUNT, &count) != 0 ||

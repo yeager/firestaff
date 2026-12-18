@@ -248,6 +248,14 @@ the eight authentic records all use event 44 and slot arguments 0 through 7.
 The SH-2 hit scanner at file offset `0x24ed6` compares pointer coordinates
 against those bounds, reads the event and slot fields, and queues them to
 `0x06024288`. This binds the rectangles to `EV_INV_EQUIP` with a slot argument.
+The four comparisons include both endpoints. The native
+`nexus_v1_saturn_mouse_hit_scan` reproduces the signed comparisons, source
+order, 12-byte stride and nonpositive event terminator. The engine binds the
+inventory table from hash-verified DM.BIN and exposes
+`nexus_v1_hud_inventory_mouse_hit_test` for queries when the caller owns the
+active inventory context. The query returns the source event and argument.
+It does not dispatch an inventory action. The real-media test checks every
+screen coordinate and the boundary overlaps against the eight retail rows.
 The verified consumer at file offset `0x21c84` has special branches only for
 event IDs 38, 39, 40, 49, 52, 56, and 57. IDs 13 and 44 branch at `0x21cce`
 to the generic diagnostic at `0x21d98`, which resolves the event name and

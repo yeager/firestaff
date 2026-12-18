@@ -3172,6 +3172,7 @@ static void nexus_v1_load_hud_geometry(Nexus_V1_Engine *engine)
            sizeof(engine->hud_geometry_source));
     memset(engine->hud_layout, 0, sizeof(engine->hud_layout));
     memset(engine->hud_hit_rects, 0, sizeof(engine->hud_hit_rects));
+    memset(&engine->inventory_mouse_table, 0, sizeof(engine->inventory_mouse_table));
     engine->hud_layout_count = 0U;
     engine->hud_hit_rect_count = 0U;
     engine->hud_geometry_bound = 0;
@@ -3195,6 +3196,8 @@ static void nexus_v1_load_hud_geometry(Nexus_V1_Engine *engine)
         nexus_v1_hud_hit_rects_parse_dm_bin(
             data, (size_t)size, engine->hud_hit_rects,
             NEXUS_HIT_RECT_COUNT, &hit_rect_count) == 0 &&
+        nexus_v1_saturn_inventory_mouse_table(
+            data, (size_t)size, &engine->inventory_mouse_table) &&
         layout_count == NEXUS_HUD_LAYOUT_ENTRY_COUNT &&
         hit_rect_count == NEXUS_HIT_RECT_COUNT) {
         engine->hud_layout_count = layout_count;
@@ -11489,6 +11492,15 @@ int nexus_v1_hud_raw_hit_test(
         }
     }
     return 0;
+}
+
+int nexus_v1_hud_inventory_mouse_hit_test(const Nexus_V1_Engine *engine,
+    int32_t x, int32_t y, Nexus_V1_SaturnMouseHit *hit)
+{
+    if (!nexus_v1_hud_geometry_ready(engine) ||
+        !engine->inventory_mouse_table.bound) return -1;
+    return nexus_v1_saturn_mouse_hit_scan(engine->inventory_mouse_table.records,
+        sizeof(engine->inventory_mouse_table.records), x, y, hit);
 }
 
 int nexus_v1_menu_bpk_decode_receipt_ready(const Nexus_V1_Engine *engine) {

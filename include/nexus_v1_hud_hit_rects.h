@@ -34,6 +34,32 @@ typedef struct {
 #define NEXUS_HIT_RECT_DM_BIN_OFFSET  0x38000U
 #define NEXUS_HIT_RECT_ENTRY_BYTES    8U
 
+/* The retail mouse action scanner uses a separate 12-byte record table. */
+#define NEXUS_V1_MOUSE_ACTION_TABLE_OFFSET 0x3850cU
+#define NEXUS_V1_MOUSE_ACTION_RECORD_BYTES 12U
+#define NEXUS_V1_INVENTORY_MOUSE_ROWS 9U
+
+typedef struct {
+    uint8_t records[NEXUS_V1_INVENTORY_MOUSE_ROWS * NEXUS_V1_MOUSE_ACTION_RECORD_BYTES];
+    int bound;
+} Nexus_V1_SaturnInventoryMouseTable;
+
+typedef struct {
+    size_t index;
+    int16_t event, argument;
+} Nexus_V1_SaturnMouseHit;
+
+/* Reproduce SH-2 0x06034ed6 for a bounded table of signed big-endian
+ * records. Edges are inclusive. A nonpositive event ends the table.
+ * Return 1 for the first hit, 0 at the terminator, or -1 for invalid or
+ * truncated input. Output changes only on a hit. Event dispatch is separate. */
+int nexus_v1_saturn_mouse_hit_scan(const uint8_t *records, size_t size,
+    int32_t x, int32_t y, Nexus_V1_SaturnMouseHit *hit);
+/* Bind the registered retail inventory table from authenticated DM.BIN.
+ * The caller authenticates the file. Output is unchanged on failure. */
+int nexus_v1_saturn_inventory_mouse_table(const uint8_t *dm, size_t size,
+    Nexus_V1_SaturnInventoryMouseTable *table);
+
 /* Parse the retail ring-menu rectangles directly from DM.BIN. There is no
  * static fallback table: callers must provide the mounted Saturn binary. */
 int nexus_v1_hud_hit_rects_parse_dm_bin(
