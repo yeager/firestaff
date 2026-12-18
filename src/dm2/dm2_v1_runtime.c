@@ -28883,6 +28883,65 @@ static int16_t dm2_runtime_inventory_icon_rand16(void *context,
                                         (uint16_t)range);
 }
 
+static int16_t dm2_runtime_inventory_icon_charge(void *context,
+                                                  int32_t record_word,
+                                                  int32_t delta)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
+    const uint8_t *record;
+    uint16_t w2;
+    DM2_V1_SkprojectItemChargeReceipt receipt;
+    if (!rt || record_word < 0 || record_word > 0xffff ||
+        delta < INT16_MIN || delta > INT16_MAX ||
+        !(record = dm2_v1_record_pool_address(
+              &rt->record_pools, (int16_t)record_word)) ||
+        dm2_v1_record_pool_record_size(
+            dm2_v1_record_handle_pool((int16_t)record_word)) < 6)
+        return 0;
+    /* Animation and survey redraws query charge with delta zero. Keep the
+     * compatibility helper's W2 edits local so a render never mutates a
+     * live item record. */
+    w2 = dm2_runtime_record_rd16(rt, record + 4u);
+    if (!dm2_v1_skproject_add_item_charge(
+            (uint16_t)record_word, &w2, (int16_t)delta, &receipt) ||
+        !receipt.valid) return 0;
+    return (int16_t)receipt.new_charge;
+}
+
+static int16_t dm2_runtime_inventory_icon_max_charge(void *context,
+                                                      int32_t record_word)
+{
+    (void)context;
+    if (record_word < 0 || record_word > 0xffff) return 0;
+    return dm2_v1_get_max_charge((uint16_t)record_word);
+}
+
+static bool dm2_runtime_inventory_icon_item_fits(void *context,
+                                                  int16_t record_word,
+                                                  int32_t slot,
+                                                  int32_t mode)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_ItemFitForEquipReceipt fit;
+    const DM2_V1_AssetLoader *loader;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    (void)mode;
+    if (!rt || record_word < 0 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            (uint16_t)record_word, &rt->record_pools, &cls1,
+            &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)record_word, &rt->record_pools, &cls2,
+            &cls2_receipt) || !cls2_receipt.valid ||
+        !dm2_v1_is_item_fit_for_equip_receipt(
+            loader, cls1, cls2, slot, 0, 0, &fit) || !fit.accepted)
+        return false;
+    return fit.result != 0u;
+}
+
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source)
@@ -28932,6 +28991,7 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
     DM2_V1_RuntimeItemSurveySource *out_source)
 {
     DM2_V1_RuntimeItemSurveySource result;
+    DM2_V1_GuiDrawCallbacks icon_callbacks;
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_SourceItemNameReceipt name;
     DM2_V1_SourceItemWeightReceipt weight;
@@ -28939,7 +28999,7 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     const DM2_V1_AssetLoader *loader;
     uint16_t record_word;
-    uint16_t icon_dbspec = 0u;
+    int8_t image_field;
     size_t name_length;
 
     if (out_source) memset(out_source, 0, sizeof(*out_source));
@@ -28987,20 +29047,22 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
         memcpy(result.name, name.gdat.text, name_length + 1u);
     }
 
-    /* DOS item survey calls GET_ITEM_ICON_ANIM_FRAME(record, 0x26, 1).
-     * Static items use field 0x18. Do not advance or fake random/charge
-     * animation state from a framebuffer redraw. */
-    if (!dm2_v1_query_gdat_entry_data_index(
-            loader, (int)result.category, (int)result.item_type,
-            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 6, &icon_dbspec) ||
-        (icon_dbspec & 0x001fu) == 0u) {
-        DM2_V1_GdatEntryQueryReceipt image;
-        if (dm2_v1_query_gdat_entry_if_loadable(
-                loader, (int)result.category, (int)result.item_type,
-                DM2_GDAT_ENTRY_TYPE_IMAGE, 0x18, &image) &&
-            image.loadable_raw)
-            result.image_field = 0x18u;
-    }
+    /* SKW_DRAW_ITEM_SURVEY calls DRAW_ITEM_ICON at table slot 0x2e. DOS
+     * DRAW_ITEM_ICON passes itemNo 0x26 to 2405_014a, which owns animation
+     * selection for ticks, charge and equipped-item state. */
+    memset(&icon_callbacks, 0, sizeof(icon_callbacks));
+    icon_callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    icon_callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    icon_callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
+    icon_callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    icon_callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    icon_callbacks.add_item_charge = dm2_runtime_inventory_icon_charge;
+    icon_callbacks.get_max_charge = dm2_runtime_inventory_icon_max_charge;
+    icon_callbacks.is_item_fit_for_equip =
+        dm2_runtime_inventory_icon_item_fits;
+    image_field = dm2_v1_guidraw_2405_014a(
+        record_word, 0x26, 1, &icon_callbacks, rt);
+    if (image_field >= 0) result.image_field = (uint8_t)image_field;
     result.valid = 1u;
     *out_source = result;
     return 1;
