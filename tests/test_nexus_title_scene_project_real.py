@@ -39,6 +39,11 @@ def main():
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
+    title = os.environ.get("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN")
+    if title and hashlib.sha256(Path(title).read_bytes()).hexdigest() != (
+        "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
+    ):
+        raise ValueError(f"Unexpected TITLE.BIN SHA-256: {title}")
     # Optional independent gameplay display fixture for the composition
     # dispatch test. The title geometry and gameplay display are deliberately
     # combined only to exercise the two stages, without a parity claim.

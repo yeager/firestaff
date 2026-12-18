@@ -189,7 +189,7 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
     const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     static uint8_t work[0x100000], captured[0x80000], vram[0x80000], saved_vram[0x80000];
     static uint8_t captured_cram[0x1000], cram[0x1000], title[112216];
-    static Nexus_V1_SceneVdp1WordSurface actual, reference;
+    static Nexus_V1_SceneVdp1WordSurface actual, reference, batched, saved_batch;
     Nexus_V1_TitleMenuLayoutSprite sprites[5];
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_SceneVdp1RasterReceipt receipt;
@@ -250,6 +250,34 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
             !nexus_v1_title_vdp1_bank_words(&reference, packet, 32, title,
                 sizeof(title), source.image_offset, 1, &state, &receipt) ||
             memcmp(&actual, &reference, sizeof(actual))) return 0;
+    }
+    {
+        Nexus_V1_SceneVdp1BatchReceipt batch = {0}, unchanged;
+        size_t last_palette = ((((unsigned)descriptors[46] << 8U) |
+                                descriptors[47]) & 0x03f0U) * 2U;
+        state.command_index = 0;
+        memset(&batched, 0, sizeof(batched));
+        for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+            batched.command_owner[i] = UINT16_MAX;
+        if (!nexus_v1_title_menu_vdp1_draw_words(&batched, sprites, 5,
+                descriptors, sizeof(descriptors), 1, title, sizeof(title),
+                cram, sizeof(cram), &state, &batch) || batch.commands != 5 ||
+            memcmp(&actual, &batched, sizeof(actual))) return 0;
+        saved_batch = batched;
+        unchanged = batch;
+        cram[last_palette] ^= 1U;
+        if (nexus_v1_title_menu_vdp1_draw_words(&batched, sprites, 5,
+                descriptors, sizeof(descriptors), 1, title, sizeof(title),
+                cram, sizeof(cram), &state, &batch) ||
+            memcmp(&batched, &saved_batch, sizeof(batched)) ||
+            memcmp(&batch, &unchanged, sizeof(batch))) return 0;
+        memcpy(cram, captured_cram, sizeof(cram));
+        descriptors[48] ^= 1U;
+        if (nexus_v1_title_menu_vdp1_draw_words(&batched, sprites, 5,
+                descriptors, sizeof(descriptors), 1, title, sizeof(title),
+                cram, sizeof(cram), &state, &batch) ||
+            memcmp(&batched, &saved_batch, sizeof(batched))) return 0;
+        descriptors[48] ^= 1U;
     }
     if (memcmp(cram, captured_cram, sizeof(cram))) return 0;
     memcpy(saved_vram, vram, sizeof(vram));

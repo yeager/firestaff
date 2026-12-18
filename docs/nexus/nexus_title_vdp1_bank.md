@@ -123,3 +123,21 @@ The diagnostic does not establish live projection or authorize presentation.
 The optional CTest `nexus_title_dgn_frame_replay_real` uses
 `FIRESTAFF_NEXUS_TITLE_REPLAY_CAPTURE`, `FIRESTAFF_NEXUS_DATA_DIR`, and
 `FIRESTAFF_NEXUS_TITLE_REPLAY_BUILD_DIR`.
+
+## Menu sprite batch
+
+The source menu batch draws the five Japanese title-menu sprites in layout
+order over a supplied VDP1 word surface. It checks each descriptor's source
+dimensions and palette against the supplied CRAM before publishing the
+surface. A rejected sprite leaves the entire surface and receipt unchanged.
+The caller still owns the live descriptors, scene ordering and VDP2 state.
+The retail layout regression compares the batch with individually assembled
+source sprites and checks failure on a changed palette or descriptor.
+
+`nexus_v1_title_scene_render_menu` inserts that batch after source scene
+rasterization and before title VDP2 composition. It uses the scene's CRAM
+and publishes the frame and receipts only after composition succeeds.
+The optional title scene regression compares the combined path with separate
+composition steps and checks rejection with a damaged descriptor. Its menu
+descriptors are constructed for the test from the captured palette values.
+The caller still needs to establish the live descriptor and scene join.

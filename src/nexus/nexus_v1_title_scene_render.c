@@ -16,7 +16,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *in, Nexus_V1_TitleSceneRenderWorkspace *ws,
     Nexus_V1_TitleSceneRenderReceipt *title_receipt,
     Nexus_V1_GameplaySceneRenderReceipt *gameplay_receipt,
-    const Nexus_V1_HudSceneInput *hud, Nexus_V1_HudSceneReceipt *hud_receipt)
+    const Nexus_V1_HudSceneInput *hud, Nexus_V1_HudSceneReceipt *hud_receipt,
+    const Nexus_V1_TitleSceneMenuInput *menu, Nexus_V1_SceneVdp1BatchReceipt *menu_receipt)
 {
     Nexus_V1_TitleSceneRenderReceipt result = {0};
     Nexus_V1_Vdp2SceneInput display;
@@ -24,6 +25,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     size_t i;
     if (!frame || !in || !ws || (!title_receipt && !gameplay_receipt) ||
         ((hud != NULL || hud_receipt != NULL) && (!hud || !hud_receipt || !gameplay_receipt)) ||
+        ((menu != NULL || menu_receipt != NULL) &&
+         (!menu || !menu_receipt || !title_receipt || gameplay_receipt)) ||
         !in->nodes || in->node_count < 2 ||
         in->node_count > 256 || !in->window || !in->level || !in->dgn ||
         in->dgn_size <= 0 || !in->source_hash_verified || !in->grid_flags ||
@@ -114,6 +117,10 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             ws->raster, &result.draws)) return 0;
     display = *in->display;
     display.display = ws->surface;
+    if (menu && !nexus_v1_title_menu_vdp1_draw_words(ws->surface,
+            menu->layout, menu->count, menu->descriptors, menu->descriptor_size,
+            menu->descriptors_verified, menu->title_bin, menu->title_size,
+            display.cram, display.cram_size, menu->raster, menu_receipt)) return 0;
     if (gameplay_receipt) {
         Nexus_V1_GameplaySceneRenderReceipt gameplay;
         if (hud) {
@@ -142,7 +149,21 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_TitleSceneRenderReceipt *receipt)
 {
-    return render_scene(frame, input, workspace, receipt, NULL, NULL, NULL);
+    return render_scene(frame, input, workspace, receipt, NULL, NULL, NULL, NULL, NULL);
+}
+
+int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_TitleSceneMenuInput *menu,
+    Nexus_V1_TitleSceneMenuReceipt *receipt)
+{
+    Nexus_V1_TitleSceneMenuReceipt result;
+    if (!menu || !receipt) return 0;
+    if (!render_scene(frame, input, workspace, &result.scene, NULL, NULL, NULL,
+            menu, &result.menu)) return 0;
+    *receipt = result;
+    return 1;
 }
 
 int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
@@ -150,7 +171,7 @@ int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_GameplaySceneRenderReceipt *receipt)
 {
-    return render_scene(frame, input, workspace, NULL, receipt, NULL, NULL);
+    return render_scene(frame, input, workspace, NULL, receipt, NULL, NULL, NULL, NULL);
 }
 
 int nexus_v1_gameplay_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
@@ -161,7 +182,7 @@ int nexus_v1_gameplay_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_HudSceneReceipt *hud_receipt)
 {
     if (!hud || !hud_receipt) return 0;
-    return render_scene(frame, input, workspace, NULL, receipt, hud, hud_receipt);
+    return render_scene(frame, input, workspace, NULL, receipt, hud, hud_receipt, NULL, NULL);
 }
 
 int nexus_v1_live_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,

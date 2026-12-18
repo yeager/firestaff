@@ -2,6 +2,7 @@
 #define NEXUS_V1_TITLE_VDP1_BANK_H
 
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_title_menu_layout.h"
 
 /* Render a mode-0 colour-bank sprite from an authenticated Japanese TITLE.BIN byte span.
  * The packet is in Saturn bus order. The caller must establish that the
@@ -15,5 +16,17 @@ int nexus_v1_title_vdp1_bank_words(
     size_t source_offset, int source_join_verified,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
+/* Draw the five Japanese title-menu sprites in source emission order over
+ * an existing VDP1 scene. Descriptors must belong to this layout and the
+ * supplied CRAM must be the same display state. Failure leaves the surface
+ * and receipt unchanged. The caller owns scene ordering and presentation. */
+int nexus_v1_title_menu_vdp1_draw_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt);
 
 #endif

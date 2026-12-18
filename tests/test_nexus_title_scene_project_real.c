@@ -1370,6 +1370,67 @@ int main(int argc, char **argv)
                                     !memcmp(&pipeline_frame, &frame, sizeof(frame)));
                             return 59;
                         }
+                        {
+                            const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+                            if (path && *path) {
+                                static Nexus_V1_SceneVdp1WordSurface expected_surface;
+                                static Nexus_V1_Vdp2SceneFrame expected_frame, saved_frame;
+                                Nexus_V1_TitleMenuLayoutSprite layout[5];
+                                Nexus_V1_SceneVdp1RasterState menu_raster = {0};
+                                Nexus_V1_TitleSceneMenuInput menu = {0};
+                                Nexus_V1_TitleSceneMenuReceipt menu_result, saved_result;
+                                Nexus_V1_SceneVdp1BatchReceipt expected_batch;
+                                Nexus_V1_Vdp2SceneReceipt expected_composition;
+                                Nexus_V1_Vdp2SceneInput expected_display = base;
+                                uint8_t menu_descriptors[50], *title;
+                                int title_size;
+                                size_t j;
+                                title = load(path, &title_size);
+                                if (!title || !nexus_v1_title_menu_layout(dm, (size_t)dm_size,
+                                        0, 8, layout, 5)) return 97;
+                                for (j = 0; j < 5; ++j) {
+                                    size_t off = 0x1560U + j * 32U + 6U;
+                                    uint16_t colour = (uint16_t)(((unsigned)vram[off] << 8) | vram[off+1]);
+                                    if (!nexus_v1_title_menu_describe_sprite(layout[j].sprite_id,
+                                            (uint16_t)(0x1000U + j * 0x200U), colour,
+                                            menu_descriptors + j * 10U, 10)) return 98;
+                                }
+                                menu_raster.state_verified = menu_raster.single_density = 1;
+                                menu_raster.sys_clip_h = NEXUS_FB_W - 1;
+                                menu_raster.sys_clip_v = NEXUS_FB_H - 1;
+                                menu_raster.command_index = 50000;
+                                menu.layout = layout; menu.count = 5;
+                                menu.descriptors = menu_descriptors; menu.descriptor_size = 50;
+                                menu.descriptors_verified = 1; menu.title_bin = title;
+                                menu.title_size = (size_t)title_size; menu.raster = &menu_raster;
+                                expected_surface = *work.surface;
+                                expected_display.display = &expected_surface;
+                                if (!nexus_v1_title_menu_vdp1_draw_words(&expected_surface, layout, 5,
+                                        menu_descriptors, 50, 1, title, (size_t)title_size,
+                                        base.cram, base.cram_size, &menu_raster, &expected_batch) ||
+                                    !nexus_v1_vdp2_scene_compose_title(&expected_frame, &expected_display,
+                                        &expected_composition)) return 99;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                        &work, &menu, &menu_result) ||
+                                    memcmp(&pipeline_frame, &expected_frame, sizeof(expected_frame)) ||
+                                    memcmp(work.surface, &expected_surface, sizeof(expected_surface)) ||
+                                    memcmp(&menu_result.menu, &expected_batch, sizeof(expected_batch))) return 100;
+                                saved_frame = pipeline_frame; saved_result = menu_result;
+                                menu_descriptors[48] ^= 1U;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                        &work, &menu, &menu_result) ||
+                                    memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)) ||
+                                    memcmp(&menu_result, &saved_result, sizeof(saved_result))) return 101;
+                                menu_descriptors[48] ^= 1U;
+                                free(title);
+                                pipeline_frame = frame;
+                                puts("PASS: source menu scene composition and atomic rejection");
+                            }
+                        }
                         /* The captured title profile must not be admitted as a
                          * gameplay frame. Rejection preserves both outputs. */
                         {

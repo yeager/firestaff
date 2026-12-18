@@ -2,6 +2,7 @@
 #include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 int nexus_v1_title_vdp1_bank_words(
@@ -73,4 +74,54 @@ int nexus_v1_title_vdp1_bank_words(
     receipt->clipped_pixels = raster.system_or_host_clipped_pixels +
                               raster.user_clipped_pixels;
     return 1;
+}
+
+int nexus_v1_title_menu_vdp1_draw_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *descriptors, size_t descriptor_size, int descriptors_verified,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *cram, size_t cram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    Nexus_V1_SceneVdp1WordSurface *staged;
+    Nexus_V1_SceneVdp1BatchReceipt result = {0};
+    size_t i;
+    int ok = 0;
+    if (!surface || !layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+        !descriptors || descriptor_size < count * 10U || !descriptors_verified ||
+        !title_bin || title_size != 112216U || !cram || cram_size != 0x1000U ||
+        !state || !state->state_verified || !receipt ||
+        state->command_index > UINT16_MAX - count) return 0;
+    staged = malloc(sizeof(*staged));
+    if (!staged) return 0;
+    *staged = *surface;
+    for (i = 0; i < count; ++i) {
+        const uint8_t *descriptor = descriptors + i * 10U;
+        Nexus_V1_TitleMenuSource source;
+        Nexus_V1_SceneVdp1RasterState draw = *state;
+        Nexus_V1_SceneVdp1RasterReceipt raster;
+        uint8_t packet[32] = {0};
+        unsigned colour = ((unsigned)descriptor[6] << 8U) | descriptor[7];
+        size_t palette = (size_t)(colour & 0x03f0U) * 2U;
+        if ((colour & 0xfc0fU) != 0x5000U ||
+            !nexus_v1_title_menu_sprite_source(layout[i].sprite_id, &source) ||
+            source.palette_offset > title_size - 32U || palette > cram_size - 32U ||
+            memcmp(cram + palette, title_bin + source.palette_offset, 32U) ||
+            !nexus_v1_title_menu_command_prefix(&layout[i], descriptor, 10U, 1,
+                0, packet, 16U)) goto done;
+        draw.command_index = (uint16_t)(state->command_index + i);
+        if (!nexus_v1_title_vdp1_bank_words(staged, packet, sizeof(packet), title_bin,
+                title_size, source.image_offset, 1, &draw, &raster)) goto done;
+        ++result.commands;
+        result.pixels_written += (size_t)raster.pixels_written;
+        result.transparent_texels += (size_t)raster.transparent_texels;
+        result.clipped_pixels += (size_t)raster.clipped_pixels;
+    }
+    *surface = *staged;
+    *receipt = result;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
 }

@@ -5,6 +5,7 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_hud_scene.h"
+#include "nexus_v1_title_vdp1_bank.h"
 
 typedef struct {
     const Nexus_V1_TitleSceneTransform *nodes;
@@ -54,6 +55,31 @@ int nexus_v1_title_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *input,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_TitleSceneRenderReceipt *receipt);
+
+typedef struct {
+    const Nexus_V1_TitleMenuLayoutSprite *layout;
+    size_t count;
+    const uint8_t *descriptors;
+    size_t descriptor_size;
+    int descriptors_verified;
+    const uint8_t *title_bin;
+    size_t title_size;
+    const Nexus_V1_SceneVdp1RasterState *raster;
+} Nexus_V1_TitleSceneMenuInput;
+
+typedef struct {
+    Nexus_V1_TitleSceneRenderReceipt scene;
+    Nexus_V1_SceneVdp1BatchReceipt menu;
+} Nexus_V1_TitleSceneMenuReceipt;
+
+/* Draw the source menu after the scene and before VDP2 composition.
+ * The caller must establish the live descriptor, layout and display join.
+ * Frame and receipt change only on success. Workspace may change on failure. */
+int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *input,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_TitleSceneMenuInput *menu,
+    Nexus_V1_TitleSceneMenuReceipt *receipt);
 
 typedef struct {
     size_t nodes, queued;
