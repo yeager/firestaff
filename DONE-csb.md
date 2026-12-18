@@ -4198,3 +4198,10 @@ campaign set and checks that the unobstructed entrance remains unchanged.
 The F31E/J ISO handoff introduces no new failures against the prior baseline.
 The test establishes isolation from host campaign state, not a matching
 emulator capture of every entrance pixel.
+
+## CSB Amiga entrance background parity
+
+F0797 now uses the native Amiga floor and ceiling flip rule without a live
+campaign runtime. The original A33 and A31E handoff tests changed from one
+failure each to zero failures. The source reference selects the Amiga rule
+independently of the startup flag. Full matching capture comparison remains open.
