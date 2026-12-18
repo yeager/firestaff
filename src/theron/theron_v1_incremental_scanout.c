@@ -79,10 +79,6 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
         unsigned dc=scan->display_counter;
         if (ok && dc>=first && dc-first<height) {
             Theron_V1_VdcDevice *d=clock->device;
-            /* Disabled layers emit the VCE backdrop without reading VRAM.
-             * Keep unknown boot VRAM guarded when either layer is enabled. */
-            if (d->unavailable_words && (d->ports.registers[5]&0xc0u))
-                s->suppressed=true;
             if (s->suppressed) {
                 /* No partial frame is ever published while boot VRAM is unknown. */
             } else if (clock->vblank_phase || height!=s->input.height ||
@@ -100,6 +96,11 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                     s->started=true; s->active_control=control;
                     ok=theron_v1_vce_scan_line(&s->frame,d,s->input.vce,
                         d->ports.registers[7]&0x3ffu,*s->input.background_y);
+                    /* An unknown word was actually fetched by an enabled
+                     * layer. Discard this frame without stopping the clock. */
+                    if (!ok && d->unavailable_words) {
+                        s->suppressed=true; ok=true;
+                    }
                 }
             }
         }

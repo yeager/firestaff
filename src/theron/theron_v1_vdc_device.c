@@ -132,7 +132,7 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
     static const unsigned bat_widths[4] = {32u, 64u, 128u, 128u};
     unsigned bat_width, bat_height, sy;
     uint16_t cr, mwr;
-    if (!device || device->unavailable_words || !pixels || !width || width > 1024u || y >= 1024u) return false;
+    if (!device || !pixels || !width || width > 1024u || y >= 1024u) return false;
     cr = device->ports.registers[5];
     mwr = device->ports.registers[9];
     bat_width = bat_widths[(mwr >> 4u) & 3u];
@@ -146,6 +146,16 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
         if (cr & 0x80u) {
             unsigned sx = ((unsigned)scroll_x + x) & (bat_width * 8u - 1u);
             uint16_t bat = (uint16_t)((sy >> 3u) * bat_width + (sx >> 3u));
+            if (device->unavailable_words) {
+                if (unavailable(device,bat)) return false;
+                unsigned entry=(unsigned)device->vram[2u*bat] |
+                    ((unsigned)device->vram[2u*bat+1u]<<8u);
+                if (!(entry&0x0800u)) {
+                    unsigned word=(entry&0x07ffu)*16u+(sy&7u);
+                    if (unavailable(device,word) || unavailable(device,word+8u))
+                        return false;
+                }
+            }
             (void)theron_v1_vdc_background_pixel(device->vram, bat, sx & 7u,
                                                sy & 7u, &pixel);
             /* HuC6270 MWR CM=3 selects one pair of tile planes.
@@ -159,8 +169,8 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
         pixels[x] = pixel;
     }
     if (cr & 0x40u)
-        return theron_v1_vdc_sprite_scanline(device->vram, device->sat, mwr,
-                                            y, width, pixels);
+        return theron_v1_vdc_sprite_scanline_checked(device->vram, device->sat,
+            mwr,y,width,pixels,device->unavailable_words ? device->unavailable : NULL);
     return true;
 }
 

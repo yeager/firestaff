@@ -2,9 +2,9 @@
 
 #include <stddef.h>
 
-bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
+bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
     const uint8_t sat[512], uint16_t mwr, unsigned int y,
-    unsigned int width, uint16_t *background) {
+    unsigned int width, uint16_t *background,const uint8_t *unavailable) {
     if (!vram || !sat || !background || !width || width > 1024u || y >= 1024u)
         return false;
     /* Sprite priority is resolved among SAT entries before
@@ -53,6 +53,7 @@ bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
         const struct SpritePiece *sp = &active[ai];
         size_t word_base = (size_t)sp->pattern * 64u +
                            (size_t)sp->row;
+        if (sp->x>= (int)width || sp->x+16<=0) continue;
         uint16_t planes[4];
         /* PCE Fast CheckFixSpriteTileCache uses MWR bits 2..3
          * combined with SAT pattern bit 0. Modes 4/5 select
@@ -65,8 +66,10 @@ bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
             (size_t)(plane_count - 1) * 16u >=
             32768u) continue;
         for (int plane = 0; plane < plane_count; ++plane) {
-            size_t byte = (word_base + plane_offset +
-                           (size_t)plane * 16u) * 2u;
+            size_t word=word_base+plane_offset+(size_t)plane*16u;
+            if (unavailable && (unavailable[word>>3u] & (1u<<(word&7u))))
+                return false;
+            size_t byte = word * 2u;
             planes[plane] = (uint16_t)vram[byte] |
                 ((uint16_t)vram[byte + 1] << 8);
         }
@@ -92,4 +95,11 @@ bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
             *bg = sprite & 0x01ffu;
     }
     return true;
+}
+
+bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
+    const uint8_t sat[512],uint16_t mwr,unsigned int y,
+    unsigned int width,uint16_t *background)
+{
+    return theron_v1_vdc_sprite_scanline_checked(vram,sat,mwr,y,width,background,NULL);
 }

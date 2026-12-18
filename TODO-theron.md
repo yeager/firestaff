@@ -3446,7 +3446,7 @@ Verify original JP/US ZIP launches through playable native gameplay with
 keyboard and mouse input. Japanese physical subchannel data remains unavailable.
 The native drive derives protocol Q from the pinned CUE.
 
-Continue native startup after the banked $528E return. Verify the remaining native gameplay transitions and IRQ scene execution.
+Continue native startup after the banked $6E80 dispatch. Verify the remaining native gameplay transitions and IRQ scene execution.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.

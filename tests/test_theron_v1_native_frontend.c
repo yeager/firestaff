@@ -74,7 +74,7 @@ int main(int argc,char **argv)
         bool stage_product_end=false,stage_row=false,stage_bank80=false;
         bool stage_stream=false,stage_object=false,stage_object_return=false;
         bool stage_next_object=false,stage_next_return=false,stage_third_object=false;
-        bool stage_control_done=false,stage_control_return=false,stage_graphics_return=false,stage_next_logic=false,stage_sprite_return=false,stage_list_return=false,stage_sprite_record_return=false,stage_pointer_return=false,stage_scene_call=false,stage_scene_return=false,stage_scene_sub=false,stage_sprite_palette=false,stage_sprite_palette_return=false,stage_scroll_call=false,stage_scroll_return=false,stage_bank_dispatch=false,stage_slot_call=false,stage_slot_return=false;
+        bool stage_control_done=false,stage_control_return=false,stage_graphics_return=false,stage_next_logic=false,stage_sprite_return=false,stage_list_return=false,stage_sprite_record_return=false,stage_pointer_return=false,stage_scene_call=false,stage_scene_return=false,stage_scene_sub=false,stage_sprite_palette=false,stage_sprite_palette_return=false,stage_scroll_call=false,stage_scroll_return=false,stage_bank_dispatch=false,stage_slot_call=false,stage_slot_return=false,stage_record_dispatch=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -83,7 +83,7 @@ int main(int argc,char **argv)
         size_t idle_return_index=0;
         bool idle_scene_tail=false, idle_scene_count=false, idle_scene_call=false, idle_scene_return=false, idle_scene_sub=false, idle_sprite_palette=false, idle_sprite_return=false,idle_repeat_transfer=false,idle_repeat_return=false;
         uint8_t idle_count_before=0;
-        unsigned frames=0,steps=0;
+        unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<50000000u && frames<300 && result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
@@ -187,7 +187,8 @@ int main(int argc,char **argv)
             if (stage_scroll_call && pc==0x4629u) stage_scroll_return=true;
             if (stage_scroll_return && pc==0x4dbbu) stage_bank_dispatch=true;
             if (stage_bank_dispatch && pc==0x6e3eu) stage_slot_call=true;
-            if (stage_slot_call && pc==0x528eu) { stage_slot_return=true; break; }
+            if (stage_slot_call && pc==0x528eu) stage_slot_return=true;
+            if (stage_slot_return && pc==0x6e80u) { stage_record_dispatch=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -195,7 +196,14 @@ int main(int argc,char **argv)
                 result=THERON_FRONTEND_STEP;
             } else if (result==THERON_FRONTEND_FRAME) {
                 ++frames;
-                uint8_t held=run_stage && theron_v1_native_frontend_game_started(s) ? THERON_PAD_RUN : 0;
+                uint8_t held=0;
+                if (theron_v1_native_frontend_game_started(s)) {
+                    ++game_frames;
+                    if (run_stage) {
+                        if (game_frames<=240) held=THERON_PAD_RUN;
+                        else if (game_frames>270 && (game_frames-271)%60<20) held=THERON_PAD_I;
+                    }
+                }
                 assert(theron_v1_native_frontend_pad(s,held,true));
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
                 while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
@@ -205,6 +213,9 @@ int main(int argc,char **argv)
         }
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
+        if (run_stage && !stage_record_dispatch)
+            fprintf(stderr,"Stage handoffs scroll=%d bank=%d slot=%d record=%d\n",
+                stage_scroll_return,stage_bank_dispatch,stage_slot_call,stage_slot_return);
         if (idle_stage) {
             assert(frames && idle_call && nested && scanned && descriptor && service && transfer && cd_call && cd_return && tail_clear && tail_return && caller_return && idle_scene_tail && idle_scene_count && idle_scene_call && idle_scene_return && idle_scene_sub && idle_sprite_palette && idle_sprite_return && idle_repeat_transfer && idle_repeat_return);
             assert(ram[0x5a]==0);
@@ -212,7 +223,7 @@ int main(int argc,char **argv)
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return && stage_graphics_return && stage_next_logic && stage_sprite_return && stage_list_return && stage_sprite_record_return && stage_pointer_return && stage_scene_call && stage_scene_return && stage_scene_sub && stage_sprite_palette && stage_sprite_palette_return && stage_scroll_call && stage_scroll_return && stage_bank_dispatch && stage_slot_call && stage_slot_return && stage_record_dispatch);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

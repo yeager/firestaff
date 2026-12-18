@@ -191,9 +191,29 @@ static void blank_unknown_vram(void)
     }
     free(vp.fb.data);
 }
+static void partial_vram(void)
+{
+    viewport_init(&vp); init();
+    TheronV1HostScanout s=input(&vp,staging);
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_vdc_device_mark_unavailable(&vdc,0x7fff,1));
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(!scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.fb.data!=old); old=vp.fb.data;
+    assert(theron_v1_host_line_clock_next_frame(&line));
+    assert(theron_v1_vdc_device_mark_unavailable(&vdc,0,1));
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(scanout.suppressed && theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.fb.data==old); free(vp.fb.data);
+}
 int main(void)
 {
     success(); failure(false); failure(true); omitted_vram(); display_disabled();
-    blank_unknown_vram();
+    blank_unknown_vram(); partial_vram();
     puts("Incremental scanout passed"); return 0;
 }

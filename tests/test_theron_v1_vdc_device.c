@@ -187,10 +187,38 @@ int main(void)
         theron_v1_vce_scan_abort(&scan);
         assert(!scan.active && !scan.pixels);
     }
+    /* Unknown words outside the actual fetch set cannot affect this line. */
+    theron_v1_vdc_device_init(&device);
+    device.ports.registers[5]=0x80;
+    device.vram[0]=1; device.vram[32]=0x80;
+    assert(theron_v1_vdc_device_mark_unavailable(&device,0x7fff,1));
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    assert(pixels[0]==1);
+    assert(theron_v1_vdc_device_mark_unavailable(&device,24,1));
+    assert(!theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    theron_v1_vdc_device_init(&device);
+    device.ports.registers[5]=0x80;
+    assert(theron_v1_vdc_device_mark_unavailable(&device,0,1));
+    assert(!theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    /* Visible sprite pattern words are guarded independently of BG. */
+    theron_v1_vdc_device_init(&device);
+    device.ports.registers[5]=0x40;
+    device.sat[0]=64; device.sat[2]=32; device.sat[6]=0x80;
+    device.vram[0]=0x80; device.vram[1]=0x80;
+    assert(theron_v1_vdc_device_mark_unavailable(&device,0x7fff,1));
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    assert(pixels[0]==0x101);
+    assert(theron_v1_vdc_device_mark_unavailable(&device,16,1));
+    assert(!theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    device.sat[2]=0; /* entirely left of the visible area */
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
     /* Omitted firmware VRAM is never exposed as a zero-filled image. */
     theron_v1_vdc_device_init(&device);
     assert(theron_v1_vdc_device_mark_unavailable(&device,0,THERON_V1_VDC_VRAM_WORDS));
     assert(device.unavailable_words==THERON_V1_VDC_VRAM_WORDS);
+    /* Disabled layers do not fetch VRAM; enabled BG must read the BAT. */
+    assert(theron_v1_vdc_device_render_line(&device,0,0,0,16,pixels));
+    device.ports.registers[5]=0x80;
     assert(!theron_v1_vdc_device_render_line(&device,0,0,0,16,pixels));
     reg(1,0);
     theron_v1_vdc_device_write(&device,0,2,NULL);

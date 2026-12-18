@@ -5504,6 +5504,61 @@ static TheronV1LoadedEntryResult loaded_pad_loop(
     return THERON_LOADED_ENTRY_STEP;
 }
 
+/* The second record builder at $528E publishes an adjusted descriptor
+ * pointer, then returns to the indexed sprite-list dispatcher. */
+static TheronV1LoadedEntryResult loaded_sprite_adjust(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa4,0x3e,0xb1,0x4a,0x85,0x38,0xc8,0xb1,
+        0x4a,0x85,0x39,0x64,0x3e,0xad,0xe3,0x4d,0x18,0x65,0x38,0x85,
+        0x38,0xad,0xe4,0x4d,0x65,0x39,0x85,0x39,0xa5,0x38,0x85,0x4a,
+        0xa5,0x39,0x85,0x4b,0x4c,0xbf,0x51};
+    uint8_t v,lo,hi;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+#define Z(a,v) R((uint16_t)(0x2000u|(uint8_t)(a)),(v))
+#define S(a,v) W((uint16_t)(0x2000u|(uint8_t)(a)),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+      b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x82 &&
+      b->mpr[7]==0 && dir_frame(b,cpu->sp,0,0x5162) &&
+      dir_frame(b,cpu->sp,3,0x49ce));
+    for(unsigned i=0;i<sizeof code;i++) G(R((uint16_t)(0x528eu+i),&v) && v==code[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x528e: G(Z(0x3e,&c.y)); nz(&c,c.y); c.pc+=2; n=4; break;
+    case 0x5290: case 0x5295:
+        G(Z(0x4a,&lo) && Z(0x4b,&hi) &&
+          R((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a));
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x5292: case 0x5297:
+        G(S(c.pc==0x5292 ? 0x38 : 0x39,c.a)); c.pc+=2; n=4; break;
+    case 0x5294: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x5299: G(S(0x3e,0)); c.pc+=2; n=4; break;
+    case 0x529b: case 0x52a3:
+        G(R(c.pc==0x529b ? 0x4de3 : 0x4de4,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x529e: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x529f: case 0x52a6:
+        G(Z(c.pc==0x529f ? 0x38 : 0x39,&v)); adc(&c,v); c.pc+=2; n=4; break;
+    case 0x52a1: case 0x52a8:
+        G(S(c.pc==0x52a1 ? 0x38 : 0x39,c.a)); c.pc+=2; n=4; break;
+    case 0x52aa: case 0x52ae:
+        G(Z(c.pc==0x52aa ? 0x38 : 0x39,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x52ac: case 0x52b0:
+        G(S(c.pc==0x52ac ? 0x4a : 0x4b,c.a)); c.pc+=2; n=4; break;
+    case 0x52b2: c.pc=0x51bf; n=4; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef S
+#undef Z
+#undef W
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -5537,6 +5592,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (cpu && b && b->mpr[2]==0x82 && cpu->pc>=0x5246u && cpu->pc<=0x526fu &&
         dir_frame(b,cpu->sp,0,0x5162) && dir_frame(b,cpu->sp,3,0x49ce))
         return loaded_sprite_record(b,cpu,cycles);
+
+    if (cpu && b && b->mpr[2]==0x82 && cpu->pc>=0x528eu && cpu->pc<=0x52b2u &&
+        dir_frame(b,cpu->sp,0,0x5162) && dir_frame(b,cpu->sp,3,0x49ce))
+        return loaded_sprite_adjust(b,cpu,cycles);
 
     if (cpu && b && b->mpr[2]==0x82 &&
         ((cpu->pc>=0x5280u && cpu->pc<=0x528du) ||

@@ -27,8 +27,10 @@ The indexed viewport publisher admits at most 256 distinct colors.
 
 When both VDC layers are disabled, the line uses VCE color $000 and does
 not read VRAM. A frame can contain enabled and disabled lines. Unknown
-VRAM still suppresses publication if an enabled layer is sampled. This
-matches the PCE Fast MixNone backdrop path and the observed Theron US
+VRAM suppresses publication only when an enabled layer fetches an
+unknown BAT or pattern word. Unrelated unknown words do not affect the
+frame. Visible sprite pieces use the live SAT snapshot and guard their
+pattern words. This matches the PCE Fast MixNone backdrop path and the observed Theron US
 display-control transitions during cold startup.
 
 Vertical timing registers are latched by the scan clock at frame origin.

@@ -12,4 +12,11 @@ bool theron_v1_vdc_sprite_scanline(const uint8_t vram[65536],
     const uint8_t sat[512], uint16_t mwr, unsigned int y,
     unsigned int width, uint16_t *background);
 
+/* As above, with an optional 32768-bit unknown-word map. Only pattern
+ * words used by visible sprite pieces are checked. A missing word fails
+ * before the sprite mix changes the background. */
+bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
+    const uint8_t sat[512], uint16_t mwr, unsigned int y,
+    unsigned int width, uint16_t *background,const uint8_t *unavailable);
+
 #endif

@@ -539,3 +539,6 @@ returns to $528E. A source-backed regression verifies the sprite CLA, VCE
 address selection and all sixteen transferred palette words.
 The IRQ VDC tail reads the live VCE palette into the source work area through
 $58C5 and returns to $49BD with the original stack frame.
+The $528E adjusted record executes through its indexed dispatch. Incremental
+scanout admits unknown VRAM outside the visible fetch set and suppresses a
+frame when an enabled layer requires an unknown word.

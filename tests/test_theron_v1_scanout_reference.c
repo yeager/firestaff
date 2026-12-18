@@ -80,6 +80,21 @@ int main(int argc,char **argv)
     if (fgetc(lines)!=EOF || !theron_v1_vce_scan_finish(&scan) ||
         !theron_v1_vce_scan_publish(&scan,published,320,64000))
         goto done;
+    /* The authentic frame also renders with an unrelated VRAM word unknown.
+     * This exercises the fetch guard against each captured scanline. */
+    if (!theron_v1_vdc_device_mark_unavailable(&vdc,0x7fff,1)) goto done;
+    rewind(lines);
+    TheronV1VceScanFrame guarded={0};
+    uint32_t *guard_pixels=malloc(64000u*sizeof *guard_pixels);
+    if (!guard_pixels) goto done;
+    bool guard_ok=theron_v1_vce_scan_begin(&guarded,guard_pixels,320,64000,320,200);
+    for (unsigned y=0;guard_ok && y<200;++y)
+        guard_ok=fread(vdc.vram,1,sizeof vdc.vram,lines)==sizeof vdc.vram &&
+            theron_v1_vce_scan_line(&guarded,&vdc,&vce,0,(uint16_t)y);
+    guard_ok=guard_ok && theron_v1_vce_scan_finish(&guarded) &&
+        !memcmp(guard_pixels,published,64000u*sizeof *published);
+    free(guard_pixels);
+    if (!guard_ok) goto done;
     unsigned mismatches=0;
     for (unsigned y=0;y<200;++y) for (unsigned x=0;x<320;++x) {
         const unsigned char *s=surface+4u*((y+23u)*512u+x+10u);

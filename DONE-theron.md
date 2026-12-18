@@ -14518,3 +14518,6 @@ The $6E3E source VBlank/pad loop and regional wait now return to $528E.
 A real-media regression checks the sprite CLA and all VCE transfer ports.
 The IRQ $56DE/$571A path now completes the live VCE readback and returns to
 $49BD with its original caller frame.
+The $528E adjusted sprite record now reaches its next indexed dispatch.
+Scanout checks the VRAM words actually fetched by visible layers, and the
+original US frame 2951 remains pixel-identical with unrelated words unknown.
