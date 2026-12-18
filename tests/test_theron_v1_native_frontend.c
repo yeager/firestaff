@@ -1435,12 +1435,29 @@ int main(int argc,char **argv)
             free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
             return 1;
         }
+        const char *resume_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RESUME");
+        if (resume_check && (!service_check || strcmp(resume_check,"1"))) {
+            fprintf(stderr,"WORLD choice resume requires choice service and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
+        const char *graphics_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_GRAPHICS");
+        if (graphics_check && (!resume_check || strcmp(graphics_check,"1"))) {
+            fprintf(stderr,"WORLD choice graphics requires choice resume and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
         const uint16_t choice_jp[]={0x5b44,0x5b53,0x5b55,0x5b57,0x5b58,0x5b5a,0x5b5c,
-            0x5ca7,0x5ca9,0x5cac,0x5cb3,0x53e8,0x53eb};
+            0x5ca7,0x5ca9,0x5cac,0x5cb3,0x53e8,0x53eb,0x5cb6,0x5cd1,0x5ceb,0x5cda,0x54b3,
+            0x54b6,0x54b9,0x54ba,0x54bb};
         const uint16_t choice_us[]={0x5ac2,0x5ad1,0x5ad3,0x5ad5,0x5ad6,0x5ad8,0x5ada,
-            0x5c25,0x5c27,0x5c2a,0x5c31,0x536e,0x5371};
+            0x5c25,0x5c27,0x5c2a,0x5c31,0x536e,0x5371,0x5c34,0x5c4f,0x5c69,0x5c58,0x5439,
+            0x543c,0x543f,0x5440,0x5441};
         unsigned choice_index=0;
-        const unsigned choice_limit=service_check ? sizeof choice_jp/sizeof choice_jp[0] : 8u;
+        const unsigned choice_limit=graphics_check ? sizeof choice_jp/sizeof choice_jp[0] :
+            resume_check ? 18u : service_check ? 13u : 8u;
         bool choice_done=false;
         WorldPadTrace trace={0};
         trace.start=stimulus;
@@ -1478,7 +1495,7 @@ int main(int argc,char **argv)
                     if (choice_index>=9u)
                         assert(cd[(0x80u-0x68u)*8192u+(field&0x1fffu)]==0xf0u);
                 }
-                if (choice_index>=11u) {
+                if (choice_index>=11u && choice_index<=12u) {
                     const uint16_t expected[]={jp ? 0x5cb5u : 0x5c33u,
                         jp ? 0x5b5eu : 0x5adcu,jp ? 0x5b46u : 0x5ac4u};
                     const unsigned offsets[]={0u,2u,4u};
@@ -1490,6 +1507,31 @@ int main(int argc,char **argv)
                     }
                     if (choice_index==12u)
                         assert(snap.cpu.a==cd[(0x80u-0x68u)*8192u+(0x4fb8u&0x1fffu)]);
+                }
+                if (choice_index>=13u && choice_index<=17u) {
+                    const unsigned offset=choice_index==15u ? 4u : 0u;
+                    const uint16_t expected=choice_index==17u ? (jp ? 0x5ce5 : 0x5c63) :
+                        (jp ? 0x5b5e : 0x5adc);
+                    unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u+offset);
+                    assert((uint16_t)(ram[0x100u+pos] |
+                        ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==expected);
+                    if (choice_index==17u) {
+                        unsigned q=(unsigned)(uint8_t)(snap.cpu.sp+4u);
+                        assert((uint16_t)(ram[0x100u+q] |
+                            ((uint16_t)ram[0x100u+(uint8_t)(q+1u)]<<8))==
+                            (jp ? 0x5b5e : 0x5adc));
+                        assert(snap.cpu.a==1u);
+                    }
+                }
+                if (choice_index>=18u) {
+                    unsigned pos=(unsigned)(uint8_t)(snap.cpu.sp+1u);
+                    assert((uint16_t)(ram[0x100u+pos] |
+                        ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8))==
+                        (jp ? 0x5ce5 : 0x5c63));
+                    unsigned q=(unsigned)(uint8_t)(snap.cpu.sp+4u);
+                    assert((uint16_t)(ram[0x100u+q] |
+                        ((uint16_t)ram[0x100u+(uint8_t)(q+1u)]<<8))==
+                        (jp ? 0x5b5e : 0x5adc));
                 }
                 ++choice_index;
                 if (choice_index==choice_limit) { choice_done=true; break; }
@@ -1736,6 +1778,8 @@ panel_continue:
         unsigned mapped_return_phase=0;
         unsigned mapped_signal_phase=0;
         unsigned mapped_pad_phase=0;
+        const bool mapped_input=getenv("FIRESTAFF_THERON_VERIFY_MAPPED_INPUT")!=NULL;
+        uint16_t mapped_pad_saved=0;
         uint8_t mapped_counter=0,mapped_values[4]={0};
         uint8_t initializer_sp=0;
         unsigned stage_callback_index=0;
@@ -2597,32 +2641,38 @@ panel_continue:
             if (mapped_stream && mapped_signal_phase==6) {
                 const uint16_t entry=jp ? 0x7554 : 0x7552;
                 const uint16_t wait=entry-9u;
-                const uint16_t path[]={entry,wait,wait+8u,entry+2u,0xe063,entry+5u,entry+8u};
-                if (mapped_pad_phase<sizeof path/sizeof path[0] &&
-                    pc==path[mapped_pad_phase]) {
+                const uint16_t path[]={entry,wait,wait+8u,entry+2u,0xe063,entry+5u,entry+8u,
+                    entry,wait,wait+8u,entry+2u,0xe063,entry+5u,entry+8u,entry+10u,0x432b};
+                unsigned limit=mapped_input ? sizeof path/sizeof path[0] : 7u;
+                if (mapped_pad_phase<limit && pc==path[mapped_pad_phase]) {
                     TheronV1NativeSnapshot snap={0};
                     assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
                     if (snap.mpr[2]==0x80 && snap.mpr[3]==0x81) {
-                        static const unsigned offsets[]={0,2,2,0,2,0,0};
-                        static const unsigned nested[]={0,1,1,0,1,0,0};
-                        unsigned off=offsets[mapped_pad_phase];
-                        const uint16_t ret=nested[mapped_pad_phase] ?
-                            (uint16_t)(entry+(mapped_pad_phase==4 ? 4u : 1u)) : 0x432a;
+                        unsigned i=mapped_pad_phase;
                         uint16_t raw=(uint16_t)(ram[0x100u|(uint8_t)(snap.cpu.sp+1u)] |
                             ((uint16_t)ram[0x100u|(uint8_t)(snap.cpu.sp+2u)]<<8));
-                        if (raw==ret) {
+                        uint16_t expected=i==15 ? mapped_pad_saved :
+                            (i==1 || i==2 || i==8 || i==9) ? entry+1u :
+                            (i==4 || i==11) ? entry+4u : 0x432a;
+                        if (raw==expected) {
+                            unsigned off=(i==1 || i==2 || i==4 || i==8 || i==9 || i==11) ? 2u : 0u;
                             const uint8_t root[]={0xbc,0x42,0x9c,0x42};
                             assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
                                 snap.mpr[4]==0x69 && snap.mpr[5]==0x6a &&
                                 snap.mpr[6]==0x6b && snap.mpr[7]==0);
-                            assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+off)]==0x2a &&
-                                ram[0x100u|(uint8_t)(snap.cpu.sp+2u+off)]==0x43);
+                            if (i==0)
+                                mapped_pad_saved=(uint16_t)(ram[0x100u|(uint8_t)(snap.cpu.sp+3u)] |
+                                    ((uint16_t)ram[0x100u|(uint8_t)(snap.cpu.sp+4u)]<<8));
+                            unsigned root_offset=i==15 ? 3u : 5u+off;
                             for (unsigned j=0;j<sizeof root;j++)
-                                assert(ram[0x100u|(uint8_t)(snap.cpu.sp+5u+off+j)]==root[j]);
-                            if (mapped_pad_phase==5u || mapped_pad_phase==6u)
-                                assert(snap.cpu.a==0 && (snap.cpu.p&2u));
+                                assert(ram[0x100u|(uint8_t)(snap.cpu.sp+root_offset+j)]==root[j]);
+                            if (i==5 || i==6) assert(snap.cpu.a==0 && (snap.cpu.p&2u));
+                            if (i==6 && mapped_input)
+                                assert(theron_v1_native_frontend_key_press(s,THERON_PAD_I));
+                            if (i==12) assert(ram[0x22du]==THERON_PAD_I);
+                            if (i==13 || i==14) assert(snap.cpu.a==THERON_PAD_I && !(snap.cpu.p&2u));
                             ++mapped_pad_phase;
-                            if (mapped_pad_phase==sizeof path/sizeof path[0]) break;
+                            if (mapped_pad_phase==limit) break;
                         }
                     }
                 }
@@ -3064,8 +3114,9 @@ panel_continue:
             assert(record_index==RECORD_PATH_COUNT && result==THERON_FRONTEND_STEP &&
 #ifdef THERON_ZIP_STAGE_PROBE
                 (mapped_stream ? mapped_phase==20 && mapped_return_phase==6 &&
-                    mapped_signal_phase==6 && mapped_pad_phase==7 &&
-                    theron_v1_native_frontend_pc(s)==(jp ? 0x755cu : 0x755au) :
+                    mapped_signal_phase==6 && (mapped_input ?
+                    mapped_pad_phase==16 && theron_v1_native_frontend_pc(s)==0x432bu :
+                    mapped_pad_phase==7 && theron_v1_native_frontend_pc(s)==(jp ? 0x755cu : 0x755au)) :
                     theron_v1_native_frontend_pc(s)==0x48aeu));
 #else
                 theron_v1_native_frontend_pc(s)==0x4328u);

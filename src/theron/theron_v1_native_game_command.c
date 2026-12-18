@@ -26,6 +26,15 @@ static void regional_after(uint8_t *p,bool jp)
     memcpy(p,after_copy,sizeof after_copy);
     if (!jp) { p[9]=0xfb; p[44]=0x37; p[61]=0xf6; }
 }
+static const uint8_t command_tail[]={
+    0x82,0xe4,0xda,0xb0,0x0c,0xda,0xa9,0x03,0x20,0xdd,0x45,
+    0xdb,0xdc,0xfa,0xe8,0x80,0xf0,0xa5,0xbb,0x38,0xe9,0x03,
+    0x85,0xb8,0x18,0x69,0x02,0xaa,0x20,0x71,0x4d};
+static void regional_tail(uint8_t *p,bool jp)
+{
+    memcpy(p,command_tail,sizeof command_tail);
+    if (!jp) { p[9]=0xe3; p[29]=0x70; }
+}
 static const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
 
 static bool media(const uint8_t *track,size_t n,const char *md5,
@@ -45,10 +54,12 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
         !theron_v1_track02_raw_bytes_match_md5(track,n,md5)) return false;
     const uint8_t far[]={0x20,scene_media_jp(md5)?0x3a:0x40,0x45,0x09,0x87,0x3d,
         0x85,0xbb};
-    uint8_t hc[sizeof helper], ac[sizeof after_copy];
+    uint8_t hc[sizeof helper], ac[sizeof after_copy], tc[sizeof command_tail];
     bool jp=scene_media_jp(md5);
-    regional_helper(hc,jp); regional_after(ac,jp);
-    return media(track,n,md5,0x68,jp?0x453a:0x4540,hc,sizeof hc) &&
+    regional_helper(hc,jp); regional_after(ac,jp); regional_tail(tc,jp);
+    return media(track,n,md5,0x6d,0xcd8f,tc,sizeof tc) &&
+        media(track,n,md5,0x68,jp?0x5332:0x5337,(const uint8_t[]){0x44,0xf8,0xa8,0x20},4) &&
+        media(track,n,md5,0x68,jp?0x453a:0x4540,hc,sizeof hc) &&
         media(track,n,md5,0x6e,0xc203,ac,sizeof ac) &&
         media(track,n,md5,0x6d,0xd395,dispatch,sizeof dispatch) &&
         media(track,n,md5,0x6d,0xd3cb,jump,sizeof jump) &&
@@ -61,8 +72,14 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
 {
     if (!b || !b->bound || b->mpr[1]!=0xf8u) return false;
     return (b->mpr[6]==0x6du && (pc==0xd395u || pc==0xd3cbu ||
-        pc==0xcd87u || pc==0xcd8bu || pc==0xcd8du)) ||
-        (b->mpr[6]==0x6eu && (pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23du)));
+        pc==0xcd87u || pc==0xcd8bu || pc==0xcd8du ||
+        (b->mpr[2]==0x68u && (pc==0xcd8fu || pc==0xcd90u || pc==0xcd92u ||
+        pc==0xcd94u || pc==0xcd95u || pc==0xcd97u || pc==0xcd9cu ||
+        pc==0xcd9du || pc==0xcd9eu || pc==0xcda0u || pc==0xcda2u ||
+        pc==0xcda3u || pc==0xcda5u || pc==0xcda7u || pc==0xcda8u ||
+        pc==0xcdaau || pc==0xcdabu)))) ||
+        (b->mpr[6]==0x6eu && (pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -234,7 +251,55 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     } else if (c.pc==0xcd8du) {
         if (!bytes(b,c.pc,store,sizeof store) || !wr(b,0x20bbu,c.a)) return false;
         c.pc+=2u; n=4;
-    } else if (c.pc>=0xc203u && c.pc<=0xc23du) {
+    } else if (c.pc>=0xcd8fu && c.pc<=0xcdabu) {
+        uint8_t code[sizeof command_tail],v;
+        regional_tail(code,jp);
+        unsigned off=c.pc-0xcd8fu,len=1;
+        switch (code[off]) {
+        case 0xe4: case 0xb0: case 0xa9: case 0x80: case 0xa5:
+        case 0xe9: case 0x85: case 0x69: len=2; break;
+        case 0x20: len=3; break;
+        default: break;
+        }
+        if (off+len>sizeof code || !bytes(b,c.pc,code+off,len)) return false;
+#define R(a,v) do { if (!rd(b,(a),&(v))) return false; } while (0)
+#define W(a,v) do { if (!wr(b,(a),(v))) return false; } while (0)
+        switch (c.pc) {
+        case 0xcd8f: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags. */
+        case 0xcd90: R(0x20da,v); cmp(&c,c.x,v); c.pc+=2; n=4; break;
+        case 0xcd92:
+            if (c.p&1u) { c.pc=0xcda0; n=4; } else { c.pc+=2; n=2; }
+            break;
+        case 0xcd94: if (!push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+        case 0xcd95: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xcd97: case 0xcdab: {
+            uint16_t ret=(uint16_t)(c.pc+2u);
+            if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+            c.pc=c.pc==0xcd97u ? (jp?0x45ddu:0x45e3u) : (jp?0x4d71u:0x4d70u);
+            n=7; break;
+        }
+        case 0xcd9c: if (!pop(b,&c,&c.x)) return false;
+            nz(&c,c.x); ++c.pc; n=4; break;
+        case 0xcd9d: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xcd9e: c.pc=0xcd90; n=4; break;
+        case 0xcda0: R(0x20bb,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xcda2: c.p|=1u; ++c.pc; n=2; break;
+        case 0xcda3: adc(&c,0xfcu); c.pc+=2; n=2; break;
+        case 0xcda5: W(0x20b8,c.a); c.pc+=2; n=4; break;
+        case 0xcda7: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0xcda8: adc(&c,2); c.pc+=2; n=2; break;
+        case 0xcdaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+        default: return false;
+        }
+#undef R
+#undef W
+    } else if ((c.pc==0x5332u || c.pc==0x5337u) && b->mpr[2]==0x68u) {
+        if (c.pc!=(jp?0x5332u:0x5337u) ||
+            !bytes(b,c.pc,(const uint8_t[]){0x44,0xf8},2)) return false;
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+        c.pc=(uint16_t)(c.pc+2u-8u); n=8;
+    } else if (c.pc>=0xc203u && c.pc<=0xc23fu) {
         uint8_t code[sizeof after_copy],v; regional_after(code,jp);
         unsigned off=c.pc-0xc203u,len=2;
         if (code[off]==0xadu || code[off]==0x20u) len=3;
@@ -270,6 +335,11 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
         case 0xc239: W(0x20b9,c.a); c.pc+=2; n=4; break;
         case 0xc23b: R(0x20b4,c.x); nz(&c,c.x); c.pc+=2; n=4; break;
         case 0xc23d: R(0x20b5,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
+        case 0xc23f: {
+            uint16_t ret=0xc241;
+            if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+            c.pc=jp?0x50f1:0x50f6; n=7; break;
+        }
         default: return false;
         }
 #undef R

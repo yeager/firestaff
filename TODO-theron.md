@@ -3691,3 +3691,8 @@ native dungeon entry and interactive keyboard and mouse movement.
 Connect the $CD8F and $C23F successors and the $5332/$5337 callee to
 source-owned gameplay. Verify the $CD87 mapping and movement from a native
 cold start against the original game.
+
+## 2026-12-18 — continue the world graphics call
+
+Continue after the world graphics pointer lookup and verify the native
+dungeon view and movement from keyboard and mouse.

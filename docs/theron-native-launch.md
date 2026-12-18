@@ -1084,3 +1084,21 @@ helper and its self-modified TDD operands. The bounded transfer accepts
 covers the source branches through $C23F or the $5332/$5337 callee. Tests use
 original bytes with constructed entry state. The remaining callees and
 native cold-start reachability still require verification.
+
+## World-choice service return
+
+Set `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RESUME=1` alongside the choice
+service check to follow the live item return and stream caller through the
+JP $54B3 / US $5439 graphics call. The replay checks 18 ordered milestones
+and the physical pad reads. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_GRAPHICS=1` to check 22 milestones
+through the graphics pointer lookup. Native movement remains unverified.
+
+The mapped-input probe can press Button I after the first zero poll using
+`FIRESTAFF_THERON_VERIFY_MAPPED_INPUT=1` with the mapped-stream probe.
+It checks the resulting $222D edge, branch and return to $432B.
+
+The bounded command tail also covers the source-qualified $CD8F–$CDAB
+branches and $C23F/$5332/$5337 calls. Its original-media tests exercise
+constructed entry states. The called routines still require integration
+with the cold-start path.

@@ -15131,3 +15131,14 @@ The source-qualified command owner now executes the regional self-modifying
 $453A/$4540 helper, its bounded TDD transfer, and the $CD8B/$CD8D return
 instructions. Original JP/US BIN and ISO tests cover the helper and the
 $C203 branch paths. Cold gameplay reachability remains unverified.
+
+## 2026-12-18 — resume the world-choice caller
+
+The original JP and US input replay now returns from the item service,
+continues through the list stream and reaches the graphics call at
+$54B3/$5439. The live check verifies 18 ordered milestones and the
+nested return frames.
+
+The world-choice replay can also check the graphics pointer lookup after
+$54B3/$5439. The source-qualified command tail covers the $CD8F–$CDAB
+branches and the $C23F/$5332/$5337 calls in bounded tests.

@@ -1111,6 +1111,43 @@ static void check(const char *path,const char *md5)
                           ram[0xb8]==0xe8 && ram[0xb9]==3);
         }
     }
+    /* Source-qualified command loop. Caller frames are constructed here;
+     * no cold execution or successful far callback is implied. */
+    {
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6d));
+        unsigned n=0;
+        ram[0xda]=1;
+        host.cpu=(TheronV1ColdCpu){0xcd8f,0x33,0x77,0x22,0x81,0xf0};
+        for (unsigned j=0;j<6;j++)
+            assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==0x45dd+(source.jp?0:6) && host.cpu.sp==0xed &&
+            ram[0x1f0]==0 && ram[0x1ef]==0xcd && ram[0x1ee]==0x99);
+        /* The wrapper consumes its inline descriptor and returns to PLX. */
+        host.cpu.pc=0xcd9c; host.cpu.sp=0xef;
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.x==0 && host.cpu.sp==0xf0 && host.cpu.pc==0xcd9d && n==4);
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==0xcd90 && host.cpu.x==1);
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==0xcda0 && n==4);
+        ram[0xbb]=3;
+        for (unsigned j=0;j<8;j++)
+            assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==(source.jp?0x4d71:0x4d70) &&
+            ram[0xb8]==0 && host.cpu.x==2 && ram[0x1ef]==0xad && ram[0x1f0]==0xcd);
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        host.cpu=(TheronV1ColdCpu){source.jp?0x5332:0x5337,0,0,0,4,0xf0};
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==(source.jp?0x532c:0x5331) && n==8 &&
+            ram[0x1f0]==0x53 && ram[0x1ef]==(source.jp?0x33:0x38));
+        host.cpu=(TheronV1ColdCpu){0xc23f,0,0,0,4,0xf0};
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==(source.jp?0x50f1:0x50f6) && n==7 &&
+            ram[0x1f0]==0xc2 && ram[0x1ef]==0x41);
+    }
     free(vdc); free(cd); free(ram);
 }
 int main(void)
