@@ -60,6 +60,7 @@ def verify(capture, dm_path, library):
         records[frame] = (entry["angle"], struct.pack(">4I",
             *(entry["words"][placement + i] for i in (0, 4, 8, 12))))
     matched, noncardinal, scales = 0, 0, set()
+    pose = None
     for frame in sorted(records):
         if frame - 1 not in records:
             continue
@@ -77,8 +78,10 @@ def verify(capture, dm_path, library):
         matched += 1
         noncardinal += bool(angle & 0x3fff)
         scales.add(candidates[0])
+        if angle & 0x3fff:
+            pose = (frame, current + struct.pack(">H", angle))
     require(matched and noncardinal, "No verified noncardinal travel steps")
-    return matched, noncardinal, sorted(scales)
+    return matched, noncardinal, sorted(scales), pose
 
 
 def main():
@@ -86,12 +89,19 @@ def main():
     parser.add_argument("capture", type=Path)
     parser.add_argument("--dm-bin", type=Path, required=True)
     parser.add_argument("--position-library", type=Path, required=True)
+    parser.add_argument("--export-pose", type=Path,
+                        help="Write the last verified noncardinal pose to a new file")
     args = parser.parse_args()
     try:
-        matched, angled, scales = verify(args.capture, args.dm_bin, args.position_library)
+        matched, angled, scales, pose = verify(args.capture, args.dm_bin, args.position_library)
+        if args.export_pose:
+            with args.export_pose.open("xb") as output:
+                output.write(pose[1])
     except (ValueError, KeyError, OSError, struct.error) as error:
         parser.exit(1, str(error) + "\n")
     print(f"Verified {matched} travel steps, {angled} noncardinal, scales {scales}")
+    if args.export_pose:
+        print(f"Exported verified pose from frame {pose[0]}")
 
 
 if __name__ == "__main__":

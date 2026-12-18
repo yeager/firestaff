@@ -118,3 +118,9 @@ The retail dungeon-start test compares this route with the direct live scene
 transform route. Set `FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE` to an 18-byte file
 containing a paired 16-byte Ymir placement and its big-endian heading to
 exercise a noncardinal captured pose. The file stays outside Git.
+
+The travel verifier can export the last verified noncardinal pose with
+`--export-pose /path/to/new-pose.bin`. It creates a new file only after all
+travel transitions pass and refuses to overwrite an existing file. For the
+frame-1510 export from the `0x0063` run, SHA-256 is
+`a4a6d6cd6d29f2bfc7b5b4cad407776c6316811645891c15198bf1200ed5ee57`.
