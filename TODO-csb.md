@@ -2,7 +2,8 @@
 
 Run the complete CSBWin HUD test with a freshly linked runtime. The focused
 F1/F2 original-media checks pass after correcting the inventory-owner oracle.
-An Amiga F0664 fixture still fails against the older linked library.
+The Amiga F0664 fixture passes with current M11 and inscription objects linked
+against older libraries. The full original-media test still needs a fresh build.
 
 Compare the complete Atari rest screen, including the overlapping HUD,
 against a matching original capture. The focused original-media check covers

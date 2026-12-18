@@ -1,3 +1,9 @@
+## CSB Amiga wall-click fixture follow-up (2026-12-18)
+
+The focused F0664 fixture passes when linked with the current M11 and
+inscription objects. The mixed-library probe does not establish a passing
+complete original-media HUD test.
+
 ## CSB Atari inventory verification (2026-12-18)
 
 The F1/F2 original-media oracle now follows the selected inventory owner,
