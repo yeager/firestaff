@@ -125,7 +125,7 @@ int main(int argc,char **argv)
             if (stage_nested_call && pc==0x4259u) stage_palette_return=true;
             if (stage_palette_return && pc==0x3a2eu) stage_dynamic_return=true;
             if (stage_dynamic_return && pc==0x4497u) stage_record_end=true;
-            if (stage_record_end && pc==0x45e9u) { stage_product_end=true; break; }
+            if (stage_record_end && pc==0x424bu) { stage_product_end=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];

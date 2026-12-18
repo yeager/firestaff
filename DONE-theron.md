@@ -14429,6 +14429,6 @@ request with live stack frames and source timing. Paired JP/US Track 02 tests
 and the private firmware window check pass. Subchannel execution remains open.
 
 The native held-Run path executes the $4497 word transfer, $45B1 product
-setup and $4552 dimension calculation through $4932 to $45E9 on JP and US. The timed
+setup and $4552 dimension calculation through $4932 to $424B on JP and US. The timed
 initializer resumes the nested trampoline through its saved return frame.
 Paired full RAM captures verify the four trampoline scratch bytes at entry.
