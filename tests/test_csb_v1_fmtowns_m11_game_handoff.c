@@ -1290,31 +1290,32 @@ static int f31_check_native_icon_invisibility(M11_GameViewState *view)
 
 static int f31_check_formation_icon(M11_GameViewState *view)
 {
-    struct ChampionState_Compat saved[CHAMPION_MAX_PARTY];
+    CSB_V1_BootProfile *profile;
+    CSB_V1_Champion saved_champion;
     const M11_AssetSlot *strip;
     uint8_t pixels[320 * 200];
     unsigned int held, bound, invisible_mask, invisibility;
     int count, direction, ok = 1, visible = 0;
-    if (!view) return 0;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
     strip = M11_AssetLoader_Load(&view->assetLoader, 28u);
     if (!strip || !strip->loaded || !strip->pixels ||
         strip->width != 76u || strip->height != 14u) return 0;
-    memcpy(saved, view->world.party.champions, sizeof(saved));
-    count = view->world.party.championCount;
-    direction = view->world.party.direction;
+    saved_champion = profile->runtime.party_state.Champions[0];
+    count = profile->runtime.party_state.ChampionCount;
+    direction = profile->runtime.party_dir;
     held = view->csbFmtownsHeldChampionIconOrdinal;
     bound = view->dm1C71IconBoundMask;
     invisible_mask = view->dm1C71IconInvisibleMask;
-    invisibility = view->world.magic.event71CountInvisibility;
-    view->world.party.championCount = 1;
-    view->world.party.direction = 0;
-    view->world.party.champions[0].present = 1;
-    view->world.party.champions[0].hp.current = 1;
-    view->world.party.champions[0].cell = 2;
-    view->world.party.champions[0].direction = 1;
+    invisibility = profile->runtime.party_state.Event71CountInvisibility;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_dir = 0;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 1;
+    profile->runtime.party_state.Champions[0].Cell = 2;
+    profile->runtime.party_state.Champions[0].Direction = 1;
     view->csbFmtownsHeldChampionIconOrdinal = 0;
     view->dm1C71IconBoundMask = 0;
-    view->world.magic.event71CountInvisibility = 0;
+    profile->runtime.party_state.Event71CountInvisibility = 0;
     memset(pixels, 0, sizeof(pixels));
     f31_draw_source_frame(view, pixels, 320, 200);
     /* C115 is the lower-right cell. C028 frame 1 has C12 transparent. */
@@ -1332,13 +1333,13 @@ static int f31_check_formation_icon(M11_GameViewState *view)
     for (int y = 15; y < 29; ++y)
         for (int x = 301; x < 320; ++x)
             if (pixels[y * 320 + x] != 0u) ok = 0;
-    memcpy(view->world.party.champions, saved, sizeof(saved));
-    view->world.party.championCount = count;
-    view->world.party.direction = direction;
+    profile->runtime.party_state.Champions[0] = saved_champion;
+    profile->runtime.party_state.ChampionCount = count;
+    profile->runtime.party_dir = direction;
     view->csbFmtownsHeldChampionIconOrdinal = held;
     view->dm1C71IconBoundMask = bound;
     view->dm1C71IconInvisibleMask = invisible_mask;
-    view->world.magic.event71CountInvisibility = invisibility;
+    profile->runtime.party_state.Event71CountInvisibility = invisibility;
     return ok && visible > 0;
 }
 
