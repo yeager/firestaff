@@ -4151,3 +4151,11 @@ the ISO. Full interactive parity remains unverified.
 The Amiga English statistics panel now uses the unpadded C700 rank
 strings and the source separator. The original A31E font test failed
 before the correction and passed all 165 checks afterward.
+
+## CSB FM Towns Japanese message expiry
+
+F31J now expires native C015 message rows on the source tick, even
+without a host repaint. The focused runtime test covers the exact
+expiry boundary, a paused clock and a subsequent clock restore.
+Original F31E/J ISO handoff checks retained their previous failure
+lists without new failures.

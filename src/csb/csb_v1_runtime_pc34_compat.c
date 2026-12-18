@@ -4382,6 +4382,14 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
         profile->chaos_magic.chaos_level = (uint8_t)((beat < 10U) ? 0U : 1U);
         profile->chaos_magic.spell_grid_version++;
     }
+
+    /* GAMELOOP.C:156 calls F0044 after advancing G0313. F31J
+     * clears expired C015 rows in source memory even without a repaint.
+     * Rendering alone must not leave them available after a clock restore. */
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+        profile->csb_f31j_message_area.initialized)
+        csb_f31j_message_expire(&profile->csb_f31j_message_area,
+                               profile->game_time);
 }
 
 static int csb_v1_runtime_default_wall_probe(

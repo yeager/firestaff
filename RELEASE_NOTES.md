@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Expire CSB FM Towns Japanese message rows on the source tick.
+
 - Correct CSB Amiga English skill rank spacing.
 
 - Retain CSB FM Towns source viewport and input receipts across host repaints.
