@@ -1884,6 +1884,9 @@ typedef struct M11_GameViewState {
     int csbFmtownsSwooshActive;
     uint32_t csbFmtownsSwooshAccumulatorUs;
     uint32_t csbFmtownsTimerAAccumulatorUs;
+    /* F0442 credits waits on video VBlank, independently of Timer A. */
+    uint32_t csbFmtownsCreditsVblankPhase;
+    int csbFmtownsCreditsInputPending;
     uint16_t csbFmtownsFrameTimerARemaining;
     int csbFmtownsTitleBound;
     int csbFmtownsTitleFinished;

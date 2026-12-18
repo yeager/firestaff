@@ -45636,16 +45636,20 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
-            /* F0442 waits 1800 vertical blanks, or until any input. */
-            uint32_t elapsed = state->csbFmtownsTimerAAccumulatorUs + 16000u;
-            if (elapsed >= M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
-                elapsed -= M11_CSB_FMTOWNS_TIMER_A_TICK_US;
-                if (state->csbState.startup_entrance_credits_remaining_ticks > 0)
-                    --state->csbState.startup_entrance_credits_remaining_ticks;
-                if (!state->csbState.startup_entrance_credits_remaining_ticks)
-                    state->csbState.startup_entrance_credits_active = 0;
+            /* ENTRANCE.C F0442:1081-1090 uses F0022 -> F0693
+             * VSYNC for each wait. The nominal 60 Hz video clock is
+             * independent of F2262's 16,632 us Timer-A interrupt. */
+            int before = state->csbState.startup_entrance_credits_remaining_ticks;
+            uint16_t remaining = (uint16_t)before;
+            (void)csb_v1_fmtowns_switch_advance_vblanks(
+                &state->csbFmtownsCreditsVblankPhase, &remaining, 16000u);
+            state->csbState.startup_entrance_credits_remaining_ticks = remaining;
+            if (!remaining || (remaining < before &&
+                               state->csbFmtownsCreditsInputPending)) {
+                state->csbState.startup_entrance_credits_active = 0;
+                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                state->csbFmtownsCreditsInputPending = 0;
             }
-            state->csbFmtownsTimerAAccumulatorUs = elapsed;
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_boot_startup_active_from_capture(state)) {
@@ -51425,8 +51429,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
             if (input != M12_MENU_INPUT_NONE) {
-                state->csbState.startup_entrance_credits_active = 0;
-                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                /* F0442 checks the keyboard after the next video blank. */
+                state->csbFmtownsCreditsInputPending = 1;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -55526,8 +55530,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 /* F0442 waits for any mouse button at any position. */
                 if (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                   DM1_V1_MOUSE_MASK_RIGHT_PC34)) {
-                    state->csbState.startup_entrance_credits_active = 0;
-                    state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                    state->csbFmtownsCreditsInputPending = 1;
                     return M11_GAME_INPUT_REDRAW;
                 }
                 return M11_GAME_INPUT_IGNORED;
@@ -55555,7 +55558,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         credits->width == 320u && credits->height == 200u) {
                         state->csbState.startup_entrance_credits_active = 1;
                         state->csbState.startup_entrance_credits_remaining_ticks = 1800;
-                        state->csbFmtownsTimerAAccumulatorUs = 0u;
+                        state->csbFmtownsCreditsVblankPhase = 0u;
+                        state->csbFmtownsCreditsInputPending = 0;
                         return M11_GAME_INPUT_REDRAW;
                     }
                 }

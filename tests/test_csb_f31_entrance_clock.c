@@ -44,6 +44,34 @@ int main(void)
                 ++failures;
         }
         if (!finished) ++failures;
+        /* F0442 uses 1800 video blanks, or input sampled after a blank.
+         * The independent Timer-A phase must remain untouched. */
+        s->csbState.startup_entrance_active = 1;
+        s->csbState.startup_entrance_credits_active = 1;
+        s->csbState.startup_entrance_credits_remaining_ticks = 1800;
+        s->csbFmtownsCreditsVblankPhase = 0u;
+        s->csbFmtownsCreditsInputPending = 0;
+        s->csbFmtownsTimerAAccumulatorUs = 123u;
+        for (unsigned int host = 1; host <= 1875; ++host) {
+            (void)M11_GameView_AdvanceIdleTick(s);
+            unsigned int blanks = host * 16000u * 60u / 1000000u;
+            if (s->csbState.startup_entrance_credits_remaining_ticks !=
+                (int)(1800u - blanks)) ++failures;
+            if (!!s->csbState.startup_entrance_credits_active != (host < 1875u))
+                ++failures;
+            if (s->csbFmtownsTimerAAccumulatorUs != 123u) ++failures;
+        }
+        s->csbState.startup_entrance_credits_active = 1;
+        s->csbState.startup_entrance_credits_remaining_ticks = 1800;
+        s->csbFmtownsCreditsVblankPhase = 0u;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_ACCEPT);
+        if (!s->csbState.startup_entrance_credits_active ||
+            !s->csbFmtownsCreditsInputPending) ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (!s->csbState.startup_entrance_credits_active) ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (s->csbState.startup_entrance_credits_active ||
+            s->csbFmtownsCreditsInputPending) ++failures;
     }
     /* F2262 remains installed after F2275 returns, even if CDDA is paused.
      * Drive the shared elapsed-time owner with no title animation bound. */
