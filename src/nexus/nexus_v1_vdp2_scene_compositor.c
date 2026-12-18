@@ -76,6 +76,25 @@ int nexus_v1_vdp2_scene_build_startup_rows(
                                                 register_stride, line_count, 0U);
 }
 
+int nexus_v1_vdp2_scene_build_nbg2_lines(Nexus_V1_Vdp2Nbg2LineState *lines,
+    size_t capacity, const uint8_t *registers, size_t stride, size_t count)
+{
+    Nexus_V1_Vdp2Nbg2LineState pending[NEXUS_FB_H];
+    size_t y;
+    if (!lines || !registers || capacity < NEXUS_FB_H || count != NEXUS_FB_H ||
+        stride < 0x94U || stride > SIZE_MAX / count) return 0;
+    for (y = 0; y < count; ++y) {
+        const uint8_t *r = registers + y * stride;
+        uint16_t x = bus_word(r + 0x90U), v = bus_word(r + 0x92U);
+        if (bus_word(r) != 0x8000U || !(bus_word(r + 0x20U) & 4U) ||
+            (bus_word(r + 0x22U) & 4U) || (x & 0xf800U) || (v & 0xf800U)) return 0;
+        pending[y].scroll_x = x;
+        pending[y].scroll_y = v;
+    }
+    memcpy(lines, pending, sizeof(pending));
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt)

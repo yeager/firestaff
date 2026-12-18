@@ -81,7 +81,7 @@ static Nexus_V1_Vdp2YmirNbg0RowState scroll_row(const uint8_t *r, unsigned start
     return row;
 }
 
-static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
+static int check_gameplay_normal_scanlines(const uint8_t *vram, const uint8_t *cram,
     const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
 {
     Nexus_V1_Vdp2SceneFrame *base = malloc(sizeof(*base));
@@ -90,6 +90,7 @@ static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
     Nexus_V1_Vdp2SceneInput input = {0};
     Nexus_V1_Vdp2SceneGameplayReceipt receipt;
     Nexus_V1_Vdp2YmirNbg0RowState nbg0, nbg1[2];
+    Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
     Nexus_V1_Vdp2YmirNbg0RowState *built = malloc(NEXUS_FB_H * sizeof(*built));
     uint8_t *snapshots = malloc(NEXUS_FB_H * 512U);
     uint8_t regs[512];
@@ -106,6 +107,11 @@ static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
     for (i = 0; i < NEXUS_FB_H; ++i) memcpy(snapshots + i * 512U, registers, 512U);
     if (!nexus_v1_vdp2_scene_build_normal_rows(built, NEXUS_FB_H, snapshots, 512U,
             NEXUS_FB_H, 1U)) goto done;
+    if (!nexus_v1_vdp2_scene_build_nbg2_lines(nbg2, NEXUS_FB_H, snapshots, 512U,
+            NEXUS_FB_H)) goto done;
+    for (i = 0; i < NEXUS_FB_H; ++i)
+        if (nbg2[i].scroll_x != (word_at(registers + 0x90U) & 0x7ffU) ||
+            nbg2[i].scroll_y != (word_at(registers + 0x92U) & 0x7ffU)) goto done;
     for (i = 0; i < NEXUS_FB_H; ++i) {
         if (built[i].first_output_row != i || built[i].row_count != 1U ||
             built[i].scroll_h_11_8 != nbg1[0].scroll_h_11_8 ||
@@ -116,6 +122,9 @@ static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
     snapshots[(NEXUS_FB_H - 1U) * 512U + 0x98U] |= 1U;
     if (nexus_v1_vdp2_scene_build_normal_rows(built, NEXUS_FB_H, snapshots, 512U,
             NEXUS_FB_H, 1U)) goto done;
+    snapshots[(NEXUS_FB_H - 1U) * 512U + 0x23U] |= 4U;
+    if (nexus_v1_vdp2_scene_build_nbg2_lines(nbg2, NEXUS_FB_H, snapshots, 512U,
+            NEXUS_FB_H)) goto done;
     stage = 1;
     if (!nexus_v1_vdp2_scene_compose_gameplay(base, &input, &receipt) ||
         !nexus_v1_vdp2_scene_compose_gameplay_layer_rows(actual, &input, &nbg0, 1,
@@ -140,12 +149,41 @@ static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
         if (actual->rgba[i] != base->rgba[i]) ++changed;
     }
     if (!changed) goto done;
+    /* Compare NBG2 line state with the same static and shifted memory. */
+    nbg1[0] = scroll_row(registers, 0x80U);
+    if (!nexus_v1_vdp2_scene_compose_gameplay_scanlines(actual, &input, &nbg0, 1,
+            nbg1, 1, nbg2, NEXUS_FB_H, 1, &receipt) ||
+        memcmp(base, actual, sizeof(*base))) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    h = (nbg2[0].scroll_x + 17U) & 0x7ffU;
+    regs[0x90] = (uint8_t)(h >> 8U); regs[0x91] = (uint8_t)h;
+    {
+        unsigned v = (nbg2[0].scroll_y + 3U) & 0x7ffU;
+        regs[0x92] = (uint8_t)(v >> 8U); regs[0x93] = (uint8_t)v;
+        for (i = 1; i < NEXUS_FB_H; ++i) nbg2[i].scroll_y = (uint16_t)v;
+    }
+    input.registers = regs;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(shifted, &input, &receipt)) goto done;
+    input.registers = registers;
+    for (i = 1; i < NEXUS_FB_H; ++i) nbg2[i].scroll_x = (uint16_t)h;
+    if (!nexus_v1_vdp2_scene_compose_gameplay_scanlines(actual, &input, &nbg0, 1,
+            nbg1, 1, nbg2, NEXUS_FB_H, 1, &receipt)) goto done;
+    changed = 0;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        if (actual->rgba[i] != (i < NEXUS_FB_W ? base->rgba[i] : shifted->rgba[i])) goto done;
+        if (actual->rgba[i] != base->rgba[i]) ++changed;
+    }
+    if (!changed) goto done;
+    memset(actual, 0x55, sizeof(*actual)); nbg2[1].scroll_x = 0x800U;
+    if (nexus_v1_vdp2_scene_compose_gameplay_scanlines(actual, &input, &nbg0, 1,
+            nbg1, 1, nbg2, NEXUS_FB_H, 1, &receipt) ||
+        actual->rgba[0] != UINT32_C(0x55555555)) goto done;
     memset(actual, 0x55, sizeof(*actual)); nbg1[1].first_output_row++;
     if (nexus_v1_vdp2_scene_compose_gameplay_layer_rows(actual, &input, &nbg0, 1,
             nbg1, 2, 1, &receipt) || actual->rgba[0] != UINT32_C(0x55555555)) goto done;
     ok = 1;
 done:
-    if (!ok) fprintf(stderr, "NBG1 scanline comparison failed, stage=%d changed=%zu pixel=%zu\n", stage, changed, i);
+    if (!ok) fprintf(stderr, "Normal background scanline comparison failed, stage=%d changed=%zu pixel=%zu\n", stage, changed, i);
     free(snapshots); free(built); free(actual); free(shifted); free(base);
     return ok;
 }
@@ -1052,7 +1090,7 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || reference_only || (check_gameplay_nbg1_rows(vram, cram, registers, display) &&
+        (capture_only || reference_only || (check_gameplay_normal_scanlines(vram, cram, registers, display) &&
                           check_gameplay_nbg0_rows(vram, cram, registers, display) &&
                           check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&

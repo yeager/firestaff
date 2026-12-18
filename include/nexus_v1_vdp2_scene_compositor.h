@@ -103,6 +103,25 @@ int nexus_v1_vdp2_scene_compose_gameplay_layer_rows(
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
     int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* NBG2 has integer scroll registers and a fixed one-pixel line increment. */
+typedef struct {
+    uint16_t scroll_x, scroll_y;
+} Nexus_V1_Vdp2Nbg2LineState;
+
+/* Read NBG2 scroll registers from ordered line-start snapshots. */
+int nexus_v1_vdp2_scene_build_nbg2_lines(Nexus_V1_Vdp2Nbg2LineState *lines,
+    size_t capacity, const uint8_t *line_registers, size_t register_stride,
+    size_t line_count);
+
+/* Compose all three normal backgrounds with independently timed scroll state.
+ * NBG2 requires exactly one register state per output line. */
+int nexus_v1_vdp2_scene_compose_gameplay_scanlines(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
+    const Nexus_V1_Vdp2Nbg2LineState *nbg2_lines, size_t nbg2_count,
+    int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 typedef struct {
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;

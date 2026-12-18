@@ -161,3 +161,18 @@ static compositor and checks a diagnostic NBG1 scroll change against two
 static compositions of the authentic memory. The diagnostic snapshots are
 constructed from the captured registers. Live NBG1 timing and other layer
 changes still require independent evidence.
+
+## Gameplay NBG2 scanlines
+
+`nexus_v1_vdp2_scene_build_nbg2_lines` reads the integer NBG2 scroll
+registers from ordered line-start snapshots. The renderer adds the output
+line number to the vertical scroll, following Ymir's fixed unit increment.
+`nexus_v1_vdp2_scene_compose_gameplay_scanlines` combines these lines with
+the NBG0 and NBG1 accumulators. Tile fetch, priority and color calculation
+use the same NBG2 coordinates.
+
+The frame-300 test compares constant scanlines against the pinned Ymir
+frame and compares a diagnostic horizontal and vertical scroll change
+against separate static compositions of the authentic memory. The test
+constructs its changing snapshots. Live timing and changes to other
+registers or memory still require independent evidence.
