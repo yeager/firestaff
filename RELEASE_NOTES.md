@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Reuse the CSB viewport Thing plan and correct empty D2 ceiling ordering.
+- Correct CSB Atari food-panel layering and Japanese text control handling.
+
 - Interleave bounded CSB D2 ceiling and Thing passes in source order.
 - Preserve signed CSB Atari HUD values and route F31J escape-prefixed text to the Japanese font.
 

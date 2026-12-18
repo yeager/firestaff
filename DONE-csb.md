@@ -3842,3 +3842,18 @@ health, stamina and mana. TEXT.C F0818 also selects Japanese for a leading
 escape byte, which the ANK-only formatter now rejects. Its extracted
 function regression passed on trv2. Integrated original-frame coverage
 remains open for these paths.
+
+## CSB viewport plan reuse and Atari panel layering
+
+A per-frame bounded Thing plan avoids repeated dungeon traversal during
+F0115 composition. A differential probe compared 856 frames byte for byte
+and reduced collections from 976 to 814. D2 ceilings now retain square
+order even without visible Things. Two focused overlap regressions passed
+after failing on the previous path. Special-effect scenes retain the
+existing fallback pending further source comparison.
+
+F0952 skips both escape and vertical-bar controls when rendering Japanese
+fragments. Atari F0292 draws the F0290 statistics before the F0345 food
+panel. A focused composition probe passed after the previous order failed.
+The new original-media integration assertion still requires a full linked
+M11 test run.

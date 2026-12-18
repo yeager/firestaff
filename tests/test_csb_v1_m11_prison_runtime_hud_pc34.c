@@ -741,6 +741,34 @@ static int overlay_atari_food_graphic(const char *path, unsigned index,
     return 1;
 }
 
+/* F0292 draws F0290 before F0345. The opaque C020 pixels must cover
+ * the overlapping maximum-value cells, even when those digits are visible
+ * in the ordinary inventory frame. */
+static int check_atari_food_covers_maximum_values(
+    const char *path, const M11_GameViewState *view, const unsigned char *frame)
+{
+    unsigned char *panel = NULL;
+    int width = 0, height = 0, checked = 0, matches = 1;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt = {0};
+    if (!view || !view->v1FoodWaterPanelActive || !frame ||
+        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            path, 20u, &panel, &width, &height, &receipt) ||
+        !receipt.valid || !panel || width != 144 || height != 73) {
+        free(panel);
+        return 0;
+    }
+    for (int y = 60; y <= 72; ++y) {
+        for (int x = 0; x < 17; ++x) {
+            unsigned char color = panel[y * width + x];
+            if (color == 8u) continue;
+            ++checked;
+            if (frame[(85 + y) * 320 + 128 + x] != color) matches = 0;
+        }
+    }
+    free(panel);
+    return checked > 0 && matches;
+}
+
 static int check_atari_st_c017_inventory_viewport(
     const char *graphics_path, const M11_GameViewState *view,
     const unsigned char *framebuffer)
@@ -1598,6 +1626,9 @@ int main(void)
                 if (water_bar_width >= 96) water_bar_width = 95;
                 memset(framebuffer, 0, sizeof(framebuffer));
                 M11_GameView_Draw(&view, framebuffer, 320, 200);
+                CHECK(check_atari_food_covers_maximum_values(
+                          profile->graphics_path, &view, framebuffer),
+                      "Atari F0345 covers overlapping F0290 maximum values");
                 CHECK(bar_width >= 0 &&
                           framebuffer[(33 + 69) * 320 + 48 + 113] == bar_color &&
                           framebuffer[(33 + 92) * 320 + 48 + 113] == water_bar_color &&

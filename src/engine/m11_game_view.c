@@ -7586,17 +7586,17 @@ static int m11_csb_present_atari_st_runtime_hud(
                                                      candidate)) {
             return 0;
         }
+        /* ReDMCSB CHAMDRAW.C F0292 draws F0290 statistics before
+         * F0345's held-mouth panel, whose C020 covers the right edge
+         * of the maximum-value fields. */
+        (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
         if (!state->candidateMirrorPanelActive && !state->dm1PressingMouth &&
             state->v1ChampionStatsPanelActive && state->v1EyePressActive &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
-            (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
             if (!m11_csb_atari_st_draw_statistics(state, profile, candidate)) return 0;
         } else {
             if (state->v1FoodWaterPanelActive &&
                 !m11_csb_atari_st_draw_food_water_panel(state, candidate)) return 0;
-            /* F0355/F0290 paint the Atari M653 text before F0333 overlays
-             * an open chest. The CSBWin text path has different glyph spacing. */
-            (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
             /* F0292 gives the held-mouth F0345 panel priority over
              * F0347/F0342. A previous action-hand scroll, chest or object
              * must not paint over it while the mouth is held. */
