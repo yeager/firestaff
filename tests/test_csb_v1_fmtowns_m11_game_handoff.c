@@ -5089,6 +5089,17 @@ int main(void)
                               &roster_party, &mini_portraits, 0u, 16u, 0, 1u, 1,
                               pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
                           "F31J complete editor rejects an invalid palette selection");
+                    memcpy(roster_party.Champions[0].Name, "ABCDEFG", 8u);
+                    memcpy(roster_party.Champions[0].Title, "ABCDEFGHIJKLMNOPQRS", 20u);
+                    CHECK(csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                              &utility_handoff, &utility_font, &roster_party, 0u,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J F7038 accepts the native seven- and nineteen-byte limits");
+                    memset(roster_party.Champions[0].Name, 'A', 8u);
+                    CHECK(!csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                              &utility_handoff, &utility_font, &roster_party, 0u,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J F7038 rejects an unterminated eight-byte name");
                 }
             }
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
@@ -6110,6 +6121,22 @@ int main(void)
                           strcmp(view.csbFmtownsUtilityParty.Champions[0].Name, "A") == 0 &&
                           view.csbFmtownsUtilityEditCharacterIndex == 0u,
                       "F31J text input preserves complete Shift-JIS glyphs");
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "ABCDEFG", 8u);
+                view.csbFmtownsUtilityEditCharacterIndex = 2u;
+                result = M11_GameView_ConsumeCsbFmtownsUtilityTextInput(&view, "X");
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Name, "ABXCDEF") == 0 &&
+                          view.csbFmtownsUtilityEditCharacterIndex == 3u,
+                      "F31J F7041 inserts at the seven-byte limit and discards the tail");
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Title,
+                       "ABCDEFGHIJKLMNOPQRS", 20u);
+                view.csbFmtownsUtilityEditField = 1;
+                view.csbFmtownsUtilityEditCharacterIndex = 18u;
+                result = M11_GameView_ConsumeCsbFmtownsUtilityTextInput(&view, "X");
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Title,
+                                 "ABCDEFGHIJKLMNOPQRX") == 0,
+                      "F31J F7041 inserts at the nineteen-byte title limit");
                 view = *saved;
                 free(saved);
             }

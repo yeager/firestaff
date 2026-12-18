@@ -21979,8 +21979,13 @@ M11_GameInputResult M11_GameView_ConsumeCsbFmtownsUtilityTextInput(
         length = m11_csb_fmtowns_utility_text_length(field, maximum);
         if (cursor >= maximum) continue;
         if (length >= maximum) {
-            if (state->csbFmtownsUtilityJapaneseEditorActive) continue;
             length = maximum - 1u;
+            if (state->csbFmtownsUtilityJapaneseEditorActive) {
+                /* F7041 inserts and discards the last byte at the limit.
+                 * Drop a complete trailing Shift-JIS glyph if necessary. */
+                length = m11_csb_fmtowns_utility_japanese_boundary(field, maximum, length);
+                field[length] = '\0';
+            }
         }
         memmove(field + cursor + 1u, field + cursor, length - cursor + 1u);
         field[cursor++] = (char)character;
