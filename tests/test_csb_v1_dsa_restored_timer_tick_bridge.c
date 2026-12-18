@@ -319,8 +319,68 @@ static void check_damage_timer_refresh(void)
           "expired TT_12 releases both source TIMER handles, preserving unrelated event");
 }
 
+/* These scenarios replay one saved TIMER independently. Successful
+ * TT_11/TT_12 dispatch deletes its native handle, so restore the queue
+ * receipt before materializing the next scenario. Preserve source_index
+ * for the deliberately malformed identity cases. */
+static void restore_single_timer_fixture(CSB_V1_RuntimeProfile *profile)
+{
+    profile->csbwin_num_timer = 1u;
+    profile->csbwin_timer_queue_summary_count = 1u;
+    profile->csbwin_timer_queue_summary_total = 1u;
+    profile->csbwin_timer_queue[0] = 0u;
+    profile->csbwin_first_avail_timer = 1u;
+}
+
+/* CSBWin CSBCode.cpp:6796-6805 dispatches TT_11 after
+ * GameTimers::GetNextTimerEntry has deleted its original TIMER handle. */
+static void check_action_timer_retirement(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    csb_v1_runtime_init(&p, NULL);
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 2;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_max_timers = p.csbwin_num_timer = p.csbwin_first_avail_timer = 2;
+    p.csbwin_timer_queue[0] = 1;
+    p.csbwin_timer_queue[1] = 0;
+    p.csbwin_timers[1].valid = 1;
+    p.csbwin_timers[1].source_index = 1;
+    p.csbwin_timers[1].function = 11;
+    p.csbwin_timers[1].time = 5;
+    p.csbwin_timers[1].level = 2;
+    p.csbwin_timers[0].valid = 1;
+    p.csbwin_timers[0].source_index = 0;
+    p.csbwin_timers[0].function = 12;
+    p.csbwin_timers[0].time = 20;
+    p.csbwin_timers[0].level = 2;
+    p.current_level = 2;
+    p.game_time = 6;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 1;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->ActionIndex = 0;
+    c->EnableActionEventIndex = 1;
+    c->Attributes |= 8u;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 2,
+          "materialize TT_11 and unrelated future TT_12");
+    check(csb_v1_runtime_tick_v1(&p) == 1 &&
+              c->EnableActionEventIndex == -1 && !(c->Attributes & 8u) &&
+              c->ActionIndex == CSB_V1_ACTION_NONE,
+          "TT_11 enables the champion action");
+    check(p.csbwin_num_timer == 1 && p.csbwin_timer_queue_summary_count == 1 &&
+              p.csbwin_timers[1].function == 0 &&
+              p.csbwin_first_avail_timer == 1 &&
+              p.csbwin_timer_queue[0] == 0 && p.timeline_queue.eventCount == 1,
+          "TT_11 releases its native handle and preserves the future timer");
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    check_action_timer_retirement();
     check_damage_timer_refresh();
     test_csbwin_clock_boundary();
     test_materialized_altar_start();
@@ -954,6 +1014,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].EnableActionEventIndex == -1 &&
@@ -966,6 +1028,8 @@ int main(void)
     profile.party_state.Champions[0].CurrentHealth = 0;
     profile.party_state.Champions[0].Attributes = 0x0008u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].Attributes == 0u,
@@ -978,6 +1042,8 @@ int main(void)
     profile.party_state.Champions[0].ActionIndex = 33u;
     profile.csbwin_timers[0].time = profile.game_time;
     profile.csbwin_timers[0].source_index = 1u;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].EnableActionEventIndex == 19 &&
@@ -990,6 +1056,8 @@ int main(void)
     profile.csbwin_timers[0].time = profile.game_time;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].ubyte6 = 31u;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].EnableActionEventIndex == 19 &&
@@ -1013,6 +1081,8 @@ int main(void)
     profile.party_state.Champions[0].Slots[7] = (uint16_t)((5u << 10) | 1u);
     profile.csbwin_timers[0].ubyte6 = 2u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].ActionIndex == CSB_V1_ACTION_NONE &&
@@ -1022,6 +1092,8 @@ int main(void)
           "restored C11 transfers the first quiver object to the action hand");
     profile.party_state.Champions[0].ActionIndex = 33u;
     profile.csbwin_timers[0].time = profile.game_time;
+    profile.csbwin_timers[0].function = 11u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].Slots[1] == (5u << 10) &&
@@ -1045,6 +1117,8 @@ int main(void)
             c->ActionIndex = 33u;
             put_le16(raw, 114u, (uint16_t)subtype[j]);
             profile.csbwin_timers[0].time = profile.game_time;
+            profile.csbwin_timers[0].function = 11u;
+            restore_single_timer_fixture(&profile);
             check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                       csb_v1_runtime_tick_v1(&profile) == 1 &&
                       c->Slots[1] == (5u << 10) &&
@@ -1061,6 +1135,8 @@ int main(void)
         c->ActionIndex = 33u;
         put_le16(raw, 114u, (uint16_t)(34u | 0x0100u));
         profile.csbwin_timers[0].time = profile.game_time;
+        profile.csbwin_timers[0].function = 11u;
+        restore_single_timer_fixture(&profile);
         check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 && c->Slots[1] == (5u << 10) &&
                   c->MaximumMana == 100 && c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] == 30,
@@ -1080,6 +1156,8 @@ int main(void)
         put_le16(raw, 114u, 2u); /* unlit torch, source subtype C02 */
         profile.csbwin_timers[0].ubyte6 = 1u; /* C00 ready hand */
         profile.csbwin_timers[0].time = profile.game_time;
+        profile.csbwin_timers[0].function = 11u;
+        restore_single_timer_fixture(&profile);
         check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   c->Slots[0] == (5u << 10) && c->Slots[12] == THING_NONE &&
@@ -1092,6 +1170,8 @@ int main(void)
         put_le16(raw, 114u, 10u | 0x0100u);
         profile.csbwin_timers[0].ubyte6 = 14u; /* C13 backpack */
         profile.csbwin_timers[0].time = profile.game_time;
+        profile.csbwin_timers[0].function = 11u;
+        restore_single_timer_fixture(&profile);
         check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   c->Slots[13] == (5u << 10) && c->Slots[12] == THING_NONE &&
@@ -1115,6 +1195,7 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].HideDamageReceivedEventIndex == -1 &&
@@ -1125,8 +1206,10 @@ int main(void)
 
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
     profile.champion_display_damage[0] = 23u;
+    profile.csbwin_timers[0].function = 12u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].HideDamageReceivedEventIndex == 23 &&
@@ -1269,11 +1352,19 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
-    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
-              csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_see_thru_walls == 1u &&
-              profile.party_state.Event73CountThievesEye == 1u,
-          "restored Thieves Eye timer decrements its source party count");
+    {
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.csbwin_character_tail_see_thru_walls == 1u &&
+                  profile.party_state.Event73CountThievesEye == 1u,
+              "restored Thieves Eye timer decrements its source party count");
+        check(profile.csbwin_num_timer == 0 &&
+                  profile.csbwin_timer_queue_summary_count == 0 &&
+                  profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+              "expired TT_73 releases its source TIMER handle");
+        restore_single_timer_fixture(&profile);
+        profile.csbwin_timers[0].function = 73u;
+    }
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
@@ -1286,10 +1377,15 @@ int main(void)
     profile.csbwin_character_tail_see_thru_walls = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    {
+        static CSB_V1_RuntimeProfile before_zero_expiry;
+        before_zero_expiry = profile;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_see_thru_walls == 0u,
           "Thieves Eye expiry fails closed rather than underflowing a zero count");
+        profile = before_zero_expiry;
+    }
 
     profile.csbwin_character_tail_party_shield = 100;
     profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;

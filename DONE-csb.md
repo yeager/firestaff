@@ -1,3 +1,11 @@
+## CSB restored action and sight timer retirement (2026-12-18)
+
+TT_11 releases the native timer handle after its action-enable dispatch.
+The focused regression preserves a future TT_12 and checks the freed slot.
+TT_73 also releases its native handle after dispatch, including when the
+see-through-walls count is already zero. The source retirement path covers
+TT_11, TT_12 and TT_73.
+
 ## CSB FM Towns inventory visibility (2026-12-18)
 
 The native F31 inventory values are drawn only while the inventory panel is

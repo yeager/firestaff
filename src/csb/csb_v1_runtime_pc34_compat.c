@@ -39429,7 +39429,7 @@ static int csb_v1_runtime_f0259_saved_slot_pc34(
  * (Timer.cpp:1188-1199, 912-941) releases the source handle before
  * processing it. The materialized event has already been extracted and
  * its receipt cleared when this is called. The caller rebuilds the heap. */
-static void csb_v1_runtime_retire_csbwin_damage_timer(
+static void csb_v1_runtime_retire_csbwin_dispatched_timer(
     CSB_V1_RuntimeProfile *profile, uint16_t queue_slot, uint16_t timer_index)
 {
     uint16_t last;
@@ -40056,11 +40056,14 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->mapIndex == timer->level &&
             record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
             record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
-            record->aux0 == timer->ubyte5 &&
-            profile->csbwin_character_tail_see_thru_walls > 0u) {
-            --profile->csbwin_character_tail_see_thru_walls;
-            profile->party_state.Event73CountThievesEye =
-                profile->csbwin_character_tail_see_thru_walls;
+            record->aux0 == timer->ubyte5) {
+            if (profile->csbwin_character_tail_see_thru_walls > 0u) {
+                --profile->csbwin_character_tail_see_thru_walls;
+                profile->party_state.Event73CountThievesEye =
+                    profile->csbwin_character_tail_see_thru_walls;
+            }
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         }
         /* C73 remains source-owned even when malformed, preventing a future
          * generic event path from bypassing saved CSBWin identity checks. */
@@ -40468,7 +40471,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             /* The live F0623 damage receipt is the M11 raster owner.
              * TT_12 hides it when the authenticated timer expires. */
             profile->champion_display_damage[timer->ubyte5] = 0u;
-            csb_v1_runtime_retire_csbwin_damage_timer(
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
                 profile, queue_slot, timer_index);
         }
         /* TT_12 aliases the shared hide-damage event. Keep every restored
@@ -40523,6 +40526,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             if (timer->ubyte6 != 0u)
                 (void)csb_v1_runtime_f0259_saved_slot_pc34(profile, timer->ubyte5,
                     (int)timer->ubyte6 - 1, 1);
+            /* GetNextTimerEntry releases TT_11 before EnableCharacterAction.
+             * The extracted event no longer owns its original TIMER handle. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         }
         /* Function 11 aliases the shared action-enable event. A malformed
          * restored TT_11 must not reach that generic path on a later pass. */

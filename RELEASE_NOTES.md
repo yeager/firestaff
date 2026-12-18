@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Release restored CSB action and sight timer handles when TT_11 and TT_73 complete.
+
 - Keep CSB FM Towns inventory values off the dungeon viewport when the inventory is closed.
 
 - Correct CSB TT_12 timer retirement, single-cell DSA move random ordering and Amiga stereo sound priority ties.
