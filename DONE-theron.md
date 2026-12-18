@@ -15155,3 +15155,6 @@ The main gate owns the source-qualified $4210/$4213 cold prefix and
 $5D7B/$5D7D refresh. It routes the inline far-call descriptor to the
 existing initializer with the caller frame preserved. Bounded gate and
 timed tests cover original media.
+
+The world-choice item service now accepts the exact nested caller frame.
+JP/US live replay reaches 37 ordered milestones through $5419/$539F.

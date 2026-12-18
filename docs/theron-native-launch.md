@@ -1096,7 +1096,9 @@ through the graphics pointer lookup. Add
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_FIELDS=1` to check 28 milestones
 through the returned graphics call and the field-copy call. Add
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE_TAIL=1` to check 32 milestones
-through the next item-service entry. Native movement remains unverified.
+through the next item-service entry. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_ITEM=1` to check 37 milestones
+through the nested item service. Native movement remains unverified.
 
 The mapped-input probe can press Button I after the first zero poll using
 `FIRESTAFF_THERON_VERIFY_MAPPED_INPUT=1` with the mapped-stream probe.
@@ -1113,3 +1115,9 @@ The main gate authenticates and executes the JP $4210 / US $4213 transfer,
 the $5D7B/$5D7D refresh, and its $45DD/$45E3 initializer call. The timed
 owner preserves the inline $C141 descriptor and resumes at the source return.
 The bounded tests do not establish cold reachability to dungeon movement.
+
+The optional `FIRESTAFF_THERON_WORLD_TRACE_COLD_MAIN=1` probe samples
+main-gate PCs during the world replay. The current JP/US replay reached
+37 item milestones without observing those bank-$68 main-gate PCs.
+Sampling can miss collapsed operations, so this does not prove cold-path
+unreachability.

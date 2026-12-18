@@ -3595,6 +3595,12 @@ static bool loaded_item_list_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
 {
     if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
         loaded_item_selected_service_frame(b,sp,depth+2u,jp)) return true;
+    /* The world-choice second service call keeps the saved pointer below it. */
+    if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
+        dir_frame(b,sp,depth+2u,jp ? 0x5b72 : 0x5af0) &&
+        dir_frame(b,sp,depth+4u,jp ? 0x5b46 : 0x5ac4) &&
+        dir_frame(b,sp,depth+8u,jp ? 0x578a : 0x5710) &&
+        loaded_loop_outer(b,sp,depth+14u,jp ? 0x5729 : 0x56af)) return true;
     /* The world-choice output saves $1A/$1B below its caller frame. */
     if (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
         dir_frame(b,sp,depth+2u,jp ? 0x5b5e : 0x5adc) &&
