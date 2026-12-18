@@ -50473,6 +50473,64 @@ static int m11_nexus_pointer_frame_height(const M11_GameViewState *state)
     return M11_FB_HEIGHT;
 }
 
+/* Desktop movement-pad bindings share the same command path as the
+ * keyboard, even when the hand pointer owns directional keys. */
+static M11_GameInputResult m11_nexus_apply_movement_input(
+    M11_GameViewState *state, M12_MenuInput input)
+{
+    int cmd = NEXUS_CMD_NONE;
+    if (!state || M11_GameView_IsPaused(state) || !state->nexusEngine ||
+        !state->nexusEngine->mechanics)
+        return M11_GAME_INPUT_IGNORED;
+    switch (input) {
+        case M12_MENU_INPUT_UP:
+            cmd = NEXUS_CMD_FORWARD;
+            break;
+        case M12_MENU_INPUT_DOWN:
+            cmd = NEXUS_CMD_BACKWARD;
+            break;
+        case M12_MENU_INPUT_TURN_LEFT:
+            cmd = NEXUS_CMD_TURN_LEFT;
+            break;
+        case M12_MENU_INPUT_TURN_RIGHT:
+            cmd = NEXUS_CMD_TURN_RIGHT;
+            break;
+        case M12_MENU_INPUT_LEFT:
+        case M12_MENU_INPUT_STRAFE_LEFT:
+            cmd = NEXUS_CMD_STRAFE_LEFT;
+            break;
+        case M12_MENU_INPUT_RIGHT:
+        case M12_MENU_INPUT_STRAFE_RIGHT:
+            cmd = NEXUS_CMD_STRAFE_RIGHT;
+            break;
+        default:
+            break;
+    }
+    if (cmd == NEXUS_CMD_NONE || !state->nexusEngine->mechanics) {
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (nexus_mechanics_push_command(state->nexusEngine->mechanics,
+                                     cmd) != 0) {
+        return M11_GAME_INPUT_IGNORED;
+    }
+    nexus_v1_tick(state->nexusEngine);
+    if (state->nexusEngine->mechanics) {
+        state->nexusEngine->game.party_x =
+            state->nexusEngine->mechanics->party_x;
+        state->nexusEngine->game.party_y =
+            state->nexusEngine->mechanics->party_y;
+        state->nexusEngine->game.party_dir =
+            state->nexusEngine->mechanics->party_dir;
+    }
+    state->nexusState.tick_count = state->nexusEngine->game.tick_count;
+    state->nexusState.level_loaded = state->nexusEngine->level_loaded;
+    state->nexusState.party_x = state->nexusEngine->game.party_x;
+    state->nexusState.party_y = state->nexusEngine->game.party_y;
+    state->nexusState.party_dir = state->nexusEngine->game.party_dir;
+    m11_set_status(state, "MOVE", "NEXUS COMMAND");
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                              M12_MenuInput input) {
     if (state && (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS))
@@ -50670,13 +50728,16 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
     /* Ymir evidence shows the retail Nexus Start button entering PAUSE; the
      * retail resume input is unverified. Space is Firestaff's host ACTION key;
      * handle it before the generic pause guard so the same key can resume the
-     * host session. Keep pause independent from focus loss and timer pausing. */
+     * host session. In hand-pointer mode an unpaused action selects the pad.
+     * Keep pause independent from focus loss and timer pausing. */
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
         state->nexusState.level_loaded &&
         !state->nexusState.title_active &&
         !state->nexusState.startup_save_select_active &&
         !state->nexusState.champion_select_active &&
-        input == M12_MENU_INPUT_ACTION) {
+        input == M12_MENU_INPUT_ACTION &&
+        (!state->nexusState.hand_pointer_active ||
+         (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) != 0u)) {
         const int pause_enabled =
             (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) == 0u;
         M11_GameView_SetPauseReason(state,
@@ -50952,7 +51013,6 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
     }
 
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
-        int cmd = NEXUS_CMD_NONE;
         if (!state->nexusEngine) {
             return M11_GAME_INPUT_IGNORED;
         }
@@ -51229,61 +51289,23 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         }
         if (state->nexusState.hand_pointer_active &&
             input == M12_MENU_INPUT_ACTION) {
-            /* The retail manual binds A to pointer actions, but the active
-             * Saturn callback's per-region meanings remain unresolved. */
+            /* The desktop movement pad is a host binding. Other regions
+             * remain inert until their retail callbacks are resolved. */
+            if (state->nexusState.hand_pointer_position_known &&
+                state->nexusEngine->hud_hit_rect_count == NEXUS_HIT_RECT_COUNT) {
+                const Nexus_HitRect *pad = &state->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+                M12_MenuInput movement = M11_NexusMovementPadInputAt(
+                    state->nexusState.hand_pointer_x, state->nexusState.hand_pointer_y,
+                    pad->x1, pad->y1, pad->x2, pad->y2);
+                return m11_nexus_apply_movement_input(state, movement);
+            }
             return M11_GAME_INPUT_IGNORED;
         }
         if (input == M12_MENU_INPUT_BACK) {
             m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
             return M11_GAME_INPUT_RETURN_TO_MENU;
         }
-        switch (input) {
-            case M12_MENU_INPUT_UP:
-                cmd = NEXUS_CMD_FORWARD;
-                break;
-            case M12_MENU_INPUT_DOWN:
-                cmd = NEXUS_CMD_BACKWARD;
-                break;
-            case M12_MENU_INPUT_TURN_LEFT:
-                cmd = NEXUS_CMD_TURN_LEFT;
-                break;
-            case M12_MENU_INPUT_TURN_RIGHT:
-                cmd = NEXUS_CMD_TURN_RIGHT;
-                break;
-            case M12_MENU_INPUT_LEFT:
-            case M12_MENU_INPUT_STRAFE_LEFT:
-                cmd = NEXUS_CMD_STRAFE_LEFT;
-                break;
-            case M12_MENU_INPUT_RIGHT:
-            case M12_MENU_INPUT_STRAFE_RIGHT:
-                cmd = NEXUS_CMD_STRAFE_RIGHT;
-                break;
-            default:
-                break;
-        }
-        if (cmd == NEXUS_CMD_NONE || !state->nexusEngine->mechanics) {
-            return M11_GAME_INPUT_IGNORED;
-        }
-        if (nexus_mechanics_push_command(state->nexusEngine->mechanics,
-                                         cmd) != 0) {
-            return M11_GAME_INPUT_IGNORED;
-        }
-        nexus_v1_tick(state->nexusEngine);
-        if (state->nexusEngine->mechanics) {
-            state->nexusEngine->game.party_x =
-                state->nexusEngine->mechanics->party_x;
-            state->nexusEngine->game.party_y =
-                state->nexusEngine->mechanics->party_y;
-            state->nexusEngine->game.party_dir =
-                state->nexusEngine->mechanics->party_dir;
-        }
-        state->nexusState.tick_count = state->nexusEngine->game.tick_count;
-        state->nexusState.level_loaded = state->nexusEngine->level_loaded;
-        state->nexusState.party_x = state->nexusEngine->game.party_x;
-        state->nexusState.party_y = state->nexusEngine->game.party_y;
-        state->nexusState.party_dir = state->nexusEngine->game.party_dir;
-        m11_set_status(state, "MOVE", "NEXUS COMMAND");
-        return M11_GAME_INPUT_REDRAW;
+        return m11_nexus_apply_movement_input(state, input);
     }
 
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
@@ -52867,15 +52889,12 @@ static M11_GameInputResult m11_nexus_handle_gameplay_pointer(
         return M11_GAME_INPUT_IGNORED;
     }
 
-    if (state->nexusState.hand_pointer_active) {
-        return M11_GAME_INPUT_IGNORED;
-    }
     pad = &state->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
     input = M11_NexusMovementPadInputAt(
         x, y, pad->x1, pad->y1, pad->x2, pad->y2);
     if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
 
-    return M11_GameView_HandleInput(state, input);
+    return m11_nexus_apply_movement_input(state, input);
 }
 
 static M11_GameInputResult m11_dm2_startup_enter_credits(
@@ -55342,7 +55361,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         return M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
-        int cursor_x, cursor_y;
+        int cursor_x, cursor_y, cursor_updated = 0;
         if (nexus_v1_saturn_cursor_host_position(
                 m11_nexus_pointer_frame_height(state), x, y,
                 &cursor_x, &cursor_y)) {
@@ -55350,16 +55369,21 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->nexusState.hand_pointer_y = cursor_y;
             state->nexusState.hand_pointer_position_known = 1;
             state->nexusState.hand_pointer_fixed_valid = 0;
-            if (state->nexusState.hand_pointer_active)
-                return M11_GAME_INPUT_REDRAW;
+            cursor_updated = 1;
         }
         /* Startup has first refusal above. During gameplay, only the left
          * desktop button drives the Nexus viewport control surface; never
          * fall through to DM1's unrelated object or HUD click routes. */
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
-            return M11_GAME_INPUT_IGNORED;
+            return state->nexusState.hand_pointer_active && cursor_updated
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
-        return m11_nexus_handle_gameplay_pointer(state, x, y);
+        {
+            M11_GameInputResult movement = m11_nexus_handle_gameplay_pointer(state, x, y);
+            if (movement != M11_GAME_INPUT_IGNORED) return movement;
+            return state->nexusState.hand_pointer_active && cursor_updated
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
     }
     if (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                       DM1_V1_MOUSE_MASK_RIGHT_PC34)) {

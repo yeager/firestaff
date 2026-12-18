@@ -311,6 +311,15 @@ int nexus_v1_launcher_start_retail_new_game(
         *out_receipt = receipt;
         return 0;
     }
+    /* The level loader ran before the start receipt was applied. Bind the
+     * movement owner to that same pose and discard any prior session queue. */
+    if (!s_engine.mechanics) {
+        nexus_v1_launcher_clear_failed_level_state(&s_engine);
+        return 0;
+    }
+    nexus_mechanics_init(s_engine.mechanics, receipt.party_x, receipt.party_y,
+                         receipt.party_dir);
+    s_engine.mechanics->map_index = receipt.level;
     /* Title ticks precede the new dungeon session. */
     s_engine.game.tick_count = 0;
     *out_receipt = receipt;

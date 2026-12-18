@@ -184,9 +184,10 @@ The authentic `DM.BIN` movement-pad rectangle is also wired as a six-cell
 desktop movement surface: the upper row maps to turn left, forward, and turn
 right; the lower row maps to strafe left, backward, and strafe right. This
 host mapping uses the retail rectangle but does not claim to reproduce the
-unresolved callback's cell semantics. Clicks elsewhere and hand-pointer clicks
-remain inert. Firestaff keeps A/B/C actions inert until their retail consumers
-are traced. Retail Y is verified to open the Magic window, but Firestaff's Y
+unresolved callback's cell semantics. With the hand pointer active, a left
+click or the host action key on the movement pad uses the same mapping.
+Other regions remain inert. Firestaff keeps other A/B/C actions inert until
+their retail consumers are traced. Retail Y is verified to open the Magic window, but Firestaff's Y
 route remains inert until the window renderer and rune-input sequence are
 joined to authentic Nexus data. Tab cycles to the next party leader and Shift+Tab cycles to the
 previous party leader in Firestaff's desktop controls. The reverse direction
@@ -194,7 +195,10 @@ is a host keyboard convenience; it does not claim that the retail L/R events
 or an identified guest RAM field have been reproduced. Item use, inventory,
 spells, combat, sensors, doors, and level transitions remain fail-closed.
 
-In a loaded Nexus dungeon, Space toggles Firestaff's host pause. Ymir evidence
+In a loaded Nexus dungeon, Space toggles Firestaff's host pause when the
+hand pointer is off. With the pointer active, the action key selects the
+movement pad under it. A paused session can still be resumed with Space.
+Ymir evidence
 records that retail Start displays the `PAUSE` overlay. A controlled Ymir
 replay from that paused checkpoint pressed Start once more and returned to the
 byte-identical New Game view, verifying retail resume. Pressing A while paused
@@ -206,7 +210,7 @@ tick and host audio until Space is pressed again; it does not reproduce the
 retail `PAUSE` graphic.
 See the [authentic Ymir input and BUP trace](../../../../firestaff-evidence/nexus/nexus_new_game_save_probe_20261029/README.md).
 
-With pointer mode off, left-click within the authentic Nexus movement-pad
+With either pointer mode, left-click within the authentic Nexus movement-pad
 rectangle parsed from `DM.BIN` to send the corresponding desktop movement
 command: the upper row maps to turn left, forward, and turn right; the lower
 row maps to strafe left, backward, and strafe right. This host mapping uses a
@@ -214,7 +218,8 @@ retail rectangle but does not claim to reproduce Saturn ShuttleMouse or the
 retail callback's unresolved cell semantics. Every Firestaff pointer-button
 entry point uses that same rectangle and six-cell mapping; clicks elsewhere
 do nothing. With pointer mode on, mouse motion moves the logical hand pointer
-across the viewport and HUD. Mouse clicks remain inert while the callback's
+across the viewport and HUD. The host action key also activates the movement
+pad under the pointer. Other clicks remain inert while the callback's
 HUD-region action semantics are unresolved.
 
 `scripts/analyze_nexus_mouse_event_crossrefs.py` inventories direct SH-2

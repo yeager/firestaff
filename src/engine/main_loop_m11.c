@@ -14391,34 +14391,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     }
                     continue;
                 }
-                /* Nexus's retail callback is not yet semantically bound to
-                 * individual regions. Never send a hand-pointer click into
-                 * the generic DM1 click dispatcher. */
-                if (gameView->nexusState.hand_pointer_active ||
-                    ev.button.button != SDL_BUTTON_LEFT) {
-                    continue;
-                }
-                if (gameViewResult &&
+                /* Route both pointer modes through the same Nexus handler.
+                 * It owns the desktop movement pad and keeps other regions inert. */
+                if (ev.button.button == SDL_BUTTON_LEFT && gameViewResult &&
                     m11_map_window_pointer_to_game_source(
                         gameView, (int)ev.button.x, (int)ev.button.y,
-                        &mappedX, &mappedY) &&
-                    gameView->nexusEngine &&
-                    gameView->nexusEngine->hud_hit_rect_count ==
-                        NEXUS_HIT_RECT_COUNT) {
-                    const Nexus_HitRect *pad =
-                        &gameView->nexusEngine->hud_hit_rects[
-                            NEXUS_HIT_MOVEMENT_PAD];
-                    const M12_MenuInput movement =
-                        M11_NexusMovementPadInputAt(
-                            mappedX, mappedY, pad->x1, pad->y1,
-                            pad->x2, pad->y2);
-                    if (movement != M12_MENU_INPUT_NONE) {
-                        *gameViewResult = m11_current_mouse_HandleInput(
-                            gameView, movement);
-                        if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
-                            return M12_MENU_INPUT_NONE;
-                        }
-                    }
+                        &mappedX, &mappedY)) {
+                    *gameViewResult = m11_current_mouse_HandlePointerButton(
+                        gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                        return M12_MENU_INPUT_NONE;
                 }
                 continue;
             }
@@ -15221,33 +15203,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     }
                     continue;
                 }
-                /* The hand-pointer action callback is not yet bound to
-                 * retail consumers. Keep its clicks inert, and route only
-                 * left-clicks on the authentic movement pad to locomotion. */
-                if (gameView->nexusState.hand_pointer_active ||
-                    ev.button.button != SDL_BUTTON_LEFT) {
-                    continue;
-                }
-                if (gameViewResult &&
+                /* Route both pointer modes through the same Nexus handler.
+                 * It owns the desktop movement pad and keeps other regions inert. */
+                if (ev.button.button == SDL_BUTTON_LEFT && gameViewResult &&
                     m11_map_window_pointer_to_game_source(
-                        gameView, ev.button.x, ev.button.y,
-                        &mappedX, &mappedY) &&
-                    gameView->nexusEngine &&
-                    gameView->nexusEngine->hud_hit_rect_count ==
-                        NEXUS_HIT_RECT_COUNT) {
-                    const Nexus_HitRect *pad =
-                        &gameView->nexusEngine->hud_hit_rects[
-                            NEXUS_HIT_MOVEMENT_PAD];
-                    const M12_MenuInput movement =
-                        M11_NexusMovementPadInputAt(
-                            mappedX, mappedY, pad->x1, pad->y1,
-                            pad->x2, pad->y2);
-                    if (movement != M12_MENU_INPUT_NONE) {
-                        *gameViewResult = m11_current_mouse_HandleInput(
-                            gameView, movement);
-                        if (*gameViewResult != M11_GAME_INPUT_IGNORED)
-                            return M12_MENU_INPUT_NONE;
-                    }
+                        gameView, (int)ev.button.x, (int)ev.button.y,
+                        &mappedX, &mappedY)) {
+                    *gameViewResult = m11_current_mouse_HandlePointerButton(
+                        gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                        return M12_MENU_INPUT_NONE;
                 }
                 continue;
             }

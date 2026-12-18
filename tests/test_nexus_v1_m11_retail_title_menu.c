@@ -835,6 +835,54 @@ int main(void)
                     int save_active = live_state.nexusState.startup_save_select_active;
                     int champion_active = live_state.nexusState.champion_select_active;
                     int source_bound = engine->item_ibs_runtime_source.source_bound;
+                    int pointer_active = live_state.nexusState.hand_pointer_active;
+                    if (engine->level_loaded && engine->game.game_started &&
+                        engine->hud_hit_rect_count == NEXUS_HIT_RECT_COUNT) {
+                        const Nexus_HitRect *pad = &engine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+                        int x0 = pad->x1, y0 = pad->y1;
+                        int width = pad->x2 - pad->x1, height = pad->y2 - pad->y1;
+                        int direction = engine->game.party_dir;
+                        int tick;
+                        live_state.nexusState.title_active = 0;
+                        live_state.nexusState.startup_save_select_active = 0;
+                        live_state.nexusState.champion_select_active = 0;
+                        live_state.nexusState.hand_pointer_active = 1;
+                        if (M11_GameView_HandlePointerButton(&live_state, x0 + width / 8,
+                                y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                            engine->game.party_dir != ((direction + 3) & 3)) {
+                            fprintf(stderr, "FAIL: active hand pointer movement pad turn\n");
+                            ++failures;
+                        }
+                        live_state.nexusState.hand_pointer_x = x0 + width * 7 / 8;
+                        live_state.nexusState.hand_pointer_y = y0 + height / 4;
+                        live_state.nexusState.hand_pointer_position_known = 1;
+                        if (M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+                            engine->game.party_dir != direction) {
+                            fprintf(stderr, "FAIL: keyboard action on active movement pad\n");
+                            ++failures;
+                        }
+                        tick = engine->game.tick_count;
+                        (void)M11_GameView_HandlePointerButton(&live_state, 200, 100,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        if (engine->game.tick_count != tick ||
+                            M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_IGNORED) {
+                            fprintf(stderr, "FAIL: unrelated hand pointer region dispatched movement\n");
+                            ++failures;
+                        }
+                        M11_GameView_SetPauseReason(&live_state, M11_GAME_PAUSE_REASON_INPUT, 1);
+                        (void)M11_GameView_HandlePointerButton(&live_state, x0 + width / 8,
+                            y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        if (engine->game.tick_count != tick ||
+                            M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+                            M11_GameView_IsPaused(&live_state)) {
+                            fprintf(stderr, "FAIL: paused movement pad or resume\n");
+                            ++failures;
+                        }
+                        live_state.nexusState.title_active = title_active;
+                        live_state.nexusState.startup_save_select_active = save_active;
+                        live_state.nexusState.champion_select_active = champion_active;
+                        live_state.nexusState.hand_pointer_active = pointer_active;
+                    }
                     live_state.nexusState.title_active = 0;
                     live_state.nexusState.startup_save_select_active = 0;
                     live_state.nexusState.champion_select_active = 0;
