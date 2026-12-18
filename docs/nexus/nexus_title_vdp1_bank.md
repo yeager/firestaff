@@ -180,3 +180,7 @@ This route checks each descriptor's uploaded image against TITLE.BIN and
 renders the bytes from VRAM. It also checks the active CRAM palette. The
 pinned title regression verifies the complete frame and rejects a modified
 upload while preserving the frame and receipt.
+
+The same title regression rebuilds the NBG0 bitmap and its first CRAM bank
+from TITLE.BIN before composing the scene. The remaining VDP2 memory and
+registers still come from the pinned display fixture.
