@@ -2255,6 +2255,29 @@ int main(int argc, char **argv)
                                         if (!nexus_v1_title_menu_describe_sprite(layout[j].sprite_id,
                                                 address, colour, desc + j * 10U, 10)) return 107;
                                     }
+                                    {
+                                        static uint8_t built_cram[0x1000];
+                                        uint16_t colours[5];
+                                        uint32_t head = longword(ram + 0x95248);
+                                        for (j = 0; j < 5; ++j)
+                                            colours[j] = (uint16_t)(((unsigned)desc[j * 10U + 6U] << 8U) |
+                                                                   desc[j * 10U + 7U]);
+                                        memcpy(built_cram, base.cram, sizeof(built_cram));
+                                        if (!nexus_v1_title_menu_build_layout(layout, 5, colours,
+                                                title, (size_t)title_size, video, (size_t)video_size,
+                                                &head, built_cram, sizeof(built_cram), desc, sizeof(desc)) ||
+                                            memcmp(built_cram, base.cram, sizeof(built_cram))) return 114;
+                                        for (j = 0; j < 5; ++j) {
+                                            size_t address = (size_t)(((unsigned)desc[j * 10U] << 8U) |
+                                                                      desc[j * 10U + 1U]) * 8U;
+                                            Nexus_V1_TitleMenuSource source;
+                                            if (!nexus_v1_title_menu_sprite_source(layout[j].sprite_id, &source) ||
+                                                address > (size_t)video_size ||
+                                                (size_t)source.width * source.height / 2U > (size_t)video_size - address ||
+                                                memcmp(video + address, title + source.image_offset,
+                                                    (size_t)source.width * source.height / 2U)) return 115;
+                                        }
+                                    }
                                     menu_raster.state_verified = menu_raster.single_density = 1;
                                     menu_raster.sys_clip_h = NEXUS_FB_W - 1;
                                     menu_raster.sys_clip_v = NEXUS_FB_H - 1;

@@ -166,7 +166,10 @@ at 0608f5a0 through 0608f5f6 scales each five-bit channel by the shade and
 shifts right by five. The title regression checks 28 flat polygons, 132
 textured faces and all 71,680 RGBA pixels against the matching Ymir frame.
 The comparison also checks every VDP1 word and verifies that the pose-selected
-scene produces the same frame as the directly bound scene.
+scene produces the same frame as the directly bound scene. The regression
+builds the menu descriptors and uploads from the captured free-list head and
+colour banks, checks each uploaded source image, and verifies that the
+palette uploads preserve the matching CRAM state.
 
 The flat path is opt-in. The regression uses pinned scene and display
 fixtures and does not authorize runtime presentation. Other polygon modes
