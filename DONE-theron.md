@@ -15124,3 +15124,10 @@ The original JP and US ZIP runs reach the regional $7554/$7552 direct
 pad wait and return from the joy service with the live caller frames.
 The source verifier compares 19 additional instructions per region and
 rejects crossed frames, changed banks and corrupted code.
+
+## 2026-12-18 — bounded command transfer helper
+
+The source-qualified command owner now executes the regional self-modifying
+$453A/$4540 helper, its bounded TDD transfer, and the $CD8B/$CD8D return
+instructions. Original JP/US BIN and ISO tests cover the helper and the
+$C203 branch paths. Cold gameplay reachability remains unverified.

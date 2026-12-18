@@ -7,6 +7,12 @@ bool theron_v1_native_game_command_source(const uint8_t *,size_t,const char *);
 /* Match only the source-qualified live bank and instruction. A match does
  * not establish that the caller has reached this code through gameplay. */
 bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *,uint16_t);
+bool theron_v1_native_game_command_helper_owns(
+    const TheronV1SceneColdMappedBus *,uint16_t,bool jp);
+/* Execute a bounded $453A/$4540 self-modifying transfer helper instruction.
+ * The caller must own the matching $CD87 invocation and its live stack. */
+bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 /* Execute one instruction, including real stack writes for JSR and TII.
  * The caller owns clock advancement, IRQ sampling, and subsequent callees.
  * No instruction outside these four PCs and $C1FC is supported. */

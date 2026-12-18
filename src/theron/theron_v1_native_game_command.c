@@ -4,12 +4,34 @@
 static const uint8_t dispatch[]={0x20,0xb0,0xd3};
 static const uint8_t jump[]={0x4c,0x87,0xcd};
 static const uint8_t store[]={0x85,0xbb};
+static const uint8_t helper[]={0x85,0xd8,0x84,0xd9,0x68,0x18,0x69,0x01,
+    0x85,0xd4,0x68,0x69,0x00,0x85,0xd5,0xa9,0x45,0x48,0xa9,0x77,0x48,
+    0xa5,0xd5,0x48,0xa5,0xd4,0x48,0xc2,0xb1,0xd4,0x8d,0x71,0x45,
+    0x38,0x65,0xd6,0x85,0xd6,0xa8,0xe9,0x01,0x8d,0x6f,0x45,0xad,
+    0x71,0x45,0x99,0xff,0x22,0xc3,0xbb,0x20,0x00,0x23,0x00,0x00,
+    0xa4,0xd9,0xa5,0xd8,0x60};
+static const uint8_t after_copy[]={
+    0xa9,0x02,0x85,0xb3,0xa5,0xdb,0xd0,0x07,0xad,0xfa,0x2d,0xd0,
+    0x02,0xe6,0xa9,0xa5,0x3f,0x85,0xb1,0x80,0x10,0xa5,0xad,0xc9,
+    0x04,0xd0,0x06,0xa9,0x01,0x85,0xb3,0x80,0x04,0xa9,0x03,0x85,
+    0xb3,0xa5,0xad,0xc9,0x0e,0xd0,0x05,0x20,0x32,0x53,0x85,0x31,
+    0xa9,0xe8,0x85,0xb8,0xa9,0x03,0x85,0xb9,0xa6,0xb4,0xa4,0xb5,0x20,0xf1,0x50};
+static void regional_helper(uint8_t *p,bool jp)
+{
+    memcpy(p,helper,sizeof helper);
+    if (!jp) { p[0x13]=0x7d; p[0x1f]=0x77; p[0x2a]=0x75; p[0x2d]=0x77; }
+}
+static void regional_after(uint8_t *p,bool jp)
+{
+    memcpy(p,after_copy,sizeof after_copy);
+    if (!jp) { p[9]=0xfb; p[44]=0x37; p[61]=0xf6; }
+}
 static const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
 
 static bool media(const uint8_t *track,size_t n,const char *md5,
     unsigned bank,unsigned pc,const uint8_t *expected,size_t len)
 {
-    uint8_t actual[16];
+    uint8_t actual[80];
     size_t off=(scene_media_jp(md5)?0x81800u:0x82000u)+
         (bank-0x68u)*8192u+(pc&8191u);
     return len<=sizeof actual && scene_media_copy_user(track,n,md5,off,actual,len) &&
@@ -23,7 +45,12 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
         !theron_v1_track02_raw_bytes_match_md5(track,n,md5)) return false;
     const uint8_t far[]={0x20,scene_media_jp(md5)?0x3a:0x40,0x45,0x09,0x87,0x3d,
         0x85,0xbb};
-    return media(track,n,md5,0x6d,0xd395,dispatch,sizeof dispatch) &&
+    uint8_t hc[sizeof helper], ac[sizeof after_copy];
+    bool jp=scene_media_jp(md5);
+    regional_helper(hc,jp); regional_after(ac,jp);
+    return media(track,n,md5,0x68,jp?0x453a:0x4540,hc,sizeof hc) &&
+        media(track,n,md5,0x6e,0xc203,ac,sizeof ac) &&
+        media(track,n,md5,0x6d,0xd395,dispatch,sizeof dispatch) &&
         media(track,n,md5,0x6d,0xd3cb,jump,sizeof jump) &&
         media(track,n,md5,0x6d,0xcd87,far,sizeof far) &&
         media(track,n,md5,0x6d,0xcd8d,store,sizeof store) &&
@@ -34,7 +61,8 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
 {
     if (!b || !b->bound || b->mpr[1]!=0xf8u) return false;
     return (b->mpr[6]==0x6du && (pc==0xd395u || pc==0xd3cbu ||
-        pc==0xcd87u || pc==0xcd8du)) || (b->mpr[6]==0x6eu && pc==0xc1fcu);
+        pc==0xcd87u || pc==0xcd8bu || pc==0xcd8du)) ||
+        (b->mpr[6]==0x6eu && (pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23du)));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -46,6 +74,16 @@ static bool bytes(TheronV1SceneColdMappedBus *b,uint16_t pc,const uint8_t *p,siz
     for (size_t i=0;i<n;++i) if (!rd(b,(uint16_t)(pc+i),&v) || v!=p[i]) return false;
     return true;
 }
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
+static void adc(TheronV1ColdCpu *c,uint8_t v)
+{
+    unsigned sum=c->a+v+(c->p&1u); uint8_t r=(uint8_t)sum;
+    c->p=(uint8_t)((c->p&~0x41u)|(sum>255u?1u:0u)|
+        ((~(c->a^v)&(c->a^r)&0x80u)?0x40u:0u)); c->a=r; nz(c,r);
+}
+static void cmp(TheronV1ColdCpu *c,uint8_t a,uint8_t v)
+{ c->p=(uint8_t)((c->p&~1u)|(a>=v?1u:0u)); nz(c,(uint8_t)(a-v)); }
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 {
     if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
@@ -53,6 +91,117 @@ static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 }
 static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 { ++c->sp; return rd(b,(uint16_t)(0x2100u|c->sp),v); }
+
+bool theron_v1_native_game_command_helper_owns(
+    const TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
+{
+    if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[6]!=0x6du) return false;
+    unsigned base=jp?0x453au:0x4540u;
+    if (pc<base || pc>=base+sizeof helper) return false;
+    unsigned off=pc-base;
+    switch (off) {
+    case 0: case 2: case 4: case 5: case 6: case 8: case 10:
+    case 11: case 13: case 15: case 17: case 18: case 20:
+    case 21: case 23: case 24: case 26: case 27: case 28:
+    case 30: case 33: case 34: case 36: case 38: case 39:
+    case 41: case 44: case 47: case 50: case 57: case 59: case 61:
+        return true;
+    default: return false;
+    }
+}
+
+bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_native_game_command_helper_owns(b,cpu->pc,jp)) return false;
+    uint16_t base=jp?0x453au:0x4540u;
+    uint8_t code[sizeof helper],v,lo,hi;
+    regional_helper(code,jp);
+    /* Validate the instruction about to execute. The two low operands
+     * modified by $4558/$4563 (JP) are checked by the TDD case itself. */
+    unsigned off=cpu->pc-base, len=1;
+    switch (code[off]) {
+    case 0x85: case 0x84: case 0x69: case 0xa9: case 0xa5:
+    case 0xb1: case 0x65: case 0xe9: case 0xa4: len=2; break;
+    case 0x8d: case 0xad: case 0x99: len=3; break;
+    case 0xc3: len=7; break;
+    default: break;
+    }
+    for (unsigned i=off;i<off+len;i++) {
+        if (i==0x35u || i==0x37u) continue;
+        if (!rd(b,(uint16_t)(base+i),&v) || v!=code[i]) return false;
+    }
+    TheronV1ColdCpu c=*cpu;
+    unsigned n=0;
+#define R(a,v) do { if (!rd(b,(a),&(v))) return false; } while (0)
+#define W(a,v) do { if (!wr(b,(a),(v))) return false; } while (0)
+    switch (off) {
+    case 0:
+        /* Only the live $CD87 JSR frame belongs to this helper instance. */
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
+        if (lo!=0x89u || hi!=0xcdu) return false;
+        W(0x20d8,c.a); c.pc+=2; n=4; break;
+    case 2: W(0x20d9,c.y); c.pc+=2; n=4; break;
+    case 4: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+    case 5: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 6: adc(&c,1); c.pc+=2; n=2; break;
+    case 8: W(0x20d4,c.a); c.pc+=2; n=4; break;
+    case 10: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+    case 11: adc(&c,0); c.pc+=2; n=2; break;
+    case 13: W(0x20d5,c.a); c.pc+=2; n=4; break;
+    case 15: c.a=0x45; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 17: case 20: case 23: case 26:
+        if (!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+    case 18: c.a=jp?0x77:0x7d; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 21: R(0x20d5,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 24: R(0x20d4,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 27: c.y=0; ++c.pc; n=2; break; /* CLY does not change flags */
+    case 28:
+        R(0x20d4,lo); R(0x20d5,hi);
+        R((uint16_t)((lo|((unsigned)hi<<8))+c.y),c.a);
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 30: W((uint16_t)(base+0x37u),c.a); c.pc+=3; n=5; break;
+    case 33: c.p|=1u; ++c.pc; n=2; break;
+    case 34: R(0x20d6,v); adc(&c,v); c.pc+=2; n=4; break;
+    case 36: W(0x20d6,c.a); c.pc+=2; n=4; break;
+    case 38: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 39:
+        /* SBC #1 is ADC #$FE with the current carry. */
+        adc(&c,0xfe); c.pc+=2; n=2; break;
+    case 41: W((uint16_t)(base+0x35u),c.a); c.pc+=3; n=5; break;
+    case 44: R((uint16_t)(base+0x37u),c.a); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 47: W((uint16_t)(0x22ffu+c.y),c.a); c.pc+=3; n=5; break;
+    case 50: {
+        R((uint16_t)(base+0x35u),lo); R((uint16_t)(base+0x37u),v);
+        /* Zero denotes 65536 on hardware. Bound the observed short transfer
+         * and reject anything outside main RAM instead of approximating it. */
+        if (!v || v>32u) return false;
+        if (!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+        for (unsigned i=0;i<v;i++) {
+            uint8_t x;
+            if (!rd(b,(uint16_t)(0x20bbu-i),&x) ||
+                !wr(b,(uint16_t)(0x2300u+lo-i),x)) return false;
+        }
+        if (!pop(b,&c,&c.x) || !pop(b,&c,&c.a) || !pop(b,&c,&c.y)) return false;
+        c.pc+=7; n=17u+6u*v; break;
+    }
+    case 57: R(0x20d9,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
+    case 59: R(0x20d8,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 61:
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
+        if (lo!=0x8au || hi!=0xcdu) return false;
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+    default: return false;
+    }
+#undef R
+#undef W
+    *cpu=c; *cycles=n; return true;
+}
 
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
@@ -67,6 +216,7 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
         bool valid=c.pc==0xd395u ? bytes(b,c.pc,dispatch,sizeof dispatch) :
             bytes(b,c.pc,far,sizeof far);
         uint8_t lo,hi;
+        if (c.pc==0xcd87u && b->mpr[2]!=0x68u) return false;
         if (!valid || !rd(b,(uint16_t)(c.pc+1u),&lo) ||
             !rd(b,(uint16_t)(c.pc+2u),&hi)) return false;
         uint16_t ret=(uint16_t)(c.pc+2u);
@@ -75,9 +225,54 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     } else if (c.pc==0xd3cbu) {
         if (!bytes(b,c.pc,jump,sizeof jump)) return false;
         c.pc=0xcd87u; n=4;
+    } else if (c.pc==0xcd8bu) {
+        uint8_t v;
+        if (!bytes(b,c.pc,(const uint8_t[]){0x87,0x3d},2) ||
+            !rd(b,0x203d,&v) || !wr(b,0x203d,(uint8_t)(v&0xfeu))) return false;
+        c.pc+=2u; n=7;
     } else if (c.pc==0xcd8du) {
         if (!bytes(b,c.pc,store,sizeof store) || !wr(b,0x20bbu,c.a)) return false;
         c.pc+=2u; n=4;
+    } else if (c.pc>=0xc203u && c.pc<=0xc23du) {
+        uint8_t code[sizeof after_copy],v; regional_after(code,jp);
+        unsigned off=c.pc-0xc203u,len=2;
+        if (code[off]==0xadu || code[off]==0x20u) len=3;
+        if (off+len>sizeof code || !bytes(b,c.pc,code+off,len)) return false;
+#define R(a,v) do { if (!rd(b,(a),&(v))) return false; } while (0)
+#define W(a,v) do { if (!wr(b,(a),(v))) return false; } while (0)
+        switch (c.pc) {
+        case 0xc203: c.a=2; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc205: W(0x20b3,c.a); c.pc+=2; n=4; break;
+        case 0xc207: R(0x20db,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc209: case 0xc20e: case 0xc21c: case 0xc22c:
+            if (!(c.p&2u)) { c.pc=(uint16_t)(c.pc+2u+code[c.pc-0xc203u+1u]); n=4; }
+            else { c.pc+=2; n=2; } break;
+        case 0xc20b: R(jp?0x2dfau:0x2dfbu,c.a); nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0xc210: R(0x20a9,v); ++v; W(0x20a9,v); nz(&c,v); c.pc+=2; n=6; break;
+        case 0xc212: R(0x203f,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc214: W(0x20b1,c.a); c.pc+=2; n=4; break;
+        case 0xc216: case 0xc222: c.pc=(uint16_t)(c.pc+2u+code[c.pc-0xc203u+1u]); n=4; break;
+        case 0xc218: case 0xc228: R(0x20ad,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc21a: case 0xc22a: cmp(&c,c.a,code[c.pc-0xc203u+1u]); c.pc+=2; n=2; break;
+        case 0xc21e: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc224: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc220: case 0xc226: W(0x20b3,c.a); c.pc+=2; n=4; break;
+        case 0xc22e: {
+            uint16_t ret=0xc230;
+            if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+            c.pc=jp?0x5332:0x5337; n=7; break;
+        }
+        case 0xc231: W(0x2031,c.a); c.pc+=2; n=4; break;
+        case 0xc233: c.a=0xe8; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc235: W(0x20b8,c.a); c.pc+=2; n=4; break;
+        case 0xc237: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc239: W(0x20b9,c.a); c.pc+=2; n=4; break;
+        case 0xc23b: R(0x20b4,c.x); nz(&c,c.x); c.pc+=2; n=4; break;
+        case 0xc23d: R(0x20b5,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
+        default: return false;
+        }
+#undef R
+#undef W
     } else {
         if (!bytes(b,c.pc,copy,sizeof copy)) return false;
         uint8_t y,a,x,v;

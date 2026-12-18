@@ -1075,3 +1075,12 @@ The mapped native startup now follows $7554 in JP and $7552 in US through
 the wait, the $E063 joy service and the branch at $755C/$755A. The live
 ZIP probe checks the ordered caller frames and the resulting zero flag.
 The wait remains active until the source reads a nonzero $222D.
+
+## Command transfer helper
+
+The timed owner tracks the $CD87 invocation through the regional $453A/$4540
+helper and its self-modified TDD operands. The bounded transfer accepts
+1–32 bytes and requires the live $68 and $6D mappings. The $C203 continuation
+covers the source branches through $C23F or the $5332/$5337 callee. Tests use
+original bytes with constructed entry state. The remaining callees and
+native cold-start reachability still require verification.

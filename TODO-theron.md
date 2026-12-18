@@ -3685,3 +3685,9 @@ no-input runs against the original game.
 
 Continue the source-owned path after JP $755C / US $755A and verify
 native dungeon entry and interactive keyboard and mouse movement.
+
+## 2026-12-18 — continue the command transfer return
+
+Connect the $CD8F and $C23F successors and the $5332/$5337 callee to
+source-owned gameplay. Verify the $CD87 mapping and movement from a native
+cold start against the original game.

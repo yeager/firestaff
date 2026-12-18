@@ -1059,6 +1059,58 @@ static void check(const char *path,const char *md5)
         cd[6u*8192u+0x1fcu]=saved;
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
     }
+    /* The helper is entered with a constructed $CD87 caller frame. Its
+     * source, self-modifying operands and TDD are read from the real bank. */
+    {
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6d));
+        host.cpu=(TheronV1ColdCpu){0xcd87,3,7,9,4,0xf0};
+        unsigned n=0,cycles=0;
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==(source.jp?0x453a:0x4540) && n==7);
+        ram[0xd6]=0;
+        for (unsigned j=0;j<9;j++) ram[0xbb-j]=(uint8_t)(0x40u+j);
+        for (unsigned steps=0;host.cpu.pc!=0xcd8b;steps++) {
+            assert(steps<40);
+            assert(theron_v1_native_game_command_helper_owns(&host.bus,host.cpu.pc,source.jp));
+            assert(theron_v1_native_game_command_helper_step(&host.bus,&host.cpu,source.jp,&n));
+            cycles+=n;
+        }
+        assert(host.cpu.sp==0xee && host.cpu.a==3 && host.cpu.x==7 && host.cpu.y==9);
+        assert(ram[0xd4]==0x8a && ram[0xd5]==0xcd && ram[0xd6]==10);
+        assert(ram[0x309]==9);
+        for (unsigned j=0;j<9;j++) assert(ram[0x308-j]==(uint8_t)(0x40u+j));
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==0xcd8d);
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==0xcd8f && ram[0xbb]==3 && cycles==183);
+        /* Reject a changed immutable helper byte. */
+        host.cpu=(TheronV1ColdCpu){source.jp?0x453a:0x4540,3,7,9,4,0xee};
+        ram[0x1ef]=0x89; ram[0x1f0]=0xcd;
+        cd[(source.jp?0x53au:0x540u)]^=1u;
+        assert(!theron_v1_native_game_command_helper_step(&host.bus,&host.cpu,source.jp,&n));
+        cd[(source.jp?0x53au:0x540u)]^=1u;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        /* Cover the independent zero/nonzero and mode branches. */
+        for (unsigned db=0;db<2;db++) for (unsigned fa=0;fa<2;fa++)
+        for (unsigned ad=0;ad<3;ad++) {
+            ram[0xdb]=(uint8_t)db; ram[0xdfb+(source.jp?-1:0)]=(uint8_t)fa;
+            ram[0xa9]=0xff; ram[0xad]=ad==0?4:ad==1?0x0e:0;
+            ram[0x3f]=0x55;
+            host.cpu=(TheronV1ColdCpu){0xc203,0,0,0,4,0xf0};
+            for (unsigned steps=0;host.cpu.pc!=0xc22e && host.cpu.pc!=0xc23f;steps++) {
+                assert(steps<30);
+                assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+            }
+            assert(ram[0xb3]==2 && ram[0xa9]==(!db&&!fa?0:0xff));
+            if (ad==1) {
+                assert(host.cpu.pc==0xc22e);
+                assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+                assert(host.cpu.pc==(source.jp?0x5332:0x5337) && host.cpu.sp==0xee);
+            } else assert(host.cpu.pc==0xc23f && ram[0xb1]==0x55 &&
+                          ram[0xb8]==0xe8 && ram[0xb9]==3);
+        }
+    }
     free(vdc); free(cd); free(ram);
 }
 int main(void)
