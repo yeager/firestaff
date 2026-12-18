@@ -1,3 +1,10 @@
+## DM1 wall sensor ornament ordering (2026-12-18)
+
+The active viewport now applies each visible wall sensor's ornament ordinal
+in source order, including zero. The last matching sensor owns the result.
+A focused viewport regression covers zero and multiple sensors. The isolated
+linked test passed with an older build and an unrelated DM2 link stub.
+
 ## DM1 F0311 PC and Atari disassembly (2026-12-17)
 
 The decompressed DOS FIRES executable confirms the F0311 random draw order: base, upper bound, then lower bound. File offsets including the MZ header are 0x10974, 0x109D1 and 0x109E4. The minimum dexterity clamp occurs at 0x109BF. Atari ST 1.2 disassembly confirms the same order without the minimum clamp. After decoding START.PAK, the F0311 body begins at 0x163E4, with draws at 0x163F0, 0x1644E and 0x16466 and the bounded call at 0x16478. These are decoded-body offsets.

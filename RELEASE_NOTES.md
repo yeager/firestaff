@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM1 viewport wall sensor ordering, including zero ornament ordinals.
+
 - Correct the CSB Atari F1/F2 original-media inventory verification oracle.
 
 - Restore the native CSB Atari rest viewport and wake label.

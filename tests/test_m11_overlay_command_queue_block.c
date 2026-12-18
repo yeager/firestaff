@@ -1978,10 +1978,10 @@ static void test_closed_fakewall_wall_sensor_follows_redmcsb(void)
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
     struct DungeonThings_Compat things;
-    struct DungeonSensor_Compat sensors[1];
+    struct DungeonSensor_Compat sensors[2];
     unsigned char squareData[1];
     unsigned short squareFirstThings[1];
-    unsigned char sensorRaw[8];
+    unsigned char sensorRaw[16];
     int wallOrdinal = -1;
 
     seed_active_view(&state);
@@ -2024,6 +2024,35 @@ static void test_closed_fakewall_wall_sensor_follows_redmcsb(void)
               "closed fake-wall cell is a valid F0172 viewport sample");
     ASSERT_EQ(wallOrdinal, 4,
               "closed fake-wall wall sensor owns its F0172 ornament ordinal");
+
+    sensors[0].ornamentOrdinal = 0;
+    ASSERT_EQ(M11_GameView_ProbeViewportRenderMetadata(
+                  &state, 0, 0, NULL, NULL, NULL, &wallOrdinal,
+                  NULL, NULL, NULL), 1, "zero wall sensor samples");
+    ASSERT_EQ(wallOrdinal, 0, "F0172 zero wall sensor suppresses ornaments");
+
+    /* F0172 walks all visible sensors in chain order. */
+    sensors[0].ornamentOrdinal = 4;
+    sensors[1].ornamentOrdinal = 3;
+    things.sensorCount = 2;
+    things.thingCounts[THING_TYPE_SENSOR] = 2;
+    {
+        unsigned short next = make_thing_in_cell(THING_TYPE_SENSOR, 1, 2);
+        sensorRaw[0] = (unsigned char)(next & 0xffu);
+        sensorRaw[1] = (unsigned char)(next >> 8);
+        sensorRaw[8] = (unsigned char)(THING_ENDOFLIST & 0xffu);
+        sensorRaw[9] = (unsigned char)(THING_ENDOFLIST >> 8);
+    }
+    ASSERT_EQ(M11_GameView_ProbeViewportRenderMetadata(
+                  &state, 0, 0, NULL, NULL, NULL, &wallOrdinal,
+                  NULL, NULL, NULL), 1, "multiple wall sensors sample");
+    ASSERT_EQ(wallOrdinal, 3, "last visible F0172 sensor owns the wall");
+    sensors[1].ornamentOrdinal = 0;
+    ASSERT_EQ(M11_GameView_ProbeViewportRenderMetadata(
+                  &state, 0, 0, NULL, NULL, NULL, &wallOrdinal,
+                  NULL, NULL, NULL), 1, "last zero wall sensor samples");
+    ASSERT_EQ(wallOrdinal, 0, "last zero F0172 sensor clears the wall");
+
 }
 
 static M11_GameInputResult run_wall_c017_click_fixture(int c017IsHead,

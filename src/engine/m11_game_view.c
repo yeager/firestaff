@@ -60044,11 +60044,10 @@ static int m11_sample_viewport_cell_for_wall_face(
                         ++scanSafety;
                         continue;
                     }
-                    int ord = (int)sensor->ornamentOrdinal;
-                    if (ord > 0) {
-                        cell.wallOrnamentOrdinal = ord;
-                        break;
-                    }
+                    /* ReDMCSB DUNGEON.C F0172:2600-2624 assigns the
+                     * remote ordinal for each sensor on this visible face,
+                     * including zero. Later sensors replace earlier ones. */
+                    cell.wallOrnamentOrdinal = (int)sensor->ornamentOrdinal;
                 }
             }
             scanThing = m11_raw_next_thing(state->world.things, scanThing);

@@ -1,3 +1,9 @@
+## DM1 wall sensor visual verification
+
+Compare multi-sensor wall ornaments against a matching original-media frame.
+The focused metadata regression verifies source ordering, including zero,
+without establishing full viewport pixel parity.
+
 ## Gold57 and subsequent campaign verification (2026-12-15)
 
 - The normal-resource Gold57 endpoint passes. Continue verifying the live
