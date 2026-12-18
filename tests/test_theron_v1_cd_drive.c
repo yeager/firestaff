@@ -1,4 +1,5 @@
 #include "theron_v1_cd_drive.h"
+#include "theron_v1_native_cdda.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -103,6 +104,25 @@ int main(int argc,char **argv) {
     assert(rd(&d,0)==0xd8 && theron_v1_cd_drive_irq_pending(&d));
     finish(&d); assert(!theron_v1_cd_drive_irq_pending(&d));
     uint8_t tur[6]={0}; command(&d,tur,6); finish(&d);
+    /* A stopped transport rejects PAUSE. REQUEST SENSE reports the
+     * reference's ILLEGAL REQUEST / AUDIO NOT PLAYING, then clears it. */
+    TheronV1NativeCdda audio={.bound=true,.drive=&d};
+    d.cdda=&audio;
+    uint8_t pause[10]={0xda},sense[6]={3,0,0,0,10,0};
+    command(&d,pause,10);
+    assert(rd(&d,0)==0xd8 && rd(&d,1)==1);
+    ack(&d); assert(rd(&d,0)==0xf8 && rd(&d,1)==0);
+    ack(&d); assert(rd(&d,0)==0);
+    for (unsigned attempt=0;attempt<2;attempt++) {
+        command(&d,sense,6);
+        for (unsigned j=0;j<18;j++) {
+            uint8_t expected=j==0 ? 0x70 : j==7 ? 0x0a :
+                !attempt && j==2 ? 5 : !attempt && j==12 ? 0x2c : 0;
+            assert(data(&d)==expected);
+        }
+        finish(&d);
+    }
+    d.cdda=NULL;
     wr(&d,4,2); assert(rd(&d,0)==0); wr(&d,4,0);
     assert(rd(&d,3)==0); assert(rd(&d,3)==2);
     assert(!theron_v1_cd_drive_advance(&d,UINT64_MAX));

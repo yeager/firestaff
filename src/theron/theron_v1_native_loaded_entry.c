@@ -4929,7 +4929,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_stage_far_work_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_far_owns(cpu->pc) &&
-        ((cpu->pc!=0x460fu && cpu->pc!=0x4612u) || (b && b->mpr[2]==0x80)))
+        ((cpu->pc!=0x460fu && cpu->pc!=0x4612u && cpu->pc!=0x45f0u &&
+          cpu->pc!=0x45f2u && cpu->pc!=0x45f5u) || (b && b->mpr[2]==0x80)))
         return theron_v1_native_stage_far_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_4433_owns(cpu->pc))

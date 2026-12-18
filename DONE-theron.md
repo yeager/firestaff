@@ -14481,4 +14481,7 @@ Original US and Japanese ZIPs can be discovered in the data directory or its
 theron subdirectory through their authenticated Track 02 payloads.
 
 The held-Run regression now follows the $466B VDC setup, $463B row loop,
-bank-$80 stream and $4CFE object call through the $45FE return on JP and US.
+bank-$80 stream and $4CFE/$4D55 calls through the next $4CBF object on JP and US.
+
+The CD drive now returns and clears the reference's 18-byte REQUEST SENSE
+response for a stopped-transport PAUSE error.

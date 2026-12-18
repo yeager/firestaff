@@ -63,6 +63,22 @@ static bool directory(TheronV1CdDrive *d)
 }
 static bool dispatch(TheronV1CdDrive *d)
 {
+    if (d->command[0]==0x03u) {
+        /* Beetle PCE scsicd.cpp MakeSense and DoREQUESTSENSE, pinned at
+         * 974fe085a9842be2069afc95beaf469a90e9ae44. The PCE response
+         * contains 18 bytes even when the allocation field is smaller. */
+        memset(d->sector,0,18);
+        d->sector[0]=0x70;
+        d->sector[2]=d->sense_key;
+        d->sector[7]=0x0a;
+        d->sector[12]=d->sense_asc;
+        d->sector[13]=d->sense_ascq;
+        d->sector[14]=d->sense_fru;
+        d->sector_pos=0; d->sector_len=18; d->sectors_left=0;
+        d->sector_pending=false; d->phase=THERON_CD_DATA_IN;
+        d->sense_key=d->sense_asc=d->sense_ascq=d->sense_fru=0;
+        return settle(d);
+    }
     if (d->command[0]==0u) {
         for (unsigned i=1;i<6;i++) if (d->command[i]) goto unsupported;
         d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
@@ -71,6 +87,15 @@ static bool dispatch(TheronV1CdDrive *d)
     if (d->command[0]==0xd8u || d->command[0]==0xd9u || d->command[0]==0xdau) {
         uint8_t status;
         bool completed;
+        /* DoNEC_PCE_PAUSE reports ILLEGAL REQUEST / AUDIO NOT
+         * PLAYING when the CDDA transport is stopped. */
+        if (d->command[0]==0xdau && d->cdda && d->cdda->bound &&
+            d->cdda->live.mode==THERON_CDDA_STOPPED) {
+            d->sense_key=5; d->sense_asc=0x2c;
+            d->sense_ascq=d->sense_fru=0;
+            d->phase=THERON_CD_STATUS; d->db=1; d->req=true;
+            return true;
+        }
         if (!d->cdda || !theron_v1_native_cdda_command(d->cdda,&d->toc,d->now,
                 d->command,&status,&completed)) goto unsupported;
         d->phase=THERON_CD_STATUS; d->db=status; d->req=true;

@@ -3447,7 +3447,8 @@ Implement the $E213 request-sense branch for CD_PAUSE error recovery.
 
 Continue the held-Run native startup from $427B.
 
-Implement the source-supported $03 REQUEST SENSE device response and resume $E213.
+Connect the $E213 REQUEST SENSE response to the timed BIOS handshake and verify
+the remaining CD error paths against the reference.
 
 Verify original JP/US ZIP launches through playable native gameplay. Japanese
 physical subchannel data is unavailable. The native drive derives protocol Q from the pinned CUE.
@@ -3456,7 +3457,7 @@ Continue the held-Run native startup from $4621.
 
 Continue the $466B VDC transfer owner.
 
-Continue the held-Run native startup from $45FE in bank $80.
+Continue the held-Run native startup from $4CBF in bank $82.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.

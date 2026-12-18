@@ -54,8 +54,9 @@ bool theron_v1_native_graphics_4875_step(TheronV1SceneColdMappedBus *b,
         !stack(b,cpu->sp,k,0xd4) || !stack(b,cpu->sp,k+1,0x3a) ||
         !stack(b,cpu->sp,k+2,0x6b) || !stack(b,cpu->sp,k+3,0x6a) ||
         !stack(b,cpu->sp,k+4,0x69) || !stack(b,cpu->sp,k+5,0x81) ||
-        !stack(b,cpu->sp,k+6,0x80) || !stack(b,cpu->sp,k+7,0x4b) ||
-        !stack(b,cpu->sp,k+8,0x46)) return false;
+        !stack(b,cpu->sp,k+6,0x80) ||
+        !((stack(b,cpu->sp,k+7,0x4b) && stack(b,cpu->sp,k+8,0x46)) ||
+          (stack(b,cpu->sp,k+7,0xf4) && stack(b,cpu->sp,k+8,0x45)))) return false;
     uint8_t v;
     for (unsigned i=0;i<n;i++)
         if (!rd(b,(uint16_t)(pc+i),&v) || v!=code[off+i]) return false;

@@ -473,7 +473,8 @@ branch is supported with a guarded $43D6 call, but the paired startup run does
 not take that branch.
 
 The $E213 request-sense path now saves the live command and prepares $03 through
-$E900. The device exchange remains an explicit boundary.
+$E900. The drive provides the reference's 18-byte sense response and clears
+the recorded error on issue. The timed BIOS exchange remains an explicit boundary.
 
 The native launcher reads the original US CloneCD and Japanese Rev 1 multi-bin
 ZIP archives into bounded memory. The Japanese CUE, data tracks and the two
@@ -491,8 +492,9 @@ Japanese subchannel dump. Original US SUB records take precedence for US.
 
 The Japanese archive's central directory is checked for all expected original
 tracks and the CUE before the selected payloads are read. The live held-Run
-path executes the $466B VDC setup, $463B row loop and $4CFE object call through
-$45FE on both regions. The conditional self-modifying TIA path is modeled.
+path executes the $466B VDC setup, $463B row loop and $4CFE/$4D55 object calls
+through the next $4CBF entry on both regions. The conditional self-modifying TIA
+path is modeled.
 Original ZIPs with their canonical names
 are discovered directly under the data directory or its `theron` subdirectory.
 An explicit `--theron-native us|jp` selects a region.
