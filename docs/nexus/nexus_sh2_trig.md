@@ -92,3 +92,13 @@ The high-WRAM snapshot SHA-256 is
 The middle placement word has a separate owner. This capture does not
 establish exact South or West movement, collision decisions, or live
 input scheduling in Firestaff.
+
+Two further runs used Right holds of 127 and 184 frames before the same
+Up input. Their final angles were `0x0063` and `0xc043`, close to South
+and West respectively. The verifier matched 14 consecutive placement
+transitions in each run at scale `0x400`. These angles are not the exact
+cardinal values. The respective trace CSV SHA-256 hashes are
+`e8d228929cee6ef49febdfe4cd7f547e2ba9ea4c98bb319a838c2e026a260bb6`
+and `cdfca05aeb8eed26c4418a31e9a9c6ff37a82ae1a2cdc0cfc18c42981fd8a746`.
+The verifier also rejects a modified placement write in the earlier
+`0x3543` run's trace. The raw captures remain outside Git.
