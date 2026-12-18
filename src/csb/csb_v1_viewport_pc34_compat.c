@@ -7357,11 +7357,11 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     /* ReDMCSB DUNVIEW.C F0128:8357-8370, 8560-8572.
      * MEDIA746 Amiga flips the floor on odd parity and the ceiling on
      * even parity. F31 uses different cached bitmap handling. */
-    if (cfg->runtime_profile &&
+    if (cfg->amiga_background_parity || (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI))
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI)))
         vp.native_floor_ceiling_parity = true;
     if (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||

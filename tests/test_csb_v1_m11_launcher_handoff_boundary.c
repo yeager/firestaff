@@ -1984,6 +1984,7 @@ static void expect_amiga_entrance_micro_map(M11_GameViewState *view,
     };
     unsigned char actual[320u * 200u], expected[320u * 200u];
     CSB_V1_ViewportConfig cfg;
+    static CSB_V1_RuntimeProfile reference_runtime;
     int previous_step, previous_delay;
     int mismatches = 0;
     if (!screen || !screen->pixels) {
@@ -2005,6 +2006,10 @@ static void expect_amiga_entrance_micro_map(M11_GameViewState *view,
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = test_amiga_entrance_graphic;
     cfg.graphic_provider_user_data = view;
+    /* Select Amiga F0128 independently of the startup-only option.
+     * No campaign runtime state participates in this reference view. */
+    reference_runtime.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    cfg.runtime_profile = &reference_runtime;
     csb_v1_viewport_render_frame(&cfg, 2, 2, 0);
     /* At step 63 the remaining door strip is outside this viewport. */
     for (int y = 33; y < 169; ++y)

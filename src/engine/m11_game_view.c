@@ -16352,6 +16352,9 @@ static void m11_csb_draw_amiga_entrance_micro_viewport(
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = m11_csb_amiga_entrance_graphic_provider;
     cfg.graphic_provider_user_data = state;
+    /* DUNVIEW.C F0128:8357-8375,8418-8439 flips the ceiling at
+     * even parity. F0797 uses a temporary map without a live runtime. */
+    cfg.amiga_background_parity = 1;
     csb_v1_viewport_render_frame(&cfg, CSB_V1_F0797_VIEW_DIRECTION_SOUTH_PC34,
                                 CSB_V1_F0797_VIEW_X_PC34,
                                 CSB_V1_F0797_VIEW_Y_PC34);
