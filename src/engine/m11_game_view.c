@@ -104,6 +104,7 @@ enum {
 #include "csb_v1_atari_st_animation_assets.h"
 #include "m11_csb_atari_st_fade.h"
 #include "m11_csb_amiga_credits_fade.h"
+#include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_atari_entrance_viewport.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
@@ -45494,9 +45495,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
                 /* ENTRANCE.C F0438 starts C03 immediately and every 40
                  * vertical blanks while the entrance doors open. */
-                if ((state->csbState.startup_entrance_opening_step == 1 ||
-                     state->csbState.startup_entrance_opening_step == 21) &&
-                    state->csbState.startup_entrance_opening_delay_ticks == 0) {
+                if (m11_csb_amiga_entrance_rattle_due(
+                        state->csbState.startup_entrance_opening_step,
+                        state->csbState.startup_entrance_opening_delay_ticks)) {
                     m11_csb_emit_amiga_entrance_sound(
                         state, CSB_AMIGA_ENTRANCE_RATTLE);
                 }

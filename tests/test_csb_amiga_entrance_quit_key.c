@@ -1,5 +1,6 @@
 #include "m11_csb_amiga_credits_input.h"
 #include "m11_csb_amiga_credits_fade.h"
+#include "m11_csb_amiga_entrance_timing.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -35,6 +36,13 @@ int main(void) {
     int failures = 0;
     failures += check_amiga_credit_palette_steps();
 #define CHECK(e) do { if (!(e)) { fprintf(stderr,"FAIL line %d\n",__LINE__); ++failures; } } while (0)
+    /* ENTRANCE.C F0438 resets the rattle deadline to current VBL + 40.
+     * Each of the 64 A31/A35 composites occupies two source VBlanks. */
+    for (int step = 1; step <= 64; ++step) {
+        CHECK(m11_csb_amiga_entrance_rattle_due(step, 0) ==
+              ((step - 1) % 20 == 0));
+        CHECK(!m11_csb_amiga_entrance_rattle_due(step, 20));
+    }
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;
