@@ -9916,23 +9916,34 @@ static void expect_amiga_language_graphics(const CSB_V1_BootProfile *profile,
 static void check_amiga_language_graphics_rollback(CSB_V1_BootProfile *profile)
 {
     uint8_t *copy, *original;
-    size_t size;
+    size_t size, original_size;
     char dungeon_md5[sizeof(profile->dungeon_md5)];
-    if (!profile || profile->amiga_language_index != 0u ||
-        !(original = profile->media_graphics_bytes) ||
-        (size = profile->media_graphics_size) < 4u + 2u * 738u ||
-        size > 32u * 1024u * 1024u) {
+    if (!profile || profile->amiga_language_index != 0u) {
         expect_true(0, "Amiga rollback test has the selected original graphics");
         return;
     }
-    copy = (uint8_t *)malloc(size);
-    if (!copy) { expect_true(0, "Amiga rollback test allocates a private copy"); return; }
-    memcpy(copy, original, size);
+    original = profile->media_graphics_bytes;
+    original_size = size = profile->media_graphics_size;
+    copy = NULL;
+    /* Loose A33 packages load GRAPHICS.DAT from graphics_path. Archive
+     * packages retain the same source in media_graphics_bytes. */
+    if (original && size <= 32u * 1024u * 1024u) {
+        copy = (uint8_t *)malloc(size);
+        if (copy) memcpy(copy, original, size);
+    } else if (!original) {
+        (void)asset_read_path_alloc(profile->graphics_path, &copy, &size);
+    }
+    if (!copy || size < 4u + 2u * 738u || size > 32u * 1024u * 1024u) {
+        free(copy);
+        expect_true(0, "Amiga rollback test has the selected original graphics");
+        return;
+    }
     memcpy(dungeon_md5, profile->dungeon_md5, sizeof(dungeon_md5));
     /* MEMORY.C G2004 French C700 is record 737. Zero its compressed
      * length without modifying any original data or the English record. */
     copy[4u + 2u * 737u] = copy[5u + 2u * 737u] = 0u;
     profile->media_graphics_bytes = copy;
+    profile->media_graphics_size = size;
     {
         int bound = csb_v1_boot_bind_amiga_startup_language(profile, 1u);
         expect_true(!bound && profile->amiga_language_index == 0u &&
@@ -9943,6 +9954,7 @@ static void check_amiga_language_graphics_rollback(CSB_V1_BootProfile *profile)
                     "Invalid French C700 restores the English Amiga world and text");
     }
     profile->media_graphics_bytes = original;
+    profile->media_graphics_size = original_size;
     free(copy);
 }
 
