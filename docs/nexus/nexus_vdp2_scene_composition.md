@@ -54,8 +54,12 @@ matching WorkRAM snapshot. Other palette banks remain independently owned.
 `nexus_v1_vdp2_scene_compose_gameplay` accepts a native VDP1 word
 surface and independently verified, same-state VDP2 memory and registers.
 It uses the bounded NBG0/NBG1/NBG2 profile verified at gameplay frame 300.
-NBG0 supports integer bitmap scroll with wrapping at the selected bitmap
+NBG0 supports 11.8 scroll coordinates and 3.8 zoom increments with wrapping at the selected bitmap
 dimensions of 512 or 1024 by 256 or 512 pixels.
+The gameplay adapter assumes these registers remain constant throughout the
+frame and that the fractional accumulators start at zero. Per-line register
+changes require the separate row-state path. Mosaic and line or cell scroll
+are rejected for the affected layers.
 Its bitmap base comes from MPOFN in 0x20000-byte units, with VRAM
 addresses wrapped to the 512 KiB capture space.
 The 8bpp bitmap also supports BMPNA palette banks and the NBG0 CRAOFA
@@ -66,7 +70,7 @@ name and its priority metadata. The NBG1 layer decoder supports 4bpp and 8bpp.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
 The real-data regression also perturbs the scroll and map registers over
-authentic VRAM to exercise all four NBG0 bitmap sizes, eight base selections, palette and CRAM
+authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
 offset combinations, all four map selectors and both NBG1 formats.
 These perturbed states are diagnostic cases, not captured frames.
 Unsupported color calculation and shadow cases are rejected.

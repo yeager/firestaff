@@ -90,6 +90,21 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
         }
     }
     regs[0x29] &= 0xf3U;
+    for (base = 0; base < 4U; ++base) {
+        static const unsigned increments[] = {0x080U, 0x180U, 0x240U, 0x3ffU};
+        unsigned ix = increments[base], iy = increments[3U - base];
+        regs[0x72] = 0x80; regs[0x73] = 0;
+        regs[0x76] = 0x40; regs[0x77] = 0;
+        regs[0x79] = (uint8_t)(ix >> 8U); regs[0x7a] = (uint8_t)ix; regs[0x7b] = 0;
+        regs[0x7d] = (uint8_t)(iy >> 8U); regs[0x7e] = (uint8_t)iy; regs[0x7f] = 0;
+        if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+            !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed)) goto done;
+        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+            unsigned sx = ((900U * 256U + 0x80U + x * ix) >> 8U) & 511U;
+            unsigned sy = ((460U * 256U + 0x40U + y * iy) >> 8U) & 255U;
+            if (plane->index_buffer[y * NEXUS_FB_W + x] != vram[sy * 512U + sx]) goto done;
+        }
+    }
     for (base = 0; base < 16U; ++base) {
         unsigned palette = base & 7U, offset = (palette * 3U) & 7U;
         unsigned mask = base < 8U ? 0x3ffU : 0x7ffU;
@@ -104,6 +119,16 @@ static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
             if (index && plane->rgba_buffer[x] != expanded_rgb555(word_at(cram + color * 2U)))
                 goto done;
         }
+    }
+    for (base = 0; base < 4U; ++base) {
+        regs[0x9b] = (uint8_t)(1U << base);
+        if (nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+            nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed)) goto done;
+    }
+    regs[0x9b] = 0;
+    for (base = 0; base < 3U; ++base) {
+        regs[0x23] = (uint8_t)(1U << base);
+        if (nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed)) goto done;
     }
     ok = 1;
 done:

@@ -541,7 +541,7 @@ static int decode_verified_nbg2_tilemap_plane(
     craofa = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
     ramctl = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET);
     cram_mode = (ramctl >> 12U) & 3U;
-    if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
+    if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U || (NBG2_REG(0x22U) & 4U) ||
         chctlb != 0x0002U || pncnc != 0x0000U || cram_mode >= 2U ||
         (plsz & 0x0030U) != 0U ||
         (NBG2_REG(0xfaU) & 7U) != 4U) {
@@ -651,6 +651,7 @@ static int decode_verified_nbg0_bitmap_plane(
     uint16_t craofa;
     unsigned int y, scroll_x, scroll_y, cram_mode, palette_base, cram_offset;
     unsigned int bitmap_width, bitmap_height;
+    unsigned int increment_x, increment_y;
     unsigned int x;
 
     memset(&receipt, 0, sizeof(receipt));
@@ -672,12 +673,15 @@ static int decode_verified_nbg0_bitmap_plane(
     craofa = NBG0_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
     cram_mode = (NBG0_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET) >> 12U) & 3U;
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
+        (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
         (chctla & ~0x000cU) != 0x1013U || (bmpna & 0x30U) != 0U || (mpofn & ~0x0777U) != 0U ||
         cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
-        (NBG0_REG(0x70U) & 0xf800U) != 0U || NBG0_REG(0x72U) != 0U ||
-        (NBG0_REG(0x74U) & 0xf800U) != 0U || NBG0_REG(0x76U) != 0U ||
-        NBG0_REG(0x78U) != 1U || NBG0_REG(0x7aU) != 0U ||
-        NBG0_REG(0x7cU) != 1U || NBG0_REG(0x7eU) != 0U) {
+        (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x72U) & 0xffU) ||
+        (NBG0_REG(0x74U) & 0xf800U) || (NBG0_REG(0x76U) & 0xffU) ||
+        (NBG0_REG(0x78U) & 0xfff8U) || (NBG0_REG(0x7aU) & 0xffU) ||
+        (NBG0_REG(0x7cU) & 0xfff8U) || (NBG0_REG(0x7eU) & 0xffU) ||
+        (!NBG0_REG(0x78U) && !NBG0_REG(0x7aU)) ||
+        (!NBG0_REG(0x7cU) && !NBG0_REG(0x7eU))) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
@@ -687,8 +691,10 @@ static int decode_verified_nbg0_bitmap_plane(
     receipt.nbg0_bitmap_mode = 1;
     receipt.colour_code_256 = 1;
     receipt.bitmap_vram_offset = (int)((mpofn & 7U) << 17U);
-    scroll_x = NBG0_REG(0x70U) & 0x7ffU;
-    scroll_y = NBG0_REG(0x74U) & 0x7ffU;
+    scroll_x = (NBG0_REG(0x70U) << 8U) | (NBG0_REG(0x72U) >> 8U);
+    scroll_y = (NBG0_REG(0x74U) << 8U) | (NBG0_REG(0x76U) >> 8U);
+    increment_x = (NBG0_REG(0x78U) << 8U) | (NBG0_REG(0x7aU) >> 8U);
+    increment_y = (NBG0_REG(0x7cU) << 8U) | (NBG0_REG(0x7eU) >> 8U);
     palette_base = (bmpna & 7U) << 8U;
     cram_offset = (craofa & 7U) << 8U;
     bitmap_width = (chctla & 8U) ? 1024U : 512U;
@@ -696,8 +702,8 @@ static int decode_verified_nbg0_bitmap_plane(
     for (y = 0U; y < NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT; ++y) {
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
             size_t source = ((size_t)receipt.bitmap_vram_offset +
-                (size_t)((y + scroll_y) & (bitmap_height - 1U)) * bitmap_width +
-                ((x + scroll_x) & (bitmap_width - 1U))) & 0x7ffffU;
+                (size_t)(((y * increment_y + scroll_y) >> 8U) & (bitmap_height - 1U)) * bitmap_width +
+                (((x * increment_x + scroll_x) >> 8U) & (bitmap_width - 1U))) & 0x7ffffU;
             size_t destination = (size_t)y *
                 NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + x;
             uint8_t index = vdp2_vram[source];
@@ -781,7 +787,7 @@ static int decode_verified_nbg1_tilemap_plane(
     bpp = ((chctla >> 12U) & 3U) == 0U ? 4 :
         (((chctla >> 12U) & 3U) == 1U ? 8 : 0);
     /* NBG1 SCRCTL bits 8..11 enable unimplemented scroll/zoom modes. */
-    if (NBG1_REG(0x00U) != 0x8000U || (bgon & 0x0002U) == 0U ||
+    if (NBG1_REG(0x00U) != 0x8000U || (NBG1_REG(0x22U) & 2U) || (bgon & 0x0002U) == 0U ||
         (bgon & 0x0200U) != 0U || (bgon & ~0x1f3fU) != 0U || (chctla & 0x0200U) != 0U ||
         (bgon & 0x0030U) == 0x0030U || (scrctl & 0x0f00U) != 0U ||
         (chctla & 0x0100U) != 0U || bpp == 0 || cram_mode >= 2 ||
@@ -1070,10 +1076,6 @@ static int compose_verified_priority_stack(
         spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
         STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
         STACK_REG(0xf6U) != 0x0706U ||
-        (STACK_REG(0x70U) & 0xf800U) || STACK_REG(0x72U) ||
-        (STACK_REG(0x74U) & 0xf800U) || STACK_REG(0x76U) ||
-        STACK_REG(0x78U) != 1U || STACK_REG(0x7aU) ||
-        STACK_REG(0x7cU) != 1U || STACK_REG(0x7eU) ||
         (STACK_REG(0x80U) & 0xf800U) || STACK_REG(0x82U) ||
         (STACK_REG(0x84U) & 0xf800U) || STACK_REG(0x86U) ||
         STACK_REG(0x88U) != 1U || STACK_REG(0x8aU) ||
