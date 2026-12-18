@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore the CSB FM Towns rest viewport and disabled-menu hatching.
+- Use source character spacing for CSB Latin messages.
+- Document the remaining CSB Amiga automatic language-selection gap.
+
 - Preserve source rank spacing in CSB Atari statistics.
 - Correct CSB Atari original-media assertions for door crops, HUD colors, resting and food panels.
 

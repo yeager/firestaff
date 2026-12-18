@@ -4035,3 +4035,18 @@ source food-panel no-op and scroll-to-food transition are distinguished.
 The Atari statistics renderer now uses the shared source rank formatter,
 including the padded rank field. The formatter test covers all 60 rank and
 skill combinations. Full interactive visual parity remains unverified.
+
+## CSB FM Towns rest and source text spacing
+
+F31E/J now clear the viewport during rest and draw the native centered
+WAKE UP or Japanese label. Disabled menus use the native hatch regions.
+The Japanese raster test reads a configured ROM or uses a deterministic
+test font. The targeted F0379 test passed in both languages on trv2.
+
+CSB Latin message rows now use the source six-pixel character stride.
+An incremental linked test passed the stride check. A/B comparisons
+found no new failure lines in the older F31 and message test baselines.
+The full F31 handoff suite remains non-green.
+
+The A35M automatic language marker behavior is documented in
+[CSB Amiga startup language](docs/csb/csb_amiga_startup_language.md).

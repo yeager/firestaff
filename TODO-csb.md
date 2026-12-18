@@ -2990,3 +2990,14 @@ original frames. The native source order is covered by synthetic tests.
 Extend D0 side teleporter fields to scenes with dynamic effects and ceiling
 pits, then compare matching original frames.
 Run the updated F31 action icon final-pixel test against original media.
+
+## CSB FM Towns full handoff verification
+
+Resolve the remaining F31 handoff fixture failures, including the missing
+CDDA CUE/IMG media in the extracted test tree. The targeted rest-view
+checks pass in English and Japanese. Verify the complete suite and compare
+interactive frames before claiming full visual parity.
+
+The A35M source remembers the startup language through writable disk
+markers. A separate application setting would be needed to reproduce this
+without modifying original media. See the startup-language note in docs/csb.
