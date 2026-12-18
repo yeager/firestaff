@@ -15834,7 +15834,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (palette_index > 5) palette_index = 5;
     memset(framebuffer, 0, (size_t)framebuffer_width *
                            (size_t)framebuffer_height);
-    if (!state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
+    if (!state->resting && !profile->runtime.csbwin_party_sleeping &&
+        !state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
         /* GAMELOOP.C reaches F0128 before MENUDRAW.C restores C013/C010.
          * A failed viewport transaction leaves the native HUD fragment
@@ -15973,6 +15974,25 @@ static int m11_csb_present_amiga_runtime_surface(
     }
     m11_csb_draw_amiga_damage(state, profile, framebuffer,
                               framebuffer_width, framebuffer_height);
+    /* COMMAND.C F0379 clears G0296 and writes C006. F0097 with
+     * C2 presents that bitmap without drawing a fresh dungeon view. */
+    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+        const char *text = "WAKE UP";
+        int x, y;
+        m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
+                      0, 33, 224, 136, 0u);
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+            text = csb_v1_runtime_language_text_c700(&profile->runtime, 19u);
+        if (text && state->originalFontAvailable &&
+            M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695 &&
+            csb_v1_media720_f0379_rest_text_origin(state->csbAmigaLayout696,
+                state->csbAmigaLayout696Size, 1, strlen(text), &x, &y))
+            for (int i = 0; text[i]; ++i)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebuffer_width, framebuffer_height, x + 6*i, 33 + y,
+                    (unsigned char)text[i], 4u, 0, 1);
+    }
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.

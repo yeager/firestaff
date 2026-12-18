@@ -166,6 +166,10 @@ int csb_v1_fmtowns_f0342_english_text_origin(
 
 /* F0648 resolves a Latin text bitmap against a native viewport zone.
  * Also supports F0649 magic-map symbols C615..C618. */
+/* F0379/F0649 centered rest-screen text in the native viewport. */
+int csb_v1_media720_f0379_rest_text_origin(
+    const uint8_t *layout, size_t size, int be, size_t length, int *x, int *y);
+
 int csb_v1_media720_f0648_text_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone,
     size_t text_length, int *out_x, int *out_y);

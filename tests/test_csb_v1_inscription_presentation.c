@@ -516,8 +516,27 @@ static void test_f31_music_button(void)
           "F31 rejects mismatched music dimensions");
 }
 
+static void test_f0379_rest_center(void)
+{
+    unsigned char layout[8 + 4 * 8] = {0};
+    int x, y;
+    put16_be(layout, 0xfc0d); put16_be(layout + 2, 1);
+    put16_be(layout + 4, 3); put16_be(layout + 6, 6);
+    put16_be(layout + 8, 9); put16_be(layout + 12, 224); put16_be(layout + 14, 136);
+    put16_be(layout + 16, 1); put16_be(layout + 18, 3);
+    put16_be(layout + 24, 1); put16_be(layout + 26, 3);
+    put16_be(layout + 32, 10); put16_be(layout + 34, 4);
+    check(csb_v1_media720_f0379_rest_text_origin(layout, sizeof(layout), 1, 7, &x, &y)
+          && x == 91 && y == 65, "F0379 WAKE UP uses centered C006");
+    check(csb_v1_media720_f0379_rest_text_origin(layout, sizeof(layout), 1, 6, &x, &y)
+          && x == 94 && y == 65, "F0379 even text width uses source rounding");
+    check(!csb_v1_media720_f0379_rest_text_origin(layout, sizeof(layout)-1, 1, 7, &x, &y),
+          "F0379 rejects truncated layout");
+}
+
 int main(void)
 {
+    test_f0379_rest_center();
     test_f31_music_button();
     test_f31_floor_click_boxes();
     test_f31_wall_knock();
