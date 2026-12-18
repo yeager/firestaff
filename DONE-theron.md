@@ -14998,3 +14998,11 @@ this routine and complete dungeon play remain unverified.
 The native standard-pad frontend retains ordered direction and mouse-button
 edges for turn chords and clears pending input on focus loss. Tests cover
 both event orders, aliases and focus regain before the next pad read.
+
+## 2026-12-18 — follow the stage stream bank swap
+
+The native $4A1B path reads the live ID $50 stream and follows $4F5E through
+$313F and the nonzero $3607 branch. The $3625 bank-save and mapper calls retain
+the live bank values and validate the nested return frames. Original JP and
+US ZIP tests reach $3583 after the bank swap. The optional test checks the
+stream writes, saved banks and JSR return word.

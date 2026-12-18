@@ -958,3 +958,8 @@ movement. The next caller and complete interactive play remain open.
 The standard-pad frontend preserves ordered keyboard and pointer edges for
 turn chords and clears pending input on focus loss. This remains separate from
 the optional physical PC Engine mouse mode.
+
+The optional post-$4A1B ZIP test follows the live ID $50 stream through
+$4F5E, $313F and the $3607 nonzero branch. It reaches $3583 after $3625
+saves and remaps the banks, with the nested return frames checked. Dungeon
+entry and interactive play remain unverified.

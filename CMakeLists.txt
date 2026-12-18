@@ -72413,6 +72413,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_zip_stage_${region} PROPERTIES
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
+    # Follow the live ID $50 caller through the shared stage initializer.
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_zip_post4a1b_${region}
+            COMMAND test_theron_v1_native_zip_stage ${region})
+        set_tests_properties(theron_v1_native_zip_post4a1b_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_POST_4A1B=1"
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
+    endforeach()
     add_test(NAME theron_v1_native_pointer_fallback
         COMMAND test_theron_v1_native_jp_zip_frontend --pointer-only)
     set_tests_properties(theron_v1_native_pointer_fallback PROPERTIES LABELS "theron;input")

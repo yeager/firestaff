@@ -3651,3 +3651,9 @@ dungeon scanout and interactive keyboard and mouse play against original media.
 Continue the source caller at $4720 JP and $4726 US after the native direction
 RTS. Verify the startup path reaches the dungeon and exercise keyboard and
 mouse movement through the real frontend with original media.
+
+## 2026-12-18 — continue after the stage bank swap
+
+The paired original ZIP replay reaches $3583 with the live bank shadows and
+return frame. Continue the source caller and verify dungeon scanout and
+interactive movement with original media.
