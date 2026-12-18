@@ -1,11 +1,67 @@
 #include "theron_v1_native_boot_pointer.h"
+#include "theron_v1_native_irq_scroll.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* Check the instruction runner against an independent expression of the
+ * source's bit operations. Original media bytes supply varied test inputs. */
+static void check_sprite(FILE *f,unsigned sector)
+{
+    uint8_t code[75],call[3],irqcall[3],input[128];
+    struct { unsigned addr; uint8_t *dst; unsigned size; } spans[]={
+        {0x5823,code,sizeof code},{0x576c,call,sizeof call},
+        {0x49cf,irqcall,sizeof irqcall},{0x5823,input,sizeof input}};
+    for (unsigned j=0;j<sizeof spans/sizeof spans[0];j++)
+        for (unsigned i=0;i<spans[j].size;i++) {
+            unsigned u=sector*2048u+0x143u+spans[j].addr+i-0x4943u;
+            assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+            assert(fread(spans[j].dst+i,1,1,f)==1);
+        }
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x82-0x68)*8192;
+    memcpy(cd+base+0x1823,code,sizeof code);
+    memcpy(cd+base+0x176c,call,sizeof call);
+    memcpy(cd+base+0x9cf,irqcall,sizeof irqcall);
+    memcpy(cd+base+0x18e0,input,sizeof input);
+    cd[base+0x18dc]=8;
+    ram[0x42]=0xe0; ram[0x43]=0x58;
+    ram[0x1fc]=0x6e; ram[0x1fd]=0x57;
+    ram[0x1fe]=0xd1; ram[0x1ff]=0x49;
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x82,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu cpu={.pc=0x5823,.sp=0xfb,.p=4};
+    unsigned cycles,steps=0;
+    cd[base+0x1823]^=1;
+    assert(!theron_v1_native_irq_sprite_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x5823 && cpu.sp==0xfb);
+    cd[base+0x1823]^=1;
+    while(cpu.pc!=0x576f && steps++<10000)
+        assert(theron_v1_native_irq_sprite_step(&bus,&cpu,&cycles) && cycles);
+    assert(steps<10000 && cpu.pc==0x576f && cpu.sp==0xfd && cpu.y==0x80);
+    for (unsigned i=0;i<sizeof input;i+=2) {
+        uint8_t low=input[i],high=input[i+1];
+        uint8_t packed=(low&7u) ? (uint8_t)((low&7u)-1u) : 0;
+        if (low&0x38u) packed|=(uint8_t)((low&0x38u)-8u);
+        uint8_t shifted=(uint8_t)((low>>1)|((high&1u)<<7));
+        uint8_t top=shifted&0xe0u, out_hi=0;
+        if (top) {
+            packed|=(uint8_t)((top-0x20u)<<1);
+            out_hi=(uint8_t)((top-0x20u)>>7);
+        }
+        assert(cd[base+0x18e0+i]==packed);
+        assert(cd[base+0x18e0+i+1]==out_hi);
+    }
+    free(cd);
+}
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
+    check_sprite(f,sector);
     assert(!fseek(f,(long)sector*2352+960,SEEK_SET));
     uint8_t bytes[96],selector[8]; assert(fread(bytes,1,sizeof bytes,f)==sizeof bytes);
     assert(!fseek(f,(long)(sector-8)*2352+0x76e,SEEK_SET));

@@ -1,5 +1,13 @@
 # Theron native launch ownership
 
+## Callback reentry and sprite generation
+
+The held-Run path reaches the repeated regional callback at JP $5630
+and US $55B6. The idle VBlank service executes the live sprite generator
+and returns through $5785. A reference trace shows an outstanding
+IRQ-delivery difference during row composition. Dungeon play remains
+unverified.
+
 ## Regional callbacks and VDC waits
 
 The held-Run path reaches JP $563E and US $55C4 after the regional

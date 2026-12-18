@@ -74,7 +74,9 @@ bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *b,
     static const uint8_t service[]={
         0x9c,0xc7,0x27,0xad,0xdc,0x58,0x3a,0x8d,0xdc,0x58,
         0xf0,0x23,0xad,0xde,0x58,0x85,0x42,0xad,0xdf,0x58,
-        0x85,0x43,0x20,0x23,0x58};
+        0x85,0x43,0x20,0x23,0x58,0xa9,0x80,0x18,0x65,0x42,
+        0x85,0x42,0x90,0x02,0xe6,0x43,0xa5,0x42,0x8d,0xde,0x58,
+        0xa5,0x43,0x8d,0xdf,0x58,0x60};
     static const uint8_t caller[]={0x20,0x0a,0x57};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
@@ -82,7 +84,7 @@ bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *b,
         b->mpr[5]!=(uint8_t)(b->mpr[3]+2u) ||
         b->mpr[6]!=(uint8_t)(b->mpr[3]+3u)) return false;
     bool fg=cpu->pc>=0x5732u && cpu->pc<=0x574cu;
-    bool irq=cpu->pc>=0x5756u && cpu->pc<=0x576cu;
+    bool irq=cpu->pc>=0x5756u && cpu->pc<=0x5784u;
     if (!fg && !irq) return false;
     if (fg) {
         static const uint8_t stack[]={0xd4,0x3a,0x6b,0x6a,0x69,0x81,0x80,
@@ -100,7 +102,7 @@ bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *b,
         (irq && !bytes(b,0x5756,service,sizeof service))) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
-    uint8_t lo,hi;
+    uint8_t v,lo,hi;
     switch(c.pc) {
     case 0x5732: case 0x5737: case 0x5742:
         c.a=c.pc==0x5732 ? 8u : c.pc==0x5737 ? 9u : 0x82u;
@@ -138,6 +140,150 @@ bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *b,
     case 0x576c:
         if (!push(b,&c,0x57) || !push(b,&c,0x6e)) return false;
         c.pc=0x5823; n=7; break;
+    case 0x576f: c.a=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x5771: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x5772: {
+        if (!rd(b,0x2042,&v)) return false;
+        unsigned sum=(unsigned)c.a+v+(c.p&1u);
+        uint8_t result=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            ((~(c.a^v)&(c.a^result)&0x80u) ? 0x40u : 0u));
+        c.a=result; nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0x5774: case 0x577c: case 0x5781:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x5774 ? 0x2042 :
+            c.pc==0x577c ? 0x58de : 0x58df,c.a)) return false;
+        c.pc+=c.pc==0x5774 ? 2 : 3; n=c.pc==0x5776 ? 4 : 5; break;
+    case 0x5776:
+        c.pc=(c.p&1u) ? 0x5778 : 0x577a; n=(c.p&1u) ? 2 : 4; break;
+    case 0x5778:
+        if (!rd(b,0x2043,&v) || !theron_v1_scene_cold_bus_write(b,0x2043,++v))
+            return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0x577a: case 0x577f:
+        if (!rd(b,c.pc==0x577a ? 0x2042 : 0x2043,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x5784:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi) || lo!=0xd1 || hi!=0x49)
+            return false;
+        c.pc=0x49d2; n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
+/* The $5823 generator transforms 64 pairs in the live sprite buffer.
+ * Each instruction is stepped while IRQs remain masked by the caller.
+ * Its pointer and both return frames are checked before any writes. */
+static bool indirect42(TheronV1SceneColdMappedBus *b,uint8_t y,uint16_t *addr)
+{
+    uint8_t lo,hi;
+    if (!rd(b,0x2042,&lo) || !rd(b,0x2043,&hi)) return false;
+    *addr=(uint16_t)((lo|((uint16_t)hi<<8))+y);
+    return true;
+}
+static void carry(TheronV1ColdCpu *c,unsigned v)
+{ c->p=(uint8_t)((c->p&~1u)|(v&1u)); }
+bool theron_v1_native_irq_sprite_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0xa2,0x40,0xc2,0xda,0x5a,0x64,0x38,0x64,0x39,0xb1,0x42,
+        0x29,0x07,0xf0,0x03,0x3a,0x85,0x38,0xb1,0x42,0x29,0x38,
+        0xf0,0x07,0x38,0xe9,0x08,0x05,0x38,0x85,0x38,0xb1,0x42,
+        0x85,0x39,0xc8,0xb1,0x42,0x4a,0x66,0x39,0xa5,0x39,0x64,
+        0x39,0x29,0xe0,0xf0,0x0a,0x38,0xe9,0x20,0x0a,0x26,0x39,
+        0x05,0x38,0x85,0x38,0x7a,0xa5,0x38,0x91,0x42,0xc8,0xa5,
+        0x39,0x91,0x42,0xc8,0xfa,0xca,0xd0,0xb9,0x60};
+    static const uint8_t caller[]={0x20,0x23,0x58};
+    static const uint8_t irqcaller[]={0x20,0x0a,0x57};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        !(cpu->p&4u) || cpu->pc<0x5823u || cpu->pc>0x586du ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[7]!=0 || b->mpr[4]!=(uint8_t)(b->mpr[3]+1u) ||
+        b->mpr[5]!=(uint8_t)(b->mpr[3]+2u) ||
+        b->mpr[6]!=(uint8_t)(b->mpr[3]+3u)) return false;
+    unsigned depth=cpu->pc>=0x5828u && cpu->pc<=0x585eu ? 2u :
+        cpu->pc==0x5827u || (cpu->pc>=0x585fu && cpu->pc<=0x5869u) ? 1u : 0u;
+    if (!frame(b,cpu->sp,depth,0x576e) || !frame(b,cpu->sp,depth+2u,0x49d1) ||
+        !bytes(b,0x576c,caller,sizeof caller) || !bytes(b,0x49cf,irqcaller,sizeof irqcaller) ||
+        !bytes(b,0x5823,code,sizeof code)) return false;
+    uint8_t lo,hi,count;
+    if (!rd(b,0x2042,&lo) || !rd(b,0x2043,&hi) || !rd(b,0x58dc,&count) ||
+        count<1u || count>8u ||
+        (uint16_t)(lo|((uint16_t)hi<<8))!=(uint16_t)(0x58e0u+(8u-count)*0x80u))
+        return false;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,w;
+    uint16_t addr;
+    unsigned n;
+    switch(c.pc) {
+    case 0x5823: c.x=0x40; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0x5825: c.y=0; ++c.pc; n=2; break;
+    case 0x5826: case 0x5827:
+        if (!push(b,&c,c.pc==0x5826 ? c.x : c.y)) return false;
+        ++c.pc; n=3; break;
+    case 0x5828: case 0x582a: case 0x584e:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x5828 ? 0x2038 : 0x2039,0))
+            return false;
+        c.pc+=2; n=4; break;
+    case 0x582c: case 0x5835: case 0x5842: case 0x5847:
+        if (!indirect42(b,c.y,&addr) || !rd(b,addr,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x582e: case 0x5837: case 0x5850:
+        c.a&=c.pc==0x582e ? 7u : c.pc==0x5837 ? 0x38u : 0xe0u;
+        nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x5830: case 0x5839: case 0x5852: case 0x586b: {
+        bool take=c.pc==0x586b ? !(c.p&2u) : (c.p&2u)!=0;
+        uint16_t dest=c.pc==0x5830 ? 0x5835 : c.pc==0x5839 ? 0x5842 :
+            c.pc==0x5852 ? 0x585e : 0x5826;
+        c.pc=take ? dest : (uint16_t)(c.pc+2u); n=take ? 4u : 2u; break;
+    }
+    case 0x5832: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x5833: case 0x5840: case 0x5844: case 0x585c:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x5844 ? 0x2039 : 0x2038,c.a))
+            return false;
+        c.pc+=2; n=4; break;
+    case 0x583b: case 0x5854: c.p|=1u; ++c.pc; n=2; break;
+    case 0x583c: case 0x5855: {
+        uint8_t sub=c.pc==0x583c ? 8u : 0x20u;
+        unsigned sum=(unsigned)c.a+(uint8_t)~sub+(c.p&1u);
+        uint8_t result=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            (((c.a^sub)&(c.a^result)&0x80u) ? 0x40u : 0u));
+        c.a=result; nz(&c,c.a); c.pc+=2; n=2; break;
+    }
+    case 0x583e: case 0x585a:
+        if (!rd(b,0x2038,&v)) return false;
+        c.a|=v; nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x5846: case 0x5863: case 0x5868:
+        ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x5849:
+        carry(&c,c.a); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x584a: case 0x5858:
+        if (!rd(b,0x2039,&v)) return false;
+        w=c.p&1u;
+        if (c.pc==0x584a) { carry(&c,v); v=(uint8_t)((v>>1)|(w<<7)); }
+        else { carry(&c,v>>7); v=(uint8_t)((v<<1)|w); }
+        if (!theron_v1_scene_cold_bus_write(b,0x2039,v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0x584c: case 0x585f: case 0x5864:
+        if (!rd(b,c.pc==0x585f ? 0x2038 : 0x2039,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x5857:
+        carry(&c,c.a>>7); c.a<<=1; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x585e: case 0x5869:
+        if (!pop(b,&c,c.pc==0x585e ? &c.y : &c.x)) return false;
+        nz(&c,c.pc==0x585e ? c.y : c.x); ++c.pc; n=4; break;
+    case 0x5861: case 0x5866:
+        if (!indirect42(b,c.y,&addr) || !theron_v1_scene_cold_bus_write(b,addr,c.a))
+            return false;
+        c.pc+=2; n=7; break;
+    case 0x586a: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x586d:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi) || lo!=0x6e || hi!=0x57)
+            return false;
+        c.pc=0x576f; n=7; break;
     default: return false;
     }
     *cpu=c; *cycles=n; return true;

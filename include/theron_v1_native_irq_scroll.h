@@ -8,4 +8,7 @@ bool theron_v1_native_irq_scroll_step(TheronV1SceneColdMappedBus *,
 /* Foreground $5732 transfer setup and IRQ $5756 service. */
 bool theron_v1_native_vdc_wait_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* Step the $5823 sprite generator called by the live VBlank service. */
+bool theron_v1_native_irq_sprite_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif

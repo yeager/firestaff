@@ -1,3 +1,10 @@
+## 2026-12-18 — advance callback reentry and sprite generation
+
+The held-Run path reaches the repeated regional callback at JP $5630
+and US $55B6. The idle VBlank service executes the live $5823 sprite
+generator and returns through $5785. An independent bit-expression test
+checks all 64 sprite pairs against original-media inputs.
+
 ## 2026-12-18 — advance regional callbacks and VDC waits
 
 The held-Run path executes the source-owned callback and nested regional

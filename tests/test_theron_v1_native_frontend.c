@@ -242,7 +242,15 @@ int main(int argc,char **argv)
             jp ? 0x55d0 : 0x5556,jp ? 0x5609 : 0x558f,
             jp ? 0x5630 : 0x55b6,jp ? 0x5670 : 0x55f6,
             jp ? 0x551a : 0x54a0,jp ? 0x5675 : 0x55fb,
-            jp ? 0x563e : 0x55c4};
+            jp ? 0x563e : 0x55c4,
+            jp ? 0x5669 : 0x55ef,jp ? 0x5662 : 0x55e8,
+            jp ? 0x5647 : 0x55cd,jp ? 0x565a : 0x55e0,
+            jp ? 0x565c : 0x55e2,jp ? 0x5670 : 0x55f6,
+            jp ? 0x551a : 0x54a0,jp ? 0x5675 : 0x55fb,
+            jp ? 0x5649 : 0x55cf,jp ? 0x5669 : 0x55ef,
+            jp ? 0x5670 : 0x55f6,jp ? 0x551a : 0x54a0,
+            jp ? 0x5675 : 0x55fb,jp ? 0x560b : 0x5591,
+            jp ? 0x5251 : 0x5213,jp ? 0x5630 : 0x55b6};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -257,7 +265,7 @@ int main(int argc,char **argv)
         bool idle_next_index=false,idle_next_return=false,idle_dispatch_target=false;
         bool idle_far_call=false,idle_far_target=false;
         unsigned idle_wait_index=0;
-        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823};
+        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,0x5785};
         unsigned idle_windows=0;
         uint8_t idle_count_before=0;
         unsigned frames=0,game_frames=0,steps=0;
@@ -514,6 +522,10 @@ int main(int argc,char **argv)
                 result=THERON_FRONTEND_STEP;
             }
         }
+        if (run_stage && stage_callback_index<sizeof callback_path/sizeof callback_path[0])
+            fprintf(stderr,"Callback milestone %u/%zu expected=%04x\n",
+                stage_callback_index,sizeof callback_path/sizeof callback_path[0],
+                callback_path[stage_callback_index]);
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
         if (run_stage && !stage_parameter_return)

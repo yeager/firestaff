@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
+- Advance Theron callback reentry and the idle VBlank sprite generator.
 
 - Correct CSB Amiga action-menu labels and compass, water-skin and bones panels.
 - Advance Theron regional callbacks and the live idle VDC wait to $5823.

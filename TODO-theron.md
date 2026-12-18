@@ -1,3 +1,9 @@
+## 2026-12-18 — continue repeated callbacks and IRQ delivery
+
+Continue after the regional callback reentry at JP $5630 / US $55B6 and
+the idle IRQ return at $5785. Resolve the observed IRQ delivery difference
+before verifying dungeon scanout and interactive play.
+
 ## 2026-12-18 — continue regional callbacks and sprite generation
 
 Continue after JP $563E / US $55C4 and implement the idle $5823
