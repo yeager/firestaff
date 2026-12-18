@@ -556,6 +556,8 @@ static void test_f0379_rest_center(void)
           && x == 91 && y == 65, "F0379 WAKE UP uses centered C006");
     check(csb_v1_media720_f0379_rest_text_origin(layout, sizeof(layout), 1, 6, &x, &y)
           && x == 94 && y == 65, "F0379 even text width uses source rounding");
+    check(csb_v1_media720_f0379_rest_japanese_origin(layout, sizeof(layout), 1, &x, &y)
+          && x == 84 && y == 60, "F0379 Japanese text uses 56x16 source metrics");
     check(!csb_v1_media720_f0379_rest_text_origin(layout, sizeof(layout)-1, 1, 7, &x, &y),
           "F0379 rejects truncated layout");
 }

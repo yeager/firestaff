@@ -1359,6 +1359,17 @@ int csb_v1_media720_f0379_rest_text_origin(
                                         (int)length * 6 - 1, 5, x, y);
 }
 
+int csb_v1_media720_f0379_rest_japanese_origin(
+    const uint8_t *layout, size_t size, int be, int *x, int *y)
+{
+    CSB_V1_LayoutRecordView zone;
+    /* COMMAND.C F0379:2018 has three 16px Shift-JIS glyphs and
+     * one 8px ANK glyph. F0645 measures 56x16 with no spacing. */
+    if (!x || !y || !layout_record(layout, size, be, 6u, &zone) ||
+        zone.type != 10u || zone.parent != 4u) return 0;
+    return media720_f0635_bitmap_anchor(layout, size, be, 6, 56, 16, x, y);
+}
+
 int csb_v1_media720_f0648_text_origin(
     const uint8_t *layout, size_t size, int be, int zone,
     size_t text_length, int *out_x, int *out_y)

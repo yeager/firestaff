@@ -169,6 +169,8 @@ int csb_v1_fmtowns_f0342_english_text_origin(
 /* F0379/F0649 centered rest-screen text in the native viewport. */
 int csb_v1_media720_f0379_rest_text_origin(
     const uint8_t *layout, size_t size, int be, size_t length, int *x, int *y);
+int csb_v1_media720_f0379_rest_japanese_origin(
+    const uint8_t *layout, size_t size, int be, int *x, int *y);
 
 int csb_v1_media720_f0648_text_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone,

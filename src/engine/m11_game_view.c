@@ -11043,6 +11043,39 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         free(candidate_page);
         return 0;
     }
+    if (m11_csb_is_fmtowns_profile(profile) &&
+        (state->resting || profile->runtime.csbwin_party_sleeping) &&
+        !state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
+        !state->candidateMirrorRenameActive) {
+        int x, y;
+        /* COMMAND.C F0379:2005,2017-2021 clears G0296 and prints
+         * centered C006 text. No F0128 frame or its RNG is consumed. */
+        free(candidate_page);
+        for (int row = 0; row < DM1_VIEWPORT_HEIGHT; ++row)
+            memset(framebuffer + (size_t)(viewport_y + row) * framebufferWidth +
+                   viewport_x, 0, DM1_VIEWPORT_WIDTH);
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+            static const uint8_t text[] = {0x8b, 0x4e, 0x82, 0xab, 0x82, 0xeb, '!', 0};
+            if (csb_v1_media720_f0379_rest_japanese_origin(
+                    profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                    1, &x, &y))
+                (void)csb_v1_f31j_japanese_label_raster(text, sizeof(text),
+                    m11_csb_f31j_inscription_glyph, NULL, framebuffer,
+                    (size_t)framebufferWidth, framebufferWidth, framebufferHeight,
+                    viewport_x + x, viewport_y + y, 0, 4u, 0u);
+        } else if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
+                   M11_Font_ResolvedGraphicIndex(&state->originalFont) == M11_FONT_GRAPHIC_INDEX_PC34 &&
+                   csb_v1_media720_f0379_rest_text_origin(
+                       profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                       1, 7u, &x, &y)) {
+            const char *text = "WAKE UP";
+            for (int i = 0; text[i]; ++i)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebufferWidth, framebufferHeight, viewport_x + x + 6 * i,
+                    viewport_y + y, (unsigned char)text[i], 4u, 0, 1);
+        }
+        return 1;
+    }
     for (int row = 0; row < DM1_VIEWPORT_HEIGHT; ++row) {
         memset(candidate_page + (size_t)(viewport_y + row) *
                    (size_t)framebufferWidth + (size_t)viewport_x,

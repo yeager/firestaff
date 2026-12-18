@@ -6557,6 +6557,43 @@ int main(void)
             CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE) ==
                       M11_GAME_INPUT_REDRAW && view.resting,
                   "F31 C145 enters resting mode");
+            {
+                CSB_V1_BootProfile *bp = (CSB_V1_BootProfile *)view.csbBootProfile;
+                const uint32_t seed = bp->runtime.csbwin_random_seed;
+                int x = 0, y = 0, valid, bad = 0, ink = 0;
+                unsigned char *rest = malloc(320u * 200u);
+                valid = jp ? csb_v1_media720_f0379_rest_japanese_origin(
+                                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                                 1, &x, &y) :
+                             csb_v1_media720_f0379_rest_text_origin(
+                                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                                 1, 7u, &x, &y);
+                if (rest && valid) {
+                    memset(rest, 0xff, 320u * 200u);
+                    M11_GameView_Draw(&view, rest, 320, 200);
+                    for (int row = 0; row < 136; ++row)
+                        for (int col = 0; col < 224; ++col) {
+                            unsigned char expected = 0;
+                            if (!jp && row >= y && row < y + M11_FONT_CHAR_VISIBLE_H &&
+                                col >= x && col < x + 42) {
+                                const char *label = "WAKE UP";
+                                int cell = (col - x) / 6, cx = (col - x) % 6;
+                                expected = M11_Font_GetPixel(&view.originalFont,
+                                    (unsigned char)label[cell] * M11_FONT_CHAR_CELL_WIDTH +
+                                    M11_FONT_X_OFFSET + cx, row - y) ? 4u : 0u;
+                            }
+                            unsigned char actual = rest[(viewport_y + row) * 320 + col];
+                            if (jp && row >= y && row < y + 16 && col >= x && col < x + 56) {
+                                if (actual != 0u && actual != 4u) ++bad;
+                            } else if (actual != expected) ++bad;
+                            ink += actual == 4u;
+                        }
+                }
+                CHECK(rest && valid && !bad && (jp || ink > 0) &&
+                          bp->runtime.csbwin_random_seed == seed,
+                      "F31 F0379 clears the native viewport without consuming RNG");
+                free(rest);
+            }
             (void)M11_GameView_HandlePointerButton(
                 &view, 0, viewport_y + 136, DM1_V1_MOUSE_MASK_LEFT_PC34);
             CHECK(view.resting, "F31 C146 excludes the first row below C007");
