@@ -532,3 +532,5 @@ The repeated idle transfer accepts the selected CD RAM source bank. The IRQ
 scene callee at $4A09 executes its live VDC writes and pointer helper.
 The held-Run bank selector and $4DBB slot command reach the source far-call
 handoff at $6E3E. The selected CD RAM bank remains live across transfers.
+The $4A84 IRQ scene callee also executes its source VDC setup and pointer
+helper, with the original nested return frames.

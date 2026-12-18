@@ -14513,3 +14513,4 @@ $32F4. The $4A09 IRQ scene callee now executes its source VDC and pointer
 operations, including nested port setup.
 The held-Run path executes the $4629 bank selector and $4DBB slot command
 through its far-call handoff at $6E3E.
+The $4A84 IRQ scene callee executes its source VDC setup and pointer helper.

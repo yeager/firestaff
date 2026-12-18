@@ -33,7 +33,7 @@ static void check(const char *path,const char *md5,unsigned sector)
         raw+(size_t)sector*2352u+0x153u,183);
     /* Map the original instruction windows, including the port setup,
      * scene dispatcher and nested scene helper. */
-    for (unsigned a=0x4932;a<=0x4b3b;a++) {
+    for (unsigned a=0x491f;a<=0x4b3b;a++) {
         size_t u=(size_t)((long)sector*2048+0x143+(long)a-0x4943);
         size_t pos=(u/2048u)*2352u+16u+u%2048u;
         assert(pos<(size_t)len);
@@ -127,6 +127,37 @@ static void check(const char *path,const char *md5,unsigned sector)
         assert(port==(enabled!=0) && helper==(enabled!=0) && (vdc_writes!=0)==(enabled!=0));
         uint8_t flag;
         assert(theron_v1_scene_cold_bus_read(&bus,0x47d3,&flag) && flag==0);
+    }
+    /* The second scene path selects the VDC port and uses the
+     * source BSR to $4B24 when a row boundary is reached. */
+    memcpy(bus.mpr,mpr,8);
+    for (unsigned enabled=0;enabled<2;enabled++) {
+        assert(theron_v1_scene_cold_bus_write(&bus,0x47d4,(uint8_t)enabled));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x3b7b,1));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x3b74,0));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x3b75,0));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x3b7a,0));
+        assert(theron_v1_scene_cold_bus_write(&bus,0x47d8,31));
+        ram[0x1fe]=0x07; ram[0x1ff]=0x4a;
+        cpu=(TheronV1ColdCpu){.pc=0x4a84,.sp=0xfd,.p=4};
+        ram[0x1ff]^=1u;
+        assert(!theron_v1_native_irq_scene_owns(&bus,&cpu));
+        ram[0x1ff]^=1u;
+        vdc_writes=0; steps=0;
+        bool port=false,helper=false;
+        while (cpu.pc!=0x4a08 && steps++<100000u) {
+            if (cpu.pc==0x491f) port=true;
+            if (cpu.pc==0x4b24) helper=true;
+            assert(theron_v1_native_irq_scene_owns(&bus,&cpu));
+            if (!theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles)) {
+                fprintf(stderr,"second scene failed at %04x sp=%02x\n",cpu.pc,cpu.sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(steps<100000u && cpu.pc==0x4a08 && cpu.sp==0xff);
+        assert(port==(enabled!=0) && helper==(enabled!=0) && (vdc_writes!=0)==(enabled!=0));
+        uint8_t flag;
+        assert(theron_v1_scene_cold_bus_read(&bus,0x47d4,&flag) && flag==0);
     }
     free(cd); free(raw);
 }
