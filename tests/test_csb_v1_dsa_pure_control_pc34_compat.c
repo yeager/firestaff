@@ -2607,6 +2607,20 @@ int main(void)
               parameters[0] == UINT32_MAX && parameters[1] == UINT32_MAX &&
               parameters[2] == UINT32_MAX && parameters[3] == UINT32_MAX,
           "DSAINFO@ returns four source minus-one words for an invalid object");
+    {
+        /* Same low 16-bit Thing as the valid actuator, but the full
+         * source index is out of range and must not alias it. */
+        uint16_t wide_index[] = {
+            0x0786u, 0x0123u, 1u, 0x0095u, 0x00cdu, 0x008du, 0x004du, 0x000du
+        };
+        parameters[0] = parameters[1] = parameters[2] = parameters[3] = 0u;
+        check(run(&state, &action, wide_index,
+                  (int)(sizeof(wide_index) / sizeof(wide_index[0])),
+                  parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+                  parameters[0] == UINT32_MAX && parameters[1] == UINT32_MAX &&
+                  parameters[2] == UINT32_MAX && parameters[3] == UINT32_MAX,
+              "DSAINFO@ validates the complete indirect index before narrowing");
+    }
     dsa_info_enabled = 0;
 
     parameters[0] = 77u;

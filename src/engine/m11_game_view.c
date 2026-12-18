@@ -11524,12 +11524,12 @@ fail:
     return 0;
 }
 
-static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
+static void m11_draw_csb_v1_runtime_hud_with_mirror(const M11_GameViewState *state,
                                         unsigned char *framebuffer,
                                         int framebufferWidth,
-                                        int framebufferHeight)
+                                        int framebufferHeight,
+                                        M11_GameViewState *source_party_state)
 {
-    M11_GameViewState source_party_state;
     const M11_GameViewState *party_state;
     const CSB_V1_BootProfile *profile;
 
@@ -11548,7 +11548,7 @@ static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
          * the F31 menu, spell, idle-action, and movement regions are composed
          * by their native overlays after the viewport has been restored. */
         party_state = m11_csb_v1_party_hud_source_state(
-            state, &source_party_state);
+            state, source_party_state);
         if (!party_state) {
             m11_clear_csb_v1_party_hud_source_surfaces(
                 framebuffer, framebufferWidth, framebufferHeight);
@@ -11589,7 +11589,7 @@ static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
         return;
     }
     party_state = m11_csb_v1_party_hud_source_state(state,
-                                                     &source_party_state);
+                                                     source_party_state);
     if (!party_state) {
         m11_clear_csb_v1_party_hud_source_surfaces(
             framebuffer, framebufferWidth, framebufferHeight);
@@ -11630,6 +11630,28 @@ static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
                                         framebufferWidth, framebufferHeight);
     m11_clear_csb_v1_message_area_source_owned(
         party_state, framebuffer, framebufferWidth, framebufferHeight);
+}
+
+/* The CSB presentation mirror exceeds the default Windows stack. */
+static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
+                                       unsigned char *framebuffer,
+                                       int framebufferWidth,
+                                       int framebufferHeight)
+{
+    M11_GameViewState *mirror;
+    if (!state || !framebuffer || framebufferWidth < 320 ||
+        framebufferHeight < 200) return;
+    mirror = malloc(sizeof(*mirror));
+    if (!mirror) {
+        m11_clear_csb_v1_party_hud_source_surfaces(
+            framebuffer, framebufferWidth, framebufferHeight);
+        m11_clear_csb_v1_message_area_source_owned(
+            state, framebuffer, framebufferWidth, framebufferHeight);
+        return;
+    }
+    m11_draw_csb_v1_runtime_hud_with_mirror(
+        state, framebuffer, framebufferWidth, framebufferHeight, mirror);
+    free(mirror);
 }
 
 /* The ordinary CSB package identity is fixed when the hash-verified boot
@@ -11838,12 +11860,11 @@ static void m11_draw_csb_fmtowns_food_water_panel(
     }
 }
 
-static void m11_draw_csb_fmtowns_inventory_values(
+static void m11_draw_csb_fmtowns_inventory_values_with_mirror(
     const M11_GameViewState *state, unsigned char *framebuffer,
-    int framebufferWidth, int framebufferHeight)
+    int framebufferWidth, int framebufferHeight, M11_GameViewState *mirror)
 {
     const CSB_V1_BootProfile *profile;
-    M11_GameViewState mirror;
     const M11_GameViewState *party;
     const struct ChampionState_Compat *champ;
     int owner, viewport_x, viewport_y, x[3], y[3];
@@ -11858,7 +11879,7 @@ static void m11_draw_csb_fmtowns_inventory_values(
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes) return;
-    party = m11_csb_v1_party_hud_source_state(state, &mirror);
+    party = m11_csb_v1_party_hud_source_state(state, mirror);
     if (!party) return;
     owner = m11_inventory_champion_index(party);
     if (owner < 0 || owner >= party->world.party.championCount ||
@@ -11989,6 +12010,21 @@ identity_done:;
                     viewport_y + ly, (unsigned char)load_value[c], color, 12, 1);
     }
 }
+/* The presentation state exceeds the default Windows thread stack.
+ * Keep its temporary CSB party mirror on the heap for this draw only. */
+static void m11_draw_csb_fmtowns_inventory_values(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    M11_GameViewState *mirror;
+    if (!state || !framebuffer || !state->inventoryPanelActive) return;
+    mirror = malloc(sizeof(*mirror));
+    if (!mirror) return;
+    m11_draw_csb_fmtowns_inventory_values_with_mirror(
+        state, framebuffer, framebufferWidth, framebufferHeight, mirror);
+    free(mirror);
+}
+
 /* Data-free regression entry point for the native CSB inventory compositor. */
 void M11_GameView_TestDrawCsbFmtownsInventoryValues(
     const M11_GameViewState *state, unsigned char *pixels, int width, int height)
@@ -74372,7 +74408,8 @@ static int m11_draw_csb_fmtowns_active_menu(
     int framebufferWidth, int framebufferHeight)
 {
     const CSB_V1_BootProfile *profile;
-    M11_GameViewState mirror;
+    M11_GameViewState *mirror;
+    char source_name[CHAMPION_NAME_LENGTH + 1];
     const M11_GameViewState *party;
     const M11_AssetSlot *asset;
     unsigned char actions[3];
@@ -74387,12 +74424,24 @@ static int m11_draw_csb_fmtowns_active_menu(
     if (!m11_csb_is_fmtowns_profile(profile)) return 0;
     japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
     if (!japanese && !m11_dm1_pc34_hud_font_is_source_bound(state)) return 0;
-    party = m11_csb_v1_party_hud_source_state(state, &mirror);
-    if (!party || !M11_GameView_GetActingActionIndices(party, actions)) return 0;
+    /* The presentation mirror exceeds the default Windows thread stack. */
+    mirror = malloc(sizeof(*mirror));
+    if (!mirror) return 0;
+    party = m11_csb_v1_party_hud_source_state(state, mirror);
+    if (!party || !M11_GameView_GetActingActionIndices(party, actions)) {
+        free(mirror);
+        return 0;
+    }
     actor = (int)party->actingChampionOrdinal - 1;
     if (actor < 0 || actor >= party->world.party.championCount ||
-        actor >= CHAMPION_MAX_PARTY || !party->world.party.champions[actor].present)
+        actor >= CHAMPION_MAX_PARTY || !party->world.party.champions[actor].present) {
+        free(mirror);
         return 0;
+    }
+    memcpy(source_name, party->world.party.champions[actor].name,
+           CHAMPION_NAME_LENGTH);
+    source_name[CHAMPION_NAME_LENGTH] = '\0';
+    free(mirror);
     rows = m11_count_source_action_menu_rows(actions);
     if (rows <= 0) return 0;
     sourceH = japanese ? 72 : 45;
@@ -74415,15 +74464,12 @@ static int m11_draw_csb_fmtowns_active_menu(
                asset->pixels + y * asset->width + (japanese ? 9 : 0), 87);
     if (!japanese) {
         DM1_V1_ActionAreaRectPc34 clip = {233,77,87,45};
-        char name[CHAMPION_NAME_LENGTH + 1];
         int row;
         /* F0768/F0040 -> TEXT2.C F0644: use the fresh source party name,
          * but retain state's genuine font binding (the mirror is a copy,
          * not the owner of g_activeOriginalFont). */
-        memcpy(name, party->world.party.champions[actor].name, CHAMPION_NAME_LENGTH);
-        name[CHAMPION_NAME_LENGTH] = '\0';
         m11_draw_dm1_ui_text_trailing_spaces(state, framebuffer,
-            framebufferWidth, framebufferHeight, 235, 83, name, 7, 0, 4, &clip);
+            framebufferWidth, framebufferHeight, 235, 83, source_name, 7, 0, 4, &clip);
         for (row = 0; row < 3; ++row) {
             /* F0384/F0768 consumes G0490 verbatim. The general UI
              * lookup translates through the CSB catalog, whose UTF-8 bytes
@@ -83519,7 +83565,7 @@ static void m11_draw_csb_fmtowns_idle_icons(
     int framebufferWidth, int framebufferHeight)
 {
     const CSB_V1_BootProfile *profile;
-    M11_GameViewState mirror;
+    M11_GameViewState *mirror;
     const M11_GameViewState *party;
     unsigned int graphic;
     int japanese;
@@ -83532,13 +83578,19 @@ static void m11_draw_csb_fmtowns_idle_icons(
     for (graphic = 42; graphic <= 48; ++graphic) {
         if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
     }
-    party = m11_csb_v1_party_hud_source_state(state, &mirror);
-    if (!party) return;
+    /* The presentation mirror exceeds the default Windows thread stack. */
+    mirror = malloc(sizeof(*mirror));
+    if (!mirror) return;
+    party = m11_csb_v1_party_hud_source_state(state, mirror);
+    if (!party) {
+        free(mirror);
+        return;
+    }
     /* ACTIDRAW.C F0386:282-288 tests CHARDESC.Attributes MASK0x0008
      * directly. The F31 painter must not use a stale host countdown as
      * the visual owner of this native bit. Keep this presentation-only. */
     for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
-        mirror.actionDisabledTicks[i] = (unsigned char)(
+        mirror->actionDisabledTicks[i] = (unsigned char)(
             i < profile->runtime.party_state.ChampionCount &&
             (profile->runtime.party_state.Champions[i].Attributes & 0x0008u) != 0u);
     }
@@ -83547,6 +83599,7 @@ static void m11_draw_csb_fmtowns_idle_icons(
         233, japanese ? 85 : 77, 87, japanese ? 72 : 45, M11_COLOR_BLACK);
     (void)m11_draw_dm_action_icon_cells(party, framebuffer,
         framebufferWidth, framebufferHeight);
+    free(mirror);
 }
 
 static unsigned short m11_get_status_hand_thing(const struct ChampionState_Compat* champ,
@@ -86105,17 +86158,16 @@ static int m11_build_dm1_spell_area_overlay_plan(
         outPlan->drew_available_symbols && outPlan->drew_champion_symbols;
 }
 
-static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
-                                          unsigned char* framebuffer,
-                                          int framebufferWidth,
-                                          int framebufferHeight) {
+static int m11_draw_v1_spell_area_overlay_with_mirror(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight, M11_GameViewState *sourceMirror)
+{
     int spellW, spellH;
     int i;
     int legacySpellPanel;
     int townsSpellPanel;
     int csbTownsSpellPanel;
     int spellYOffset;
-    M11_GameViewState sourceMirror;
     const M11_GameViewState *sourceState = state;
     DM1_V1_ChampionPanelSpellAreaOverlayPlanPc34 plan;
     DM1_V1_ChampionPanelSpellAreaOverlayMaterialFactsPc34 facts;
@@ -86137,14 +86189,14 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
         const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
         if (!m11_csb_startup_package_identity_current(state) ||
             !m11_csb_install_runtime_source_graphic(state, 9)) return 0;
-        sourceState = m11_csb_v1_party_hud_source_state(state, &sourceMirror);
+        sourceState = m11_csb_v1_party_hud_source_state(state, sourceMirror);
         if (!sourceState || !profile->runtime.party_state_valid) return 0;
-        sourceMirror.dm1SpellCasting.magicCasterIndex = profile->runtime.magic_caster_index;
+        sourceMirror->dm1SpellCasting.magicCasterIndex = profile->runtime.magic_caster_index;
         /* CASTER.C:88-98/MENUDRAW.C F0397/F0398 read the live champion's
          * SymbolStep/Incantation, not a potentially stale M11 UI buffer. */
-        for (i = 0; i < sourceMirror.world.party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        for (i = 0; i < sourceMirror->world.party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
             const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
-            DM1_ChampionSpellInput *input = &sourceMirror.dm1SpellCasting.input[i];
+            DM1_ChampionSpellInput *input = &sourceMirror->dm1SpellCasting.input[i];
             size_t symbol;
             memset(input->symbols, 0, sizeof(input->symbols));
             for (symbol = 0; symbol < sizeof(champ->Incantation) &&
@@ -86374,6 +86426,26 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
             DM1_V1_CPSAO_LINE3_Y1_PC34 - DM1_V1_CPSAO_LINE3_Y0_PC34 + 1);
     }
     return 1;
+}
+
+/* The CSB source-party presentation state is larger than the default Windows
+ * thread stack. Keep it on the heap and release it after every return path
+ * through the renderer. Other editions do not need a CSB mirror. */
+static int m11_draw_v1_spell_area_overlay(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    M11_GameViewState *mirror = NULL;
+    int result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        mirror = malloc(sizeof(*mirror));
+        if (!mirror) return 0;
+    }
+    result = m11_draw_v1_spell_area_overlay_with_mirror(
+        state, framebuffer, framebufferWidth, framebufferHeight, mirror);
+    free(mirror);
+    return result;
 }
 
 /* ReDMCSB F0407/F0412 presentation is admitted as source commands before

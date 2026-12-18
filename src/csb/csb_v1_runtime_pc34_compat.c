@@ -40401,18 +40401,25 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         if (thing_type != CSB_THING_TYPE_TEXTSTRING &&
             thing_type != CSB_V1_THING_TYPE_ACTUATOR) {
             int cursor = thing, visited = 0;
-            /* ProcessTT_OPENROOM ignores non-DB2, non-DB3 Things.
-             * Only claim a complete inert-only chain. A text or actuator
-             * keeps the original routing and its separate ownership. */
+            /* OPENROOM ignores leading inert Things. Preserve the original
+             * route if an actuator or an invalid chain is encountered. */
             while (cursor != 0xfffe && cursor != 0xffff && cursor >= 0 &&
                    visited++ < 128) {
                 int type, size;
                 const uint8_t *item = csb_v1_dungeon_get_thing_record(
                     profile->dungeon_handle, (uint16_t)cursor,
                     &type, NULL, &size);
-                if (!item || size < 2 ||
-                    type == CSB_THING_TYPE_TEXTSTRING ||
-                    type == CSB_V1_THING_TYPE_ACTUATOR) break;
+                if (!item || size < 2 || type == CSB_V1_THING_TYPE_ACTUATOR)
+                    break;
+                if (type == CSB_THING_TYPE_TEXTSTRING) {
+                    if (size < 4) break;
+                    text_record = csb_v1_runtime_mutable_thing_record(
+                        profile->dungeon_handle, (uint16_t)cursor,
+                        &thing_type, &thing_size);
+                    if (!text_record) return 1;
+                    thing = cursor;
+                    break;
+                }
                 cursor = csb_v1_runtime_read_u16(item);
             }
             if (cursor == 0xfffe) {

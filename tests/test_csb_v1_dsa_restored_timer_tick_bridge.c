@@ -898,6 +898,36 @@ int main(void)
         memcpy(raw, saved_raw, sizeof(raw));
     }
 
+    {
+        static CSB_V1_RuntimeProfile saved;
+        CSB_V1_DungeonData saved_dungeon = dungeon;
+        uint8_t saved_raw[sizeof(raw)];
+        saved = profile;
+        memcpy(saved_raw, raw, sizeof(raw));
+        dungeon.thing_data_bases[CSB_V1_THING_TYPE_GROUP] = 112;
+        dungeon.thing_type_counts[CSB_V1_THING_TYPE_GROUP] = 1;
+        put_le16(raw, 62u, (uint16_t)(CSB_V1_THING_TYPE_GROUP << 10));
+        put_le16(raw, 112u, (uint16_t)(CSB_TEST_THING_TYPE_TEXTSTRING << 10));
+        put_le16(raw, 100u, 0xfffeu);
+        put_le16(raw, 102u, 0u);
+        profile.party_x = profile.party_y = 1;
+        memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
+        memset(profile.csbwin_timeline_event_queue_slot, 0xff,
+               sizeof(profile.csbwin_timeline_event_queue_slot));
+        restore_single_timer_fixture(&profile);
+        profile.csbwin_timers[0].function = 5u;
+        profile.csbwin_timers[0].ubyte9 = 0u;
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  raw[102] == 1u && profile.csbwin_num_timer == 0 &&
+                  profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+              "TT_OPENROOM reaches text after an inert group and releases TIMER");
+        profile = saved;
+        dungeon = saved_dungeon;
+        memcpy(raw, saved_raw, sizeof(raw));
+    }
+
     /* A group after the text is inert to OPENROOM. It must not
      * prevent the text's CLEAR, or have its own record changed. */
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));

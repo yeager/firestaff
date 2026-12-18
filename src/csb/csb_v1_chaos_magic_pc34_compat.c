@@ -3084,7 +3084,9 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
         sw = -1;
         info_a = -1;
         info_b = -1;
-        if (context->get_dsa_info &&
+        /* RecordName::checkIndirectIndex(ui32) checks the full source
+         * word before ConstructFromInteger narrows it to a Thing. */
+        if (v > 0u && v <= UINT16_MAX && context->get_dsa_info &&
             context->get_dsa_info(context->wing_user, (uint16_t)v,
                                   &sv, &sw, &info_a, &info_b)) {
             /* callback populated all four source fields */

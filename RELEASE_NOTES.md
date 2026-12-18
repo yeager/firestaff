@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Keep large CSB presentation mirrors off the Windows thread stack and validate restored DSA function indices and leading inert scroll records.
+
 - Correct CSB DSA target overrides, cell record traversal, timer retirement and F31E scroll glyph handling.
 
 - Correct CSB DSA level origins, teleporter classification, empty-target timer retirement and F31 text baselines.
