@@ -1,3 +1,8 @@
+## 2026-12-18 — continue the regional service and idle return
+
+Continue after JP $5097 / US $5085 and the idle $4409 handoff.
+Resolve device timing and verify native dungeon scanout and interactive play.
+
 ## 2026-12-18 — continue after the idle far transfer
 
 Continue beyond $48FC and the resumed regional dispatch at JP $5895 /

@@ -301,7 +301,11 @@ int main(int argc,char **argv)
             jp ? 0x5251 : 0x5213,jp ? 0x55d2 : 0x5558,
             jp ? 0x5609 : 0x558f,jp ? 0x5630 : 0x55b6,
             jp ? 0x559b : 0x5521,jp ? 0x58f2 : 0x5878,
-            jp ? 0x582c : 0x57b2,jp ? 0x5895 : 0x581b};
+            jp ? 0x582c : 0x57b2,jp ? 0x5895 : 0x581b,
+            jp ? 0x58cf : 0x5855,jp ? 0x5529 : 0x54af,
+            jp ? 0x58d2 : 0x5858,jp ? 0x4fea : 0x4fe4,
+            jp ? 0x5023 : 0x501c,0x4fdf,jp ? 0x5025 : 0x501e,
+            jp ? 0x50b7 : 0x5097,jp ? 0x5097 : 0x5085};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -317,7 +321,7 @@ int main(int argc,char **argv)
         bool idle_far_call=false,idle_far_target=false;
         unsigned idle_wait_index=0;
         const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,
-            0x5785,0x57a4,0x49d2,0x574c,0x44e4,0x3ad2,0x48af,0x48fc};
+            0x5785,0x57a4,0x49d2,0x574c,0x44e4,0x3ad2,0x48af,0x48fc,0x40bb,0x4409};
         unsigned idle_wait_limit=idle_extended ?
             sizeof idle_wait_path/sizeof idle_wait_path[0] : 9u;
         unsigned idle_windows=0;

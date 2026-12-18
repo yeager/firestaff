@@ -2864,7 +2864,20 @@ bool theron_v1_native_stage_4c16_step(TheronV1SceneColdMappedBus *b,
         !theron_v1_native_stage_4c16_owns(cpu->pc)) return false;
     bool sub=cpu->pc>=0x48fcu && cpu->pc<=0x491eu;
     unsigned off=sub ? 2u : 0u;
-    if ((sub && !stage_zero_frame(b,cpu->sp,0,0xb3,0x4c)) ||
+    /* $40B8 also calls the same upload with the $4442 stage frame.
+     * Its saved banks precede the live $4244 return. */
+    bool upload_40ba=sub && stage_zero_frame(b,cpu->sp,0,0xba,0x40);
+    if (upload_40ba) {
+        static const uint8_t saved[]={0xd4,0x3a,0x6b,0x6a,0x69,0x68,0x80,0x42,0x44};
+        if (b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b) return false;
+        for (unsigned j=0;j<sizeof saved;j++) {
+            uint8_t v;
+            if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+3u+j)),&v) ||
+                v!=saved[j]) return false;
+        }
+        if (!theron_v1_native_stage_root_frame(b,cpu->sp,11u)) return false;
+    } else if ((sub && !stage_zero_frame(b,cpu->sp,0,0xb3,0x4c)) ||
         !stage_zero_frame(b,cpu->sp,off,0xd4,0x3a) ||
         !stage_zero_frame(b,cpu->sp,off+7u,0xe7,0x45) ||
         !theron_v1_native_stage_root_frame(b,cpu->sp,off+9u)) return false;
@@ -2927,7 +2940,7 @@ bool theron_v1_native_stage_4c16_step(TheronV1SceneColdMappedBus *b,
         n=take ? 4 : 2; break;
     }
     case 0x20: if (!boot_call(b,&c,0x4cb3,0x48fc)) return false; n=7; break;
-    case 0x60: if (!boot_return(b,&c,sub ? 0x4cb3 : 0x3ad4)) return false; n=7; break;
+    case 0x60: if (!boot_return(b,&c,upload_40ba ? 0x40ba : sub ? 0x4cb3 : 0x3ad4)) return false; n=7; break;
     default: return false;
     }
     *cpu=c; *cycles=n; return true;

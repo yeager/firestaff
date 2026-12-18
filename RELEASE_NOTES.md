@@ -9,6 +9,7 @@
 - Keep the desktop cursor visible when the native Nexus pointer cannot be drawn.
 - Preserve Nexus HUD pointer coordinates across native presentation and verify Ymir mouse startup captures.
 - Preserve CSB text slots on invalid references and skip stair departure sensors according to the native movement path.
+- Advance Theron regional record services and the idle upload return.
 
 - Advance Theron resumed row returns, nested dispatch and the idle VDC far transfer.
 - Verify native pointer holds and short clicks through the regional source path.

@@ -1,3 +1,10 @@
+## 2026-12-18 — extend the regional record and idle upload
+
+The held-Run path reaches JP $5097 / US $5085 through the selected
+record, indexed handler and source service calls. The idle upload
+returns through the $40BA call frame and reaches $4409. Live frontend
+tests cover the ordered regional handoffs.
+
 ## 2026-12-18 — resume regional rows and extend the idle far call
 
 The held-Run path reaches JP $5895 / US $581B through the resumed

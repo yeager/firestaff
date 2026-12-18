@@ -1,5 +1,12 @@
 # Theron native launch ownership
 
+## Regional record and idle upload return
+
+The held-Run path reaches JP $5097 and US $5085 through the selected
+record, indexed handler and source service calls. The idle upload
+returns through the $40BA call frame and reaches $4409. Live frontend
+tests follow the ordered handoffs in both regions.
+
 ## Regional return and idle far transfer
 
 The held-Run path reaches JP $5895 and US $581B after the resumed
