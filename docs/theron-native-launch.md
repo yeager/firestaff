@@ -546,3 +546,5 @@ frame when an enabled layer requires an unknown word.
 The native held-Run and Button I path executes the $6E80 pad wrapper and
 its $3AB7 bank trampoline through the $52F2 handoff on JP and US media.
 Full dungeon play remains under development.
+The $52F2 descriptor search and $5316 field clear now reach the bank-$80
+$468F handoff on both regions.

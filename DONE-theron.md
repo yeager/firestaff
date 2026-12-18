@@ -14524,3 +14524,5 @@ original US frame 2951 remains pixel-identical with unrelated words unknown.
 
 The held-Run then Button I path executes the $6E80 pad wrapper and banked
 $3AB7 trampoline through $52F2 on original JP and US media.
+The $52F2 live descriptor search and $5316 sprite-field clear execute on
+original JP and US media, reaching the bank-$80 handoff at $468F.
