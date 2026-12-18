@@ -4145,3 +4145,9 @@ replaces that preview.
 The focused original F31E/J ISO handoff checks introduced no new failures
 against the preceding baseline. CDDA requires the original BIN alongside
 the ISO. Full interactive parity remains unverified.
+
+## CSB Amiga English skill ranks
+
+The Amiga English statistics panel now uses the unpadded C700 rank
+strings and the source separator. The original A31E font test failed
+before the correction and passed all 165 checks afterward.

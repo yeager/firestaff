@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga English skill rank spacing.
+
 - Retain CSB FM Towns source viewport and input receipts across host repaints.
 
 - Correct CSB Atari skill rank spacing and verify native portrait opacity.
