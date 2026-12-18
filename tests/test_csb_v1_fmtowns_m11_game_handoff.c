@@ -6240,6 +6240,18 @@ int main(void)
               view.csbState.startup_entrance_active &&
               !view.csbState.startup_title_active,
           "Game click opens only the verified language-owned entrance owner");
+    /* REDRAW can also mean a modal click was handled without binding Game.
+     * The remaining probes require the verified entrance and runtime
+     * session. Never draw or dereference a failed handoff. */
+    if (result != M11_GAME_INPUT_REDRAW || !view.csbBootProfile ||
+        !view.csbFmtownsGameHandoffReceipt.valid ||
+        !view.csbFmtownsGameHandoffReceipt.executable_verified ||
+        !view.csbStartupRuntimeAssetSession ||
+        !view.csbState.startup_entrance_active ||
+        view.csbState.startup_title_active) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     CHECK(csb_v1_fmtowns_game_entrance_music_track(
               &view.csbFmtownsGameHandoffReceipt, &entrance_music_track) &&
               entrance_music_track ==
