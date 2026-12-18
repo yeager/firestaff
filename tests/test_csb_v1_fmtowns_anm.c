@@ -201,6 +201,10 @@ static void test_real_anm(void) {
             }
             ASSERT(step_result == 0 && playback.finished,
                    "F2275 playback reaches end of authentic stream");
+            /* The BR wrapper in ENDING.ANM is not a BR1 command.
+             * Only STORY.ANM enables keyboard interruption in F2275. */
+            ASSERT(playback.break_allowed == (i == 1),
+                   "Only the authentic STORY stream enables BR1");
             ASSERT(playback_frames >=
                    (uint32_t)(receipt.frame_count + receipt.delta_count) &&
                    playback_ticks > 0u,

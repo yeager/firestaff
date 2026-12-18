@@ -1883,6 +1883,7 @@ typedef struct M11_GameViewState {
     uint16_t csbFmtownsFrameTimerARemaining;
     int csbFmtownsTitleBound;
     int csbFmtownsTitleFinished;
+    int csbFmtownsStoryActive;
     /* STARTUP2.C F0750 runs ENDING.ANM synchronously after a winning F31
      * game and terminates afterwards.  Keep that return mode distinct from
      * the standalone TITLE/STORY owner's SWITCHTW return. */
@@ -2674,6 +2675,7 @@ int M11_GameView_MapTheronPresentedControlPointToSource(
     int* outY);
 int M11_GameView_CsbFmtownsUtilityTextInputActive(
     const M11_GameViewState* state);
+int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState* state);
 M11_GameInputResult M11_GameView_ConsumeCsbFmtownsUtilityTextInput(
     M11_GameViewState* state, const char* text);
 M11_GameInputResult M11_GameView_HandleCsbFmtownsUtilityTextKey(

@@ -105,6 +105,7 @@ enum {
 #include "m11_csb_atari_st_fade.h"
 #include "m11_csb_amiga_credits_fade.h"
 #include "m11_csb_amiga_entrance_timing.h"
+#include "m11_csb_fmtowns_story_input.h"
 #include "m11_csb_atari_entrance_viewport.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
@@ -20493,6 +20494,7 @@ static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
     state->csbFmtownsFrameTimerARemaining = 0u;
     state->csbFmtownsTitleBound = 0;
     state->csbFmtownsTitleFinished = 0;
+    state->csbFmtownsStoryActive = 0;
     state->csbFmtownsEndingActive = 0;
     state->csbFmtownsEndingFinished = 0;
 }
@@ -21981,6 +21983,7 @@ static int m11_csb_bind_fmtowns_title(M11_GameViewState *state,
     state->csbFmtownsFrameTimerARemaining =
         state->csbFmtownsTitleFrameReceipt.timer_a_ticks;
     state->csbFmtownsTitleBound = 1;
+    state->csbFmtownsStoryActive = strcmp(animation_name, "STORY.ANM") == 0;
     state->csbFmtownsEndingActive = ending_handoff ? 1 : 0;
     state->csbFmtownsEndingFinished = 0;
     m11_csb_dispatch_fmtowns_cdda(state, &state->csbFmtownsTitleFrameReceipt);
@@ -22101,6 +22104,27 @@ static int m11_csb_present_fmtowns_title(M11_GameViewState *state,
     return 1;
 }
 
+/* ANIMTOWN returns to the AUTOEXEC's current SWITCHTW language after
+ * F2275 ends or accepts a permitted STORY key. */
+static void m11_csb_finish_fmtowns_standalone_animation(M11_GameViewState *state)
+{
+    if (m11_csb_bind_fmtowns_switch(state, state->csbFmtownsSwitchReturnLanguage)) {
+        m11_csb_release_fmtowns_title(state);
+    } else {
+        state->csbFmtownsTitleFinished = 1;
+    }
+}
+
+int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState *state)
+{
+    if (!m11_csb_fmtowns_animation_owns_keydown(state)) return 0;
+    /* F2275 checks input after each chunk. While BR1 is absent, do not
+     * let host menu mappings act on the still-visible animation. */
+    if (m11_csb_fmtowns_story_keydown_allowed(state))
+        m11_csb_finish_fmtowns_standalone_animation(state);
+    return 1;
+}
+
 static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
                                            uint32_t elapsed_us)
 {
@@ -22143,12 +22167,7 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
             /* ANIMTOWN.C returns after F2275. The retail AUTOEXEC.BAT then
              * executes SWITCHTW JAPAN; it does not enter PC34 TITLE.C or
              * chain directly into Story. */
-            if (m11_csb_bind_fmtowns_switch(
-                    state, state->csbFmtownsSwitchReturnLanguage)) {
-                m11_csb_release_fmtowns_title(state);
-            } else {
-                state->csbFmtownsTitleFinished = 1;
-            }
+            m11_csb_finish_fmtowns_standalone_animation(state);
         }
     }
     state->csbFmtownsTimerAAccumulatorUs = (uint32_t)accumulator;
