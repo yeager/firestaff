@@ -103,6 +103,7 @@ enum {
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
 #include "m11_csb_atari_st_fade.h"
+#include "m11_csb_atari_st_hud_hatch.h"
 #include "m11_csb_amiga_credits_fade.h"
 #include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_fmtowns_story_input.h"
@@ -7155,8 +7156,7 @@ static int m11_csb_atari_st_draw_idle_action_area(
                 }
         }
         if ((champion->Attributes & 0x0008u) ||
-            profile->runtime.candidate_champion_ordinal || state->resting ||
-            profile->runtime.csbwin_party_sleeping) {
+            profile->runtime.candidate_champion_ordinal) {
             for (int y = 86; y <= 120; ++y)
                 for (int x = left; x < left + 20; ++x)
                     if (((x ^ y) & 1) != 0) pixels[y * 320 + x] = 0;
@@ -7518,6 +7518,12 @@ static int m11_csb_present_atari_st_runtime_hud(
             }
         }
     }
+    /* F0456 hatches the entire spell/action areas before F0379
+     * replaces the viewport with the rest screen. The movement box is
+     * also disabled when the inventory is closed. */
+    if (state->resting || state->world.partyIsResting ||
+        profile->runtime.csbwin_party_sleeping)
+        m11_csb_atari_st_hatch_rest_menus(candidate, state->inventoryPanelActive);
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
         const struct ChampionState_Compat *champion =

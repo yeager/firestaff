@@ -24033,6 +24033,14 @@ endif()
         TIMEOUT 180
     )
 
+    add_executable(test_csb_atari_st_rest_hatch
+        tests/test_csb_atari_st_rest_hatch.c
+    )
+    add_test(
+        NAME csb_atari_st_rest_hatch
+        COMMAND test_csb_atari_st_rest_hatch
+    )
+
     add_executable(test_csb_fmtowns_game_clock
         tests/test_csb_fmtowns_game_clock.c
     )
