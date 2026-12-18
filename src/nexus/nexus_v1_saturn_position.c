@@ -187,6 +187,13 @@ int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count)
     return (int)mask;
 }
 
+int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode)
+{
+    /* SH-2 06018d7c..06018d94 enters the angle retry only when
+     * response bits 1 and 4 are set and actor byte 1 is zero. */
+    return (response & 0x12U) == 0x12U && actor_mode == 0;
+}
+
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3])
 {

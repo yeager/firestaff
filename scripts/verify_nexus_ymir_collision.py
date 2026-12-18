@@ -31,7 +31,8 @@ class Bounds(ctypes.Structure):
     _fields_ = [(name, ctypes.c_int16) for name in ("x1", "z1", "x2", "z2")]
 
 
-def verify(capture, cells, level_path, library, player_writes=None, masks=None):
+def verify(capture, cells, level_path, library, player_writes=None, masks=None,
+           responses=None):
     for directory, name in ((capture, "write"), (capture, "read"), (cells, "read")):
         bundle = receipt(directory / f"sh2-memory-{name}-trace-bundle.txt")
         require(bundle.get("bundle_complete") == "1" and
@@ -81,6 +82,9 @@ def verify(capture, cells, level_path, library, player_writes=None, masks=None):
     mask_function = lib.nexus_v1_saturn_collision_probe_mask
     mask_function.argtypes = [ctypes.POINTER(ctypes.c_int32), ctypes.c_size_t]
     mask_function.restype = ctypes.c_int
+    retry = lib.nexus_v1_saturn_collision_retry_required
+    retry.argtypes = [ctypes.c_uint32, ctypes.c_uint8]
+    retry.restype = ctypes.c_int
 
     memory = bytearray(0x50)
     samples = []
@@ -163,6 +167,32 @@ def verify(capture, cells, level_path, library, player_writes=None, masks=None):
             seen.add(frame)
         require(seen == {frame for frame, hit in frame_hits.items() if hit},
                 "Missing collision masks")
+    if responses:
+        bundle = receipt(responses / "sh2-memory-read-trace-bundle.txt")
+        require(bundle.get("bundle_complete") == "1" and
+                bundle.get("register_snapshot_file_complete") == "1" and
+                bundle.get("master_dropped") == "0" and
+                number(bundle, "instruction_pc") == 0x6019442,
+                "Incomplete collision response trace")
+        actor = ram_long(0x6064568) - 0x6000000
+        require(0 <= actor < len(ram) - 1, "Invalid actor pointer")
+        actor_mode = ram[actor + 1]
+        seen = set()
+        for row in rows(responses / "sh2-memory-read-register-snapshots.csv"):
+            frame = row["vdp1_frame"]
+            require(frame in frame_results and frame not in seen and
+                    row["sh2"] == "master" and row["origin"] == "cpu" and
+                    number(row, "instruction_pc") == 0x6019442 and
+                    len(frame_results[frame]) == 5, "Ambiguous response trace")
+            values = (ctypes.c_int32 * 5)(*frame_results[frame])
+            mask = mask_function(values, 5)
+            response = number(row, "r0")
+            require(mask == number(row, "r12") and
+                    (mask, response) in ((0, 0), (12, 0x22)) and
+                    not retry(response, actor_mode),
+                    f"Unexpected response at frame {frame}")
+            seen.add(frame)
+        require(seen == set(frame_results), "Missing collision responses")
     if player_writes:
         bundle = receipt(player_writes / "sh2-memory-write-trace-bundle.txt")
         player = ram_long(0x6064564)
@@ -208,10 +238,11 @@ def main():
     parser.add_argument("--player-writes", type=Path,
                         help="Paired player placement write capture")
     parser.add_argument("--masks", type=Path, help="Paired collision mask capture")
+    parser.add_argument("--responses", type=Path, help="Paired collision response capture")
     args = parser.parse_args()
     print("Verified collision returns:", dict(verify(args.capture, args.cells, args.level,
                                                     args.library, args.player_writes,
-                                                    args.masks)))
+                                                    args.masks, args.responses)))
 
 
 if __name__ == "__main__":

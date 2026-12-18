@@ -18,6 +18,10 @@ int main(void)
         CHECK(nexus_v1_saturn_collision_probe_mask(clear, 5) == 0);
         CHECK(nexus_v1_saturn_collision_probe_mask(probes, 4) == -1);
         CHECK(nexus_v1_saturn_collision_probe_mask(NULL, 5) == -1);
+        CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
+        CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
+        CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));
+        CHECK(!nexus_v1_saturn_collision_retry_required(0x10, 0));
     }
     {
         const Nexus_V1_SaturnPoint a[2] = {{0, 0}, {10, 10}};

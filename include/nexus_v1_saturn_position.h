@@ -54,6 +54,11 @@ int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
  * A result of -1 means no hit. Zero is a valid hit angle. */
 int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
 
+/* Whether the source movement caller retries along a collision angle.
+ * actor_mode is byte 1 of the source actor record. Other response handling
+ * remains owned by the caller. */
+int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

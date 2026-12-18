@@ -3002,6 +3002,13 @@ SH-2 `0x06019400`. Four captured frames produce `0x0c`, with probe
 indices 2 and 3 reporting the zero-angle hit. The native mask preserves
 zero as a hit. The mask snapshot SHA-256 is
 `9b2bdd28c48cdf20033855ab7bc27df375abe7799f7ac7fb3758fa32d3b2b314`.
+The paired `--responses` capture records the return at `0x06019442`.
+The clear frame returns zero and the four hit frames return `0x22`.
+The caller at `0x06018d7c..0x06018d94` enters its angle retry when
+bits 1 and 4 are set and actor byte 1 is zero. The observed `0x22`
+does not enter that retry. Other response paths still require verification.
+The response snapshot SHA-256 is
+`642a20eca882986663bcb000116e61ece0961b1a82bf00edc4d4e6c629bf4c78`.
 
 ### Retail New Game placement
 
