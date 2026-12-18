@@ -45,4 +45,12 @@ int csb_v1_atari_st_vblank_deliver(CSB_V1_AtariStVBlank *state);
 void csb_v1_atari_st_vblank_advance_ms(CSB_V1_AtariStVBlank *state,
                                      uint16_t *remainder, uint32_t elapsed_ms);
 
+/* BASE.C Timer B selects the middle palette after 31 scanlines and restores
+ * the top/bottom palette after another 139. Encode the latter in bank 1
+ * for a host indexed framebuffer. Existing non-source indices are retained. */
+void csb_v1_atari_st_palette_encode_screen(uint8_t *pixels, int width, int height,
+                                           const uint8_t middle_rgb6[256][3],
+                                           const uint8_t top_rgb6[256][3],
+                                           uint8_t screen_rgb6[256][3]);
+
 #endif

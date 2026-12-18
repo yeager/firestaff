@@ -6127,6 +6127,26 @@ static int m11_csb_atari_st_initial_palette_rgb6(
     return m11_csb_atari_st_palette_rgb6_from_layout(&layout, 0u, out_rgb6);
 }
 
+/* BASE.C Timer B uses the initial top/bottom palette around the middle
+ * dungeon palette. F0097 disables switching for the inventory panel. */
+static int m11_csb_atari_st_screen_palette(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *pixels, int width, int height, uint8_t out_rgb6[256][3])
+{
+    uint8_t top[256][3], middle[256][3];
+    if (!state || !out_rgb6 ||
+        !m11_csb_atari_st_initial_palette_rgb6(profile, top)) return 0;
+    if (state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || state->dialogOverlayActive) {
+        memcpy(out_rgb6, top, sizeof(top));
+        return 1;
+    }
+    if (!m11_csb_atari_st_runtime_palette_rgb6(profile, middle)) return 0;
+    csb_v1_atari_st_palette_encode_screen(pixels, width, height, middle, top,
+                                         out_rgb6);
+    return 1;
+}
+
 /* CSBWin's item C232 is not a bitmap: it is the original 0x722-byte HUD
  * layout record used by CSBCode.cpp.  It names the exact GRAPHICS.DAT images
  * and their destination rectangles.  Keep this resolver on the active
@@ -13866,8 +13886,11 @@ static void m11_csb_atari_st_vblank_palette_start(void *context)
             uint8_t rgb6[256][3];
             if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
                  profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
-                (m11_csb_atari_st_runtime_palette_rgb6(profile, rgb6) ||
-                 m11_csb_atari_st_initial_palette_rgb6(profile, rgb6))) {
+                (state->csbState.startup_entrance_active
+                    ? (m11_csb_atari_st_runtime_palette_rgb6(profile, rgb6) ||
+                       m11_csb_atari_st_initial_palette_rgb6(profile, rgb6))
+                    : m11_csb_atari_st_screen_palette(
+                          state, profile, NULL, 0, 0, rgb6))) {
                 (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
                 (void)csb_v22_inplace_draw_set_indexed_palette_rgb6(rgb6);
             }
@@ -99702,6 +99725,20 @@ void M11_GameView_Draw(M11_GameViewState* state,
     }
     m11_draw_session_timer_overlay(state, framebuffer,
                                    framebufferWidth, framebufferHeight);
+    if (state && state->active && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile && !state->csbState.startup_title_active &&
+        !state->csbState.startup_entrance_active && framebuffer &&
+        framebufferWidth >= 320 && framebufferHeight >= 200) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            uint8_t rgb6[256][3];
+            if (m11_csb_atari_st_screen_palette(state, profile, framebuffer,
+                    framebufferWidth, framebufferHeight, rgb6))
+                (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+        }
+    }
 }
 
 int M11_GameView_NexusPointerOverlayReady(const M11_GameViewState* state,

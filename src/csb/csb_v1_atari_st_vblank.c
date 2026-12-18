@@ -65,3 +65,20 @@ void csb_v1_atari_st_vblank_advance_ms(CSB_V1_AtariStVBlank *state,
         if (!csb_v1_atari_st_vblank_deliver(state)) break;
     }
 }
+
+void csb_v1_atari_st_palette_encode_screen(uint8_t *pixels, int width, int height,
+                                           const uint8_t middle_rgb6[256][3],
+                                           const uint8_t top_rgb6[256][3],
+                                           uint8_t screen_rgb6[256][3])
+{
+    if (!middle_rgb6 || !top_rgb6 || !screen_rgb6) return;
+    memcpy(screen_rgb6, middle_rgb6, 256u * 3u);
+    memcpy(screen_rgb6 + 16, top_rgb6, 16u * 3u);
+    if (!pixels || width < 320 || height < 200) return;
+    for (int y = 0; y < 200; ++y) {
+        if (y >= 31 && y < 170) continue;
+        uint8_t *row = pixels + (size_t)y * (size_t)width;
+        for (int x = 0; x < 320; ++x)
+            if (row[x] < 16u) row[x] += 16u;
+    }
+}

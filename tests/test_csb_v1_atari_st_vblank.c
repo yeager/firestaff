@@ -1,6 +1,7 @@
 #include "csb_v1_atari_st_vblank.h"
 
 #include <stdio.h>
+#include <string.h>
 
 typedef struct {
     CSB_V1_AtariStVBlank *vblank;
@@ -61,6 +62,21 @@ int main(void)
     if (vblank.received_count != 11u || remainder != 0u ||
         vblank.palette_start_count != 11u ||
         vblank.original_handler_count != 11u) return 1;
+    {
+        static uint8_t pixels[320 * 200];
+        uint8_t middle[256][3] = {{0}}, top[256][3] = {{0}};
+        uint8_t screen[256][3];
+        memset(pixels, 3, sizeof(pixels));
+        pixels[0] = 0x80u; /* Host indices remain unchanged. */
+        middle[3][0] = 9u;
+        top[3][0] = 63u;
+        csb_v1_atari_st_palette_encode_screen(pixels, 320, 200,
+                                               middle, top, screen);
+        if (pixels[0] != 0x80u || pixels[30 * 320] != 19u ||
+            pixels[31 * 320] != 3u || pixels[169 * 320] != 3u ||
+            pixels[170 * 320] != 19u || pixels[199 * 320] != 19u ||
+            screen[3][0] != 9u || screen[19][0] != 63u) return 1;
+    }
     csb_v1_atari_st_vblank_init(&vblank, NULL, NULL, NULL);
     if (csb_v1_atari_st_vblank_deliver(&vblank)) return 1;
     puts("csb_atari_vblank: retained concurrent VBlanks and palette starts");
