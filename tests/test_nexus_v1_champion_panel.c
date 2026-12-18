@@ -143,6 +143,9 @@ int main(void) {
             size_t region = 0U;
             Nexus_HitRect rect;
             Nexus_V1_SaturnMouseHit mouse_hit;
+            Nexus_V1_SaturnCursor cursor = {160 * 65536, 112 * 65536};
+            Nexus_V1_SaturnCursorBounds bounds = {0, 0, 313 * 65536, 219 * 65536};
+            int clipped = -1;
             if (!nexus_v1_hud_raw_hit_test(&engine, 150, 80, &region, &rect) ||
                 region != NEXUS_HIT_VIEWPORT || rect.x1 != 144 ||
                 rect.y1 != 72 || rect.x2 != 240 || rect.y2 != 200 ||
@@ -152,7 +155,11 @@ int main(void) {
                 nexus_v1_hud_raw_hit_test(&engine, 0, 0, &region, &rect) ||
                 nexus_v1_hud_inventory_mouse_hit_test(&engine, 273, 120, &mouse_hit) != 1 ||
                 mouse_hit.index != 0 || mouse_hit.event != 44 || mouse_hit.argument != 0 ||
-                nexus_v1_hud_inventory_mouse_hit_test(&engine, 0, 0, &mouse_hit) != 0) {
+                nexus_v1_hud_inventory_mouse_hit_test(&engine, 0, 0, &mouse_hit) != 0 ||
+                !nexus_v1_hud_cursor_step(&engine, 8, 2 * 65536, &bounds,
+                                          &cursor, &clipped) ||
+                cursor.x != 162 * 65536 || cursor.y != 112 * 65536 ||
+                clipped != 0) {
                 nexus_v1_shutdown(&engine);
                 free(data);
                 fprintf(stderr, "FAIL: runtime HUD raw hit-test did not preserve DM.BIN order\n");

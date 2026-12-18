@@ -441,3 +441,25 @@ respectively. The source and trace can be checked with
 `python3 scripts/verify_nexus_saturn_event_dispatch.py <DM.BIN> <capture-directory>`.
 The capture is retained on the external evidence disk. Target behavior and
 native state transitions require further verification.
+
+## Pad-controlled cursor movement
+
+The retail mouse callback also supports a pad-controlled cursor path.
+At `0x06034f9a` it selects one of 16 two-word direction vectors from the
+DM.BIN table at file offset `0x3877c`. The runtime helper at
+`0x060873b0` multiplies signed 16.16 values and returns bits 16–47 of the
+product. The callback adds each result to the cursor and calls the bounds
+routine at `0x06034e74`. The horizontal clamp sets a flag when X crosses
+a bound. Vertical clipping leaves that flag clear.
+
+The engine binds the direction table from the same hash-verified DM.BIN used
+for HUD geometry. `nexus_v1_hud_cursor_step` applies the retail arithmetic
+with caller-supplied direction, scalar and bounds. Input mode selection,
+physical mouse routing and action dispatch remain unbound. The API does not
+move the cursor automatically.
+
+A Ymir debug capture of right, down and left input records 90 updates. The
+verifier checks the runtime vector table and multiply helper, then compares
+every native update with the recorded stores. Run
+`python3 scripts/verify_nexus_saturn_cursor.py <DM.BIN> <capture-directory>`.
+The capture is retained on the external evidence disk.

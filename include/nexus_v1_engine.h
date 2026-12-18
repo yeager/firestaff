@@ -56,6 +56,7 @@ typedef struct Nexus_V1_Structure1FPlacementBindingReceipt
 #include "nexus_v1_ui_surfaces.h"
 #include "nexus_v1_champion_panel.h"
 #include "nexus_v1_hud_hit_rects.h"
+#include "nexus_v1_saturn_cursor.h"
 #include "nexus_v1_hud_layout.h"
 #include "nexus_v1_bpk_archive.h"
 #include "nexus_v1_prs3_capture_trace_schema.h"
@@ -2609,6 +2610,7 @@ struct Nexus_V1_Engine {
     Nexus_HudElement hud_layout[NEXUS_HUD_LAYOUT_ENTRY_COUNT];
     Nexus_HitRect hud_hit_rects[NEXUS_HIT_RECT_COUNT];
     Nexus_V1_SaturnInventoryMouseTable inventory_mouse_table;
+    Nexus_V1_SaturnCursorTable saturn_cursor_table;
     size_t hud_layout_count;
     size_t hud_hit_rect_count;
     int hud_geometry_bound;
@@ -3286,6 +3288,11 @@ int nexus_v1_hud_raw_hit_test(
  * selection of the active UI context and any event handling. */
 int nexus_v1_hud_inventory_mouse_hit_test(const Nexus_V1_Engine *engine,
     int32_t x, int32_t y, Nexus_V1_SaturnMouseHit *hit);
+/* Apply the retail pad-controlled cursor step using the authenticated table.
+ * Input mode and bounds remain owned by the caller. */
+int nexus_v1_hud_cursor_step(const Nexus_V1_Engine *engine, unsigned direction,
+    int32_t scalar, const Nexus_V1_SaturnCursorBounds *bounds,
+    Nexus_V1_SaturnCursor *cursor, int *x_clamped);
 int nexus_v1_menu_bpk_decode_receipt_ready(const Nexus_V1_Engine *engine);
 /* Source identity for MENU.BPK. A parseable archive is not eligible for the
  * retail menu route until this receipt is hash-verified. */

@@ -1,0 +1,33 @@
+#ifndef NEXUS_V1_SATURN_CURSOR_H
+#define NEXUS_V1_SATURN_CURSOR_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    int32_t direction[16][2];
+    int bound;
+} Nexus_V1_SaturnCursorTable;
+
+typedef struct {
+    int32_t x, y;
+} Nexus_V1_SaturnCursor;
+
+typedef struct {
+    int32_t min_x, min_y, max_x, max_y;
+} Nexus_V1_SaturnCursorBounds;
+
+/* Bind the direction vectors from an authenticated retail DM.BIN. */
+int nexus_v1_saturn_cursor_bind(Nexus_V1_SaturnCursorTable *table,
+                                const uint8_t *dm_bin, size_t size);
+
+/* Apply one iteration of the retail pad-controlled cursor path. Coordinates,
+ * vectors and scalar use signed 16.16 words. The caller owns input gating.
+ * The retail clamp flag reports horizontal clipping only. Return 0 for
+ * invalid arguments or bounds, leaving the cursor unchanged. */
+int nexus_v1_saturn_cursor_step(const Nexus_V1_SaturnCursorTable *table,
+                                unsigned direction, int32_t scalar,
+                                const Nexus_V1_SaturnCursorBounds *bounds,
+                                Nexus_V1_SaturnCursor *cursor, int *x_clamped);
+
+#endif

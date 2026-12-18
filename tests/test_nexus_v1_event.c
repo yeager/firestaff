@@ -1,4 +1,5 @@
 #include "nexus_v1_game.h"
+#include "nexus_v1_saturn_cursor.h"
 #include "nexus_v1_movement.h"
 #include "asset_find_by_hash.h"
 #include <stdio.h>
@@ -159,6 +160,35 @@ int main(void) {
                        retail_dm_bin, (size_t)retail_dm_bin_size, 18, &target),
                    "changed dispatcher instruction is rejected");
             retail_dm_bin[0x298] ^= 1;
+        }
+        {
+            Nexus_V1_SaturnCursorTable table;
+            Nexus_V1_SaturnCursor cursor = {160 * 65536, 112 * 65536};
+            Nexus_V1_SaturnCursorBounds bounds = {0, 0, 313 * 65536, 219 * 65536};
+            int clipped = -1;
+            expect(nexus_v1_saturn_cursor_bind(&table, retail_dm_bin,
+                                               (size_t)retail_dm_bin_size),
+                   "bind retail cursor directions");
+            expect(nexus_v1_saturn_cursor_step(&table, 8, 2 * 65536,
+                       &bounds, &cursor, &clipped) && cursor.x == 162 * 65536 &&
+                       cursor.y == 112 * 65536 && clipped == 0,
+                   "retail cursor moves right");
+            expect(nexus_v1_saturn_cursor_step(&table, 2, 2 * 65536,
+                       &bounds, &cursor, &clipped) && cursor.y == 114 * 65536,
+                   "retail cursor moves down");
+            cursor.x = bounds.max_x;
+            expect(nexus_v1_saturn_cursor_step(&table, 8, 2 * 65536,
+                       &bounds, &cursor, &clipped) && cursor.x == bounds.max_x &&
+                       clipped == 1, "horizontal clamp sets flag");
+            cursor.y = bounds.max_y;
+            expect(nexus_v1_saturn_cursor_step(&table, 2, 2 * 65536,
+                       &bounds, &cursor, &clipped) && cursor.y == bounds.max_y &&
+                       clipped == 0, "vertical clamp leaves horizontal flag clear");
+            expect(!nexus_v1_saturn_cursor_step(&table, 16, 0, &bounds,
+                                                &cursor, &clipped),
+                   "invalid cursor direction rejected");
+            expect(!nexus_v1_saturn_cursor_bind(&table, retail_dm_bin, 0x387fb) &&
+                   !table.bound, "truncated cursor table rejected");
         }
         free(retail_dm_bin);
         } else if (retail_load_status == 0) {
