@@ -5,6 +5,7 @@
 
 - Advance Theron resumed row returns, nested dispatch and the idle VDC far transfer.
 - Verify native pointer holds and short clicks through the regional source path.
+- Correct CSB FM Towns floor parity, D2/D3 side object order, and Atari message-area rendering and wrapping.
 
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
 - Advance resumed Theron callbacks and verify the alternate sprite source path.

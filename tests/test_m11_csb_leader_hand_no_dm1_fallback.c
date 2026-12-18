@@ -1045,8 +1045,69 @@ static void check_atari_inventory_movement_arrows(void)
         }
 }
 
+extern int m11_csb_draw_atari_st_message_area(const M11_FontState *,
+    const CSB_V1_RuntimeProfile *, uint8_t *, int) __attribute__((weak));
+
+static void check_atari_message_area(void)
+{
+    M11_FontState font;
+    CSB_V1_RuntimeProfile *runtime = calloc(1, sizeof(*runtime));
+    uint8_t pixels[320 * 200];
+    check(runtime != NULL, "allocate Atari message runtime");
+    if (!runtime) return;
+    memset(&font, 0, sizeof(font));
+    font.loaded = 1;
+    font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
+    font.bitmap['A'] = 0x10; /* first visible bit in M653 cell */
+    memset(pixels, 7, sizeof(pixels));
+    runtime->game_time = 100;
+    runtime->csb_party_text_rows_receipt.valid = 1;
+    runtime->csb_party_text_rows_receipt.source_game_time = 100;
+    strcpy(runtime->csb_party_text_rows_receipt.rows[3], "A");
+    strcpy(runtime->csb_party_text_rows_receipt.rows[2], "A");
+    runtime->csb_party_text_row_colors[3] = 15;
+    runtime->csb_party_text_row_colors[2] = 9;
+    runtime->csb_party_text_row_game_times[3] = 100;
+    runtime->csb_party_text_row_game_times[2] = 30;
+    check(m11_csb_draw_atari_st_message_area != NULL, "Atari C015 message renderer");
+    if (m11_csb_draw_atari_st_message_area) {
+        check(m11_csb_draw_atari_st_message_area(&font, runtime, pixels, 320),
+              "Atari C015 message admission");
+        check(pixels[194 * 320] == 15 && pixels[194 * 320 + 1] == 0 &&
+              pixels[187 * 320] == 0 && pixels[168 * 320] == 7 &&
+              pixels[199 * 320 + 319] == 0,
+              "Atari F0046 baseline, expired row and C015 bounds");
+    }
+    free(runtime);
+}
+
+extern int csb_v1_runtime_format_atari_message_rows_pc34(
+    const char *, char [4][128]) __attribute__((weak));
+
+static void check_atari_message_wrap(void)
+{
+    char text[120], rows[4][128];
+    check(csb_v1_runtime_format_atari_message_rows_pc34 != NULL,
+          "Atari C02 word wrapping");
+    if (!csb_v1_runtime_format_atari_message_rows_pc34) return;
+    memset(text, 'A', sizeof(text));
+    text[0] = 'B'; text[1] = ' '; text[52] = ' '; text[53] = 'Z'; text[54] = 0;
+    check(csb_v1_runtime_format_atari_message_rows_pc34(text, rows) == 2 &&
+          strlen(rows[0]) == 53 && rows[0][52] == ' ' &&
+          !strcmp(rows[1], "  Z"), "Atari F0047 wraps whole words with two-column indent");
+    memset(text, 'A', sizeof(text));
+    text[53] = 0;
+    check(csb_v1_runtime_format_atari_message_rows_pc34(text, rows) == 1 &&
+          strlen(rows[0]) == 53, "Atari F0047 accepts exactly 53 columns");
+    check(csb_v1_runtime_format_atari_message_rows_pc34("ONE\nTWO", rows) == 2 &&
+          !strcmp(rows[0], "ONE") && !strcmp(rows[1], "TWO"),
+          "Atari explicit newline resets column");
+}
+
 int main(void)
 {
+    check_atari_message_wrap();
+    check_atari_message_area();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
     check_amiga_active_action_menu();

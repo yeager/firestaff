@@ -3328,3 +3328,9 @@ remains open.
 Amiga and Atari inventory now hatch movement arrows in screen coordinates. D1 side
 object ordering also follows F0122/F0123 for pits, teleporters, stairs and
 open fakewalls. Focused raster tests cover both sides and native editions.
+
+FM Towns floor and ceiling now follow the source’s odd-parity flipped
+bitmap selection. D2/D3 side objects follow native cell order for pits, teleporters,
+stairs and open fakewalls. Atari C015 messages are repainted with native
+cell spacing, row expiry and C02 word wrapping. Direct timer and DSA
+messages still lack complete row history.

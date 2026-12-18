@@ -2299,29 +2299,30 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         int object_pile_indices[4] = {0, 0, 0, 0};
         int safety = 0;
 
-        /* F0116/F0117 C16_DOOR_SIDE use 0x0321/0x0412.
-         * F0115 suppresses front-row cells 0/1 at depth 3, leaving
-         * cell 2 on the left and cell 3 on the right. */
-        const int d3_side_door = cell->forward == 3 &&
-            (cell->side == -1 || cell->side == 1) &&
-            csb_v1_viewport_side_door(dungeon, runtime->current_level,
-                cell->map_x, cell->map_y, runtime->party_dir);
-        /* F0116/F0117 use 0x3421/0x4312 for open D3L/D3R
-         * (DUNVIEW.C:6476,6618). Leave door and other side passes
-         * on their existing paths until their separate orders are bound. */
         const int raw_square = csb_v1_dungeon_get_raw_square(
             dungeon, runtime->current_level, cell->map_x, cell->map_y);
+        const int type = dungeon->square_bytes == 1 && raw_square >= 0
+            ? (raw_square >> 5) & 7 : -1;
+        /* F0172:2694 classifies stairs by their axis relative to the view.
+         * Side stairs share the side-door F0115 order, front stairs the
+         * corridor order. Open fakewalls and hidden fields are corridors. */
+        const int side_stairs = type == 3 &&
+            ((raw_square >> 3) & 1) == (runtime->party_dir & 1);
+        const int open_element = type == 1 || type == 2 ||
+            (type == 3 && !side_stairs) || type == 5 ||
+            (type == 6 && (raw_square & 4));
+        /* F0116/F0117 C16_DOOR_SIDE and C18_STAIRS_SIDE use
+         * 0x0321/0x0412. F0115 clips the front row at depth 3. */
+        const int d3_side_door = cell->forward == 3 &&
+            (cell->side == -1 || cell->side == 1) &&
+            (side_stairs || csb_v1_viewport_side_door(dungeon,
+                runtime->current_level, cell->map_x, cell->map_y, runtime->party_dir));
+        /* F0116/F0117 and F0119/F0120 use 0x3421/0x4312 for
+         * corridor, pit, teleporter and front stairs. */
         const int d3_open_side = cell->forward == 3 &&
-            (cell->side == -1 || cell->side == 1) &&
-            dungeon->square_bytes == 1 && raw_square >= 0 &&
-            ((raw_square >> 5) & 7) == 1;
-        /* F0119/F0120 use 0x3421/0x4312 for open D2L/D2R
-         * (DUNVIEW.C:7018,7211). Unlike D3, all four cells
-         * can contain visible objects. */
+            (cell->side == -1 || cell->side == 1) && open_element;
         const int d2_open_side = cell->forward == 2 &&
-            (cell->side == -1 || cell->side == 1) &&
-            dungeon->square_bytes == 1 && raw_square >= 0 &&
-            ((raw_square >> 5) & 7) == 1;
+            (cell->side == -1 || cell->side == 1) && open_element;
         /* F0122/F0123 use 0x0032/0x0041 for D1L/D1R
          * corridors, pits, teleporters and stairs (DUNVIEW.C:7523,7691).
          * F0172 resolves an open fakewall to a corridor. */
@@ -2340,8 +2341,8 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
          * of door state (DUNVIEW.C:6984,7177). */
         const int d2_side_door = cell->forward == 2 &&
             (cell->side == -1 || cell->side == 1) &&
-            csb_v1_viewport_side_door(dungeon, runtime->current_level,
-                cell->map_x, cell->map_y, runtime->party_dir);
+            (side_stairs || csb_v1_viewport_side_door(dungeon,
+                runtime->current_level, cell->map_x, cell->map_y, runtime->party_dir));
         static const int d2_door_left_order[3] = {1, 3, 2};
         static const int d2_door_right_order[3] = {0, 2, 3};
         /* F0116-0124 draw the near row after F0111. The source

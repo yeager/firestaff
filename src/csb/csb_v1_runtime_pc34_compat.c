@@ -5333,6 +5333,53 @@ static int csb_v1_runtime_stage_openroom_text_message(
     return 1;
 }
 
+/* TEXT.C F0047, S20/S21. F0168 begins each C02 message with a
+ * line feed. Spaces at column 53 are skipped and a word that would cross
+ * column 53 starts the next row at column 2. Keep the last four rows. */
+int csb_v1_runtime_format_atari_message_rows_pc34(
+    const char *text, char rows[4][128])
+{
+    int count = 1, col = 0;
+    if (!text || !rows || !*text) return 0;
+    memset(rows, 0, 4u * sizeof(rows[0]));
+    while (*text) {
+        size_t length = 0;
+        int next = 0, indent = 0;
+        if (*text == '\n') {
+            ++text;
+            next = 1;
+        } else if (*text == ' ') {
+            if (col < 53) rows[count - 1][col++] = ' ';
+            ++text;
+        } else {
+            while (text[length] && text[length] != ' ' && text[length] != '\n')
+                ++length;
+            if (length > 53u) return 0;
+            if ((size_t)col + length > 53u) {
+                if (length > 51u) return 0;
+                next = 1;
+                indent = 2;
+            }
+        }
+        if (next) {
+            if (count == 4) {
+                memmove(rows[0], rows[1], 3u * sizeof(rows[0]));
+            } else {
+                ++count;
+            }
+            memset(rows[count - 1], 0, sizeof(rows[0]));
+            memset(rows[count - 1], ' ', (size_t)indent);
+            col = indent;
+        }
+        if (length) {
+            memcpy(rows[count - 1] + col, text, length);
+            col += (int)length;
+            text += length;
+        }
+    }
+    return count;
+}
+
 /* Publish each F0047 message in source order to the scrolling C015 rows. */
 static void csb_v1_runtime_publish_party_text_message(
     CSB_V1_RuntimeProfile *profile,
@@ -5356,6 +5403,10 @@ static void csb_v1_runtime_publish_party_text_message(
             memset(profile->csb_party_text_row_colors, 0,
                    sizeof(profile->csb_party_text_row_colors));
         }
+    } else if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        count = csb_v1_runtime_format_atari_message_rows_pc34(
+            message_receipt->text, formatted);
     } else if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
         count = csb_v1_runtime_format_dungeon_text_rows_pc34(
             message_receipt->text, formatted);

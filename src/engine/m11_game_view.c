@@ -7365,6 +7365,49 @@ void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
             if (((x ^ y) & 1) == 0) pixels[y * 320 + x] = 0;
 }
 
+/* TEXT.C F0046/F0047: Atari prints four 6x7 cells per column.
+ * F0044 clears expired rows independently. The native viewport clears the
+ * screen, so the C015 text must be repainted after it on every frame. */
+int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, int width)
+{
+    const CSB_V1_RuntimePartyTextRowsReceipt *rows;
+    const CSB_V1_RuntimeTextMessageReceipt *message;
+    int use_rows, row;
+    if (!font || !M11_Font_IsLoaded(font) ||
+        M11_Font_ResolvedGraphicIndex(font) != M11_FONT_GRAPHIC_INDEX_LEGACY ||
+        !runtime || !pixels || width < 320) return 0;
+    rows = &runtime->csb_party_text_rows_receipt;
+    message = &runtime->csbwin_text_message_receipt;
+    use_rows = rows->valid && (!message->valid ||
+        (uint32_t)(runtime->game_time - rows->source_game_time) <=
+        (uint32_t)(runtime->game_time - message->source_game_time));
+    for (row = 169; row < 200; ++row) memset(pixels + (size_t)row * width, 0, 320u);
+    for (row = 0; row < 4; ++row) {
+        const char *text;
+        uint8_t color;
+        uint32_t time;
+        if (use_rows) {
+            text = rows->rows[row];
+            color = runtime->csb_party_text_row_colors[row];
+            time = runtime->csb_party_text_row_game_times[row];
+        } else {
+            if (row != 3 || !message->valid) continue;
+            text = message->text;
+            color = message->source_color;
+            time = message->source_game_time;
+        }
+        if ((uint32_t)(runtime->game_time - time) >= 70u) continue;
+        for (int col = 0; col < 53 && text[col]; ++col) {
+            unsigned char ch = (unsigned char)text[col];
+            if (ch >= 128u || ch == '\n') break;
+            (void)m11_draw_dm1_m653_cell_at_baseline(font, pixels, width, 200,
+                col * 6, 177 + row * 7, ch, color & 15u, 0u);
+        }
+    }
+    return 1;
+}
+
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -97037,6 +97080,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              * direction icons, and hand slots over that independent layer. */
             (void)m11_csb_present_atari_st_runtime_champion_panel(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight);
+            if (csb_state->originalFontAvailable && csb_state->csbBootProfile)
+                (void)m11_csb_draw_atari_st_message_area(&csb_state->originalFont,
+                    &((const CSB_V1_BootProfile *)csb_state->csbBootProfile)->runtime,
+                    framebuffer, framebufferWidth);
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;

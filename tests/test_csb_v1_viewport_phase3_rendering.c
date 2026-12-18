@@ -1465,8 +1465,8 @@ static void test_native_fmtowns_background_parity(void)
             csb_v1_viewport_render_frame(&cfg, 0, 3 + parity, 3);
             check_int("background.f31.ceiling_left", screen[0], parity ? 6 : 5);
             check_int("background.f31.ceiling_right", screen[223], parity ? 5 : 6);
-            check_int("background.f31.floor_left", screen[135 * 320], 5);
-            check_int("background.f31.floor_right", screen[135 * 320 + 223], 6);
+            check_int("background.f31.floor_left", screen[135 * 320], parity ? 6 : 5);
+            check_int("background.f31.floor_right", screen[135 * 320 + 223], parity ? 5 : 6);
         }
     }
 }
@@ -1496,7 +1496,7 @@ static void test_native_amiga_background_parity(void)
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("background.f31.even_ceiling", screen[0], 5);
     csb_v1_viewport_render_frame(&cfg, 0, 4, 3);
-    check_int("background.f31.odd_floor", screen[135 * 320], 5);
+    check_int("background.f31.odd_floor", screen[135 * 320], 6);
 }
 
 static void test_native_d1_side_ceiling_pits(void)
@@ -5060,6 +5060,82 @@ static void test_csb_f0115_d1_side_element_order(void)
                 check_int("csb.f0115.d1_side_element.last",
                     overlays[1].object_info.relative_cell, side < 0 ? 2 : 3);
             }
+}
+
+static void test_csb_f0115_d2_d3_element_order(void)
+{
+    /* DUNVIEW.C F0116/17:6476/6618 and F0119/20:7018/7211
+     * use 0x3421/0x4312. F0115 suppresses front cells at D3. */
+    const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
+                            CSB_V1_VARIANT_FMTOWNS_EN};
+    const int left_order[] = {0, 1, 3, 2};
+    const int right_order[] = {1, 0, 2, 3};
+    /* F0116/17 stairs-front, pit, teleporter and corridor join
+     * 0x3421/0x4312. Side stairs join 0x0321/0x0412.
+     * F0119/20 side stairs join 0x0342/0x0431, while front stairs
+     * and the other open elements join 0x3421/0x4312.
+     * F0172 maps open fakewalls to corridors. */
+    const int squares[] = {0x40, 0x48, 0x60, 0x64, 0x68, 0x6c, 0xa0, 0xac, 0xc4};
+    for (unsigned k = 0; k < sizeof(squares) / sizeof(squares[0]); ++k)
+    for (int depth = 2; depth <= 3; ++depth)
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int side = -1; side <= 1; side += 2) {
+            CSB_V1_RuntimeProfile runtime;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+            uint8_t raw[160] = {0};
+            int sx = 2 + side;
+            size_t count;
+            memset(&runtime, 0, sizeof(runtime));
+            memset(&dungeon, 0, sizeof(dungeon));
+            dungeon.level_count = 1;
+            dungeon.level_widths[0] = 5;
+            dungeon.level_heights[0] = 4;
+            dungeon.level_offsets[0] = 96;
+            dungeon.square_bytes = 1;
+            dungeon.raw_map_data_base = 96;
+            dungeon.square_first_thing_base = 120;
+            dungeon.square_first_thing_count = 1;
+            dungeon.raw_data = raw;
+            dungeon.raw_size = sizeof(raw);
+            dungeon.thing_type_counts[THING_TYPE_WEAPON] = 4;
+            dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+            raw[96 + sx * 4] = (uint8_t)(squares[k] | 0x10u);
+            write_fixture_u16(raw, 60 + sx * 2, 0u);
+            for (int cell = 0; cell < 4; ++cell) {
+                uint16_t next = cell ? (uint16_t)(((cell - 1) << 14) |
+                    (THING_TYPE_WEAPON << 10) | (cell - 1)) : THING_ENDOFLIST;
+                write_fixture_u16(raw, cell * 4, next);
+                write_fixture_u16(raw, cell * 4 + 2, 8u);
+            }
+            write_fixture_u16(raw, 120, (uint16_t)((3u << 14) |
+                (THING_TYPE_WEAPON << 10) | 3u));
+            runtime.dungeon_handle = &dungeon;
+            runtime.variant_id = variants[v];
+            runtime.party_x = 2;
+            runtime.party_y = depth;
+            count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
+            const int stairs_side = ((squares[k] >> 5) == 3) && !(squares[k] & 8);
+            const int left_stairs[] = {1, 3, 2};
+            const int right_stairs[] = {0, 2, 3};
+            const int expected_count = depth == 2 ? (stairs_side ? 3 : 4)
+                                                   : (stairs_side ? 1 : 2);
+            check_int("csb.f0115.side_element.count", (int)count, expected_count);
+            if ((int)count != expected_count) continue;
+            for (int j = 0; j < expected_count; ++j) {
+                int expected;
+                if (stairs_side)
+                    expected = depth == 2 ? (side < 0 ? left_stairs[j] : right_stairs[j])
+                                          : (side < 0 ? 2 : 3);
+                else {
+                    const int index = depth == 2 ? j : j + 2;
+                    expected = side < 0 ? left_order[index] : right_order[index];
+                }
+                check_int("csb.f0115.side_element.order",
+                    overlays[j].object_info.relative_cell, expected);
+            }
+        }
+    }
 }
 
 static void test_csb_f0115_d2_d3_corridor_order_other_editions(void)
@@ -9024,6 +9100,7 @@ int main(void)
     test_csb_f0115_d2_side_door_objects();
     test_csb_f0115_d3_side_door_objects();
     test_csb_f0115_d1_side_element_order();
+    test_csb_f0115_d2_d3_element_order();
     test_csb_f0115_d2_d3_corridor_order_other_editions();
     test_csb_f0115_front_door_object_passes();
     test_csb_f0172_fakewall_object_visibility();

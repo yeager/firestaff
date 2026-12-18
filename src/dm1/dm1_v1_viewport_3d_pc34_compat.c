@@ -1689,6 +1689,8 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
     int floor_width = 0;
     int floor_height = 0;
 
+    /* F31 DUNVIEW.C F0128:8363,8408-8410 selects both flipped
+     * cached bitmaps on odd parity. F0098:2995-2996 copies both. */
     if (state->graphic_provider_callback &&
         state->graphic_provider_callback(
             state->graphic_provider_user_data, state->ceiling_graphic,
@@ -1713,7 +1715,7 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         for (int y = 0; y < DM1_PC34_VIEWPORT_FLOOR_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + (DM1_PC34_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
-                !state->fmtowns_background_parity &&
+                state->fmtowns_background_parity ? state->parity_flip :
                 state->native_floor_ceiling_parity && state->parity_flip);
         }
         state->floor_ceiling_dirty = false;
@@ -1755,7 +1757,7 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         for (int y = 0; y < DM1_VIEWPORT_FLOOR_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + (DM1_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
-                !state->fmtowns_background_parity &&
+                state->fmtowns_background_parity ? state->parity_flip :
                 state->native_floor_ceiling_parity && state->parity_flip);
         }
     }
