@@ -721,20 +721,30 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x6f,init.draw_pc,sizeof init.draw,6);
     project(&host->bus,t2,n2,jp,iso,0x68,init.route_pc,sizeof init.route,2);
     project(&host->bus,t2,n2,jp,iso,0x68,init.route_inner_pc,sizeof init.route_inner,2);
-    compares=0; bool draw_call=false;
+    TheronV1NativeSceneReferenceSource reference={0};
+    TheronV1NativeSceneTileHelperSource helper={0};
+    assert(theron_v1_native_scene_reference_read(t2,n2,argv[2],&reference));
+    assert(theron_v1_native_scene_tile_helper_read(t2,n2,argv[2],&helper));
+    /* The isolated initializer uses the same source owners as the scene chain. */
+    game.scene_reference=reference; game.scene_tile_helper=helper; game.scene_lookup=lookup;
+    game.scene_reference_enabled=true;
+    project(&host->bus,t2,n2,jp,iso,0x68,reference.entry_pc,sizeof reference.entry+sizeof reference.body,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,reference.square_pc,sizeof reference.square,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,reference.bounds_pc,sizeof reference.bounds,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,reference.bank_query_pc,sizeof reference.bank_query,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,helper.trampoline_pc,sizeof helper.trampoline,2);
+    compares=0; bool draw_call=false,trampoline=false;
     for(unsigned i=0;i<20000;i++) {
         uint16_t vector=0;
         TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
             &game,THERON_CPU_CLOCK_HIGH,8,&vector);
         if(host->cpu.pc==main_gate.wait_pc+5u && ++compares==3u)
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
-        if(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
-            assert(host->cpu.pc==(jp?0x5034:0x5039) && game.scene_init_active);
-            assert(game.scene_main_resume_pc==0xd59e);
-            uint8_t lo,hi;
-            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(host->cpu.sp+1u),&lo));
-            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|(uint8_t)(host->cpu.sp+2u),&hi));
-            assert(((unsigned)hi<<8|lo)==0xd59du);
+        if(game.scene_init_subphase==2u) trampoline=true;
+        if(trampoline && game.scene_init_subphase==0u && host->cpu.pc==0xd59eu) {
+            uint8_t patched;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(helper.trampoline_pc+0x37u),&patched));
+            assert(patched==3u && host->cpu.sp==game.scene_init_nested_sp);
             draw_call=true; break;
         }
         if(r==THERON_NATIVE_GAME_TIMED_FRAME)

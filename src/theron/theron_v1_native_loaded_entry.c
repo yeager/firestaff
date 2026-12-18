@@ -4301,9 +4301,15 @@ static TheronV1LoadedEntryResult loaded_irq_tile_gate(TheronV1SceneColdMappedBus
     for (unsigned i=0;i<sizeof gate;i++) G(R((uint16_t)(0x50f1u+i),&v) && v==gate[i]);
     for (unsigned i=0;i<sizeof port;i++) G(R((uint16_t)(0x4932u+i),&v) && v==port[i]);
     bool nested=cpu->pc>=0x4932 && cpu->pc<=0x4942;
-    G(dir_frame(b,cpu->sp,nested ? 2u : 0u,0x49c2) ||
-        dir_frame(b,cpu->sp,nested ? 2u : 0u,0x4ced));
-    if (nested) G(dir_frame(b,cpu->sp,0,0x50f8));
+    bool startup=nested && dir_frame(b,cpu->sp,0,0x45e8);
+    if (startup) {
+        G(dir_frame(b,cpu->sp,2,0x3ad4) && dir_frame(b,cpu->sp,9,0x44b9) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,11));
+    } else {
+        G(dir_frame(b,cpu->sp,nested ? 2u : 0u,0x49c2) ||
+            dir_frame(b,cpu->sp,nested ? 2u : 0u,0x4ced));
+        if (nested) G(dir_frame(b,cpu->sp,0,0x50f8));
+    }
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch (c.pc) {
@@ -4729,6 +4735,18 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_4552_owns(cpu->pc))
+        return theron_v1_native_stage_4552_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_45b1_owns(cpu->pc))
+        return theron_v1_native_stage_45b1_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x80 && theron_v1_native_stage_4497_owns(cpu->pc))
+        return theron_v1_native_stage_4497_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
     if (b && b->mpr[2]==0x80 && theron_v1_native_stage_3a2e_owns(cpu->pc))
         return theron_v1_native_stage_3a2e_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;

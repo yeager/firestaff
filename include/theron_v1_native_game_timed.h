@@ -68,7 +68,8 @@ typedef struct {
     TheronV1NativeMainInitSource scene_init_source;
     TheronV1NativeMainInit scene_init;
     uint16_t scene_init_outer_pc;
-    uint8_t scene_init_outer_sp;
+    uint8_t scene_init_outer_sp,scene_init_nested_sp,scene_init_subphase;
+    uint16_t scene_init_nested_pc;
     bool scene_init_enabled,scene_init_active;
     uint16_t scene_main_resume_pc;
     uint8_t scene_main_resume_sp;

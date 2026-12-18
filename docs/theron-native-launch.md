@@ -443,3 +443,9 @@ The bounded CD_PAUSE prefix reaches the System Card $E900 subchannel request
 with its original stack and elapsed cycles. Its paired regional caller tests
 and private firmware window verification cover the prefix. The subchannel
 transaction and return remain unimplemented.
+
+The held-Run native startup now reaches bank-$82 $45E9 after the live $4497,
+$45B1, $4552 and $4932 routines. The timed scene initializer resumes the nested
+trampoline using its saved stack frame. The four initially zero scratch bytes
+are supported by paired full entry RAM captures. These bounded paths do not yet
+establish a complete playable session.

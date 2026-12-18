@@ -29,6 +29,12 @@ bool theron_v1_native_game_abi_init(TheronV1SceneColdMappedBus *bus,
     if (!theron_v1_scene_cold_bus_write(bus,0x20f8,0) ||
         !theron_v1_scene_cold_bus_write(bus,0x2242,0) ||
         !theron_v1_native_boot_video_init(bus)) return false;
+    /* Paired full $4002 RAM snapshots also show $20B9..$20BB and
+     * $20D6 zero. The $453A inline trampoline reads these bytes before
+     * overwriting them. Subsequent writes remain live and tracked. */
+    for (unsigned a=0x20b9;a<=0x20bb;a++)
+        if (!theron_v1_scene_cold_bus_write(bus,(uint16_t)a,0)) return false;
+    if (!theron_v1_scene_cold_bus_write(bus,0x20d6,0)) return false;
     /* Semantic CPU state observed at $4002 in both region traces. */
     *cpu=(TheronV1ColdCpu){.pc=0x4002,.a=0,.x=0xff,.y=0xff,.sp=0xff,.p=0x81};
     return true;

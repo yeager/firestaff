@@ -44,6 +44,11 @@ int main(int argc,char **argv)
     assert(vdc->ports.registers[5]==0x88 && control==4);
     uint8_t value;
     assert(!theron_v1_scene_cold_bus_read(&bus,0x2001,&value));
+    for (unsigned a=0x20b9;a<=0x20bb;a++)
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)a,&value) && value==0);
+    assert(theron_v1_scene_cold_bus_read(&bus,0x20d6,&value) && value==0);
+    assert(!theron_v1_scene_cold_bus_read(&bus,0x20b8,&value));
+    assert(!theron_v1_scene_cold_bus_read(&bus,0x20d5,&value));
     assert(!theron_v1_scene_cold_bus_read(&bus,0x20fa,&value));
     assert(!theron_v1_scene_cold_bus_read(&bus,0x5800,&value));
     assert(theron_v1_scene_cold_bus_read(&bus,0x20e7,&value) && value==0x80);

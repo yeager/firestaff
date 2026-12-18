@@ -3422,3 +3422,6 @@ Continue the cold source validation at $E1A4 and the live $2B26 entry.
 
 Continue CD_PAUSE after the $DD subchannel request using authenticated
 subchannel data and the source command timing. Verify regional availability.
+
+Continue the live startup from $45E9 and verify the full path to playable
+native gameplay with original JP and US media and keyboard and mouse input.
