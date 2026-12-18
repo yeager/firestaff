@@ -1941,6 +1941,7 @@ typedef struct M11_GameViewState {
     int csbFmtownsUtilityUndoModified;
     int csbFmtownsUtilityUndoAvailable;
     int csbFmtownsUtilityStrokeActive;
+    int csbFmtownsUtilityPaletteDragActive;
     int csbFmtownsUtilityStrokeX;
     int csbFmtownsUtilityStrokeY;
     uint16_t csbFmtownsUtilitySelectedChampion;

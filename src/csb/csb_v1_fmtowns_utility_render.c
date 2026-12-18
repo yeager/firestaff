@@ -636,6 +636,14 @@ int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
     return 1;
 }
 
+int csb_v1_fmtowns_utility_palette_index_at(int x, int y, uint8_t *out_index)
+{
+    /* ReDMCSB CEDTDATA.C G2272[6], G7024..G7026 and G7041. */
+    if (!out_index || x < 286 || x > 303 || y < 43 || y > 169) return 0;
+    *out_index = (uint8_t)((y - 43) / 8);
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     uint8_t *pixels, size_t pixel_capacity)

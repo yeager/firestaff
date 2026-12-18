@@ -175,6 +175,8 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
 
 /* G2274 maps palette selection indices to native 4-bit pixel colors. */
 int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color);
+/* F7043 uses the logical C06 mouse coordinates, including box edges. */
+int csb_v1_fmtowns_utility_palette_index_at(int x, int y, uint8_t *out_index);
 
 /* Draw the selected portrait's mirror, small image and 3x zoom as
  * F7040/F7031 do. The caller retains ownership of the editor surface. */

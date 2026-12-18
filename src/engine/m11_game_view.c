@@ -20578,6 +20578,7 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityCsbDialogStage = 0;
     state->csbFmtownsUtilityJapaneseEditorActive = 0;
     state->csbFmtownsUtilityStrokeActive = 0;
+    state->csbFmtownsUtilityPaletteDragActive = 0;
     state->csbFmtownsUtilityAckVblanksRemaining = 0u;
     state->csbFmtownsUtilityAckVblankPhase = 0u;
     state->csbFmtownsUtilitySaveDialogActive = 0;
@@ -21371,8 +21372,10 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                         DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0 ||
         !state->csbBootProfile) return M11_GAME_INPUT_REDRAW;
     memset(&hit, 0, sizeof(hit));
-    if (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)
+    if (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
         state->csbFmtownsUtilityStrokeActive = 0;
+        state->csbFmtownsUtilityPaletteDragActive = 0;
+    }
     if (state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage) {
         char path[FSP_PATH_MAX];
@@ -21818,8 +21821,8 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     /* CEDTDATA.C G2272_MouseInputs[6] and CEDT006.C F7043 derive the
      * source colour from (y - 43) / 8. */
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
-        x >= 286 && x <= 303 && y >= 43 && y <= 169) {
-        state->csbFmtownsUtilitySelectedColor = (uint8_t)((y - 43) / 8);
+        csb_v1_fmtowns_utility_palette_index_at(x, y, &state->csbFmtownsUtilitySelectedColor)) {
+        state->csbFmtownsUtilityPaletteDragActive = 1;
         if (!m11_csb_redraw_fmtowns_utility(state))
             return M11_GAME_INPUT_IGNORED;
         return M11_GAME_INPUT_REDRAW;
@@ -44655,6 +44658,7 @@ void M11_GameView_SetPauseReason(M11_GameViewState* state,
     else state->pauseReasons &= ~reason;
     if (state->pauseReasons & ~previous) {
         state->csbFmtownsUtilityStrokeActive = 0;
+        state->csbFmtownsUtilityPaletteDragActive = 0;
         fs_gesture_recognizer_reset();
     }
     paused = state->pauseReasons != 0u;
@@ -54407,6 +54411,22 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityPaletteDragActive) {
+        int scale = state->csbFmtownsUtilityJapaneseEditorActive ? 2 : 1;
+        uint8_t index;
+        /* F7050 keeps calling F7043 while the button remains down and
+         * stops when the pointer leaves G2272[6]. */
+        if (x < 0 || y < 0 ||
+            !csb_v1_fmtowns_utility_palette_index_at(x / scale, y / scale, &index)) {
+            state->csbFmtownsUtilityPaletteDragActive = 0;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (index == state->csbFmtownsUtilitySelectedColor)
+            return M11_GAME_INPUT_IGNORED;
+        state->csbFmtownsUtilitySelectedColor = index;
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityStrokeActive) {
         /* CEDT006.C F7050/F7045 samples the held pointer while it stays
          * inside the zoom box. F7037 snapshots once before the stroke. */
@@ -54509,8 +54529,10 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
     }
-    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityStrokeActive) {
+    if (state->csbFmtownsUtilityBound &&
+        (state->csbFmtownsUtilityStrokeActive || state->csbFmtownsUtilityPaletteDragActive)) {
         state->csbFmtownsUtilityStrokeActive = 0;
+        state->csbFmtownsUtilityPaletteDragActive = 0;
         return M11_GAME_INPUT_IGNORED;
     }
     /* Theron Button I is an instantaneous controller event.  There is no
