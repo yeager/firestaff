@@ -9260,3 +9260,10 @@ synthetic source-shaped fixtures, not a complete original campaign.
 The native F0321 C2 calculation now includes the live Ninja skill after
 halving wound defense. Focused tests cover both scaling paths and the legacy
 snapshot serialization boundary.
+
+## Floor ornament sensor ordering
+
+The F0172 T0172030 floor-ornament scan continues through all sensor Things.
+The last matching ordinal replaces the calculated value, including zero.
+The focused native test covers multiple sensors and the zero case. This is
+a source-order check and does not establish full visual parity.

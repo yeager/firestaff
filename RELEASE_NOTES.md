@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the last DM1 floor sensor ornament, including explicit zero ordinals.
+
 - Preserve DM1 wall sensor precedence over earlier wall text.
 
 - Correct DM2 DOS inventory-eye press/release and native eye image placement.

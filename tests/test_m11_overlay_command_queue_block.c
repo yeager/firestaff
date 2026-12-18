@@ -1874,10 +1874,10 @@ static void test_hoc_floor_ornament_sources_follow_redmcsb(void)
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
     struct DungeonThings_Compat things;
-    struct DungeonSensor_Compat sensors[1];
+    struct DungeonSensor_Compat sensors[2];
     unsigned char squareData[7];
     unsigned short squareFirstThings[7];
-    unsigned char sensorRaw[8];
+    unsigned char sensorRaw[16];
     unsigned char weaponRaw[8];
 
     seed_active_view(&state);
@@ -1958,6 +1958,24 @@ static void test_hoc_floor_ornament_sources_follow_redmcsb(void)
     sensors[0].ornamentOrdinal = 3;
     ASSERT_EQ(M11_GameView_GetFloorOrnamentOrdinal(&state, 0, 0), 3,
               "pit sensor retains its source-owned floor ornament");
+
+    /* F0172 overwrites M558 for each sensor in the linked list. */
+    {
+        unsigned short next = make_thing(THING_TYPE_SENSOR, 1);
+        sensorRaw[0] = (unsigned char)(next & 0xffu);
+        sensorRaw[1] = (unsigned char)(next >> 8);
+        sensorRaw[8] = (unsigned char)(THING_ENDOFLIST & 0xffu);
+        sensorRaw[9] = (unsigned char)(THING_ENDOFLIST >> 8);
+        things.sensorCount = 2;
+        things.thingCounts[THING_TYPE_SENSOR] = 2;
+        sensors[0].ornamentOrdinal = 3;
+        sensors[1].ornamentOrdinal = 0;
+        ASSERT_EQ(M11_GameView_GetFloorOrnamentOrdinal(&state, 0, 0), 0,
+                  "last floor sensor clears earlier ordinal");
+        sensors[1].ornamentOrdinal = 4;
+        ASSERT_EQ(M11_GameView_GetFloorOrnamentOrdinal(&state, 0, 0), 4,
+                  "last floor sensor supplies the ordinal");
+    }
 
     /* The F0172 sensor walk is deliberately bounded to Thing types 0..3.
      * A sensor after an ordinary object is not an M558 override. */

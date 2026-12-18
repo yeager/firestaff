@@ -27564,9 +27564,9 @@ static int m11_compute_floor_ornament_ordinal(
                     /* Use the original 4-bit remote ornament field.  Do
                      * not discard zero: it is an explicit source-owned
                      * replacement for the calculated random ordinal. */
-                    int sOrd = (int)state->world.things->sensors[sIdx].ornamentOrdinal;
-                    ordinal = sOrd;
-                    break;
+                    /* F0172 T0172030:2673-2681 continues through all
+                     * sensor Things; the last ordinal wins, including zero. */
+                    ordinal = (int)state->world.things->sensors[sIdx].ornamentOrdinal;
                 }
             }
             scanThing = m11_raw_next_thing(state->world.things, scanThing);
