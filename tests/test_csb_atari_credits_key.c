@@ -28,6 +28,20 @@ int main(void)
         if (m11_csb_startup_credits_keydown(view, 0, &input)) ++failures;
         view->csbState.startup_entrance_credits_active = 1;
     }
+    /* Amiga's input interrupt drops repeats before the command buffer. */
+    const int amiga[] = { CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI };
+    view->csbState.startup_entrance_active = 1;
+    for (size_t edition = 0; edition < sizeof(amiga) / sizeof(amiga[0]); ++edition) {
+        profile->variant_id = amiga[edition];
+        if (m11_csb_amiga_entrance_repeat_keydown(view, 0) ||
+            !m11_csb_amiga_entrance_repeat_keydown(view, 1)) ++failures;
+    }
+    profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+    if (m11_csb_amiga_entrance_repeat_keydown(view, 1)) ++failures;
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    view->csbState.startup_entrance_active = 0;
+    if (m11_csb_amiga_entrance_repeat_keydown(view, 1)) ++failures;
     printf("CSB credits keyboard failures %d\n", failures);
     free(profile); free(view);
     return failures != 0;

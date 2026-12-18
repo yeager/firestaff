@@ -4,6 +4,27 @@
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 
+/* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT
+ * before putting Amiga keyboard events in the input buffer. */
+static inline int m11_csb_amiga_entrance_repeat_keydown(
+    const M11_GameViewState *view, int repeat)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!repeat || !view || !view->active ||
+        view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !view->csbState.startup_entrance_active ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 /* ReDMCSB ENTRANCE.C F0442:1076-1090 waits on F0712, which
  * admits any keyboard event while C005 is visible. Consume it before
  * normal game-key mapping, even if the key has no binding. */
