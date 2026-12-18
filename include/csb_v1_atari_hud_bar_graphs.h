@@ -5,8 +5,8 @@
 #include <stdint.h>
 
 typedef struct CSB_V1_AtariHudChampionBars {
-    uint16_t current[3]; /* ReDMCSB CHAMDRAW.C F0287 draw order: health, stamina, mana */
-    uint16_t maximum[3];
+    int16_t current[3]; /* ReDMCSB CHAMDRAW.C F0287 draw order: health, stamina, mana */
+    int16_t maximum[3];
     int statistics_enabled; /* F0292 MASK0x0100_STATISTICS */
     int present;
 } CSB_V1_AtariHudChampionBars;

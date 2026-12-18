@@ -68,6 +68,17 @@ int main(void)
         !expect_pixel(pixels, 53, 3, 7u, "stamina fixed point fill") ||
         !expect_pixel(pixels, 60, 2, 7u, "mana saturates before division"))
         return 8;
+    /* ReDMCSB CHAMDRAW.C F0287 tests each signed current value > 0.
+     * A negative value must not wrap to a full bar at the renderer boundary. */
+    for (unsigned stat = 0; stat < 3; ++stat) {
+        champions[0].current[stat] = -1;
+        champions[0].maximum[stat] = 100;
+    }
+    memset(pixels, 3, sizeof(pixels));
+    if (!csb_v1_atari_hud_draw_bar_graphs(pixels, sizeof(pixels), champions) ||
+        !expect_pixel(pixels, 46, 26, 12u, "negative health empty") ||
+        !expect_pixel(pixels, 53, 26, 12u, "negative stamina empty") ||
+        !expect_pixel(pixels, 60, 26, 12u, "negative mana empty")) return 11;
     /* A later invalid champion must leave even earlier bars untouched. */
     memset(pixels, 3, sizeof(pixels));
     champions[3].present = 1;

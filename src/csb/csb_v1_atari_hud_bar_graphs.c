@@ -21,11 +21,11 @@ static const uint16_t k_byte_offsets[4][3] = {
 
 static const uint8_t k_champion_colors[4] = {7u, 11u, 8u, 14u};
 
-static int bar_height(uint16_t current, uint16_t maximum, unsigned *out)
+static int bar_height(int16_t current, int16_t maximum, unsigned *out)
 {
     uint32_t scaled;
-    if (!out || (current != 0u && maximum == 0u)) return 0;
-    if (current == 0u) {
+    if (!out || (current > 0 && maximum <= 0)) return 0;
+    if (current <= 0) {
         *out = 0u;
         return 1;
     }
@@ -68,7 +68,7 @@ int csb_v1_atari_hud_draw_bar_graphs(
             !champions[champion].statistics_enabled) continue;
         enabled |= 1u << champion;
         for (stat = 0u; stat < 3u; ++stat) {
-            if (stat == 2u &&
+            if (stat == 2u && champions[champion].current[stat] > 0 &&
                 champions[champion].current[stat] >
                     champions[champion].maximum[stat]) {
                 heights[champion][stat] = BAR_ROWS;
