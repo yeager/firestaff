@@ -2,6 +2,7 @@
 #include "nexus_v1_game.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_world.h"
 #include "asset_find_by_hash.h"
 #include <string.h>
@@ -256,6 +257,22 @@ int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
     state->saturn_live_direction = state->party_dir;
     state->saturn_live_pose_bound = 1;
     return 1;
+}
+
+int nexus_v1_game_bind_saturn_pose_from_level(Nexus_V1_GameState *state,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *placement,
+    size_t placement_size, int32_t vertical_offset, uint16_t heading)
+{
+    int32_t terrain;
+    uint32_t bits;
+    int32_t height;
+    if (!nexus_v1_grid_placement_height(dgn, dgn_size, placement,
+                                         placement_size, &terrain)) return 0;
+    bits = (uint32_t)terrain + (uint32_t)vertical_offset;
+    height = bits <= INT32_MAX ? (int32_t)bits :
+        (int32_t)((int64_t)bits - INT64_C(4294967296));
+    return nexus_v1_game_bind_saturn_pose(state, placement, placement_size,
+                                         height, heading);
 }
 
 const char *nexus_v1_dungeon_start_status_name(

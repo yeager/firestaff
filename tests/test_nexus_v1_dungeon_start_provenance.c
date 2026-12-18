@@ -165,8 +165,9 @@ static int verify_retail_start_scene(const char *level_path,
         Nexus_V1_GameState moved = game;
         uint16_t turned[3] = {angles[0], 0, angles[2]};
         /* Bind the authentic New Game placement through the live pose route. */
-        if (!nexus_v1_game_bind_saturn_pose(&moved, receipt->saturn_initial_placement,
-                16, center[1], angles[1]) ||
+        if (!nexus_v1_game_bind_saturn_pose_from_level(&moved, level, size,
+                receipt->saturn_initial_placement, 16, 0xe666, angles[1]) ||
+            moved.saturn_live_height != center[1] ||
             !nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0,
                 angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
                 &b, &wb, actual, 128, &nb) || nb != na ||
@@ -221,8 +222,9 @@ static int verify_retail_start_scene(const char *level_path,
                     nexus_v1_saturn_placement_position(pose, 16, center[1], position);
                 nexus_v1_game_sync_pose(&live, 1, (int)((unsigned)pose[0] << 8 | pose[1]),
                     (int)((unsigned)pose[2] << 8 | pose[3]), NEXUS_DIR_NORTH);
-                matches = matches && nexus_v1_game_bind_saturn_pose(&live, pose, 16,
-                    center[1], live_angles[1]) &&
+                matches = matches && nexus_v1_game_bind_saturn_pose_from_level(&live,
+                    level, size, pose, 16, 0xe666, live_angles[1]) &&
+                    live.saturn_live_height == center[1] &&
                     nexus_v1_scene_live_transforms(level, size, 5, &previous, position,
                         live_angles, 0, 0, dm_bin, dm_bin_size, parent, parent,
                         &b, &wb, expected, 128, &nb) &&

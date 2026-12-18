@@ -60,7 +60,15 @@ def main():
         height = int.from_bytes(level[cell + 2:cell + 4], "big") & 0x3ff
         if height & 0x200:
             height -= 0x400
-        if camera[4] != height * 4096 + 0xe666:
+        adjacent = height
+        flags = level[cell + 1]
+        if flags & 0x20 and (start[5] < 63 if flags & 0x10 else start[4] < 63):
+            next_cell = cell + (512 if flags & 0x10 else 8)
+            adjacent = int.from_bytes(level[next_cell + 2:next_cell + 4], "big") & 0x3ff
+            if adjacent & 0x200:
+                adjacent -= 0x400
+        # Actor placement uses half the terrain vertex scale at SH-2 0601ac76.
+        if camera[4] != (height + adjacent) * 1024 + 0xe666:
             raise SystemExit("startup camera height disagrees with the retail cell")
     print("Verified retail New Game placement, WRAM and camera origin")
 

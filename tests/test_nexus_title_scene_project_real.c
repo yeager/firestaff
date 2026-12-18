@@ -60,6 +60,39 @@ static uint32_t longword(const uint8_t *p)
            ((uint32_t)p[2] << 8) | p[3];
 }
 
+static int retail_actor_height_cases(const uint8_t *level, size_t size)
+{
+    /* LEV01 cells and offsets from the three retained Ymir travel runs.
+     * Expected values come from executing the retail 0601ac76 instructions
+     * with the source grid and fixed multiply/divide helpers. */
+    static const struct { unsigned x, z; int32_t expected[3]; } cells[] = {
+        {17, 11, {10246, 16348, 18982}},
+        {38, 12, {-41095, -25600, -27025}},
+        {20, 23, {22522, 16420, 13786}}
+    };
+    static const int32_t offsets[3][2] = {
+        {8640, 982080}, {-983040, 5760}, {-891840, -415680}
+    };
+    size_t i, j;
+    for (i = 0; i < sizeof(cells) / sizeof(cells[0]); ++i) {
+        for (j = 0; j < 3; ++j) {
+            uint8_t placement[16] = {0};
+            int32_t height = 0;
+            unsigned axis, byte;
+            placement[1] = (uint8_t)cells[i].x;
+            placement[3] = (uint8_t)cells[i].z;
+            for (axis = 0; axis < 2; ++axis) {
+                uint32_t value = (uint32_t)offsets[j][axis];
+                for (byte = 0; byte < 4; ++byte)
+                    placement[8 + 4 * axis + byte] = (uint8_t)(value >> (24 - 8 * byte));
+            }
+            if (!nexus_v1_grid_placement_height(level, size, placement, 16, &height) ||
+                height != cells[i].expected[j]) return 0;
+        }
+    }
+    return 1;
+}
+
 static int retail_extended_meshes(const char *directory)
 {
     static Nexus_V1_Level level;
@@ -79,6 +112,10 @@ static int retail_extended_meshes(const char *directory)
             strlen(path) >= sizeof(path) - 1) return 0;
         data = load(path, &size);
         if (!data || size < 20 || nexus_v1_level_load(&level, data, size, 1)) {
+            free(data);
+            return 0;
+        }
+        if (number == 1 && !retail_actor_height_cases(data, (size_t)size)) {
             free(data);
             return 0;
         }
@@ -110,6 +147,8 @@ static int retail_extended_meshes(const char *directory)
                     int height = (((unsigned)cell[2] << 8) | cell[3]) & 0x3ffu;
                     int adjacent;
                     int32_t position[3], xz[2];
+                    int32_t terrain_height;
+                    uint8_t placement[16] = {0};
                     int16_t center[2];
                     if (height & 0x200) height -= 0x400;
                     adjacent = height;
@@ -122,9 +161,14 @@ static int retail_extended_meshes(const char *directory)
                             else ++slope_x;
                         }
                     }
-                    if (!nexus_v1_grid_center_position(data, (size_t)size, x, z, -1234, position) ||
+                    placement[1] = (uint8_t)x;
+                    placement[3] = (uint8_t)z;
+                    if (!nexus_v1_grid_placement_height(data, (size_t)size,
+                            placement, sizeof(placement), &terrain_height) ||
+                        terrain_height != (height + adjacent) * 1024 ||
+                        !nexus_v1_grid_center_position(data, (size_t)size, x, z, -1234, position) ||
                         position[0] != (int32_t)(x * 0x14000u + 0xa000u) ||
-                        position[1] != (height + adjacent) * 2048 - 1234 ||
+                        position[1] != (height + adjacent) * 1024 - 1234 ||
                         position[2] != (int32_t)(z * 0x14000u + 0xa000u) ||
                         ((xz[0] = position[0]), (xz[1] = position[2]),
                          !nexus_v1_live_grid_center(xz, 64, 64, center)) ||

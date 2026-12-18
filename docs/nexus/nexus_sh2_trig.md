@@ -114,6 +114,10 @@ the game state. The caller must supply the live source state and bind it after
 each change. Input scheduling and collision ownership remain unbound in the
 retail game loop.
 
+`nexus_v1_game_bind_saturn_pose_from_level` resolves the interpolated actor
+height from the DGN and adds the supplied vertical offset. The terrain vertex
+scale is twice the actor height scale used at SH-2 0601ac76.
+
 The retail dungeon-start test compares this route with the direct live scene
 transform route. Set `FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE` to an 18-byte file
 containing a paired 16-byte Ymir placement and its big-endian heading to

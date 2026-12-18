@@ -64,13 +64,13 @@ int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
     int32_t result[3];
     if (!position || !nexus_v1_grid_cell_vertices(d, size, x, z, corners))
         return 0;
-    /* SH-2 0601acbe..0601ad78 weights the current and adjacent heights
-     * by (40 - offset) and (40 + offset), then divides by 80. At zero
-     * offset the result is their mean. The vertex decoder retains the
-     * current height when the selected neighbor is outside the grid. */
+    /* SH-2 0601ac8c..0601acb4 scales the signed ten-bit actor height
+     * by 2048. Terrain vertices use 4096. The interpolation at
+     * 0601acbe..0601ad78 averages the two actor heights at zero offset.
+     * The vertex decoder retains the current height at the grid edge. */
     result[0] = corners[0].x + 0xa000;
     result[2] = corners[0].z + 0xa000;
-    y = (uint32_t)((corners[0].y + corners[2].y) / 2) + (uint32_t)vertical_offset;
+    y = (uint32_t)((corners[0].y + corners[2].y) / 4) + (uint32_t)vertical_offset;
     result[1] = y <= INT32_MAX ? (int32_t)y :
         (int32_t)((int64_t)y - INT64_C(4294967296));
     memcpy(position, result, sizeof(result));
@@ -196,6 +196,42 @@ static int32_t fixed_product(int32_t a, int32_t b)
 {
     int64_t p = (int64_t)a * b;
     return source_word(p >= 0 ? p / 65536 : -((-p + 65535) / 65536));
+}
+
+int nexus_v1_grid_placement_height(const uint8_t *dgn, size_t size,
+    const uint8_t *placement, size_t placement_size, int32_t *height)
+{
+    Nexus_V1_GridVertex corners[4];
+    uint32_t x, z;
+    uint64_t start, grid;
+    const uint8_t *cell;
+    int32_t offset_x, offset_z, offset, first, next, result;
+    if (!dgn || !placement || placement_size < 16 || !height || size < 20)
+        return 0;
+    x = word(placement);
+    z = word(placement + 2);
+    offset_x = source_word(longword(placement + 8));
+    offset_z = source_word(longword(placement + 12));
+    if (offset_x < -0x280000 || offset_x >= 0x280000 ||
+        offset_z < -0x280000 || offset_z >= 0x280000 ||
+        !nexus_v1_grid_cell_vertices(dgn, size, x, z, corners)) return 0;
+    /* The vertex decoder has already validated the grid span. */
+    start = (uint64_t)word(dgn + 12) * 2048;
+    grid = start + longword(dgn + start + 0x14);
+    cell = dgn + grid + (z * 64u + x) * 8u;
+    first = corners[0].y / 2;
+    if (!(cell[1] & 0x20u) || ((cell[1] & 0x10u) ? z == 63 : x == 63)) {
+        *height = first;
+        return 1;
+    }
+    /* 0601acbe..0601ad78 multiplies the two actor heights by
+     * 40 minus/plus the local offset, then divides the sum by 80. */
+    offset = (cell[1] & 0x10u) ? offset_z : offset_x;
+    next = corners[2].y / 2;
+    result = (fixed_product(first, 0x280000 - offset) +
+              fixed_product(next, 0x280000 + offset)) / 80;
+    *height = result;
+    return 1;
 }
 
 static int terrain_normal(const Nexus_V1_GridVertex v[4], int32_t normal[3])

@@ -115,6 +115,11 @@ void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
  * leaves the game unchanged. Grid or direction changes invalidate the bind. */
 int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
     const uint8_t *placement, size_t size, int32_t height, uint16_t heading);
+/* Resolve the terrain height from the active DGN and add the separately
+ * owned vertical offset before binding the source pose. */
+int nexus_v1_game_bind_saturn_pose_from_level(Nexus_V1_GameState *state,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *placement,
+    size_t placement_size, int32_t vertical_offset, uint16_t heading);
 const char *nexus_v1_dungeon_start_status_name(
     Nexus_V1_DungeonStartStatus status);
 

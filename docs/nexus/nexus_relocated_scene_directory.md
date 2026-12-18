@@ -609,23 +609,36 @@ composition remains separately gated.
 
 ## Cell-centered gameplay positions
 
-The source routine at 0601ac76 reads the signed ten-bit cell height and
-scales it by 4096. At zero local offsets the directional interpolation
-averages the current and selected adjacent heights. Cells without a step
-and cells at the selected grid edge retain the current height. The
-center-position helper combines this height with the caller's vertical offset and the X/Z center conversion
-at 0601abc0. It preserves 32-bit wrapping for the vertical sum.
+The source routine at 0601ac76 reads the signed ten-bit cell height.
+Its shifts at 0601ac98..0601acb4 scale actor height by 2048, half the
+4096 scale used by terrain vertices. At zero local offsets the directional
+interpolation averages the current and selected adjacent actor heights.
+Cells without a step and cells at the selected grid edge retain the current
+height. The center-position helper adds the caller's vertical offset and
+the X/Z center conversion at 0601abc0. It preserves 32-bit wrapping for the
+vertical sum.
 
 The real-data scene test checks all 65,536 cells in the 16 Japanese
 retail levels, including stepped heights on both axes, and round-trips the resulting X/Z positions through the
 live grid-center selector. The helper supplies a cell-centered pose.
-Continuous movement offsets and ownership of the actor's vertical
-offset remain to be bound before live gameplay rendering can use it.
+`nexus_v1_grid_placement_height` also evaluates the source's nonzero local
+offsets with signed fixed-point products and division by 80. The game pose
+binding can add the caller's separately owned vertical offset to this result.
+Live input timing and ownership of that vertical offset remain open.
+The actor-height calculation was checked by executing the captured SH-2
+instructions at 0601ac76..0601ad7a with the fixed multiply and signed divide
+calls supplied by the verifier. Across the 16 hash-verified Japanese DGN
+files, 3,750 comparisons covered 609 stepped cells and sampled flat cells
+using offsets from the retained Ymir travel runs. The SHA-256 of the captured
+instruction span 0601ac76..0601ad7b was
+`976f4f4954a07026a804b3fa1bcfd424ffa5751ee7fae2c623c68e650197d523`.
+The LEV01 regression includes nine source-derived results for stepped cells.
 The scene transform entry point can also consume a cell-centered position
 directly. The LEV01 regression compares its camera, window and complete
 transforms with the existing world-position route.
-The native game-state adapter selects the cardinal heading from the party
-direction and checks the requested DGN level against the active game level.
+The native game-state adapter selects the bound continuous heading when
+available and otherwise selects the cardinal heading from the party
+direction. It checks the requested DGN level against the active game level.
 The caller supplies the remaining tilt angles and vertical offsets. The
 LEV01 test compares the resulting scene with the world-position route and
 rejects mismatched levels and invalid directions. This adapter prepares
