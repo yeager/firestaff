@@ -2449,7 +2449,8 @@ int csb_v1_f31j_object_attributes(int kind, unsigned flags,
         if (flags & 1u) present[count++] = 3u;
     } else {
         if (kind == 1 && (flags & 0x0200u)) present[count++] = 0u;
-        if (flags & 0x4000u) present[count++] = 1u;
+        /* ARMOUR in DEFS.H stores Broken at bit 13. */
+        if (flags & (kind == 1 ? 0x4000u : 0x2000u)) present[count++] = 1u;
         if (flags & 0x0100u) present[count++] = 2u;
     }
     if (!count) return 1;

@@ -1332,6 +1332,16 @@ int main(void)
               !memcmp(out, all, sizeof(all)), "F31J F0336 weapon attribute order");
         check(csb_v1_f31j_object_attributes(0, 0x0200u, out, sizeof(out)) &&
               out[0] == 0, "F31J F0336 armour ignores poison");
+        {
+            static const uint8_t armour[] = {
+                '(',0x94,0x6a,0x91,0xb9,' ',0x8e,0xf4,0x82,0xed,0x82,0xea,0x82,0xbd,')',0
+            };
+            check(csb_v1_f31j_object_attributes(0, 0x2100u, out, sizeof(out)) &&
+                  !memcmp(out, armour, sizeof(armour)),
+                  "F31J F0336 armour reports broken then cursed");
+            check(csb_v1_f31j_object_attributes(0, 0x4000u, out, sizeof(out)) &&
+                  out[0] == 0, "F31J F0336 armour ignores unused bit");
+        }
         check(!csb_v1_f31j_object_attributes(1, 0x4300u, out, 4u) &&
               out[0] == 0, "F31J F0336 rejects short buffer");
     }
