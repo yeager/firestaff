@@ -1,3 +1,10 @@
+## CSB FM Towns source-bound panel checks
+
+The F31 food, ordinary-item and compass tests now use the native F0342
+text baselines. The formation check sets the live CSB party state used by
+the presenter. Focused original-media comparisons removed the matching
+failure lines without introducing new ones.
+
 ## CSB native inventory test coordinates
 
 The F31 load and maximum text checks use the source C554/C555 zones rather
