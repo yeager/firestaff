@@ -1221,7 +1221,7 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x11cU) & ~0x01ffU) || (STACK_REG(0x11eU) & ~0x01ffU) ||
         STACK_REG(0xf8U) != 0x0404U ||
         STACK_REG(0xfaU) != 0x0004U || sfprmd != 0x0015U ||
-        (ccctl & ~0x0147U) || STACK_REG(0xeeU) != 0x0004U ||
+        (ccctl & ~0x0147U) || (STACK_REG(0xeeU) & ~0x000cU) ||
         spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
         STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
         STACK_REG(0xf6U) != 0x0706U ||
@@ -1358,7 +1358,21 @@ static int compose_verified_priority_stack(
                 unsigned meta = normal_pattern(vdp2_vram, address, register_byte_order,
                     STACK_REG(0x32U), nbg1_maps.cell_shift,
                     ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
-                calculate = !!(meta & 0x1000U);
+                unsigned mode = (STACK_REG(0xeeU) >> 2U) & 3U;
+                unsigned dot = nbg1->index_buffer[pixel];
+                if (mode == 0U) calculate = 1;
+                else if (mode == 1U) calculate = !!(meta & 0x1000U);
+                else if (mode == 2U) {
+                    unsigned code = (STACK_REG(0x26U) >> (((STACK_REG(0x24U) >> 1U) & 1U) * 8U)) & 255U;
+                    calculate = !!(meta & 0x1000U) && !!(code & (1U << ((dot >> 1U) & 7U)));
+                } else {
+                    unsigned color = ((STACK_REG(0xe4U) & 7U) << 8U) +
+                        ((((STACK_REG(0x28U) >> 12U) & 3U)
+                            ? (((meta & 0x70U) << 4U) | dot)
+                            : ((meta & 0x7fU) * 16U + dot)));
+                    color &= cram_mode == 0U ? 0x3ffU : 0x7ffU;
+                    calculate = !!(read_vram16_ordered(vdp2_cram + color * 2U, register_byte_order) & 0x8000U);
+                }
                 ratio = (STACK_REG(0x108U) >> 8U) & 31U;
             } else if (current == NEXUS_V1_VDP2_STACK_LAYER_NBG2 && (ccctl & 4U)) {
                 calculate = 1;

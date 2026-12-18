@@ -173,6 +173,36 @@ static int check_nbg1_addition(const uint8_t *vram, const uint8_t *cram,
             }
         }
     }
+    {
+        uint8_t diagnostic_cram[NEXUS_V1_SATURN_VDP2_CRAM_BYTES];
+        unsigned mode;
+        memcpy(diagnostic_cram, cram, sizeof(diagnostic_cram));
+        input.cram = diagnostic_cram;
+        regs[0xec] = 1; regs[0xed] = 0x42;
+        regs[0x24] = 0; regs[0x25] = 2;
+        regs[0x26] = 0x55; regs[0x27] = 0;
+        for (mode = 0; mode < 7U; ++mode) {
+            unsigned j;
+            regs[0x32] = mode >= 5U ? 0x82 : 0x83;
+            regs[0xee] = 0;
+            regs[0xef] = (uint8_t)((mode < 4U ? mode : mode == 4U ? 3U : mode - 4U) << 2U);
+            if (mode == 3U || mode == 4U) for (j = 0; j < sizeof(diagnostic_cram); j += 2U)
+                diagnostic_cram[j] = (uint8_t)((diagnostic_cram[j] & 0x7fU) | (mode == 3U ? 0x80U : 0U));
+            if (!nexus_v1_vdp2_scene_compose_gameplay(added, &input, &receipt)) goto done;
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                if (p1->index_buffer[i] && p0->index_buffer[i] && !p2->index_buffer[i] &&
+                    sprite_below_nbg0(display->words[i], regs) && base->rgba[i] == p1->rgba_buffer[i]) {
+                    uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+                    int enabled = mode == 0U || mode == 1U || mode == 3U ||
+                        (mode == 2U && (0x55U & (1U << ((p1->index_buffer[i] >> 1U) & 7U))));
+                    uint32_t expected = enabled ? saturated_rgb(base->rgba[i], lower) : base->rgba[i];
+                    if (added->rgba[i] != expected) {
+                        fprintf(stderr, "NBG1 special mode %u mismatch at %u\n", mode, i); goto done;
+                    }
+                }
+            }
+        }
+    }
     if (!checked) fprintf(stderr, "NBG1 addition has no eligible overlap\n");
     ok = checked > 0 && changed > 0;
 done:
