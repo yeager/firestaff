@@ -12,43 +12,19 @@ mouse. The SDL sampler forwards absolute pointer position and buttons through
 the bounded standard-pad adapter. The physical mouse interface remains
 available separately. The port state survives the stage-two handoff.
 
-**Status reviewed 2026-12-04.** These controls describe Firestaff's native
-desktop mapping. SDL regression coverage verifies command dispatch, US
-sandals pickup/reselect/drop, and a JP source-backed wooden-shield
-pickup/select/drop route; it does not establish full retail input semantics.
-The authentic US and Japanese Rev. 1 suites passed three runs each on
-2026-10-31. The native US event-loop suite passed three runs against the
-hash-verified US BIN on 2026-11-01. On 2026-12-02, the expanded JP suite
-passed three consecutive runs against authentic Japanese Rev. 1 Track 02. These
-checks do not verify world-space clicks or visual parity. See the [US run
+The native runtime executes translated source in Firestaff. Emulators are
+reference tools only. The desktop launch enters the native startup flow
+without displaying the Firestaff Run menu. Hold R for several seconds to
+supply Run to the source. The current native start sequence has been tested
+on original JP and US media through the banked startup handoffs. Full
+dungeon play remains under development.
+
+Earlier host-managed SDL runs are recorded in the [US run
 receipt](../source-lock/theron-native-sdl-input-real-media-20261101.md),
-[JP item transaction evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md),
-and [capture-readiness summary](THERON_CAPTURE_READINESS.md).
-
-Theron's Quest (PC Engine) has six movement-panel commands: turn left/right,
-move forward/backward and step left/right. Firestaff's Theron route accepts
-both SDL scancodes and keycodes, so W/A/S/D also work on macOS layouts or
-input paths that do not populate scancodes.
-
-Theron gameplay runs in Firestaff's native C/SDL runtime. External emulators
-are research instruments only and do not run or replace the game in Firestaff.
-Native direct launch enters the Theron title/startup path without showing
-Firestaff's Run menu or booting a System Card. A US Debug launch probe stopped
-before dungeon loading (`levelLoaded=0`). A prior JP New Game run reached a
-loaded-dungeon state, but its start pose remains a fallback and does not meet
-the current runtime-entry gate; the admitted loaded-dungeon evidence is the
-authentic US Continue route. See the
-[direct-launch note](../source-lock/theron-native-debug-direct-launch-20261031.md).
-The original System Card's cold RUN callback has been traced separately. A
-cold Japanese emulator route visibly reaches the Akutuba dungeon after a
-four-second RUN hold at the System Card prompt. A separate isolated cold run
-confirmed that a four-second Button I hold on NEW GAME opens file selection,
-and another four-second hold on FILE 1 enters the Akutuba story; twelve
-one-second presses then reach the dungeon. This verifies that JP title-action
-hold in the original game. It does not establish native timing or a joined
-game-owned input/CD-loader receipt. See the
-[source-locked route](../source-lock/theron-jp-four-second-title-action-capture-20261031.md)
-and [capture readiness](THERON_CAPTURE_READINESS.md).
+[JP item transaction evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md)
+and [capture-readiness summary](THERON_CAPTURE_READINESS.md). Those receipts
+cover the earlier runtime and do not establish parity for the current native
+frontend.
 
 ## Reference PCE pad bindings
 
@@ -88,92 +64,40 @@ confirmed. The PCE Fast module's mouse port is documented by
 reference result does not identify absolute cursor coordinates, establish
 click-to-command behavior, or prove native Firestaff parity.
 
-Firestaff adds desktop mouse controls as a host-side convenience. On the title
-screen, a left-click accept requires a three-second hold and commits on
-release. On later startup screens, left-click selects and right-click goes
-back. During dungeon play,
-left-click activates one of the twelve visible control-panel actions. Holding
-right mouse while pressing a direction key applies the manual's Button II
-simplified-movement modifier; a right click by itself does not advance a tick.
-Middle-click is inert. Moving the pointer highlights a panel control. Clicks
-outside the panel currently do not trigger a game action. Mapping desktop
-coordinates to the original in-game cursor and its action consumer remains
-open; the renderer must also update from native game state for world clicks to
-show their result. Short and long touch gestures send Button I and Button II,
-respectively.
+Firestaff's current native frontend forwards held physical pad bits. Hold R
+to supply Run, Z for Button I, X for Button II and Tab for Select. The
+absolute pointer steers the source cursor in the verified mode-zero region.
+A click waits for the cursor to reach the target. A press that starts while
+steering is cancelled until release if the cursor leaves that mode. A press
+that begins in a nonsteerable mode supplies physical I or II directly.
+Keyboard and gamepad directions take priority over pointer steering.
+The native view has no active twelve-button host panel. Full world interaction
+and gameplay parity remain under development.
 
-## Startup menu
+## Native desktop controls
 
-These are Firestaff's native-runtime bindings, not a PC Engine timing model.
-On 2026-10-24, separate SDL key-down events advanced authentic JP media from
-title through stage select and Soul Room into a loaded dungeon. Firestaff's
-native title accepts require a three-second minimum hold, measured until key,
-mouse button or gamepad button release. This is a host-side startup policy;
-it does not claim to reproduce the original game's exact timing. The original
-Japanese title-menu action was confirmed to advance after a four-second
-Button I hold. The retail manual documents Button I as menu confirmation but
-gives no multi-second timing rule. See
-[DMWeb and Greatstone references](../DMWEB_REFERENCE.md), the
-[capture report](../source-lock/theron-jp-four-second-title-action-capture-20261031.md),
-and [TODO-theron.md](../../TODO-theron.md). The focused duration-boundary
-regression passed in the full Linux, macOS and Windows CTest jobs for PR #248;
-this host policy is not a retail parity claim.
+| Physical input | Keyboard |
+|---|---|
+| Run | R, held during startup |
+| Select | Tab |
+| Button I | Z, Return, keypad Enter, Space |
+| Button II | X |
+| Up / down | W / S, Up / Down, keypad 5 or 8 / 2 |
+| Left / right | A / D, Left / Right, keypad 1 / 3 |
+| Button II + left / right | Q / E, Home / End, keypad 4 / 6 |
 
-| Action              | Keys                        |
-|---------------------|-----------------------------|
-| Advance from title  | Z, Return, Space (hold 3 s) |
-| Navigate menu       | Up/Down Arrow, W/S          |
-| Select stage        | Z, Return, Space            |
-| Select/deselect hero| Z, Return, Space            |
-| Enter forcefield    | Z, Return, Space            |
-| Go back             | X, Escape                   |
+The left and right mouse buttons supply I and II. When a direction is held,
+mouse buttons combine with that direction. Native source actions depend on
+the selected cursor target and current game mode. The legacy G/P/I/U
+shortcuts have no verified direct physical-pad equivalents.
 
-## In-dungeon
+## Earlier startup and dungeon routes
 
-Turn input reports `BLOCKED` and leaves facing unchanged if the bounded
-source-actuator event queue cannot reserve the events required by the turn.
-The runtime receipt does not request a redraw in that case. This is a
-fail-closed queue-capacity guarantee, not evidence about the original game's
-actuator timing or retail queue capacity; see the 2026-10-24 entry in
-[`DONE-theron.md`](../../DONE-theron.md).
+The following receipts and bindings describe the earlier host-managed
+runtime. Its timed title acceptance, semantic shortcuts and mouse panel
+do not establish behavior in the current native frontend.
 
-| Action         | Keys                              |
-|----------------|-----------------------------------|
-| Move forward   | Up Arrow, W, keypad 5/8           |
-| Move backward  | Down Arrow, S, keypad 2           |
-| Step left      | Left Arrow, A, keypad 1           |
-| Step right     | Right Arrow, D, keypad 3          |
-| Turn left      | Q, Home, keypad 4                 |
-| Turn right     | E, End, keypad 6                  |
-| Wait (tick)    | Z, Space, Return                  |
-| Back/cancel    | X, Escape (ignored when no dungeon cancel surface is active) |
-| Next champion  | Tab                               |
-| Pick up facing item | G                            |
-| Select next source item | I                         |
-| Drop last picked source item | P                    |
-| Send USE command (effect unverified) | U |
-
-The native dungeon view also shows a twelve-button Firestaff mouse panel in
-its lower-right corner. Its first two rows provide **TURN L**, **FORWARD**,
-**TURN R**, **STEP L**, **BACK**, and **STEP R**. The remaining buttons are
-**NEXT** champion, **PICKUP**, select the next source-backed **ITEM**, **DROP**
-the selected source item, send the **USE** command for the facing object, and
-**WAIT** one tick. The effect of USE on authentic doors and other objects is
-not yet verified because the original T900 consumer remains unbound.
-These buttons send the same native Theron input tokens as the corresponding
-keyboard actions. Their captions use the active Theron translation catalog.
-The panel is hit-tested in the native 320x200 game framebuffer after SDL
-pointer coordinates have been mapped through the selected presentation mode.
-At fractional scales, panel clicks are resolved against the actual presented
-pixel bounds before the inverse transform so visible edge pixels remain
-clickable.
-Japanese and Chinese
-captions use ASCII romanizations because the native small font does not
-contain CJK glyphs.
-Hovering a control highlights it. Pointer movement requests a redraw only when
-the highlighted control changes.
-
-## Notes
+## Historical runtime notes
 
 - During loaded gameplay, arrows and A/D issue the source-backed side-step
   commands `$06/$04`; Q/E, Home/End and keypad 4/6 turn. Keypad 5 and keypad
