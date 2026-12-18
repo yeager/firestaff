@@ -82022,9 +82022,10 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
                     ++state->v1FoodPresentationSerial;
             }
         }
+        /* F0349 retains G0424's current panel for drinks and food.
+         * The CSB mirror already publishes G4055 and its refreshed icon;
+         * the generic hand setter also clears the food panel. */
         m11_sync_csb_state_from_boot_profile(state, profile);
-        (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(
-            state, consumed_food ? THING_NONE : thing);
         m11_set_status(state,
                        consumed_food ? "EAT" : "DRINK",
                        consumed_food ? "FOOD" : "WATER");

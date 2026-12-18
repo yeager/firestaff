@@ -647,6 +647,12 @@ static int check_f31_original_c15_water(M11_GameViewState *view)
     }
     CHECK(M11_GameView_SetActingChampion(view, leader_index),
           "F31 inventory selects the authentic leader for C070");
+    /* F0349 with an empty leader hand opens C565 food/water.
+     * A later retained drink updates that panel without closing it. */
+    CHECK(M11_GameView_HandlePointerButton(
+              view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW && view->v1FoodWaterPanelActive,
+          "F31 C545 opens the food/water panel with an empty hand");
     leader->Load = (uint16_t)(load_before + (unsigned int)old_weight);
     runtime->party_state.LeaderHandThing = potion;
     CHECK(M11_GameView_HandlePointerButton(
@@ -668,6 +674,8 @@ static int check_f31_original_c15_water(M11_GameViewState *view)
     CHECK(runtime->audio_runtime.totalRequests == audio_before + 1u &&
               runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
           "F31 F0349 requests exactly one C08 swallow after C15");
+    CHECK(view->v1FoodWaterPanelActive,
+          "F31 F0349 retains the food/water panel after drinking");
     CHECK(!view->v1FoodCommandPending && !view->v1FoodAwaitingPresentation &&
               view->v1MouthAnimationFrameCount == 0,
           "F31 retained C20 flask does not schedule removed-food mouth frames");
