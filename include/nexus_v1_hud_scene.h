@@ -23,6 +23,12 @@ typedef struct {
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows;
     size_t nbg0_row_count;
     int nbg0_rows_verified;
+    /* Optional NBG1 and NBG2 state. When present, all three layers must
+     * describe the same frame and nbg0_rows_verified must cover all three. */
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows;
+    size_t nbg1_row_count;
+    const Nexus_V1_Vdp2Nbg2LineState *nbg2_lines;
+    size_t nbg2_line_count;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

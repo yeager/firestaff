@@ -95,7 +95,12 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     else if (!draw_marker(display, input, cram, &result.marker)) goto done;
     scene = *input->scene;
     scene.display = display; scene.vram = vram; scene.cram = cram;
-    if (input->nbg0_rows || input->nbg0_row_count || input->nbg0_rows_verified) {
+    if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
+        if (!nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &scene,
+                input->nbg0_rows, input->nbg0_row_count, input->nbg1_rows,
+                input->nbg1_row_count, input->nbg2_lines, input->nbg2_line_count,
+                input->nbg0_rows_verified, &result.composition)) goto done;
+    } else if (input->nbg0_rows || input->nbg0_row_count || input->nbg0_rows_verified) {
         if (!nexus_v1_vdp2_scene_compose_gameplay_rows(frame, &scene, input->nbg0_rows,
                 input->nbg0_row_count, input->nbg0_rows_verified, &result.composition))
             goto done;

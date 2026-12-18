@@ -149,6 +149,10 @@ int main(void)
     }
     {
         Nexus_V1_Vdp2YmirNbg0RowState row = {0};
+        Nexus_V1_Vdp2YmirNbg0RowState *nbg1;
+        Nexus_V1_Vdp2Nbg2LineState *nbg2;
+        uint8_t *snapshots;
+        int scanline_ok = 0;
         row.row_count = NEXUS_FB_H;
         row.scroll_h_11_8 = (uint32_t)((registers[0x70] << 8U) | registers[0x71]) << 8U |
                             registers[0x72];
@@ -166,7 +170,33 @@ int main(void)
         hud.nbg0_rows_verified = 0;
         if (nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
             frame->rgba[0] != UINT32_C(0x55555555)) goto done;
+        nbg1 = malloc(NEXUS_FB_H * sizeof(*nbg1));
+        nbg2 = malloc(NEXUS_FB_H * sizeof(*nbg2));
+        snapshots = malloc(NEXUS_FB_H * sizeof(registers));
+        if (!nbg1 || !nbg2 || !snapshots) {
+            free(snapshots); free(nbg2); free(nbg1); goto done;
+        }
+        for (i = 0; i < NEXUS_FB_H; ++i)
+            memcpy(snapshots + i * sizeof(registers), registers, sizeof(registers));
+        if (nexus_v1_vdp2_scene_build_normal_rows(nbg1, NEXUS_FB_H, snapshots,
+                sizeof(registers), NEXUS_FB_H, 1U) &&
+            nexus_v1_vdp2_scene_build_nbg2_lines(nbg2, NEXUS_FB_H, snapshots,
+                sizeof(registers), NEXUS_FB_H)) {
+            hud.nbg0_rows_verified = 1;
+            hud.nbg1_rows = nbg1; hud.nbg1_row_count = NEXUS_FB_H;
+            hud.nbg2_lines = nbg2; hud.nbg2_line_count = NEXUS_FB_H;
+            scanline_ok = nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
+                !memcmp(frame, baseline, sizeof(*frame));
+            memset(frame, 0x55, sizeof(*frame));
+            hud.nbg2_line_count--;
+            scanline_ok = scanline_ok && !nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
+                frame->rgba[0] == UINT32_C(0x55555555);
+        }
+        free(snapshots); free(nbg2); free(nbg1);
+        if (!scanline_ok) goto done;
         hud.nbg0_rows = NULL; hud.nbg0_row_count = 0;
+        hud.nbg1_rows = NULL; hud.nbg1_row_count = 0;
+        hud.nbg2_lines = NULL; hud.nbg2_line_count = 0; hud.nbg0_rows_verified = 0;
     }
     puts("PASS: native party selection composes every supported HUD slot");
     puts("PASS: source STABG and leader marker reconstruct the retail HUD in the composed frame");

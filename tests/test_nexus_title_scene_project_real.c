@@ -1412,6 +1412,35 @@ int main(int argc, char **argv)
                                                 memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
                                                 return 123;
                                             {
+                                                static uint8_t snapshots[NEXUS_FB_H][512];
+                                                static Nexus_V1_Vdp2YmirNbg0RowState rows0[NEXUS_FB_H], rows1[NEXUS_FB_H];
+                                                static Nexus_V1_Vdp2Nbg2LineState lines2[NEXUS_FB_H];
+                                                size_t line;
+                                                for (line = 0; line < NEXUS_FB_H; ++line)
+                                                    memcpy(snapshots[line], game_display.registers, 512U);
+                                                if (!nexus_v1_vdp2_scene_build_normal_rows(rows0, NEXUS_FB_H,
+                                                        &snapshots[0][0], 512U, NEXUS_FB_H, 0U) ||
+                                                    !nexus_v1_vdp2_scene_build_normal_rows(rows1, NEXUS_FB_H,
+                                                        &snapshots[0][0], 512U, NEXUS_FB_H, 1U) ||
+                                                    !nexus_v1_vdp2_scene_build_nbg2_lines(lines2, NEXUS_FB_H,
+                                                        &snapshots[0][0], 512U, NEXUS_FB_H)) return 124;
+                                                hud.nbg0_rows = rows0; hud.nbg0_row_count = NEXUS_FB_H;
+                                                hud.nbg1_rows = rows1; hud.nbg1_row_count = NEXUS_FB_H;
+                                                hud.nbg2_lines = lines2; hud.nbg2_line_count = NEXUS_FB_H;
+                                                hud.nbg0_rows_verified = 1;
+                                                memset(a.camera, 0, sizeof(a.camera));
+                                                memset(a.screen, 0, sizeof(a.screen));
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                        &work, &hud, &gameplay, &hud_receipt) ||
+                                                    memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud))) return 125;
+                                                hud.nbg0_rows = NULL; hud.nbg0_row_count = 0;
+                                                hud.nbg1_rows = NULL; hud.nbg1_row_count = 0;
+                                                hud.nbg2_lines = NULL; hud.nbg2_line_count = 0;
+                                                hud.nbg0_rows_verified = 0;
+                                            }
+                                            {
                                                 HudInsertProbe probe = {&hud, {0}};
                                                 Nexus_V1_SceneVdp1BatchReceipt draws;
                                                 /* The source queue is already populated. Insert the

@@ -176,3 +176,10 @@ frame and compares a diagnostic horizontal and vertical scroll change
 against separate static compositions of the authentic memory. The test
 constructs its changing snapshots. Live timing and changes to other
 registers or memory still require independent evidence.
+
+The HUD scene accepts all three scanline sets through `Nexus_V1_HudSceneInput`.
+The existing NBG0 verification flag covers the complete set when NBG1 or NBG2
+lines are supplied. Partial sets are rejected. The source scene HUD renderer
+passes this state through after submitting the VDP1 marker in command order.
+The retail HUD and source scene tests compare constant scanline composition
+with the corresponding static output. The caller still owns live timing.
