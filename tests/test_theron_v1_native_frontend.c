@@ -312,7 +312,9 @@ int main(int argc,char **argv)
             jp ? 0x50db : 0x50af,jp ? 0x508b : 0x507e,
             jp ? 0x50dd : 0x50b1,jp ? 0x50de : 0x50b2,
             jp ? 0x5038 : 0x5031,jp ? 0x503a : 0x5033,
-            jp ? 0x50df : 0x50b3};
+            jp ? 0x50df : 0x50b3,jp ? 0x50ca : 0x50a4,
+            jp ? 0x503d : 0x5036,jp ? 0x503f : 0x5038,
+            jp ? 0x5042 : 0x503b,jp ? 0x505a : 0x5050};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,

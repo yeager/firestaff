@@ -1,5 +1,10 @@
 # Theron native launch ownership
 
+## Regional pointer tests
+
+The held-Run path reaches JP $505A and US $5050 through the source
+pointer increment, return flags and zero branch.
+
 ## Record comparisons and CD_PLAY return
 
 The held-Run path reaches JP $50DF and US $50B3 after the source

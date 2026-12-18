@@ -5,6 +5,7 @@
 - Correct CSB DSA party teleport rotation and same-map group retention.
 
 - Correct CSB SAY handling for empty locations and F31 occupied inventory borders.
+- Advance Theron regional pointer tests and source return flags.
 
 - Keep the desktop cursor visible when the native Nexus pointer cannot be drawn.
 - Preserve Nexus HUD pointer coordinates across native presentation and verify Ymir mouse startup captures.

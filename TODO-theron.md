@@ -3527,3 +3527,8 @@ on original media.
 
 Continue after JP $50DF / US $50B3 and the idle $40F5 return.
 Resolve device timing and verify native dungeon scanout and interactive play.
+
+## 2026-12-18 — continue after the regional pointer tests
+
+Continue from JP $505A / US $5050. Resolve device timing and verify
+native dungeon scanout and interactive play.

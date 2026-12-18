@@ -14649,3 +14649,9 @@ the contiguous comparison reduces repeated bus lookup overhead.
 The held-Run path reaches JP $50DF / US $50B3 through the source
 pointer comparisons and increment. The idle $4409 path resumes the
 authenticated CD_PLAY caller at $4412 and returns to $40F5.
+
+## 2026-12-18 — resume regional pointer tests
+
+Held-Run execution reaches JP $505A / US $5050 through the source
+pointer increment, return flags and zero branch. Live tests verify
+the ordered regional path.
