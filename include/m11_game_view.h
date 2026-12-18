@@ -2305,6 +2305,8 @@ typedef struct M11_GameViewState {
     int csbFmtownsSourceFloorTargetCount;
     M11_CSBRenderedFloorTarget
         csbFmtownsSourceFloorTargets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
+    /* Atari F0442 retains keyboard input through its palette transition. */
+    int csbAtariStCreditsKeyPending;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

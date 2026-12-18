@@ -3,6 +3,7 @@
 
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
+#include "m11_csb_atari_st_fade.h"
 
 /* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
  * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
@@ -61,8 +62,17 @@ static inline int m11_csb_startup_credits_keydown(
     if (m11_csb_amiga_credits_keydown(view, repeat, out_input)) return 1;
     if (!view || !out_input || !view->active ||
         view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        !view->csbState.startup_entrance_credits_active ||
-        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        view->csbState.startup_entrance_active &&
+        m11_csb_atari_st_credits_entering(
+            view->csbEntranceCreditsFadePhase,
+            view->csbState.startup_entrance_credits_active)) {
+        *out_input = M12_MENU_INPUT_ACCEPT;
+        return 1;
+    }
+    if (!view->csbState.startup_entrance_credits_active ||
         (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
          profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&

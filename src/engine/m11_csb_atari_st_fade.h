@@ -5,6 +5,14 @@
 enum { M11_CSB_ST_FADE_NONE = 0, M11_CSB_ST_FADE_OUT = 1,
        M11_CSB_ST_FADE_IN = 2, M11_CSB_ST_FADE_VBLANKS = 8 };
 
+/* F0442 fades out the entrance, then fades in credits. Keyboard
+ * characters remain in the Atari buffer until its first credits wait. */
+static inline int m11_csb_atari_st_credits_entering(int phase, int active)
+{
+    return (phase == M11_CSB_ST_FADE_OUT && !active) ||
+           (phase == M11_CSB_ST_FADE_IN && active);
+}
+
 /* PALETTE.C F0436, S20/S21. Each VBlank moves each 3-bit
  * channel one hardware level toward the target, for eight VBlanks. */
 static inline uint16_t m11_csb_atari_st_fade_rgb3(uint16_t color,

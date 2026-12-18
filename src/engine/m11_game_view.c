@@ -45583,6 +45583,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 return M11_GAME_INPUT_REDRAW;
             }
             if (state->csbState.startup_entrance_credits_active) {
+                if (state->csbAtariStCreditsKeyPending) {
+                    state->csbAtariStCreditsKeyPending = 0;
+                    state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                    state->csbEntranceCreditsFadeStep = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
                     --state->csbState.startup_entrance_credits_remaining_ticks == 0) {
                     state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
@@ -51491,8 +51497,18 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
-            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
-                state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE)
+                return M11_GAME_INPUT_IGNORED;
+            if (m11_csb_atari_st_credits_entering(
+                    state->csbEntranceCreditsFadePhase,
+                    state->csbState.startup_entrance_credits_active) &&
+                input != M12_MENU_INPUT_NONE) {
+                /* Keep the buffered key until F0442 finishes fading in
+                 * and reaches its first VBlank wait. */
+                state->csbAtariStCreditsKeyPending = 1;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
                 return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
@@ -55565,6 +55581,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
                 x >= 248 && x <= 293 && y >= 187 && y <= 199) {
                 /* F0442 first fades the entrance palette to black. */
+                state->csbAtariStCreditsKeyPending = 0;
                 state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
                 state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
