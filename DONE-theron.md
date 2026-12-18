@@ -14944,3 +14944,17 @@ External callee returns are explicit test boundaries.
 The pad wrappers and bank trampoline now match each source caller to its
 wrapper. Tests cover all seven BSR callers, both slot callers and rejection
 of crossed frames.
+
+## 2026-12-18 — follow the panel input and indirect call
+
+The ordered Run/I replay now follows $6DBA, the input dispatch at $6DF5,
+the CDDA fade call and the return to $4328 on both editions. The stage
+call saves the live stream pointer before the indirect jump. Slot, panel
+and trampoline guards preserve the genuine return frames without fixing
+the saved pointer to a particular value.
+The panel poll checks the outer caller frames while retaining that live pointer.
+
+The native bridge recognizes the $E018 CD_PAUSE tail call with the checked
+$4328 caller. Original-byte comparisons cover the source call and pointer
+restoration with varied values. CD_PAUSE still requires bound subchannel
+data. The live replay stops before the indirect jump.

@@ -3639,3 +3639,9 @@ movement against the original editions.
 Continue the native path after $6DBA on both editions. Verify the following
 input dispatch, dungeon scanout and interactive keyboard and mouse play
 against original media.
+
+## 2026-12-18 — continue the indirect panel call
+
+Continue after $4328 through the CD_PAUSE and panel dispatch paths with
+authentic subchannel and CDDA data on both editions. Verify native dungeon
+scanout and interactive keyboard and mouse play.

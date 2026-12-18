@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cdda_pause_prefix.h"
+#include "theron_v1_native_boot_pointer.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -35,13 +36,25 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t
 }
 bool theron_v1_syscard_cdda_pause_caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    /* These two CD_PAUSE calls occur in the authenticated regional bank $68. */
+    /* The regional bank $68 uses JSR. Bank $80 uses the $4328
+     * indirect jump with a source-pushed $432A return word. */
     uint16_t raw;
     uint8_t lo,hi,op,l,h;
-    if (!b || !b->bound || b->mpr[2]!=0x68u ||
+    if (!b || !b->bound ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
     raw=(uint16_t)(lo|((uint16_t)hi<<8));
+    if (b->mpr[2]==0x80u) {
+        static const uint8_t code[]={0xa5,0x1c,0x48,0xa5,0x1d,0x48,0x20,
+            0xb9,0x41,0xa9,0x43,0x48,0xa9,0x2a,0x48,0x6c,0x1c,0x20};
+        if (raw!=0x432au || b->mpr[3]!=0x81u || b->mpr[4]!=0x69u ||
+            b->mpr[5]!=0x6au || b->mpr[6]!=0x6bu ||
+            !theron_v1_native_stage_root_frame(b,sp,off+4u)) return false;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x4319u+i),&op) || op!=code[i]) return false;
+        return true;
+    }
+    if (b->mpr[2]!=0x68u) return false;
     if (raw!=0x4452u && raw!=0x44a8u && raw!=0x4458u && raw!=0x44aeu) return false;
     return rd(b,(uint16_t)(raw-2u),&op) && rd(b,(uint16_t)(raw-1u),&l) &&
         rd(b,raw,&h) && op==0x20 && l==0x18 && h==0xe0;

@@ -341,7 +341,15 @@ if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c->sp),v)) return false
 --c->sp; return true;
 }
 static bool theron_v1_native_stage_root_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off) {
-return dir_frame(b,sp,off,0x401d);
+while (off<240u) {
+    if ((uint8_t)(sp+off)==0xffu || dir_frame(b,sp,off,0x401d)) return true;
+    if (dir_frame(b,sp,off,0x42bc)) {
+        if (!dir_frame(b,sp,off+2u,0x429c)) return false;
+        off+=6u;
+    } else if (dir_frame(b,sp,off,0x42c9)) off+=4u;
+    else return false;
+}
+return false;
 }
 static bool loaded_loop_outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t base) {
 (void)base; return dir_frame(b,sp,off,0x7777);
@@ -656,10 +664,10 @@ def resume_frames(owner, jp, off):
         return [(0,0x432a),(2,0x146d),(4,0x401d)]
     if owner == "stage-panel":
         entry, wait = (0x755f,0x754b) if jp else (0x755d,0x7549)
-        off = off
+        root = [(0,0x432a),(2,0x746d),(4,0x42bc),(6,0x429c),(8,0x4d60),(10,0x401d)]
         if entry+off < entry:
-            return [(0,entry+7),(2,0x432a),(4,0x0c6d),(6,0x401d)]
-        return [(0,0x432a),(2,0x0c6d),(4,0x401d)]
+            return [(0,entry+7)]+[(off+2,value) for off,value in root]
+        return root
     if owner == "stage-request":
         pc = (0x7e39 if jp else 0x7e37) + off
         entry, request, helper = (0x7e39,0x7ce3,0x7dbf) if jp else (0x7e37,0x7ce1,0x7dbd)
@@ -993,6 +1001,9 @@ def verify(dll, track, edition, owners, steps):
                     frames[0]=(0,base+7+15*(i%3))
                 for off, value in frames:
                     frame(mem,sp,off,value)
+                if owner=="stage-panel":
+                    saved=next(off for off,value in frames if value==0x746d)
+                    frame(mem,sp,saved,rng.randrange(65536))
                 for j in range(frames[0][0]):
                     mem[0x2100 | ((sp+j+1) & 255)] = rng.randrange(256)
                 for addr in range(0x200a,0x201c):
@@ -1351,7 +1362,8 @@ def verify(dll, track, edition, owners, steps):
         if owner == "stage-slots":
             addresses=[a for a in addresses if not base+57<=a<=base+60]
         addresses += [0x2100 | ((sp + off + delta) & 255)
-                      for off, _ in frames for delta in (1, 2)]
+                      for off, value in frames for delta in (1, 2)
+                      if not (owner == "stage-panel" and value in (0x746d,0x4d60))]
         for address in addresses:
             mem = guarded.copy()
             mem[address] ^= 1
@@ -1378,7 +1390,7 @@ def verify(dll, track, edition, owners, steps):
                      "list-choice", "list-flag-test", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
             for pc in pcs:
                 off = pc - base
-                if owner in ("stage-directory","scan-choice","stage-slots","choice-adjust","stage-flags","stage-stream-49bb"):
+                if owner in ("stage-panel","stage-directory","scan-choice","stage-slots","choice-adjust","stage-flags","stage-stream-49bb"):
                     chain = resume_frames(owner,jp,off)
                 elif owner == "list-choice":
                     depth=0 if off<=12 else 1 if off<=15 else 2
@@ -1442,7 +1454,9 @@ def verify(dll, track, edition, owners, steps):
                              (depth+4, 0x5c56 if jp else 0x5bd4),
                              (depth+7, 0x59e2 if jp else 0x5960),
                              (depth+9, 0x578a if jp else 0x5710), (depth+15, 0x7777)]
-                for off_frame, _ in chain:
+                for off_frame, value in chain:
+                    if owner=="stage-panel" and value in (0x746d,0x4d60):
+                        continue
                     mem = image.copy()
                     for off_chain, value in chain:
                         frame(mem, sp, off_chain, value)

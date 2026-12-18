@@ -918,3 +918,13 @@ interactive play remain unverified.
 
 The pad wrapper and bank trampoline check the source caller and wrapper as
 a pair. The verifier covers the seven BSR callers and two slot callers.
+
+The ordered Run/I replay reaches $4328 after the $6DBA input and $6DF5
+dispatch paths and the CDDA fade call. The $4319 wrapper saves the live
+$1C/$1D pointer above the caller frame. The native owners restore that
+pointer and validate the actual return frames independently.
+
+The bridge recognizes the $E018 CD_PAUSE tail call when the required
+subchannel is bound. The instruction verifier checks the source call and
+restoration with varied pointer values. The paired live replay stops at
+$4328. Dungeon entry and interactive play remain unverified.

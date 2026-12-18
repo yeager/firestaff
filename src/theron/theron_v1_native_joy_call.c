@@ -38,6 +38,7 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&x) ||
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&y) ||
              !((x==0xd1 && y==0x40) || (x==0x43 && y==0x6e) ||
+               (x==0xbc && y==0x6d) ||
                (y==0x75 && (x==0x69 || x==0x67 || x==0x78 || x==0x76 ||
                              x==0x87 || x==0x85)) ||
                (x==0x37 && y==0x5d) || (x==0xb5 && y==0x5c) ||
@@ -110,6 +111,7 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
                 !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
                 ((uint16_t)(lo|((uint16_t)hi<<8))!=0x40d1 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x6e43 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x6dbc &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x7569 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x7567 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x7578 &&

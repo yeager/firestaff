@@ -1295,10 +1295,18 @@ bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
     case 0x4328: {
         if (!rd(b,0x201c,&lo) || !rd(b,0x201d,&hi)) return false;
         uint16_t target=(uint16_t)(lo|((uint16_t)hi<<8));
-        if (target<0x4000u || target>=0xc000u) return false;
-        uint8_t bank=b->mpr[target>>13];
-        if (!((bank>=0x68u && bank<=0x87u) || (bank>=0xf8u && bank<=0xfbu)))
-            return false;
+        /* $4328 is an indirect jump after the source pushes $432A as
+         * its return word. The live target can select CD_PAUSE. */
+        if (target==0xe018u) {
+            if (b->mpr[3]!=0x81u || b->mpr[4]!=0x69u ||
+                b->mpr[5]!=0x6au || b->mpr[6]!=0x6bu ||
+                !theron_v1_native_stage_root_frame(b,c.sp,4u)) return false;
+        } else {
+            if (target<0x4000u || target>=0xc000u) return false;
+            uint8_t bank=b->mpr[target>>13];
+            if (!((bank>=0x68u && bank<=0x87u) || (bank>=0xf8u && bank<=0xfbu)))
+                return false;
+        }
         c.pc=target; n=7; break;
     }
     default: return false;
@@ -1674,8 +1682,7 @@ static bool stage_far_pad_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigne
             !stage_zero_frame(b,sp,off+2u,(uint8_t)c,(uint8_t)(c>>8))) continue;
         if (!stage_zero_frame(b,sp,off+4u,0x2a,0x43)) return false;
         if (c==0x6db4 || c==0x6db9)
-            return stage_zero_frame(b,sp,off+6u,0x6d,0x74) &&
-                stage_zero_frame(b,sp,off+8u,0xbc,0x42) &&
+            return stage_zero_frame(b,sp,off+8u,0xbc,0x42) &&
                 stage_zero_frame(b,sp,off+10u,0x9c,0x42) &&
                 theron_v1_native_stage_root_frame(b,sp,off+8u);
         return theron_v1_native_stage_root_frame(b,sp,off+8u);
