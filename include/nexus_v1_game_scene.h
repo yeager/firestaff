@@ -7,7 +7,8 @@
 
 /* Convert the native game pose to the source scene transform route.
  * The caller supplies the DGN and its level index, camera configuration,
- * and independently owned vertical and tilt offsets. The grid pose is
+ * and independently owned vertical and tilt offsets. A bound retail New Game
+ * uses the source vertical offset on its first tick. The grid pose is
  * cell-centered until continuous movement state is available. */
 int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
     int dgn_level, const uint8_t *dgn, size_t dgn_size, uint32_t radius,

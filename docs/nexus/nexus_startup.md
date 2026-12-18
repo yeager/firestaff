@@ -2952,3 +2952,29 @@ the placements and matches all 15 native results. With `--level`, it
 also checks the selected bounds against hash-verified LEV01. Supply
 `--motion-trace`, `--library` and `--level` together to reproduce that
 check. The retained trace exposes the high words used by this branch.
+
+### Retail New Game placement
+
+The launcher binds the initial 16-byte placement to the start receipt after
+verifying DM.BIN and LEV01. The grid comes from the retail start table.
+The control words and zero offsets follow the observed New Game initialization
+at SH-2 `0x0601896a..0x06018990`. This receipt records the initial pose only.
+It does not track subsequent movement.
+The first scene transform consumes this placement when the receipt and
+current pose agree. The launcher resets the game tick on a successful
+New Game handoff. Subsequent poses use the existing grid or continuous
+movement routes.
+The first transform uses the vertical offset `0xe666` stored by the
+retail initialization at `0x06021088..0x06021090`. The source copies it
+through the placement setup at `0x0601f5d0`. The cell height remains
+derived from the loaded DGN.
+
+A Ymir boot from the menu recorded six writes to the placement at frame 270.
+The reconstructed bytes match the final WRAM placement. The camera origin
+in the same frame independently matches the converted X and Z coordinates
+and the retail heading. The external capture
+can be checked with `scripts/verify_nexus_new_game_placement.py` using its
+capture directory and the retail DM.BIN. Supplying `--level` also checks
+the camera's vertical origin against the retail LEV01 cell height and
+the source offset. Later camera motion and display state remain separately
+owned.

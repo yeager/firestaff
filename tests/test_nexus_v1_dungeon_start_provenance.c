@@ -1,9 +1,12 @@
 #include "nexus_v1_game.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_launcher.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_mechanics.h"
 #include "asset_find_by_hash.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_game_scene.h"
+#include "nexus_v1_flat_grid_geometry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +25,23 @@ static int verify_retail_headings(const uint8_t *dm_bin, size_t dm_bin_size)
         {11, 0xc000U, NEXUS_DIR_WEST}
     };
     size_t i;
+    {
+        Nexus_V1_RetailStartEntry start;
+        uint8_t placement[16], untouched[16];
+        memset(placement, 0x5a, sizeof(placement));
+        memcpy(untouched, placement, sizeof(placement));
+        if (nexus_v1_game_retail_new_game_placement(dm_bin, 0, placement) ||
+            memcmp(placement, untouched, sizeof(placement)) ||
+            !nexus_v1_game_parse_retail_start_entry(dm_bin, dm_bin_size, 1, &start) ||
+            !nexus_v1_game_retail_new_game_placement(dm_bin, dm_bin_size, placement) ||
+            placement[0] || placement[1] != start.x ||
+            placement[2] || placement[3] != start.y ||
+            placement[4] || placement[5] != 0xc0 ||
+            placement[6] != 0xff || placement[7] != 0xff)
+            return 0;
+        for (i = 8; i < sizeof(placement); ++i)
+            if (placement[i]) return 0;
+    }
 
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         Nexus_V1_RetailStartEntry entry;
@@ -39,6 +59,32 @@ static int verify_retail_headings(const uint8_t *dm_bin, size_t dm_bin_size)
         }
     }
     return 1;
+}
+
+static int verify_retail_start_scene(const char *level_path,
+    const uint8_t *dm_bin, size_t dm_bin_size,
+    const Nexus_V1_DungeonStartReceipt *receipt);
+
+static int verify_retail_launcher_start(const char *directory, const char *level_path,
+    const uint8_t *dm_bin, size_t dm_bin_size)
+{
+    uint8_t expected[16];
+    Nexus_V1_DungeonStartReceipt first, retry;
+    int ok;
+    if (!nexus_v1_game_retail_new_game_placement(dm_bin, dm_bin_size, expected) ||
+        nexus_v1_launcher_init(directory) != 0) return 0;
+    nexus_v1_launcher_get_engine()->game.tick_count = 27;
+    ok = nexus_v1_launcher_start_retail_new_game(&first) &&
+         nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
+         first.status == NEXUS_V1_DUNGEON_START_READY &&
+         first.saturn_initial_placement_bound &&
+         !memcmp(first.saturn_initial_placement, expected, sizeof(expected)) &&
+         nexus_v1_launcher_start_retail_new_game(&retry) &&
+         retry.saturn_initial_placement_bound &&
+         !memcmp(retry.saturn_initial_placement, expected, sizeof(expected)) &&
+         verify_retail_start_scene(level_path, dm_bin, dm_bin_size, &first);
+    nexus_v1_launcher_shutdown();
+    return ok;
 }
 
 static uint8_t *read_file(const char *path, size_t *out_size)
@@ -62,6 +108,47 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     fclose(file);
     *out_size = (size_t)file_size;
     return bytes;
+}
+
+static int verify_retail_start_scene(const char *level_path,
+    const uint8_t *dm_bin, size_t dm_bin_size,
+    const Nexus_V1_DungeonStartReceipt *receipt)
+{
+    static Nexus_V1_TitleSceneTransform actual[128], expected[128];
+    static const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    const uint16_t angles[3] = {0, 0x8000, 0};
+    Nexus_V1_SceneCamera previous = {0}, a, b;
+    Nexus_V1_SceneWindow wa, wb;
+    Nexus_V1_GameState game = {0};
+    size_t size = 0, na = 0, nb = 0;
+    uint8_t *level = read_file(level_path, &size);
+    int32_t center[3], position[3];
+    int ok = 0;
+    if (!level || !asset_memory_matches_md5(level, size,
+            "751e1442bf7dccbd41bf146b5be144ab")) goto done;
+    game.current_level = receipt->level;
+    game.party_x = receipt->party_x;
+    game.party_y = receipt->party_y;
+    game.party_dir = receipt->party_dir;
+    game.dungeon_start = *receipt;
+    if (!nexus_v1_grid_center_position(level, size, game.party_x, game.party_y, 0xe666, center) ||
+        !nexus_v1_saturn_placement_position(receipt->saturn_initial_placement, 16, center[1], position) ||
+        !nexus_v1_scene_live_transforms(level, size, 5, &previous, position, angles,
+            0, 0, dm_bin, dm_bin_size, parent, parent, &b, &wb, expected, 128, &nb) ||
+        !nexus_v1_game_scene_transforms(&game, 1, level, size, 5, 0, angles,
+            &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+            &a, &wa, actual, 128, &na) ||
+        na != nb || memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa)) ||
+        memcmp(actual, expected, na * sizeof(*actual))) goto done;
+    /* A corrupted bound record must not silently select another scene. */
+    game.dungeon_start.saturn_initial_placement[1] ^= 1U;
+    if (nexus_v1_game_scene_transforms(&game, 1, level, size, 5, 0xe666, angles,
+            &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+            &a, &wa, actual, 128, &na)) goto done;
+    ok = 1;
+done:
+    free(level);
+    return ok;
 }
 
 /* Exercise the retail movement owner against actual LEV01 cells. Special
@@ -208,7 +295,9 @@ int main(int argc, char **argv)
             free(retail_dm_bin);
             return 1;
         }
-        if (!verify_retail_headings(retail_dm_bin, retail_size)) {
+        if (!verify_retail_headings(retail_dm_bin, retail_size) ||
+            (argc == 4 && !verify_retail_launcher_start(argv[3], argv[2], retail_dm_bin, retail_size))) {
+            fprintf(stderr, "FAIL: retail start placement or launcher handoff\n");
             free(retail_dm_bin);
             return 1;
         }

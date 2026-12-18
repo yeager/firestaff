@@ -226,6 +226,7 @@ int nexus_v1_launcher_start_retail_new_game(
     Nexus_V1_RetailStartEntry start;
     Nexus_V1_DungeonStartReceipt receipt;
     uint8_t *dm_bin;
+    uint8_t initial_placement[16];
     int dm_bin_size = 0;
     int resolved;
 
@@ -248,6 +249,7 @@ int nexus_v1_launcher_start_retail_new_game(
             s_engine.game.current_level == NEXUS_V1_FIRST_PLAYABLE_LEVEL &&
             s_engine.game.dungeon_start.status ==
                 NEXUS_V1_DUNGEON_START_READY &&
+            s_engine.game.dungeon_start.saturn_initial_placement_bound &&
             !s_engine.game.dungeon_start.blocks_runtime) {
             *out_receipt = s_engine.game.dungeon_start;
             return 1;
@@ -267,7 +269,9 @@ int nexus_v1_launcher_start_retail_new_game(
                                   dm_source.canonical_md5) ||
         !nexus_v1_game_parse_retail_start_entry(
             dm_bin, (size_t)dm_bin_size, NEXUS_V1_FIRST_PLAYABLE_LEVEL,
-            &start)) {
+            &start) ||
+        !nexus_v1_game_retail_new_game_placement(
+            dm_bin, (size_t)dm_bin_size, initial_placement)) {
         free(dm_bin);
         return 0;
     }
@@ -297,12 +301,18 @@ int nexus_v1_launcher_start_retail_new_game(
     resolved = nexus_v1_game_resolve_dungeon_start(
         &s_engine.current_level, start.level, start.x, start.y,
         start.party_dir, &receipt);
-    if (!resolved || !nexus_v1_game_apply_dungeon_start(
-            &s_engine.game, &receipt)) {
+    if (resolved) {
+        receipt.saturn_initial_placement_bound = 1;
+        memcpy(receipt.saturn_initial_placement, initial_placement,
+               sizeof(receipt.saturn_initial_placement));
+    }
+    if (!resolved || !nexus_v1_game_apply_dungeon_start(&s_engine.game, &receipt)) {
         nexus_v1_launcher_clear_failed_level_state(&s_engine);
         *out_receipt = receipt;
         return 0;
     }
+    /* Title ticks precede the new dungeon session. */
+    s_engine.game.tick_count = 0;
     *out_receipt = receipt;
     return 1;
 }

@@ -103,6 +103,24 @@ int nexus_v1_game_parse_retail_start_entry(
     return 1;
 }
 
+int nexus_v1_game_retail_new_game_placement(const uint8_t *dm_bin,
+    size_t dm_bin_size, uint8_t placement[16])
+{
+    Nexus_V1_RetailStartEntry start;
+    uint8_t result[16] = {0};
+    if (!placement || !nexus_v1_game_parse_retail_start_entry(dm_bin, dm_bin_size,
+            NEXUS_V1_FIRST_PLAYABLE_LEVEL, &start) ||
+        start.retail_heading != 0x8000U) return 0;
+    /* Retail New Game copies the start grid, clears both offsets and sets
+     * the placement control words at 0601896a..06018990. */
+    result[1] = (uint8_t)start.x;
+    result[3] = (uint8_t)start.y;
+    result[5] = 0xc0;
+    result[6] = result[7] = 0xff;
+    memcpy(placement, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_game_resolve_dungeon_start(
     const Nexus_V1_Level *level,
     int requested_level,
@@ -122,8 +140,7 @@ int nexus_v1_game_resolve_dungeon_start(
     receipt.level = requested_level;
     receipt.requested_x = requested_x;
     receipt.requested_y = requested_y;
-    /* Unknown is a real state while the Saturn start selector/pose is
-     * uncaptured. Do not turn -1 into direction 3 by masking it. */
+    /* Preserve an unknown direction until the source supplies one. */
     receipt.requested_dir = normalized_dir;
     receipt.party_x = requested_x;
     receipt.party_y = requested_y;
@@ -135,9 +152,8 @@ int nexus_v1_game_resolve_dungeon_start(
         *out_receipt = receipt;
         return 0;
     }
-    /* LEV00 is the title-sequence entrance image, not a playable dungeon.
-     * The retail start pose belongs to the Hall of Champions in LEV01, but
-     * its source-owned coordinate/direction is still uncaptured. */
+    /* LEV00 is the title-sequence entrance image. The retail New Game
+     * start belongs to the Hall of Champions in LEV01. */
     if (requested_level != NEXUS_V1_FIRST_PLAYABLE_LEVEL) {
         receipt.status = NEXUS_V1_DUNGEON_START_BLOCKED_LEVEL;
         *out_receipt = receipt;
@@ -183,6 +199,14 @@ int nexus_v1_game_apply_dungeon_start(
         receipt->blocks_runtime || receipt->fallback_visuals_permitted) {
         return 0;
     }
+    if (receipt->saturn_initial_placement_bound &&
+        (receipt->level != NEXUS_V1_FIRST_PLAYABLE_LEVEL ||
+         receipt->party_dir != NEXUS_DIR_NORTH ||
+         ((unsigned)receipt->saturn_initial_placement[0] << 8 |
+           receipt->saturn_initial_placement[1]) != (unsigned)receipt->party_x ||
+         ((unsigned)receipt->saturn_initial_placement[2] << 8 |
+           receipt->saturn_initial_placement[3]) != (unsigned)receipt->party_y))
+        return 0;
     state->current_level = receipt->level;
     state->party_x = receipt->party_x;
     state->party_y = receipt->party_y;

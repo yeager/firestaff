@@ -533,6 +533,22 @@ int main(int argc, char **argv)
                     memcmp(&grid_camera, &position_camera, sizeof(grid_camera)) ||
                     memcmp(&grid_window, &position_window, sizeof(grid_window)) ||
                     memcmp(from_grid, from_position, grid_count * sizeof(*from_grid))) return 97;
+                game.dungeon_start.status = NEXUS_V1_DUNGEON_START_READY;
+                game.dungeon_start.level = 1;
+                game.dungeon_start.party_x = game.party_x;
+                game.dungeon_start.party_y = game.party_y;
+                game.dungeon_start.party_dir = game.party_dir;
+                game.dungeon_start.saturn_initial_placement_bound =
+                    nexus_v1_game_retail_new_game_placement(dm, (size_t)dm_size,
+                        game.dungeon_start.saturn_initial_placement);
+                if (!game.dungeon_start.saturn_initial_placement_bound ||
+                    !nexus_v1_game_scene_transforms(&game, 1, level_data, (size_t)level_size,
+                        5, 0, angles, &camera, 0, 0, dm, (size_t)dm_size,
+                        parent, parent, &grid_camera, &grid_window, from_grid, 128, &grid_count) ||
+                    grid_count != position_count ||
+                    memcmp(&grid_camera, &position_camera, sizeof(grid_camera)) ||
+                    memcmp(&grid_window, &position_window, sizeof(grid_window)) ||
+                    memcmp(from_grid, from_position, grid_count * sizeof(*from_grid))) return 132;
                 game.current_level = 2;
                 if (nexus_v1_game_scene_transforms(&game, 1, level_data, (size_t)level_size,
                         5, 0xe666, angles, &camera, 0, 0, dm, (size_t)dm_size,

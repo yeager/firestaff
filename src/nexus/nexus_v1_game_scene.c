@@ -1,5 +1,6 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_flat_grid_geometry.h"
 
 int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
     int dgn_level, const uint8_t *dgn, size_t size, uint32_t radius,
@@ -19,6 +20,24 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
         return 0;
     angles[0] = tilt[0];
     angles[2] = tilt[2];
+    if (game->tick_count == 0 && game->dungeon_start.saturn_initial_placement_bound &&
+        game->dungeon_start.status == NEXUS_V1_DUNGEON_START_READY &&
+        game->dungeon_start.level == dgn_level &&
+        game->dungeon_start.party_x == game->party_x &&
+        game->dungeon_start.party_y == game->party_y &&
+        game->dungeon_start.party_dir == game->party_dir) {
+        const uint8_t *placement = game->dungeon_start.saturn_initial_placement;
+        int32_t center[3], position[3];
+        if (((unsigned)placement[0] << 8 | placement[1]) != (unsigned)game->party_x ||
+            ((unsigned)placement[2] << 8 | placement[3]) != (unsigned)game->party_y ||
+            !nexus_v1_grid_center_position(dgn, size, (uint32_t)game->party_x,
+                (uint32_t)game->party_y, NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, center) ||
+            !nexus_v1_saturn_placement_position(placement, 16, center[1], position))
+            return 0;
+        return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+            angles, height_offset, vertical_step, dm, dm_size, camera_parent,
+            scene_parent, camera, window, output, capacity, count);
+    }
     return nexus_v1_scene_grid_transforms(dgn, size, (uint32_t)game->party_x,
         (uint32_t)game->party_y, radius, vertical_offset, angles, previous,
         height_offset, vertical_step, dm, dm_size, camera_parent, scene_parent,

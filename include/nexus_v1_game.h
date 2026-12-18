@@ -50,6 +50,9 @@ typedef struct {
     int dgn_cell_consumed;
     int blocks_runtime;
     int fallback_visuals_permitted;
+    /* Immutable retail New Game placement, when established by the launcher. */
+    int saturn_initial_placement_bound;
+    uint8_t saturn_initial_placement[16];
 } Nexus_V1_DungeonStartReceipt;
 
 typedef struct {
@@ -76,6 +79,12 @@ int nexus_v1_game_load_level(Nexus_V1_GameState *state, int level);
 int nexus_v1_game_parse_retail_start_entry(
     const uint8_t *dm_bin, size_t dm_bin_size, int level,
     Nexus_V1_RetailStartEntry *out_entry);
+/* Retail New Game stores this vertical offset at SH-2 0x06021090. */
+#define NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET 0xe666
+/* Construct the initial placement observed for the retail New Game route.
+ * The caller authenticates DM.BIN. Output is unchanged on failure. */
+int nexus_v1_game_retail_new_game_placement(const uint8_t *dm_bin,
+    size_t dm_bin_size, uint8_t placement[16]);
 int nexus_v1_game_resolve_dungeon_start(
     const Nexus_V1_Level *level,
     int requested_level,
