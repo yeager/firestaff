@@ -20,6 +20,43 @@ static unsigned word_at(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+/* Check bitmap wrapping against authentic VRAM with diagnostic scroll values. */
+static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
+                            const uint8_t *registers,
+                            const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2Nbg0CapturePlaneReceipt receipt;
+    Nexus_V1_Vdp2SceneGameplayReceipt composed;
+    Nexus_V1_Vdp2SceneInput input = {0};
+    uint8_t regs[512];
+    unsigned x, y, visible = 0;
+    int ok = 0;
+    if (!plane || !frame) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0x70] = 1; regs[0x71] = 0x90; /* 400 */
+    regs[0x74] = 0; regs[0x75] = 200;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &input, &receipt) ||
+        receipt.original_ymir_capture_verified) goto done;
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        uint8_t index = vram[((y + 200U) & 255U) * 512U + ((x + 400U) & 511U)];
+        if (plane->index_buffer[y * NEXUS_FB_W + x] != index) goto done;
+        if (index) ++visible;
+    }
+    if (!visible || receipt.written_pixels != visible ||
+        !nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) ||
+        !composed.valid || !composed.nbg0_pixels) goto done;
+    ok = 1;
+done:
+    free(frame); free(plane);
+    return ok;
+}
+
 /* Test integer scrolling with different map selectors and both NBG1
  * character formats using the authentic VRAM as the source. */
 static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
@@ -249,7 +286,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_nbg1_scroll(vram, cram, registers, display) &&
+        (capture_only || (check_nbg0_scroll(vram, cram, registers, display) &&
+                          check_nbg1_scroll(vram, cram, registers, display) &&
                           check_nbg2_scroll(vram, cram, registers)))) result = 0;
 done:
     free(reference); free(cram); free(vram); free(fbs); free(composed); free(frame); free(display);

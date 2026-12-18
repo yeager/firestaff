@@ -649,7 +649,7 @@ static int decode_verified_nbg0_bitmap_plane(
     uint16_t bmpna;
     uint16_t mpofn;
     uint16_t craofa;
-    unsigned int y;
+    unsigned int y, scroll_x, scroll_y;
     unsigned int x;
 
     memset(&receipt, 0, sizeof(receipt));
@@ -672,8 +672,8 @@ static int decode_verified_nbg0_bitmap_plane(
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
         chctla != 0x1013U || (bmpna & 7U) != 0U || (mpofn & ~0x0770U) != 0U ||
         (craofa & 7U) != 0U || (NBG0_REG(0xf8U) & 7U) != 4U ||
-        NBG0_REG(0x70U) != 0U || NBG0_REG(0x72U) != 0U ||
-        NBG0_REG(0x74U) != 0U || NBG0_REG(0x76U) != 0U ||
+        (NBG0_REG(0x70U) & 0xf800U) != 0U || NBG0_REG(0x72U) != 0U ||
+        (NBG0_REG(0x74U) & 0xf800U) != 0U || NBG0_REG(0x76U) != 0U ||
         NBG0_REG(0x78U) != 1U || NBG0_REG(0x7aU) != 0U ||
         NBG0_REG(0x7cU) != 1U || NBG0_REG(0x7eU) != 0U) {
         if (out_receipt) *out_receipt = receipt;
@@ -685,9 +685,12 @@ static int decode_verified_nbg0_bitmap_plane(
     receipt.nbg0_bitmap_mode = 1;
     receipt.colour_code_256 = 1;
     receipt.bitmap_vram_offset = 0;
+    scroll_x = NBG0_REG(0x70U) & 0x7ffU;
+    scroll_y = NBG0_REG(0x74U) & 0x7ffU;
     for (y = 0U; y < NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT; ++y) {
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
-            size_t source = (size_t)y * 512U + x;
+            size_t source = (size_t)((y + scroll_y) & 255U) * 512U +
+                ((x + scroll_x) & 511U);
             size_t destination = (size_t)y *
                 NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + x;
             uint8_t index = vdp2_vram[source];
@@ -706,6 +709,15 @@ static int decode_verified_nbg0_bitmap_plane(
     if (out_receipt) *out_receipt = receipt;
 #undef NBG0_REG
     return 1;
+}
+
+int nexus_v1_vdp2_scene_decode_nbg0(Nexus_V1_Vdp2CapturePlane *plane,
+    const Nexus_V1_Vdp2SceneInput *input, Nexus_V1_Vdp2Nbg0CapturePlaneReceipt *receipt)
+{
+    if (!input) return 0;
+    return decode_verified_nbg0_bitmap_plane(plane, input->vram, input->vram_size,
+        input->cram, input->cram_size, input->registers, input->registers_size,
+        NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, input->display_state_verified, 0, receipt);
 }
 
 int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
@@ -1048,8 +1060,8 @@ static int compose_verified_priority_stack(
         spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
         STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
         STACK_REG(0xf6U) != 0x0706U ||
-        STACK_REG(0x70U) || STACK_REG(0x72U) ||
-        STACK_REG(0x74U) || STACK_REG(0x76U) ||
+        (STACK_REG(0x70U) & 0xf800U) || STACK_REG(0x72U) ||
+        (STACK_REG(0x74U) & 0xf800U) || STACK_REG(0x76U) ||
         STACK_REG(0x78U) != 1U || STACK_REG(0x7aU) ||
         STACK_REG(0x7cU) != 1U || STACK_REG(0x7eU) ||
         (STACK_REG(0x80U) & 0xf800U) || STACK_REG(0x82U) ||

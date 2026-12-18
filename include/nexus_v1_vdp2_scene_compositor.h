@@ -58,16 +58,19 @@ typedef struct {
     int back_pixels;
 } Nexus_V1_Vdp2SceneGameplayReceipt;
 
-/* Decode the NBG2 layer of a verified display state without asserting that
+/* Decode the NBG0 layer of a verified display state without asserting that
  * the state originated in an emulator capture. */
+int nexus_v1_vdp2_scene_decode_nbg0(Nexus_V1_Vdp2CapturePlane *plane,
+    const Nexus_V1_Vdp2SceneInput *input, Nexus_V1_Vdp2Nbg0CapturePlaneReceipt *receipt);
+/* Decode the NBG2 layer from the supplied display state. */
 int nexus_v1_vdp2_scene_decode_nbg2(Nexus_V1_Vdp2CapturePlane *plane,
     const Nexus_V1_Vdp2SceneInput *input, Nexus_V1_Vdp2Nbg2CapturePlaneReceipt *receipt);
 /* Decode the NBG1 layer from the supplied display state. */
 int nexus_v1_vdp2_scene_decode_nbg1(Nexus_V1_Vdp2CapturePlane *plane,
     const Nexus_V1_Vdp2SceneInput *input, Nexus_V1_Vdp2Nbg1CapturePlaneReceipt *receipt);
 
-/* Compose the bounded NBG0/NBG1/NBG2 gameplay register profile. NBG1 and NBG2
- * supports integer scrolling across its four 1x1-page map planes.
+/* Compose the bounded NBG0/NBG1/NBG2 gameplay register profile. All three
+ * support integer scrolling. NBG1 and NBG2 use four 1x1-page map planes.
  * The caller supplies a source-rendered VDP1 word surface and independently
  * verified, same-state VDP2 memory and registers. Unsupported profiles,
  * shadows and color-calculation cases are rejected without changing output.

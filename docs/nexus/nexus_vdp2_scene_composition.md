@@ -54,8 +54,8 @@ matching WorkRAM snapshot. Other palette banks remain independently owned.
 `nexus_v1_vdp2_scene_compose_gameplay` accepts a native VDP1 word
 surface and independently verified, same-state VDP2 memory and registers.
 It uses the bounded NBG0/NBG1/NBG2 profile verified at gameplay frame 300.
-NBG0 retains its zero-scroll restriction. NBG1 and NBG2 support integer
-scroll and select the corresponding A/B/C/D map before fetching the pattern
+NBG0 supports integer bitmap scroll with wrapping at 512 by 256 pixels.
+NBG1 and NBG2 support integer scroll and select the corresponding A/B/C/D map before fetching the pattern
 name and its priority metadata. The NBG1 layer decoder supports 4bpp and 8bpp.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise all four map selectors and both NBG1 formats.
