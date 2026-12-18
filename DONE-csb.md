@@ -1,3 +1,15 @@
+## CSB FM Towns startup and Timer A (2026-12-18)
+
+The F31 STORY input path respects the source BR1 marker and returns to the
+selected SWITCH language. CDDA pauses at the animation handoff and source
+volume fades continue on the Timer-A clock independently of the animation.
+The source gain composes with the user's music volume. Gameplay retains the
+fractional 166.32 ms source tick across host updates.
+
+The original English and Japanese media passed focused startup, story handoff,
+and CDDA checks on trv2. Synthetic tests cover switch button boundaries and
+the fractional gameplay clock. Complete interactive parity remains unverified.
+
 ## CSB FM Towns inventory preview timing
 
 The F31 inventory preview preserves the source G0349 random seed around

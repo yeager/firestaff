@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve CSB FM Towns gameplay timer fractions and source CDDA fades across animation handoffs.
+- Honor CSB FM Towns STORY break markers and native switch input bounds.
+
 - Match CSB Amiga entrance key qualifiers and reject repeated key events.
 
 - Verify CSB FM Towns native pile composition in both original languages and accept all credits keys.

@@ -16,52 +16,52 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/engine/main_loop_m11.c:539
+#: src/engine/main_loop_m11.c:547
 msgid "NEXUS LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:541
+#: src/engine/main_loop_m11.c:549
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:548
+#: src/engine/main_loop_m11.c:556
 msgid "THERON STARTUP FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:550
+#: src/engine/main_loop_m11.c:558
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:568
+#: src/engine/main_loop_m11.c:576
 msgid "CSB LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:570
+#: src/engine/main_loop_m11.c:578
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:573
+#: src/engine/main_loop_m11.c:581
 msgid "DUNGEON LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:575
+#: src/engine/main_loop_m11.c:583
 msgid "CHECK DUNGEON.DAT"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:578 src/engine/main_loop_m11.c:10900
-#: src/engine/main_loop_m11.c:10923 src/ui/menu_startup_m12.c:1146
+#: src/engine/main_loop_m11.c:586 src/engine/main_loop_m11.c:10908
+#: src/engine/main_loop_m11.c:10931 src/ui/menu_startup_m12.c:1146
 msgid "ESC RETURNS TO MENU"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:10896 src/engine/main_loop_m11.c:10919
+#: src/engine/main_loop_m11.c:10904 src/engine/main_loop_m11.c:10927
 msgid "CSB UTILITY DISK NOT READY"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:10898
+#: src/engine/main_loop_m11.c:10906
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:10921
+#: src/engine/main_loop_m11.c:10929
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr ""
 
