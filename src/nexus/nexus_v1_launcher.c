@@ -69,6 +69,7 @@ static void nexus_v1_launcher_clear_failed_level_state(
     engine->game.party_y = -1;
     engine->game.party_dir = -1;
     engine->game.game_started = 0;
+    engine->game.saturn_live_pose_bound = 0;
 }
 
 /* ── Singleton ──────────────────────────────────────────────────────── */
@@ -308,6 +309,20 @@ int nexus_v1_launcher_start_retail_new_game(
     }
     if (!resolved || !nexus_v1_game_apply_dungeon_start(&s_engine.game, &receipt)) {
         nexus_v1_launcher_clear_failed_level_state(&s_engine);
+        *out_receipt = receipt;
+        return 0;
+    }
+    /* SH-2 06021088..06021090 supplies the New Game vertical offset.
+     * The authenticated start table owns the heading and LEV01 owns the
+     * interpolated actor height. Bind them before handing off the session. */
+    if (s_engine.current_level_dgn_size <= 0 ||
+        !nexus_v1_game_bind_saturn_pose_from_level(&s_engine.game,
+            s_engine.current_level_dgn_data, (size_t)s_engine.current_level_dgn_size,
+            initial_placement, sizeof(initial_placement),
+            NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, start.retail_heading)) {
+        nexus_v1_launcher_clear_failed_level_state(&s_engine);
+        receipt.status = NEXUS_V1_DUNGEON_START_MISSING;
+        receipt.blocks_runtime = 1;
         *out_receipt = receipt;
         return 0;
     }

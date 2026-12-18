@@ -69,6 +69,7 @@ static int verify_retail_launcher_start(const char *directory, const char *level
     const uint8_t *dm_bin, size_t dm_bin_size)
 {
     uint8_t expected[16];
+    int32_t center[3];
     Nexus_V1_DungeonStartReceipt first, retry;
     int ok;
     if (!nexus_v1_game_retail_new_game_placement(dm_bin, dm_bin_size, expected) ||
@@ -78,6 +79,14 @@ static int verify_retail_launcher_start(const char *directory, const char *level
          nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
          first.status == NEXUS_V1_DUNGEON_START_READY &&
          first.saturn_initial_placement_bound &&
+         nexus_v1_launcher_get_engine()->game.saturn_live_pose_bound &&
+         nexus_v1_launcher_get_engine()->game.saturn_live_heading == 0x8000 &&
+         nexus_v1_grid_center_position(nexus_v1_launcher_get_engine()->current_level_dgn_data,
+             (size_t)nexus_v1_launcher_get_engine()->current_level_dgn_size,
+             (uint32_t)first.party_x, (uint32_t)first.party_y, 0xe666, center) &&
+         nexus_v1_launcher_get_engine()->game.saturn_live_height == center[1] &&
+         !memcmp(nexus_v1_launcher_get_engine()->game.saturn_live_placement,
+                 expected, sizeof(expected)) &&
          !memcmp(first.saturn_initial_placement, expected, sizeof(expected)) &&
          nexus_v1_launcher_start_retail_new_game(&retry) &&
          retry.saturn_initial_placement_bound &&

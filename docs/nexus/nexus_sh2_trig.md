@@ -117,6 +117,10 @@ retail game loop.
 `nexus_v1_game_bind_saturn_pose_from_level` resolves the interpolated actor
 height from the DGN and adds the supplied vertical offset. The terrain vertex
 scale is twice the actor height scale used at SH-2 0601ac76.
+The retail New Game launcher binds the authenticated start placement and
+heading with the source-owned `0xe666` vertical offset after loading LEV01.
+Subsequent grid or direction changes invalidate this binding until the live
+movement owner supplies a new pose.
 
 The retail dungeon-start test compares this route with the direct live scene
 transform route. Set `FIRESTAFF_NEXUS_LIVE_POSE_CAPTURE` to an 18-byte file
