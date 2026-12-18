@@ -26,13 +26,18 @@ static uint32_t blend(uint16_t top, uint32_t below, unsigned ratio)
     return result;
 }
 
-int nexus_v1_vdp2_scene_build_startup_rows(
+int nexus_v1_vdp2_scene_build_normal_rows(
     Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
-    const uint8_t *line_registers, size_t register_stride, size_t line_count)
+    const uint8_t *line_registers, size_t register_stride, size_t line_count,
+    unsigned layer)
 {
     Nexus_V1_Vdp2YmirNbg0RowState pending[NEXUS_FB_H];
     uint32_t fraction_y = 0U;
     size_t y;
+    unsigned start, bit;
+    if (layer > 1U) return 0;
+    start = layer ? 0x80U : 0x70U;
+    bit = 1U << layer;
     if (!rows || !line_registers || capacity < NEXUS_FB_H ||
         line_count != NEXUS_FB_H || register_stride < 0x9cU ||
         register_stride > SIZE_MAX / line_count) return 0;
@@ -40,19 +45,19 @@ int nexus_v1_vdp2_scene_build_startup_rows(
         const uint8_t *r = line_registers + y * register_stride;
         Nexus_V1_Vdp2YmirNbg0RowState *row = &pending[y];
         uint16_t inc_h, inc_v;
-        if (bus_word(r) != 0x8000U || !(bus_word(r + 0x20U) & 1U) ||
-            (bus_word(r + 0x22U) & 1U) || (bus_word(r + 0x98U) & 0x000fU))
+        if (bus_word(r) != 0x8000U || !(bus_word(r + 0x20U) & bit) ||
+            (bus_word(r + 0x22U) & bit) || (bus_word(r + 0x98U) & (0x000fU << (layer * 8U))))
             return 0;
-        inc_h = ((bus_word(r + 0x78U) & 7U) << 8U) |
-                (bus_word(r + 0x7aU) >> 8U);
-        inc_v = ((bus_word(r + 0x7cU) & 7U) << 8U) |
-                (bus_word(r + 0x7eU) >> 8U);
+        inc_h = ((bus_word(r + start + 8U) & 7U) << 8U) |
+                (bus_word(r + start + 10U) >> 8U);
+        inc_v = ((bus_word(r + start + 12U) & 7U) << 8U) |
+                (bus_word(r + start + 14U) >> 8U);
         if (!inc_h || !inc_v) return 0;
         row->first_output_row = (unsigned)y; row->row_count = 1U;
-        row->scroll_h_11_8 = ((uint32_t)(bus_word(r + 0x70U) & 0x07ffU) << 8U) |
-                              (bus_word(r + 0x72U) >> 8U);
-        row->scroll_v_11_8 = ((uint32_t)(bus_word(r + 0x74U) & 0x07ffU) << 8U) |
-                              (bus_word(r + 0x76U) >> 8U);
+        row->scroll_h_11_8 = ((uint32_t)(bus_word(r + start) & 0x07ffU) << 8U) |
+                              (bus_word(r + start + 2U) >> 8U);
+        row->scroll_v_11_8 = ((uint32_t)(bus_word(r + start + 4U) & 0x07ffU) << 8U) |
+                              (bus_word(r + start + 6U) >> 8U);
         row->increment_h_8_8 = inc_h; row->increment_v_8_8 = inc_v;
         row->fractional_scroll_x_11_8 = 0U;
         row->fractional_scroll_y_11_8 = fraction_y;
@@ -61,6 +66,14 @@ int nexus_v1_vdp2_scene_build_startup_rows(
     }
     memcpy(rows, pending, sizeof(pending));
     return 1;
+}
+
+int nexus_v1_vdp2_scene_build_startup_rows(
+    Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
+    const uint8_t *line_registers, size_t register_stride, size_t line_count)
+{
+    return nexus_v1_vdp2_scene_build_normal_rows(rows, capacity, line_registers,
+                                                register_stride, line_count, 0U);
 }
 
 int nexus_v1_vdp2_scene_compose_title(

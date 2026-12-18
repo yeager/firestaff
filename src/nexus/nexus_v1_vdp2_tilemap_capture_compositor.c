@@ -1218,6 +1218,61 @@ static int apply_nbg0_gameplay_rows(Nexus_V1_Vdp2CapturePlane *plane,
     return 1;
 }
 
+/* Build per-line coordinates using the same fixed-point accumulators as
+ * Ymir's normal background renderer. No line/cell scroll tables are applied. */
+static int normal_scroll_lines(NormalScroll lines[NEXUS_FB_H],
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t count)
+{
+    size_t i, y = 0;
+    if (!lines || !rows || !count || count > NEXUS_FB_H) return 0;
+    for (i = 0; i < count; ++i) {
+        const Nexus_V1_Vdp2YmirNbg0RowState *r = &rows[i];
+        unsigned line;
+        if (r->first_output_row != y || !r->row_count ||
+            r->row_count > NEXUS_FB_H - y || !r->increment_h_8_8 ||
+            !r->increment_v_8_8 || r->increment_h_8_8 > 0x7ffU ||
+            r->increment_v_8_8 > 0x7ffU || r->scroll_h_11_8 > 0x7ffffU ||
+            r->scroll_v_11_8 > 0x7ffffU) return 0;
+        for (line = 0; line < r->row_count; ++line) {
+            uint64_t sy = (uint64_t)r->scroll_v_11_8 + r->fractional_scroll_y_11_8 +
+                (uint64_t)line * r->increment_v_8_8;
+            lines[y + line].x = r->scroll_h_11_8 + r->fractional_scroll_x_11_8;
+            lines[y + line].y = (unsigned)sy;
+            lines[y + line].dx = r->increment_h_8_8;
+            lines[y + line].dy = r->increment_v_8_8;
+        }
+        y += r->row_count;
+    }
+    return y == NEXUS_FB_H;
+}
+
+static int apply_nbg1_gameplay_rows(Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, const uint8_t *cram, const uint8_t *registers,
+    const NormalMapBases *maps, const NormalScroll lines[NEXUS_FB_H])
+{
+    unsigned x, y;
+    uint16_t pncn = read_be16(registers + 0x32U);
+    unsigned bpp = ((read_be16(registers + 0x28U) >> 12U) & 3U) ? 8U : 4U;
+    unsigned palette = (read_be16(registers + 0xe4U) >> 4U) & 7U;
+    unsigned mask = ((read_be16(registers + 0x0eU) >> 12U) & 3U) == 0U ? 0x3ffU : 0x7ffU;
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        unsigned sx = (lines[y].x + x * lines[y].dx) >> 8U;
+        unsigned sy = lines[y].y >> 8U;
+        uint32_t address = normal_name_address(maps, sx, sy);
+        NormalPattern pattern = normal_pattern(vram, address,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, pncn, maps->cell_shift, bpp);
+        uint8_t index = normal_character_pixel(vram, pattern.character, pattern.attr,
+                                              sx, sy, maps->cell_shift, bpp);
+        unsigned color = bpp == 4U ? (pattern.attr & 0x7fU) * 16U + index :
+            ((pattern.attr & 0x70U) << 4U) + index;
+        size_t dest = (size_t)y * NEXUS_FB_W + x;
+        color = (color + (palette << 8U)) & mask;
+        plane->index_buffer[dest] = index;
+        plane->rgba_buffer[dest] = index ? ymir_rgb555_shift(read_be16(cram + color * 2U)) : 0U;
+    }
+    return 1;
+}
+
 static int compose_verified_priority_stack(
     Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
     const uint8_t *vdp1_framebuffer, size_t vdp1_framebuffer_size,
@@ -1228,6 +1283,7 @@ static int compose_verified_priority_stack(
     int display_state_verified, int original_ymir_capture_verified,
     int vdp1_framebuffer_verified,
     const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_row_count,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
@@ -1239,7 +1295,7 @@ static int compose_verified_priority_stack(
     uint16_t sfprmd, ccctl, spctl, craofb, ramctl;
     uint32_t cram_mode;
     NormalMapBases nbg1_maps, nbg2_maps;
-    NormalScroll nbg1_scroll;
+    NormalScroll nbg1_scroll, nbg1_lines[NEXUS_FB_H];
     unsigned nbg2_scroll_x, nbg2_scroll_y;
     size_t pixel;
     int ok = 0;
@@ -1315,6 +1371,17 @@ static int compose_verified_priority_stack(
                                  (STACK_REG(0x28U) >> 8U) & 1U,
                                  (STACK_REG(0x3aU) >> 2U) & 3U, !(STACK_REG(0x32U) & 0x8000U));
     nbg1_scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
+    if (nbg1_rows) {
+        if (!normal_scroll_lines(nbg1_lines, nbg1_rows, nbg1_row_count) ||
+            !apply_nbg1_gameplay_rows(nbg1, vdp2_vram, vdp2_cram, vdp2_registers,
+                                      &nbg1_maps, nbg1_lines)) goto cleanup;
+    } else {
+        unsigned y;
+        for (y = 0; y < NEXUS_FB_H; ++y) {
+            nbg1_lines[y] = nbg1_scroll;
+            nbg1_lines[y].y += y * nbg1_scroll.dy;
+        }
+    }
     nbg2_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U,
                                  STACK_REG(0x2aU) & 1U, (STACK_REG(0x3aU) >> 4U) & 3U,
                                  !(STACK_REG(0x34U) & 0x8000U));
@@ -1325,8 +1392,8 @@ static int compose_verified_priority_stack(
         unsigned int x = (unsigned int)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
         unsigned int y = (unsigned int)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
         uint32_t nbg1_address = normal_name_address(&nbg1_maps,
-            (nbg1_scroll.x + x * nbg1_scroll.dx) >> 8U,
-            (nbg1_scroll.y + y * nbg1_scroll.dy) >> 8U);
+            (nbg1_lines[y].x + x * nbg1_lines[y].dx) >> 8U,
+            nbg1_lines[y].y >> 8U);
         unsigned nbg1_meta = normal_pattern(vdp2_vram, nbg1_address, register_byte_order,
             STACK_REG(0x32U), nbg1_maps.cell_shift, ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
         uint32_t nbg2_address = normal_name_address(&nbg2_maps,
@@ -1418,8 +1485,8 @@ static int compose_verified_priority_stack(
                 unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
                 unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
                 uint32_t address = normal_name_address(&nbg1_maps,
-                    (nbg1_scroll.x + x * nbg1_scroll.dx) >> 8U,
-                    (nbg1_scroll.y + y * nbg1_scroll.dy) >> 8U);
+                    (nbg1_lines[y].x + x * nbg1_lines[y].dx) >> 8U,
+                    nbg1_lines[y].y >> 8U);
                 unsigned bpp = ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U;
                 unsigned meta = normal_pattern(vdp2_vram, address, register_byte_order,
                     STACK_REG(0x32U), nbg1_maps.cell_shift, bpp).attr;
@@ -1554,12 +1621,13 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
     return compose_verified_priority_stack(plane, fbs, fbs_size, vram, vram_size,
         cram, cram_size, registers, registers_size, order,
         original_ymir_capture_verified, original_ymir_capture_verified,
-        vdp1_framebuffer_verified, NULL, 0U, receipt);
+        vdp1_framebuffer_verified, NULL, 0U, NULL, 0U, receipt);
 }
 
 static int compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_row_count,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
     Nexus_V1_Vdp2SceneGameplayReceipt result = {0};
@@ -1587,7 +1655,7 @@ static int compose_gameplay(
             NEXUS_V1_SATURN_VDP1_VRAM_BYTES, input->vram, input->vram_size,
             input->cram, input->cram_size, input->registers, input->registers_size,
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
-            rows, row_count, &stack_receipt)) {
+            rows, row_count, nbg1_rows, nbg1_row_count, &stack_receipt)) {
         goto done;
     }
     memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
@@ -1610,7 +1678,7 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
-    return compose_gameplay(output, input, NULL, 0U, receipt);
+    return compose_gameplay(output, input, NULL, 0U, NULL, 0U, receipt);
 }
 
 int nexus_v1_vdp2_scene_compose_gameplay_rows(
@@ -1619,7 +1687,19 @@ int nexus_v1_vdp2_scene_compose_gameplay_rows(
     int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
     if (!rows || !row_count || !row_state_verified) return 0;
-    return compose_gameplay(output, input, rows, row_count, receipt);
+    return compose_gameplay(output, input, rows, row_count, NULL, 0U, receipt);
+}
+
+int nexus_v1_vdp2_scene_compose_gameplay_layer_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
+    int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!nbg0_rows || !nbg0_count || !nbg1_rows || !nbg1_count ||
+        !row_state_verified) return 0;
+    return compose_gameplay(output, input, nbg0_rows, nbg0_count,
+                            nbg1_rows, nbg1_count, receipt);
 }
 
 static int render_gameplay(

@@ -37,6 +37,12 @@ int nexus_v1_vdp2_scene_compose_title(
 int nexus_v1_vdp2_scene_build_startup_rows(
     Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
     const uint8_t *line_registers, size_t register_stride, size_t line_count);
+/* Build NBG0 or NBG1 row accumulators from ordered line-start snapshots.
+ * Layer must be 0 or 1. The same restrictions as build_startup_rows apply. */
+int nexus_v1_vdp2_scene_build_normal_rows(
+    Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
+    const uint8_t *line_registers, size_t register_stride, size_t line_count,
+    unsigned layer);
 
 typedef struct {
     int valid;
@@ -86,6 +92,15 @@ int nexus_v1_vdp2_scene_compose_gameplay(
 int nexus_v1_vdp2_scene_compose_gameplay_rows(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
+/* Compose NBG0 and NBG1 with independently timed scroll accumulators.
+ * Both row arrays use the NBG0 row representation and must cover the frame.
+ * Line/cell scroll and mosaic remain unsupported. Other state is fixed. */
+int nexus_v1_vdp2_scene_compose_gameplay_layer_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
     int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
 typedef struct {

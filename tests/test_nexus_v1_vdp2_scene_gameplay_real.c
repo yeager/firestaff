@@ -70,6 +70,86 @@ static uint32_t offset_rgb(uint32_t color, int red, int green, int blue)
     return result;
 }
 
+static Nexus_V1_Vdp2YmirNbg0RowState scroll_row(const uint8_t *r, unsigned start)
+{
+    Nexus_V1_Vdp2YmirNbg0RowState row = {0};
+    row.row_count = NEXUS_FB_H;
+    row.scroll_h_11_8 = ((word_at(r + start) & 0x7ffU) << 8U) | (word_at(r + start + 2U) >> 8U);
+    row.scroll_v_11_8 = ((word_at(r + start + 4U) & 0x7ffU) << 8U) | (word_at(r + start + 6U) >> 8U);
+    row.increment_h_8_8 = (uint16_t)(((word_at(r + start + 8U) & 7U) << 8U) | (word_at(r + start + 10U) >> 8U));
+    row.increment_v_8_8 = (uint16_t)(((word_at(r + start + 12U) & 7U) << 8U) | (word_at(r + start + 14U) >> 8U));
+    return row;
+}
+
+static int check_gameplay_nbg1_rows(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *base = malloc(sizeof(*base));
+    Nexus_V1_Vdp2SceneFrame *shifted = malloc(sizeof(*shifted));
+    Nexus_V1_Vdp2SceneFrame *actual = malloc(sizeof(*actual));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_Vdp2YmirNbg0RowState nbg0, nbg1[2];
+    Nexus_V1_Vdp2YmirNbg0RowState *built = malloc(NEXUS_FB_H * sizeof(*built));
+    uint8_t *snapshots = malloc(NEXUS_FB_H * 512U);
+    uint8_t regs[512];
+    uint32_t h;
+    size_t i = 0, changed = 0;
+    int ok = 0, stage = 0;
+    if (!base || !shifted || !actual || !built || !snapshots) goto done;
+    input.display = display; input.display_state_verified = 1;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = registers; input.registers_size = sizeof(regs);
+    nbg0 = scroll_row(registers, 0x70U);
+    nbg1[0] = scroll_row(registers, 0x80U);
+    for (i = 0; i < NEXUS_FB_H; ++i) memcpy(snapshots + i * 512U, registers, 512U);
+    if (!nexus_v1_vdp2_scene_build_normal_rows(built, NEXUS_FB_H, snapshots, 512U,
+            NEXUS_FB_H, 1U)) goto done;
+    for (i = 0; i < NEXUS_FB_H; ++i) {
+        if (built[i].first_output_row != i || built[i].row_count != 1U ||
+            built[i].scroll_h_11_8 != nbg1[0].scroll_h_11_8 ||
+            built[i].scroll_v_11_8 != nbg1[0].scroll_v_11_8 ||
+            built[i].fractional_scroll_y_11_8 != i * nbg1[0].increment_v_8_8) goto done;
+    }
+    /* A line-scroll enable must reject the entire snapshot sequence. */
+    snapshots[(NEXUS_FB_H - 1U) * 512U + 0x98U] |= 1U;
+    if (nexus_v1_vdp2_scene_build_normal_rows(built, NEXUS_FB_H, snapshots, 512U,
+            NEXUS_FB_H, 1U)) goto done;
+    stage = 1;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(base, &input, &receipt) ||
+        !nexus_v1_vdp2_scene_compose_gameplay_layer_rows(actual, &input, &nbg0, 1,
+            nbg1, 1, 1, &receipt) || memcmp(base, actual, sizeof(*base))) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    h = (nbg1[0].scroll_h_11_8 + 17U * 256U) & 0x7ffffU;
+    regs[0x80] = (uint8_t)(h >> 16U); regs[0x81] = (uint8_t)(h >> 8U);
+    regs[0x82] = (uint8_t)h; regs[0x83] = 0;
+    input.registers = regs;
+    stage = 2;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(shifted, &input, &receipt)) goto done;
+    input.registers = registers;
+    nbg1[0].row_count = 1;
+    nbg1[1] = nbg1[0]; nbg1[1].first_output_row = 1;
+    nbg1[1].row_count = NEXUS_FB_H - 1; nbg1[1].scroll_h_11_8 = h;
+    nbg1[1].fractional_scroll_y_11_8 = 1U * nbg1[0].increment_v_8_8;
+    stage = 3;
+    if (!nexus_v1_vdp2_scene_compose_gameplay_layer_rows(actual, &input, &nbg0, 1,
+            nbg1, 2, 1, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        if (actual->rgba[i] != (i < NEXUS_FB_W ? base->rgba[i] : shifted->rgba[i])) goto done;
+        if (actual->rgba[i] != base->rgba[i]) ++changed;
+    }
+    if (!changed) goto done;
+    memset(actual, 0x55, sizeof(*actual)); nbg1[1].first_output_row++;
+    if (nexus_v1_vdp2_scene_compose_gameplay_layer_rows(actual, &input, &nbg0, 1,
+            nbg1, 2, 1, &receipt) || actual->rgba[0] != UINT32_C(0x55555555)) goto done;
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "NBG1 scanline comparison failed, stage=%d changed=%zu pixel=%zu\n", stage, changed, i);
+    free(snapshots); free(built); free(actual); free(shifted); free(base);
+    return ok;
+}
+
 static int check_gameplay_nbg0_rows(const uint8_t *vram, const uint8_t *cram,
     const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
 {
@@ -972,7 +1052,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || reference_only || (check_gameplay_nbg0_rows(vram, cram, registers, display) &&
+        (capture_only || reference_only || (check_gameplay_nbg1_rows(vram, cram, registers, display) &&
+                          check_gameplay_nbg0_rows(vram, cram, registers, display) &&
                           check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&
                           check_nbg1_addition(vram, cram, registers, display) &&

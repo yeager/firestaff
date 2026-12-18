@@ -146,3 +146,18 @@ replay. A separate diagnostic test changes horizontal scroll mid-frame over
 authentic frame-300 memory and compares each half with its static reference.
 The captured frame has constant scroll increments. Live register ownership
 and other layers' scanline changes remain open.
+
+## Gameplay NBG1 scanline state
+
+`nexus_v1_vdp2_scene_build_normal_rows` builds NBG0 or NBG1 accumulators
+from ordered line-start register snapshots. It rejects mosaic and line or
+vertical-cell scrolling. The caller must establish the snapshots' timing.
+`nexus_v1_vdp2_scene_compose_gameplay_layer_rows` accepts independent NBG0
+and NBG1 spans. NBG1 tile fetch, priority and color calculation use the same
+per-line coordinates. NBG2, VRAM and other registers remain frame-constant.
+
+The frame-300 real-data test compares the constant-row path against the
+static compositor and checks a diagnostic NBG1 scroll change against two
+static compositions of the authentic memory. The diagnostic snapshots are
+constructed from the captured registers. Live NBG1 timing and other layer
+changes still require independent evidence.
