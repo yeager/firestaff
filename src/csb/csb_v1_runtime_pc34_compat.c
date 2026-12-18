@@ -3760,6 +3760,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
     uint16_t queue_slot);
+static void csb_v1_runtime_retire_csbwin_dispatched_timer(
+    CSB_V1_RuntimeProfile *profile, uint16_t queue_slot, uint16_t timer_index);
 static int csb_v1_runtime_dispatch_saved_csbwin_falsewall_clear(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -4239,6 +4241,34 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
                     /* Source-owned saved CSBWin timer functions can numerically
                      * alias shared DM1 events. Their mutations belong exclusively
                      * to the source-identity bridge below. */
+                    /* Passive CSBWin expiries do not install successors.
+                     * GetNextTimerEntry releases their native TIMER handles
+                     * as well as the materialized EVENT. */
+                    {
+                        const struct DM1_DispatchRecord_V1 *record =
+                            &profile->last_timeline_dispatch.records[i];
+                        uint16_t slot = source_queue_slots[i];
+                        if ((record->eventType == 71 || record->eventType == 72 ||
+                             record->eventType == 74 || record->eventType == 77 ||
+                             record->eventType == 78 || record->eventType == 79) &&
+                            slot < profile->csbwin_timer_queue_summary_count) {
+                            uint16_t index = profile->csbwin_timer_queue[slot];
+                            if (index < profile->csbwin_timer_summary_count) {
+                                const CSB_V1_CSBWin512TimerSummary *t =
+                                    &profile->csbwin_timers[index];
+                                if (t->valid && !t->truncated && t->source_index == index &&
+                                    record->eventType == t->function &&
+                                    record->mapIndex == t->level &&
+                                    record->mapX == t->ubyte6 &&
+                                    record->mapY == t->ubyte7 &&
+                                    record->cell == t->ubyte8 &&
+                                    record->effect == t->ubyte9 &&
+                                    record->aux0 == t->ubyte5)
+                                    csb_v1_runtime_retire_csbwin_dispatched_timer(
+                                        profile, slot, index);
+                            }
+                        }
+                    }
                     profile->last_timeline_dispatch.records[i].eventType =
                         DM1_EVENT_NONE;
                 }
@@ -5244,6 +5274,9 @@ int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
 {
     if (!profile) return 0;
     switch (profile->variant_id) {
+    /* TEXT.C F0047:1746-1768 and F0646:321-356 also select
+     * the 320px, six-pixel English FM Towns text formatter. */
+    case CSB_V1_VARIANT_FMTOWNS_EN:
     case CSB_V1_VARIANT_AMIGA31_EN:
     case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_AMIGA35_EN:
@@ -5423,7 +5456,8 @@ static int csb_v1_runtime_stage_openroom_text_message(
      * it cannot prove that the source terminator was reached. */
     if (decoded <= 1 || (size_t)decoded >= sizeof(out_receipt->text) - 1u ||
         out_receipt->text[0] != '\n' ||
-        (!csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile) &&
+        ((!csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile) ||
+          profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA &&
          strchr(out_receipt->text + 1, '\n') != NULL)) {
         memset(out_receipt, 0, sizeof(*out_receipt));
@@ -11405,7 +11439,7 @@ static void csb_v1_runtime_mark_champion_dead(
     }
 }
 
-static void csb_v1_runtime_schedule_poison_champion_event(
+static int csb_v1_runtime_schedule_poison_champion_event(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
     int poison_attack)
@@ -11416,7 +11450,7 @@ static void csb_v1_runtime_schedule_poison_champion_event(
     if (!profile || champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         poison_attack <= 0) {
-        return;
+        return -1;
     }
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(
@@ -11445,18 +11479,20 @@ static void csb_v1_runtime_schedule_poison_champion_event(
             255u) {
         profile->party_state.Champions[champion_index].PoisonEventCount++;
     }
+    return event_index;
 }
 
-static int csb_v1_runtime_apply_poison_attack_to_champion(
+static int csb_v1_runtime_apply_poison_attack_with_event(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
-    int poison_attack)
+    int poison_attack, int *out_event_index)
 {
     CSB_V1_Champion *champion;
     int poison_damage;
     int next_attack;
     unsigned int dose;
 
+    if (out_event_index) *out_event_index = -1;
     if (!profile ||
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
@@ -11489,12 +11525,18 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
     /* F0322 decrements an unsigned WORD, including an adjusted zero. */
     next_attack = (uint16_t)(poison_attack - 1);
     if (next_attack > 0) {
-        csb_v1_runtime_schedule_poison_champion_event(
-            profile,
-            champion_index,
-            next_attack);
+        int event_index = csb_v1_runtime_schedule_poison_champion_event(
+            profile, champion_index, next_attack);
+        if (out_event_index) *out_event_index = event_index;
     }
     return 1;
+}
+
+static int csb_v1_runtime_apply_poison_attack_to_champion(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int poison_attack)
+{
+    return csb_v1_runtime_apply_poison_attack_with_event(
+        profile, champion_index, poison_attack, NULL);
 }
 
 /* CSBWin DSA.cpp STKOP_CausePoison delegates its two source words to
@@ -39957,12 +39999,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         uint16_t poison_attack;
         int champion_index;
 
-        /* CSBWin CSBCode.cpp:6545-6555 dispatches TT_75 through
-         * PoisonCharacter; ReDMCSB TIMELINE.C F0261 lines 1991-1993 then
-         * decrements PoisonEventCount before CHAMPION.C F0322 applies the
-         * Attack damage and source +36 requeue. The restored TIMER owns its
-         * champion priority and big-endian serialized Attack word. Preserve the
-         * complete word through the runtime C75 continuation. */
+        /* CSBWin Timer.cpp:1188-1199 deletes the original TIMER before
+         * CSBCode.cpp:6890-6894 decrements poisonCount and PoisonCharacter
+         * (7580-7597) schedules Attack-1 at +36. Preserve the successor's
+         * native pool ownership as well as its materialized EVENT. */
         poison_attack = ((uint16_t)timer->ubyte6 << 8) |
             (uint16_t)timer->ubyte7;
         champion_index = (int)timer->ubyte5;
@@ -39972,20 +40012,45 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->mapIndex == timer->level &&
             record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
             record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
-            record->aux0 == timer->ubyte5 && profile->party_state_valid &&
-            profile->champion_count > 0 &&
-            profile->champion_count <= CSB_V1_MAX_CHAMPIONS &&
-            profile->party_state.ChampionCount == profile->champion_count &&
-            champion_index < profile->party_state.ChampionCount &&
-            poison_attack > 0u &&
-            profile->party_state.Champions[champion_index].PoisonEventCount >
-                0u) {
-            --profile->party_state.Champions[champion_index].PoisonEventCount;
-            csb_v1_runtime_apply_poison_attack_to_champion(
-                profile, champion_index, (int)poison_attack);
+            record->aux0 == timer->ubyte5) {
+            CSB_V1_CSBWin512TimerSummary successor = *timer;
+            int event_index = -1;
+            if (profile->party_state_valid && profile->champion_count > 0 &&
+                profile->champion_count <= CSB_V1_MAX_CHAMPIONS &&
+                profile->party_state.ChampionCount == profile->champion_count &&
+                champion_index < profile->party_state.ChampionCount &&
+                poison_attack > 0u &&
+                profile->party_state.Champions[champion_index].PoisonEventCount > 0u) {
+                --profile->party_state.Champions[champion_index].PoisonEventCount;
+                csb_v1_runtime_apply_poison_attack_with_event(
+                    profile, champion_index, (int)poison_attack, &event_index);
+            }
+            if (event_index >= 0 && event_index < DM1_EVENT_MAX_COUNT) {
+                struct DM1_Event_V1 *event =
+                    &profile->timeline_queue.events[event_index];
+                uint16_t next_attack = (uint16_t)(poison_attack - 1u);
+                successor.time = DM1_MAP_TIME_TIME(event->map_time);
+                successor.level = (uint8_t)profile->current_level;
+                successor.ubyte5 = (uint8_t)champion_index;
+                successor.ubyte6 = (uint8_t)(next_attack >> 8);
+                successor.ubyte7 = (uint8_t)next_attack;
+                successor.ubyte8 = successor.ubyte9 = 0u;
+                event->b_mapX = successor.ubyte6;
+                event->b_mapY = successor.ubyte7;
+                event->c_cell = event->c_effect = 0u;
+                profile->csbwin_poison_event_attack_valid[event_index] = 0u;
+                profile->csbwin_poison_event_attack[event_index] = 0u;
+                if (csb_v1_runtime_replace_dispatched_csbwin_timer(
+                        profile, queue_slot, timer_index, &successor, event_index))
+                    return 1;
+                (void)dm1v1_event_delete(&profile->timeline_queue, event_index);
+                profile->csbwin_poison_event_attack_valid[event_index] = 0u;
+                profile->csbwin_poison_event_attack[event_index] = 0u;
+            }
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         }
-        /* C75 remains source-owned even when malformed, preventing a future
-         * generic event path from treating timerUByte9 as its Attack word. */
+        /* C75 remains source-owned even when malformed. */
         return 1;
     }
     if (timer->function == 77u) {
@@ -40167,6 +40232,18 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 (void)csb_v1_runtime_request_source_sound(profile, &snd);
             }
         }
+        /* Timer.cpp:1188-1199 deletes the one-shot TIMER before
+         * CSBCode.cpp:6815-6822 queues the sound. Release the native
+         * handle even when the sound is outside the audible map. */
+        if (timer->valid && !timer->truncated &&
+            timer->source_index == timer_index &&
+            record->eventType == timer->function &&
+            record->mapIndex == timer->level &&
+            record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
+            record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
+            record->aux0 == timer->ubyte5)
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         return 1;
     }
     if (timer->function == 24u) {
@@ -40560,6 +40637,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             if (square && square_type == 4) {
                 *square = (uint8_t)((*square & (uint8_t)~0x07u) | 5u);
             }
+            /* GetNextTimerEntry deletes TT_BASH_DOOR before the
+             * one-shot ProcessTT_BASH_DOOR handler runs. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
         }
         return 1;
     }

@@ -94367,6 +94367,46 @@ static void m11_csb_f31j_draw_message(
         m11_csb_f31j_draw_text_row(fb, width, height, rows[row], 2 - count + row, color);
 }
 
+/* TEXT.C F0046:1637-1640 and TEXT2.C F0644:128-151 use
+ * six-pixel M653 cells for F31E. The generic bitmap font API advances
+ * eight pixels. Keep its glyph presentation while using the source stride. */
+int m11_csb_draw_f31e_message_row(
+    const M11_FontState *font, unsigned char *fb, int width, int height,
+    int x, int y, const char *text, unsigned char color)
+{
+    int drawn = 0;
+    if (!font || !M11_Font_IsLoaded(font) || !fb || !text) return 0;
+    while (*text) {
+        char glyph[8];
+        int consumed = 1, latin = 0;
+        unsigned char rows[7];
+        if ((unsigned char)*text >= 0x80u) {
+            (void)m11_find_glyph_utf8(text, &consumed, rows, &latin);
+            if (consumed < 1 || consumed >= (int)sizeof(glyph)) consumed = 1;
+        }
+        memcpy(glyph, text, (size_t)consumed);
+        glyph[consumed] = 0;
+        (void)m11_draw_original_font_utf8_presentation(
+            font, fb, width, height, x + drawn, y, glyph, color);
+        drawn += DM1_V1_TEXT_CHARACTER_WIDTH;
+        text += consumed;
+    }
+    return drawn;
+}
+
+static void m11_draw_csb_message_presentation(
+    const CSB_V1_BootProfile *profile, unsigned char *fb, int width,
+    int height, int x, int y, const char *text, unsigned char color)
+{
+    if (profile && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+        (void)m11_csb_draw_f31e_message_row(
+            g_activeOriginalFont, fb, width, height, x, y, text, color);
+    } else {
+        (void)m11_draw_original_font_utf8_presentation(
+            g_activeOriginalFont, fb, width, height, x, y, text, color);
+    }
+}
+
 static void m11_clear_csb_v1_message_area_source_owned(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -94450,8 +94490,8 @@ static void m11_clear_csb_v1_message_area_source_owned(
             message_width = (int)m11_count_visible_glyphs_utf8(presented) *
                             DM1_V1_TEXT_CHARACTER_WIDTH;
             if (message_width < 1 || message_width > messageRect.w) continue;
-            (void)m11_draw_original_font_utf8_presentation(
-                g_activeOriginalFont, framebuffer,
+            m11_draw_csb_message_presentation(
+                boot_profile, framebuffer,
                 framebufferWidth, framebufferHeight,
                 messageRect.x,
                 messageRect.y + row * DM1_V1_TEXT_LINE_HEIGHT,
@@ -94469,8 +94509,8 @@ static void m11_clear_csb_v1_message_area_source_owned(
             message_width = (int)m11_count_visible_glyphs_utf8(presented) *
                             DM1_V1_TEXT_CHARACTER_WIDTH;
             if (message_width < 1 || message_width > messageRect.w) continue;
-            (void)m11_draw_original_font_utf8_presentation(
-                g_activeOriginalFont, framebuffer, framebufferWidth,
+            m11_draw_csb_message_presentation(
+                boot_profile, framebuffer, framebufferWidth,
                 framebufferHeight, messageRect.x,
                 messageRect.y + (4 - count + row) * DM1_V1_TEXT_LINE_HEIGHT,
                 presented, receipt->source_color & 15u);
@@ -94482,8 +94522,8 @@ static void m11_clear_csb_v1_message_area_source_owned(
         message_width = (int)m11_count_visible_glyphs_utf8(presented) *
                         DM1_V1_TEXT_CHARACTER_WIDTH;
         if (message_width < 1 || message_width > messageRect.w) return;
-        (void)m11_draw_original_font_utf8_presentation(
-            g_activeOriginalFont, framebuffer,
+        m11_draw_csb_message_presentation(
+            boot_profile, framebuffer,
             framebufferWidth, framebufferHeight,
             messageRect.x, messageRect.y,
             presented, receipt->source_color & 15u);

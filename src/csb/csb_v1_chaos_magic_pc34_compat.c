@@ -1566,10 +1566,12 @@ typedef struct {
 typedef struct {
     uint32_t location;
     int32_t color;
+    int order;
 } CSB_V1_CSBWinDSAPendingSayTextRequest;
 typedef struct {
     char text[CSB_V1_CSBWIN_DSA_TEXT_BYTES];
     int32_t color;
+    int order;
 } CSB_V1_CSBWinDSAPendingDisplayTextRequest;
 typedef struct {
     uint32_t global_index;
@@ -1940,8 +1942,10 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
         if (v == 0u) v = 1u;
         *staged_random_state = *staged_random_state * 0xbb40e62du + 11u;
         w = (*staged_random_state >> 8) & 0x00ffffffu;
-        if (!csb_v1_csbwin_dsa_stack_push(stack, depth,
-                                           (w & 0xffffu) % v)) {
+        /* DSA.cpp STKOP_Random calls the zero-argument STRandom(),
+         * whose result is 24 bits. The 16-bit mask belongs only to
+         * STRandom(num), the separate Atari-compatible overload. */
+        if (!csb_v1_csbwin_dsa_stack_push(stack, depth, w % v)) {
             return CSB_V1_CSBWIN_DSA_STACK_MALFORMED;
         }
         break;
@@ -2289,6 +2293,8 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 CSB_V1_CSBWIN_DSA_PENDING_DESCRIPTION_REQUESTS) {
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         }
+        pending_say_text_requests[*pending_say_text_request_count].order =
+            *pending_say_text_request_count + *pending_display_text_request_count;
         pending_say_text_requests[*pending_say_text_request_count].location = w;
         pending_say_text_requests[*pending_say_text_request_count].color =
             (int32_t)v;
@@ -2335,6 +2341,8 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 CSB_V1_CSBWIN_DSA_PENDING_DESCRIPTION_REQUESTS) {
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
         }
+        pending_display_text_requests[*pending_display_text_request_count].order =
+            *pending_say_text_request_count + *pending_display_text_request_count;
         memcpy(pending_display_text_requests[*pending_display_text_request_count]
                    .text, local_text[w], CSB_V1_CSBWIN_DSA_TEXT_BYTES);
         pending_display_text_requests[*pending_display_text_request_count]
@@ -3264,7 +3272,8 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
         sv = -1;
         for (count = 0u; count < (uint32_t)*pending_generator_write_count;
              ++count) {
-            if (pending_generator_writes[count].location == v &&
+            if ((pending_generator_writes[count].location & 0xffffu) ==
+                    (v & 0xffffu) &&
                 pending_generator_writes[count].has_generator) {
                 sv = pending_generator_writes[count].delay;
             }
@@ -3290,6 +3299,17 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
                 CSB_V1_CSBWIN_DSA_PENDING_GENERATOR_WRITES ||
             !context->get_generator_delay(context->dungeon_user, v, &sv)) {
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+        }
+        /* Locations differing only in cell position address the same DB3
+         * chain. A later write must validate against the preceding staged
+         * value when the writes are committed in source order. */
+        for (count = 0u; count < (uint32_t)*pending_generator_write_count;
+             ++count) {
+            if ((pending_generator_writes[count].location & 0xffffu) ==
+                    (v & 0xffffu) &&
+                pending_generator_writes[count].has_generator) {
+                sv = pending_generator_writes[count].delay;
+            }
         }
         pending_generator_writes[*pending_generator_write_count].location = v;
         /* DB3 disableTime is CSBWin's unsigned BITS8_15 field. */
@@ -4995,35 +5015,40 @@ csb_v1_csbwin_dsa_execute_authenticated_stack_action(
     for (i = 0; i < pending_description_count; ++i) {
         if (!context->describe || !context->describe(
                 context->dungeon_user, pending_descriptions[i].location,
-                pending_descriptions[i].index,
-                pending_descriptions[i].color)) {
+                pending_descriptions[i].index, pending_descriptions[i].color))
             return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-        }
     }
-    for (i = 0; i < pending_say_text_request_count; ++i) {
-        int said;
-        if (!context->say_text) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-        said = context->say_text(
-            context->text_user, pending_say_text_requests[i].location,
-            pending_say_text_requests[i].color);
-        if (!said) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
-        /* 2 means the source SAY found no valid text and printed nothing. */
-        if (said == 2) continue;
-        ++candidate.say_text_count;
-        candidate.last_say_text_location =
-            pending_say_text_requests[i].location;
-        candidate.last_say_text_color = pending_say_text_requests[i].color;
-    }
-    for (i = 0; i < pending_display_text_request_count; ++i) {
-        if (!context->display_text || !context->display_text(
-                context->text_user,
-                pending_display_text_requests[i].text,
-                pending_display_text_requests[i].color)) {
-            return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+    /* SAY and TEXTSAY enqueue output in instruction order. */
+    {
+        int say = 0, display = 0;
+        int total = pending_say_text_request_count + pending_display_text_request_count;
+        for (i = 0; i < total; ++i) {
+            if (say < pending_say_text_request_count &&
+                pending_say_text_requests[say].order == i) {
+                int said;
+                if (!context->say_text) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+                said = context->say_text(context->text_user,
+                    pending_say_text_requests[say].location,
+                    pending_say_text_requests[say].color);
+                if (!said) return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+                if (said != 2) {
+                    ++candidate.say_text_count;
+                    candidate.last_say_text_location = pending_say_text_requests[say].location;
+                    candidate.last_say_text_color = pending_say_text_requests[say].color;
+                }
+                ++say;
+            } else if (display < pending_display_text_request_count &&
+                       pending_display_text_requests[display].order == i) {
+                if (!context->display_text || !context->display_text(context->text_user,
+                        pending_display_text_requests[display].text,
+                        pending_display_text_requests[display].color))
+                    return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+                ++candidate.display_text_count;
+                candidate.last_display_text_color =
+                    pending_display_text_requests[display].color;
+                ++display;
+            }
         }
-        ++candidate.display_text_count;
-        candidate.last_display_text_color =
-            pending_display_text_requests[i].color;
     }
     for (i = 0; i < pending_global_text_store_count; ++i) {
         if (!context->set_global_text || !context->set_global_text(

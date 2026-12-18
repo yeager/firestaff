@@ -346,7 +346,9 @@ static int commit_generator_delay(void *user, uint32_t location,
 {
     (void)user;
     if (!generator_delay_enabled || !generator_delay_owner_valid ||
-        location != 0x0c82u || expected_delay != 37) return 0;
+        location != 0x0c82u ||
+        expected_delay != (generator_delay_store_count ?
+                           generator_delay_stored : 37)) return 0;
     generator_delay_stored = delay;
     ++generator_delay_store_count;
     return 1;
@@ -1085,6 +1087,11 @@ int main(void)
         0x0686u, 0x0c82u, 0x190bu,
         0x000du
     };
+    uint16_t generator_delay_store_twice[] = {
+        0x0686u, 91u, 0x0686u, 0x0c82u, 0x088bu,
+        0x0686u, 42u, 0x0686u, 0x0c82u, 0x088bu,
+        0x0686u, 0x0c82u, 0x190bu, 0x000du
+    };
     uint16_t generator_delay_store_then_bad[] = {
         0x0686u, 91u, 0x0686u, 0x0c82u, 0x088bu, 0x0000u
     };
@@ -1191,6 +1198,9 @@ int main(void)
     };
     uint16_t random_fetch[] = {
         0x0686u, 10u, 0x10cbu, 0x000du
+    };
+    uint16_t random_wide_fetch[] = {
+        0x0686u, 1000u, 0x10cbu, 0x000du
     };
     uint16_t random_then_bad_opcode[] = {
         0x0686u, 10u, 0x10cbu, 0x0000u
@@ -1581,6 +1591,19 @@ int main(void)
           "GeneratorDelay! stages DB3 delay, exposes it to same-action fetch, and commits once");
     generator_delay_stored = -1;
     generator_delay_store_count = 0;
+    parameters[0] = 77u;
+    check(run(&state, &action, generator_delay_store_twice,
+              (int)(sizeof(generator_delay_store_twice) /
+                    sizeof(generator_delay_store_twice[0])), parameters,
+              &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 42u && generator_delay_stored == 42 &&
+              generator_delay_store_count == 2 &&
+              execution.generator_delay_store_count == 2u &&
+              execution.last_generator_delay_before == 91 &&
+              execution.last_generator_delay_after == 42,
+          "Repeated GeneratorDelay! commits against the preceding staged value");
+    generator_delay_stored = -1;
+    generator_delay_store_count = 0;
     check(run(&state, &action, generator_delay_store_then_bad,
               (int)(sizeof(generator_delay_store_then_bad) /
                     sizeof(generator_delay_store_then_bad[0])), parameters,
@@ -1834,8 +1857,15 @@ int main(void)
     check(run(&state, &action, random_fetch,
               (int)(sizeof(random_fetch) / sizeof(random_fetch[0])),
               parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
-              parameters[0] == 5u && random_state == 0x7ee30323u,
-          "RANDOM advances the source CSBWin seed and returns its modulo");
+              parameters[0] == 1u && random_state == 0x7ee30323u,
+          "RANDOM uses the full 24-bit CSBWin STRandom result");
+    random_state = 0x12345678u;
+    parameters[0] = 77u;
+    check(run(&state, &action, random_wide_fetch,
+              (int)(sizeof(random_wide_fetch) / sizeof(random_wide_fetch[0])),
+              parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 651u && random_state == 0x7ee30323u,
+          "RANDOM modulo retains the high eight source bits");
     random_state = 0x12345678u;
     parameters[0] = 77u;
     check(run(&state, &action, random_then_bad_opcode,

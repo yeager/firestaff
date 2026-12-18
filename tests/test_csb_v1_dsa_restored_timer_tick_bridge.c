@@ -378,8 +378,187 @@ static void check_action_timer_retirement(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+
+static void check_simultaneous_native_expiries(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    static const unsigned char functions[5] = {12, 73, 73, 11, 71};
+    static const unsigned char order[5] = {3, 0, 4, 2, 1};
+    int i, event_index;
+    csb_v1_runtime_init(&p, NULL);
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 5;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 5;
+    p.csbwin_max_timers = p.csbwin_num_timer = p.csbwin_first_avail_timer = 5;
+    for (i = 0; i < 5; ++i) {
+        p.csbwin_timer_queue[i] = order[i];
+        p.csbwin_timers[i].valid = 1;
+        p.csbwin_timers[i].source_index = i;
+        p.csbwin_timers[i].function = functions[i];
+        p.csbwin_timers[i].time = i == 1 ? 20 : 5;
+    }
+    p.game_time = 5;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].ActionIndex = CSB_V1_ACTION_NONE;
+    p.party_state.Champions[0].EnableActionEventIndex = 3;
+    p.party_state.Champions[0].HideDamageReceivedEventIndex = 0;
+    p.party_state.Champions[0].Attributes = 8;
+    p.champion_display_damage[0] = 4;
+    p.csbwin_character_tail_invisible = 1;
+    p.csbwin_character_tail_see_thru_walls = 2;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 5,
+          "materialize mixed simultaneous timers");
+    check(csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.party_state.Champions[0].EnableActionEventIndex == -1 &&
+              p.party_state.Champions[0].HideDamageReceivedEventIndex == -1 &&
+              p.champion_display_damage[0] == 0 &&
+              p.csbwin_character_tail_invisible == 0 &&
+              p.csbwin_character_tail_see_thru_walls == 1,
+          "mixed simultaneous expiries apply once each");
+    event_index = p.timeline_queue.timeline[0];
+    check(p.csbwin_num_timer == 1 && p.csbwin_timer_queue_summary_count == 1 &&
+              p.csbwin_timer_queue[0] == 1 &&
+              p.csbwin_timers[1].function == 73 &&
+              p.csbwin_timers[0].function == 0 &&
+              p.csbwin_timers[2].function == 0 &&
+              p.csbwin_timers[3].function == 0 &&
+              p.csbwin_timers[4].function == 0 &&
+              p.timeline_queue.eventCount == 1 &&
+              p.csbwin_timeline_event_queue_slot[event_index] == 0,
+          "mixed expiries remap swapped last TIMER and preserve future event");
+    p.game_time = 20;
+    check(csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.csbwin_num_timer == 0 && p.timeline_queue.eventCount == 0 &&
+              p.csbwin_character_tail_see_thru_walls == 0,
+          "remapped future TIMER expires once at its deadline");
+}
+/* CSBWin CSBCode.cpp:6771 calls ProcessTT_BASH_DOOR after
+ * GetNextTimerEntry has deleted the one-shot native TIMER. */
+static void check_bash_door_timer_retirement(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d = {0};
+    uint8_t raw[96] = {0};
+    d.level_count = 1;
+    d.level_widths[0] = d.level_heights[0] = 1;
+    d.level_offsets[0] = 80;
+    d.square_bytes = 1;
+    d.raw_data = raw;
+    d.raw_size = sizeof(raw);
+    raw[80] = 0x83u;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 2;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_max_timers = p.csbwin_num_timer = p.csbwin_first_avail_timer = 2;
+    p.csbwin_timer_queue[0] = 1;
+    p.csbwin_timer_queue[1] = 0;
+    p.csbwin_timers[1].valid = 1;
+    p.csbwin_timers[1].source_index = 1;
+    p.csbwin_timers[1].function = 2;
+    p.csbwin_timers[1].time = 5;
+    p.csbwin_timers[0].valid = 1;
+    p.csbwin_timers[0].source_index = 0;
+    p.csbwin_timers[0].function = 12;
+    p.csbwin_timers[0].time = 20;
+    p.game_time = 6;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 2,
+          "materialize TT_BASH_DOOR and future timer");
+    check(csb_v1_runtime_tick_v1(&p) == 1 && raw[80] == 0x85u,
+          "TT_BASH_DOOR marks the source door bashed");
+    check(p.csbwin_num_timer == 1 && p.csbwin_timer_queue_summary_count == 1 &&
+              p.csbwin_timers[1].function == 0 &&
+              p.csbwin_first_avail_timer == 1 && p.csbwin_timer_queue[0] == 0 &&
+              p.timeline_queue.eventCount == 1,
+          "TT_BASH_DOOR releases its native handle and preserves the future timer");
+    p.dungeon_handle = NULL; /* The fixture owns the stack dungeon. */
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* CSBWin PoisonCharacter decrements Attack before SetTimer; Attack 1
+ * consumes its TIMER without installing another poison event. */
+static void check_terminal_poison_timer(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    csb_v1_runtime_init(&p, NULL);
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 2;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_max_timers = p.csbwin_num_timer = p.csbwin_first_avail_timer = 2;
+    p.csbwin_timer_queue[0] = 1;
+    p.csbwin_timer_queue[1] = 0;
+    p.csbwin_timers[1].valid = 1;
+    p.csbwin_timers[1].source_index = 1;
+    p.csbwin_timers[1].function = 75;
+    p.csbwin_timers[1].ubyte7 = 1;
+    p.csbwin_timers[1].time = 5;
+    p.csbwin_timers[0].valid = 1;
+    p.csbwin_timers[0].source_index = 0;
+    p.csbwin_timers[0].function = 12;
+    p.csbwin_timers[0].time = 20;
+    p.game_time = 6;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].MaximumHealth = 100;
+    p.party_state.Champions[0].PoisonEventCount = 1;
+    {
+        int i, poison_events = 0;
+        int materialized = csb_v1_runtime_materialize_csbwin_timer_queue(&p);
+        int ticked = csb_v1_runtime_tick_v1(&p);
+        for (i = 0; i < p.timeline_queue.eventCount; ++i)
+            if (p.timeline_queue.events[p.timeline_queue.timeline[i]].type == 75)
+                ++poison_events;
+        check(materialized == 2 && ticked == 1 &&
+                  p.party_state.Champions[0].PoisonEventCount == 0 &&
+                  p.csbwin_num_timer == 1 &&
+                  p.csbwin_timer_queue_summary_count == 1 &&
+                  p.csbwin_timers[1].function == DM1_EVENT_NONE &&
+                  p.csbwin_timer_queue[0] == 0 && poison_events == 0,
+              "terminal C75 frees its native handle and preserves future timers");
+    }
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* CSBWin GetNextTimerEntry deletes TT_20 before QueueSound. */
+static void check_sound_timer_retirement(void)
+{
+    static CSB_V1_RuntimeProfile p;
+    csb_v1_runtime_init(&p, NULL);
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_timer_summary_count = p.csbwin_timer_summary_total = 2;
+    p.csbwin_timer_queue_summary_count = p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_max_timers = p.csbwin_num_timer = p.csbwin_first_avail_timer = 2;
+    p.csbwin_timer_queue[0] = 1;
+    p.csbwin_timer_queue[1] = 0;
+    p.csbwin_timers[1].valid = 1;
+    p.csbwin_timers[1].source_index = 1;
+    p.csbwin_timers[1].function = 20;
+    p.csbwin_timers[1].time = 5;
+    p.csbwin_timers[0].valid = 1;
+    p.csbwin_timers[0].source_index = 0;
+    p.csbwin_timers[0].function = 12;
+    p.csbwin_timers[0].time = 20;
+    p.game_time = 6;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 2 &&
+              csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.csbwin_num_timer == 1 &&
+              p.csbwin_timer_queue_summary_count == 1 &&
+              p.csbwin_timers[1].function == DM1_EVENT_NONE &&
+              p.csbwin_timer_queue[0] == 0 && p.timeline_queue.eventCount == 1,
+          "TT_20 releases its native handle and preserves the future timer");
+    csb_v1_runtime_cleanup(&p);
+}
+
 int main(void)
 {
+    check_sound_timer_retirement();
+    check_terminal_poison_timer();
+    check_bash_door_timer_retirement();
+    check_simultaneous_native_expiries();
     check_action_timer_retirement();
     check_damage_timer_refresh();
     test_csbwin_clock_boundary();
@@ -987,6 +1166,8 @@ int main(void)
     raw[80] = 0x83u;
     profile.csbwin_timers[0].time = profile.game_time;
     profile.csbwin_timers[0].source_index = 1u;
+    profile.csbwin_timers[0].function = 2u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[80] == 0x83u,
@@ -995,6 +1176,8 @@ int main(void)
     raw[80] = 0x03u; /* Not a source byte-map door. */
     profile.csbwin_timers[0].time = profile.game_time;
     profile.csbwin_timers[0].source_index = 0u;
+    profile.csbwin_timers[0].function = 2u;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               raw[80] == 0x03u,
@@ -1286,14 +1469,22 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 71u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_invisible == 1u &&
               profile.party_state.Event71CountInvisibility == 1u,
           "restored invisibility-expiry timer decrements its source party count");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 71u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_invisible == 1u &&
@@ -1303,6 +1494,8 @@ int main(void)
     profile.csbwin_character_tail_invisible = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 71u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_invisible == 0u,
@@ -1318,15 +1511,23 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 72u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].ShieldStrength == 70u &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored champion-shield timer applies its exact saved defense delta");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 72u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].ShieldStrength == 70u &&
@@ -1337,6 +1538,8 @@ int main(void)
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].ubyte6 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 72u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].ShieldStrength == 10u,
@@ -1353,6 +1556,8 @@ int main(void)
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     {
+        restore_single_timer_fixture(&profile);
+        profile.csbwin_timers[0].function = 73u;
         check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   profile.csbwin_character_tail_see_thru_walls == 1u &&
@@ -1397,15 +1602,23 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 74u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_party_shield == 70 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Party Shield timer applies its signed saved defense delta");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 74u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_party_shield == 70 &&
@@ -1417,6 +1630,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0xffu;
     profile.csbwin_timers[0].ubyte7 = 0xffu;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 74u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_party_shield == 10,
@@ -1425,6 +1640,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
     profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 74u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_party_shield == 10,
@@ -1440,15 +1657,23 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 77u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_spell_shield == 70 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Spell Shield timer applies its signed saved defense delta");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 77u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_spell_shield == 70 &&
@@ -1460,6 +1685,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0xffu;
     profile.csbwin_timers[0].ubyte7 = 0xffu;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 77u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_spell_shield == 10,
@@ -1468,6 +1695,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
     profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 77u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_spell_shield == 10,
@@ -1483,15 +1712,23 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 78u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_fire_shield == 70 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "restored Fire Shield timer applies its signed saved defense delta");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.party_state.Champions[0].Attributes &= (uint16_t)~0x1000u;
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 78u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_fire_shield == 70 &&
@@ -1503,6 +1740,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0xffu;
     profile.csbwin_timers[0].ubyte7 = 0xffu;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 78u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_fire_shield == 10,
@@ -1511,6 +1750,8 @@ int main(void)
     profile.csbwin_timers[0].ubyte6 = 0u;
     profile.csbwin_timers[0].ubyte7 = 11u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 78u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_fire_shield == 10,
@@ -1526,14 +1767,22 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 79u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_magic_footprints_active == 1u &&
               profile.party_state.Event79CountFootprints == 1u,
           "restored Magic Footprints timer expires one source effect");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timer_queue_summary_count == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "passive expiry releases its source TIMER handle");
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 79u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_magic_footprints_active == 1u &&
@@ -1543,6 +1792,8 @@ int main(void)
     profile.csbwin_character_tail_magic_footprints_active = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 79u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.csbwin_character_tail_magic_footprints_active == 0u,
@@ -1551,6 +1802,7 @@ int main(void)
     profile.party_state.Champions[0].CurrentHealth = 10;
     profile.party_state.Champions[0].PoisonDose = 0u;
     profile.party_state.Champions[0].PoisonEventCount = 1u;
+    restore_single_timer_fixture(&profile);
     profile.csbwin_timers[0].function = 75u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -1565,6 +1817,15 @@ int main(void)
               profile.party_state.Champions[0].PoisonDose == 3u &&
               profile.party_state.Champions[0].PoisonEventCount == 1u,
           "restored poison timer applies its exact C75 tick and requeue");
+    check(profile.csbwin_num_timer == 1 &&
+              profile.csbwin_timer_queue_summary_count == 1 &&
+              profile.csbwin_timers[profile.csbwin_timer_queue[0]].function == 75 &&
+              profile.csbwin_timers[profile.csbwin_timer_queue[0]].ubyte6 == 0 &&
+              profile.csbwin_timers[profile.csbwin_timer_queue[0]].ubyte7 == 2 &&
+              profile.csbwin_timers[profile.csbwin_timer_queue[0]].time ==
+                  profile.game_time + 35u, /* tick advances after dispatch */
+          "C75 replaces the consumed native TIMER with Attack-1 at +36");
+
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;

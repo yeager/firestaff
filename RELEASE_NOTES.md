@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB native timer retirement, DSA text and random ordering, and generator delays.
+
+- Correct CSB FM Towns inventory visibility and F31E message layout.
+
 - Release restored CSB action and sight timer handles when TT_11 and TT_73 complete.
 
 - Keep CSB FM Towns inventory values off the dungeon viewport when the inventory is closed.

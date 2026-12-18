@@ -1104,10 +1104,32 @@ static void check_atari_message_wrap(void)
           "Atari explicit newline resets column");
 }
 
+extern int m11_csb_draw_f31e_message_row(
+    const M11_FontState *, unsigned char *, int, int, int, int,
+    const char *, unsigned char);
+
+static void check_f31e_message_cell_stride(void)
+{
+    M11_FontState font;
+    unsigned char pixels[32 * 16];
+    memset(&font, 0, sizeof(font));
+    memset(pixels, 0, sizeof(pixels));
+    font.loaded = 1;
+    font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
+    font.bitmap['A'] = 0x10;
+    check(m11_csb_draw_f31e_message_row(&font, pixels, 32, 16, 2, 3,
+          "AAA", 15) == 18, "F31E message measures three six-pixel cells");
+    check(pixels[3 * 32 + 2] == 15 && pixels[3 * 32 + 8] == 15 &&
+          pixels[3 * 32 + 14] == 15 && pixels[3 * 32 + 10] == 0 &&
+          pixels[3 * 32 + 18] == 0,
+          "F31E C015 paints at six-pixel intervals");
+}
+
 int main(void)
 {
     check_atari_message_wrap();
     check_atari_message_area();
+    check_f31e_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
     check_amiga_active_action_menu();

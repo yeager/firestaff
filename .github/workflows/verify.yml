@@ -273,6 +273,15 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error \
             --timeout 20 -R '^firestaff_debug_perf_metrics$'
 
+      - name: Build CSB F31 inventory gate regression
+        run: >-
+          cmake --build build --parallel 2 --target test_csb_f31_inventory_gate
+
+      - name: Run CSB F31 inventory gate regression
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          --timeout 30 -R '^csb_f31_inventory_gate$'
+
       - name: Build DM1 PC entrance crop regression
         run: >-
           cmake --build build --parallel 2 --target test_dm1_v1_selector_pc34_compat

@@ -82,7 +82,7 @@ static int move_forward(CSB_V1_RuntimeProfile *profile)
 
 /* A long valid C02 must not overwrite the next display row or lose the
  * separately retained full decoded receipt. */
-static void check_long_message(void)
+static void check_long_message(CSB_V1_VariantId variant)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -101,7 +101,7 @@ static void check_long_message(void)
     for (i = 0; i < 46; ++i) put_le16(raw, 160 + i * 2, 0u);
     put_le16(raw, 252, (unsigned short)(31u << 10));
     prepare_party(&profile, &dungeon);
-    profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    profile.variant_id = variant;
     CHECK(move_forward(&profile), "F0267 enters the long C02 square");
     CHECK(profile.csbwin_text_message_receipt.valid &&
               strlen(profile.csbwin_text_message_receipt.text) == 138u,
@@ -368,7 +368,8 @@ int main(void)
     CHECK(!profile.csbwin_text_message_receipt.valid,
           "invisible or malformed C02 text remains fail-closed");
 
-    check_long_message();
+    check_long_message(CSB_V1_VARIANT_AMIGA31_EN);
+    check_long_message(CSB_V1_VARIANT_FMTOWNS_EN);
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;
 }

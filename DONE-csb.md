@@ -1,3 +1,16 @@
+## CSB timer, DSA and FM Towns text parity (2026-12-18)
+
+Restored native timers release their handles after dispatch, including sound,
+door, poison and generator paths. DSA text operations preserve their source
+ordering and random choices use the native 24-bit width. Repeated staged
+generator writes retain their delays.
+
+FM Towns inventory values are gated on the active panel. F31E messages wrap
+at 320 pixels and use six-pixel character cells. The inventory regression now
+runs in the platform verification matrix. Focused source regressions passed
+on trv2. Cross-action print queue ownership and complete pixel parity remain
+open.
+
 ## CSB restored action and sight timer retirement (2026-12-18)
 
 TT_11 releases the native timer handle after its action-enable dispatch.

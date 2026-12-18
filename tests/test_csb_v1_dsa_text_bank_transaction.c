@@ -7,6 +7,8 @@
 static int failures;
 
 typedef struct {
+    char output_order[32];
+    int output_count;
     int source_available;
     int global_write_count;
     uint32_t global_index;
@@ -74,6 +76,7 @@ static int say_text(void *user, uint32_t location, int32_t color)
     TextOwner *owner = user;
 
     if (!owner || !owner->source_available || location != 0x2au) return 0;
+    owner->output_order[owner->output_count++] = 'S';
     ++owner->say_count;
     owner->say_location = location;
     owner->say_color = color;
@@ -85,6 +88,7 @@ static int display_text(void *user, const char *text, int32_t color)
     TextOwner *owner = user;
 
     if (!owner || !owner->source_available || !text) return 0;
+    owner->output_order[owner->output_count++] = 'T';
     ++owner->display_count;
     owner->visible_text = 1;
     owner->display_color = color;
@@ -199,6 +203,24 @@ int main(void)
               runner.last_execution.say_text_count == 1u &&
               runner.last_execution.display_text_count == 1u,
           "TEXT@, CHARNAME@@, GLOBALTEXT!, SAY and TEXTSAY commit source-owned text output");
+
+    {
+        uint16_t interleaved[] = {
+            0x0686u, 42u, 0x0686u, 1u, 0x19cbu,
+            0x0686u, 1u, 0x0686u, 4u, 0x1a0bu,
+            0x0686u, 42u, 0x0686u, 3u, 0x0bcbu,
+            0x0686u, 1u, 0x0686u, 5u, 0x1a0bu,
+            0x0686u, 42u, 0x0686u, 6u, 0x0bcbu
+        };
+        owner.output_count = 0;
+        memset(owner.output_order, 0, sizeof(owner.output_order));
+        configure_action(&action, interleaved,
+                         (int)(sizeof(interleaved) / sizeof(interleaved[0])));
+        check(csb_v1_csbwin_dsa_run_authenticated_filter_stack_action(
+                  &action, dsa_parameters, 2, NULL, &runner) == 1 &&
+                  strcmp(owner.output_order, "TSTS") == 0,
+              "SAY and TEXTSAY publish in source execution order");
+    }
 
     owner.global_write_count = 0;
     owner.global_index = 0u;
