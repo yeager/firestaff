@@ -2903,3 +2903,22 @@ consumed before the next traced read, so its value is not independently
 recovered from this capture. The retained trace can be checked with
 `python3 scripts/verify_nexus_saturn_point_bounds.py register-snapshots.csv`.
 Original traces and game data remain outside the repository.
+
+### Saturn segment comparisons
+
+The routine at `0x060178b6` first checks inclusive overlap of the two
+segments' X and Z projections. It then compares the signed cross products
+of the second segment's endpoints against the first segment's line.
+The source stores coordinate differences as signed words. A zero cross
+product rejects the comparison, so exchanging the segments can change
+the result for touching endpoints.
+
+`nexus_v1_saturn_segments_cross` reproduces this decision. Its use for
+movement remains unbound pending verification of the caller's coordinate
+conversion and collision response.
+
+A four-frame Ymir debug capture contains 36 calls. Twelve reject before
+the cross products, twelve return one, and twelve return zero after the
+cross products. The retained register snapshots reconstruct both cross
+products for the latter 24 calls. The verification script can also
+compare the native implementation against those 24 returns.

@@ -19,6 +19,42 @@ int nexus_v1_saturn_point_in_bounds(int16_t x, int16_t z,
            z >= bounds->z1 && z <= bounds->z2;
 }
 
+static int32_t saturn_word_difference(int16_t a, int16_t b)
+{
+    uint16_t word = (uint16_t)((uint16_t)a - (uint16_t)b);
+    return word < 0x8000U ? (int32_t)word : (int32_t)word - 65536;
+}
+
+static int32_t saturn_cross_product(Nexus_V1_SaturnPoint a,
+    Nexus_V1_SaturnPoint b, Nexus_V1_SaturnPoint c)
+{
+    int32_t bx = saturn_word_difference(b.x, a.x);
+    int32_t bz = saturn_word_difference(b.z, a.z);
+    int32_t cx = saturn_word_difference(c.x, a.x);
+    int32_t cz = saturn_word_difference(c.z, a.z);
+    return bx * cz - bz * cx;
+}
+
+static int saturn_projection_overlaps(int16_t a, int16_t b, int16_t c, int16_t d)
+{
+    if (a > b) { int16_t t = a; a = b; b = t; }
+    if (c > d) { int16_t t = c; c = d; d = t; }
+    return a <= d && c <= b;
+}
+
+int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
+    const Nexus_V1_SaturnPoint second[2])
+{
+    int32_t c, d;
+    if (!first || !second) return -1;
+    if (!saturn_projection_overlaps(first[0].x, first[1].x, second[0].x, second[1].x) ||
+        !saturn_projection_overlaps(first[0].z, first[1].z, second[0].z, second[1].z))
+        return 0;
+    c = saturn_cross_product(first[0], first[1], second[0]);
+    d = saturn_cross_product(first[0], first[1], second[1]);
+    return (c < 0 && d > 0) || (c > 0 && d < 0);
+}
+
 int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
     const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds)
 {

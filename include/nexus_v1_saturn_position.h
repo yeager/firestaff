@@ -22,6 +22,17 @@ int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
 int nexus_v1_saturn_point_in_bounds(int16_t x, int16_t z,
     const Nexus_V1_SaturnCellBounds *bounds);
 
+typedef struct {
+    int16_t x, z;
+} Nexus_V1_SaturnPoint;
+
+/* SH-2 0x060178b6 tests overlapping axis projections and opposite
+ * signed cross products against the first segment's line. Differences
+ * are stored as words. The test is asymmetric at touching endpoints.
+ * Return 1 or 0 as in the source, or -1 for null inputs. */
+int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
+    const Nexus_V1_SaturnPoint second[2]);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

@@ -12,6 +12,27 @@
 int main(void)
 {
     {
+        const Nexus_V1_SaturnPoint a[2] = {{0, 0}, {10, 10}};
+        const Nexus_V1_SaturnPoint b[2] = {{0, 10}, {10, 0}};
+        const Nexus_V1_SaturnPoint touch[2] = {{10, 10}, {20, 0}};
+        const Nexus_V1_SaturnPoint apart[2] = {{20, 0}, {20, 10}};
+        const Nexus_V1_SaturnPoint line[2] = {{2, 2}, {8, 8}};
+        const Nexus_V1_SaturnPoint endpoint[2] = {{0, 0}, {0, 5}};
+        const Nexus_V1_SaturnPoint horizontal[2] = {{0, 5}, {10, 5}};
+        CHECK(nexus_v1_saturn_segments_cross(a, b) == 1);
+        CHECK(nexus_v1_saturn_segments_cross(b, a) == 1);
+        CHECK(nexus_v1_saturn_segments_cross(a, touch) == 0);
+        CHECK(nexus_v1_saturn_segments_cross(a, apart) == 0);
+        CHECK(nexus_v1_saturn_segments_cross(a, line) == 0);
+        CHECK(nexus_v1_saturn_segments_cross(horizontal, endpoint) == 0);
+        {
+            const Nexus_V1_SaturnPoint through_start[2] = {{0, -5}, {0, 10}};
+            CHECK(nexus_v1_saturn_segments_cross(horizontal, through_start) == 1);
+            CHECK(nexus_v1_saturn_segments_cross(through_start, horizontal) == 0);
+        }
+        CHECK(nexus_v1_saturn_segments_cross(NULL, b) == -1);
+    }
+    {
         Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
         CHECK(nexus_v1_saturn_point_in_bounds(-40, -40, &bounds) == 1);
         CHECK(nexus_v1_saturn_point_in_bounds(40, 40, &bounds) == 1);
