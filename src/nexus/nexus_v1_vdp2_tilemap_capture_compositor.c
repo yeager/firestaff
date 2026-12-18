@@ -1622,12 +1622,13 @@ int nexus_v1_vdp2_scene_compose_gameplay_rows(
     return compose_gameplay(output, input, rows, row_count, receipt);
 }
 
-int nexus_v1_vdp2_scene_render_gameplay(
+static int render_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     const uint8_t *dgn, int dgn_size, int verified,
     const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
     size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
-    Nexus_V1_SceneFrameReceipt *receipt)
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_SceneFrameReceipt *receipt)
 {
     Nexus_V1_SceneFrameReceipt result = {0};
     Nexus_V1_SceneVdp1WordSurface *display = NULL, *scratch = NULL;
@@ -1646,14 +1647,41 @@ int nexus_v1_vdp2_scene_render_gameplay(
             goto done;
         composed.display = display;
     }
-    if (!nexus_v1_vdp2_scene_compose_gameplay(output, &composed,
-                                               &result.composition)) goto done;
+    if (rows || row_count || row_state_verified) {
+        if (!nexus_v1_vdp2_scene_compose_gameplay_rows(output, &composed, rows,
+                row_count, row_state_verified, &result.composition)) goto done;
+    } else if (!nexus_v1_vdp2_scene_compose_gameplay(output, &composed,
+                                                   &result.composition)) goto done;
     *receipt = result;
     ok = 1;
 done:
     free(scratch);
     free(display);
     return ok;
+}
+
+int nexus_v1_vdp2_scene_render_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const uint8_t *dgn, int dgn_size, int verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneFrameReceipt *receipt)
+{
+    return render_gameplay(output, input, dgn, dgn_size, verified, bank, draws,
+                           count, workspace, NULL, 0U, 0, receipt);
+}
+
+int nexus_v1_vdp2_scene_render_gameplay_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const uint8_t *dgn, int dgn_size, int verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_SceneFrameReceipt *receipt)
+{
+    if (!rows || !row_count || !row_state_verified) return 0;
+    return render_gameplay(output, input, dgn, dgn_size, verified, bank, draws,
+                           count, workspace, rows, row_count, row_state_verified, receipt);
 }
 
 /* Shared scanline renderer. Capture admission is enforced by its public

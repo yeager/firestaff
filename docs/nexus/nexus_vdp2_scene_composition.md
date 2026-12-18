@@ -133,6 +133,9 @@ order without gaps or overlaps. Other layer registers and memory remain
 fixed for the frame. The HUD scene accepts the same optional row state, which
 also works through the source scene render path. Callers must establish the
 row timing and ownership.
+`nexus_v1_vdp2_scene_render_gameplay_rows` also accepts an ordered source
+draw batch and applies the same scanline contract after VDP1 rasterization.
+Failed admission leaves the output and frame receipt unchanged.
 
 The `nexus_v1_vdp2_gameplay_rows_real` test checks all 71,680 RGB pixels
 against the Ymir gameplay frame 0, serial 1. Set

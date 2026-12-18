@@ -104,6 +104,17 @@ int nexus_v1_vdp2_scene_render_gameplay(
     size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
     Nexus_V1_SceneFrameReceipt *receipt);
 
+/* Render ordered VDP1 draws and compose with verified NBG0 scanline state.
+ * The row contract is identical to compose_gameplay_rows. Output and receipt
+ * remain unchanged if either stage fails. */
+int nexus_v1_vdp2_scene_render_gameplay_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_SceneFrameReceipt *receipt);
+
 /* Convert the composed frame to SDL RGBA32 byte order for the host renderer.
  * The output buffer must not overlap the frame. */
 int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,

@@ -30,9 +30,11 @@ int main(int argc, char **argv)
     Nexus_V1_Vdp2YmirNbg0RowState rows[NEXUS_FB_H];
     Nexus_V1_Vdp2SceneInput input = {0};
     Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_SceneFrameReceipt scene_receipt, previous;
+    Nexus_V1_Vdp2SceneFrame *composed = malloc(sizeof(*composed));
     size_t i;
     int result = 1;
-    if (argc != 7 || !fbs || !vram || !reference || !display || !frame ||
+    if (argc != 7 || !fbs || !vram || !reference || !display || !frame || !composed ||
         !read_exact(argv[1], fbs, 0x80000U) || !read_exact(argv[2], vram, 0x80000U) ||
         !read_exact(argv[3], cram, sizeof(cram)) || !read_exact(argv[4], regs, sizeof(regs)) ||
         !read_exact(argv[5], reference, pixels * 4U) ||
@@ -58,6 +60,17 @@ int main(int argc, char **argv)
     input.display_state_verified = 1;
     if (!nexus_v1_vdp2_scene_compose_gameplay_rows(frame, &input, rows, NEXUS_FB_H, 1, &receipt) ||
         !receipt.valid) goto done;
+    memset(&scene_receipt, 0x55, sizeof(scene_receipt));
+    previous = scene_receipt;
+    memset(composed, 0x55, sizeof(*composed));
+    if (nexus_v1_vdp2_scene_render_gameplay_rows(composed, &input, NULL, 0, 0,
+            NULL, NULL, 0, NULL, rows, NEXUS_FB_H, 0, &scene_receipt) ||
+        composed->rgba[0] != UINT32_C(0x55555555) ||
+        memcmp(&previous, &scene_receipt, sizeof(previous))) goto done;
+    if (!nexus_v1_vdp2_scene_render_gameplay_rows(composed, &input, NULL, 0, 0,
+            NULL, NULL, 0, NULL, rows, NEXUS_FB_H, 1, &scene_receipt) ||
+        !scene_receipt.composition.valid || scene_receipt.draws.commands ||
+        memcmp(frame, composed, sizeof(*frame))) goto done;
     for (i = 0; i < pixels; ++i) {
         uint32_t c = frame->rgba[i];
         if ((uint8_t)(c >> 16U) != reference[i * 4U] ||
@@ -70,6 +83,6 @@ int main(int argc, char **argv)
     puts("PASS: gameplay NBG0 rows match all 71680 Ymir RGB pixels");
     result = 0;
 done:
-    free(frame); free(display); free(reference); free(vram); free(fbs);
+    free(composed); free(frame); free(display); free(reference); free(vram); free(fbs);
     return result;
 }
