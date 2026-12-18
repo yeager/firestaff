@@ -1822,6 +1822,13 @@ typedef struct CSB_V1_F0115AlcovePlan {
     int shift_index;
     int mirror;
 } CSB_V1_F0115AlcovePlan;
+/* MEDIA720 F0115 G2210[C04] stores a union of the first enlarged
+ * grabbable rectangle and subsequent F0635-clipped rectangles. */
+typedef struct CSB_V1_F0115AlcoveClickBounds {
+    int valid, x, y, w, h;
+} CSB_V1_F0115AlcoveClickBounds;
+int csb_v1_viewport_f0115_alcove_click_add_pc34(
+    CSB_V1_F0115AlcoveClickBounds *bounds, int x, int y, int w, int h);
 /* MEDIA720 F0115 zero-order alcove pass, using the native G0209 graphic. */
 int csb_v1_viewport_f0115_alcove_plan_pc34(
     int native_graphic, int view_wall_index, int party_direction,

@@ -2082,6 +2082,8 @@ typedef struct M11_CSBRenderedFloorTarget {
     int h;
 } M11_CSBRenderedFloorTarget;
 static M11_CSBRenderedFloorTarget s_m11_csb_atari_alcove_target;
+static CSB_V1_F0115AlcoveClickBounds s_m11_csb_amiga_alcove_click;
+static const M11_GameViewState *s_m11_csb_amiga_alcove_click_owner;
 
 #define M11_CSB_RENDERED_FLOOR_TARGET_MAX 80
 static M11_CSBRenderedFloorTarget
@@ -14307,6 +14309,10 @@ static void m11_csb_amiga_alcove_objects(
                             dm1_viewport_3d_object_source_shift_value(shift_set, sx),
                             dm1_viewport_3d_object_source_shift_value(shift_set, sy),
                             &x, &y)) {
+                        if (view_wall_index == 14) {
+                            (void)csb_v1_viewport_f0115_alcove_click_add_pc34(
+                                &s_m11_csb_amiga_alcove_click, x, y, width, height);
+                        }
                         (void)m11_csb_blit_verified_native_object_slot(
                             slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
                             x, y, width, height, plan.mirror, 10,
@@ -14339,6 +14345,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     size_t byte_count;
 
     memset(&s_m11_csb_fmtowns_fountain, 0, sizeof(s_m11_csb_fmtowns_fountain));
+    memset(&s_m11_csb_amiga_alcove_click, 0, sizeof(s_m11_csb_amiga_alcove_click));
+    s_m11_csb_amiga_alcove_click_owner = NULL;
     memset(&ornament_context, 0, sizeof(ornament_context));
     ornament_context.state = state;
     if (!state || !framebuffer || framebuffer_width < 320 ||
@@ -14427,6 +14435,7 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
         return 0;
     }
     s_m11_csb_fmtowns_fountain = ornament_context.fountain;
+    s_m11_csb_amiga_alcove_click_owner = state;
     memcpy(framebuffer, candidate, byte_count);
     free(candidate);
     /* A31/A35 does not pass through the PC3.4 first-live-frame receipt, but
@@ -60547,12 +60556,19 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 return M11_GAME_INPUT_REDRAW;
             }
         }
-        if (atariSt && s_m11_csb_atari_facing_alcove &&
-            s_m11_csb_atari_alcove_target.valid &&
-            localX >= s_m11_csb_atari_alcove_target.x &&
-            localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
-            localY >= s_m11_csb_atari_alcove_target.y &&
-            localY < s_m11_csb_atari_alcove_target.y + s_m11_csb_atari_alcove_target.h) {
+        if ((atariSt && s_m11_csb_atari_facing_alcove &&
+             s_m11_csb_atari_alcove_target.valid &&
+             localX >= s_m11_csb_atari_alcove_target.x &&
+             localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
+             localY >= s_m11_csb_atari_alcove_target.y &&
+             localY < s_m11_csb_atari_alcove_target.y + s_m11_csb_atari_alcove_target.h) ||
+            (m11_csb_is_amiga_profile(profile) &&
+             state == s_m11_csb_amiga_alcove_click_owner &&
+             s_m11_csb_amiga_alcove_click.valid &&
+             localX >= s_m11_csb_amiga_alcove_click.x &&
+             localX < s_m11_csb_amiga_alcove_click.x + s_m11_csb_amiga_alcove_click.w &&
+             localY >= s_m11_csb_amiga_alcove_click.y &&
+             localY < s_m11_csb_amiga_alcove_click.y + s_m11_csb_amiga_alcove_click.h)) {
             unsigned short grabbed = THING_NONE;
             if (csb_v1_runtime_grab_alcove_object_pc34(
                     &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, &grabbed)) {

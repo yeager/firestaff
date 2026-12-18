@@ -10741,6 +10741,32 @@ static void test_csb_native_alcove_dispatch(void)
     }
 }
 
+static void test_csb_native_alcove_click_bounds(void)
+{
+    CSB_V1_F0115AlcoveClickBounds b = {0};
+    check_int("alcove.click.empty", csb_v1_viewport_f0115_alcove_click_add_pc34(
+        &b, 224, 20, 2, 4), 0);
+    check_int("alcove.click.first", csb_v1_viewport_f0115_alcove_click_add_pc34(
+        &b, 100, 50, 5, 7), 1);
+    check_int("alcove.click.first.x", b.x, 95);
+    check_int("alcove.click.first.y", b.y, 46);
+    check_int("alcove.click.first.w", b.w, 14);
+    check_int("alcove.click.first.h", b.h, 11);
+    check_int("alcove.click.union", csb_v1_viewport_f0115_alcove_click_add_pc34(
+        &b, 110, 40, 4, 3), 1);
+    check_int("alcove.click.union.x", b.x, 95);
+    check_int("alcove.click.union.y", b.y, 40);
+    check_int("alcove.click.union.w", b.w, 19);
+    check_int("alcove.click.union.h", b.h, 17);
+    b.valid = 0;
+    check_int("alcove.click.clipped", csb_v1_viewport_f0115_alcove_click_add_pc34(
+        &b, -3, 130, 9, 12), 1);
+    check_int("alcove.click.clipped.x", b.x, -4);
+    check_int("alcove.click.clipped.y", b.y, 126);
+    check_int("alcove.click.clipped.w", b.w, 14);
+    check_int("alcove.click.clipped.h", b.h, 11);
+}
+
 static void test_csb_native_alcove_plan(void)
 {
     CSB_V1_F0115AlcovePlan p;
@@ -10908,6 +10934,7 @@ int main(void)
     test_csb_f0115_party_square_floor_objects();
     test_csb_f0115_native_floor_mirror();
     test_csb_f0115_object_blit_contracts();
+    test_csb_native_alcove_click_bounds();
     test_csb_native_alcove_plan();
     test_csb_native_alcove_dispatch();
     test_csb_f0115_amiga_object_palette();

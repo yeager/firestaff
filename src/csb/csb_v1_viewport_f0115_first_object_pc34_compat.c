@@ -171,3 +171,39 @@ int csb_v1_viewport_f0115_alcove_plan_pc34(
     *out = plan;
     return 1;
 }
+
+/* DUNVIEW.C F0115:5124-5180, MEDIA720. F0791/F0635
+ * clips G2032 to the 224x136 viewport before the first box is
+ * enlarged. Later objects extend the box with their unexpanded G2032. */
+int csb_v1_viewport_f0115_alcove_click_add_pc34(
+    CSB_V1_F0115AlcoveClickBounds *b, int x, int y, int w, int h)
+{
+    int right, bottom;
+    if (!b || w <= 0 || h <= 0 || w > 32767 || h > 32767 ||
+        x < -32767 || x > 32767 || y < -32767 || y > 32767) return 0;
+    right = x + w; bottom = y + h;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (right > 224) right = 224;
+    if (bottom > 136) bottom = 136;
+    if (right <= x || bottom <= y) return 0;
+    w = right - x; h = bottom - y;
+    if (!b->valid) {
+        if (h < 15) {
+            y += (h >> 1) - 7;
+            if (h < 11) h = 11;
+        }
+        if (w < 14) {
+            x += (w >> 1) - 7;
+            w = 14;
+        }
+        b->valid = 1; b->x = x; b->y = y; b->w = w; b->h = h;
+    } else {
+        if (b->x + b->w > right) right = b->x + b->w;
+        if (b->y + b->h > bottom) bottom = b->y + b->h;
+        if (x > b->x) x = b->x;
+        if (y > b->y) y = b->y;
+        b->x = x; b->y = y; b->w = right - x; b->h = bottom - y;
+    }
+    return 1;
+}
