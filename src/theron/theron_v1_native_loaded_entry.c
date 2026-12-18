@@ -5548,6 +5548,10 @@ static TheronV1LoadedEntryResult loaded_stage_parameters(
           push(b,&c,0x42) && push(b,&c,0xf7));
         c.pc=(uint16_t)(0x5e00u|v); n=7; break;
     }
+    case 0x42f8:
+        G(R(0x42f8,&v) && v==0x4c && R(0x42f9,&lo) && lo==0xfd &&
+          R(0x42fa,&hi) && hi==0x40);
+        c.pc=0x40fd; n=4; break;
     default: return THERON_LOADED_ENTRY_INVALID;
     }
     *cpu=c; *cycles=n;
@@ -5939,7 +5943,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
          (cpu->pc>=0x5e57u && cpu->pc<=0x5e8eu)) &&
         (dir_frame(b,cpu->sp,0,0x42f7) || dir_frame(b,cpu->sp,2,0x42f7)))
         return loaded_stage_palette(b,cpu,cycles);
-    if (cpu && b && b->mpr[2]==0x80 && cpu->pc>=0x42d3u && cpu->pc<=0x42f5u)
+    if (cpu && b && b->mpr[2]==0x80 && cpu->pc>=0x42d3u && cpu->pc<=0x42f8u)
         return loaded_stage_parameters(b,cpu,cycles);
     if (cpu && b && b->mpr[3]==0x81 && cpu->pc>=0x74f2u && cpu->pc<=0x7508u)
         return loaded_bank_clear(b,cpu,cycles);
