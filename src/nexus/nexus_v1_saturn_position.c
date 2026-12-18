@@ -149,6 +149,19 @@ static int16_t saturn_wrap_word(int32_t value)
     return word < 0x8000U ? (int16_t)word : (int16_t)((int32_t)word - 65536);
 }
 
+int nexus_v1_saturn_collision_cell_rejected(const uint8_t *cell, size_t cell_size,
+    const uint8_t *destination, size_t destination_size,
+    const uint8_t *origin, size_t origin_size)
+{
+    if (!cell || cell_size < 8 || !destination || destination_size < 16 ||
+        !origin || origin_size < 16) return -1;
+    /* The low bit of cell byte 1 selects the same-grid early return.
+     * With that bit clear the source instead tests origin bytes 4 and 5. */
+    if (cell[1] & 1U)
+        return memcmp(destination, origin, 4) == 0 && origin[5] != 0;
+    return origin[4] != 0 && origin[5] == 0;
+}
+
 int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
     size_t previous_size, const uint8_t *proposed, size_t proposed_size,
     const Nexus_V1_SaturnCellBounds *bounds)

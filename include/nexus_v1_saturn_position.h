@@ -40,6 +40,14 @@ int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
 int32_t nexus_v1_saturn_bounds_entry(const Nexus_V1_SaturnPoint path[2],
     const Nexus_V1_SaturnCellBounds *bounds);
 
+/* The initial SH-2 0601947c..0601949e / 0601950a..06019518
+ * rejection. The destination cell is its original eight bytes and the
+ * placements are 16-byte Saturn records. Return 1 for an early no-hit,
+ * 0 when further source processing is needed, or -1 for invalid inputs. */
+int nexus_v1_saturn_collision_cell_rejected(const uint8_t *cell, size_t cell_size,
+    const uint8_t *destination, size_t destination_size,
+    const uint8_t *origin, size_t origin_size);
+
 /* The bounded-cell branch at SH-2 0x06019686..0x0601973c.
  * The two 16-byte placements use Saturn byte order. The first is the
  * normalized destination. The second is the origin, rebased to the

@@ -3283,3 +3283,11 @@ coordinate. They provide the original selectors for subsequent collision
 dispatch work. The snapshot describes the loaded DGN and does not model
 mutations to Saturn's live cell grid. The retail regression compares all
 65,536 cells across the 16 authenticated levels with the original file bytes.
+
+The initial collision-cell rejection at SH-2 `0601947c..06019518` uses
+cell byte 1 and the origin and destination placements. The native helper
+returns an early no-hit decision or leaves the remaining source processing
+pending. `scripts/verify_nexus_saturn_collision_cell.py` compares it with
+8,192 executions of the captured SH-2 instructions using generated inputs.
+The paired retail collision trace also checks that any early rejection agrees
+with the observed return. Its 25 samples do not exercise an early rejection.

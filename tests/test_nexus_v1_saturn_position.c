@@ -12,6 +12,21 @@
 int main(void)
 {
     {
+        uint8_t cell[8] = {0}, destination[16] = {0}, origin[16] = {0};
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 7, destination, 16, origin, 16) == -1);
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 15, origin, 16) == -1);
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, NULL, 16) == -1);
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, origin, 16) == 0);
+        origin[4] = 1;
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, origin, 16) == 1);
+        origin[5] = 1;
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, origin, 16) == 0);
+        cell[1] = 1;
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, origin, 16) == 1);
+        destination[3] = 1;
+        CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 16, origin, 16) == 0);
+    }
+    {
         const int32_t probes[5] = {-1, -1, 0, 0x8000, -1};
         const int32_t clear[5] = {-1, -1, -1, -1, -1};
         CHECK(nexus_v1_saturn_collision_probe_mask(probes, 5) == 12);

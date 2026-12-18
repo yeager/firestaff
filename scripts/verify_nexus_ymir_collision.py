@@ -79,6 +79,9 @@ def verify(capture, cells, level_path, library, player_writes=None, masks=None,
     collide.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
                         ctypes.c_size_t, ctypes.POINTER(Bounds)]
     collide.restype = ctypes.c_int32
+    rejected = lib.nexus_v1_saturn_collision_cell_rejected
+    rejected.argtypes = [ctypes.c_void_p, ctypes.c_size_t] * 3
+    rejected.restype = ctypes.c_int
     mask_function = lib.nexus_v1_saturn_collision_probe_mask
     mask_function.argtypes = [ctypes.POINTER(ctypes.c_int32), ctypes.c_size_t]
     mask_function.restype = ctypes.c_int
@@ -141,6 +144,9 @@ def verify(capture, cells, level_path, library, player_writes=None, masks=None,
         if observed >= 0x80000000:
             observed -= 0x100000000
         require(actual == observed, f"Collision mismatch at frame {frame}")
+        early = rejected(cell, len(cell), candidate, 16, original, 16)
+        require(early in (0, 1) and (not early or observed == -1),
+                f"Early cell rejection mismatch at frame {frame}")
         counts[observed] += 1
         frame_hits[frame] |= observed != -1
         frame_results[frame].append(actual)
