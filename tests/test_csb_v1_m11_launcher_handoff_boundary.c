@@ -2901,21 +2901,63 @@ static void expect_atari_f0349_empty_hand_route(M11_GameViewState *view)
                         view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
                         M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
                 "Atari C232 route opens C017 for the recruited leader");
+    /* F0347 already displays food/water for an empty action hand.
+     * F0349:1788-1791 returns immediately for that panel content. */
+    expect_true(view && view->v1FoodWaterPanelActive &&
+                    !view->v1FoodCommandPending,
+                "Atari C232 opens with the source food/water panel");
     if (center_x >= 0 && center_y >= 0 && view && view->inventoryPanelActive) {
         click_result = M11_GameView_HandlePointerButton(
             view, center_x, center_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     }
     expect_true(center_x >= 0 && center_y >= 0 &&
-                    click_result == M11_GAME_INPUT_REDRAW &&
+                    click_result == M11_GAME_INPUT_IGNORED &&
                     view->inventoryPanelActive && view->v1FoodWaterPanelActive &&
                     !view->v1FoodCommandPending,
-                "Atari original C232 mouth opens the source food/water panel");
+                "Atari C232 mouth preserves the already displayed food/water panel");
     expect_true(view && M11_GameView_HandleInput(
                              view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
                          M11_GAME_INPUT_REDRAW &&
                     !view->inventoryPanelActive &&
                     !view->v1FoodWaterPanelActive,
                 "Atari closes C017 and clears the transient F0349 empty-hand page");
+    if (profile && profile->runtime.party_state_valid &&
+        profile->runtime.dungeon_handle && view && !view->inventoryPanelActive &&
+        center_x >= 0 && center_y >= 0) {
+        CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        const int owner = profile->runtime.leader_index;
+        int scroll = THING_NONE;
+        for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_SCROLL]; ++i) {
+            const uint16_t candidate = (uint16_t)((THING_TYPE_SCROLL << 10) | i);
+            int kind = -1;
+            if (csb_v1_dungeon_get_thing_record(dungeon, candidate, &kind, NULL, NULL) &&
+                kind == THING_TYPE_SCROLL) {
+                scroll = candidate;
+                break;
+            }
+        }
+        if (scroll != THING_NONE && owner >= 0 &&
+            owner < profile->runtime.party_state.ChampionCount) {
+            uint16_t *slot = &((CSB_V1_BootProfile *)profile)->runtime.party_state
+                                  .Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+            const uint16_t saved_slot = *slot;
+            /* F0347 selects the scroll panel for a native C07. F0349 then
+             * changes it to food/water when the leader hand is empty. */
+            *slot = (uint16_t)scroll;
+            expect_true(M11_GameView_ToggleInventoryPanel(view) == 1 &&
+                            !view->v1FoodWaterPanelActive,
+                        "Atari C017 selects the original scroll panel before C070");
+            expect_true(view->inventoryPanelActive &&
+                            M11_GameView_HandlePointerButton(view, center_x, center_y,
+                                DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                            view->v1FoodWaterPanelActive && !view->v1FoodCommandPending,
+                        "Atari C070 switches the scroll panel to food/water");
+            if (view->inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(view);
+            *slot = saved_slot;
+        } else {
+            printf("SKIP: Atari C070 transition requires a native scroll and leader\n");
+        }
+    }
 }
 
 /* A31's supplied Utility dungeon has no open pit cells, so exercise the
@@ -6876,20 +6918,53 @@ static void expect_atari_mini_teleporter_field(
         const uint32_t saved_time = profile->runtime.game_time;
         const int saved_resting = view->resting;
         const int saved_inventory = view->inventoryPanelActive;
-        int retained = 1;
+        uint8_t *cached = malloc(sizeof(view->csbAtariStSourceViewport));
+        CSB_V1_CSBWinLayout0232 layout;
+        int layout_valid = csb_v1_csbwin_layout_0232_read_graphics_dat(
+            profile->graphics_path, &layout) && layout.valid;
+        int retained = cached != NULL, cleared = 1, wake = 1;
+        const char *label = "WAKE UP";
+        if (cached) memcpy(cached, view->csbAtariStSourceViewport,
+                           sizeof(view->csbAtariStSourceViewport));
         view->resting = 1;
         profile->runtime.game_time += 5u;
         M11_GameView_TestPrepareCsbAtariSourceFrame(view);
         memset(repaint, 0, sizeof(repaint));
         M11_GameView_Draw(view, repaint, 320, 200);
-        /* F0387 overlays the action area on the cached viewport while
-         * resting. Its hatch is checked independently by the HUD test. */
+        /* F0379 clears the viewport and prints WAKE UP. The source
+         * viewport remains cached beneath this presentation. CASTER.C
+         * F0394 and MENUDRAW.C F0397/F0398 own C009's spell strip;
+         * MENUDRAW.C F0395 owns C013's movement arrows. ACTIDRAW.C
+         * F0387 owns the action area.
+         * Their overlapping screen surfaces are checked separately. */
+        if (!layout_valid) cleared = 0;
+        if (cached && memcmp(cached, view->csbAtariStSourceViewport,
+                             sizeof(view->csbAtariStSourceViewport))) retained = 0;
         for (int y = 33; y < 169; ++y)
-            if (memcmp(visible + y * 320 + 48, repaint + y * 320 + 48,
-                       y >= 77 && y <= 121 ? 176u : 224u))
-                retained = 0;
+            for (int x = 48; x < 272; ++x) {
+                if ((layout_valid &&
+                     ((x >= layout.magic_box.x1 && x <= layout.magic_box.x2 &&
+                       y >= layout.magic_box.y1 && y <= layout.magic_box.y2) ||
+                      (x >= layout.movement_box.x1 && x <= layout.movement_box.x2 &&
+                       y >= layout.movement_box.y1 && y <= layout.movement_box.y2))) ||
+                    (y >= 77 && y <= 121 && x >= 224) ||
+                    (y >= 98 && y < 98 + M11_FONT_CHAR_VISIBLE_H &&
+                     x >= 141 && x < 141 + 7 * 6)) continue;
+                if (repaint[y * 320 + x] != 0u) cleared = 0;
+            }
+        if (!view->originalFontAvailable) wake = 0;
+        else for (int c = 0; label[c]; ++c)
+            for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                    unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)label[c] * M11_FONT_CHAR_CELL_WIDTH +
+                        M11_FONT_X_OFFSET + col, row) ? 4u : 0u;
+                    if (repaint[(98 + row) * 320 + 141 + c * 6 + col] != expected) wake = 0;
+                }
         expect_true(profile->runtime.csbwin_random_seed == frame_seed && retained,
-                    "Atari resting retains the source viewport without RNG");
+                    "Atari resting retains the source cache without RNG");
+        expect_true(cleared && wake, "Atari F0379 clears the viewport and prints WAKE UP");
+        free(cached);
         view->resting = 0;
         view->inventoryPanelActive = 1;
         M11_GameView_TestPrepareCsbAtariSourceFrame(view);
@@ -8189,7 +8264,10 @@ static void expect_atari_native_acting_status_hand(M11_GameViewState *view)
             if (a != n) ++distinct;
             if (rect.x + x < 0 || rect.x + x >= 320 ||
                 rect.y + y < 0 || rect.y + y >= 200) { ++bad; continue; }
-            bad += frame[(rect.y + y) * 320 + rect.x + x] != a;
+            /* The Atari screen palette encoder puts the top HUD in the
+             * separate palette bank at indices 16..31. C035 supplies the
+             * native four-bit color, so verify both color and bank. */
+            bad += frame[(rect.y + y) * 320 + rect.x + x] != a + 16u;
         }
     profile->runtime.party_state.Champions[0] = saved;
     profile->runtime.acting_champion_ordinal = old_acting;
@@ -9152,13 +9230,15 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (level >= 2 && level <= 16) {
             char rank[40];
+            /* PANEL.C F0351:2052 uses C13 on Atari. The upgraded C07
+             * color is restricted to the later MEDIA593 branch. */
             (void)snprintf(rank, sizeof(rank), "%s FIGHTER", ranks[level - 2]);
             for (int c = 0; rank[c]; ++c)
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char v = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)rank[c] * M11_FONT_CHAR_CELL_WIDTH +
-                            M11_FONT_X_OFFSET + col, row) ? 7u : 12u;
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                         ++samples;
                         bad += frame[(87 + row) * 320 + 156 + c * 6 + col] != v;
                     }
