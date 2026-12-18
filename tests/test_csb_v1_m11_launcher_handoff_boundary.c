@@ -7931,9 +7931,8 @@ static void expect_atari_native_shield_borders(M11_GameViewState *view)
 
 /* CASTER.C F0394 and MENU.C F0392: native C011 rows and M653
  * glyphs complete the static C009 background on the Atari HUD. */
-/* PANEL.C F0354 copies C026 and then hatches C175 with C12 while
- * G0407.Event71Count_Invisibility is nonzero. The source GRF1.C hatch
- * pattern is G3209_ = AA AA / 55 55, anchored to screen coordinates. */
+/* S20/S21 PANEL.C F0354 copies M516.Portrait opaquely. The later
+ * MEDIA720-only C175 hatch does not compile for these Atari editions. */
 static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -7942,7 +7941,7 @@ static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
     int active = view->inventoryPanelActive;
     int ordinal = view->dm1InventoryChampionOrdinal;
     unsigned char count;
-    int mismatches = 0, changed = 0;
+    int mismatches = 0, source_matches = 0;
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 ||
         !profile->runtime.party_state.Champions[0].CurrentHealth ||
@@ -7962,14 +7961,16 @@ static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
     M11_GameView_Draw(view, hidden, 320, 200);
     for (int y = 0; y < 29; ++y) {
         for (int x = 7; x < 39; ++x) {
-            unsigned char before = plain[y * 320 + x];
-            unsigned char expected = ((x ^ y) & 1) == 0 ? 12u : before;
+            int local_x = x - 7;
+            unsigned char pair = profile->runtime.party_state.Champions[0]
+                                     .Portrait[y * 16 + local_x / 2];
+            unsigned char expected = (local_x & 1) ? pair & 15u : pair >> 4;
+            if (plain[y * 320 + x] == expected) ++source_matches;
             if (hidden[y * 320 + x] != expected) ++mismatches;
-            if (hidden[y * 320 + x] != before) ++changed;
         }
     }
-    expect_true(changed > 0 && mismatches == 0,
-                "Atari F0354 hatches only the source portrait with native C12 pattern");
+    expect_true(source_matches == 32 * 29 && mismatches == 0,
+                "Atari F0354 copies the native portrait without the later invisibility hatch");
     profile->runtime.csbwin_character_tail_invisible = count;
     view->inventoryPanelActive = active;
     view->dm1InventoryChampionOrdinal = ordinal;
