@@ -70,6 +70,63 @@ static uint32_t offset_rgb(uint32_t color, int red, int green, int blue)
     return result;
 }
 
+static int check_gameplay_nbg0_rows(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *base = malloc(sizeof(*base));
+    Nexus_V1_Vdp2SceneFrame *shifted = malloc(sizeof(*shifted));
+    Nexus_V1_Vdp2SceneFrame *actual = malloc(sizeof(*actual));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_Vdp2YmirNbg0RowState rows[2] = {{0}};
+    uint8_t regs[512];
+    uint32_t h, v;
+    unsigned ih, iv;
+    size_t i, changed = 0;
+    int ok = 0;
+    if (!base || !shifted || !actual) goto done;
+    input.display = display; input.display_state_verified = 1;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = registers; input.registers_size = sizeof(regs);
+    h = ((word_at(registers + 0x70) & 0x7ffU) << 8U) | (word_at(registers + 0x72) >> 8U);
+    v = ((word_at(registers + 0x74) & 0x7ffU) << 8U) | (word_at(registers + 0x76) >> 8U);
+    ih = ((word_at(registers + 0x78) & 7U) << 8U) | (word_at(registers + 0x7a) >> 8U);
+    iv = ((word_at(registers + 0x7c) & 7U) << 8U) | (word_at(registers + 0x7e) >> 8U);
+    rows[0] = (Nexus_V1_Vdp2YmirNbg0RowState){0, NEXUS_FB_H, h, v, (uint16_t)ih, (uint16_t)iv, 0, 0};
+    if (!nexus_v1_vdp2_scene_compose_gameplay(base, &input, &receipt) ||
+        !nexus_v1_vdp2_scene_compose_gameplay_rows(actual, &input, rows, 1, 1, &receipt) ||
+        memcmp(base, actual, sizeof(*base))) goto done;
+    /* Compare a mid-frame horizontal scroll change with a separately
+     * composed static register state over the same authentic memory. */
+    memcpy(regs, registers, sizeof(regs));
+    h = (h + 17U * 256U) & 0x7ffffU;
+    regs[0x70] = (uint8_t)(h >> 16U); regs[0x71] = (uint8_t)(h >> 8U);
+    regs[0x72] = (uint8_t)h; regs[0x73] = 0;
+    input.registers = regs;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(shifted, &input, &receipt)) goto done;
+    input.registers = registers;
+    rows[0].row_count = 100;
+    rows[1] = rows[0]; rows[1].first_output_row = 100; rows[1].row_count = NEXUS_FB_H - 100;
+    rows[1].scroll_h_11_8 = h; rows[1].fractional_scroll_y_11_8 = 100U * iv;
+    if (!nexus_v1_vdp2_scene_compose_gameplay_rows(actual, &input, rows, 2, 1, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t expected = i < 100U * NEXUS_FB_W ? base->rgba[i] : shifted->rgba[i];
+        if (actual->rgba[i] != expected) goto done;
+        if (actual->rgba[i] != base->rgba[i]) ++changed;
+    }
+    if (!changed) goto done;
+    memset(actual, 0x55, sizeof(*actual));
+    rows[1].first_output_row++;
+    if (nexus_v1_vdp2_scene_compose_gameplay_rows(actual, &input, rows, 2, 1, &receipt) ||
+        actual->rgba[0] != UINT32_C(0x55555555) ||
+        nexus_v1_vdp2_scene_compose_gameplay_rows(actual, &input, rows, 2, 0, &receipt)) goto done;
+    ok = 1;
+done:
+    free(actual); free(shifted); free(base);
+    return ok;
+}
+
 static int check_color_offsets(const uint8_t *vram, const uint8_t *cram,
     const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
 {
@@ -915,7 +972,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || reference_only || (check_color_offsets(vram, cram, registers, display) &&
+        (capture_only || reference_only || (check_gameplay_nbg0_rows(vram, cram, registers, display) &&
+                          check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&
                           check_nbg1_addition(vram, cram, registers, display) &&
                           check_nbg2_color_modes(vram, cram, registers, display) &&

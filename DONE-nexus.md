@@ -1002,3 +1002,9 @@ command ordinal, so subsequent scene draws operate on its pixels. The retail
 scene test covers beginning, middle and end queue insertion, failure output
 preservation, and source marker composition. Live command ordering remains
 caller-owned.
+
+2026-12-18: Gameplay and HUD composition accept verified NBG0 scanline
+accumulators. The hash-pinned Ymir gameplay frame-0 replay matches all
+71,680 RGB pixels. A diagnostic mid-frame scroll change and invalid row
+coverage are tested separately. Live state ownership and other layers'
+scanline changes remain open.

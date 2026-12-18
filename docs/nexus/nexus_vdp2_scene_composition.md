@@ -124,3 +124,22 @@ captured display bank before composing them through the scene API.
 The resulting RGB frame is compared with the same-pass Ymir reference.
 This establishes a capture-bound replay, with live command construction and
 source ownership still required for production presentation.
+
+## Gameplay NBG0 scanline state
+
+`nexus_v1_vdp2_scene_compose_gameplay_rows` samples the NBG0 bitmap with
+the supplied per-line scroll accumulators. The rows must cover the frame in
+order without gaps or overlaps. Other layer registers and memory remain
+fixed for the frame. The HUD scene accepts the same optional row state, which
+also works through the source scene render path. Callers must establish the
+row timing and ownership.
+
+The `nexus_v1_vdp2_gameplay_rows_real` test checks all 71,680 RGB pixels
+against the Ymir gameplay frame 0, serial 1. Set
+`FIRESTAFF_NEXUS_GAMEPLAY_ROWS_DIR` to the external
+`ymir-vdp2-gameplay-pass0-20261101` evidence directory. The test verifies
+the hashes of the row trace, memory snapshots and rendered reference before
+replay. A separate diagnostic test changes horizontal scroll mid-frame over
+authentic frame-300 memory and compares each half with its static reference.
+The captured frame has constant scroll increments. Live register ownership
+and other layers' scanline changes remain open.

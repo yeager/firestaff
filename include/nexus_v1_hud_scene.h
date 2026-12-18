@@ -18,6 +18,11 @@ typedef struct {
     /* Draw ordinal in the same increasing sequence as surface owners.
      * NO_OWNER denotes the clear background. */
     uint16_t marker_command_index;
+    /* Optional verified NBG0 scanline state. Other display state remains
+     * fixed for the frame. Leave all three fields zero for static scroll. */
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows;
+    size_t nbg0_row_count;
+    int nbg0_rows_verified;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

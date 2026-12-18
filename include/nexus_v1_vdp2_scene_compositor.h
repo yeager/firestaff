@@ -79,6 +79,15 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Compose gameplay with NBG0 scroll accumulators for each scanline.
+ * Rows must be ordered, contiguous and cover the full frame. All other
+ * registers and memories must remain valid for the frame. The caller
+ * verifies row ownership and timing. Output is unchanged on failure. */
+int nexus_v1_vdp2_scene_compose_gameplay_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 typedef struct {
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;

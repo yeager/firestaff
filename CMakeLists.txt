@@ -44317,6 +44317,20 @@ add_executable(test_nexus_v1_dgn_material_raster
         COMMAND test_nexus_v1_vdp2_tilemap_capture_compositor
     )
 
+    add_executable(test_nexus_v1_vdp2_gameplay_rows_real
+        tests/test_nexus_v1_vdp2_gameplay_rows_real.c
+    )
+    target_link_libraries(test_nexus_v1_vdp2_gameplay_rows_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_vdp2_gameplay_rows_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_gameplay_rows_real.py
+            $<TARGET_FILE:test_nexus_v1_vdp2_gameplay_rows_real>
+    )
+    set_tests_properties(nexus_v1_vdp2_gameplay_rows_real PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77
+    )
+
     add_executable(test_nexus_v1_vdp2_scene_gameplay_real
         tests/test_nexus_v1_vdp2_scene_gameplay_real.c
     )

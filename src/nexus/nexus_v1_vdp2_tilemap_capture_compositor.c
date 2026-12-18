@@ -1176,6 +1176,48 @@ static uint32_t ymir_color_offset(uint32_t color, const uint8_t *registers,
     return result;
 }
 
+/* Replace NBG0 bitmap samples using scanline accumulators. Other layer
+ * registers and memory remain bound to the same static state. */
+static int apply_nbg0_gameplay_rows(Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, const uint8_t *registers,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t count)
+{
+    size_t i, y = 0;
+    unsigned width, height, base;
+    if (!plane || !vram || !registers || !rows || !count || count > NEXUS_FB_H)
+        return 0;
+    for (i = 0; i < count; ++i) {
+        const Nexus_V1_Vdp2YmirNbg0RowState *r = &rows[i];
+        if (r->first_output_row != y || !r->row_count ||
+            r->row_count > NEXUS_FB_H - y || !r->increment_h_8_8 ||
+            !r->increment_v_8_8 || r->increment_h_8_8 > 0x7ffU ||
+            r->increment_v_8_8 > 0x7ffU || r->scroll_h_11_8 > 0x7ffffU ||
+            r->scroll_v_11_8 > 0x7ffffU) return 0;
+        y += r->row_count;
+    }
+    if (y != NEXUS_FB_H) return 0;
+    width = (read_be16(registers + 0x28U) & 8U) ? 1024U : 512U;
+    height = (read_be16(registers + 0x28U) & 4U) ? 512U : 256U;
+    base = (read_be16(registers + 0x3cU) & 7U) << 17U;
+    for (i = 0; i < count; ++i) {
+        const Nexus_V1_Vdp2YmirNbg0RowState *r = &rows[i];
+        unsigned int line, x;
+        for (line = 0; line < r->row_count; ++line) {
+            uint64_t sy = (uint64_t)r->scroll_v_11_8 + r->fractional_scroll_y_11_8 +
+                (uint64_t)line * r->increment_v_8_8;
+            size_t row_base = (size_t)((sy >> 8U) & (height - 1U)) * width;
+            size_t dest = (size_t)(r->first_output_row + line) * NEXUS_FB_W;
+            for (x = 0; x < NEXUS_FB_W; ++x) {
+                uint64_t sx = (uint64_t)r->scroll_h_11_8 + r->fractional_scroll_x_11_8 +
+                    (uint64_t)x * r->increment_h_8_8;
+                size_t address = (base + row_base + ((sx >> 8U) & (width - 1U))) & 0x7ffffU;
+                plane->index_buffer[dest + x] = vram[address];
+            }
+        }
+    }
+    return 1;
+}
+
 static int compose_verified_priority_stack(
     Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
     const uint8_t *vdp1_framebuffer, size_t vdp1_framebuffer_size,
@@ -1185,6 +1227,7 @@ static int compose_verified_priority_stack(
     Nexus_V1_SaturnVdp2RegisterByteOrder register_byte_order,
     int display_state_verified, int original_ymir_capture_verified,
     int vdp1_framebuffer_verified,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
@@ -1258,6 +1301,8 @@ static int compose_verified_priority_stack(
             vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2)) {
         goto cleanup;
     }
+    if (rows && !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
+            rows, row_count)) goto cleanup;
     memset(plane->rgba_buffer, 0, sizeof(plane->rgba_buffer));
     memset(plane->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY,
            sizeof(plane->top_layer_buffer));
@@ -1509,11 +1554,12 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
     return compose_verified_priority_stack(plane, fbs, fbs_size, vram, vram_size,
         cram, cram_size, registers, registers_size, order,
         original_ymir_capture_verified, original_ymir_capture_verified,
-        vdp1_framebuffer_verified, receipt);
+        vdp1_framebuffer_verified, NULL, 0U, receipt);
 }
 
-int nexus_v1_vdp2_scene_compose_gameplay(
+static int compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
     Nexus_V1_Vdp2SceneGameplayReceipt result = {0};
@@ -1540,7 +1586,8 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     if (!compose_verified_priority_stack(plane, fbs,
             NEXUS_V1_SATURN_VDP1_VRAM_BYTES, input->vram, input->vram_size,
             input->cram, input->cram_size, input->registers, input->registers_size,
-            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1, &stack_receipt)) {
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
+            rows, row_count, &stack_receipt)) {
         goto done;
     }
     memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
@@ -1557,6 +1604,22 @@ done:
     free(fbs);
     *receipt = result;
     return ok;
+}
+
+int nexus_v1_vdp2_scene_compose_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    return compose_gameplay(output, input, NULL, 0U, receipt);
+}
+
+int nexus_v1_vdp2_scene_compose_gameplay_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!rows || !row_count || !row_state_verified) return 0;
+    return compose_gameplay(output, input, rows, row_count, receipt);
 }
 
 int nexus_v1_vdp2_scene_render_gameplay(

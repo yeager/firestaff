@@ -1437,6 +1437,27 @@ int main(int argc, char **argv)
                                                         &work, &hud, &gameplay, &hud_receipt) ||
                                                     memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
                                                     return 140;
+                                                {
+                                                    const uint8_t *r = game_display.registers;
+                                                    Nexus_V1_Vdp2YmirNbg0RowState row = {0};
+                                                    row.row_count = NEXUS_FB_H;
+                                                    row.scroll_h_11_8 = (((uint32_t)r[0x70] << 8 | r[0x71]) & 0x7ffU) << 8 | r[0x72];
+                                                    row.scroll_v_11_8 = (((uint32_t)r[0x74] << 8 | r[0x75]) & 0x7ffU) << 8 | r[0x76];
+                                                    row.increment_h_8_8 = (uint16_t)((((unsigned)r[0x78] << 8 | r[0x79]) & 7U) << 8 | r[0x7a]);
+                                                    row.increment_v_8_8 = (uint16_t)((((unsigned)r[0x7c] << 8 | r[0x7d]) & 7U) << 8 | r[0x7e]);
+                                                    hud.nbg0_rows = &row; hud.nbg0_row_count = 1;
+                                                    hud.nbg0_rows_verified = 1;
+                                                    memset(a.camera, 0, sizeof(a.camera));
+                                                    memset(a.screen, 0, sizeof(a.screen));
+                                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                        !nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                            &work, &hud, &gameplay, &hud_receipt) ||
+                                                        memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                        return 141;
+                                                    hud.nbg0_rows = NULL; hud.nbg0_row_count = 0;
+                                                    hud.nbg0_rows_verified = 0;
+                                                }
                                                 rendered_display.display = work.surface;
                                             }
                                             saved_hud = hud_receipt;

@@ -147,6 +147,27 @@ int main(void)
             }
         }
     }
+    {
+        Nexus_V1_Vdp2YmirNbg0RowState row = {0};
+        row.row_count = NEXUS_FB_H;
+        row.scroll_h_11_8 = (uint32_t)((registers[0x70] << 8U) | registers[0x71]) << 8U |
+                            registers[0x72];
+        row.scroll_v_11_8 = (uint32_t)((registers[0x74] << 8U) | registers[0x75]) << 8U |
+                            registers[0x76];
+        row.increment_h_8_8 = (uint16_t)(((registers[0x78] << 8U | registers[0x79]) & 7U) << 8U |
+                                         registers[0x7a]);
+        row.increment_v_8_8 = (uint16_t)(((registers[0x7c] << 8U | registers[0x7d]) & 7U) << 8U |
+                                         registers[0x7e]);
+        hud.party_count = 2; hud.leader_slot = 0;
+        hud.nbg0_rows = &row; hud.nbg0_row_count = 1; hud.nbg0_rows_verified = 1;
+        if (!nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+            memcmp(frame, baseline, sizeof(*frame))) goto done;
+        memset(frame, 0x55, sizeof(*frame));
+        hud.nbg0_rows_verified = 0;
+        if (nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+            frame->rgba[0] != UINT32_C(0x55555555)) goto done;
+        hud.nbg0_rows = NULL; hud.nbg0_row_count = 0;
+    }
     puts("PASS: native party selection composes every supported HUD slot");
     puts("PASS: source STABG and leader marker reconstruct the retail HUD in the composed frame");
     result = 0;
