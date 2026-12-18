@@ -74,6 +74,15 @@ int nexus_v1_saturn_collision_fixed_response(unsigned mask,
 int nexus_v1_saturn_collision_last_probe_response(unsigned mask,
     uint16_t requested, uint16_t hit, uint16_t secondary, uint32_t *response);
 
+/* Resolve the source's angle response for masks 1, 2, 3, 8, 16 or 24.
+ * hits and secondary contain the five source words in probe order.
+ * 0xffff denotes an absent angle. scratch is the source word at stack
+ * offset 34, which the mask-8 branch reads. Return zero without changing
+ * response if the inputs or mask are unsupported. */
+int nexus_v1_saturn_collision_angle_response(unsigned mask, uint16_t requested,
+    const uint16_t *hits, const uint16_t *secondary, size_t count,
+    uint16_t scratch, uint32_t *response);
+
 /* Whether the source movement caller retries along a collision angle.
  * actor_mode is byte 1 of the source actor record. Other response handling
  * remains owned by the caller. */

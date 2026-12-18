@@ -3234,3 +3234,24 @@ Paired Ymir dispatch writes and response registers verify 150 live
 python3 -B scripts/verify_nexus_ymir_fixed_response.py \
   <capture>/dispatch <capture>/response <native-library>
 ```
+
+### Collision angle responses
+
+`nexus_v1_saturn_collision_angle_response` covers the source's six angle
+masks at `0x060192b2..0x060193fc`. It uses the five hit and secondary
+words in source order. The `scratch` input is the source word at stack
+offset 34, read by the mask-`0x08` branch. Its value must come from the
+source state. The helper does not establish that state's runtime owner.
+
+The paired Ymir traces verify 463 live responses for masks `0x08` and
+`0x10`. The remaining angle masks are covered by an optional SH-2
+instruction comparison using the authenticated high-WRAM capture.
+That comparison generates inputs to exercise the captured instructions.
+It requires Capstone.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_angle_responses.py \
+  <capture>/dispatch <capture>/9442 <capture>/angles <native-library>
+python3 -B scripts/verify_nexus_saturn_collision_angles.py \
+  <capture>/wram-hi.bin <native-library>
+```

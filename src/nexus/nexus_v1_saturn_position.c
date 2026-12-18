@@ -243,6 +243,51 @@ int nexus_v1_saturn_collision_last_probe_response(unsigned mask,
     return 1;
 }
 
+int nexus_v1_saturn_collision_angle_response(unsigned mask, uint16_t requested,
+    const uint16_t *hits, const uint16_t *secondary, size_t count,
+    uint16_t scratch, uint32_t *response)
+{
+    int32_t reference, a, b;
+    uint16_t selected, flags;
+    unsigned index;
+    if (!hits || !secondary || count < 5 || !response) return 0;
+    if (mask == 16)
+        return nexus_v1_saturn_collision_last_probe_response(mask, requested,
+            hits[4], secondary[4], response);
+    if (mask == 1 || mask == 2 || mask == 8) {
+        index = mask == 1 ? 0 : mask == 2 ? 1 : 3;
+        if (hits[index] == 0xffffU) return 0;
+        /* 060192b2..06019300 and 0601935e..060193a6 select
+         * the nearer of the hit angle and its perpendicular. */
+        reference = saturn_wrap_word((uint16_t)(requested +
+            (mask == 8 ? -0x1555 : 0x1555)));
+        a = saturn_wrap_word(hits[index]);
+        if (mask == 8) flags = scratch == 0xffffU ? 0x1a : 0x3a;
+        else flags = secondary[index] == 0xffffU ? 0x12 : 0x32;
+        selected = (uint16_t)(saturn_collision_axis_distance(reference, a + 0x4000) >=
+            saturn_collision_axis_distance(reference, a) ? a : a + 0x4000);
+    } else if (mask == 3 || mask == 24) {
+        index = mask == 3 ? 0 : 3;
+        if (hits[index] == 0xffffU || hits[index + 1] == 0xffffU) return 0;
+        a = saturn_wrap_word(hits[index]);
+        b = saturn_wrap_word(hits[index + 1]);
+        /* 06019310..0601935c and 060193ac..060193fc compare
+         * the two source angles against the adjusted request. */
+        if (mask == 3) {
+            flags = secondary[0] == 0xffffU && secondary[1] == 0xffffU ? 0x12 : 0x32;
+            reference = saturn_wrap_word((uint16_t)(requested + 0x1555U));
+        } else {
+            flags = secondary[3] == 0xffffU && secondary[4] == 0xffffU ? 0x1a : 0x3a;
+            reference = saturn_wrap_word((uint16_t)(requested - 0x1555U));
+        }
+        selected = (uint16_t)(a == b ||
+            saturn_collision_axis_distance(reference, a) <
+            saturn_collision_axis_distance(reference, b) ? a : b);
+    } else return 0;
+    *response = ((uint32_t)selected << 16) | flags;
+    return 1;
+}
+
 int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode)
 {
     /* SH-2 06018d7c..06018d94 enters the angle retry only when

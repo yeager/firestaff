@@ -73,6 +73,28 @@ int main(void)
             CHECK(!nexus_v1_saturn_collision_fixed_response(4, secondary, 2, &response));
             CHECK(response == 0x22);
         }
+        {
+            uint16_t hits[5], secondary[5] = {0xffff, 0xffff, 0xffff, 0xffff, 0xffff};
+            uint32_t response = 123;
+            unsigned i;
+            static const unsigned masks[] = {1, 2, 3, 8, 16, 24};
+            static const uint32_t expected[] = {
+                0x40000012U, 0x40000012U, 0x40000012U, 0x3aU, 0x1aU, 0x1aU
+            };
+            for (i = 0; i < sizeof(masks) / sizeof(masks[0]); ++i) {
+                unsigned j;
+                for (j = 0; j < 5; ++j)
+                    hits[j] = masks[i] & (1U << j) ? (uint16_t)(j * 0x4000U) : 0xffffU;
+                CHECK(nexus_v1_saturn_collision_angle_response(masks[i], 0x1234,
+                    hits, secondary, 5, 2, &response));
+                CHECK(response == expected[i]);
+            }
+            CHECK(!nexus_v1_saturn_collision_angle_response(4, 0, hits, secondary,
+                5, 0, &response));
+            CHECK(!nexus_v1_saturn_collision_angle_response(24, 0, hits, secondary,
+                4, 0, &response));
+            CHECK(response == 0x1aU);
+        }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));
