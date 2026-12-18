@@ -251,6 +251,9 @@ static void check_f31j_ank_rows(void)
           "F31J F0646 wraps at the last space");
     CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34("\x82\xa0", rows) == 0,
           "F31J JIS requires the original ROM font");
+    CHECK(csb_v1_runtime_format_f31j_ank_rows_pc34("\x1b" "ABC", rows) == 0 &&
+          rows[0][0] == 0,
+          "F0818 leading ESC requires the Japanese ROM path");
 }
 
 static void check_f0646_rows(void)

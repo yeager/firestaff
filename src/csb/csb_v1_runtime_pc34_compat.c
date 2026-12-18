@@ -5351,11 +5351,11 @@ int csb_v1_runtime_text_row_active_pc34(
 int csb_v1_runtime_format_f31j_ank_rows_pc34(const char *text, char rows[4][128])
 {
     int count = 0;
-    const unsigned char *p;
     if (!text || !rows) return 0;
     memset(rows, 0, 4u * 128u);
-    for (p = (const unsigned char *)text; *p; ++p)
-        if (*p >= 128) return 0; /* F0818 selects the ROM path. */
+    /* F0818 selects Japanese for a leading ESC as well as any high bit. */
+    if (csb_v1_f31j_f0818_is_japanese((const uint8_t *)text, strlen(text) + 1u))
+        return 0;
     while (*text) {
         size_t n = 0, space = (size_t)-1, take, consume;
         while (text[n] && text[n] != '\n') {
