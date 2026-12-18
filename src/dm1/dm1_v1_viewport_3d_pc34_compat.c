@@ -641,6 +641,15 @@ static void dm1_viewport_3d_notify_pre_square_draw(
     }
 }
 
+static void dm1_viewport_3d_notify_ceiling_pit(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int forward, int side)
+{
+    if (state->ceiling_pit_draw_callback)
+        state->ceiling_pit_draw_callback(state->ceiling_pit_draw_user_data,
+                                         square, forward, side);
+}
+
 /* ReDMCSB DUNVIEW.C F0128 lines 8466-8477 draw D4L, D4R, then D4C by
  * resolving relative map coordinates and calling F0115 with
  * F0162_DUNGEON_GetSquareFirstObject(...), M598/M599/M597 and
@@ -2565,6 +2574,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D1L, 1, -1);
         /* MEDIA720 F0122 draws C713/C714 after F0115. */
         if (!state->csb_defer_d1c_teleporter_field &&
             state->csb_native_door_floor_ornaments &&
@@ -2617,6 +2627,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D1R, 1, 1);
         /* MEDIA720 F0123 draws C713/C714 after F0115. */
         if (!state->csb_defer_d1c_teleporter_field &&
             state->csb_native_door_floor_ornaments &&
@@ -2664,6 +2675,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D1C, 1, 0);
         /* MEDIA720 F0124:7942-7956 draws the visible D1C teleporter
          * field in C712 after the open-square F0108/F0115 route. */
         if (!state->csb_defer_d1c_teleporter_field &&
@@ -2814,6 +2826,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (d0c_element == DM1_VP_ELEMENT_PIT)
                 (void)dm1_viewport_3d_draw_floor_pit_zone(
                     state, step->square, d0c_x, d0c_y, 57, 63, 0, 862);
+            dm1_viewport_3d_notify_ceiling_pit(state, step->square, 0, 0);
             /* F0127 draws the field after the F0115 thing pass. */
             if (state->csb_native_door_floor_ornaments &&
                 d0c_element == DM1_VP_ELEMENT_TELEPORTER)
@@ -2913,8 +2926,14 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 else if (step->square == DM1_VIEW_SQUARE_D0R)
                     (void)dm1_viewport_3d_draw_floor_pit_zone(
                         state, step->square, d0_x, d0_y, 56, 62, 1, 863);
+                dm1_viewport_3d_notify_ceiling_pit(state, step->square, 0,
+                    step->square == DM1_VIEW_SQUARE_D0L ? -1 : 1);
                 continue;
             }
+            if (d0_element != DM1_VP_ELEMENT_WALL &&
+                d0_element != DM1_VP_ELEMENT_STAIRS_SIDE)
+                dm1_viewport_3d_notify_ceiling_pit(state, step->square, 0,
+                    step->square == DM1_VIEW_SQUARE_D0L ? -1 : 1);
             /* F0125/F0126 draw C716/C717 after the F0115 thing pass.
              * Their pre-square callback has already drawn the things. */
             if (state->csb_native_door_floor_ornaments &&

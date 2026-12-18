@@ -1559,13 +1559,13 @@ static void test_native_d1_side_ceiling_pits(void)
         raw[4 * 7 + 2] = 0xac;
         calls = 0;
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-        check_int("ceiling.d1_sides.closed_fakewall_visible_field", calls, 0);
+        check_int("ceiling.d1_sides.visible_field_keeps_other_squares", calls, 2);
         raw[4 * 7 + 2] = 0x20;
     }
     raw[2 * 7 + 2] = 0x00;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d1_foreground_wall_excluded", calls, 0);
+    check_int("ceiling.d1_wall_keeps_other_squares", calls, 2);
 }
 
 static int test_d2c_ceiling_graphic(void *user, int index,
@@ -2149,13 +2149,13 @@ static void test_native_d1c_ceiling_pit(void)
         check_int("ceiling.d1c.closed_fakewall", calls, 0);
         raw[3 * 7 + 2] = 0xac;
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-        check_int("ceiling.d1c.visible_field_deferred", calls, 0);
+        check_int("ceiling.d1c.visible_field_has_ceiling", calls, 1);
         raw[3 * 7 + 2] = 0x20;
         calls = 1;
     }
     raw[3 * 7 + 3] |= 0x10;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d1c.foreground_unsupported", calls, 1);
+    check_int("ceiling.d1c.foreground_keeps_ceiling", calls, 2);
 }
 
 static void test_native_d0_side_ceiling_pits(void)
@@ -2225,7 +2225,7 @@ static void test_native_d0_side_ceiling_pits(void)
     raw[2 * 7 + 3] = 0xac;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.visible_teleporter_deferred", calls, 0);
+    check_int("ceiling.visible_teleporter_keeps_other_squares", calls, 3);
 
     /* F0125/F0126 draw F0112 for DOOR_SIDE, but neither front doors
      * nor either stairs orientation has a ceiling-pit call here.
@@ -2279,6 +2279,73 @@ static int test_d0_ceiling_field_geometry(void *user, int graphic, int zone,
 {
     TestD0CeilingField *r = user;
     return test_side_ceiling_geometry(&r->geometry, graphic, zone, width, height, x, y);
+}
+
+/* A nearer D0R floor must cover an overlapping D0L ceiling.
+ * The synthetic geometry deliberately places both bitmaps at one pixel. */
+static int test_d0_overlap_graphic(void *user, int graphic,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t ceiling[] = {7};
+    static const uint8_t floor[] = {9};
+    (void)user;
+    if (graphic == 68) *pixels = ceiling;
+    else if (graphic == 56 || graphic == 62) *pixels = floor;
+    else return 0;
+    *width = *height = 1;
+    return 1;
+}
+
+static int test_d0_overlap_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    int *calls = user;
+    if (!((graphic == 68 && zone == 870) ||
+          ((graphic == 56 || graphic == 62) && zone == 863)) ||
+        width != 1 || height != 1) return 0;
+    *calls |= graphic == 68 ? 1 : 2;
+    *x = 100;
+    *y = 30;
+    return 1;
+}
+
+static void test_native_d0_ceiling_before_nearer_floor(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime = {0};
+    CSB_V1_DungeonData dungeon = {0};
+    uint8_t raw[98], grid[49], screen[320 * 200];
+    int calls = 0;
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[49 + 2 * 7 + 3] = 0x48;
+    raw[4 * 7 + 3] = 0x48;
+    grid[3 * 7 + 4] = 0x48;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0_overlap_graphic;
+    cfg.floor_pit_geometry_callback = test_d0_overlap_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d0_overlap.passes", calls, 3);
+    check_int("ceiling.d0_overlap.nearer_floor", screen[30 * 320 + 100], 9);
 }
 
 static void test_native_d0_ceiling_teleporter(void)
@@ -4205,7 +4272,7 @@ static void test_native_d0c_ceiling_pit(void)
     raw[3 * 7 + 3] |= 0x10;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d0c.pit_with_things_excluded", calls, 0);
+    check_int("ceiling.d0c.pit_with_things", calls, 1);
     /* F0127 draws the ceiling for both stair orientations. F0172
      * selects front when bit 3 differs from the facing parity. */
     raw[3 * 7 + 3] = 0x68;
@@ -4220,7 +4287,7 @@ static void test_native_d0c_ceiling_pit(void)
     raw[3 * 7 + 3] = 0x78;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d0c.stairs_with_things_excluded", calls, 0);
+    check_int("ceiling.d0c.stairs_with_things", calls, 1);
     /* F0127 reaches F0112 for both fakewall states. A fakewall can
      * close while the party occupies this square. */
     raw[3 * 7 + 3] = 0xc4;
@@ -4247,7 +4314,7 @@ static void test_native_d0c_ceiling_pit(void)
     raw[3 * 7 + 3] = 0xbc;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d0c.teleporter_with_things_excluded", calls, 0);
+    check_int("ceiling.d0c.teleporter_with_things", calls, 1);
     /* F0172 normalizes a closed pit to corridor, regardless of its
      * invisible bit. The upper-map open pit remains visible. */
     for (int invisible = 0; invisible <= 1; ++invisible) {
@@ -4317,16 +4384,17 @@ static void test_native_d0c_door_ceiling(void)
     raw[200] = 0; raw[201] = 4; /* another thing follows the door */
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d0c.door_with_objects_excluded", calls, 0);
+    check_int("ceiling.d0c.door_with_objects", calls, 1);
     raw[200] = 0xfe; raw[201] = 0xff;
     raw[240 + 3 * 7 + 3] = 0x98; /* C17 front door */
+    calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("ceiling.d0c.front_door.geometry", calls, 1);
     check_int("ceiling.d0c.front_door.pixel", screen[27], 7);
     raw[200] = 0; raw[201] = 4;
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d0c.front_door_with_objects_excluded", calls, 0);
+    check_int("ceiling.d0c.front_door_with_objects", calls, 1);
 }
 
 static int test_side_teleporter_then_object(
@@ -10860,6 +10928,7 @@ int main(void)
     test_native_d1c_door_floor_ornament();
     test_native_d1c_ceiling_pit();
     test_native_d0_side_ceiling_pits();
+    test_native_d0_ceiling_before_nearer_floor();
     test_native_d0_ceiling_teleporter();
     test_native_d3c_front_stairs();
     /* ReDMCSB DUNVIEW.C:820 G0191 includes D1R as its eleventh entry. */

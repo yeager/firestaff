@@ -1059,6 +1059,7 @@ typedef struct {
     DM1_ViewportPreSquareDrawCallback pre_square_draw_callback;
     void *pre_square_draw_user_data;
 
+
     /* Optional expanded GRAPHICS.DAT pixel provider.  The callback returns
      * one byte per pixel, as M11_AssetLoader_Load does after IMG3 expansion. */
     DM1_ViewportGraphicProviderCallback graphic_provider_callback;
@@ -1124,6 +1125,11 @@ typedef struct {
     void *front_wall_portrait_user_data;
     DM1_ViewportAlcoveObjectsCallback alcove_objects_callback;
     void *alcove_objects_user_data;
+
+    /* Optional F0112 extension, called after the square floor and before
+     * its field/thing pass on the D0/D1 corridor and pit routes. */
+    DM1_ViewportPreSquareDrawCallback ceiling_pit_draw_callback;
+    void *ceiling_pit_draw_user_data;
 } DM1_Viewport3DState;
 
 /* ────────────────────────────────────────────────────────────────────────────

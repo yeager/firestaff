@@ -4705,86 +4705,6 @@ static void csb_v1_viewport_draw_native_d2_side_ceiling_pits(
     }
 }
 
-/* F0122/F0123 DUNVIEW.C:7533,7701 draw F0112 before
- * F0115. MEDIA720 uses C066 in C867 on the left and the same bitmap
- * flipped in C869 on the right. C696 owns native placement.
- * This late pass admits empty foreground corridors only. */
-static void csb_v1_viewport_draw_native_d1_side_ceiling_pits(
-    CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
-{
-    const CSB_V1_RuntimeProfile *runtime;
-    const CSB_V1_DungeonData *dungeon;
-    const uint8_t *pixels = NULL;
-    int sx, sy, above, raw, width = 0, height = 0, ox, oy;
-    if (!cfg || !(runtime = cfg->runtime_profile) ||
-        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
-        runtime->party_dir != dir || runtime->party_x != x ||
-        runtime->party_y != y || !cfg->viewport_pixels ||
-        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
-        !cfg->graphic_provider_callback || !cfg->floor_pit_geometry_callback ||
-        cfg->post_teleport_projectile_handoff_count) return;
-    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
-        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    for (int forward = 0; forward <= 1; ++forward) {
-        for (int side = -1; side <= 1; ++side) {
-            csb_v1_viewport_runtime_map_from_relative(
-                dir, x, y, forward, side, &sx, &sy);
-            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-            if (raw < 0 || (raw & 0x10)) return;
-            /* F0122/F0123 reach F0112 through the corridor branch.
-             * F0122/F0123 also fall through from open pits to F0112.
-             * F0172 DUNGEON.C:2628-2692 normalizes closed pits,
-             * open fakewalls and invisible/closed teleporters to corridors.
-             * Keep visible fields and things in the per-square compositor. */
-            if (((raw >> 5) & 7) != 1) {
-                int type = (raw >> 5) & 7;
-                if (!forward || (type != 2 &&
-                    (type != 6 || !(raw & 0x04)) &&
-                    (type != 5 || (raw & 0x0c) == 0x0c))) return;
-            }
-        }
-    }
-    if (cfg->runtime_explosions) {
-        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
-            if (cfg->runtime_explosions->entries[i].reserved0 &&
-                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
-    }
-    if (cfg->runtime_projectiles) {
-        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
-            if (cfg->runtime_projectiles->entries[i].reserved3 &&
-                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
-    }
-    for (int side = -1; side <= 1; side += 2) {
-        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, side, &sx, &sy);
-        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
-            dungeon, runtime->current_level, -1, &sx, &sy);
-        if (above < 0) continue;
-        raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
-        if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) continue;
-        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-                66, &pixels, &width, &height) || !pixels ||
-            width <= 0 || height <= 0 || width > 224 || height > 136 ||
-            !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
-                66, side < 0 ? 867 : 869, width, height, &ox, &oy) ||
-            ox < -224 || oy < -136 || ox >= 224 || oy >= 136) continue;
-        for (int py = 0; py < height; ++py) {
-            int dy = oy + py;
-            if (dy < 0 || dy >= 136) continue;
-            for (int px = 0; px < width; ++px) {
-                int dx = ox + px;
-                int source_x = side > 0 ? width - 1 - px : px;
-                uint8_t pixel = pixels[py * width + source_x];
-                if (dx >= 0 && dx < 224 && pixel != 10)
-                    cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
-            }
-        }
-    }
-}
-
 /* F0121 DUNVIEW.C:7365-7368 calls F0112 for D2C before
  * F0115. MEDIA720 uses C065 in C865. F0112:4360-4470 checks the
  * corresponding upper-map square for an open pit. The native C696
@@ -4933,91 +4853,6 @@ static void csb_v1_viewport_draw_native_d2c_ceiling_pit(
     }
 }
 
-/* F0124 DUNVIEW.C:7928-7936 calls F0112 for D1C before
- * F0115. MEDIA720 uses C067 in C868. F0112:4360-4470 checks the
- * corresponding upper-map square for an open pit. The native C696
- * geometry owns placement. Restrict this late pass to empty corridors
- * without foreground things or fields that would occlude the ceiling. */
-static void csb_v1_viewport_draw_native_d1c_ceiling_pit(
-    CSB_V1_ViewportConfig *cfg, int dir, int x, int y, int defer_field)
-{
-    const CSB_V1_RuntimeProfile *runtime;
-    const CSB_V1_DungeonData *dungeon;
-    const uint8_t *pixels = NULL;
-    int sx, sy, above, raw, width = 0, height = 0, ox, oy;
-    if (!cfg || !(runtime = cfg->runtime_profile) ||
-        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
-        runtime->party_dir != dir || runtime->party_x != x ||
-        runtime->party_y != y || !cfg->viewport_pixels ||
-        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
-        !cfg->graphic_provider_callback || !cfg->floor_pit_geometry_callback ||
-        cfg->post_teleport_projectile_handoff_count) return;
-    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
-        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    /* F0124:7912-7936 falls through from the pit floor blit to
-     * F0108/F0112, even for an open pit (BUG0_64). F0172 also
-     * normalizes open fakewalls and invisible/closed teleporters to
-     * corridors. Leave visible fields and things to the compositor. */
-    for (int side = -1; side <= 1; ++side) {
-        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
-        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-        if (raw < 0 || ((raw >> 5) & 7) != 1 || (raw & 0x10)) return;
-    }
-    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
-    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-    if (raw < 0 || (raw & 0x10)) return;
-    {
-        int type = (raw >> 5) & 7;
-        /* F0172:2694 classifies stairs by their axis relative to
-         * direction. F0124 draws front stairs then jumps to T0124017,
-         * which calls F0112 for the ceiling pit. */
-        int front_stairs = type == 3 && ((raw >> 3) & 1) != (dir & 1);
-        if (type != 1 && type != 2 && !front_stairs &&
-            !(type == 6 && (raw & 0x04)) &&
-            !(type == 5 && ((raw & 0x0c) != 0x0c || defer_field))) return;
-    }
-    if (cfg->runtime_explosions) {
-        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
-            if (cfg->runtime_explosions->entries[i].reserved0 &&
-                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
-    }
-    if (cfg->runtime_projectiles) {
-        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
-            if (cfg->runtime_projectiles->entries[i].reserved3 &&
-                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
-    }
-    csb_v1_viewport_runtime_map_from_relative(dir, x, y, 1, 0, &sx, &sy);
-    above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
-        dungeon, runtime->current_level, -1, &sx, &sy);
-    if (above < 0) return;
-    raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
-    if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return;
-    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-            67, &pixels, &width, &height) || !pixels ||
-        width <= 0 || height <= 0 || width > 224 || height > 136 ||
-        !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
-            67, 868, width, height, &ox, &oy) ||
-        ox < -224 || oy < -136 || ox >= 224 || oy >= 136) return;
-    for (int sy_pixel = 0; sy_pixel < height; ++sy_pixel) {
-        int dy = oy + sy_pixel;
-        if (dy < 0 || dy >= 136) continue;
-        for (int sx_pixel = 0; sx_pixel < width; ++sx_pixel) {
-            int dx = ox + sx_pixel;
-            uint8_t pixel = pixels[sy_pixel * width + sx_pixel];
-            if (dx >= 0 && dx < 224 && pixel != 10)
-                cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
-        }
-    }
-}
-
-/* ReDMCSB DUNVIEW.C F0125/F0126/F0127 call F0112 for D0L,
- * D0R and D0C before F0115. F0112:4360-4470 tests the corresponding
- * upper-map open pit. MEDIA720 uses C068/C870, flipped C068/C872,
- * and C069/C871 respectively, with C10 transparency. C696 owns placement. */
 /* F0125/F0126 call F0112 before F0113. Admit a single side
  * teleporter with an open ceiling pit only when all D0 squares are
  * otherwise empty and no other ceiling pit can overlap the deferred field. */
@@ -5061,18 +4896,20 @@ static int csb_v1_viewport_single_d0_teleporter_ceiling(
     return selected && pits == selected + 2;
 }
 
-static void csb_v1_viewport_draw_native_d0_ceiling_pits(
-    CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+/* F0112 checks the square immediately above the current square. The
+ * shared renderer calls this after its floor pass and before F0115/F0113. */
+static void csb_v1_viewport_draw_square_ceiling_pit(
+    void *user_data, DM1_ViewSquareIndex square, int forward, int side)
 {
+    CSB_V1_ViewportConfig *cfg = user_data;
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
     const uint8_t *pixels = NULL;
-    int ax = x, ay = y, above, raw, width = 0, height = 0, ox, oy;
+    int sx, sy, above, raw, width = 0, height = 0, ox, oy;
+    int graphic, zone;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
-        runtime->party_dir != dir || runtime->party_x != x ||
-        runtime->party_y != y || !cfg->viewport_pixels ||
-        cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
+        !cfg->viewport_pixels || cfg->viewport_stride < DM1_VIEWPORT_WIDTH ||
         !cfg->graphic_provider_callback || !cfg->floor_pit_geometry_callback)
         return;
     if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
@@ -5081,107 +4918,55 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    /* F0127 calls F0112 after its switch, including the stair, pit
-     * and side-door frame branches (DUNVIEW.C:8185-8294). C17 has
-     * no D0C frame branch, but still reaches F0112. A teleporter's
-     * F0113 field follows F0115 at the end of F0127. A door-only list
-     * has no F0115 sprite to occlude. Other lists require the
-     * per-square compositor. */
-    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
+    switch (square) {
+    case DM1_VIEW_SQUARE_D1L: graphic = 66; zone = 867; break;
+    case DM1_VIEW_SQUARE_D1C: graphic = 67; zone = 868; break;
+    case DM1_VIEW_SQUARE_D1R: graphic = 66; zone = 869; break;
+    case DM1_VIEW_SQUARE_D0L: graphic = 68; zone = 870; break;
+    case DM1_VIEW_SQUARE_D0C: graphic = 69; zone = 871; break;
+    case DM1_VIEW_SQUARE_D0R: graphic = 68; zone = 872; break;
+    default: return;
+    }
+    csb_v1_viewport_runtime_map_from_relative(runtime->party_dir,
+        runtime->party_x, runtime->party_y, forward, side, &sx, &sy);
+    raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
     if (raw < 0) return;
-    if (((raw >> 5) & 7) == 4) {
-        int thing = csb_v1_dungeon_get_first_thing(
-            dungeon, runtime->current_level, x, y);
-        int type, size;
-        if (!(raw & 0x10) || thing < 0 ||
-            !csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
-                                              &type, NULL, &size) ||
-            type != 0 || size < 4 ||
-            csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon,
-                                                     (uint16_t)thing) != 0xfffeu)
-            return;
-    } else {
+    {
         int type = (raw >> 5) & 7;
-        /* F0127 DUNVIEW.C:8170-8294 calls F0112 after its switch,
-         * including when F0172 normalizes a fakewall to corridor or wall.
-         * A fakewall can close on the party while it occupies this square. */
-        if (type != 1 && type != 2 && type != 3 && type != 5 && type != 6)
-            return;
-        if (raw & 0x10) {
-            /* F0112 precedes F0115 for D0C. The overlay pass follows
-             * this ceiling pass. Admit only a completely bounded D0C
-             * overlay plan, so earlier squares cannot cover the ceiling. */
-            CSB_V1_ViewportRuntimeThingOverlay overlays[80];
-            size_t count = csb_v1_viewport_runtime_collect_thing_overlays(
-                runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
-            if (!count || count > sizeof(overlays) / sizeof(overlays[0]))
-                return;
-            for (size_t i = 0; i < count; ++i)
-                if (overlays[i].forward != 0 || overlays[i].side != 0)
-                    return;
-        }
-    }
-    for (int side = -1; side <= 1; side += 2) {
-        int sx, sy;
-        csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);
-        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
-        /* F0172 converts closed/invisible teleporters to corridors.
-         * Visible fields require separate ordering. */
-        if (raw < 0 || (raw & 0x10) ||
-            (((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c &&
-             !csb_v1_viewport_single_d0_teleporter_ceiling(cfg, dir, x, y))) return;
-    }
-    if (cfg->runtime_explosions) {
-        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
-            if (cfg->runtime_explosions->entries[i].reserved0 &&
-                cfg->runtime_explosions->entries[i].slotIndex >= 0) return;
-    }
-    if (cfg->runtime_projectiles) {
-        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
-            if (cfg->runtime_projectiles->entries[i].reserved3 &&
-                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
-    }
-    for (int side = -1; side <= 1; ++side) {
-        int graphic = side == 0 ? 69 : 68;
-        int zone = side < 0 ? 870 : side > 0 ? 872 : 871;
-        if (side) {
-            csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &ax, &ay);
-            raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, ax, ay);
-            /* F0125/F0126 (DUNVIEW.C:7978-8062,8081-8162)
-             * call F0112 for PIT, CORRIDOR, DOOR_SIDE and TELEPORTER.
-             * STAIRS_SIDE returns before it, and neither STAIRS_FRONT
-             * nor DOOR_FRONT has a side-square case. F0172 classifies
-             * DOOR_SIDE when bit 3 equals the direction parity. */
-            if (raw < 0 || ((raw >> 5) & 7) == 0 ||
-                (((raw >> 5) & 7) == 6 && !(raw & 0x04)) ||
-                ((raw >> 5) & 7) == 3 ||
-                (((raw >> 5) & 7) == 4 && ((raw >> 3) & 1) != (dir & 1)))
-                continue;
-        } else {
-            ax = x;
-            ay = y;
-        }
-        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
-            dungeon, runtime->current_level, -1, &ax, &ay);
-        if (above < 0) continue;
-        raw = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
-        if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) continue;
-        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-                graphic, &pixels, &width, &height) || !pixels ||
-            width <= 0 || height <= 0 || width > 224 || height > 136 ||
-            !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
-                graphic, zone, width, height, &ox, &oy) ||
-            ox < -224 || oy < -136 || ox >= 224 || oy >= 136) continue;
-        for (int sy = 0; sy < height; ++sy) {
-            int dy = oy + sy;
-            if (dy < 0 || dy >= 136) continue;
-            for (int sx = 0; sx < width; ++sx) {
-                int dx = ox + sx;
-                int source_x = side > 0 ? width - 1 - sx : sx;
-                uint8_t pixel = pixels[sy * width + source_x];
-                if (dx >= 0 && dx < 224 && pixel != 10)
-                    cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
+        int orientation = (raw >> 3) & 1;
+        /* F0127 calls F0112 unconditionally after the switch. */
+        if (square != DM1_VIEW_SQUARE_D0C) {
+            if (type == 0) return;
+            if (forward == 1) {
+                if (type == 3 && (side || orientation == (runtime->party_dir & 1))) return;
+                if (type == 4 && orientation != (runtime->party_dir & 1)) return;
+            } else if (side) {
+                if (type == 3 || (type == 4 && orientation != (runtime->party_dir & 1))) return;
             }
+            if (type == 6 && !(raw & 0x04)) return;
+        }
+    }
+    above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+        dungeon, runtime->current_level, -1, &sx, &sy);
+    if (above < 0) return;
+    raw = csb_v1_dungeon_get_raw_square(dungeon, above, sx, sy);
+    if (raw < 0 || ((raw >> 5) & 7) != 2 || !(raw & 0x08)) return;
+    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+            graphic, &pixels, &width, &height) || !pixels ||
+        width <= 0 || height <= 0 || width > 224 || height > 136 ||
+        !cfg->floor_pit_geometry_callback(cfg->floor_pit_geometry_user_data,
+            graphic, zone, width, height, &ox, &oy) ||
+        ox < -224 || oy < -136 || ox >= 224 || oy >= 136) return;
+    for (int py = 0; py < height; ++py) {
+        int dy = oy + py;
+        if (dy < 0 || dy >= 136) continue;
+        for (int px = 0; px < width; ++px) {
+            int dx = ox + px;
+            int source_x = square == DM1_VIEW_SQUARE_D1R ||
+                           square == DM1_VIEW_SQUARE_D0R ? width - 1 - px : px;
+            uint8_t pixel = pixels[py * width + source_x];
+            if (dx >= 0 && dx < 224 && pixel != 10)
+                cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
         }
     }
 }
@@ -7667,6 +7452,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     /* The existing D1 suppression flag also guards D2C. The admission
      * checks exclude every other visible field before enabling it. */
     vp.csb_defer_d1c_teleporter_field = deferred_field_pass != 0;
+    vp.ceiling_pit_draw_callback = csb_v1_viewport_draw_square_ceiling_pit;
+    vp.ceiling_pit_draw_user_data = cfg;
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
@@ -7674,10 +7461,6 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         deferred_field_pass >= 7);
     csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,
         deferred_field_pass == 6 || deferred_field_pass == 10);
-    csb_v1_viewport_draw_native_d1_side_ceiling_pits(cfg, party_dir, party_x, party_y);
-    csb_v1_viewport_draw_native_d1c_ceiling_pit(cfg, party_dir, party_x, party_y,
-        vp.csb_defer_d1c_teleporter_field);
-    csb_v1_viewport_draw_native_d0_ceiling_pits(cfg, party_dir, party_x, party_y);
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);
     if (deferred_field_pass) interleave = deferred_field_pass;
