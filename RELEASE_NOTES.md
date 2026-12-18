@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga action-menu labels and compass, water-skin and bones panels.
+
 - Advance native Theron regional indexed operations and live ADPCM transfers.
 - Add comparison of the selected New Game title state against reference captures.
 

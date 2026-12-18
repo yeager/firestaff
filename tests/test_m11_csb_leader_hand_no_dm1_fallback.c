@@ -817,7 +817,9 @@ static void check_amiga_object_description(void)
     }
     view->csbAmigaLayout696 = layout;
     view->csbAmigaLayout696Size = sizeof(layout);
-    font['R'] = font['W'] = 0x10;
+    font['R'] = font['W'] = font['P'] = font['N'] = font['E'] = font['S'] = 0x10;
+    font['('] = 0x10; font['A'] = 0x08; font['F'] = 0x04;
+    font['G'] = 0x10; font['H'] = 0x08; font['I'] = 0x04; font['J'] = 0x02; font['O'] = 0x04;
     check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
           "install description font");
     view->originalFontAvailable = 1;
@@ -850,6 +852,85 @@ static void check_amiga_object_description(void)
           frame[85*320+80] == 3 && frame[87*320+106] == 4 &&
           frame[94*320+111] == 6 && frame[97*320+134] == 13 && frame[88*320+108] == 13,
           "F0342 native panel, circle, name and F0335 weight");
+    /* F0033 selects compass icon 0..3 from the party direction.
+     * F0342 prints facing before weight, each at the C556 cursor. */
+    write_u16(raw+34, 0);
+    for (int dir = 0; dir < 4; ++dir) {
+        profile->runtime.party_dir = dir;
+        strcpy(profile->runtime.object_names[dir], "COMPASS");
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+              frame[88*320+108] == 13 && frame[88*320+186] == 13 &&
+              frame[95*320+108] == 13,
+              "F0342 compass facing and weight rows");
+    }
+    /* F0342 reads the two-bit waterskin charge for four distinct
+     * F0335 status lines, followed by the weight. */
+    {
+        unsigned subtype;
+        for (subtype = 0; subtype <= 52; ++subtype) {
+            write_u16(raw+34, subtype);
+            if (csb_v1_runtime_object_icon_index(&profile->runtime, thing) == 8) break;
+        }
+        check(subtype <= 52, "find waterskin fixture");
+        strcpy(profile->runtime.object_names[8], "WATER");
+        strcpy(profile->runtime.object_names[9], "WATERSKIN");
+        for (unsigned charge = 0; charge < 4; ++charge) {
+            int second_pixel = charge == 0 ? 0 : charge == 3 ? 2 : 1;
+            write_u16(raw+34, subtype | (charge << 14));
+            memset(frame, 0xee, sizeof(frame));
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                  frame[88*320+108] == 13 && frame[88*320+114+second_pixel] == 13 &&
+                  frame[95*320+108] == 13, "F0342 waterskin fullness and weight");
+        }
+    }
+    /* F0342 selects the champion by the bones' two-bit charge. */
+    {
+        static const char *const names[4] = {"G", "H", "I", "J"};
+        int subtype = -1;
+        for (int i = 0; i <= 52; ++i) {
+            write_u16(raw+34, (unsigned)i);
+            if (csb_v1_runtime_object_icon_index(&profile->runtime, thing) == 147) {
+                subtype = i;
+                break;
+            }
+        }
+        check(subtype >= 0, "find champion bones");
+        if (subtype >= 0) {
+            profile->runtime.party_state_valid = 1;
+            strcpy(profile->runtime.object_names[147], "BONES");
+            for (int i = 0; i < 4; ++i)
+                strcpy(profile->runtime.party_state.Champions[i].Name, names[i]);
+            for (int i = 0; i < 4; ++i) {
+                write_u16(raw+34, (unsigned)subtype | ((unsigned)i << 14));
+                memset(frame, 0xee, sizeof(frame));
+                check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                      frame[97*320+134+i] == 13,
+                      "F0342 named bones panel");
+            }
+            {
+                unsigned char language[512];
+                size_t used = 0;
+                profile->variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+                profile->amiga_language_index = 1;
+                strcpy(profile->runtime.object_names[147], "OS");
+                for (int i = 0; i < 136; ++i) {
+                    const char *entry = i == 37 ? "WEIGHS " : i == 38 ? "." :
+                                        i == 39 ? " KG." : "X";
+                    size_t n = strlen(entry) + 1;
+                    memcpy(language + used, entry, n);
+                    used += n;
+                }
+                check(csb_v1_runtime_load_language_texts_c700(&profile->runtime, language, used),
+                      "install bones multilingual labels");
+                write_u16(raw+34, (unsigned)subtype);
+                memset(frame, 0xee, sizeof(frame));
+                check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                      frame[97*320+136] == 13 && frame[97*320+152] == 13,
+                      "F0342 French puts object before champion");
+            }
+        }
+    }
     view->v1EyePressActive = 0;
     memset(frame, 0xee, sizeof(frame));
     check(!m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
@@ -859,8 +940,58 @@ done:
     free(view); free(profile);
 }
 
+extern int m11_csb_draw_amiga_active_action_menu(
+    const M11_GameViewState *, const CSB_V1_BootProfile *,
+    unsigned char *, int, int) __attribute__((weak));
+static void check_amiga_active_action_menu(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char frame[320*200], panel[87*45], font[M11_FONT_BITMAP_BYTES] = {0};
+    if (!view || !profile || !m11_csb_draw_amiga_active_action_menu) {
+        check(0, "F0387 native Amiga action menu");
+        free(view); free(profile); return;
+    }
+    font['N'] = font['A'] = font['B'] = font['C'] = 0x10;
+    check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+          "install action menu font");
+    view->originalFontAvailable = 1;
+    view->actingChampionOrdinal = 1;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 1;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    strcpy(profile->runtime.party_state.Champions[0].Name, "N");
+    profile->runtime.action_set_table_valid = 1;
+    profile->runtime.action_name_table_valid = 1;
+    profile->runtime.action_sets[2][0] = 1;
+    profile->runtime.action_sets[2][1] = 2;
+    profile->runtime.action_sets[2][2] = 3;
+    strcpy(profile->runtime.action_names[1], "A");
+    strcpy(profile->runtime.action_names[2], "B");
+    strcpy(profile->runtime.action_names[3], "C");
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize action menu graphics");
+    memset(panel, 7, sizeof(panel));
+    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 10, panel, 87, 45),
+          "install C010");
+    for (int rows = 1; rows <= 3; ++rows) {
+        profile->runtime.action_sets[2][1] = rows >= 2 ? 2 : 255;
+        profile->runtime.action_sets[2][2] = rows >= 3 ? 3 : 255;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_active_action_menu(view, profile, frame, 320, 200) &&
+              frame[79*320+235] == 0 && frame[89*320+241] == 4 &&
+              frame[(77+9+12*rows-1)*320+319] == 7 &&
+              (rows == 3 || frame[(77+9+12*rows)*320+319] == 0),
+              "F0387 clips C010 and paints native labels");
+    }
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+    free(view); free(profile);
+}
+
 int main(void)
 {
+    check_amiga_active_action_menu();
     check_amiga_object_description();
     check_amiga_scroll_panel();
     check_amiga_chest_panel_pixels();

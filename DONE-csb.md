@@ -1,3 +1,12 @@
+## CSB Amiga action and item panels (2026-12-18)
+
+PANEL.C F0342/F0335 selects the compass direction, water-skin charge
+label and champion name for bones. The native Amiga panel now uses
+those values and the source weight layout. F0387/F0768 selects the
+action-menu row zone and draws the actor and action labels. Focused
+tests cover the supported layouts with synthetic graphics. Original
+frame and font comparison remains open.
+
 ## CSB panel geometry and front-door visibility (2026-12-18)
 
 The Amiga scroll and object-description paths now share the F0635

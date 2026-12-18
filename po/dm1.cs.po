@@ -2560,6 +2560,7 @@ msgstr "HRA JE ZAMRZLÁ"
 #: src/engine/m11_game_view.c:98204 src/engine/m11_game_view.c:98222
 #: src/engine/m11_game_view.c:98485 src/engine/m11_game_view.c:98498
 #: src/engine/m11_game_view.c:98502 src/engine/m11_game_view.c:98547
+#: src/engine/m11_game_view.c:98656
 msgid "RESTART THIS GAME"
 msgstr "RESTARTOVAT TUTO HRU"
 
@@ -2666,5 +2667,6 @@ msgstr "RESTARTOVAT TUTO HRU"
 #: src/engine/m11_game_view.c:98205 src/engine/m11_game_view.c:98223
 #: src/engine/m11_game_view.c:98486 src/engine/m11_game_view.c:98499
 #: src/engine/m11_game_view.c:98503 src/engine/m11_game_view.c:98548
+#: src/engine/m11_game_view.c:98657
 msgid "QUIT GAME"
 msgstr "UKONČIT HRU"

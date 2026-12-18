@@ -14634,6 +14634,65 @@ static int m11_csb_draw_amiga_action_icons(
     return 1;
 }
 
+/* ACTIDRAW.C F0387 clears C011, clips C010 to the selected menu
+ * height, then F0768 prints the actor and three padded action rows.
+ * The native F0383 list determines the height and labels. */
+int m11_csb_draw_amiga_active_action_menu(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const M11_AssetSlot *panel;
+    const CSB_V1_Champion *champ;
+    DM1_V1_ActionListPc34 list;
+    DM1_V1_ActionListBuildReceiptPc34 receipt;
+    uint16_t hand;
+    int actor, set;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !profile->runtime.party_state_valid) return 0;
+    actor = (int)state->actingChampionOrdinal - 1;
+    if (actor < 0 || actor >= profile->runtime.party_state.ChampionCount ||
+        actor >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champ = &profile->runtime.party_state.Champions[actor];
+    if (!champ->CurrentHealth) return 0;
+    hand = champ->Slots[CSB_V1_SLOT_ACTION_HAND];
+    set = hand == THING_NONE ? 2 :
+        csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
+    memset(&list, 0, sizeof(list));
+    if (set <= 0 || !m11_csb_fmtowns_build_action_list_f0383(
+            profile, actor, (unsigned)set, &list, &receipt) ||
+        receipt.actionCount < 1 || receipt.actionCount > 3) return 0;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 10u);
+    if (!panel || !panel->pixels || panel->width != 87 || panel->height != 45)
+        return 0;
+    for (int row = 0; row < 3; ++row) {
+        unsigned action = list.actionIndices[row];
+        if (action != 255u && !csb_v1_runtime_action_name_c699(&profile->runtime, action)[0])
+            return 0;
+    }
+    m11_fill_rect(fb, width, height, 224, 77, 96, 45, 0u);
+    for (int y = 0; y < 9 + 12 * receipt.actionCount; ++y)
+        memcpy(fb + (size_t)(77+y) * (size_t)width + 233,
+               panel->pixels + (size_t)y * 87u, 87u);
+    for (int row = -1; row < 3; ++row) {
+        const char *label = row < 0 ? champ->Name :
+            list.actionIndices[row] == 255u ? "" :
+            csb_v1_runtime_action_name_c699(&profile->runtime, list.actionIndices[row]);
+        int ended = 0, x = row < 0 ? 235 : 241;
+        int y = row < 0 ? 79 : 89 + 12 * row;
+        int count = row < 0 ? 7 : 12;
+        for (int c = 0; c < count; ++c) {
+            unsigned char ch = !ended && *label ? (unsigned char)*label++ : ' ';
+            if (ch == ' ' && !*label) ended = 1;
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                                   x + 6*c, y, ch, row < 0 ? 0u : 4u,
+                                   row < 0 ? 4 : 0, 1);
+        }
+    }
+    return 1;
+}
+
 /* CHAMDRAW.C F0287 redraws three bottom-up bars in C195..C206.
  * C017 and the dungeon viewport do not contain these screen-space zones. */
 void m11_csb_draw_amiga_champion_bars(
@@ -15077,8 +15136,7 @@ int m11_csb_draw_amiga_scroll_panel(
     return 1;
 }
 
-/* Ordinary non-consumable junk. Compass, bones and consumables have
- * additional F0342 text and are deliberately left to their own paths. */
+/* F0342 ordinary junk, compasses, waterskins and champion bones. */
 int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
@@ -15086,7 +15144,7 @@ int m11_csb_draw_amiga_object_description(
     const M11_AssetSlot *panel, *circle;
     const char *name, *prefix, *decimal, *unit;
     uint16_t thing;
-    char weight_text[64];
+    char weight_text[64], detail_text[64] = {0}, bones_name[64];
     int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, english, n;
     size_t len;
     if (!state || !profile || !fb || width < 224 || height < 169 ||
@@ -15100,15 +15158,32 @@ int m11_csb_draw_amiga_object_description(
     if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
         THING_GET_TYPE(thing) != THING_TYPE_JUNK) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
-    if (icon < 14 || icon >= CSB_V1_OBJECT_NAME_COUNT || icon == 147 ||
-        (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) return 0;
+    if (icon < 0 || (icon > 3 && icon != 8 && icon != 9 && (icon < 14 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
+        (icon != 147 && (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)))))
+        return 0;
     name = profile->runtime.object_names[icon];
+    english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
+    if (icon == 147) {
+        /* PANEL.C F0342 uses the junk charge as the champion index.
+         * Multilingual French places the object name first. */
+        const unsigned char *record;
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int record_size, index;
+        record = csb_v1_dungeon_get_thing_record(dungeon, thing, NULL, NULL, &record_size);
+        if (!record || record_size < 4 || !profile->runtime.party_state_valid) return 0;
+        index = (record[3] >> 6) & 3;
+        const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[index];
+        n = !english && profile->amiga_language_index == 1u
+            ? snprintf(bones_name, sizeof(bones_name), "%s %.*s", name, 8, champ->Name)
+            : snprintf(bones_name, sizeof(bones_name), "%.*s %s", 8, champ->Name, name);
+        if (n <= 0 || (size_t)n >= sizeof(bones_name)) return 0;
+        name = bones_name;
+    }
     len = strlen(name);
     if (!len || len > 18u) return 0;
     weight = csb_v1_runtime_get_object_weight_pc34_compat(&profile->runtime, thing);
     if (weight < 0 || weight > 65535) return 0;
-    english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-              profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
     prefix = english ? "WEIGHS " : csb_v1_runtime_language_text_c700(&profile->runtime, 37u);
     decimal = english ? "." : csb_v1_runtime_language_text_c700(&profile->runtime, 38u);
     unit = english ? " KG." : csb_v1_runtime_language_text_c700(&profile->runtime, 39u);
@@ -15116,6 +15191,35 @@ int m11_csb_draw_amiga_object_description(
     n = snprintf(weight_text, sizeof(weight_text), "%s%d%s%d%s",
                  prefix, weight / 10, decimal, weight % 10, unit);
     if (n <= 0 || (size_t)n >= sizeof(weight_text)) return 0;
+    /* F0342 emits the compass direction before the F0335 weight line.
+     * F0033 has already adjusted the icon for the party direction. */
+    if (icon <= 3) {
+        static const char *const directions[] = {"NORTH", "EAST", "SOUTH", "WEST"};
+        static const unsigned int ids[] = {22u, 24u, 23u, 25u};
+        const char *label = english ? "PARTY FACING " :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 21u);
+        const char *direction = english ? directions[icon] :
+            csb_v1_runtime_language_text_c700(&profile->runtime, ids[icon]);
+        if (!label[0] || !direction[0]) return 0;
+        n = snprintf(detail_text, sizeof(detail_text), "%s%s", label, direction);
+        if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+    }
+    if (icon == 8 || icon == 9) {
+        static const char *const fullness[] = {
+            "(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"
+        };
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, &type, NULL, &size);
+        unsigned charge;
+        const char *label;
+        if (!record || type != THING_TYPE_JUNK || size < 4) return 0;
+        charge = record[3] >> 6;
+        label = english ? fullness[charge] :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 32u + charge);
+        n = snprintf(detail_text, sizeof(detail_text), "%s", label);
+        if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+    }
     if (!csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
             504, -1, 26, 26, &cx, &cy) ||
         !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
@@ -15135,7 +15239,8 @@ int m11_csb_draw_amiga_object_description(
         (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
             nx + c*6, 33+ny-1, (unsigned char)name[c], 13u, 12, 1);
     /* F0335 wraps at the last space at or before character 17. */
-    for (char *p = weight_text; *p; ) {
+    for (int line = 0; line < 2; ++line) {
+      for (char *p = line ? weight_text : detail_text; *p; ) {
         char *end = p + strlen(p), *next = end;
         if (end-p > 18) {
             next = p+17;
@@ -15148,6 +15253,7 @@ int m11_csb_draw_amiga_object_description(
                 tx+c*6, 33+ty-4, (unsigned char)p[c], 13u, 12, 1);
         ty += 7;
         p = next;
+      }
     }
     return 1;
 }
@@ -15486,6 +15592,9 @@ static int m11_csb_present_amiga_runtime_surface(
             framebuffer, framebuffer_width, framebuffer_height)) goto done;
     if (!m11_csb_draw_amiga_action_icons(state, profile, framebuffer,
                                           framebuffer_width, framebuffer_height)) goto done;
+    if (state->actingChampionOrdinal)
+        (void)m11_csb_draw_amiga_active_action_menu(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_champion_bars(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_inventory_status_portrait(
