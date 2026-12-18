@@ -26,7 +26,7 @@ int main(void)
     static const uint8_t ascii[] = {'A',0}, jp[] = {0x82,0xa0,0};
     static const uint8_t sa[] = {'\n','B',0}, sj[] = {'\n',0x82,0xa0,0};
     static const uint8_t mixed[] = {'A',0x82,0xa0,'B',0}, broken[] = {0x82,0};
-    uint8_t word[39];
+    uint8_t word[41];
     csb_f31j_message_init(&a);
     check(a.row == 1 && a.column == 0, "F0043 cursor");
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 10), "ASCII print");
@@ -74,6 +74,14 @@ int main(void)
     render(&a);
     check(pixels[11*224] == 6 && pixels[27*224] == 6 && a.column == 6,
           "F0646 wraps before width 224");
+    csb_f31j_message_init(&a);
+    memset(word, 'A', 37);
+    word[37] = 0x1b; word[38] = '|'; word[39] = 'B'; word[40] = 0;
+    check(csb_f31j_message_print(&a, word, sizeof(word), 6, 0),
+          "wrapped ESC fragment");
+    check(((a.screen[17*224] >> 16) & 255u) == 'B' &&
+          a.screen[17*224 + 8] == 0 && a.column == 18,
+          "F0644 Japanese fragment skips F0952 control characters");
     csb_f31j_message_move(&a, 2, 0);
     check(a.row == 0 && a.column == 12, "F0042 cursor");
     csb_f31j_message_move(&a, 100, 1);

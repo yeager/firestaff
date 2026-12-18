@@ -118,7 +118,9 @@ static int fragment(CSB_F31JMessageArea *a, const uint8_t *p, size_t n,
     for (size_t i = 0; i < n && p[i]; ) {
         uint8_t c = p[i++], trail = 0;
         int w = jp ? 8 : 6, gh = jp ? 16 : 6;
-        if (jp && c == 0x1b) continue;
+        /* F0952 gives both ESC and '|' zero width when F0644 selects
+         * Japanese for a fragment, even if F0646 measured it as ANK. */
+        if (jp && (c == 0x1b || c == '|')) continue;
         if (jp && lead_byte(c)) {
             if (i >= n || !p[i]) return 0;
             trail = p[i++]; w = 16;
