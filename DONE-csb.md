@@ -2,7 +2,7 @@
 
 The Atari credits retain a buffered key through the entrance-to-credits
 palette transition. Rest HUD hatch composition follows the native menu
-rectangles and viewport overlap. Focused pixel tests cover the hatch bounds.
+rectangles. Focused pixel tests cover the hatch bounds.
 A matching Hatari capture remains open.
 
 ## CSB FM Towns video clock and Japanese utility dialogs (2026-12-18)
