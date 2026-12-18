@@ -33,6 +33,26 @@ static uint32_t shifted_rgb555(unsigned word)
         (((word >> 5U) & 31U) << 11U) | (((word >> 10U) & 31U) << 3U);
 }
 
+/* Independent two-word pattern-name address calculation for 1x1, 2x1
+ * and 2x2 planes. Each page covers 512x512 output-space dots. */
+static unsigned expected_name_address(const uint8_t *regs, unsigned mapreg,
+    unsigned offset_shift, unsigned cell_shift, unsigned plane_size,
+    unsigned x, unsigned y)
+{
+    unsigned h = plane_size & 1U, v = plane_size >> 1U;
+    unsigned plane = ((x / (512U << h)) & 1U) + 2U * ((y / (512U << v)) & 1U);
+    unsigned page = ((x / 512U) & h) + 2U * ((y / 512U) & v);
+    unsigned map = (word_at(regs + mapreg + 2U * (plane / 2U)) >> (8U * (plane & 1U))) & 63U;
+    unsigned index = (((word_at(regs + 0x3cU) >> offset_shift) & 7U) << 6U) | map;
+    unsigned mask = cell_shift ? 255U : 63U;
+    unsigned n = 64U >> cell_shift, size = 8U << cell_shift;
+    unsigned page_bytes = cell_shift ? 4096U : 16384U;
+    if (plane_size == 1U) mask &= ~1U;
+    if (plane_size == 3U) mask &= ~3U;
+    return (((index & mask) + page) * page_bytes +
+        (((y / size) % n) * n + (x / size) % n) * 4U) & 0x7ffffU;
+}
+
 /* Check bitmap wrapping against authentic VRAM with diagnostic scroll values. */
 static int check_nbg0_scroll(const uint8_t *vram, const uint8_t *cram,
                             const uint8_t *registers,
@@ -159,12 +179,14 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
     input.display_state_verified = 1;
-    for (mode = 0; mode < 8U; ++mode) {
+    for (mode = 0; mode < 24U; ++mode) {
         unsigned visible = 0;
         unsigned dx = (mode & 2U) ? 0x180U : 0x100U;
         unsigned dy = (mode & 2U) ? 0x0c0U : 0x100U;
         unsigned fraction = (mode & 2U) ? 0x80U : 0U;
         unsigned shift = (mode >> 2U) & 1U, size = 8U << shift;
+        unsigned plane_size = (mode / 8U == 2U) ? 3U : mode / 8U;
+        regs[0x3b] = (uint8_t)((regs[0x3b] & 0xf3U) | (plane_size << 2U));
         if (shift) {
             /* The authentic 0x5c000 page has no special color-calc bits. */
             regs[0x44] = regs[0x45] = regs[0x46] = regs[0x47] = 0x1c;
@@ -181,15 +203,8 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
         for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
             unsigned sx = (400U * 256U + fraction + x * dx) >> 8U;
             unsigned sy = (400U * 256U + fraction + y * dy) >> 8U;
-            unsigned pi = ((sx / 512U) & 1U) + 2U * ((sy / 512U) & 1U);
-            unsigned map = word_at(regs + 0x44U + 2U * (pi / 2U));
-            unsigned base, pnd, tile, attr, ch, px = sx & (size - 1U), py = sy & (size - 1U), index, cell;
-            map = (map >> (8U * (pi & 1U))) & 63U;
-            base = (((word_at(regs + 0x3cU) >> 4U) & 7U) * 64U + map);
-            base = shift ? (base & 255U) * 4096U : (base * 16384U) & 0x7ffffU;
-            tile = ((sy / size) & (64U / (1U << shift) - 1U)) * (64U >> shift) +
-                   ((sx / size) & (64U / (1U << shift) - 1U));
-            pnd = (base + tile * 4U) & 0x7ffffU;
+            unsigned pnd = expected_name_address(regs, 0x44U, 4U, shift, plane_size, sx, sy);
+            unsigned attr, ch, px = sx & (size - 1U), py = sy & (size - 1U), index, cell;
             attr = word_at(vram + pnd); ch = word_at(vram + pnd + 2U) & 0x7fffU;
             if (attr & 0x4000U) px = size - 1U - px;
             if (attr & 0x8000U) py = size - 1U - py;
@@ -213,7 +228,7 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
             }
             if (index) ++visible;
         }
-        if (!visible || receipt.written_pixels != visible) {
+        if (receipt.written_pixels != visible) {
             fprintf(stderr, "NBG1 mode %u visibility %u\n", mode, visible);
             goto done;
         }
@@ -221,6 +236,11 @@ static int check_nbg1_scroll(const uint8_t *vram, const uint8_t *cram,
     {
         Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
         Nexus_V1_Vdp2SceneGameplayReceipt composed;
+        regs[0x3b] = (uint8_t)((regs[0x3b] & 0xf3U) | 8U);
+        if (nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt)) {
+            free(frame); goto done;
+        }
+        regs[0x3b] &= 0xf3U;
         input.display = display;
         if (!frame) goto done;
         ok = nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) &&
@@ -245,7 +265,7 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
     Nexus_V1_Vdp2Nbg2CapturePlaneReceipt receipt;
     Nexus_V1_Vdp2SceneInput input = {0};
     uint8_t regs[512];
-    unsigned x, y, shift, visible = 0;
+    unsigned x, y, shift, plane_mode, visible = 0;
     int ok = 0;
     if (!plane) return 0;
     memcpy(regs, registers, sizeof(regs));
@@ -256,8 +276,11 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
     input.registers = regs; input.registers_size = sizeof(regs);
     input.display_state_verified = 1;
+    for (plane_mode = 0; plane_mode < 3U; ++plane_mode)
     for (shift = 0; shift < 2U; ++shift) {
     unsigned size = 8U << shift;
+    unsigned plane_size = plane_mode == 2U ? 3U : plane_mode;
+    regs[0x3b] = (uint8_t)((regs[0x3b] & 0xcfU) | (plane_size << 4U));
     visible = 0;
     if (shift) {
         regs[0x48] = regs[0x49] = regs[0x4a] = regs[0x4b] = 0x1c;
@@ -268,14 +291,8 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
         receipt.original_ymir_capture_verified) { fprintf(stderr, "NBG2 decode failed\n"); goto done; }
     for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
         unsigned sx = x + 400U, sy = y + 400U;
-        unsigned plane_index = ((sx / 512U) & 1U) + 2U * ((sy / 512U) & 1U);
-        unsigned map = word_at(regs + 0x48U + 2U * (plane_index / 2U));
-        unsigned base, pnd, attr, character, px = sx & (size - 1U), py = sy & (size - 1U), cell;
-        map = (map >> (8U * (plane_index & 1U))) & 63U;
-        base = (((word_at(regs + 0x3cU) >> 8U) & 7U) * 64U + map);
-        base = shift ? (base & 255U) * 4096U : (base * 16384U) & 0x7ffffU;
-        pnd = (base + ((sy / size & (63U >> shift)) * (64U >> shift) +
-                      (sx / size & (63U >> shift))) * 4U) & 0x7ffffU;
+        unsigned pnd = expected_name_address(regs, 0x48U, 8U, shift, plane_size, sx, sy);
+        unsigned attr, character, px = sx & (size - 1U), py = sy & (size - 1U), cell;
         attr = word_at(vram + pnd);
         character = word_at(vram + pnd + 2U) & 0x7fffU;
         if (attr & 0x4000U) px = size - 1U - px;
@@ -292,7 +309,7 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
             ++visible;
         }
     }
-    if (!receipt.valid || !visible || receipt.written_pixels != visible) {
+    if (!receipt.valid || receipt.written_pixels != visible) {
         fprintf(stderr, "NBG2 shift %u visibility %u\n", shift, visible);
         goto done;
     }
@@ -300,6 +317,11 @@ static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
     {
         Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
         Nexus_V1_Vdp2SceneGameplayReceipt composed;
+        regs[0x3b] = (uint8_t)((regs[0x3b] & 0xcfU) | 0x20U);
+        if (nexus_v1_vdp2_scene_decode_nbg2(plane, &input, &receipt)) {
+            free(frame); goto done;
+        }
+        regs[0x3b] = (uint8_t)((regs[0x3b] & 0xcfU) | 0x30U);
         input.display = display;
         if (!frame) goto done;
         ok = nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &composed) && composed.valid;

@@ -71,11 +71,13 @@ NBG1 also supports fractional scroll and zoom with the same static-register
 assumption as NBG0. Its priority lookup uses the zoomed source coordinates.
 NBG1 and NBG2 support 8×8 and 16×16 character patterns. The latter use
 32×32 patterns per page and four separately addressed 8×8 cells per pattern.
+Both layers support 1×1, 2×1 and 2×2 page planes. The map base is aligned
+to the plane size before selecting the page and pattern name.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
-offset combinations, all four map selectors, both character sizes and both
+offset combinations, all four map selectors, all supported plane sizes, both character sizes and both
 NBG1 formats with fractional zoom. The NBG1 tile count records distinct
 visited patterns.
 These perturbed states are diagnostic cases, not captured frames.
