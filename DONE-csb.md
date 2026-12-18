@@ -4062,3 +4062,19 @@ Atari inventory portraits now come from the live champion bitmap, including
 zero pixels. Original-media A/B testing removed two portrait failures and
 added no new failure lines. Four unrelated HUD and palette failures remain
 in the focused baseline.
+
+## CSB Amiga status borders and startup language
+
+The Amiga inventory now updates its mouth and eye borders from the live
+champion state. The A33 original-media test changed from 297 passes and
+three failures to 298 passes and two pre-existing failures. Five checks
+were skipped in both runs.
+
+A35M remembers the chosen language in Firestaff's local settings. Holding
+Alt opens the source selector again. The original-media A35M handoff
+passed 410 checks with five skips. Original disk markers are never written.
+
+The focused F31 palette and inventory hatch assertions follow the source
+creature replacements and screen-anchored hatch. Both languages passed
+these checks with matching M11 and test headers. Other libraries in that
+focused run were older, so the complete F31 suite remains unverified.
