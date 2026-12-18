@@ -63,8 +63,8 @@ are rejected for the affected layers.
 Its bitmap base comes from MPOFN in 0x20000-byte units, with VRAM
 addresses wrapped to the 512 KiB capture space.
 The 8bpp bitmap also supports BMPNA palette banks and the NBG0 CRAOFA
-offset in 1024-word and 2048-word CRAM modes. Special bitmap priority and
-color-calculation modes remain unsupported.
+offset in 1024-word and 2048-word CRAM modes. BMPNA supplies the special
+priority and color-calculation flags for the supported bitmap profile.
 NBG1 and NBG2 support integer scroll and select the corresponding A/B/C/D map before fetching the pattern
 name and its priority metadata. The NBG1 layer decoder supports 4bpp and 8bpp.
 NBG1 also supports fractional scroll and zoom with the same static-register
@@ -79,13 +79,14 @@ when extended character mode is disabled.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
 The gameplay profile supports additive and ratio color calculation for NBG0,
-NBG1, NBG2 and sprite palette pixels with priority 5. NBG1 retains its
+NBG1, NBG2 and sprite palette pixels with priority 5. The backgrounds support
 special calculation modes for the screen, character, dot code and CRAM
-color MSB. Dot-code selection uses SFSEL and SFCODE. Sprites retain the
+color MSB within the supported profile. Dot-code selection uses SFSEL and SFCODE. Sprites retain the
 configured priority selection.
 The compositor retains the next visible layer for calculation and uses the
 back screen when no other layer is present. Ratio calculation uses the selected
-color ratio register and rounds down each channel independently.
+color ratio register and rounds down each channel independently. CCCTL can
+select the ratio of the second visible screen, including the back screen.
 Normal type-6 sprite shadows apply to the winning background or back screen
 when its SDCTL bit is enabled and the sprite priority permits it.
 Color offsets A and B apply to the selected output layer after blending and
@@ -100,7 +101,9 @@ visited patterns.
 These perturbed states are diagnostic cases, not captured frames.
 Diagnostic register variations over the authentic capture also exercise
 additive and ratio calculation on NBG1 and sprite pixels, including NBG1
-special calculation selection. Other unsupported
+special calculation selection. NBG0 and NBG2 selection is checked with bitmap
+or pattern flags, both dot-code outcomes and CRAM MSB changes. The second-screen
+ratio is checked for an NBG1 over NBG0 overlap. Other unsupported
 color calculation and shadow modes are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does
 not authorize presentation. Source ownership and live state construction remain

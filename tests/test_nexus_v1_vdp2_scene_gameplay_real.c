@@ -173,6 +173,17 @@ static int check_nbg1_addition(const uint8_t *vram, const uint8_t *cram,
             }
         }
     }
+    /* Select the lower NBG0 ratio while keeping the NBG1 ratio at zero. */
+    regs[0xec] = 2; regs[0xed] = 0x42;
+    regs[0x108] = 0; regs[0x109] = 16;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(added, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        if (p1->index_buffer[i] && p0->index_buffer[i] && !p2->index_buffer[i] &&
+            sprite_below_nbg0(display->words[i], regs) && base->rgba[i] == p1->rgba_buffer[i]) {
+            uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+            if (added->rgba[i] != weighted_rgb(base->rgba[i], lower, 15U)) goto done;
+        }
+    }
     {
         uint8_t diagnostic_cram[NEXUS_V1_SATURN_VDP2_CRAM_BYTES];
         unsigned mode;
@@ -265,6 +276,15 @@ static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
         if (frame->rgba[i] != weighted_rgb(top, lower, 15U)) {
             fprintf(stderr, "Sprite ratio mismatch at %u\n", i); goto done;
         }
+    }
+    regs[0xec] = 2; regs[0x100] = 0; regs[0x101] = 0;
+    regs[0x108] = 0; regs[0x109] = 16;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (selected[i]) {
+        unsigned code = sprites->words[i] & 0x3ffU;
+        uint32_t top = shifted_rgb555(word_at(cram + code * 2U));
+        uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+        if (frame->rgba[i] != weighted_rgb(top, lower, 15U)) goto done;
         sprites->words[i] = 0x53feU;
     }
     memcpy(regs, registers, sizeof(regs));
@@ -285,6 +305,113 @@ static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
     ok = 1;
 done:
     free(frame); free(sprites); free(p2); free(p1); free(p0);
+    return ok;
+}
+
+static int check_nbg2_color_modes(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *off = malloc(sizeof(*off)), *on = malloc(sizeof(*on)),
+                            *actual = malloc(sizeof(*actual));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint8_t regs[512], colors[NEXUS_V1_SATURN_VDP2_CRAM_BYTES];
+    unsigned i, changed = 0;
+    int ok = 0;
+    if (!off || !on || !actual) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    memcpy(colors, cram, sizeof(colors));
+    regs[0xec] = 1; regs[0xed] = 4;
+    regs[0xee] = regs[0xef] = 0;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = colors; input.cram_size = sizeof(colors);
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    for (i = 0; i < sizeof(colors); i += 2U) colors[i] &= 0x7fU;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(on, &input, &receipt)) goto done;
+    regs[0xed] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(off, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+        if (on->rgba[i] != off->rgba[i]) ++changed;
+    if (!changed) { fprintf(stderr, "NBG2 color calculation has no visible overlap\n"); goto done; }
+    regs[0xed] = 4; regs[0xef] = 0x30;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    for (i = 0; i < sizeof(colors); i += 2U) colors[i] |= 0x80U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    /* One-word names supply the special-color flag from PNCNC. */
+    regs[0x34] = 0x81; regs[0x35] = 0;
+    regs[0xef] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(on, &input, &receipt)) goto done;
+    regs[0xed] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(off, &input, &receipt)) goto done;
+    regs[0xed] = 4; regs[0xef] = 0x10;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    regs[0xef] = 0x20; regs[0x26] = regs[0x27] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    regs[0x26] = regs[0x27] = 0xff;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    regs[0x34] = 0x80; regs[0xef] = 0x10;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    ok = 1;
+done:
+    free(actual); free(on); free(off);
+    return ok;
+}
+
+static int check_nbg0_color_modes(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *off = malloc(sizeof(*off)), *on = malloc(sizeof(*on)),
+                            *actual = malloc(sizeof(*actual));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint8_t regs[512], colors[NEXUS_V1_SATURN_VDP2_CRAM_BYTES];
+    unsigned i, changed = 0;
+    int ok = 0;
+    if (!off || !on || !actual) goto done;
+    memcpy(regs, registers, sizeof(regs)); memcpy(colors, cram, sizeof(colors));
+    regs[0xec] = 1; regs[0xed] = 1;
+    regs[0xee] = regs[0xef] = 0;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = colors; input.cram_size = sizeof(colors);
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(on, &input, &receipt)) goto done;
+    regs[0xed] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(off, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+        if (on->rgba[i] != off->rgba[i]) ++changed;
+    if (!changed) { fprintf(stderr, "NBG0 color calculation has no visible overlap\n"); goto done; }
+    regs[0xed] = 1; regs[0xef] = 1; regs[0x2d] &= (uint8_t)~0x10U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    regs[0x2d] |= 0x10U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    regs[0xef] = 2; regs[0x26] = regs[0x27] = 0;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    regs[0x26] = regs[0x27] = 0xff;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    regs[0xef] = 3;
+    for (i = 0; i < sizeof(colors); i += 2U) colors[i] &= 0x7fU;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, off->rgba, sizeof(off->rgba))) goto done;
+    for (i = 0; i < sizeof(colors); i += 2U) colors[i] |= 0x80U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+        memcmp(actual->rgba, on->rgba, sizeof(on->rgba))) goto done;
+    regs[0x2d] |= 0x20U;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt)) goto done;
+    ok = 1;
+done:
+    free(actual); free(on); free(off);
     return ok;
 }
 
@@ -790,6 +917,8 @@ int main(int argc, char **argv)
         (capture_only || (check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&
                           check_nbg1_addition(vram, cram, registers, display) &&
+                          check_nbg2_color_modes(vram, cram, registers, display) &&
+                          check_nbg0_color_modes(vram, cram, registers, display) &&
                           check_one_word_patterns(vram, cram, registers, display) &&
                           check_nbg0_scroll(vram, cram, registers, display) &&
                           check_nbg1_scroll(vram, cram, registers, display) &&

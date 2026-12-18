@@ -741,7 +741,7 @@ static int decode_verified_nbg0_bitmap_plane(
     cram_mode = (NBG0_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET) >> 12U) & 3U;
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
         (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
-        (chctla & ~0x310cU) != 0x0013U || (bmpna & 0x30U) != 0U || (mpofn & ~0x0777U) != 0U ||
+        (chctla & ~0x310cU) != 0x0013U || (mpofn & ~0x0777U) != 0U ||
         cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
         (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x72U) & 0xffU) ||
         (NBG0_REG(0x74U) & 0xf800U) || (NBG0_REG(0x76U) & 0xffU) ||
@@ -1125,6 +1125,20 @@ static uint32_t ymir_ratio_rgb(uint32_t top, uint32_t bottom, unsigned ratio)
     return result;
 }
 
+static int ymir_normal_color_calc(unsigned mode, unsigned meta, unsigned dot,
+    unsigned bpp, unsigned code, unsigned cram_offset, unsigned cram_mask,
+    const uint8_t *cram, Nexus_V1_SaturnVdp2RegisterByteOrder order)
+{
+    unsigned color;
+    if (mode == 0U) return 1;
+    if (mode == 1U) return !!(meta & 0x1000U);
+    if (mode == 2U)
+        return !!(meta & 0x1000U) && !!(code & (1U << ((dot >> 1U) & 7U)));
+    color = (cram_offset + (bpp == 8U ? (((meta & 0x70U) << 4U) | dot) :
+        ((meta & 0x7fU) * 16U + dot))) & cram_mask;
+    return !!(read_vram16_ordered(cram + color * 2U, order) & 0x8000U);
+}
+
 static uint32_t ymir_back_pixel(const uint8_t *vram, const uint8_t *registers,
     Nexus_V1_SaturnVdp2RegisterByteOrder order, size_t pixel)
 {
@@ -1210,7 +1224,7 @@ static int compose_verified_priority_stack(
     if (cram_mode >= 2U ||
         STACK_REG(0x00U) != 0x8000U || STACK_REG(0x20U) != 0x0007U ||
         (STACK_REG(0x28U) & ~0x310cU) != 0x0013U || (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
-        (STACK_REG(0x2cU) & ~7U) != 0U ||
+        (STACK_REG(0x2cU) & ~0x37U) != 0U ||
         (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
@@ -1221,7 +1235,7 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x11cU) & ~0x01ffU) || (STACK_REG(0x11eU) & ~0x01ffU) ||
         STACK_REG(0xf8U) != 0x0404U ||
         STACK_REG(0xfaU) != 0x0004U || sfprmd != 0x0015U ||
-        (ccctl & ~0x0147U) || (STACK_REG(0xeeU) & ~0x000cU) ||
+        (ccctl & ~0x0347U) || (STACK_REG(0xeeU) & ~0x003fU) ||
         spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
         STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
         STACK_REG(0xf6U) != 0x0706U ||
@@ -1283,7 +1297,8 @@ static int compose_verified_priority_stack(
             uint32_t color = (((STACK_REG(0xe4U) & 7U) << 8U) +
                 (((STACK_REG(0x2cU) & 7U) << 8U) | i0)) &
                 (cram_mode == 0U ? 0x3ffU : 0x7ffU);
-            ymir_stack_consider(plane, below, pixel, 4U, 2U,
+            unsigned priority = 4U | ((STACK_REG(0x2cU) >> 5U) & 1U);
+            ymir_stack_consider(plane, below, pixel, priority, 2U,
                 NEXUS_V1_VDP2_STACK_LAYER_NBG0,
                 ymir_rgb555_shift(read_vram16_ordered(
                     vdp2_cram + (size_t)color * 2U, register_byte_order)));
@@ -1347,7 +1362,12 @@ static int compose_verified_priority_stack(
             int calculate = 0;
             unsigned ratio = 0;
             if (current == NEXUS_V1_VDP2_STACK_LAYER_NBG0 && (ccctl & 1U)) {
-                calculate = 1;
+                unsigned mode = STACK_REG(0xeeU) & 3U;
+                unsigned code = (STACK_REG(0x26U) >> ((STACK_REG(0x24U) & 1U) * 8U)) & 255U;
+                calculate = ymir_normal_color_calc(mode,
+                    (STACK_REG(0x2cU) & 0x10U) << 8U, nbg0->index_buffer[pixel], 8U, code,
+                    ((((STACK_REG(0xe4U) & 7U) + (STACK_REG(0x2cU) & 7U))) << 8U),
+                    cram_mode == 0U ? 0x3ffU : 0x7ffU, vdp2_cram, register_byte_order);
                 ratio = STACK_REG(0x108U) & 31U;
             } else if (current == NEXUS_V1_VDP2_STACK_LAYER_NBG1 && (ccctl & 2U)) {
                 unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
@@ -1355,27 +1375,27 @@ static int compose_verified_priority_stack(
                 uint32_t address = normal_name_address(&nbg1_maps,
                     (nbg1_scroll.x + x * nbg1_scroll.dx) >> 8U,
                     (nbg1_scroll.y + y * nbg1_scroll.dy) >> 8U);
+                unsigned bpp = ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U;
                 unsigned meta = normal_pattern(vdp2_vram, address, register_byte_order,
-                    STACK_REG(0x32U), nbg1_maps.cell_shift,
-                    ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
+                    STACK_REG(0x32U), nbg1_maps.cell_shift, bpp).attr;
                 unsigned mode = (STACK_REG(0xeeU) >> 2U) & 3U;
-                unsigned dot = nbg1->index_buffer[pixel];
-                if (mode == 0U) calculate = 1;
-                else if (mode == 1U) calculate = !!(meta & 0x1000U);
-                else if (mode == 2U) {
-                    unsigned code = (STACK_REG(0x26U) >> (((STACK_REG(0x24U) >> 1U) & 1U) * 8U)) & 255U;
-                    calculate = !!(meta & 0x1000U) && !!(code & (1U << ((dot >> 1U) & 7U)));
-                } else {
-                    unsigned color = ((STACK_REG(0xe4U) & 7U) << 8U) +
-                        ((((STACK_REG(0x28U) >> 12U) & 3U)
-                            ? (((meta & 0x70U) << 4U) | dot)
-                            : ((meta & 0x7fU) * 16U + dot)));
-                    color &= cram_mode == 0U ? 0x3ffU : 0x7ffU;
-                    calculate = !!(read_vram16_ordered(vdp2_cram + color * 2U, register_byte_order) & 0x8000U);
-                }
+                unsigned code = (STACK_REG(0x26U) >> (((STACK_REG(0x24U) >> 1U) & 1U) * 8U)) & 255U;
+                calculate = ymir_normal_color_calc(mode, meta, nbg1->index_buffer[pixel], bpp, code,
+                    (STACK_REG(0xe4U) & 7U) << 8U, cram_mode == 0U ? 0x3ffU : 0x7ffU,
+                    vdp2_cram, register_byte_order);
                 ratio = (STACK_REG(0x108U) >> 8U) & 31U;
             } else if (current == NEXUS_V1_VDP2_STACK_LAYER_NBG2 && (ccctl & 4U)) {
-                calculate = 1;
+                unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+                unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+                uint32_t address = normal_name_address(&nbg2_maps,
+                    x + nbg2_scroll_x, y + nbg2_scroll_y);
+                unsigned meta = normal_pattern(vdp2_vram, address, register_byte_order,
+                    STACK_REG(0x34U), nbg2_maps.cell_shift, 8U).attr;
+                unsigned mode = (STACK_REG(0xeeU) >> 4U) & 3U;
+                unsigned code = (STACK_REG(0x26U) >> (((STACK_REG(0x24U) >> 2U) & 1U) * 8U)) & 255U;
+                calculate = ymir_normal_color_calc(mode, meta, nbg2->index_buffer[pixel], 8U, code,
+                    ((STACK_REG(0xe4U) >> 8U) & 7U) << 8U, cram_mode == 0U ? 0x3ffU : 0x7ffU,
+                    vdp2_cram, register_byte_order);
                 ratio = STACK_REG(0x10aU) & 31U;
             } else if (current == NEXUS_V1_VDP2_STACK_LAYER_VDP1 && (ccctl & 0x40U)) {
                 unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
@@ -1390,6 +1410,25 @@ static int compose_verified_priority_stack(
                 }
             }
             if (calculate) {
+                if ((ccctl & 0x200U) && !(ccctl & 0x100U)) {
+                    switch (below->top_layer_buffer[pixel]) {
+                    case NEXUS_V1_VDP2_STACK_LAYER_NBG0:
+                        ratio = STACK_REG(0x108U) & 31U; break;
+                    case NEXUS_V1_VDP2_STACK_LAYER_NBG1:
+                        ratio = (STACK_REG(0x108U) >> 8U) & 31U; break;
+                    case NEXUS_V1_VDP2_STACK_LAYER_NBG2:
+                        ratio = STACK_REG(0x10aU) & 31U; break;
+                    case NEXUS_V1_VDP2_STACK_LAYER_VDP1: {
+                        unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+                        unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+                        unsigned sprite = read_be16(vdp1_framebuffer + ((size_t)y * 512U + x) * 2U);
+                        unsigned index = (sprite & 0x8000U) ? 0U : (sprite >> 10U) & 3U;
+                        ratio = (STACK_REG(0x100U + (index / 2U) * 2U) >> ((index & 1U) * 8U)) & 31U;
+                        break;
+                    }
+                    default: ratio = (STACK_REG(0x10eU) >> 8U) & 31U; break;
+                    }
+                }
                 uint32_t lower = below->top_layer_buffer[pixel] == NEXUS_V1_VDP2_STACK_LAYER_EMPTY
                     ? ymir_back_pixel(vdp2_vram, vdp2_registers, register_byte_order, pixel)
                     : below->rgba_buffer[pixel];
