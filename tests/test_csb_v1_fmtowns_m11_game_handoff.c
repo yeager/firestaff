@@ -6884,8 +6884,7 @@ int main(void)
             free(saved_view);
         }
         /* PANEL.C F0355 replaces C003's viewport with C017.
-         * C009/C010/C013 outside that aperture retain their current
-         * source pixels, including the open action menu or idle icons. */
+         * C010 retains its pixels, while F0136 hatches C009 on open. */
         {
             CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
             M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
@@ -6894,11 +6893,12 @@ int main(void)
             if (saved_view && saved_runtime) {
                 unsigned char before[320 * 200], after[320 * 200];
                 const int top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 85 : 77;
+                const int movement_top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 159 : 124;
                 memcpy(saved_view, &view, sizeof(view));
                 memcpy(saved_runtime, &profile->runtime, sizeof(*saved_runtime));
                 if (view.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&view);
                 for (int active = 0; active < 2; ++active) {
-                    int mismatches = 0;
+                    int mismatches = 0, hatched_changes = 0;
                     M11_GameView_ClearActingChampion(&view);
                     if (active) CHECK(M11_GameView_SetActingChampion(&view, 0),
                                       "F31 right-column source actor");
@@ -6910,10 +6910,18 @@ int main(void)
                     memset(after, 0, sizeof(after));
                     f31_draw_source_frame(&view, after, 320, 200);
                     for (int y = top; y < 200; ++y)
-                        for (int x = 233; x < 320; ++x)
-                            mismatches += before[y * 320 + x] != after[y * 320 + x];
-                    CHECK(mismatches == 0,
-                          "F31 inventory preserves the source action and movement columns");
+                        for (int x = 233; x < 320; ++x) {
+                            int i = y * 320 + x;
+                            /* F0355:2372 hatches C009 using F0136. Towns
+                             * F0697 writes black on the screen-anchored
+                             * checker and leaves all other pixels intact. */
+                            unsigned char expected = y >= movement_top &&
+                                ((x + y) & 1) == 0 ? 0u : before[i];
+                            hatched_changes += expected != before[i];
+                            mismatches += expected != after[i];
+                        }
+                    CHECK(mismatches == 0 && hatched_changes > 0,
+                          "F31 inventory preserves C010 and hatches C009");
                     (void)M11_GameView_HandlePointerButton(&view, 50, 5,
                         DM1_V1_MOUSE_MASK_RIGHT_PC34);
                 }
