@@ -313,6 +313,12 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
                         previous, 16, proposed, 16) !=
                     nexus_v1_saturn_cell_motion_collision(proposed, 16, previous, 16, &bounds))
                     goto done;
+                /* Both early returns precede the bounded-cell calculation. */
+                if (cell[1] & 1U) previous[5] = 1;
+                else previous[4] = 1;
+                if (nexus_v1_level_saturn_bounded_motion_collision(&engine->current_level,
+                        previous, 16, proposed, 16) != -1)
+                    goto done;
             }
             if (level == 1 && x == 30 && y == 47) {
                 /* Ymir SH-2 06019740, frame 1377, heading 3543.

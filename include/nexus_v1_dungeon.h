@@ -2329,8 +2329,9 @@ int nexus_v1_level_saturn_source_cell(const Nexus_V1_Level *level, int x, int y,
  * output rules match nexus_v1_saturn_cell_bounds. */
 int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
                                       Nexus_V1_SaturnCellBounds *bounds);
-/* Evaluate the bounded-cell branch using the normalized destination cell.
- * The source tests the reverse path from the destination to the origin. */
+/* Apply the source's initial cell rejection before evaluating the bounded
+ * branch using the normalized destination cell. The source tests the reverse
+ * path from the destination to the origin. */
 int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *level,
     const uint8_t *previous, size_t previous_size,
     const uint8_t *proposed, size_t proposed_size);

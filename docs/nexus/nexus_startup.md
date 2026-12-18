@@ -3291,3 +3291,7 @@ pending. `scripts/verify_nexus_saturn_collision_cell.py` compares it with
 8,192 executions of the captured SH-2 instructions using generated inputs.
 The paired retail collision trace also checks that any early rejection agrees
 with the observed return. Its 25 samples do not exercise an early rejection.
+
+The level's bounded-motion query now applies that initial source rejection
+before testing the bounded path. A retail-data regression covers both
+early-return conditions across the bounded cells of all 16 levels.
