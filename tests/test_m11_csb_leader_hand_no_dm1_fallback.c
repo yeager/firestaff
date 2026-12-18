@@ -989,8 +989,66 @@ static void check_amiga_active_action_menu(void)
     free(view); free(profile);
 }
 
+extern int m11_csb_blit_amiga_inventory_movement_arrows(
+    const M11_AssetSlot *, unsigned char *, int, int) __attribute__((weak));
+
+static void check_amiga_inventory_movement_arrows(void)
+{
+    unsigned char pixels[87 * 45];
+    unsigned char framebuffer[320 * 200];
+    M11_AssetSlot arrows;
+    int x, y;
+    memset(pixels, 7, sizeof(pixels));
+    memset(framebuffer, 0xee, sizeof(framebuffer));
+    memset(&arrows, 0, sizeof(arrows));
+    arrows.loaded = 1;
+    arrows.width = 87;
+    arrows.height = 45;
+    arrows.pixels = pixels;
+    check(m11_csb_blit_amiga_inventory_movement_arrows != NULL,
+          "Amiga inventory has native movement-arrow hatch");
+    if (!m11_csb_blit_amiga_inventory_movement_arrows) return;
+    check(m11_csb_blit_amiga_inventory_movement_arrows(&arrows, framebuffer, 320, 200),
+          "Amiga inventory movement arrows render");
+    for (y = 0; y < 200; ++y) {
+        for (x = 0; x < 320; ++x) {
+            unsigned char expected = x >= 233 && x < 320 && y >= 124 && y < 169
+                ? (((x ^ y) & 1) ? 7 : 0) : 0xee;
+            if (framebuffer[y * 320 + x] != expected) {
+                check(0, "Amiga inventory movement arrows use screen-aligned black hatch");
+                return;
+            }
+        }
+    }
+}
+
+extern void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *)
+    __attribute__((weak));
+
+static void check_atari_inventory_movement_arrows(void)
+{
+    uint8_t pixels[320 * 200];
+    int x, y;
+    memset(pixels, 7, sizeof(pixels));
+    check(m11_csb_hatch_atari_st_inventory_movement_arrows != NULL,
+          "Atari inventory has native movement-arrow hatch");
+    if (!m11_csb_hatch_atari_st_inventory_movement_arrows) return;
+    m11_csb_hatch_atari_st_inventory_movement_arrows(pixels);
+    for (y = 0; y < 200; ++y)
+        for (x = 0; x < 320; ++x) {
+            uint8_t expected = x >= 224 && y >= 124 && y <= 168 &&
+                ((x ^ y) & 1) == 0 ? 0u : 7u;
+            if (pixels[y * 320 + x] != expected) {
+                check(0, "Atari movement hatch preserves the alternate source pixels");
+                return;
+            }
+        }
+}
+
 int main(void)
 {
+    check_atari_inventory_movement_arrows();
+    check_amiga_inventory_movement_arrows();
     check_amiga_active_action_menu();
     check_amiga_object_description();
     check_amiga_scroll_panel();

@@ -2322,16 +2322,20 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
             (cell->side == -1 || cell->side == 1) &&
             dungeon->square_bytes == 1 && raw_square >= 0 &&
             ((raw_square >> 5) & 7) == 1;
-        /* F0122/F0123 use 0x0032/0x0041 for open D1L/D1R
-         * (DUNVIEW.C:7523,7691). Only the two cells in the lane
-         * are processed by F0115. */
+        /* F0122/F0123 use 0x0032/0x0041 for D1L/D1R
+         * corridors, pits, teleporters and stairs (DUNVIEW.C:7523,7691).
+         * F0172 resolves an open fakewall to a corridor. */
         const int d1_open_side = cell->forward == 1 &&
             (cell->side == -1 || cell->side == 1) &&
             dungeon->square_bytes == 1 && raw_square >= 0 &&
             (csb_v1_viewport_side_door(
                  dungeon, runtime->current_level, cell->map_x, cell->map_y,
                  runtime->party_dir) ||
-             ((raw_square >> 5) & 7) == 1);
+             ((raw_square >> 5) & 7) == 1 ||
+             ((raw_square >> 5) & 7) == 2 ||
+             ((raw_square >> 5) & 7) == 3 ||
+             ((raw_square >> 5) & 7) == 5 ||
+             (((raw_square >> 5) & 7) == 6 && (raw_square & 4)));
         /* F0119/F0120 C16_DOOR_SIDE uses three cells, independently
          * of door state (DUNVIEW.C:6984,7177). */
         const int d2_side_door = cell->forward == 2 &&

@@ -7354,6 +7354,17 @@ static int m11_csb_atari_st_draw_active_action_menu(
     return 1;
 }
 
+/* PANEL.C F0355 hatches the existing movement controls on inventory
+ * entry. Atari G0002 in DATA.C is the inclusive screen box below. */
+void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
+{
+    int x, y;
+    if (!pixels) return;
+    for (y = 124; y <= 168; ++y)
+        for (x = 224; x <= 319; ++x)
+            if (((x ^ y) & 1) == 0) pixels[y * 320 + x] = 0;
+}
+
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -7426,6 +7437,7 @@ static int m11_csb_present_atari_st_runtime_hud(
         int inventory_height = 0;
         int row;
 
+        m11_csb_hatch_atari_st_inventory_movement_arrows(candidate);
         /* CSBWin CSBCode.cpp::ShowHideInventory switches to VM_INVENTORY
          * and its first paint operation is TAG022a60(17, d.pViewportBMP).
          * C017 is therefore an original 224x136 replacement for the C0128
@@ -15415,6 +15427,21 @@ int m11_csb_blit_amiga_action_movement_arrows(
     return 1;
 }
 
+/* PANEL.C F0355 hatches C009 when inventory opens. Amiga
+ * F0136 uses G1100 (AAAA/5555) with JAM1 in screen coordinates. */
+int m11_csb_blit_amiga_inventory_movement_arrows(
+    const M11_AssetSlot *arrows, unsigned char *framebuffer, int width, int height)
+{
+    int x, y;
+    if (!m11_csb_blit_amiga_action_movement_arrows(arrows, framebuffer, width, height))
+        return 0;
+    for (y = 124; y < 169; ++y)
+        for (x = 233; x < 320; ++x)
+            if (((x ^ y) & 1) == 0)
+                framebuffer[(size_t)y * (size_t)width + (size_t)x] = 0;
+    return 1;
+}
+
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -15586,6 +15613,10 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    if (graphic_index == 17u &&
+        !m11_csb_blit_amiga_inventory_movement_arrows(
+            M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),
+            framebuffer, framebuffer_width, framebuffer_height)) goto done;
     if (graphic_index == 10u &&
         !m11_csb_blit_amiga_action_movement_arrows(
             M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),

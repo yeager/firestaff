@@ -3324,3 +3324,7 @@ F0209 now turns ordinary groups after a blocked scent path and consumes
 the source's secondary obstacle probe. The ST21 enclosed-group test
 covers the direction and random stream. The archenemy double-step case
 remains open.
+
+Amiga and Atari inventory now hatch movement arrows in screen coordinates. D1 side
+object ordering also follows F0122/F0123 for pits, teleporters, stairs and
+open fakewalls. Focused raster tests cover both sides and native editions.

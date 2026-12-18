@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
+
 - Correct CSB Amiga action-menu labels and compass, water-skin and bones panels.
 
 - Advance native Theron regional indexed operations and live ADPCM transfers.

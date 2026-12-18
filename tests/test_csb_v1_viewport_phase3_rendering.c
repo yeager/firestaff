@@ -5009,6 +5009,59 @@ static void test_csb_f0115_front_door_object_passes(void)
                 }
 }
 
+static void test_csb_f0115_d1_side_element_order(void)
+{
+    /* DUNVIEW.C F0122/F0123 route pit, teleporter and corridor to
+     * 0x0032/0x0041. Stairs join the same labels, and F0172 turns an
+     * open fakewall into a corridor. */
+    const int squares[] = {0x40, 0x48, 0x60, 0x64, 0x68, 0x6c, 0xa0, 0xac, 0xc4};
+    const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
+                            CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v)
+        for (unsigned k = 0; k < sizeof(squares) / sizeof(squares[0]); ++k)
+            for (int side = -1; side <= 1; side += 2) {
+                CSB_V1_RuntimeProfile runtime;
+                CSB_V1_DungeonData dungeon;
+                CSB_V1_ViewportRuntimeThingOverlay overlays[8];
+                uint8_t raw[160] = {0};
+                int sx = 2 + side;
+                size_t count;
+                memset(&runtime, 0, sizeof(runtime));
+                memset(&dungeon, 0, sizeof(dungeon));
+                dungeon.level_count = 1;
+                dungeon.level_widths[0] = 5;
+                dungeon.level_heights[0] = 4;
+                dungeon.level_offsets[0] = 96;
+                dungeon.square_bytes = 1;
+                dungeon.raw_map_data_base = 96;
+                dungeon.square_first_thing_base = 120;
+                dungeon.square_first_thing_count = 1;
+                dungeon.raw_data = raw;
+                dungeon.raw_size = sizeof(raw);
+                dungeon.thing_type_counts[THING_TYPE_WEAPON] = 4;
+                dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+                raw[96 + sx * 4 + 1] = (uint8_t)(squares[k] | 0x10);
+                write_fixture_u16(raw, 60 + sx * 2, 0);
+                write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_WEAPON << 10));
+                for (int cell = 0; cell < 4; ++cell) {
+                    uint16_t next = cell < 3 ? (uint16_t)(((cell + 1) << 14) |
+                        (THING_TYPE_WEAPON << 10) | (cell + 1)) : THING_ENDOFLIST;
+                    write_fixture_u16(raw, cell * 4, next);
+                    write_fixture_u16(raw, cell * 4 + 2, 8);
+                }
+                runtime.dungeon_handle = &dungeon;
+                runtime.variant_id = variants[v];
+                runtime.party_x = runtime.party_y = 2;
+                count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
+                check_int("csb.f0115.d1_side_element.count", (int)count, 2);
+                if (count != 2) continue;
+                check_int("csb.f0115.d1_side_element.first",
+                    overlays[0].object_info.relative_cell, side < 0 ? 1 : 0);
+                check_int("csb.f0115.d1_side_element.last",
+                    overlays[1].object_info.relative_cell, side < 0 ? 2 : 3);
+            }
+}
+
 static void test_csb_f0115_d2_d3_corridor_order_other_editions(void)
 {
     /* DUNVIEW.C F0116/17:6476/6618 and F0119/20:7018/7211
@@ -8596,7 +8649,8 @@ static void test_native_d1_side_field_after_object(void)
     memset(raw + 100, 0x20, 49);
     raw[100 + 2 * 7 + 2] = 0xbc;
     aspects[2 * 7 + 2] = 5;
-    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
+    /* D1L uses the back-right/front-right cells (F0122, 0x0032). */
+    write_fixture_u16(raw, 180, (uint16_t)((1 << 14) | (THING_TYPE_WEAPON << 10)));
     write_fixture_u16(raw, 0, THING_ENDOFLIST);
     write_fixture_u16(raw, 2, 8);
     runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
@@ -8619,6 +8673,7 @@ static void test_native_d1_side_field_after_object(void)
     check_int("teleporter.d1_side.object_once", calls, 1);
     check_int("teleporter.d1_side.field_after_object", screen[20 * 320 + 5], 4);
     check_true("teleporter.d1_side.interleave_rng", random_state == expected);
+    write_fixture_u16(raw, 180, (uint16_t)(THING_TYPE_WEAPON << 10));
     raw[100 + 2 * 7 + 2] = 0x20;
     raw[100 + 4 * 7 + 2] = 0xbc;
     aspects[2 * 7 + 2] = 1;
@@ -8968,6 +9023,7 @@ int main(void)
     test_csb_f0115_separate_cell_piles();
     test_csb_f0115_d2_side_door_objects();
     test_csb_f0115_d3_side_door_objects();
+    test_csb_f0115_d1_side_element_order();
     test_csb_f0115_d2_d3_corridor_order_other_editions();
     test_csb_f0115_front_door_object_passes();
     test_csb_f0172_fakewall_object_visibility();
