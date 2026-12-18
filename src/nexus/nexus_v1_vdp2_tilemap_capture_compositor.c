@@ -1068,23 +1068,58 @@ static uint8_t ymir_sprite_priority(const uint8_t *registers,
         NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG) >> shift) & 7U);
 }
 
+static int ymir_stack_wins(const Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
+    size_t pixel, uint8_t priority, uint8_t ymir_layer)
+{
+    uint8_t layer = plane->top_layer_buffer[pixel];
+    uint8_t current = plane->priority_buffer[pixel];
+    return priority && (layer == NEXUS_V1_VDP2_STACK_LAYER_EMPTY || priority > current ||
+        (priority == current && ymir_layer <
+         (layer == NEXUS_V1_VDP2_STACK_LAYER_VDP1 ? 0U : layer + 1U)));
+}
+
 static void ymir_stack_consider(
-    Nexus_V1_Vdp2YmirPriorityStackPlane *plane, size_t pixel,
+    Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
+    Nexus_V1_Vdp2YmirPriorityStackPlane *below, size_t pixel,
     uint8_t priority, uint8_t ymir_layer, uint8_t output_layer,
     uint32_t rgba)
 {
-    uint8_t current_layer = plane->top_layer_buffer[pixel];
-    uint8_t current_priority = plane->priority_buffer[pixel];
-    if (priority == 0U ||
-        (current_layer != NEXUS_V1_VDP2_STACK_LAYER_EMPTY &&
-         (priority < current_priority ||
-          (priority == current_priority &&
-           ymir_layer >= (current_layer == NEXUS_V1_VDP2_STACK_LAYER_VDP1 ?
-               0U : current_layer + 1U)))))
+    if (!priority) return;
+    if (!ymir_stack_wins(plane, pixel, priority, ymir_layer)) {
+        if (ymir_stack_wins(below, pixel, priority, ymir_layer)) {
+            below->top_layer_buffer[pixel] = output_layer;
+            below->priority_buffer[pixel] = priority;
+            below->rgba_buffer[pixel] = rgba;
+        }
         return;
+    }
+    below->top_layer_buffer[pixel] = plane->top_layer_buffer[pixel];
+    below->priority_buffer[pixel] = plane->priority_buffer[pixel];
+    below->rgba_buffer[pixel] = plane->rgba_buffer[pixel];
     plane->top_layer_buffer[pixel] = output_layer;
     plane->priority_buffer[pixel] = priority;
     plane->rgba_buffer[pixel] = rgba;
+}
+
+static uint32_t ymir_add_rgb(uint32_t a, uint32_t b)
+{
+    unsigned shift;
+    uint32_t result = UINT32_C(0xff000000);
+    for (shift = 0; shift <= 16U; shift += 8U) {
+        unsigned value = ((a >> shift) & 255U) + ((b >> shift) & 255U);
+        result |= (value > 255U ? 255U : value) << shift;
+    }
+    return result;
+}
+
+static uint32_t ymir_back_pixel(const uint8_t *vram, const uint8_t *registers,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order, size_t pixel)
+{
+    unsigned upper = read_register16_ordered(registers, 0xacU, order);
+    unsigned address = ((upper & 7U) << 17U) |
+        (read_register16_ordered(registers, 0xaeU, order) << 1U);
+    if (upper & 0x8000U) address += (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH) * 2U;
+    return ymir_rgb555_shift(read_vram16_ordered(vram + (address & 0x7fffeU), order));
 }
 
 static int compose_verified_priority_stack(
@@ -1099,6 +1134,7 @@ static int compose_verified_priority_stack(
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
+    Nexus_V1_Vdp2YmirPriorityStackPlane *below = NULL;
     Nexus_V1_Vdp2CapturePlane *nbg0 = NULL, *nbg1 = NULL, *nbg2 = NULL;
     Nexus_V1_Vdp2Nbg0CapturePlaneReceipt r0;
     Nexus_V1_Vdp2Nbg1CapturePlaneReceipt r1;
@@ -1153,7 +1189,8 @@ static int compose_verified_priority_stack(
     nbg0 = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*nbg0));
     nbg1 = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*nbg1));
     nbg2 = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*nbg2));
-    if (!nbg0 || !nbg1 || !nbg2 ||
+    below = (Nexus_V1_Vdp2YmirPriorityStackPlane *)calloc(1U, sizeof(*below));
+    if (!nbg0 || !nbg1 || !nbg2 || !below ||
         !decode_verified_nbg0_bitmap_plane(
             nbg0, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
             vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r0) ||
@@ -1169,6 +1206,7 @@ static int compose_verified_priority_stack(
     memset(plane->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY,
            sizeof(plane->top_layer_buffer));
     memset(plane->priority_buffer, 0, sizeof(plane->priority_buffer));
+    memset(below->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY, sizeof(below->top_layer_buffer));
     receipt.registers_verified = receipt.vdp1_framebuffer_verified = 1;
     receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.pixel_priority_stack_verified = 1;
@@ -1203,7 +1241,7 @@ static int compose_verified_priority_stack(
             uint32_t color = (((STACK_REG(0xe4U) & 7U) << 8U) +
                 (((STACK_REG(0x2cU) & 7U) << 8U) | i0)) &
                 (cram_mode == 0U ? 0x3ffU : 0x7ffU);
-            ymir_stack_consider(plane, pixel, 4U, 2U,
+            ymir_stack_consider(plane, below, pixel, 4U, 2U,
                 NEXUS_V1_VDP2_STACK_LAYER_NBG0,
                 ymir_rgb555_shift(read_vram16_ordered(
                     vdp2_cram + (size_t)color * 2U, register_byte_order)));
@@ -1212,11 +1250,7 @@ static int compose_verified_priority_stack(
             uint8_t priority = (uint8_t)((STACK_REG(0xf8U) >> 8U) & 7U);
             priority = (uint8_t)((priority & (uint8_t)~1U) |
                 ((sfprmd & 0x000cU) == 0x0004U ? ((nbg1_meta >> 13U) & 1U) : 0U));
-            if ((nbg1_meta & 0x1000U) != 0U) {
-                ++receipt.color_calculation_cases_unsupported;
-                goto cleanup;
-            }
-            ymir_stack_consider(plane, pixel, priority, 1U,
+            ymir_stack_consider(plane, below, pixel, priority, 1U,
                 NEXUS_V1_VDP2_STACK_LAYER_NBG1,
                 nbg1->rgba_buffer[pixel]);
         }
@@ -1229,7 +1263,7 @@ static int compose_verified_priority_stack(
                     ((((uint32_t)STACK_REG(0xe4U) >> 8U & 7U) << 8U) +
                      (((uint32_t)(nbg2_meta & 0x70U) << 4U) | i2)) &
                     (cram_mode == 0U ? 0x3ffU : 0x7ffU);
-                ymir_stack_consider(plane, pixel, priority, 2U,
+                ymir_stack_consider(plane, below, pixel, priority, 2U,
                     NEXUS_V1_VDP2_STACK_LAYER_NBG2,
                     ymir_rgb555_shift(read_vram16_ordered(
                         vdp2_cram + (size_t)cram_index * 2U,
@@ -1239,7 +1273,7 @@ static int compose_verified_priority_stack(
         /* SPCTL=0x1536 selects type 6 with sprite-window handling.
          * Ymir VDP2DrawSpritePixel treats 0x8000 as transparent here. */
         if ((sprite & 0x8000U) != 0U && sprite != 0x8000U) {
-            ymir_stack_consider(plane, pixel,
+            ymir_stack_consider(plane, below, pixel,
                 ymir_sprite_priority(vdp2_registers, 0U), 0U,
                 NEXUS_V1_VDP2_STACK_LAYER_VDP1,
                 ymir_rgb555_shift((uint16_t)(sprite & 0x7fffU)));
@@ -1255,7 +1289,7 @@ static int compose_verified_priority_stack(
                 ++receipt.color_calculation_cases_unsupported;
                 goto cleanup;
             }
-            ymir_stack_consider(plane, pixel, priority, 0U,
+            ymir_stack_consider(plane, below, pixel, priority, 0U,
                 NEXUS_V1_VDP2_STACK_LAYER_VDP1,
                 ymir_rgb555_shift(read_vram16_ordered(
                     vdp2_cram + (size_t)colour_code * 2U,
@@ -1265,19 +1299,27 @@ static int compose_verified_priority_stack(
     for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel) {
         uint8_t current = plane->top_layer_buffer[pixel];
         if (current == NEXUS_V1_VDP2_STACK_LAYER_EMPTY) {
-            /* Ymir VDP2DrawLineColorAndBackScreens reads BKTA in word
-             * units, optionally advancing one word per scanline. */
-            uint32_t upper = STACK_REG(0xacU);
-            uint32_t address = ((upper & 7U) << 17U) |
-                               ((uint32_t)STACK_REG(0xaeU) << 1U);
-            if (upper & 0x8000U)
-                address += (uint32_t)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH) * 2U;
-            address &= 0x7fffeU;
-            plane->rgba_buffer[pixel] = ymir_rgb555_shift(
-                read_vram16_ordered(vdp2_vram + address, register_byte_order));
+            plane->rgba_buffer[pixel] = ymir_back_pixel(vdp2_vram, vdp2_registers,
+                                                        register_byte_order, pixel);
             plane->top_layer_buffer[pixel] = NEXUS_V1_VDP2_STACK_LAYER_BACK;
             ++receipt.back_pixels;
             continue;
+        }
+        if (current == NEXUS_V1_VDP2_STACK_LAYER_NBG1) {
+            unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+            unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+            uint32_t address = normal_name_address(&nbg1_maps,
+                (nbg1_scroll.x + x * nbg1_scroll.dx) >> 8U,
+                (nbg1_scroll.y + y * nbg1_scroll.dy) >> 8U);
+            unsigned meta = normal_pattern(vdp2_vram, address, register_byte_order,
+                STACK_REG(0x32U), nbg1_maps.cell_shift,
+                ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
+            if (meta & 0x1000U) {
+                uint32_t lower = below->top_layer_buffer[pixel] == NEXUS_V1_VDP2_STACK_LAYER_EMPTY
+                    ? ymir_back_pixel(vdp2_vram, vdp2_registers, register_byte_order, pixel)
+                    : below->rgba_buffer[pixel];
+                plane->rgba_buffer[pixel] = ymir_add_rgb(plane->rgba_buffer[pixel], lower);
+            }
         }
         switch (current) {
         case NEXUS_V1_VDP2_STACK_LAYER_VDP1:
@@ -1299,6 +1341,7 @@ static int compose_verified_priority_stack(
     receipt.valid = receipt.empty_pixels == 0;
     ok = receipt.valid;
 cleanup:
+    free(below);
     free(nbg2);
     free(nbg1);
     free(nbg0);

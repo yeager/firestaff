@@ -33,6 +33,78 @@ static uint32_t shifted_rgb555(unsigned word)
         (((word >> 5U) & 31U) << 11U) | (((word >> 10U) & 31U) << 3U);
 }
 
+static uint32_t saturated_rgb(uint32_t a, uint32_t b)
+{
+    unsigned shift;
+    uint32_t result = UINT32_C(0xff000000);
+    for (shift = 0; shift < 24U; shift += 8U) {
+        unsigned v = ((a >> shift) & 255U) + ((b >> shift) & 255U);
+        result |= (v > 255U ? 255U : v) << shift;
+    }
+    return result;
+}
+
+static int sprite_below_nbg0(unsigned sprite, const uint8_t *regs)
+{
+    unsigned index, priority;
+    if (!sprite || sprite == 0x8000U) return 1;
+    index = (sprite & 0x8000U) ? 0U : ((sprite >> 12U) & 7U);
+    priority = (word_at(regs + 0xf0U + (index / 2U) * 2U) >> ((index & 1U) * 8U)) & 7U;
+    return priority < 4U;
+}
+
+static int check_nbg1_addition(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2CapturePlane *p0 = malloc(sizeof(*p0)), *p1 = malloc(sizeof(*p1)),
+                             *p2 = malloc(sizeof(*p2));
+    Nexus_V1_Vdp2SceneFrame *base = malloc(sizeof(*base)), *added = malloc(sizeof(*added));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2Nbg0CapturePlaneReceipt r0;
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt r1;
+    Nexus_V1_Vdp2Nbg2CapturePlaneReceipt r2;
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint8_t regs[512];
+    unsigned i, checked = 0, changed = 0;
+    int ok = 0;
+    if (!p0 || !p1 || !p2 || !base || !added) goto done;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0x32] = 0x82; regs[0x33] = 0;
+    regs[0x80] = regs[0x84] = 1; regs[0x81] = regs[0x85] = 0x90;
+    regs[0x82] = regs[0x83] = regs[0x86] = regs[0x87] = 0;
+    regs[0x90] = regs[0x92] = 1; regs[0x91] = regs[0x93] = 0x90;
+    regs[0x44] = 0x3e; regs[0x45] = 0x17; regs[0x46] = 0x18; regs[0x47] = 0x17;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1; input.display = display;
+    if (!nexus_v1_vdp2_scene_decode_nbg0(p0, &input, &r0) ||
+        !nexus_v1_vdp2_scene_decode_nbg1(p1, &input, &r1) ||
+        !nexus_v1_vdp2_scene_decode_nbg2(p2, &input, &r2) ||
+        !nexus_v1_vdp2_scene_compose_gameplay(base, &input, &receipt)) {
+        fprintf(stderr, "NBG1 addition baseline failed\n"); goto done;
+    }
+    regs[0x32] = 0x83;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(added, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        if (p1->index_buffer[i] && p0->index_buffer[i] && !p2->index_buffer[i] &&
+            sprite_below_nbg0(display->words[i], regs) &&
+            base->rgba[i] == p1->rgba_buffer[i]) {
+            uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+            if (added->rgba[i] != saturated_rgb(base->rgba[i], lower)) {
+                fprintf(stderr, "NBG1 addition mismatch at %u\n", i); goto done;
+            }
+            if (added->rgba[i] != base->rgba[i]) ++changed;
+            ++checked;
+        }
+    }
+    if (!checked) fprintf(stderr, "NBG1 addition has no eligible overlap\n");
+    ok = checked > 0 && changed > 0;
+done:
+    free(added); free(base); free(p2); free(p1); free(p0);
+    return ok;
+}
+
 /* Independent two-word pattern-name address calculation for 1x1, 2x1
  * and 2x2 planes. Each page covers 512x512 output-space dots. */
 static unsigned expected_name_address(const uint8_t *regs, unsigned mapreg,
@@ -532,7 +604,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_one_word_patterns(vram, cram, registers, display) &&
+        (capture_only || (check_nbg1_addition(vram, cram, registers, display) &&
+                          check_one_word_patterns(vram, cram, registers, display) &&
                           check_nbg0_scroll(vram, cram, registers, display) &&
                           check_nbg1_scroll(vram, cram, registers, display) &&
                           check_nbg2_scroll(vram, cram, registers, display)))) result = 0;
