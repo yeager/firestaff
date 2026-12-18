@@ -6,6 +6,8 @@
 
 - Correct CSB FM Towns inventory controls, held-item descriptions and inscription layer ordering.
 
+- Advance native Theron startup and CD pause handling using original media. Full dungeon play remains under development.
+
 - Correct CSB creature viewport clipping, active-group teleporter rotation and F31 inventory chest transitions.
 
 - Correct CSB initial creature aspects on map activation and generation.
