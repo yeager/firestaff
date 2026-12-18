@@ -40,6 +40,47 @@ static void test_cue_index_one_without_zero_padding(void) {
            "CUE parser derives the first CDDA duration");
 }
 
+static void test_file_cdda_ranges(void) {
+    uint8_t image[4u * CSB_FMTOWNS_CD_RAW_SECTOR_SIZE];
+    CSB_V1_FmtownsCddaTrack track = {0};
+    char path[80];
+    FILE *file = NULL;
+    unsigned int attempt;
+    for (size_t i = 0; i < sizeof(image); ++i) image[i] = (uint8_t)(i * 37u);
+    /* Exclusive creation avoids replacing any existing file in the test directory. */
+    for (attempt = 0; attempt < 100u && !file; ++attempt) {
+        (void)snprintf(path, sizeof(path), "csb-cdda-range-test-%u.bin", attempt);
+        file = fopen(path, "wbx");
+    }
+    ASSERT(file != NULL, "create private CDDA range fixture");
+    if (!file) return;
+    ASSERT(fwrite(image, 1u, sizeof(image), file) == sizeof(image), "write CDDA fixture");
+    ASSERT(fclose(file) == 0, "close CDDA fixture");
+    for (int last = 0; last < 2; ++last) {
+        uint8_t *actual = NULL, *expected = NULL;
+        size_t actual_size = 0u, expected_size = 0u;
+        track.start_sector = last ? 3u : 1u;
+        track.sector_count = last ? 0u : 2u;
+        ASSERT(csb_v1_fmtowns_cdda_read_file_alloc(path, &track, &actual, &actual_size) == 0 &&
+               csb_v1_fmtowns_cdda_read_alloc(image, sizeof(image), &track,
+                                               &expected, &expected_size) == 0 &&
+               actual_size == expected_size && !memcmp(actual, expected, actual_size),
+               "file-backed CDDA matches memory-backed range");
+        free(actual);
+        free(expected);
+    }
+    {
+        uint8_t *data = NULL;
+        size_t size = 0u;
+        track.start_sector = UINT32_MAX;
+        track.sector_count = UINT32_MAX;
+        ASSERT(csb_v1_fmtowns_cdda_read_file_alloc(path, &track, &data, &size) != 0 &&
+               !data && size == 0u, "reject out-of-image CDDA ranges");
+        free(data);
+    }
+    ASSERT(remove(path) == 0, "remove private CDDA range fixture");
+}
+
 static void test_real_bin(void) {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
     uint8_t *bin = NULL, *cue = NULL;
@@ -199,8 +240,14 @@ static void test_real_bin(void) {
     free(bin);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
+    test_file_cdda_ranges();
+    if (g_fail) return 1;
+    if (argc == 2 && strcmp(argv[1], "--file-range-only") == 0) {
+        printf("%d passed, %d failed\n", g_pass, g_fail);
+        return 0;
+    }
     if (!archive || !archive[0]) {
         puts("SKIP: FIRESTAFF_CSB_FMTOWNS_ARCHIVE not set");
         return 77;

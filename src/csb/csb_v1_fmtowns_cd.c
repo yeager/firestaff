@@ -574,6 +574,7 @@ int csb_v1_fmtowns_cdda_read_file_alloc(
     FILE *image;
     long image_size;
     size_t start, length;
+    uint64_t start_bytes;
     uint8_t *data = NULL;
 
     if (!out_data || !out_size) return -1;
@@ -585,8 +586,15 @@ int csb_v1_fmtowns_cdda_read_file_alloc(
         fclose(image);
         return -1;
     }
-    start = (size_t)track->start_sector * RAW;
+    start_bytes = (uint64_t)track->start_sector * RAW;
+    if (start_bytes > SIZE_MAX) { fclose(image); return -1; }
+    start = (size_t)start_bytes;
     if (start >= (size_t)image_size) { fclose(image); return -1; }
+    if (track->sector_count != 0u &&
+        (size_t)track->sector_count > ((size_t)image_size - start) / RAW) {
+        fclose(image);
+        return -1;
+    }
     length = track->sector_count == 0U
         ? (size_t)image_size - start
         : (size_t)track->sector_count * RAW;

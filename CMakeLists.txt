@@ -62716,6 +62716,8 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_cd.c")
         target_compile_options(test_csb_v1_fmtowns_cd PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME csb_v1_fmtowns_cd COMMAND test_csb_v1_fmtowns_cd)
+    add_test(NAME csb_v1_fmtowns_cdda_file_range COMMAND test_csb_v1_fmtowns_cd --file-range-only)
+    set_tests_properties(csb_v1_fmtowns_cdda_file_range PROPERTIES LABELS "csb;fmtowns;cdda" TIMEOUT 10)
     set_tests_properties(csb_v1_fmtowns_cd PROPERTIES
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip"

@@ -20092,6 +20092,59 @@ static int m11_csb_read_stored_fmtowns_cdda_track(
     return 1;
 }
 
+/* A loose Towns CUE selects the same raw Red Book span as a stored ZIP.
+ * Read only that span from the source image, including the final track's
+ * physical end, rather than loading the entire disc for each F0719 request. */
+static int m11_csb_read_loose_fmtowns_cdda_track(
+    const CSB_V1_BootProfile *profile, uint16_t source_track,
+    uint8_t **out_pcm, size_t *out_pcm_size)
+{
+    char cue_path[M11_GAME_VIEW_PATH_CAPACITY];
+    char cue_dir[M11_GAME_VIEW_PATH_CAPACITY];
+    char image_member[M11_GAME_VIEW_PATH_CAPACITY];
+    char image_path[M11_GAME_VIEW_PATH_CAPACITY];
+    uint8_t *cue = NULL;
+    size_t cue_size = 0u;
+    CSB_V1_FmtownsCddaLayout layout;
+    int result = 0;
+
+    if (out_pcm) *out_pcm = NULL;
+    if (out_pcm_size) *out_pcm_size = 0u;
+    if (!profile || !out_pcm || !out_pcm_size ||
+        !m11_find_single_cue_file(profile->asset_root, cue_path, sizeof(cue_path)) ||
+        !FSP_ParentDir(cue_dir, sizeof(cue_dir), cue_path) ||
+        !asset_read_path_alloc(cue_path, &cue, &cue_size) ||
+        cue_size == 0u || cue_size > 64u * 1024u ||
+        !fmtowns_cue_parse_image_member((const char *)cue, cue_size,
+                                        image_member, sizeof(image_member)) ||
+        csb_v1_fmtowns_cdda_parse_cue((const char *)cue, cue_size, &layout) != 0 ||
+        !layout.valid || layout.track_count != (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT ||
+        !FSP_JoinPath(image_path, sizeof(image_path), cue_dir, image_member)) {
+        free(cue);
+        return 0;
+    }
+    free(cue);
+    /* The preserved DOS CUE may spell the BIN suffix in uppercase while
+     * the extracted file uses lowercase on a case-sensitive host. */
+    if (!FSP_FileExists(image_path)) {
+        char *extension = strrchr(image_member, '.');
+        if (!extension || strlen(extension) != 4u) return 0;
+        for (int i = 1; i < 4; ++i)
+            if (extension[i] >= 'A' && extension[i] <= 'Z')
+                extension[i] = (char)(extension[i] + ('a' - 'A'));
+        if (!FSP_JoinPath(image_path, sizeof(image_path), cue_dir, image_member))
+            return 0;
+    }
+    for (int i = 0; i < layout.track_count; ++i) {
+        if (layout.tracks[i].track_number == source_track) {
+            result = csb_v1_fmtowns_cdda_read_file_alloc(
+                image_path, &layout.tracks[i], out_pcm, out_pcm_size) == 0;
+            break;
+        }
+    }
+    return result;
+}
+
 static int m11_csb_load_fmtowns_m653_font_buffer(const uint8_t *graphics,
                                                  size_t graphics_size,
                                                  M11_FontState *font)
@@ -20164,7 +20217,7 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
     size_t pcm_size = 0u;
     CSB_V1_FmtownsCddaLayout layout;
     const CSB_V1_FmtownsCddaTrack *track = NULL;
-    int pcm_loaded_from_stored_zip = 0;
+    int pcm_loaded_from_range = 0;
     int i;
 
     if (!state || source_track < CSB_FMTOWNS_CD_CDDA_FIRST_TRACK ||
@@ -20181,9 +20234,14 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    pcm_loaded_from_stored_zip = m11_csb_read_stored_fmtowns_cdda_track(
+    pcm_loaded_from_range = m11_csb_read_stored_fmtowns_cdda_track(
         profile, source_track, &pcm, &pcm_size);
-    if (!pcm_loaded_from_stored_zip) {
+    if (!pcm_loaded_from_range && FSP_DirExists(profile->asset_root)) {
+        if (!m11_csb_read_loose_fmtowns_cdda_track(profile, source_track,
+                                                   &pcm, &pcm_size)) return;
+        pcm_loaded_from_range = 1;
+    }
+    if (!pcm_loaded_from_range) {
         if (!m11_csb_read_fmtowns_cdda_media(profile, &cue_bytes, &cue_size,
                                              &image_bytes, &image_size) ||
             cue_size == 0U || cue_size > 64U * 1024U || image_size == 0U) {
