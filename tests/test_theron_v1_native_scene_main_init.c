@@ -198,9 +198,9 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
         cpu.pc=0xc7d4; ram[0xb6]=test==2 ? 0x80 : 0;
         ram[0xb7]=0; ram[0xba]=test==1 ? 2 : 0; ram[0xb8]=1;
         TheronV1NativeMainInitResult r=THERON_MAIN_INIT_STEP;
-        for (unsigned i=0;i<32 && r==THERON_MAIN_INIT_STEP && cpu.pc!=0xc7f4;i++)
+        for (unsigned i=0;i<32 && r==THERON_MAIN_INIT_STEP && cpu.pc!=0xc7f4 && cpu.pc!=0xc852;i++)
             r=theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles);
-        assert(r==(test==0 ? THERON_MAIN_INIT_STEP : THERON_MAIN_INIT_FAR_CHILD));
+        assert(r==THERON_MAIN_INIT_STEP);
         assert(cpu.pc==(test==0 ? 0xc7f4 : 0xc852));
     }
     /* Non-sentinel $C79F calls the regional $5136/$513B wrapper.
@@ -250,6 +250,85 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
         assert(!state.inner && state.active && bus.mpr[6]==0x6e &&
             cpu.pc==(route ? 0xc804 : 0xc7bf));
     }
+    /* Post-wrapper continuations use constructed CPU and RAM state. */
+    state=(TheronV1NativeMainInit){.active=true,.saved_mpr=0x6b};
+    bus.mpr[6]=0x6e;
+    cpu=(TheronV1ColdCpu){.pc=0xc7bf,.sp=0xec,.a=0};
+    ram[0x1ed]=3; ram[0x1ee]=0xd0; ram[0x1ef]=0xc1; ram[0xac]=0;
+    for (unsigned i=0;i<20 && cpu.pc!=0xc1d1;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==0xc1d1 && cpu.sp==0xef && (cpu.p&2u));
+    cpu=(TheronV1ColdCpu){.pc=0xc804,.sp=0xed,.a=0};
+    ram[0xae]=1; ram[0xaf]=2;
+    bool reference=false;
+    for (unsigned i=0;i<100;i++) {
+        TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
+            &source,&state,&bus,&cpu,&cycles);
+        assert(r!=THERON_MAIN_INIT_INVALID);
+        if (r==THERON_MAIN_INIT_FAR_CHILD && cpu.pc==(jp ? 0x5034 : 0x5039)) {
+            reference=true; break;
+        }
+    }
+    assert(reference && state.external_resume_pc==0xc861);
+    assert(ram[0x100u+(uint8_t)(cpu.sp+1u)]==0x60 &&
+        ram[0x100u+(uint8_t)(cpu.sp+2u)]==0xc8);
+    cpu.pc=0xc805;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    cd[6u*8192u+0x804u]^=1; cpu.pc=0xc804;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    cd[6u*8192u+0x804u]^=1;
+    /* Supply the reference return and check both $C861 branches. */
+    for(unsigned sentinel=0;sentinel<2;sentinel++) {
+        cpu=(TheronV1ColdCpu){.pc=0xc861,.sp=0xed};
+        ram[0x36]=sentinel ? 0xfe : 0; ram[0x37]=0xff;
+        TheronV1NativeMainInitResult r=THERON_MAIN_INIT_STEP;
+        for(unsigned i=0;i<12 && r==THERON_MAIN_INIT_STEP &&
+            cpu.pc!=0xc8cc;i++)
+            r=theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles);
+        if(sentinel) assert(r==THERON_MAIN_INIT_STEP && cpu.pc==0xc8cc);
+        else assert(r==THERON_MAIN_INIT_FAR_CHILD && cpu.pc==(jp ? 0x510c : 0x5111) &&
+            state.external_resume_pc==0xc877);
+    }
+    /* $C8CC handles the empty and populated neighbour lists. */
+    state=(TheronV1NativeMainInit){.active=true,.saved_mpr=0x6b};
+    bus.mpr[6]=0x6e;
+    cpu=(TheronV1ColdCpu){.pc=0xc8cc,.sp=0xed};
+    ram[0xaa]=0; ram[0x1ee]=0xd0; ram[0x1ef]=0xc1;
+    for(unsigned i=0;i<4;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==0xc1d1 && cpu.sp==0xef && (cpu.p&2u));
+    cpu=(TheronV1ColdCpu){.pc=0xc8cc,.sp=0xed};
+    ram[0xaa]=1; ram[0xb6]=0x10; ram[0xb7]=0x20;
+    for(unsigned i=0;i<4;i++) ram[0xb2u+i]=(uint8_t)(i+1u);
+    for(unsigned i=0;i<12 && cpu.pc!=0xc85a;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==0xc85a && !ram[0xaa] && ram[0xa9]==0x10 &&
+        ram[0xbb]==0x11 && ram[0xa8]==0x20 && ram[0xb9]==0x20 &&
+        ram[0xae]==1 && ram[0xb1]==4);
+    /* Both $C877 type outcomes retain the actual nested JSR frame. */
+    for(unsigned match=0;match<2;match++) {
+        cpu=(TheronV1ColdCpu){.pc=0xc877,.sp=0xed,.a=match?0x0e:0};
+        TheronV1NativeMainInitResult r=THERON_MAIN_INIT_STEP;
+        for(unsigned i=0;i<12 && r==THERON_MAIN_INIT_STEP;i++)
+            r=theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles);
+        assert(r==THERON_MAIN_INIT_FAR_CHILD &&
+            cpu.pc==(match ? (jp ? 0x532c : 0x5331) : (jp ? 0x5179 : 0x517e)));
+        assert(state.external_resume_pc==(match ? 0xc87e : 0xc8ca));
+    }
+    cpu=(TheronV1ColdCpu){.pc=(uint16_t)(jp ? 0x532c : 0x5331),.sp=0xed};
+    for(unsigned i=0;i<2;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==(jp ? 0x51c5 : 0x51ca) && cpu.a==6 && cycles==7);
+    cd[6u*8192u+0x877u]^=1; cpu.pc=0xc877;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    cd[6u*8192u+0x877u]^=1;
     free(cd); free(ram);
 }
 

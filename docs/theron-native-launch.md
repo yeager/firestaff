@@ -1142,8 +1142,9 @@ $BA56/$BAD9. The reader loads the four-byte record and calls $B8C3/$B946.
 The $FF terminator exits to $BAB4/$BB37, which copies the source block
 and jumps to $59A3/$59A5. The $B8C3/$B946 surface helper computes the
 stride and returns to $BA74/$BAF7. These branch tests use constructed
-registers and original code. The subsequent reader and indirect dispatch
-remain external boundaries.
+registers and original code. The $59A3/$59A5 helper restores the saved
+pointer and jumps through the computed address. The dynamic destination
+remains an explicit boundary.
 
 The world-choice replay can additionally set
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_TOGGLE=1` to check 51 ordered
@@ -1153,3 +1154,8 @@ source-qualified caller frame is preserved. Dungeon movement remains unverified.
 The visibility continuation executes the $C7A6 direction scan and nested
 wrapper calls through $C7BF/$C804. The far targets and later branches
 remain unverified in a live cold start.
+
+The next outline record now runs through the horizontal and vertical drawing
+call boundaries. The visibility path also covers $C877/$C8CC and the indexed
+reader handoffs. Constructed source tests cover both list outcomes. Live
+drawing and dungeon movement remain unverified.

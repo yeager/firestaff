@@ -15189,3 +15189,13 @@ The outline reader and $B8C3/$B946 stride helper now reach the next
 record boundary. The terminator copies the outline block and jumps to
 $59A3/$59A5. The $C7A6 direction scan and nested wrapper calls also
 execute in bounded original-media tests. Six targeted tests passed on trv2.
+
+The $59A3/$59A5 outline dispatch executes the source pointer arithmetic,
+stack restoration and indirect jump. Focused JP/US tests cover both carry
+branches and the destination boundary.
+
+The outline dispatch and next record execute through the drawing call
+boundaries. The $C877/$C8CC visibility paths and indexed-reader handoffs
+are covered by original-code branch tests. Six targeted tests passed on trv2.
+A broader 186-test run reported three US failures at $EA31 and skipped
+15 tests for unavailable fixtures. The failure investigation remains open.

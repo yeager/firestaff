@@ -1096,7 +1096,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         g->scene_main_active=true;
     if (g->scene_init_active) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        unsigned limit=((cpu->pc>=0xc761u && cpu->pc<0xc802u) ||
+        unsigned limit=((cpu->pc>=0xc761u && cpu->pc<0xc8ecu) ||
             (cpu->pc>=0x5136u && cpu->pc<=0x5146u)) ? 53u :
             g->scene_init_subphase==8u ? 209u :
             (g->scene_init_subphase==2u || g->scene_init_subphase==6u ||
@@ -1186,7 +1186,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 cpu->pc==g->scene_tile_helper.trampoline_pc) {
                 g->scene_init_subphase=6;
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
-                (cpu->pc==g->scene_tile_helper.builder_pc ||
+                (cpu->pc==g->scene_tile_helper.reader_inner_pc ||
+                 cpu->pc==g->scene_tile_helper.builder_pc ||
                  cpu->pc==g->scene_tile_helper.pointer_pc ||
                  cpu->pc==g->scene_tile_helper.type_pc ||
                  cpu->pc==g->scene_tile_helper.facing_pc ||
@@ -1199,6 +1200,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==g->scene_init_source.wrapper_pc &&
                 g->scene_init.inner) {
                 /* Nested source wrapper remains under main init. */
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD &&
+                (cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu ? 0x532cu : 0x5331u) ||
+                 cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu ? 0x5d91u : 0x5d93u))) {
+                /* The visibility index and bridge execute under main init. */
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==0xc761u) {
                 /* The live $C761 callee is owned by main init. */
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==
@@ -1273,20 +1278,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             g->scene_init_outer_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_CALL) {
             g->scene_main_waiting=true;
-            unsigned skip=(pc==0x5d85u || pc==0x5d87u) ? 5u : 3u;
+            unsigned skip=(pc==0x5d85u || pc==0x5d87u) ? 5u :
+                (pc==0xba84u || pc==0xba92u || pc==0xbb07u || pc==0xbb15u) ? 2u : 3u;
             g->scene_main_resume_pc=(uint16_t)(pc+skip);
             g->scene_main_resume_sp=sp;
-        } else if (r==THERON_NATIVE_MAIN_STEP &&
-                   ((pc==0xb8deu && cpu->pc==0xba74u) ||
-                    (pc==0xb961u && cpu->pc==0xbaf7u))) {
-            /* The surface helper returned to the outline reader. */
-            g->scene_main_waiting=true;
-            g->scene_main_resume_pc=cpu->pc;
-            g->scene_main_resume_sp=cpu->sp;
-        } else if (r==THERON_NATIVE_MAIN_STEP &&
-                   ((pc==0xbabcu && cpu->pc==0x59a3u) ||
-                    (pc==0xbb3fu && cpu->pc==0x59a5u))) {
-            /* The outline tail jumps to the next source helper. */
+        } else if (r==THERON_NATIVE_MAIN_STEP && (pc==0x59b6u || pc==0x59b8u) &&
+                   !theron_v1_native_scene_main_owns(&g->scene_main_source,&t->host->bus,cpu->pc)) {
+            /* The restored indirect target may belong to another owner. */
             g->scene_main_waiting=true;
             g->scene_main_resume_pc=cpu->pc;
             g->scene_main_resume_sp=cpu->sp;
