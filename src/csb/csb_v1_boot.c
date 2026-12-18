@@ -2228,7 +2228,12 @@ void csb_v1_boot_viewport_origin_pc34(
     /* ReDMCSB COORD.C F0635 resolves retail F31 C696 C007 against
      * C003's 224x136 extent: EN(0,33), JP(0,31). Other source layouts
      * retain their existing origin; no claim of cross-edition identity. */
-    if (x) *x = towns ? 0 : 48;
+    /* Atari BASE.C:975-986 copies 224 pixels to screen + 5280
+     * bytes (0,33). F31 has its own source layout. */
+    const int atari = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+    if (x) *x = (towns || atari) ? 0 : 48;
     if (y) *y = towns && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
 }
 

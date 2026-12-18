@@ -3,6 +3,11 @@
 #define CHECK(e) do { if (!(e)) { fprintf(stderr,"FAIL line %d\n",__LINE__); ++failures; } } while (0)
 int main(void) {
     int failures = 0;
+    /* Atari C007 is (0,33), with C002 owning right clicks. */
+    CHECK(csb_native_rest_pointer_wakes(1,0,33,0,33,2));
+    CHECK(csb_native_rest_pointer_wakes(1,0,33,223,168,1));
+    CHECK(!csb_native_rest_pointer_wakes(0,0,33,224,168,2));
+    CHECK(csb_native_rest_pointer_wakes(1,0,33,319,199,1));
     CHECK(csb_native_rest_pointer_wakes(1,48,33,48,33,2));
     CHECK(csb_native_rest_pointer_wakes(1,48,33,271,168,2));
     CHECK(!csb_native_rest_pointer_wakes(1,48,33,272,168,2));

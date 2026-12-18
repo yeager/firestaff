@@ -2037,7 +2037,7 @@ int M11_GameView_GetCsbAtariFloorClickBounds(
         return 0;
     box = &s_m11_csb_atari_floor_click_bounds[view_cell];
     if (!box->valid) return 0;
-    *x = 48 + box->left;
+    *x = box->left;
     *y = 33 + box->top;
     *width = box->right - box->left + 1;
     *height = box->bottom - box->top + 1;
@@ -2056,7 +2056,7 @@ int M11_GameView_GetCsbAtariViAltarClickBounds(
     if (!state || state != s_m11_csb_atari_click_owner ||
         !s_m11_csb_atari_facing_vi_altar || !box->valid ||
         !x || !y || !width || !height) return 0;
-    *x = 48 + box->left;
+    *x = box->left;
     *y = 33 + box->top;
     *width = box->right - box->left + 1;
     *height = box->bottom - box->top + 1;
@@ -6213,13 +6213,13 @@ static int m11_csb_compose_csbwin_chest(
         state->v1OpenChestSlotsOwner != state->v1OpenChestThing ||
         state->v1OpenChestThing == THING_NONE) return 1;
     /* CHEST.C F0333:47 and DATA.C G0032:314: C025 is 144x73 at
-     * viewport (80,52). Atari's retained viewport starts at (48,33). */
+     * viewport (80,52). Atari's viewport starts at (0,33). */
     if (!m11_csb_csbwin_hud_source_resolver(state, 25u, &panel, &width, &height) ||
         !panel || width != 144 || height != 73) return 0;
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
             if (panel[(size_t)y * 144u + x] != 8u)
-                pixels[(size_t)(85 + y) * 320u + 128u + x] = panel[(size_t)y * 144u + x];
+                pixels[(size_t)(85 + y) * 320u + 80u + x] = panel[(size_t)y * 144u + x];
     for (int slot = 0; slot < 8; ++slot) {
         const uint8_t *atlas = NULL;
         int aw = 0, ah = 0;
@@ -6238,7 +6238,7 @@ static int m11_csb_compose_csbwin_chest(
             material.source_y + 16 > ah) return 0;
         for (int y = 0; y < 16; ++y)
             memcpy(pixels + (size_t)(33 + material.destination.pixel_y + y) * 320u +
-                       48u + material.destination.pixel_x,
+                       (size_t)material.destination.pixel_x,
                    atlas + (size_t)(material.source_y + y) * (size_t)aw + material.source_x, 16u);
     }
     return 1;
@@ -6299,7 +6299,7 @@ static int m11_csb_compose_csbwin_inventory_icons(
                     (size_t)(33 + layout->icon_display[
                         CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST +
                         source_slot].pixel_y - 1 + row) * 320u +
-                    (size_t)(48 + layout->icon_display[
+                    (size_t)(layout->icon_display[
                         CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST +
                         source_slot].pixel_x - 1);
                 const uint8_t *source = frame_pixels +
@@ -6347,7 +6347,7 @@ static int m11_csb_compose_csbwin_inventory_icons(
         }
         for (row = 0; row < 16; ++row) {
             memcpy(pixels + (size_t)(33 + material.destination.pixel_y + row) *
-                       320u + (size_t)(48 + material.destination.pixel_x),
+                       320u + (size_t)(material.destination.pixel_x),
                    source_pixels + (size_t)(material.source_y + row) *
                        (size_t)source_width + material.source_x,
                    16u);
@@ -6390,8 +6390,8 @@ static int m11_csb_atari_st_food_bar(uint8_t *pixels, int value, int y,
     width = value + 1024;
     if (width == 3072) width = 3071;
     width >>= 5;
-    m11_fill_rect(pixels, 320, 200, 48 + 115, 33 + y + 2, width + 1, 7, 0u);
-    m11_fill_rect(pixels, 320, 200, 48 + 113, 33 + y, width + 1, 7, color);
+    m11_fill_rect(pixels, 320, 200, 115, 33 + y + 2, width + 1, 7, 0u);
+    m11_fill_rect(pixels, 320, 200, 113, 33 + y, width + 1, 7, color);
     return 1;
 }
 
@@ -6408,11 +6408,11 @@ static int m11_csb_atari_st_draw_food_water_panel(M11_GameViewState *state,
     if (!profile || !profile->runtime.party_state_valid || index < 0 ||
         index >= profile->runtime.party_state.ChampionCount) return 0;
     champion = &profile->runtime.party_state.Champions[index];
-    if (!m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
-        !m11_csb_atari_st_panel_graphic(state, 30u, 160, 93, 48, 9, 12u, pixels) ||
-        !m11_csb_atari_st_panel_graphic(state, 31u, 160, 116, 48, 9, 12u, pixels) ||
+    if (!m11_csb_atari_st_panel_graphic(state, 20u, 80, 85, 144, 73, 8u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 30u, 112, 93, 48, 9, 12u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 31u, 112, 116, 48, 9, 12u, pixels) ||
         (champion->PoisonEventCount &&
-         !m11_csb_atari_st_panel_graphic(state, 32u, 160, 138, 96, 15, 12u, pixels)) ||
+         !m11_csb_atari_st_panel_graphic(state, 32u, 112, 138, 96, 15, 12u, pixels)) ||
         !m11_csb_atari_st_food_bar(pixels, champion->Food, 69, 5u) ||
         !m11_csb_atari_st_food_bar(pixels, champion->Water, 92, 14u)) return 0;
     return 1;
@@ -6438,7 +6438,7 @@ static void m11_csb_atari_st_description_line(
         }
         memcpy(line, text, count);
         line[count] = '\0';
-        m11_csb_atari_st_inventory_text(&state->originalFont, pixels, 48 + 108, *y, line);
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels, 108, *y, line);
         text += count;
         if (*text == ' ') ++text;
         *y += 7;
@@ -6468,7 +6468,7 @@ static int m11_csb_atari_st_draw_statistics(
         owner >= CSB_V1_MAX_CHAMPIONS) return 0;
     champ = &profile->runtime.party_state.Champions[owner];
     if (!champ->CurrentHealth ||
-        !m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels))
+        !m11_csb_atari_st_panel_graphic(state, 20u, 80, 85, 144, 73, 8u, pixels))
         return 0;
     for (int i = 0; i < 4; ++i) {
         char line[40];
@@ -6487,7 +6487,7 @@ static int m11_csb_atari_st_draw_statistics(
         }
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 108 + 6 * c, y - 4, (unsigned char)line[c],
+                108 + 6 * c, y - 4, (unsigned char)line[c],
                 13u, 12, 1); /* PANEL.C F0351:2059 excludes Atari. */
         y += 7;
     }
@@ -6501,13 +6501,13 @@ static int m11_csb_atari_st_draw_statistics(
                                                     maximum, sizeof(maximum))) return 0;
         for (int c = 0; names[i][c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12, 1);
+                108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12, 1);
         for (int c = 0; current[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12, 1);
+                174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12, 1);
         for (int c = 0; maximum[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12, 1);
+                192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12, 1);
     }
     return 1;
 }
@@ -6544,7 +6544,7 @@ static int m11_csb_atari_st_object_name(
         (void)snprintf(bones_name, sizeof(bones_name), "%.8s %s",
                        profile->runtime.party_state.Champions[champion].Name, name);
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                        48 + 134, 33 + 68 - 4, bones_name);
+                                        134, 33 + 68 - 4, bones_name);
     } else if (type == THING_TYPE_POTION && icon != 163) {
         int owner = m11_inventory_champion_index(state);
         int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, 2);
@@ -6554,14 +6554,14 @@ static int m11_csb_atari_st_object_name(
             (void)snprintf(powered_name, sizeof(powered_name), "%c %s",
                            (int)'_' + record[2] / 40, name);
             m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                            48 + 134, 33 + 68 - 4, powered_name);
+                                            134, 33 + 68 - 4, powered_name);
         } else {
             m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                            48 + 134, 33 + 68 - 4, name);
+                                            134, 33 + 68 - 4, name);
         }
     } else {
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                        48 + 134, 33 + 68 - 4, name);
+                                        134, 33 + 68 - 4, name);
     }
     /* PANEL.C F0342:1251-1269 prepends this line only for a torch
      * with zero charges. DEFS.H WEAPON stores ChargeCount in bits 10..13. */
@@ -6651,7 +6651,7 @@ static void m11_csb_atari_st_draw_scroll(
     for (int row = 0; row < height; ++row)
         for (int col = 0; col < width; ++col)
             if (panel[row * width + col] != 8u)
-                pixels[(33 + 52 + row) * 320 + 48 + 80 + col] = panel[row * width + col];
+                pixels[(33 + 52 + row) * 320 + 80 + col] = panel[row * width + col];
     /* F0341 counts the first line and each subsequent newline, ignoring
      * the final empty line after a double newline. */
     p = text;
@@ -6676,7 +6676,7 @@ static void m11_csb_atari_st_draw_scroll(
             if (ch >= 'A' && ch <= 'Z') ch -= 64u;
             else if (ch >= '{') ch -= 96u;
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                48 + 162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15, 1);
+                162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15, 1);
         }
         if (!*p) break;
         line = p + 1;
@@ -6710,8 +6710,8 @@ static int m11_csb_atari_st_draw_object_description_material(
     icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
     if (icon < 0 || !csb_v1_csbwin_layout_0232_build_inventory_icon_material(
             layout, 0u, (uint16_t)icon, &material) || !material.valid ||
-        !m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
-        !m11_csb_atari_st_panel_graphic(state, 29u, 153, 86, 32, 27, 12u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 20u, 80, 85, 144, 73, 8u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 29u, 105, 86, 32, 27, 12u, pixels) ||
         !m11_csb_csbwin_hud_source_resolver(
             state, material.graphic_index, &source, &width, &height) ||
         !source || material.source_x + 16 > width || material.source_y + 16 > height)
@@ -6748,7 +6748,7 @@ static int m11_csb_atari_st_draw_object_indicator(
     for (int y = 0; y < 9; ++y)
         for (int x = 0; x < 16; ++x)
             if (source[y * 16 + x] != 8u)
-                pixels[(33 + 57 + y) * 320 + 48 + 83 + x] = source[y * 16 + x];
+                pixels[(33 + 57 + y) * 320 + 83 + x] = source[y * 16 + x];
     return 1;
 }
 
@@ -6865,13 +6865,13 @@ static int m11_csb_draw_atari_st_inventory_values(
             !CSB_ChampionPanel_FormatIntegerF0288(maximum[field], 1, 3,
                                                   max, sizeof(max))) goto fail;
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                         48 + 5, y, labels[field]);
+                                         5, y, labels[field]);
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                         48 + 55, y, cur);
+                                         55, y, cur);
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                         48 + 73, y, "/");
+                                         73, y, "/");
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
-                                         48 + 79, y, max);
+                                         79, y, max);
     }
     {
         const CSB_V1_BootProfile *profile =
@@ -6896,9 +6896,9 @@ static int m11_csb_draw_atari_st_inventory_values(
          * viewport coordinates (104,132) and (148,132), with C12 behind
          * the F0052 glyphs. Atari has no KG suffix. */
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
-            48 + 104, 33 + 132 - 4, "LOAD ", color, 12u);
+            104, 33 + 132 - 4, "LOAD ", color, 12u);
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
-            48 + 148, 33 + 132 - 4, value, color, 12u);
+            148, 33 + 132 - 4, value, color, 12u);
     }
     free(source_party_state);
     return 1;
@@ -6988,8 +6988,8 @@ static int m11_csb_draw_atari_st_champion_identity(
 
             m11_format_champion_title(champion->title, title, sizeof(title));
             m11_csb_atari_st_print_identity(
-                &state->originalFont, pixels, 48 + 3, 33 + 3, name, color, 12);
-            title_x = 48 + 3 + (int)(6u * strlen(name));
+                &state->originalFont, pixels, 3, 33 + 3, name, color, 12);
+            title_x = 3 + (int)(6u * strlen(name));
             if (title[0] && title[0] != ',' && title[0] != ';' &&
                 title[0] != '-') {
                 title_x += 6;
@@ -7476,7 +7476,7 @@ static int m11_csb_present_atari_st_runtime_hud(
         /* CSBWin CSBCode.cpp::ShowHideInventory switches to VM_INVENTORY
          * and its first paint operation is TAG022a60(17, d.pViewportBMP).
          * C017 is therefore an original 224x136 replacement for the C0128
-         * viewport at (48,33), not an extra C232 HUD material.  The later
+         * viewport at (0,33), not an extra C232 HUD material.  The later
          * health/stamina/mana and character-state draws have their own
          * CSBWin geometry and owners; do not approximate them with the PC3.4
          * panel renderer here. Backpack items are the exception: C232 owns
@@ -7488,7 +7488,7 @@ static int m11_csb_present_atari_st_runtime_hud(
             return 0;
         }
         for (row = 0; row < inventory_height; ++row) {
-            memcpy(candidate + (size_t)(33 + row) * 320u + 48u,
+            memcpy(candidate + (size_t)(33 + row) * 320u,
                    inventory_pixels + (size_t)row * 224u, 224u);
         }
         if (!m11_csb_compose_csbwin_inventory_icons(state, profile, &layout,
@@ -7543,13 +7543,13 @@ static int m11_csb_present_atari_st_runtime_hud(
     if (!csb_v1_atari_hud_draw_bar_graphs(candidate, sizeof(candidate),
                                           champion_bars)) return 0;
     /* F0349 draws at C545's inner origin (56,13) in C017. The
-     * Atari viewport is placed at (48,33) in the host framebuffer. */
+     * Atari viewport is placed at (0,33) in the host framebuffer. */
     if (state->v1MouthAnimationFrameCount > 0 &&
         state->v1MouthVisualIconIndex > 0) {
         (void)m11_draw_dm_object_icon_index(
             state, candidate, 320, 200,
             state->v1MouthVisualIconIndex,
-            48 + layout.mouth_box.x1 + 1, 33 + layout.mouth_box.y1 + 1, 0);
+            layout.mouth_box.x1 + 1, 33 + layout.mouth_box.y1 + 1, 0);
     }
     for (y = 0; y < 200; ++y) {
         memcpy(framebuffer + (size_t)y * (size_t)framebuffer_width,
@@ -8293,8 +8293,8 @@ static int m11_csb_atari_st_draw_objects_for_square(
                             &s_m11_dm1_floor_item_host_presentation_receipt;
                         /* ReDMCSB DUNVIEW.C F0115:5030-5160 builds Atari's
                          * G0291 row from each native rendered object box. Its
-                         * origin includes the retained viewport at (48,33),
-                         * while C080 receives viewport-relative coordinates. */
+                         * origin includes the private working aperture at
+                         * (48,33). C080 receives viewport-relative coordinates. */
                         (void)csb_v1_atari_f0115_click_bounds_add(
                             s_m11_csb_atari_floor_click_bounds, view_cell,
                             drawn->destinationX - 48,
@@ -56825,6 +56825,20 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
     }
 
+    /* BASE.C copies the Atari viewport to (0,33). G0448 and the
+     * independent right-hand HUD have already had their input pass. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        !state->inventoryPanelActive && !state->csbState.startup_title_active &&
+        !state->showDebugHUD && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            if (m11_point_in_rect(x, y, 0, 33, 224, 136))
+                return m11_process_v1_c080_click(state, x, y);
+            return M11_GAME_INPUT_IGNORED;
+        }
+    }
+
     /* COMMAND.C C080 -> CLIKVIEW.C F0377 uses F31's original C696
      * C007 rectangle, not the generic C007 admission at y33. In CJDATA
      * its top is31: admit the first two rows and reject the old bottom
@@ -83966,13 +83980,13 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
 
 /* CSBWin Character.cpp::DisplayBackpackItem selects IconDisplay[n + 8], then
  * builds the inclusive 18x18 button rectangle at (pixelX - 1, pixelY - 1).
- * C017 is copied to the M11 source page at (48,33).  The Atari path must use
+ * C017 is copied to the Atari source page at (0,33). The Atari path must use
  * those native, data-owned rectangles rather than the unrelated PC3.4 C507
  * mouse table. */
 static int m11_csb_atari_st_inventory_source_slot_at_point(
     const M11_GameViewState *state, int x, int y, int *out_source_slot)
 {
-    enum { VIEWPORT_X = 48, VIEWPORT_Y = 33 };
+    enum { VIEWPORT_X = 0, VIEWPORT_Y = 33 };
     const CSB_V1_BootProfile *profile;
     CSB_V1_CSBWinLayout0232 layout;
     uint16_t source_slot = UINT16_MAX;
@@ -84165,7 +84179,7 @@ static int m11_csb_atari_st_inventory_control_at_point(
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
         profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
-    if (CSB_V1_AtariInventoryControlFromPointer(48, 33, x, y, out_command))
+    if (CSB_V1_AtariInventoryControlFromPointer(0, 33, x, y, out_command))
         return 1;
     if (!profile->graphics_verified || !profile->graphics_path[0] ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path,
@@ -84174,7 +84188,7 @@ static int m11_csb_atari_st_inventory_control_at_point(
         return 0;
     }
     return csb_v1_csbwin_layout_0232_inventory_face_at_point(
-        &layout, 48, 33, x, y, out_command);
+        &layout, 0, 33, x, y, out_command);
 }
 
 static int m11_process_v1_inventory_pointer_target(M11_GameViewState* state,
@@ -98603,6 +98617,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          * if native presentation failed. */
         if (m11_csb_present_atari_st_cached_viewport(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight)) {
+            /* BASE.C VBlank copies G0296 to screen + 5280 bytes,
+             * i.e. (0,33). The renderer's private working page uses x=48.
+             * Move it before composing the independent native HUD. */
+            m11_csb_atari_st_present_viewport(framebuffer, framebufferWidth);
             /* COMMAND.C F0379 (MEDIA191, S20E/S21E) clears G0296
              * and prints WAKE UP at viewport-local (93,69). F0040
              * starts four rows above its baseline. Retain the HUD pass. */
@@ -98611,17 +98629,17 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                  ((const CSB_V1_BootProfile *)csb_state->csbBootProfile)
                      ->runtime.csbwin_party_sleeping)) {
                 for (int row = 33; row < 169; ++row)
-                    memset(framebuffer + (size_t)row * framebufferWidth + 48, 0, 224);
+                    memset(framebuffer + (size_t)row * framebufferWidth, 0, 224);
                 if (csb_state->originalFontAvailable) {
                     const char *label = "WAKE UP";
                     for (int i = 0; label[i]; ++i)
                         (void)M11_Font_DrawChar(&csb_state->originalFont, framebuffer,
-                            framebufferWidth, framebufferHeight, 48 + 93 + 6*i,
+                            framebufferWidth, framebufferHeight, 93 + 6*i,
                             33 + 69 - 4, (unsigned char)label[i], 4u, 0, 1);
                 }
             }
             /* The 224x136 viewport is a complete, independently owned
-             * Viewport.cpp source surface.  C232 is an additional HUD layer;
+             * source surface.  C232 is an additional HUD layer;
              * an unavailable C232 bitmap must not discard that verified page
              * and fall through to the incompatible PC34 compositor (which
              * clears the whole frame).  Keep the real viewport visible while

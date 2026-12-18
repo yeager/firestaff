@@ -3,8 +3,20 @@
 #include <stddef.h>
 #include <string.h>
 
-/* F0439 calls F0097, whose VBlank handler copies the viewport to y=33.
- * The temporary runtime page places that viewport at (48,33). */
+/* BASE.C:975-986 copies G0296 to screen + 5280 bytes (0,33).
+ * M11's private working page retains its (48,33) aperture. */
+static inline void m11_csb_atari_st_present_viewport(
+    unsigned char *framebuffer, int stride)
+{
+    for (int row = 33; row < 169; ++row) {
+        unsigned char *line = framebuffer + (size_t)row * (size_t)stride;
+        memmove(line, line + 48, 224u);
+        memset(line + 224, 0, 48u);
+    }
+}
+
+/* F0439 uses the same VBlank destination. Keep the entrance screen's
+ * non-viewport pixels intact. */
 static inline void m11_csb_atari_st_blit_entrance_viewport(
     const unsigned char *page, unsigned char *framebuffer, int stride)
 {

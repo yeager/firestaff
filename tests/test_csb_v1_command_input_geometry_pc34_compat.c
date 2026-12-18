@@ -106,26 +106,26 @@ static void test_atari_inventory_controls(void)
     int command;
     for (i = 0; i < sizeof(boxes) / sizeof(boxes[0]); ++i) {
         CHECK(CSB_V1_AtariInventoryControlFromPointer(
-                  48, 33, 48 + boxes[i].left, 36, &command) &&
+                  0, 33, boxes[i].left, 36, &command) &&
               command == boxes[i].command, "Atari G0449 top left");
         CHECK(CSB_V1_AtariInventoryControlFromPointer(
-                  48, 33, 48 + boxes[i].right, 44, &command) &&
+                  0, 33, boxes[i].right, 44, &command) &&
               command == boxes[i].command, "Atari G0449 bottom right");
         CHECK(!CSB_V1_AtariInventoryControlFromPointer(
-                  48, 33, 48 + boxes[i].left, 35, &command) && command == 0,
+                  0, 33, boxes[i].left, 35, &command) && command == 0,
               "above Atari control");
         CHECK(!CSB_V1_AtariInventoryControlFromPointer(
-                  48, 33, 48 + boxes[i].right, 45, &command) && command == 0,
+                  0, 33, boxes[i].right, 45, &command) && command == 0,
               "below Atari control");
     }
-    /* PC34's visible-control rectangles are not Atari G0449 boxes. */
-    CHECK(!CSB_V1_AtariInventoryControlFromPointer(48, 33, 179, 40, &command),
-          "PC save location is not an Atari control");
-    CHECK(!CSB_V1_AtariInventoryControlFromPointer(48, 33, 170, 40, &command),
-          "PC music location is not an Atari control");
-    CHECK(!CSB_V1_AtariInventoryControlFromPointer(48, 33, 48 + 185, 40, &command),
+    /* A former host offset must not shift native G0449 controls. */
+    CHECK(!CSB_V1_AtariInventoryControlFromPointer(0, 33, 227, 40, &command),
+          "shifted save location is outside Atari controls");
+    CHECK(!CSB_V1_AtariInventoryControlFromPointer(0, 33, 220, 40, &command),
+          "right of Atari close control");
+    CHECK(!CSB_V1_AtariInventoryControlFromPointer(0, 33, 185, 40, &command),
           "gap between native controls");
-    CHECK(!CSB_V1_AtariInventoryControlFromPointer(48, 33, 48 + 207, 40, &command),
+    CHECK(!CSB_V1_AtariInventoryControlFromPointer(0, 33, 207, 40, &command),
           "gap before close control");
 }
 
