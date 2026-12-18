@@ -4274,7 +4274,7 @@ static int csb_v1_viewport_can_defer_d1_field(
 }
 
 static void csb_v1_viewport_draw_runtime_thing_overlays(
-    CSB_V1_ViewportConfig *cfg, int interleave)
+    CSB_V1_ViewportConfig *cfg, int interleave, int only_d2_side, int skip_d2)
 {
     CSB_V1_ViewportRuntimeThingOverlay overlays[80];
     size_t overlay_count;
@@ -4284,11 +4284,13 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
         return;
     }
 
-    cfg->runtime_object_sprite_drawn_count = 0;
-    cfg->runtime_object_icon_drawn_count = 0;
-    cfg->runtime_object_marker_drawn_count = 0;
-    cfg->runtime_group_sprite_drawn_count = 0;
-    cfg->runtime_group_marker_drawn_count = 0;
+    if (!skip_d2 && only_d2_side == 2) {
+        cfg->runtime_object_sprite_drawn_count = 0;
+        cfg->runtime_object_icon_drawn_count = 0;
+        cfg->runtime_object_marker_drawn_count = 0;
+        cfg->runtime_group_sprite_drawn_count = 0;
+        cfg->runtime_group_marker_drawn_count = 0;
+    }
     if (cfg->runtime_overlay_source_required &&
         (!cfg->runtime_overlay_source_admitted ||
          cfg->runtime_overlay_source_hash == 0u)) {
@@ -4339,6 +4341,9 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
     for (overlay_index = 0; overlay_index < overlay_count; ++overlay_index) {
         const CSB_V1_ViewportRuntimeThingOverlay *overlay =
             &overlays[overlay_index];
+        if (only_d2_side != 2 &&
+            (overlay->forward != 2 || overlay->side != only_d2_side)) continue;
+        if (skip_d2 && overlay->forward == 2) continue;
         if (interleave && ((overlay->forward == 0 && overlay->side == 0) !=
                            (pass == 1))) continue;
 
@@ -4919,6 +4924,9 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
     switch (square) {
+    case DM1_VIEW_SQUARE_D2L: graphic = 64; zone = 864; break;
+    case DM1_VIEW_SQUARE_D2C: graphic = 65; zone = 865; break;
+    case DM1_VIEW_SQUARE_D2R: graphic = 64; zone = 866; break;
     case DM1_VIEW_SQUARE_D1L: graphic = 66; zone = 867; break;
     case DM1_VIEW_SQUARE_D1C: graphic = 67; zone = 868; break;
     case DM1_VIEW_SQUARE_D1R: graphic = 66; zone = 869; break;
@@ -4937,7 +4945,13 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
         /* F0127 calls F0112 unconditionally after the switch. */
         if (square != DM1_VIEW_SQUARE_D0C) {
             if (type == 0) return;
-            if (forward == 1) {
+            if (forward == 2) {
+                /* F0119/F0120 include side stairs and either door
+                 * orientation. F0121 skips F0112 for a front door. */
+                if (type == 3 && (side ? orientation != (runtime->party_dir & 1)
+                                       : orientation == (runtime->party_dir & 1))) return;
+                if (!side && type == 4) return;
+            } else if (forward == 1) {
                 if (type == 3 && (side || orientation == (runtime->party_dir & 1))) return;
                 if (type == 4 && orientation != (runtime->party_dir & 1)) return;
             } else if (side) {
@@ -4962,13 +4976,84 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
         if (dy < 0 || dy >= 136) continue;
         for (int px = 0; px < width; ++px) {
             int dx = ox + px;
-            int source_x = square == DM1_VIEW_SQUARE_D1R ||
+            int source_x = square == DM1_VIEW_SQUARE_D2R ||
+                           square == DM1_VIEW_SQUARE_D1R ||
                            square == DM1_VIEW_SQUARE_D0R ? width - 1 - px : px;
             uint8_t pixel = pixels[py * width + source_x];
             if (dx >= 0 && dx < 224 && pixel != 10)
                 cfg->viewport_pixels[(size_t)dy * cfg->viewport_stride + dx] = pixel;
         }
     }
+}
+
+typedef struct {
+    CSB_V1_ViewportConfig *cfg;
+    int inline_d2;
+} CSB_V1_ViewportSquarePassContext;
+
+/* Restrict the inline F0115 path to ordinary D2 object/group passes.
+ * Other effects retain their existing handling until they can be
+ * interleaved at the same source boundaries. */
+static int csb_v1_viewport_can_inline_d2_things(
+    const CSB_V1_ViewportConfig *cfg, int dir, int x, int y)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    CSB_V1_ViewportRuntimeThingOverlay overlays[80];
+    size_t count;
+    int found = 0;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        !(dungeon = runtime->dungeon_handle) || dungeon->square_bytes != 1 ||
+        runtime->party_dir != dir || runtime->party_x != x || runtime->party_y != y ||
+        cfg->post_teleport_projectile_handoff_count ||
+        cfg->custom_background_skin_def_word_count ||
+        (cfg->runtime_overlay_source_required &&
+         (!cfg->runtime_overlay_source_admitted || !cfg->runtime_overlay_source_hash)))
+        return 0;
+    if (runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
+    if (cfg->runtime_projectiles)
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                cfg->runtime_projectiles->entries[i].slotIndex >= 0) return 0;
+    if (cfg->runtime_explosions)
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            if (cfg->runtime_explosions->entries[i].reserved0 &&
+                cfg->runtime_explosions->entries[i].slotIndex >= 0) return 0;
+    count = csb_v1_viewport_runtime_collect_thing_overlays(runtime, overlays, 80);
+    if (count > 80) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        int sx, sy, raw, type;
+        if (overlays[i].forward != 2) continue;
+        if (overlays[i].side < -1 || overlays[i].side > 1 ||
+            (overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
+             overlays[i].kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP)) return 0;
+        csb_v1_viewport_runtime_map_from_relative(
+            dir, x, y, 2, overlays[i].side, &sx, &sy);
+        raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, sx, sy);
+        if (raw < 0) return 0;
+        type = (raw >> 5) & 7;
+        /* Door and stair branches have additional frame ordering. */
+        if (type != 1 && type != 2 &&
+            !(type == 6 && (raw & 0x04)) &&
+            !(type == 5 && (raw & 0x0c) != 0x0c)) return 0;
+        found = 1;
+    }
+    return found;
+}
+
+static void csb_v1_viewport_draw_square_pass(
+    void *user_data, DM1_ViewSquareIndex square, int forward, int side)
+{
+    CSB_V1_ViewportSquarePassContext *context = user_data;
+    if (forward == 2 && !context->inline_d2) return;
+    csb_v1_viewport_draw_square_ceiling_pit(context->cfg, square, forward, side);
+    if (forward == 2)
+        csb_v1_viewport_draw_runtime_thing_overlays(context->cfg, 0, side, 0);
 }
 
 /* F0125/F0126 DUNVIEW.C:8022-8059,8127-8159 draw the
@@ -7218,6 +7303,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * sub-region 224×136 at screen row 33) so the DM1 draw primitives
      * work without modification. */
     DM1_Viewport3DState vp;
+    CSB_V1_ViewportSquarePassContext square_pass;
     CSB_V1_CustomBackgroundsPreSquareDrawContext custom_bg_ctx;
     int interleave;
     /* F0128 shares the V1 viewport's initialized wall/door-frame tables.
@@ -7452,22 +7538,36 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     /* The existing D1 suppression flag also guards D2C. The admission
      * checks exclude every other visible field before enabling it. */
     vp.csb_defer_d1c_teleporter_field = deferred_field_pass != 0;
-    vp.ceiling_pit_draw_callback = csb_v1_viewport_draw_square_ceiling_pit;
-    vp.ceiling_pit_draw_user_data = cfg;
+    square_pass.cfg = cfg;
+    square_pass.inline_d2 = !deferred_field_pass &&
+        !csb_v1_viewport_interleave_native_side_flux(cfg, party_dir, party_x, party_y) &&
+        !csb_v1_viewport_native_side_teleporters(cfg, party_dir, party_x, party_y, 1, 0) &&
+        csb_v1_viewport_can_inline_d2_things(cfg, party_dir, party_x, party_y);
+    if (square_pass.inline_d2) {
+        cfg->runtime_object_sprite_drawn_count = 0;
+        cfg->runtime_object_icon_drawn_count = 0;
+        cfg->runtime_object_marker_drawn_count = 0;
+        cfg->runtime_group_sprite_drawn_count = 0;
+        cfg->runtime_group_marker_drawn_count = 0;
+    }
+    vp.ceiling_pit_draw_callback = csb_v1_viewport_draw_square_pass;
+    vp.ceiling_pit_draw_user_data = &square_pass;
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
-    csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y,
-        deferred_field_pass >= 7);
-    csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,
-        deferred_field_pass == 6 || deferred_field_pass == 10);
+    if (!square_pass.inline_d2) {
+        csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y,
+            deferred_field_pass >= 7);
+        csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,
+            deferred_field_pass == 6 || deferred_field_pass == 10);
+    }
     interleave = csb_v1_viewport_interleave_native_side_flux(
         cfg, party_dir, party_x, party_y);
     if (deferred_field_pass) interleave = deferred_field_pass;
     if (!interleave && csb_v1_viewport_native_side_teleporters(
             cfg, party_dir, party_x, party_y, 1, 0)) interleave = 2;
     if (cfg->runtime_profile) {
-        csb_v1_viewport_draw_runtime_thing_overlays(cfg, interleave);
+        csb_v1_viewport_draw_runtime_thing_overlays(cfg, interleave, 2, square_pass.inline_d2);
     }
     csb_v1_viewport_draw_post_teleport_projectile_handoffs(
         cfg, party_dir, party_x, party_y);

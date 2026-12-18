@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Interleave bounded CSB D2 ceiling and Thing passes in source order.
+- Preserve signed CSB Atari HUD values and route F31J escape-prefixed text to the Japanese font.
+
 - Correct CSB D0/D1 ceiling ordering and the F31J ASCII message baseline.
 
 - Correct the CSB F31J message area's ASCII baseline in direct and scrolling

@@ -3001,6 +3001,68 @@ static void test_native_d2c_ceiling_before_object(void)
     check_int("ceiling.d2c.object_object_over_ceiling", screen[19 * 320 + 67], 9);
 }
 
+static int test_d1_overlap_ceiling_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    if (!test_d1c_ceiling_geometry(user, graphic, zone, width, height, x, y))
+        return 0;
+    *x = 67;
+    *y = 19;
+    return 1;
+}
+
+static void test_native_d2c_object_before_d1_ceiling(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+    raw[240 + 3 * 7 + 1] = 0x30;
+    raw[289 + 3 * 7 + 2] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d1c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d1_overlap_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.d2c_before_d1.object_once", receipt.calls, 1);
+    check_int("ceiling.d2c_before_d1.object_saw_no_ceiling", receipt.saw_ceiling, 0);
+    check_int("ceiling.d2c_before_d1.nearer_ceiling", screen[19 * 320 + 67], 7);
+}
+
 static void test_native_d2c_pit_ceiling_before_object(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -10951,6 +11013,7 @@ int main(void)
     test_native_d0c_ceiling_pit();
     test_native_d0c_ceiling_before_object();
     test_native_d2c_ceiling_before_object();
+    test_native_d2c_object_before_d1_ceiling();
     test_native_d2c_pit_ceiling_before_object();
     test_native_d2c_sensor_ornament_ceiling();
     test_native_d2c_stairs_fakewall_ceiling_before_object();

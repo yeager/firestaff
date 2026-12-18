@@ -2399,6 +2399,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D2L, 2, -1);
         /* MEDIA720 F0119 draws C710/C711 after F0115. */
         if (!state->csb_defer_d1c_teleporter_field &&
             state->csb_native_door_floor_ornaments &&
@@ -2451,6 +2452,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D2R, 2, 1);
         /* MEDIA720 F0120 draws C710/C711 after F0115. */
         if (!state->csb_defer_d1c_teleporter_field &&
             state->csb_native_door_floor_ornaments &&
@@ -2498,6 +2500,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
+        dm1_viewport_3d_notify_ceiling_pit(state, DM1_VIEW_SQUARE_D2C, 2, 0);
         /* MEDIA720 F0121:7380-7386 draws the visible D2C teleporter
          * field in C709 after F0108/F0115. */
         if (!state->csb_defer_d1c_teleporter_field &&

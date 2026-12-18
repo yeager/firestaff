@@ -3827,3 +3827,18 @@ lower than the previous direct and scrolling message-area model.
 The focused test failed six checks before the correction and passed on
 trv2 afterward. Japanese glyph placement is unchanged. Matching original
 frames remain necessary for full raster verification.
+
+## CSB bounded D2 composition and HUD values
+
+ReDMCSB DUNVIEW.C F0119–F0121 places D2 Things and ceiling pits before
+nearer squares. Ordinary bounded scenes now follow that order. The focused
+viewport test passed 6,305 checks on trv2, including an overlap regression
+that failed on the previous implementation. Special fields, stairs, doors,
+custom backgrounds and active effects retain the earlier path.
+
+CHAMDRAW.C F0287 treats nonpositive current values as empty bars. The
+Atari HUD now preserves signed values, with focused red/green coverage for
+health, stamina and mana. TEXT.C F0818 also selects Japanese for a leading
+escape byte, which the ANK-only formatter now rejects. Its extracted
+function regression passed on trv2. Integrated original-frame coverage
+remains open for these paths.
