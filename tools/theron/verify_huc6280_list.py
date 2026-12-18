@@ -49,7 +49,10 @@ OPS = {0xc2: ("CLY", 1, 2), 0xd1: ("CMP (zp),Y", 2, 7),
        0xce: ("DEC abs", 3, 7), 0xa8: ("TAY", 1, 2), 0x49: ("EOR #", 2, 2),
        0x29: ("AND #", 2, 2), 0x4c: ("JMP abs", 3, 4),
        0x69: ("ADC #", 2, 2), 0x7d: ("ADC abs,X", 3, 5), 0xac: ("LDY abs", 3, 5),
-       0xef: ("BBS6", 3, 6), 0xcf: ("BBS4", 3, 6), 0x84: ("STY zp", 2, 4), 0x1a: ("INA", 1, 2)}
+       0xef: ("BBS6", 3, 6), 0xcf: ("BBS4", 3, 6), 0x84: ("STY zp", 2, 4), 0x1a: ("INA", 1, 2), 0x22: ("SAX", 1, 3),
+       0xa6: ("LDX zp", 2, 4), 0xb2: ("LDA (zp)", 2, 7),
+       0x11: ("ORA (zp),Y", 2, 7), 0x8a: ("TXA", 1, 2),
+       0x7c: ("JMP (abs,X)", 3, 7), 0x86: ("STX zp", 2, 4)}
 
 class CPU(C.Structure):
     _fields_ = [("pc", C.c_uint16), ("a", C.c_uint8), ("x", C.c_uint8),
@@ -81,7 +84,25 @@ def reference(mem, c):
     op, _, size, cycles, arg, target = decode(mem, c.pc)
     c.pc = (c.pc + size) & 65535
     zp = lambda z: 0x2000 | (z & 255)
-    if op == 0x84:
+    if op == 0x86:
+        mem[zp(arg)] = c.x
+    elif op == 0x22:
+        c.a, c.x = c.x, c.a
+    elif op == 0xa6:
+        c.x = mem[zp(arg)]
+        nz(c, c.x)
+    elif op in (0xb2, 0x11):
+        ptr = mem[zp(arg)] | (mem[zp(arg+1)] << 8)
+        v = mem[(ptr + (c.y if op == 0x11 else 0)) & 65535]
+        c.a = (c.a | v) if op == 0x11 else v
+        nz(c, c.a)
+    elif op == 0x8a:
+        c.a = c.x
+        nz(c, c.a)
+    elif op == 0x7c:
+        addr = (arg + c.x) & 65535
+        c.pc = mem[addr] | (mem[(addr+1) & 65535] << 8)
+    elif op == 0x84:
         mem[zp(arg)] = c.y
     elif op == 0x1a:
         c.a = (c.a + 1) & 255
@@ -343,6 +364,21 @@ def compile_owner(source, work, cc):
         names += ("loaded_loop_selected_service_call", "loaded_loop_selected_dispatch",
                   "loaded_loop_selected_record_call", "loaded_loop_selected_record_read",
                   "loaded_loop_selected_result")
+    if "static TheronV1LoadedEntryResult loaded_loop_list_resume(" in source:
+        names += ("loaded_loop_list_resume", "loaded_loop_list_swap", "loaded_loop_list_word",
+                  "loaded_loop_dispatch")
+    if "static TheronV1LoadedEntryResult loaded_loop_resumed_handler(" in source:
+        names += ("loaded_loop_resumed_handler",)
+    if "static TheronV1LoadedEntryResult loaded_loop_resumed_pair(" in source:
+        names += ("loaded_loop_resumed_pair",)
+    if "static TheronV1LoadedEntryResult loaded_loop_resumed_gate(" in source:
+        names += ("loaded_loop_resumed_gate",)
+    if "static TheronV1LoadedEntryResult loaded_loop_nested_advance(" in source:
+        names += ("loaded_loop_nested_advance",)
+    if "static TheronV1LoadedEntryResult loaded_loop_resumed_index(" in source:
+        names += ("loaded_loop_resumed_index",)
+    if "static TheronV1LoadedEntryResult loaded_item_advance(" in source:
+        names += ("loaded_item_advance",)
     code = SHIM + "\n".join(extract(source, n) for n in names)
     code += """
 int step(uint8_t *mem,TheronV1ColdCpu *cpu,unsigned *cycles,int jp,int owner) {
@@ -353,7 +389,19 @@ uint8_t mpr[8]={0xff,0xf8,0x80,0x68,0x84,0x85,0x86,0};
 memcpy(bus.mpr,mpr,8);
 TheronV1SceneColdMappedBus *b=&bus;
 int result;
-if (owner == 25) result=SELECTED_SERVICE;
+if (owner == 44) result=ITEM_ADVANCE;
+else if (owner == 43) result=LOOP_INDEX;
+else if (owner == 39) result=LOOP_HANDLER;
+else if (owner == 40) result=LOOP_PAIR;
+else if (owner == 41) result=LOOP_GATE;
+else if (owner == 42) result=LOOP_ADVANCE;
+else if (owner == 30) result=LOOP_RESUME;
+else if (owner == 31) result=LOOP_HANDLER;
+else if (owner == 32) result=LOOP_PAIR;
+else if (owner == 33 || owner == 34) result=LOOP_DISPATCH;
+else if (owner == 35 || owner == 36) result=LOOP_SWAP;
+else if (owner == 37 || owner == 38) result=LOOP_WORD;
+else if (owner == 25) result=SELECTED_SERVICE;
 else if (owner == 26) result=SELECTED_DISPATCH;
 else if (owner == 27) result=SELECTED_CALL;
 else if (owner == 28) result=SELECTED_READ;
@@ -386,6 +434,18 @@ return result;
 
 }
 """
+    for key, name in (("LOOP_RESUME", "loaded_loop_list_resume"),
+                      ("LOOP_HANDLER", "loaded_loop_resumed_handler"),
+                      ("LOOP_PAIR", "loaded_loop_resumed_pair"),
+                      ("LOOP_SWAP", "loaded_loop_list_swap"),
+                      ("LOOP_DISPATCH", "loaded_loop_dispatch")):
+        code = code.replace(key, f"{name}(b,cpu,cycles{'' if key=='LOOP_DISPATCH' else ',jp!=0'})" if name in names else "-1")
+    for key, name in (("LOOP_INDEX", "loaded_loop_resumed_index"),
+                      ("LOOP_GATE", "loaded_loop_resumed_gate"),
+                      ("LOOP_ADVANCE", "loaded_loop_nested_advance")):
+        code = code.replace(key, f"{name}(b,cpu,cycles,jp!=0)" if name in names else "-1")
+    code = code.replace("ITEM_ADVANCE", "loaded_item_advance(b,cpu,cycles)" if "loaded_item_advance" in names else "-1")
+    code = code.replace("LOOP_WORD", "loaded_loop_list_word(b,cpu,cycles,jp!=0,owner==38)" if "loaded_loop_list_word" in names else "-1")
     for key, name in (("SELECTED_SERVICE", "loaded_loop_selected_service_call"),
                       ("SELECTED_DISPATCH", "loaded_loop_selected_dispatch"),
                       ("SELECTED_CALL", "loaded_loop_selected_record_call"),
@@ -474,6 +534,47 @@ def selected_frames(owner, jp, off):
                 (4, outer), (10, sentinel)]
     raise ValueError(owner)
 
+def resume_frames(owner, jp, off):
+    root = 0x7777
+    if owner == "loop-resume":
+        depth = 4 if off <= 1 else 3 if off <= 4 else 2 if off <= 8 else 3 if off <= 18 else 2 if off <= 19 else 1 if off <= 22 else 0
+        return [(depth, root)]
+    if owner in ("loop-handler", "loop-handler-second"):
+        return [(2, 0x579c if jp else 0x5722), (7, root)]
+    if owner == "loop-pair-nested":
+        return [(0, 0x5564 if jp else 0x54ea), (2, 0x590d if jp else 0x5893),
+                (6, 0x579c if jp else 0x5722), (11, root)]
+    if owner == "item-advance-resumed":
+        return [(0, 0x54ee if jp else 0x5474), (2, 0x5567 if jp else 0x54ed),
+                (4, 0x590d if jp else 0x5893), (8, 0x579c if jp else 0x5722), (13, root)]
+    if owner == "loop-index":
+        return [(0, 0x5567 if jp else 0x54ed), (2, 0x590d if jp else 0x5893),
+                (6, 0x579c if jp else 0x5722), (11, root)]
+    if owner == "loop-gate":
+        return [(0, 0x590d if jp else 0x5893), (4, 0x579c if jp else 0x5722), (9, root)]
+    if owner == "loop-advance-resumed":
+        depth = 2 if off == 0 else 1 if off <= 3 else 0
+        return [(depth, 0x579c if jp else 0x5722), (depth+5, root)]
+    if owner == "loop-pair":
+        return [(0, 0x58de if jp else 0x5864), (4, 0x579c if jp else 0x5722), (9, root)]
+    if owner in ("loop-dispatch", "loop-dispatch-resumed"):
+        depth = 2 if off >= 0x15 else 1 if off >= 0x12 else 0
+        return [(depth, 0x579c if jp else 0x5722), (depth+5, root)] if owner.endswith("resumed") else [
+            (depth, 0x575a if jp else 0x56e0), (depth+4, root)]
+    if owner in ("loop-swap", "loop-swap-resumed"):
+        return [(0, 0x5799 if jp else 0x571f), (5, root)] if owner.endswith("resumed") else [
+            (0, 0x5787 if jp else 0x570d), (6, root)]
+    if owner in ("loop-word", "loop-word-nested"):
+        depth = 2 if owner.endswith("nested") else 0
+        frames = [(depth, 0x5795 if jp else 0x571b), (depth+5, root)]
+        return ([(0, 0x57c3 if jp else 0x5749)] + frames) if depth else frames
+    raise ValueError(owner)
+
+RESUME_OWNERS = ("loop-resume", "loop-handler", "loop-pair", "loop-dispatch",
+                 "loop-dispatch-resumed", "loop-swap", "loop-swap-resumed",
+                 "loop-word", "loop-word-nested", "loop-handler-second", "loop-pair-nested",
+                 "loop-gate", "loop-advance-resumed", "loop-index", "item-advance-resumed")
+
 def verify(dll, track, edition, owners, steps):
     jp = edition == "jp"
     # This bank is read directly from the authenticated raw sectors into RAM.
@@ -519,6 +620,22 @@ def verify(dll, track, edition, owners, steps):
         elif owner == "graphics-row-call":
             base = 0x54fc if jp else 0x5482
             spans = [(base, base + 10)]
+        elif owner in RESUME_OWNERS:
+            bases = {"loop-resume": (0x578b,0x5711), "loop-handler": (0x58dc,0x5862),
+                     "loop-pair": (0x553f,0x54c5), "loop-dispatch": (0x57f8,0x577e),
+                     "loop-dispatch-resumed": (0x57f8,0x577e), "loop-swap": (0x57a6,0x572c),
+                     "loop-swap-resumed": (0x57a6,0x572c), "loop-word": (0x57b9,0x573f),
+                     "loop-word-nested": (0x57db,0x5761),
+                     "loop-handler-second": (0x590b,0x5891), "loop-pair-nested": (0x553f,0x54c5),
+                     "loop-gate": (0x555d,0x54e3), "loop-advance-resumed": (0x582c,0x57b2),
+                     "loop-index": (0x54b3,0x5439), "item-advance-resumed": (0x54a7,0x542d)}
+            base = bases[owner][0 if jp else 1]
+            sizes = {"loop-resume":27, "loop-handler":10, "loop-pair":22,
+                     "loop-dispatch":24, "loop-dispatch-resumed":24, "loop-swap":19,
+                     "loop-swap-resumed":19, "loop-word":12, "loop-word-nested":29,
+                     "loop-handler-second":10, "loop-pair-nested":22, "loop-gate":12,
+                     "loop-advance-resumed":19, "loop-index":60, "item-advance-resumed":12}
+            spans = [(base, base+sizes[owner])]
         elif owner == "selected-service":
             base = 0x5a6a if jp else 0x59e8
             spans = [(base, base + 3)]
@@ -582,7 +699,13 @@ def verify(dll, track, edition, owners, steps):
                     "toggle-service": 18, "dispatch-tail": 19, "service-resume": 20,
                     "service-resume-toggle": 21, "list-choice": 23, "list-flag-test": 24,
                     "selected-service": 25, "selected-dispatch": 26, "selected-call": 27,
-                    "selected-read": 28, "selected-result": 29}[owner]
+                    "selected-read": 28, "selected-result": 29}.get(owner, -1)
+        if owner in RESUME_OWNERS:
+            owner_id = {"loop-resume":30, "loop-handler":31, "loop-pair":32,
+                        "loop-dispatch":33, "loop-dispatch-resumed":34, "loop-swap":35,
+                        "loop-swap-resumed":36, "loop-word":37, "loop-word-nested":38,
+                        "loop-handler-second":39, "loop-pair-nested":40, "loop-gate":41,
+                        "loop-advance-resumed":42, "loop-index":43, "item-advance-resumed":44}[owner]
         pcs = []
         for begin, end in spans:
             pc = begin
@@ -593,7 +716,12 @@ def verify(dll, track, edition, owners, steps):
                          (owner == "graphics-record" and target == base - 12) or
                          (owner == "graphics-row" and target == base + 8) or
                          (owner == "graphics-row-call" and target == base + 16) or
-                         (owner == "selected-call" and target == base + 32))) and not
+                         (owner == "selected-call" and target == base + 32) or
+                         (owner == "loop-resume" and target in (base+46, base+27)) or
+                         (owner == "loop-word" and target == base+34))) and
+                    not (owner == "loop-advance-resumed" and op == 0x80 and target == base-44) and
+                    not (owner == "loop-index" and ((op == 0xd0 and target == base+28) or
+                         (op == 0x44 and target == base-12))) and not
                     (owner == "graphics-row" and op == 0xd0 and target == base - 5) and
                     not (owner == "list-choice" and op == 0xd0 and target == base+10) and
                     not (owner == "toggle-result" and op == 0xf0 and target == base) and
@@ -628,6 +756,24 @@ def verify(dll, track, edition, owners, steps):
                 frame(mem, sp, 7, 0x578a if jp else 0x5710)
                 frame(mem, sp, 13, 0x7777)
                 mem[0x2004], mem[0x2005] = rng.randrange(256), rng.randrange(256)
+            elif owner in RESUME_OWNERS:
+                frames = resume_frames(owner,jp,pc-base)
+                for off, value in frames:
+                    frame(mem,sp,off,value)
+                for j in range(frames[0][0]):
+                    mem[0x2100 | ((sp+j+1) & 255)] = rng.randrange(256)
+                for addr in range(0x200a,0x201c):
+                    mem[addr] = rng.randrange(256)
+                mem[0x4f9f] = rng.randrange(256)
+                for addr in range(0x4fd7,0x4fdb):
+                    mem[addr] = rng.randrange(256)
+                for addr in range(0x4fa0,0x50a0):
+                    if not (0x4fd7 <= addr < 0x4fdb):
+                        mem[addr] = rng.randrange(256)
+                ptr = mem[0x200c] | (mem[0x200d]<<8)
+                for addr in (ptr, (ptr+1)&65535):
+                    if not 0x4000 <= addr < 0x6000 and not 0x2100 <= addr < 0x2200:
+                        mem[addr] = rng.randrange(256)
             elif owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result"):
                 for off, value in selected_frames(owner, jp, pc-base):
                     frame(mem, sp, off, value)
@@ -757,10 +903,14 @@ def verify(dll, track, edition, owners, steps):
                 frame(mem, sp, depth+11, 0x7777)
                 if depth:
                     mem[0x2100 | ((sp+1) & 255)] = rng.randrange(256)
+                if owner == "item-advance-resumed":
+                    mem[0x2004], mem[0x2005] = rng.randrange(256), rng.randrange(256)
                 mem[0x4fd4] = rng.randrange(256)
             elif owner in ("stream-call", "stream"):
                 off = pc - base
-                if owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result"):
+                if owner in RESUME_OWNERS:
+                    chain = resume_frames(owner,jp,off)
+                elif owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result"):
                     chain = selected_frames(owner, jp, off)
                 elif owner in ("list-choice", "list-flag-test"):
                     if owner == "list-choice":
@@ -860,6 +1010,8 @@ def verify(dll, track, edition, owners, steps):
             frames = [(0, 0x5c67 if jp else 0x5be5),
                       (5, 0x59e2 if jp else 0x5960),
                       (7, 0x578a if jp else 0x5710), (13, 0x7777)]
+        elif owner in RESUME_OWNERS:
+            frames = resume_frames(owner,jp,0)
         elif owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result"):
             frames = selected_frames(owner, jp, 0)
         elif owner in ("list-choice", "list-flag-test"):
@@ -953,7 +1105,7 @@ def verify(dll, track, edition, owners, steps):
                 raise AssertionError(f"{edition}/{owner}: failed to reject P={flag:02x}")
         # Check the changing saved-register depth on every unwind instruction.
         unwind_checks = 0
-        if owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result",
+        if owner in RESUME_OWNERS or owner in ("selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result",
                      "list-choice", "list-flag-test", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
             for pc in pcs:
                 off = pc - base
@@ -1087,7 +1239,7 @@ def main():
     parser.add_argument("--edition", choices=TRACK_MD5, required=True)
     parser.add_argument("--source", type=Path,
                         default=Path(__file__).resolve().parents[2] / "src/theron/theron_v1_native_loaded_entry.c")
-    parser.add_argument("--owner", choices=("all", "scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef", "list-choice", "list-flag-test", "selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result"), default="all")
+    parser.add_argument("--owner", choices=("all", "scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef", "list-choice", "list-flag-test", "selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result", *RESUME_OWNERS), default="all")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--build-root", type=Path, help="existing parent for a private temporary directory")
     parser.add_argument("--steps", type=int, default=20000)
@@ -1103,7 +1255,7 @@ def main():
     if hashlib.md5(track).hexdigest() != TRACK_MD5[args.edition]:
         parser.error("Track 02 does not match the pinned original edition")
     source = args.source.read_text()
-    owners = ("scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef", "list-choice", "list-flag-test", "selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result") if args.owner == "all" else (args.owner,)
+    owners = ("scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef", "list-choice", "list-flag-test", "selected-service", "selected-dispatch", "selected-call", "selected-read", "selected-result") + RESUME_OWNERS if args.owner == "all" else (args.owner,)
     with tempfile.TemporaryDirectory(prefix="theron-huc6280-", dir=args.build_root or Path.cwd()) as work:
         dll = compile_owner(source, work, args.cc)
         verify(dll, track, args.edition, owners, args.steps)

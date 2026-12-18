@@ -776,6 +776,9 @@ The checker also covers both list-toggle caller paths and their return frames.
 The regional selection and flag-test owners retain their source caller frames.
 The selected-record path reads its source fields and restores the list pointer
 before returning its result to the outer caller.
+The resumed list loop follows the source dispatch, word access, handler,
+indexed update and nested advance return. The offline checker covers their
+caller frames and instruction effects.
 It requires Python 3 and a C compiler on Linux or macOS.
 
 ```sh

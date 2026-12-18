@@ -14799,3 +14799,11 @@ The regional flag test selects the list operation from live source data.
 The selected record path preserves the list pointer across the read and
 result helper, then restores it to the caller. Paired frontend tests exercise
 the live selection and all four flag combinations on isolated state copies.
+
+## 2026-12-18 — resume the regional list loop
+
+The selected result restores its source pointer and continues through the
+regional dispatch, word access, handler and indexed update. The native owner
+recognizes the nested advance return frame. Paired frontend checks follow the
+live path through the update and the offline checker compares each owner
+against the authenticated instructions.

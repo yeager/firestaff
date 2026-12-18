@@ -200,6 +200,32 @@ static void check_list_frame_guards(const TheronV1NativeSnapshot *snap,
         }
     }
 }
+/* Check the resumed item stride's live caller chain without changing the session. */
+static void check_advance_resumed_guard(const TheronV1NativeSnapshot *snap,
+    const TheronV1SceneColdBusStorage *storage,uint8_t *ram,bool jp)
+{
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,storage,snap->mpr,false));
+    const unsigned offsets[]={0,2,4,8,13};
+    const uint16_t expected_jp[]={0x54ee,0x5567,0x590d,0x579c,0x4315};
+    const uint16_t expected_us[]={0x5474,0x54ed,0x5893,0x5722,0x4315};
+    for (unsigned i=0;i<sizeof offsets/sizeof offsets[0];i++) {
+        unsigned pos=(uint8_t)(snap->cpu.sp+offsets[i]+1u);
+        uint16_t word=(uint16_t)(ram[0x100u+pos] | ((uint16_t)ram[0x100u+(uint8_t)(pos+1u)]<<8));
+        assert(word==(jp ? expected_jp : expected_us)[i]);
+        for (unsigned j=0;j<2;j++) {
+            unsigned at=0x100u+(uint8_t)(pos+j);
+            ram[at]^=1u;
+            TheronV1ColdCpu cpu=snap->cpu,before=cpu;
+            unsigned cycles=123u;
+            TheronV1LoadedEntryResult result=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+            ram[at]^=1u;
+            assert(result==THERON_LOADED_ENTRY_INVALID && cycles==123u &&
+                cpu.pc==before.pc && cpu.sp==before.sp && cpu.p==before.p &&
+                cpu.a==before.a && cpu.x==before.x && cpu.y==before.y);
+        }
+    }
+}
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -707,6 +733,46 @@ int main(int argc,char **argv)
             step_list_probe(s,&game_frames);
         }
         assert(selected_index==sizeof selected_path/sizeof selected_path[0]);
+        const uint16_t path85[]={jp ? 0x578bu : 0x5711u,
+            jp ? 0x57b9u : 0x573fu, jp ? 0x57f8u : 0x577eu,
+            jp ? 0x58dcu : 0x5862u, jp ? 0x553fu : 0x54c5u,
+            jp ? 0x582cu : 0x57b2u, jp ? 0x590bu : 0x5891u,
+            jp ? 0x555du : 0x54e3u, jp ? 0x54b3u : 0x5439u,
+            jp ? 0x54a7u : 0x542du, jp ? 0x54efu : 0x5475u};
+        unsigned k85=0;
+        for (steps=0;steps<10000000u && k85<sizeof path85/sizeof path85[0];steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==path85[k85]) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                const uint8_t expected_sp[]={0xf3,0xf2,0xf2,0xf0,0xee,0xf0,0xf0,0xee,0xec,0xea,0xec};
+                const uint8_t expected_p[]={0x81,0x81,0,0,0,0,0,0,0,0,0x80};
+                const uint8_t expected_a[]={0xff,0xff,0x60,0x60,0x60,1,0x60,0x60,0x60,0x0b,0x90};
+                const uint8_t expected_x[]={0x60,0xff,0x60,0x0e,0x0e,5,0x10,0x10,1,0x1e,0x1e};
+                const uint8_t expected_y[]={0xa5,0xa5,1,1,1,1,1,1,1,0x0b,0x0b};
+                const uint8_t stack_jp[][4]={{0x60,0x12},{0x95,0x57,0xff,0x27},
+                    {0x9c,0x57,0xff,0x27},{0x60,0xcb,0x9c,0x57},
+                    {0xde,0x58,0x60,0xcb},{0x60,0xcb,0x9c,0x57},
+                    {0x60,0xcd,0x9c,0x57},{0x0d,0x59,0x60,0xcd},
+                    {0x67,0x55,0x0d,0x59},{0xee,0x54,0x67,0x55},{0x67,0x55,0x0d,0x59}};
+                const uint8_t stack_us[][4]={{0x60,0x12},{0x1b,0x57,0xff,0x27},
+                    {0x22,0x57,0xff,0x27},{0x60,0xcb,0x22,0x57},
+                    {0x64,0x58,0x60,0xcb},{0x60,0xcb,0x22,0x57},
+                    {0x60,0xcd,0x22,0x57},{0x93,0x58,0x60,0xcd},
+                    {0xed,0x54,0x93,0x58},{0x74,0x54,0xed,0x54},{0xed,0x54,0x93,0x58}};
+                assert(snap.mpr[2]==0x80u && snap.mpr[3]==0x68u &&
+                    snap.cpu.sp==expected_sp[k85] && snap.cpu.p==expected_p[k85] &&
+                    snap.cpu.a==expected_a[k85] && snap.cpu.x==expected_x[k85] &&
+                    snap.cpu.y==expected_y[k85]);
+                for (unsigned j=0;j<(k85==0 ? 2u : 4u);j++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+j)]==
+                        (jp ? stack_jp : stack_us)[k85][j]);
+                if (k85==9) check_advance_resumed_guard(&snap,&c.storage,ram,jp);
+                ++k85;
+                if (k85==sizeof path85/sizeof path85[0]) break;
+            }
+            step_list_probe(s,&game_frames);
+        }
+        assert(k85==sizeof path85/sizeof path85[0]);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1474,7 +1540,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5711u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5475u));
         }
         if (idle_stage) {
 
