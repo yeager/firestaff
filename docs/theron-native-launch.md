@@ -512,3 +512,4 @@ Loose media and US IMG spans are authenticated before use.
 The $5CE4 sprite initializer executes its mapped work-area copy and returns to $5280.
 The $5280 sprite-list caller and pointer writer reach $5246 in both regions.
 The $5246 sprite record builder reaches $5214 on JP and US.
+The $5214 sprite pointer update reaches $5D1C on JP and US.

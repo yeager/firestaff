@@ -14494,3 +14494,4 @@ Original regional CDDA tracks are available from ZIP or loose media. All 17 audi
 The $5CE4 sprite work-area initializer now executes through $5280 on JP and US.
 The $5280 sprite-list caller and pointer writer now reach $5246 on JP and US.
 The $5246 sprite record builder reaches $5214 on JP and US.
+The $5214 sprite pointer update reaches $5D1C on JP and US.

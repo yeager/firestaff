@@ -3457,7 +3457,7 @@ Continue the held-Run native startup from $4621.
 
 Continue the $466B VDC transfer owner.
 
-Continue the held-Run native startup from $5214 after the $5246 sprite record.
+Continue native startup from $5D1C after the $5214 sprite pointer update.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.
