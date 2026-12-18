@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Prevent native Theron pointer presses from clicking the previous selection when cursor steering ends.
+
+- Advance native Theron startup through the VBlank wait and preserve VCE grayscale scanlines.
+
 - Continue native Theron startup through the live sprite descriptor search and field clear.
 
 - Advance native Theron startup through the timed pad and banked sprite handoffs, and check only the VRAM fetched by visible layers. Full dungeon play remains under development.

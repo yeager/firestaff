@@ -2,6 +2,18 @@
 #include "theron_v1_palette.h"
 #include <string.h>
 
+uint32_t theron_v1_vce_color_rgba(uint16_t color, uint8_t control)
+{
+    if (!(control & 0x80u)) return tqr_bgr333_to_rgba(color);
+    /* PCE Fast VDC_SetPixelFormat, vdc.cpp:266-400, default colorburst removal.
+     * Each 3-bit channel expands to 36*n before the weighted sum. */
+    unsigned r=((color>>3u)&7u)*36u;
+    unsigned g=((color>>6u)&7u)*36u;
+    unsigned b=(color&7u)*36u;
+    unsigned y=(300u*r+589u*g+111u*b+500u)/1000u;
+    return 0xff000000u | (y<<16u) | (y<<8u) | y;
+}
+
 bool theron_v1_vdc_vce_render_frame(const Theron_V1_VdcDevice *vdc,
     const TheronV1VcePalettePorts *vce, uint16_t scroll_x, uint16_t scroll_y,
     unsigned width, unsigned height, uint32_t *pixels, size_t stride,
@@ -42,9 +54,9 @@ bool theron_v1_vce_scan_begin(TheronV1VceScanFrame *frame, uint32_t *pixels,
     return true;
 }
 
-bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
+bool theron_v1_vce_scan_line_control(TheronV1VceScanFrame *frame,
     const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
-    uint16_t background_x, uint16_t background_y)
+    uint16_t background_x, uint16_t background_y, uint8_t control)
 {
     uint16_t line[1024];
     if (!scan_layout_valid(frame) || !frame->active || frame->finished || !vdc || !vce ||
@@ -54,7 +66,7 @@ bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
         /* With both layers disabled the VDC emits background color $000.
          * No BAT, pattern or SAT fetch is required for this line. */
         uint32_t *out=frame->pixels+(size_t)y*frame->stride;
-        uint32_t backdrop=tqr_bgr333_to_rgba(vce->colors[0]);
+        uint32_t backdrop=theron_v1_vce_color_rgba(vce->colors[0],control);
         for (unsigned x=0;x<frame->width;++x) out[x]=backdrop;
         ++frame->next_line;
         return true;
@@ -65,9 +77,16 @@ bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
         (uint16_t)(background_y-y),frame->width,line)) return false;
     uint32_t *out=frame->pixels+(size_t)y*frame->stride;
     for (unsigned x=0;x<frame->width;++x)
-        out[x]=tqr_bgr333_to_rgba(vce->colors[line[x]&0x1ffu]);
+        out[x]=theron_v1_vce_color_rgba(vce->colors[line[x]&0x1ffu],control);
     ++frame->next_line;
     return true;
+}
+
+bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
+    const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
+    uint16_t background_x, uint16_t background_y)
+{
+    return theron_v1_vce_scan_line_control(frame,vdc,vce,background_x,background_y,0);
 }
 
 bool theron_v1_vce_scan_finish(TheronV1VceScanFrame *frame)

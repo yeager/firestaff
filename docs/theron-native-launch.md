@@ -548,3 +548,8 @@ its $3AB7 bank trampoline through the $52F2 handoff on JP and US media.
 Full dungeon play remains under development.
 The $52F2 descriptor search and $5316 field clear now reach the bank-$80
 $468F handoff on both regions.
+The $468F VBlank wait now reaches the banked $532B handoff. Scanout also
+samples VCE colorburst control on each line.
+A pointer press that begins in a steerable cursor mode cannot become a
+physical click if the source cursor disappears. Release the button to begin
+a new press.

@@ -37,3 +37,8 @@ Vertical timing registers are latched by the scan clock at frame origin.
 Changes to VSR, VDR or VCR take effect on the following frame. HSR and HDR
 remain guarded during active lines. The US replay changed VCR from $F6 to
 $04 while both layers were disabled.
+
+VCE control bit 7 selects colorburst removal. The native scanline samples the
+control at each line and uses the default PCE Fast VDC_SetPixelFormat mapping
+(mednafen/src/pce_fast/vdc.cpp:266-400). The full 512-color domain is checked
+against that mapping. The authenticated US frame uses color mode.

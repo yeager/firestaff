@@ -5436,6 +5436,42 @@ static TheronV1LoadedEntryResult loaded_sprite_scroll(
  * The far calls at $6E80 remain separate source boundaries. */
 /* The mapped pad wrappers call the bank trampoline with the live
  * coordinate in $0E. */
+/* The bank-$80 VBlank wait samples the live game IRQ counter.
+ * Interrupt arbitration remains with the boot bridge between instructions. */
+static TheronV1LoadedEntryResult loaded_stage_vblank(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xc8,0xb1,0x1c,0x9c,0x33,0x3b,0xcd,0x33,
+        0x3b,0xb0,0xfb,0x4c,0xf5,0x40};
+    uint8_t v,lo,hi;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+      b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x80 &&
+      b->mpr[7]==0 && theron_v1_native_stage_root_frame(b,cpu->sp,0));
+    for(unsigned i=0;i<sizeof code;i++) G(R((uint16_t)(0x468fu+i),&v) && v==code[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x468f: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4690:
+        G(R(0x201c,&lo) && R(0x201d,&hi) &&
+          R((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a));
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x4692: G(W(0x3b33,0)); c.pc+=3; n=5; break;
+    case 0x4695: G(R(0x3b33,&v)); compare(&c,v); c.pc+=3; n=5; break;
+    case 0x4698: c.pc=(c.p&1u) ? 0x4695 : 0x469a; n=(c.p&1u) ? 4 : 2; break;
+    case 0x469a: c.pc=0x40f5; n=4; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef W
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
+}
+
 static TheronV1LoadedEntryResult loaded_pad_far(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -5686,6 +5722,8 @@ static TheronV1LoadedEntryResult loaded_sprite_adjust(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && b && b->mpr[2]==0x80 && cpu->pc>=0x468fu && cpu->pc<=0x469au)
+        return loaded_stage_vblank(b,cpu,cycles);
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
         cpu->pc>=0x6e80u && cpu->pc<=0x6e97u)
         return loaded_pad_far(b,cpu,cycles);

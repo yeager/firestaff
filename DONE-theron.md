@@ -14526,3 +14526,8 @@ The held-Run then Button I path executes the $6E80 pad wrapper and banked
 $3AB7 trampoline through $52F2 on original JP and US media.
 The $52F2 live descriptor search and $5316 sprite-field clear execute on
 original JP and US media, reaching the bank-$80 handoff at $468F.
+The $468F VBlank wait now executes through the $532B banked handoff on JP
+and US. VCE grayscale control is sampled per line and preserves exact mapped
+gray levels in the host palette.
+Native pointer presses retain their initial direct or steering mode. A
+steering press is blocked until release if the source cursor disappears.

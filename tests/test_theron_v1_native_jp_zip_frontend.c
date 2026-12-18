@@ -127,9 +127,39 @@ static void check_pointer_without_cursor(void)
     assert(sample_pointer_pad(&s,THERON_PAD_RUN)==THERON_PAD_RUN);
 }
 
+/* A steer-origin press cannot become a physical click when the source
+ * cursor leaves the supported mode. A direct-origin press stays direct. */
+static void check_pointer_button_latch(void)
+{
+    Theron_V1_Viewport vp={0};
+    vp.fb.w=320; vp.fb.h=200;
+    TheronV1NativeFrontend s={0};
+    s.viewport=&vp;
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    TheronV1HostPointerCursor valid={120,100,true},target={150,100,true},invalid={0};
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_at(&s,0,valid)==THERON_PAD_RIGHT);
+    assert(sample_pointer_pad_at(&s,THERON_PAD_UP,invalid)==THERON_PAD_UP);
+    assert(sample_pointer_pad_at(&s,0,valid)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_at(&s,0,valid)==THERON_PAD_RIGHT);
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_at(&s,0,valid)==THERON_PAD_RIGHT);
+    assert(sample_pointer_pad_at(&s,0,target)==THERON_PAD_I);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_at(&s,0,invalid)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,true,true,true);
+    assert(sample_pointer_pad_at(&s,0,invalid)==(THERON_PAD_I|THERON_PAD_II));
+    assert(sample_pointer_pad_at(&s,THERON_PAD_UP,valid)==
+        (THERON_PAD_UP|THERON_PAD_I|THERON_PAD_II));
+    theron_v1_native_frontend_pointer(&s,-1,-1,false,false,false);
+    assert(sample_pointer_pad_at(&s,0,valid)==0);
+}
+
 int main(int argc,char **argv)
 {
     check_pointer_without_cursor();
+    check_pointer_button_latch();
     if (argc==2 && !strcmp(argv[1],"--pointer-only")) return 0;
     const char *zip=argc==2 ? argv[1] : getenv("FIRESTAFF_THERON_JP_ZIP");
     if (!zip || !zip[0]) return 77;

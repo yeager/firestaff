@@ -94,8 +94,9 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                 if (s->started && control!=s->active_control) ok=false;
                 else {
                     s->started=true; s->active_control=control;
-                    ok=theron_v1_vce_scan_line(&s->frame,d,s->input.vce,
-                        d->ports.registers[7]&0x3ffu,*s->input.background_y);
+                    ok=theron_v1_vce_scan_line_control(&s->frame,d,s->input.vce,
+                        d->ports.registers[7]&0x3ffu,*s->input.background_y,
+                        *s->input.vce_control);
                     /* An unknown word was actually fetched by an enabled
                      * layer. Discard this frame without stopping the clock. */
                     if (!ok && d->unavailable_words) {

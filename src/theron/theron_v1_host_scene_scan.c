@@ -111,8 +111,9 @@ static bool scanout_event(void *opaque,TheronV1HostScanEvent event,
                 ctx->active_control=*s->vce_control & 7u;
                 ctx->started=true;
             } else if ((*s->vce_control & 7u)!=ctx->active_control) return false;
-            if (!theron_v1_vce_scan_line(&ctx->frame,ctx->device,s->vce,
-                    ctx->device->ports.registers[7]&0x3ffu,*s->background_y))
+            if (!theron_v1_vce_scan_line_control(&ctx->frame,ctx->device,s->vce,
+                    ctx->device->ports.registers[7]&0x3ffu,*s->background_y,
+                    *s->vce_control))
                 return false;
         }
     }

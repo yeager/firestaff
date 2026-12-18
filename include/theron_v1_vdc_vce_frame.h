@@ -25,6 +25,13 @@ typedef struct {
 
 bool theron_v1_vce_scan_begin(TheronV1VceScanFrame *frame, uint32_t *pixels,
     size_t stride, size_t capacity, unsigned width, unsigned height);
+/* PCE Fast default color map. Bit 7 strips colorburst. */
+uint32_t theron_v1_vce_color_rgba(uint16_t color, uint8_t control);
+/* Sample the live VCE control at this line's draw boundary. */
+bool theron_v1_vce_scan_line_control(TheronV1VceScanFrame *frame,
+    const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
+    uint16_t background_x, uint16_t background_y, uint8_t control);
+/* Color-mode convenience API for callers without live VCE control. */
 bool theron_v1_vce_scan_line(TheronV1VceScanFrame *frame,
     const Theron_V1_VdcDevice *vdc, const TheronV1VcePalettePorts *vce,
     uint16_t background_x, uint16_t background_y);

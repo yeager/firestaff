@@ -212,6 +212,30 @@ int main(void)
     assert(!theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
     device.sat[2]=0; /* entirely left of the visible area */
     assert(theron_v1_vdc_device_render_line(&device,0,0,0,8,pixels));
+    /* PCE Fast VDC_SetPixelFormat default colorburst removal.
+     * This is a hardware-mode variation across the complete VCE domain. */
+    for (unsigned c=0;c<512;++c) {
+        unsigned r=((c>>3)&7u)*36u, g=((c>>6)&7u)*36u, b=(c&7u)*36u;
+        unsigned luma=(unsigned)(0.5+0.300*r+0.589*g+0.111*b);
+        uint32_t gray=0xff000000u|(luma<<16)|(luma<<8)|luma;
+        assert(theron_v1_vce_color_rgba((uint16_t)c,0x80)==gray);
+        assert(theron_v1_vce_color_rgba((uint16_t)c,0x07)==tqr_bgr333_to_rgba(c));
+    }
+    {
+        TheronV1VceScanFrame scan={0};
+        TheronV1VcePalettePorts vce;
+        uint32_t rgba[4];
+        theron_v1_vdc_device_init(&device);
+        theron_v1_vce_palette_init(&vce);
+        vce.colors[0]=0x1c0;
+        assert(theron_v1_vce_scan_begin(&scan,rgba,2,4,2,2));
+        assert(theron_v1_vce_scan_line_control(&scan,&device,&vce,0,0,0));
+        assert(theron_v1_vce_scan_line_control(&scan,&device,&vce,0,1,0x80));
+        assert(rgba[0]==tqr_bgr333_to_rgba(0x1c0));
+        assert(rgba[2]==theron_v1_vce_color_rgba(0x1c0,0x80));
+        assert(rgba[0]!=rgba[2] && rgba[2]==rgba[3]);
+        assert(theron_v1_vce_scan_finish(&scan));
+    }
     /* Omitted firmware VRAM is never exposed as a zero-filled image. */
     theron_v1_vdc_device_init(&device);
     assert(theron_v1_vdc_device_mark_unavailable(&device,0,THERON_V1_VDC_VRAM_WORDS));
