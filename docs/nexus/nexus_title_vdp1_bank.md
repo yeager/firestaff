@@ -155,3 +155,9 @@ different marker frame and cannot establish that framebuffer comparison.
 entity pose before composing the menu. The title scene regression compares
 this path with separate live scene and menu composition steps. A rejected
 menu leaves the camera, window, frame and receipt unchanged.
+
+With the matching display VRAM supplied to the title scene regression, the
+source menu raises the retained scene comparison from 69,725 to 71,176
+matching RGBA pixels out of 71,680. All 1,451 menu-owned VDP1 words match.
+The remaining 504 display pixels are unresolved. This comparison uses the
+pinned scene and display fixtures and does not authorize runtime presentation.

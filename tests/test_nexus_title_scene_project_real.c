@@ -2231,6 +2231,58 @@ int main(int argc, char **argv)
                              * The remaining differences are still measured. */
                             if (same < 69019 || source_only || captured_only > 710 ||
                                 equal < 69725) return 63;
+                            /* The matching display snapshot supplies the menu palette
+                             * allocation. Compare its source-owned words and the
+                             * composed scene against the captured framebuffer. */
+                            {
+                                const char *path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM");
+                                const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+                                if (path && *path && title_path) {
+                                    uint8_t *video, *title, desc[50];
+                                    int video_size, title_size;
+                                    Nexus_V1_TitleMenuLayoutSprite layout[5];
+                                    Nexus_V1_SceneVdp1RasterState menu_raster = {0};
+                                    Nexus_V1_TitleSceneMenuInput menu = {0};
+                                    Nexus_V1_TitleSceneMenuReceipt menu_receipt;
+                                    size_t j, matching = 0, owned = 0;
+                                    video = load(path, &video_size); title = load(title_path, &title_size);
+                                    if (!video || video_size != 0x80000 || !title || title_size != 112216 ||
+                                        !nexus_v1_title_menu_layout(dm, (size_t)dm_size, 0, 5, layout, 5)) return 106;
+                                    for (j = 0; j < 5; ++j) {
+                                        const uint8_t *packet = video + 0x1560U + j * 32U;
+                                        uint16_t address = (uint16_t)(((unsigned)packet[8] << 8) | packet[9]);
+                                        uint16_t colour = (uint16_t)(((unsigned)packet[6] << 8) | packet[7]);
+                                        if (!nexus_v1_title_menu_describe_sprite(layout[j].sprite_id,
+                                                address, colour, desc + j * 10U, 10)) return 107;
+                                    }
+                                    menu_raster.state_verified = menu_raster.single_density = 1;
+                                    menu_raster.sys_clip_h = NEXUS_FB_W - 1;
+                                    menu_raster.sys_clip_v = NEXUS_FB_H - 1;
+                                    menu_raster.command_index = 50000;
+                                    menu.layout = layout; menu.count = 5; menu.descriptors = desc;
+                                    menu.descriptor_size = 50; menu.descriptors_verified = 1;
+                                    menu.title_bin = title; menu.title_size = (size_t)title_size;
+                                    menu.raster = &menu_raster;
+                                    memset(a.camera, 0, sizeof(a.camera)); memset(a.screen, 0, sizeof(a.screen));
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                            &work, &menu, &menu_receipt)) return 108;
+                                    for (j = 0; j < NEXUS_FB_W * NEXUS_FB_H; ++j) {
+                                        matching += pipeline_frame.rgba[j] == reference_frame.rgba[j];
+                                        if (work.surface->command_owner[j] >= 50000 &&
+                                            work.surface->command_owner[j] < 50005) {
+                                            ++owned;
+                                            if (work.surface->words[j] != reference.words[j]) return 109;
+                                        }
+                                    }
+                                    printf("Title scene with menu: %zu display matches, %zu menu words\n", matching, owned);
+                                    /* The remaining 504 pixels are still unproven. */
+                                    if (owned != 1451 || matching < 71176 || matching < equal) return 110;
+                                    free(title); free(video);
+                                    pipeline_frame = saved;
+                                }
+                            }
                             before = rendered;
                             /* A populated queue cannot be reused without initialization. */
                             if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||

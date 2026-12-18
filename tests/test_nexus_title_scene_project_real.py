@@ -44,6 +44,13 @@ def main():
         "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
     ):
         raise ValueError(f"Unexpected TITLE.BIN SHA-256: {title}")
+    display_vram = os.environ.get("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM")
+    if display_vram and hashlib.sha256(Path(display_vram).read_bytes()).hexdigest() != (
+        "ab689a754073922e123ad1ae49e128423be6cfe9d55c4278d97c07df9620c61c"
+    ):
+        raise ValueError(f"Unexpected title display VRAM SHA-256: {display_vram}")
+    if display_vram and not title:
+        raise ValueError("Title display VRAM requires the Japanese TITLE.BIN")
     # Optional independent gameplay display fixture for the composition
     # dispatch test. The title geometry and gameplay display are deliberately
     # combined only to exercise the two stages, without a parity claim.
