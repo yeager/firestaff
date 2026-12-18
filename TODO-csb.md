@@ -3030,3 +3030,14 @@ Native PC startup parity remains unverified. Establish the intended
 product and inspect its original launcher/video data before replacing the
 compatibility sequence. No CSB PC I34 media or source route has been
 identified in ReDMCSB.
+
+## FM Towns credits clock
+
+ReDMCSB `ENTRANCE.C` F0442 waits 1800 iterations with
+`F0022_MAIN_Delay(1)` and checks for input. `BASE.C` F0022 waits via
+`M526_WaitVerticalBlank`, which `DEFS.H` maps to F0693 and
+`FMTOWNS.H` maps to `VSYNC` for F31. Firestaff currently counts
+F31 credits using the Timer-A accumulator in `M11_GameView`.
+Verify the selected video mode's VBlank cadence and model its ownership
+separately before claiming exact credits timing. The source does not
+establish that VSYNC and Timer A are the same clock.
