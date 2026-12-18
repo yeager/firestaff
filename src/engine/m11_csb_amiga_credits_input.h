@@ -27,7 +27,7 @@ static inline int m11_csb_amiga_credits_keydown(
     }
 }
 
-/* S20/S21 ENTRANCE.C F0442:1066-1071 tests the keyboard
+/* S20/S21 and F31 ENTRANCE.C F0442 test the keyboard
  * buffer without restricting the character to a mapped command.
  * Route even unbound SDL keys before the ordinary menu mapping. */
 static inline int m11_csb_startup_credits_keydown(
@@ -40,7 +40,9 @@ static inline int m11_csb_startup_credits_keydown(
         !view->csbState.startup_entrance_credits_active ||
         !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile) ||
         (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-         profile->variant_id != CSB_V1_VARIANT_ST21_EN)) return 0;
+         profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
     *out_input = M12_MENU_INPUT_ACCEPT;
     return 1;
 }
