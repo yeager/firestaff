@@ -18,6 +18,24 @@ int main(void)
         CHECK(nexus_v1_saturn_collision_probe_mask(clear, 5) == 0);
         CHECK(nexus_v1_saturn_collision_probe_mask(probes, 4) == -1);
         CHECK(nexus_v1_saturn_collision_probe_mask(NULL, 5) == -1);
+        {
+            const uint16_t expected[5] = {0x739, 0x1c8e, 0x31e3, 0x4738, 0x5c8d};
+            unsigned i;
+            uint16_t angle = 0;
+            int32_t scale = 0;
+            /* Captured probe arguments at frame 1366. */
+            for (i = 0; i < 5; ++i) {
+                CHECK(nexus_v1_saturn_collision_probe_parameters(0x31e3, 0x9000,
+                    i, &angle, &scale));
+                CHECK(angle == expected[i]);
+                CHECK(scale == (i == 0 || i == 4 ? 0x9e66 : 0x9000));
+            }
+            CHECK(!nexus_v1_saturn_collision_probe_parameters(0, -1, 0, &angle, &scale));
+            CHECK(!nexus_v1_saturn_collision_probe_parameters(0, 0, 5, &angle, &scale));
+            CHECK(angle == expected[4] && scale == 0x9e66);
+            CHECK(nexus_v1_saturn_collision_probe_parameters(0, 0, 0, &angle, &scale));
+            CHECK(angle == 0xd556 && scale == 0);
+        }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));

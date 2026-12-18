@@ -54,6 +54,12 @@ int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
  * A result of -1 means no hit. Zero is a valid hit angle. */
 int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
 
+/* Resolve the five SH-2 06019100 probe angles and scales in source order.
+ * The outer probes use a 0x11999 fixed multiplier. Scale must be nonnegative.
+ * Return zero without changing outputs for invalid inputs. */
+int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
+    unsigned index, uint16_t *angle_out, int32_t *scale_out);
+
 /* Whether the source movement caller retries along a collision angle.
  * actor_mode is byte 1 of the source actor record. Other response handling
  * remains owned by the caller. */

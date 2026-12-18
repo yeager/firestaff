@@ -3164,3 +3164,23 @@ The queue receipt counts scene draws and the HUD receipt records the marker.
 The caller still establishes the actual retail command order and live state.
 The retail scene regression checks insertion at the middle of the queue and
 compares the composed result with an independently submitted marker.
+
+### Collision probe arguments
+
+The five collision probes at `0x06019100` start at the requested
+angle minus `0x2aaa` and advance by `0x1555` per probe. The outer
+probes multiply the nonnegative step by `0x11999` in 16.16 fixed
+point. The native `nexus_v1_saturn_collision_probe_parameters` helper
+preserves the source's 16-bit angle wrapping and fixed-point scaling.
+The Ymir register capture at `0x0601975e` verifies 484 complete groups
+of five calls. The capture is retained outside Git in
+`nexus_collision_probes_20261218`.
+
+Run the comparison with the native helper library and the capture directory.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_collision_probes.py <capture> <library>
+```
+
+The helper does not yet execute the complete collision response or commit
+a movement. Those operations still require the source's other branches.

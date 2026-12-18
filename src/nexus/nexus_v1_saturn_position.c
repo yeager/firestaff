@@ -187,6 +187,24 @@ int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count)
     return (int)mask;
 }
 
+int nexus_v1_saturn_collision_probe_parameters(uint16_t angle, int32_t scale,
+    unsigned index, uint16_t *angle_out, int32_t *scale_out)
+{
+    uint32_t product;
+    if (!angle_out || !scale_out || index >= 5 || scale < 0) return 0;
+    /* 06019194..060191ea advances by 0x1555 from angle - 0x2aaa.
+     * The first and last probes multiply the scale by 0x11999. */
+    *angle_out = (uint16_t)((uint32_t)angle + index * 0x1555U - 0x2aaaU);
+    if (index == 0 || index == 4) {
+        product = (uint32_t)(((uint64_t)(uint32_t)scale * 0x11999U) >> 16);
+        *scale_out = product <= INT32_MAX ? (int32_t)product :
+            (int32_t)((int64_t)product - INT64_C(4294967296));
+    } else {
+        *scale_out = scale;
+    }
+    return 1;
+}
+
 int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode)
 {
     /* SH-2 06018d7c..06018d94 enters the angle retry only when
