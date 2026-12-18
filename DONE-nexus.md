@@ -996,3 +996,9 @@ Live VDP state ownership remains open.
 2026-12-18: The source HUD can bind its party count and leader slot from the
 validated native champion pool. Tests cover leader changes, duplicate slots
 and invalid champion indices.
+
+2026-12-18: Nexus HUD marker submission now occurs at its supplied VDP1
+command ordinal, so subsequent scene draws operate on its pixels. The retail
+scene test covers beginning, middle and end queue insertion, failure output
+preservation, and source marker composition. Live command ordering remains
+caller-owned.

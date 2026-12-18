@@ -3089,3 +3089,12 @@ is an independent fixture. Live VDP state ownership remains open.
 from a validated native champion pool. Call it for each frame after party
 or leader changes. Invalid party membership leaves the HUD input unchanged.
 The display resources and VRAM reservations remain caller-owned.
+
+The source HUD marker is inserted into the VDP1 draw queue at the caller's
+command ordinal. Subsequent scene draws see its framebuffer words, including
+when their pixel calculation reads the destination. The ordinal must fall
+within the queue's command range, including the position after its last draw.
+The queue receipt counts scene draws and the HUD receipt records the marker.
+The caller still establishes the actual retail command order and live state.
+The retail scene regression checks insertion at the middle of the queue and
+compares the composed result with an independently submitted marker.

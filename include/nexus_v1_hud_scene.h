@@ -15,6 +15,8 @@ typedef struct {
     uint32_t character_base, name_page_base;
     /* The caller owns these VRAM spans and the live VDP1 state. */
     Nexus_V1_HudMarkerDisplayState marker_state;
+    /* Draw ordinal in the same increasing sequence as surface owners.
+     * NO_OWNER denotes the clear background. */
     uint16_t marker_command_index;
 } Nexus_V1_HudSceneInput;
 
@@ -28,6 +30,17 @@ typedef struct {
  * leave the input unchanged. The pool may change between frames. */
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool);
+
+/* Draw the marker using the palette after the source panel upload.
+ * The caller may submit further VDP1 commands to the surface afterwards. */
+int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
+    const Nexus_V1_HudSceneInput *input, Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+
+/* Compose after the marker was submitted to scene->display with the same
+ * input state. The receipt must come from draw_marker for this frame. */
+int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
+    Nexus_V1_HudSceneReceipt *receipt);
 
 /* Upload source panels and draw the source marker before composing the
  * supplied gameplay state. The bounded profile requires an unscrolled

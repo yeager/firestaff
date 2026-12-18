@@ -1,6 +1,17 @@
 #include "nexus_v1_title_scene_render.h"
 #include <string.h>
 
+typedef struct {
+    Nexus_V1_HudSceneInput input;
+    Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+} HudDrawContext;
+
+static int insert_hud_marker(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
+{
+    HudDrawContext *hud = context;
+    return nexus_v1_hud_scene_draw_marker(surface, &hud->input, &hud->receipt);
+}
+
 static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *in, Nexus_V1_TitleSceneRenderWorkspace *ws,
     Nexus_V1_TitleSceneRenderReceipt *title_receipt,
@@ -9,6 +20,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
 {
     Nexus_V1_TitleSceneRenderReceipt result = {0};
     Nexus_V1_Vdp2SceneInput display;
+    HudDrawContext hud_draw;
     size_t i;
     if (!frame || !in || !ws || (!title_receipt && !gameplay_receipt) ||
         ((hud != NULL || hud_receipt != NULL) && (!hud || !hud_receipt || !gameplay_receipt)) ||
@@ -84,8 +96,20 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     }
     result.queued = ws->queue->count;
     *ws->surface = *in->display->display;
-    if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(ws->surface, ws->scratch, in->dgn,
-            in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
+    if (hud) {
+        size_t first = in->raster->command_index;
+        if (hud->marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
+            hud->marker_command_index < first ||
+            (size_t)hud->marker_command_index - first > ws->queue->count) return 0;
+        hud_draw.input = *hud;
+        hud_draw.input.scene = in->display;
+        if (!nexus_v1_scene_vdp1_rasterize_queue_insert(ws->surface, ws->scratch,
+                in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
+                in->ground_selector_base, in->descending_buckets, in->packet, in->shading,
+                in->raster, ws->raster, (size_t)hud->marker_command_index - first,
+                insert_hud_marker, &hud_draw, &result.draws)) return 0;
+    } else if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(ws->surface, ws->scratch,
+            in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
             in->ground_selector_base, in->descending_buckets, in->packet, in->shading, in->raster,
             ws->raster, &result.draws)) return 0;
     display = *in->display;
@@ -96,7 +120,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             Nexus_V1_HudSceneInput bound = *hud;
             Nexus_V1_HudSceneReceipt composed;
             bound.scene = &display;
-            if (!nexus_v1_hud_scene_compose(frame, &bound, &composed)) return 0;
+            if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
+                    &hud_draw.receipt, &composed)) return 0;
             gameplay.composition = composed.composition;
             *hud_receipt = composed;
         } else if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &display,

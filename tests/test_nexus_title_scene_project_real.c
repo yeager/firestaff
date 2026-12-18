@@ -347,6 +347,38 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
     return fclose(f) == 0;
 }
 
+typedef struct {
+    const Nexus_V1_HudSceneInput *hud;
+    Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+} HudInsertProbe;
+
+static int insert_real_hud(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
+{
+    HudInsertProbe *probe = context;
+    return nexus_v1_hud_scene_draw_marker(surface, probe->hud, &probe->receipt);
+}
+
+typedef struct {
+    uint16_t ordinal;
+    int calls, fail, prefix_valid;
+} InsertProbe;
+
+static int insert_probe(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
+{
+    InsertProbe *probe = context;
+    size_t i;
+    ++probe->calls;
+    probe->prefix_valid = 1;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint16_t owner = surface->command_owner[i];
+        if (owner != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER && owner >= probe->ordinal)
+            probe->prefix_valid = 0;
+        surface->words[i] = 0x8001U;
+        surface->command_owner[i] = probe->ordinal;
+    }
+    return !probe->fail;
+}
+
 int main(int argc, char **argv)
 {
     const char *retail_directory = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
@@ -1168,6 +1200,29 @@ int main(int argc, char **argv)
             rs.sys_clip_v = rs.user_clip_y1 = 223;
             rs.user_clip_verified = rs.even_odd_verified = rs.vram_verified = 1;
             rs.vram_le = vram_le; rs.vram_size = sizeof(vram_le);
+            {
+                size_t positions[3] = {0, queue.count / 2, queue.count};
+                size_t k, pixel;
+                for (k = 0; k < 3; ++k) {
+                    InsertProbe probe = {(uint16_t)(rs.command_index + positions[k]), 0, 0, 0};
+                    memset(&raster_a, 0, sizeof(raster_a));
+                    memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+                    if (!nexus_v1_scene_vdp1_rasterize_queue_insert(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
+                            0, &ps, NULL, &rs, &ws, positions[k], insert_probe, &probe, &receipt) ||
+                        probe.calls != 1 || !probe.prefix_valid || receipt.commands != queue.count)
+                        return 136;
+                    for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel)
+                        if (raster_a.command_owner[pixel] < probe.ordinal) return 137;
+                    raster_b = raster_a;
+                    probe.calls = 0; probe.fail = 1;
+                    if (nexus_v1_scene_vdp1_rasterize_queue_insert(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
+                            0, &ps, NULL, &rs, &ws, positions[k], insert_probe, &probe, &receipt) ||
+                        probe.calls != 1 || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                        return 138;
+                }
+            }
             memset(&raster_a, 0, sizeof(raster_a));
             memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
             if (!nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
@@ -1344,7 +1399,7 @@ int main(int argc, char **argv)
                                             hud.character_base = 0x20000; hud.name_page_base = 0x60000;
                                             hud.marker_state.display_state_verified = 1;
                                             hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
-                                            hud.marker_command_index = 80;
+                                            hud.marker_command_index = (uint16_t)(rs.command_index + queue.count);
                                             if (!nexus_v1_hud_scene_compose(&expected_hud, &hud, &hud_receipt))
                                                 return 122;
                                             memset(a.camera, 0, sizeof(a.camera));
@@ -1356,6 +1411,34 @@ int main(int argc, char **argv)
                                                 !hud_receipt.marker.valid || !gameplay.composition.valid ||
                                                 memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
                                                 return 123;
+                                            {
+                                                HudInsertProbe probe = {&hud, {0}};
+                                                Nexus_V1_SceneVdp1BatchReceipt draws;
+                                                /* The source queue is already populated. Insert the
+                                                 * real marker in its middle and independently compose
+                                                 * the resulting words. */
+                                                hud.marker_command_index = (uint16_t)(rs.command_index + queue.count / 2);
+                                                raster_a = *scene.display->display;
+                                                hud.scene = &rendered_display;
+                                                rendered_display.display = &raster_a;
+                                                if (!nexus_v1_scene_vdp1_rasterize_queue_insert(&raster_a,
+                                                        &batch_scratch, scene.dgn, scene.dgn_size,
+                                                        scene.source_hash_verified, scene.bank, &queue, 0,
+                                                        scene.ground_selector_base, scene.descending_buckets,
+                                                        scene.packet, scene.shading, scene.raster, work.raster,
+                                                        queue.count / 2, insert_real_hud, &probe, &draws) ||
+                                                    !nexus_v1_hud_scene_compose_after_marker(&expected_hud,
+                                                        &hud, &probe.receipt, &hud_receipt)) return 139;
+                                                memset(a.camera, 0, sizeof(a.camera));
+                                                memset(a.screen, 0, sizeof(a.screen));
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                        &work, &hud, &gameplay, &hud_receipt) ||
+                                                    memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                    return 140;
+                                                rendered_display.display = work.surface;
+                                            }
                                             saved_hud = hud_receipt;
                                             hud.name_page_base = 0x40000;
                                             memset(a.camera, 0, sizeof(a.camera));
@@ -1538,6 +1621,7 @@ int main(int argc, char **argv)
                                                                 &work, &game, 1, 5, 0xe666, camera.angles, &camera,
                                                                 0, 0, dm, (size_t)dm_size, parent, parent, live_nodes,
                                                                 128, &live_camera, &live_window, &gameplay)) return 129;
+                                                        hud.marker_command_index = (uint16_t)(rs.command_index + queue.count);
                                                         if (!nexus_v1_hud_scene_compose(&expected_hud, &hud, &hud_receipt))
                                                             return 130;
                                                         memset(a.camera, 0, sizeof(a.camera));

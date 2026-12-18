@@ -230,22 +230,25 @@ int nexus_v1_scene_vdp1_rasterize_bank_batch(
     return 1;
 }
 
-int nexus_v1_scene_vdp1_rasterize_queue_shaded(
+int nexus_v1_scene_vdp1_rasterize_queue_insert(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
     const Nexus_V1_SceneDrawQueue *q, uint32_t ground_node, uint16_t ground_base,
     int descending, const Nexus_V1_SceneVdp1PacketState *packet, const Nexus_V1_SceneShadeState *shading,
     const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    size_t before, Nexus_V1_SceneVdp1InsertDraw insert, void *context,
     Nexus_V1_SceneVdp1BatchReceipt *receipt)
 {
     Nexus_V1_SceneVdp1BatchReceipt result = {0};
     uint8_t visited[4096] = {0};
     size_t b;
+    int inserted = 0;
     if (!output || !scratch || output == scratch || !dgn || dgn_size <= 0 || !verified ||
         !bank || !q || !q->heads || !q->tails || !q->links || !q->faces ||
         !q->bucket_count || q->bucket_count > 32768u || q->count > q->capacity ||
         q->count > 32768u || !packet || !state || !workspace || !receipt ||
-        (descending != 0 && descending != 1) || q->count > 65536u - state->command_index)
+        (descending != 0 && descending != 1) || q->count > 65536u - state->command_index ||
+        (insert && (before > q->count || q->count >= 65535u - state->command_index)))
         return 0;
     *scratch = *output;
     for (b = 0; b < q->bucket_count; ++b) {
@@ -275,7 +278,11 @@ int nexus_v1_scene_vdp1_rasterize_queue_shaded(
             if (shading && (entry->texture.words.pmod & 4u) &&
                 !nexus_v1_scene_shade_table(entry->visibility, entry->camera_depths,
                                             shading, &draw_packet.gouraud)) return 0;
-            draw_state.command_index = (uint16_t)(state->command_index + result.commands);
+            if (insert && !inserted && result.commands == before) {
+                if (!insert(scratch, context)) return 0;
+                inserted = 1;
+            }
+            draw_state.command_index = (uint16_t)(state->command_index + result.commands + inserted);
             if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
                     face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr))
                 return 0;
@@ -289,9 +296,25 @@ int nexus_v1_scene_vdp1_rasterize_queue_shaded(
         if (last != q->tails[bucket]) return 0;
     }
     if (result.commands != q->count) return 0;
+    if (insert && !inserted) {
+        if (before != result.commands || !insert(scratch, context)) return 0;
+    }
     *output = *scratch;
     *receipt = result;
     return 1;
+}
+
+int nexus_v1_scene_vdp1_rasterize_queue_shaded(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneDrawQueue *q, uint32_t ground_node, uint16_t ground_base,
+    int descending, const Nexus_V1_SceneVdp1PacketState *packet, const Nexus_V1_SceneShadeState *shading,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    return nexus_v1_scene_vdp1_rasterize_queue_insert(output, scratch, dgn, dgn_size,
+        verified, bank, q, ground_node, ground_base, descending, packet, shading,
+        state, workspace, 0, NULL, NULL, receipt);
 }
 
 int nexus_v1_scene_vdp1_rasterize_queue(

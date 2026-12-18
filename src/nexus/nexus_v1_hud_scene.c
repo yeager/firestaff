@@ -18,20 +18,13 @@ int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     return 1;
 }
 
-int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
-    const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt)
+static int prepare_hud(const Nexus_V1_HudSceneInput *input,
+    Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
 {
-    Nexus_V1_StabgNbg2Panels *panels = NULL;
-    Nexus_V1_SceneVdp1WordSurface *display = NULL;
-    Nexus_V1_Vdp2SceneFrame *frame = NULL;
-    uint8_t *vram = NULL, *cram = NULL;
-    Nexus_V1_Vdp2SceneInput scene;
-    Nexus_V1_HudMarkerDisplayState marker_state;
-    Nexus_V1_HudSceneReceipt result;
     const uint8_t *r;
     unsigned map, offset;
-    int maps[4], ok = 0;
-    if (!output || !input || !receipt || !input->scene || !input->ui ||
+    int maps[4];
+    if (!input || !panels || !vram || !cram || !input->scene || !input->ui ||
         !input->marker || !input->scene->display_state_verified ||
         !input->scene->display || !input->scene->vram || !input->scene->cram ||
         !input->scene->registers || input->scene->vram_size != 0x80000U ||
@@ -49,22 +42,57 @@ int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
     offset = (register_word(r + 0x3c) >> 8U) & 7U;
     if (((((offset << 6U) | map) << 14U) & 0x7ffffU) != input->name_page_base)
         return 0;
-    panels = malloc(sizeof(*panels)); display = malloc(sizeof(*display));
-    frame = malloc(sizeof(*frame)); vram = malloc(0x80000U); cram = malloc(4096U);
-    if (!panels || !display || !frame || !vram || !cram) goto done;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
+    return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
+               input->character_base) &&
+        nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
+            input->name_page_base, 1U, 0U);
+}
+
+static int draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
+    const Nexus_V1_HudSceneInput *input, const uint8_t *cram,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    Nexus_V1_HudMarkerDisplayState state = input->marker_state;
+    state.cram = cram; state.cram_size = 4096U;
+    return nexus_v1_hud_leader_marker_draw_words(display, input->marker,
+        input->leader_slot, &state, input->marker_command_index, receipt);
+}
+
+int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
+    const Nexus_V1_HudSceneInput *input, Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    Nexus_V1_StabgNbg2Panels *panels = malloc(sizeof(*panels));
+    uint8_t *vram = malloc(0x80000U), *cram = malloc(4096U);
+    int ok = display && receipt && panels && vram && cram &&
+        prepare_hud(input, panels, vram, cram) &&
+        draw_marker(display, input, cram, receipt);
+    free(cram); free(vram); free(panels);
+    return ok;
+}
+
+static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
+    const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
+{
+    Nexus_V1_StabgNbg2Panels *panels = NULL;
+    Nexus_V1_SceneVdp1WordSurface *display = NULL;
+    Nexus_V1_Vdp2SceneFrame *frame = NULL;
+    uint8_t *vram = NULL, *cram = NULL;
+    Nexus_V1_Vdp2SceneInput scene;
+    Nexus_V1_HudSceneReceipt result;
+    int ok = 0;
+    if (!output || !input || !input->scene || !input->scene->display || !receipt ||
+        (drawn_marker && !drawn_marker->valid)) return 0;
+    panels = malloc(sizeof(*panels)); display = malloc(sizeof(*display));
+    frame = malloc(sizeof(*frame)); vram = malloc(0x80000U); cram = malloc(4096U);
+    if (!panels || !display || !frame || !vram || !cram ||
+        !prepare_hud(input, panels, vram, cram)) goto done;
     *display = *input->scene->display;
-    if (!nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
-            input->character_base) ||
-        !nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
-            input->name_page_base, 1U, 0U)) goto done;
-    marker_state = input->marker_state;
-    marker_state.cram = cram; marker_state.cram_size = 4096U;
     memset(&result, 0, sizeof(result));
-    if (!nexus_v1_hud_leader_marker_draw_words(display, input->marker,
-            input->leader_slot, &marker_state, input->marker_command_index,
-            &result.marker)) goto done;
+    if (drawn_marker) result.marker = *drawn_marker;
+    else if (!draw_marker(display, input, cram, &result.marker)) goto done;
     scene = *input->scene;
     scene.display = display; scene.vram = vram; scene.cram = cram;
     if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &scene, &result.composition))
@@ -74,4 +102,18 @@ int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
 done:
     free(cram); free(vram); free(frame); free(display); free(panels);
     return ok;
+}
+
+int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt)
+{
+    return compose_hud(output, input, receipt, NULL);
+}
+
+int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
+    Nexus_V1_HudSceneReceipt *receipt)
+{
+    if (!marker) return 0;
+    return compose_hud(output, input, receipt, marker);
 }
