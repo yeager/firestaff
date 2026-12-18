@@ -14479,3 +14479,6 @@ through $4253 on original JP and US media. The conditional TIA path is modeled.
 
 Original US and Japanese ZIPs can be discovered in the data directory or its
 theron subdirectory through their authenticated Track 02 payloads.
+
+The held-Run regression now follows the $466B VDC setup, $463B row loop,
+bank-$80 stream and $4CFE object call through the $45FE return on JP and US.

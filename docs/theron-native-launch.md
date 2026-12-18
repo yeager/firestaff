@@ -491,7 +491,8 @@ Japanese subchannel dump. Original US SUB records take precedence for US.
 
 The Japanese archive's central directory is checked for all expected original
 tracks and the CUE before the selected payloads are read. The live held-Run
-path executes the $466B VDC setup and $463B row loop through $4253 on both
-regions. The conditional self-modifying TIA path is modeled. Original ZIPs with their canonical names
+path executes the $466B VDC setup, $463B row loop and $4CFE object call through
+$45FE on both regions. The conditional self-modifying TIA path is modeled.
+Original ZIPs with their canonical names
 are discovered directly under the data directory or its `theron` subdirectory.
 An explicit `--theron-native us|jp` selects a region.

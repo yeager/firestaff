@@ -3456,7 +3456,7 @@ Continue the held-Run native startup from $4621.
 
 Continue the $466B VDC transfer owner.
 
-Continue the held-Run native startup from $4253 in bank $80.
+Continue the held-Run native startup from $45FE in bank $80.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.
