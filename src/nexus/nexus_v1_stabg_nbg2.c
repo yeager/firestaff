@@ -52,6 +52,7 @@ int nexus_v1_stabg_nbg2_upload(const Nexus_V1_StabgNbg2Panels *panels,
 {
     size_t slot, x, y, tile, bytes;
     uint32_t base;
+    uint8_t used[256] = {0};
     if (!panels || !vram || !cram || vram_size != 0x80000U ||
         cram_size != 4096U || !panels->slot_count ||
         panels->slot_count > NEXUS_STABG_NBG2_MAX_SLOTS ||
@@ -73,7 +74,11 @@ int nexus_v1_stabg_nbg2_upload(const Nexus_V1_StabgNbg2Panels *panels,
             if (name[0] || name[1] || address != base + tile * 64U) return 0;
         }
     memcpy(vram + base, panels->characters, bytes);
-    memcpy(cram, panels->cram, sizeof(panels->cram));
+    /* Preserve palette entries owned by other HUD sprites and layers. */
+    for (tile = 0; tile < bytes; ++tile)
+        used[((const uint8_t *)panels->characters)[tile]] = 1U;
+    for (tile = 1; tile < 256U; ++tile)
+        if (used[tile]) memcpy(cram + tile * 2U, panels->cram + tile * 2U, 2U);
     for (slot = 0; slot < panels->slot_count; ++slot)
         for (y = 0; y < 6U; ++y)
             memcpy(vram + name_page_base +

@@ -98,9 +98,22 @@ int main(void)
             goto manager_done;
     }
     /* Build the two-slot variant to preserve the captured empty slots. */
-    if (!nexus_v1_stabg_nbg2_build(panels, &manager, maps, 2, 0x20000) ||
-        !nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x60000, 1, 0))
-        goto manager_done;
+    {
+        uint8_t prior[4096], used[256] = {0};
+        size_t index;
+        memcpy(prior, cram, sizeof(prior));
+        if (!nexus_v1_stabg_nbg2_build(panels, &manager, maps, 2, 0x20000))
+            goto manager_done;
+        for (index = 0; index < 2U * 64U * 48U; ++index)
+            used[((const uint8_t *)panels->characters)[index]] = 1U;
+        if (!nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000, cram, 4096, 0x60000, 1, 0))
+            goto manager_done;
+        for (index = 0; index < sizeof(prior); ++index) {
+            uint8_t expected = index < 512U && index / 2U && used[index / 2U]
+                ? panels->cram[index] : prior[index];
+            if (cram[index] != expected) goto manager_done;
+        }
+    }
     if (!nexus_v1_vdp2_scene_decode_nbg2(after, &input, &receipt)) goto manager_done;
     for (y = 0; y < 48; ++y) for (x = 8; x < 136; ++x) {
         size_t p = y * 320 + x;

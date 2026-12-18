@@ -27,7 +27,8 @@ int nexus_v1_stabg_nbg2_build(Nexus_V1_StabgNbg2Panels *output,
     uint32_t character_base);
 
 /* Copy the generated tiles into a caller-reserved 64x64 two-word name
- * page and VRAM character span. The caller grants the first 512 CRAM bytes.
+ * page and VRAM character span. The caller grants the CRAM entries used
+ * by the nontransparent panel pixels.
  * All addresses are byte offsets. The page and character span must not
  * overlap. Buffers must not alias each other or the source. Failure leaves
  * both memories unchanged. Register configuration remains with the caller. */

@@ -2615,7 +2615,8 @@ palette reservation and display registers. The builder does not establish
 live slot selection or upload timing.
 
 `nexus_v1_stabg_nbg2_upload` copies the generated data into a reserved
-64x64 name page, character span and the first 512 CRAM bytes. It checks
+64x64 name page and character span. It updates only the CRAM entries used
+by nontransparent panel pixels, preserving other layers' palette entries. It checks
 address bounds, name consistency and overlap before changing memory.
 The caller supplies the page offset and first cell and configures the
 matching registers. The reserved memory must belong to this upload.
