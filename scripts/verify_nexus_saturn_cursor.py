@@ -54,6 +54,32 @@ def verify(image_path, directory, library):
     values = [int.from_bytes(ram[o:o + 4], "big", signed=True)
               for o in (0x645e8, 0x645ec, 0x645f0, 0x645f4)]
     bounds = Bounds(*values)
+    require(values == [0, 0, 313 << 16, 219 << 16],
+            "captured gameplay cursor bounds differ")
+    lib = ctypes.CDLL(str(library))
+    screen_bounds = lib.nexus_v1_saturn_cursor_screen_bounds
+    screen_bounds.argtypes = [ctypes.c_int, ctypes.POINTER(Bounds)]
+    position = lib.nexus_v1_saturn_cursor_host_position
+    position.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                         ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+    native = Bounds()
+    require(screen_bounds(224, ctypes.byref(native)) == 1 and
+            [native.min_x, native.min_y, native.max_x, native.max_y] == values,
+            "native host bounds differ from captured bounds")
+    indexed = Bounds()
+    require(screen_bounds(200, ctypes.byref(indexed)) == 1 and
+            indexed.max_y == 199 << 16 and
+            screen_bounds(201, ctypes.byref(indexed)) == 0,
+            "indexed bounds or invalid height mismatch")
+    x, y = ctypes.c_int(-1), ctypes.c_int(-1)
+    require(position(224, 10, 6, ctypes.byref(x), ctypes.byref(y)) == 1 and
+            (x.value, y.value) == (10, 6) and
+            position(224, 319, 223, ctypes.byref(x), ctypes.byref(y)) == 1 and
+            (x.value, y.value) == (313, 219) and
+            position(200, 319, 199, ctypes.byref(x), ctypes.byref(y)) == 1 and
+            (x.value, y.value) == (313, 199) and
+            position(224, 320, 0, ctypes.byref(x), ctypes.byref(y)) == 0 and
+            (x.value, y.value) == (313, 199), "host cursor mapping mismatch")
     read_receipt = receipt(directory / "sh2-memory-read-trace-bundle.txt")
     write_receipt = receipt(directory / "sh2-memory-write-trace-bundle.txt")
     reads = csv_rows(directory / "sh2-memory-read-register-snapshots.csv")
@@ -87,7 +113,6 @@ def verify(image_path, directory, library):
             group = {}
     require(set(group) == {"before_x", "before_y"} and
             len(groups) == len(samples) and groups, "unpaired cursor writes")
-    lib = ctypes.CDLL(str(library))
     bind = lib.nexus_v1_saturn_cursor_bind
     bind.argtypes = [ctypes.POINTER(Table), ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t]
     step = lib.nexus_v1_saturn_cursor_step

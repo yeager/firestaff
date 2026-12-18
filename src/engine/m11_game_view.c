@@ -50174,6 +50174,20 @@ static uint32_t m11_quit_guard_clock(const M11_GameViewState* state)
 static M12_MenuInput m11_theron_mouse_control_input_at(
     const M11_GameViewState *state, int x, int y);
 
+/* Match the native viewport admission conditions used by the presenter.
+ * The indexed fallback remains 200 lines high. */
+static int m11_nexus_pointer_frame_height(const M11_GameViewState *state)
+{
+    if (state && state->nexusEngine &&
+        state->nexusState.startup_host_execute_dgn_draws &&
+        state->nexusState.startup_dgn_render_ready &&
+        state->nexusState.startup_dgn_viewport_host_route_ready &&
+        !state->nexusState.startup_dgn_viewport_host_blocks_runtime &&
+        nexus_v1_champion_party_renderable(&state->nexusEngine->champions))
+        return NEXUS_FB_H;
+    return M11_FB_HEIGHT;
+}
+
 static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                              M12_MenuInput input) {
     if (state && (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS))
@@ -50840,7 +50854,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 if (NEXUS_V1_SATURN_CURSOR_CENTER_X < game_screen->x1 ||
                     NEXUS_V1_SATURN_CURSOR_CENTER_X >= game_screen->x2 ||
                     NEXUS_V1_SATURN_CURSOR_CENTER_Y < game_screen->y1 ||
-                    NEXUS_V1_SATURN_CURSOR_CENTER_Y >= M11_FB_HEIGHT ||
+                    NEXUS_V1_SATURN_CURSOR_CENTER_Y >= m11_nexus_pointer_frame_height(state) ||
                     NEXUS_V1_SATURN_CURSOR_CENTER_Y >= game_screen->y2)
                     return M11_GAME_INPUT_IGNORED;
                 state->nexusState.hand_pointer_x = NEXUS_V1_SATURN_CURSOR_CENTER_X;
@@ -50900,29 +50914,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              input == M12_MENU_INPUT_NEXUS_POINTER_UP_RIGHT ||
              input == M12_MENU_INPUT_NEXUS_POINTER_DOWN_LEFT ||
              input == M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT)) {
-            const Nexus_HitRect *game_screen;
             Nexus_V1_SaturnCursor cursor;
             Nexus_V1_SaturnCursorBounds bounds;
             unsigned direction;
-            int screen_bottom;
-            if (state->nexusEngine->hud_hit_rect_count !=
-                    NEXUS_HIT_RECT_COUNT ||
-                !state->nexusState.hand_pointer_position_known) {
+            if (!state->nexusState.hand_pointer_position_known ||
+                !nexus_v1_saturn_cursor_screen_bounds(
+                    m11_nexus_pointer_frame_height(state), &bounds))
                 return M11_GAME_INPUT_IGNORED;
-            }
-            game_screen = &state->nexusEngine->hud_hit_rects[
-                NEXUS_HIT_FULL_GAME_SCREEN];
-            screen_bottom = game_screen->y2 < M11_FB_HEIGHT
-                ? game_screen->y2 : M11_FB_HEIGHT;
-            if (game_screen->x1 < 0 || game_screen->y1 < 0 ||
-                game_screen->x2 > M11_FB_WIDTH ||
-                screen_bottom > M11_FB_HEIGHT ||
-                game_screen->x1 >= game_screen->x2 ||
-                game_screen->y1 >= screen_bottom) return M11_GAME_INPUT_IGNORED;
-            bounds.min_x = game_screen->x1 * 65536;
-            bounds.min_y = game_screen->y1 * 65536;
-            bounds.max_x = (game_screen->x2 - 1) * 65536;
-            bounds.max_y = (screen_bottom - 1) * 65536;
             if (!M11_NexusPointerDirectionFromInput(input, &direction))
                 return M11_GAME_INPUT_IGNORED;
             cursor.x = state->nexusState.hand_pointer_fixed_x;
@@ -53344,6 +53342,18 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        state->nexusState.hand_pointer_active) {
+        int cursor_x, cursor_y;
+        if (!nexus_v1_saturn_cursor_host_position(
+                m11_nexus_pointer_frame_height(state), x, y,
+                &cursor_x, &cursor_y)) return M11_GAME_INPUT_IGNORED;
+        state->nexusState.hand_pointer_x = cursor_x;
+        state->nexusState.hand_pointer_y = cursor_y;
+        state->nexusState.hand_pointer_position_known = 1;
+        state->nexusState.hand_pointer_fixed_valid = 0;
+        return M11_GAME_INPUT_REDRAW;
+    }
     track_theron_control =
         state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
         state->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
@@ -55027,24 +55037,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         return M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
-        const Nexus_HitRect *game_screen = NULL;
-        int screen_bottom;
-        if (state->nexusEngine &&
-            state->nexusEngine->hud_hit_rect_count == NEXUS_HIT_RECT_COUNT) {
-            game_screen = &state->nexusEngine->hud_hit_rects[
-                NEXUS_HIT_FULL_GAME_SCREEN];
-        }
-        screen_bottom = game_screen && game_screen->y2 < M11_FB_HEIGHT
-            ? game_screen->y2 : M11_FB_HEIGHT;
-        if (game_screen && x >= game_screen->x1 && x < game_screen->x2 &&
-            y >= game_screen->y1 && y < screen_bottom) {
-            state->nexusState.hand_pointer_x = x;
-            state->nexusState.hand_pointer_y = y;
+        int cursor_x, cursor_y;
+        if (nexus_v1_saturn_cursor_host_position(
+                m11_nexus_pointer_frame_height(state), x, y,
+                &cursor_x, &cursor_y)) {
+            state->nexusState.hand_pointer_x = cursor_x;
+            state->nexusState.hand_pointer_y = cursor_y;
             state->nexusState.hand_pointer_position_known = 1;
             state->nexusState.hand_pointer_fixed_valid = 0;
-            if (state->nexusState.hand_pointer_active) {
+            if (state->nexusState.hand_pointer_active)
                 return M11_GAME_INPUT_REDRAW;
-            }
         }
         /* Startup has first refusal above. During gameplay, only the left
          * desktop button drives the Nexus viewport control surface; never
@@ -98783,7 +98785,7 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
                                           int framebufferHeight) {
     unsigned char rgba[16 * 16 * 4];
     const Nexus_V1_Engine *engine;
-    const Nexus_HitRect *game_screen;
+    Nexus_V1_SaturnCursorBounds bounds;
     const uint8_t *texels;
     const uint16_t *palette;
     int x0, y0, y, x;
@@ -98814,13 +98816,12 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
         engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) {
         return;
     }
-    game_screen = &engine->hud_hit_rects[NEXUS_HIT_FULL_GAME_SCREEN];
-    if (state->nexusState.hand_pointer_x < game_screen->x1 ||
-        state->nexusState.hand_pointer_x >= game_screen->x2 ||
-        state->nexusState.hand_pointer_y < game_screen->y1 ||
-        state->nexusState.hand_pointer_y >= game_screen->y2) {
+    if (!nexus_v1_saturn_cursor_screen_bounds(
+            framebufferHeight == NEXUS_FB_H ? NEXUS_FB_H : M11_FB_HEIGHT,
+            &bounds) ||
+        state->nexusState.hand_pointer_x > bounds.max_x / 65536 ||
+        state->nexusState.hand_pointer_y > bounds.max_y / 65536)
         return;
-    }
     memset(rgba, 0, sizeof(rgba));
     texels = engine->item_ibs_bank.regular_image_texels[65];
     palette = engine->item_ibs_bank.palette_bgr555[6];

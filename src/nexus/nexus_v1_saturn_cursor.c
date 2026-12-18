@@ -21,6 +21,27 @@ static uint32_t fixed_product(int32_t a, int32_t b) {
     return (uint32_t)((uint64_t)product >> 16);
 }
 
+int nexus_v1_saturn_cursor_screen_bounds(int frame_height,
+                                         Nexus_V1_SaturnCursorBounds *bounds) {
+    Nexus_V1_SaturnCursorBounds result;
+    if (!bounds || (frame_height != 200 && frame_height != 224)) return 0;
+    result.min_x = result.min_y = 0;
+    result.max_x = 313 * 65536;
+    result.max_y = (frame_height == 200 ? 199 : 219) * 65536;
+    *bounds = result;
+    return 1;
+}
+
+int nexus_v1_saturn_cursor_host_position(int frame_height, int x, int y,
+                                         int *out_x, int *out_y) {
+    Nexus_V1_SaturnCursorBounds bounds;
+    if (!out_x || !out_y || x < 0 || x >= 320 || y < 0 || y >= frame_height ||
+        !nexus_v1_saturn_cursor_screen_bounds(frame_height, &bounds)) return 0;
+    *out_x = x > bounds.max_x / 65536 ? bounds.max_x / 65536 : x;
+    *out_y = y > bounds.max_y / 65536 ? bounds.max_y / 65536 : y;
+    return 1;
+}
+
 int nexus_v1_saturn_cursor_bind(Nexus_V1_SaturnCursorTable *table,
                                 const uint8_t *dm_bin, size_t size) {
     static const struct { size_t offset; uint16_t word; } code[] = {

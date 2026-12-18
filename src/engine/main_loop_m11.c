@@ -366,6 +366,15 @@ static int m11_nexus_native_title_menu_active(const M11_GameViewState *view)
            title->decoded_map_source_bound;
 }
 
+/* Native Nexus frames retain all 224 Saturn scanlines. */
+static int m11_nexus_native_frame_presented(const M11_GameViewState *view)
+{
+    int width, height;
+    return view && view->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        M11_Render_GetContentSize(&width, &height) &&
+        width == NEXUS_FB_W && height == NEXUS_FB_H;
+}
+
 static int m11_map_window_pointer_to_game_source(const M11_GameViewState* gameView,
                                                  int windowX,
                                                  int windowY,
@@ -1592,7 +1601,8 @@ static int m11_map_window_pointer_to_game_source(
                                            &framebufferX, &framebufferY)) {
         return 0;
     }
-    if (m11_nexus_native_title_menu_active(gameView)) {
+    if (m11_nexus_native_title_menu_active(gameView) ||
+        m11_nexus_native_frame_presented(gameView)) {
         *outX = framebufferX;
         *outY = framebufferY;
         return 1;
@@ -1647,17 +1657,18 @@ static int m11_map_game_source_to_window(
     int drawableY;
 
     if (!gameView || !outWindowX || !outWindowY) return 0;
-    (void)M11_MapSourcePointToPresentedForPresentation(
-        gameView->presentationMode, gameView->presentationWidth,
-        gameView->presentationHeight, &presentedX, &presentedY);
+    if (!m11_nexus_native_frame_presented(gameView))
+        (void)M11_MapSourcePointToPresentedForPresentation(
+            gameView->presentationMode, gameView->presentationWidth,
+            gameView->presentationHeight, &presentedX, &presentedY);
     if (!M11_Render_GetWindowAndDrawableSize(
             &windowW, &windowH, &drawableW, &drawableH) ||
         windowW <= 0 || windowH <= 0 || drawableW <= 0 || drawableH <= 0 ||
         gameView->presentationWidth <= 0 ||
         gameView->presentationHeight <= 0 ||
         presentedX < 0 || presentedY < 0 ||
-        presentedX >= gameView->presentationWidth ||
-        presentedY >= gameView->presentationHeight) {
+        presentedX >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : gameView->presentationWidth) ||
+        presentedY >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : gameView->presentationHeight)) {
         return 0;
     }
     /* A game launched from M12 still shares the launcher's renderer. Its
@@ -1667,8 +1678,8 @@ static int m11_map_game_source_to_window(
      * example source 115,65 becomes window 19,20 at 320x200), outside the
      * real source-owned menu hit rect. Use the active game presentation as
      * the logical content for this source-space to window-space transform. */
-    contentW = gameView->presentationWidth;
-    contentH = gameView->presentationHeight;
+    contentW = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : gameView->presentationWidth;
+    contentH = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : gameView->presentationHeight;
     if (contentW <= 0 || contentH <= 0 || presentedX < 0 || presentedY < 0 ||
         presentedX >= contentW || presentedY >= contentH) {
         return 0;
@@ -1715,7 +1726,8 @@ static int m11_map_window_touch_to_game_source(
                                            &framebufferX, &framebufferY)) {
         return 0;
     }
-    if (m11_nexus_native_title_menu_active(gameView)) {
+    if (m11_nexus_native_title_menu_active(gameView) ||
+        m11_nexus_native_frame_presented(gameView)) {
         *outX = framebufferX;
         *outY = framebufferY;
         return 1;
@@ -14205,33 +14217,6 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                        (int)ev.motion.y,
                                                        &mappedX,
                                                        &mappedY)) {
-                /* Nexus's retail hand cursor addresses the full game screen,
-                 * including the HUD. The hit table's bottom is below M11's
-                 * 200-line framebuffer, so clamp the accepted desktop range
-                 * to the pixels Firestaff can actually display. */
-                if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
-                    gameView->nexusState.hand_pointer_active &&
-                    gameView->nexusEngine &&
-                    gameView->nexusEngine->hud_hit_rect_count ==
-                        NEXUS_HIT_RECT_COUNT) {
-                    const Nexus_HitRect *game_screen =
-                        &gameView->nexusEngine->hud_hit_rects[
-                            NEXUS_HIT_FULL_GAME_SCREEN];
-                    const int screen_bottom =
-                        game_screen->y2 < M11_FB_HEIGHT
-                            ? game_screen->y2 : M11_FB_HEIGHT;
-                    if (mappedX >= game_screen->x1 &&
-                        mappedX < game_screen->x2 &&
-                        mappedY >= game_screen->y1 &&
-                        mappedY < screen_bottom) {
-                        gameView->nexusState.hand_pointer_x = mappedX;
-                        gameView->nexusState.hand_pointer_y = mappedY;
-                        gameView->nexusState.hand_pointer_position_known = 1;
-                        gameView->nexusState.hand_pointer_fixed_valid = 0;
-                        *gameViewResult = M11_GAME_INPUT_REDRAW;
-                        return M12_MENU_INPUT_NONE;
-                    }
-                }
                 *gameViewResult = m11_current_mouse_HandlePointerMove(
                     gameView,
                     mappedX,
@@ -15093,31 +15078,6 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                        ev.motion.y,
                                                        &mappedX,
                                                        &mappedY)) {
-                /* Keep the SDL2 path aligned with the SDL3 full-screen
-                 * pointer bounds above. */
-                if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
-                    gameView->nexusState.hand_pointer_active &&
-                    gameView->nexusEngine &&
-                    gameView->nexusEngine->hud_hit_rect_count ==
-                        NEXUS_HIT_RECT_COUNT) {
-                    const Nexus_HitRect *game_screen =
-                        &gameView->nexusEngine->hud_hit_rects[
-                            NEXUS_HIT_FULL_GAME_SCREEN];
-                    const int screen_bottom =
-                        game_screen->y2 < M11_FB_HEIGHT
-                            ? game_screen->y2 : M11_FB_HEIGHT;
-                    if (mappedX >= game_screen->x1 &&
-                        mappedX < game_screen->x2 &&
-                        mappedY >= game_screen->y1 &&
-                        mappedY < screen_bottom) {
-                        gameView->nexusState.hand_pointer_x = mappedX;
-                        gameView->nexusState.hand_pointer_y = mappedY;
-                        gameView->nexusState.hand_pointer_position_known = 1;
-                        gameView->nexusState.hand_pointer_fixed_valid = 0;
-                        *gameViewResult = M11_GAME_INPUT_REDRAW;
-                        return M12_MENU_INPUT_NONE;
-                    }
-                }
                 *gameViewResult = m11_current_mouse_HandlePointerMove(
                     gameView,
                     mappedX,

@@ -21,6 +21,15 @@ typedef struct {
     int32_t min_x, min_y, max_x, max_y;
 } Nexus_V1_SaturnCursorBounds;
 
+/* The captured gameplay cursor bounds are 0,0 through 313,219 inclusive.
+ * Clip these bounds to the active native or indexed framebuffer height. */
+int nexus_v1_saturn_cursor_screen_bounds(int frame_height,
+                                         Nexus_V1_SaturnCursorBounds *bounds);
+/* Map a desktop pixel to the captured cursor bounds. Reject points outside
+ * the framebuffer and leave outputs unchanged on failure. */
+int nexus_v1_saturn_cursor_host_position(int frame_height, int x, int y,
+                                         int *out_x, int *out_y);
+
 /* Bind the direction vectors from an authenticated retail DM.BIN. */
 int nexus_v1_saturn_cursor_bind(Nexus_V1_SaturnCursorTable *table,
                                 const uint8_t *dm_bin, size_t size);

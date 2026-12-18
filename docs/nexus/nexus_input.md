@@ -171,9 +171,10 @@ The retail game tick accepts only the six basic movement commands
 authenticated DGN grid. In the loaded dungeon, Z toggles a host hand-pointer
 mode. W/A/S/D and the arrow keys move its logical position across the
 authentic `NEXUS_HIT_FULL_GAME_SCREEN` rectangle parsed from `DM.BIN`;
-simultaneous directions allow diagonal movement. Firestaff clips its lower
-edge to the 320×200 source framebuffer. This lets the visible hand cursor move
-from the viewport over the Nexus HUD. The W/A/S/D mapping matches the captured
+simultaneous directions allow diagonal movement. Native Nexus presentation
+uses the full 320×224 image. The indexed fallback clips the lower edge to
+320×200. This lets the visible hand cursor move from the viewport over the
+Nexus HUD. The W/A/S/D mapping matches the captured
 retail profile's D-pad bindings. Mouse motion positions the hand pointer
 directly across the same screen area.
 The hand sprite is sourced from the hash-verified retail ITEM.IBS image 65 and
@@ -468,10 +469,11 @@ The M11 hand-pointer keyboard route now uses the bound direction vectors and
 the observed normal scalar of two pixels. It retains fractional coordinates
 between steps and resets them when desktop pointer input supplies an absolute
 position. The initial center uses the retail 160,112 coordinates when they
-are inside the host surface. The host still clips to its current 320×200
-game surface and uses its existing keyboard repeat schedule. The retail
-capture's bounds extend to 313,219, so full coordinate parity awaits a
-verified host presentation mapping. Pointer actions remain gated.
+are inside the host surface. Native presentation maps window input directly
+to the 320×224 image. Pointer travel uses the observed gameplay cursor
+bounds of 0,0 through 313,219, including the upper HUD. The indexed fallback
+remains 320×200. The host uses its existing keyboard repeat schedule.
+Other runtime modes may use different cursor bounds. Pointer actions remain gated.
 
 ## Ymir scheduled mouse port verification
 
@@ -519,3 +521,15 @@ party indices and their backing roster records independently of that flag.
 It also rejects duplicate members and invalid leader slots. Recruiting the
 first party member initializes the leader slot, and removing the last member
 clears it. Runtime liveness remains unknown until a source-backed runtime state supplies it.
+
+
+## Ymir mouse hotplug
+
+Yeager Ymir commit `7d81a4e` adds `--capture-mouse-connect-frame`.
+The original peripheral type is restored after the debug capture. A paired
+90-frame retail gameplay test produced the scheduled mouse reports, while all
+89 observed cursor stores remained on the pad path and matched the baseline.
+This checkpoint does not establish game-side mouse consumption.
+
+Run `python3 scripts/verify_nexus_ymir_mouse_hotplug.py <capture-directory>`
+against `nexus/ymir_hotplug_20261218` on the external evidence disk.
