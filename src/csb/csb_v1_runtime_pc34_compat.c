@@ -8268,10 +8268,9 @@ static int csb_v1_runtime_c7_direction_is_possible(
     }
 }
 
-/* ReDMCSB GROUP.C F0201/F0209 F20E/F20J scent route.  Return 1 when a fresh
- * trail was selected (even if all four F0202 steps are blocked), 0 when the
- * group has no qualifying scent.  Scent movement forbids imaginary pits and
- * fake walls and does not use C7's random secondary-direction allowance. */
+/* GROUP.C F0201/F0209: return 1 for a selected scent route, including
+ * when all F0202 steps are blocked. The caller retains the primary
+ * direction for F0206. Return 0 when there is no qualifying scent. */
 static int csb_v1_runtime_f0198_square_blocks_smell(
     int map_x, int map_y, void *opaque)
 {
@@ -8300,7 +8299,8 @@ static int csb_v1_runtime_f0201_scent_direction(
     int source_y,
     int party_primary,
     int party_secondary,
-    int *out_direction)
+    int *out_direction,
+    int *out_primary)
 {
     const DM1_V1_NeedsScentListPc34Compat *scents;
     const DM1_V1_NeedsScentPc34Compat *strength_scent;
@@ -8313,7 +8313,7 @@ static int csb_v1_runtime_f0201_scent_direction(
     int directions[4];
     int index;
 
-    if (!profile || !dungeon || !creature || !out_direction ||
+    if (!profile || !dungeon || !creature || !out_direction || !out_primary ||
         level < 0 || level > UINT16_MAX || source_x < 0 || source_x > UINT16_MAX ||
         source_y < 0 || source_y > UINT16_MAX) return 0;
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -8370,14 +8370,19 @@ static int csb_v1_runtime_f0201_scent_direction(
             &primary, &secondary)) return 0;
 
 select_directions:
+    *out_primary = primary;
     directions[0] = primary;
     directions[1] = secondary;
     directions[2] = (secondary + 2) & 3;
     directions[3] = (primary + 2) & 3;
     for (index = 0; index < 3; ++index) {
+        /* F0209 T0209085 passes M005_RANDOM(2) for the secondary
+         * probe, even when that square is ordinary floor. */
+        int allow_imaginary = index == 1
+            ? csb_v1_runtime_main_random1(profile) : 0;
         if (csb_v1_runtime_c7_direction_is_possible(
                 profile, dungeon, creature, level, source_x, source_y,
-                directions[index], 0, NULL)) {
+                directions[index], allow_imaginary, NULL)) {
             *out_direction = directions[index];
             return 1;
         }
@@ -9153,10 +9158,25 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                  * Both calls advance G0349 exactly once. */
                 if (behavior == 0) {
                     int scent_direction = -1;
+                    int scent_primary = 0;
                     scent_route_selected = csb_v1_runtime_f0201_scent_direction(
                         profile, dungeon, creature_profile,
                         record->mapIndex, record->mapX, record->mapY,
-                        party_primary, party_secondary, &scent_direction);
+                        party_primary, party_secondary, &scent_direction,
+                        &scent_primary);
+                    if (scent_route_selected && scent_direction < 0 &&
+                        creature_profile &&
+                        !(creature_profile->attributes & CREATURE_ATTR_MASK_ARCHENEMY)) {
+                        /* T0209085 falls through to F0206 when every
+                         * candidate is blocked, using the original primary. */
+                        csb_v1_runtime_sync_active_group_state_from_record(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY, 1, 0);
+                        csb_v1_runtime_set_active_group_direction_group(
+                            profile, group_thing, thing_record, record->mapIndex,
+                            record->mapX, record->mapY, scent_primary,
+                            creature_count, creature_size);
+                    }
                     if (scent_route_selected && scent_direction >= 0) {
                         static const int dx[4] = { 0, 1, 0, -1 };
                         static const int dy[4] = { -1, 0, 1, 0 };
@@ -24780,15 +24800,17 @@ int csb_v1_runtime_perform_melee_action(
         strength_context.champion = champion;
         strength_context.action_thing = action_thing;
         strength_context.weapon_info = runtime_weapon_ptr;
-        if (!F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
-                &attacker,
-                &weapon,
-                &defender,
-                &rng,
-                csb_v1_runtime_resolve_melee_strength_pc34,
-                &strength_context,
-                &combat)) {
-            return 1;
+        {
+            int original_luck = attacker.statisticLuck;
+            if (!F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
+                    &attacker, &weapon, &defender, &rng,
+                    csb_v1_runtime_resolve_melee_strength_pc34,
+                    &strength_context, &combat)) return 1;
+            /* CHAMPION.C F0308 changes Luck even when F0231 misses.
+             * Publish the mutable snapshot before the action tail. */
+            if (attacker.statisticLuck != original_luck)
+                champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] =
+                    (uint8_t)attacker.statisticLuck;
         }
         if (combat.damageApplied > 0) {
             if (combat.damageApplied >= (int)hp) {

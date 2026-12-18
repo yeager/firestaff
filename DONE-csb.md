@@ -3228,3 +3228,12 @@ F31 center walls now use the source's opaque blit, including palette
 index 10. The synthetic raster checks cover all three depths. Whether
 the original wall bitmaps contain that index remains unverified.
 ST21 F0201 checks current party smell before historical scent.
+
+F0231 now persists F0308's Luck change after a missed player attack.
+The seeded source test checks the target-direction draw, the miss tail,
+and the updated champion statistic.
+
+F0209 now turns ordinary groups after a blocked scent path and consumes
+the source's secondary obstacle probe. The ST21 enclosed-group test
+covers the direction and random stream. The archenemy double-step case
+remains open.

@@ -7207,6 +7207,58 @@ static void test_c37_wander_follows_fresh_party_scent(void)
           "wandering group follows the next qualifying G0407 scent entry");
 }
 
+static void test_c37_st21_blocked_scent_turns_to_primary(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 blocked scent direction --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] |= 0x10u;
+    raw[real_format_square_offset(0, 1)] = 0u;
+    raw[real_format_square_offset(2, 1)] = 0u;
+    raw[real_format_square_offset(1, 2)] = 0u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 0u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 2u; /* C02 smells the adjacent party, but cannot see invisible. */
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, 0x0200u); /* Facing south, opposite the party. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 0;
+    profile.csbwin_character_tail_invisible = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x12345678u;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10), 1, 1, 1, 0, 2);
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.b_mapX = 1;
+    ev.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "blocked scent C37 dispatches");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) == (int)(4u << 10),
+          "blocked scent group stays in its square");
+    CHECK((profile.active_group_state[0].directions & 3u) == 1u ||
+              (profile.active_group_state[0].directions & 3u) == 3u,
+          "F0206 turns an opposite-facing blocked group one step toward primary");
+}
+
 static void test_c37_st21_wander_smells_current_party(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -18655,6 +18707,53 @@ static void test_csb_f0231_f0311_source_gate(void)
           "F0311 and F0231 source draws precede miss stamina in G0349");
 }
 
+static void test_csb_melee_miss_publishes_f0308_luck(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeMeleeActionResult result;
+    uint8_t raw[160];
+    uint32_t seed, expected = 0;
+    int found = 0;
+    make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+    raw[87] = 0u;
+    test_put_le16(raw, 90u, 1000u);
+    test_put_le16(raw, 96u, 0x0226u);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile.party_dir = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0x0cu;
+    profile.party_state.Champions[0].Cell = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 0;
+    profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 100;
+    for (seed = 1; seed < 100000u && !found; ++seed) {
+        uint32_t r = seed;
+        /* F0229 direction, F0311 bounds, F0231 threshold and random-4.
+         * Zero Luck makes F0308's fallback deterministic after random-2. */
+        for (int i = 0; i < 5; ++i) (void)test_f0231_random(&r, 65536);
+        if (!test_f0231_random(&r, 4) || test_f0231_random(&r, 2)) continue;
+        (void)test_f0231_random(&r, 2); /* F0325 miss stamina */
+        expected = r;
+        found = (int)seed;
+    }
+    CHECK(found != 0, "F0308 miss fixture has a source seed");
+    if (!found) return;
+    profile.csbwin_random_seed = (uint32_t)found;
+    CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, DM1_ACTION_PUNCH, &result) &&
+          result.performed && result.hit_group && result.damage == 0,
+          "F0231 miss reaches the F0308 fallback");
+    CHECK(profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] == 2,
+          "F0308 publishes the changed Luck on a miss");
+    CHECK(profile.csbwin_random_seed == expected, "F0308 miss preserves source random order");
+}
+
 static void test_csb_melee_action_returns_native_hp_receipt(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -21661,6 +21760,7 @@ int main(void)
     test_c37_visible_diagonal_consumes_f0228();
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
+    test_c37_st21_blocked_scent_turns_to_primary();
     test_c37_st21_wander_smells_current_party();
     test_c37_wander_follows_fresh_party_scent();
     test_c37_back_facing_party_does_not_trigger_attack();
@@ -21771,6 +21871,7 @@ int main(void)
     test_csb_f0407_closed_door_actions();
     test_csb_f0402_facing_and_action_skill();
     test_csb_f0231_f0311_source_gate();
+    test_csb_melee_miss_publishes_f0308_luck();
     test_csb_melee_action_returns_native_hp_receipt();
     test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();

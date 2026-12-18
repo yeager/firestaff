@@ -1,6 +1,9 @@
 # Unreleased development notes
 
 - Native Theron launch now accepts the original US and Japanese ZIP layouts in memory.
+- Correct CSB group turns when scent paths are blocked.
+
+- Preserve CSB champion Luck changes after missed melee attacks.
 
 - Correct CSB F31 wall composition, native input and source-ordered monster and melee decisions.
 
