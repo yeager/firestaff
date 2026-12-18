@@ -1,3 +1,15 @@
+## CSB FM Towns eye timing and entrance audio (2026-12-19)
+
+F31 F0352 waits eight video VBlanks after sampling the eye button. The
+presentation now defers the eye panel until that wait completes and queues
+an early release for the continuation. F0441 arms the source CDDA fade after
+the switch sound without resetting its current volume.
+
+The focused original-media handoff runs on trv2 reported no eye-timing
+failures. The Atari handoff reported 5,472 checks passed, 11 failed and
+4 skipped. F31 English and Japanese still reported 12 and 11 failures
+respectively. These results do not establish complete interactive parity.
+
 ## CSB Atari native viewport origin and FM Towns editor (2026-12-19)
 
 The Atari viewport is presented at the source screen origin (0,33), with

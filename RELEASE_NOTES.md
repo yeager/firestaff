@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.
+- Refresh localization references after integrating current main.
+
 - Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
 - Connect the CSB FM Towns Japanese utility to its read-only editor presentation and input. Japanese file operations remain unavailable.
 - Restore CSB FM Towns utility function keys, held palette selection and name-field focus.

@@ -1,3 +1,10 @@
+## CSB remaining native handoff checks
+
+Investigate the remaining F31 English/Japanese and Atari original-media
+handoff failures against matched source state. The focused eye timing and
+entrance audio changes do not establish complete interactive parity.
+Original-frame comparisons and skipped cases remain open.
+
 ## CSB Atari and F31J presentation verification
 
 Compare the Atari native-origin composition and inventory against a
