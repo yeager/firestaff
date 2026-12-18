@@ -20570,6 +20570,8 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityGameSourceDialogActive = 1;
     state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
     state->csbFmtownsUtilityCsbDialogStage = 0;
+    state->csbFmtownsUtilityAckVblanksRemaining = 0u;
+    state->csbFmtownsUtilityAckVblankPhase = 0u;
     state->csbFmtownsUtilitySaveDialogActive = 0;
     state->csbFmtownsUtilityLoadDialogActive = 0;
     state->csbFmtownsUtilityEditField = -1;
@@ -20660,7 +20662,8 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                         &state->csbFmtownsUtilityHandoffReceipt, &status) &&
                     csb_v1_fmtowns_utility_render_japanese_load_status(
                         &state->csbFmtownsUtilityHandoffReceipt, &status,
-                        state->csbFmtownsUtilityCsbDialogStage == 3,
+                        state->csbFmtownsUtilityCsbDialogStage >= 4 ? 2 :
+                        state->csbFmtownsUtilityCsbDialogStage == 3 ? 1 : 0,
                         state->csbFmtownsUtilityJapanesePixels,
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             }
@@ -21342,14 +21345,18 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         char path[FSP_PATH_MAX];
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
-        if (state->csbFmtownsUtilityCsbDialogStage == 2)
+        if (state->csbFmtownsUtilityCsbDialogStage == 2 ||
+            state->csbFmtownsUtilityCsbDialogStage >= 4)
             return M11_GAME_INPUT_IGNORED;
         if (state->csbFmtownsUtilityCsbDialogStage == 3) {
             /* F7074's OK returns to the F7051 source selection loop. */
             if (x < 160 || x > 475 || y < 252 || y > 287)
                 return M11_GAME_INPUT_REDRAW;
-            state->csbFmtownsUtilityCsbDialogStage = 0;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+            /* F7074 inverts OK, then waits five vertical blanks before
+             * F7071 restores the underlying dialog. */
+            state->csbFmtownsUtilityCsbDialogStage = 4;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
@@ -44621,6 +44628,13 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
     if (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)
         return SessionTimerRuntime_Poll(&state->sessionTimerRuntime);
     m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityJapaneseActive &&
+        state->csbFmtownsUtilityCsbDialogStage == 4 &&
+        csb_v1_fmtowns_switch_advance_vblanks(
+            &state->csbFmtownsUtilityAckVblankPhase,
+            &state->csbFmtownsUtilityAckVblanksRemaining,
+            elapsedMs > 1000u ? 1000000u : elapsedMs * 1000u))
+        state->csbFmtownsUtilityCsbDialogStage = 5;
     if (state->sessionTimerRuntime.limitSeconds <= 0 ||
         state->sessionTimerRuntime.forcedPauseLatched) {
         state->sessionTimerRemainderMs = 0;
@@ -46110,6 +46124,14 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityJapaneseActive &&
+        state->csbFmtownsUtilityCsbDialogStage == 5) {
+        state->csbFmtownsUtilityCsbDialogStage = 0;
+        state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->csbFmtownsUtilityBound &&
         state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage == 2) {

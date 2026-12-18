@@ -93,6 +93,26 @@ int main(void)
     (void)M11_GameView_TickSessionTimerMs(s, 10000);
     if (s->csbFmtownsCddaFade.volume != 0 ||
         s->csbFmtownsCddaFade.active) ++failures;
+    /* CEDT008.C F7074 waits five VBlanks after the inverted OK.
+     * Elapsed time, including fractional blanks, owns this wait. */
+    s->csbFmtownsUtilityBound = 1;
+    s->csbFmtownsUtilityJapaneseActive = 1;
+    s->csbFmtownsUtilityCsbDialogStage = 4;
+    s->csbFmtownsUtilityAckVblanksRemaining = 5u;
+    s->csbFmtownsUtilityAckVblankPhase = 0u;
+    (void)M11_GameView_TickSessionTimerMs(s, 16u);
+    if (s->csbFmtownsUtilityAckVblanksRemaining != 5u ||
+        s->csbFmtownsUtilityCsbDialogStage != 4) ++failures;
+    (void)M11_GameView_TickSessionTimerMs(s, 67u);
+    if (s->csbFmtownsUtilityAckVblanksRemaining != 1u ||
+        s->csbFmtownsUtilityCsbDialogStage != 4) ++failures;
+    s->pauseReasons = M11_GAME_PAUSE_REASON_FOCUS;
+    (void)M11_GameView_TickSessionTimerMs(s, 1000u);
+    if (s->csbFmtownsUtilityAckVblanksRemaining != 1u) ++failures;
+    s->pauseReasons = 0;
+    (void)M11_GameView_TickSessionTimerMs(s, 1u);
+    if (s->csbFmtownsUtilityAckVblanksRemaining != 0u ||
+        s->csbFmtownsUtilityCsbDialogStage != 5) ++failures;
     fprintf(stderr, "F31 entrance clock failures: %d\n", failures);
     free(p); free(s);
     return failures ? 1 : 0;

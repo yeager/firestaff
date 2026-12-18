@@ -5038,6 +5038,16 @@ int main(void)
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
                           pixels[252u * 640u + 160u] == 2u,
                       "F31J loading and damaged dialogs render distinct native C06 surfaces");
+                if (pixels) {
+                    uint8_t border = pixels[252u * 640u + 160u];
+                    uint8_t outside = pixels[250u * 640u + 160u];
+                    CHECK(csb_v1_fmtowns_utility_render_japanese_load_status(
+                              &utility_handoff, &status, 2, pixels,
+                              CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                              pixels[252u * 640u + 160u] == (uint8_t)(border ^ 15u) &&
+                              pixels[250u * 640u + 160u] == outside,
+                          "F31J F7074 inverts only the selected OK box");
+                }
                 free(pixels);
             }
             status.valid = 0;

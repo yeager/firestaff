@@ -343,6 +343,12 @@ int csb_v1_fmtowns_utility_render_japanese_load_status(
         !c06_japanese_button((C06_Box){160, 475, 252, 287},
                              status->ok, sizeof(status->ok) - 1u, pixels))
         return 0;
+    if (damaged == 2) {
+        /* F7248/F0698 inverts the selected button in the 4-bit surface. */
+        for (size_t y = 252u; y <= 287u; ++y)
+            for (size_t x = 160u; x <= 475u; ++x)
+                pixels[y * CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_WIDTH + x] ^= 15u;
+    }
     receipt.valid = 1;
     receipt.language = CSB_FMTOWNS_SWITCH_JAPANESE;
     receipt.source_fnv1a = handoff->executable_fnv1a ^ status->source_fnv1a;
