@@ -3276,3 +3276,10 @@ python3 -B scripts/verify_nexus_ymir_collision_responses.py \
 python3 -B scripts/verify_nexus_ymir_collision_responses.py \
   <default-capture>/dispatch <default-capture>/response <native-library>
 ```
+
+The level loader retains the initial eight bytes of each Structure1B cell.
+`nexus_v1_level_saturn_source_cell` returns those bytes for a bounded
+coordinate. They provide the original selectors for subsequent collision
+dispatch work. The snapshot describes the loaded DGN and does not model
+mutations to Saturn's live cell grid. The retail regression compares all
+65,536 cells across the 16 authenticated levels with the original file bytes.

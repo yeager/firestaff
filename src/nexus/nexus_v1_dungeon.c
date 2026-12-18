@@ -2562,6 +2562,8 @@ int nexus_v1_level_load_with_debug(Nexus_V1_Level *level, const uint8_t *data,
                     level->squares[y][x] = (uint8_t)nexus_v1_decode_structure1b_cell(data + off);
                     level->collision_refs[y][x] = (uint16_t)ref;
                     level->saturn_cell_flags[y][x] = data[off + 4] & 8U;
+                    memcpy(level->saturn_source_cells[y][x], data + off,
+                           NEXUS_DGN_STRUCTURE1B_CELL_BYTES);
                     level->floor_material_refs[y][x] =
                         nexus_v1_decode_structure1b_floor_material(data + off);
                     level->floor_animation_ids[y][x] = 0xffU;
@@ -2660,6 +2662,7 @@ int nexus_v1_level_load_with_debug(Nexus_V1_Level *level, const uint8_t *data,
                     }
                 }
             }
+            level->saturn_source_cells_bound = 1;
             if (level->debug_enabled) printf("Nexus level %d: 64x64 Structure1B, payload=%d bytes, mesh_span=%d bytes, refs=%d/%d [DMWeb DGN]\n",
                    level_index, level->geometry_size, info.geometry_size,
                    info.collision_ref_unique_count, info.collision_ref_count);
@@ -2676,6 +2679,18 @@ int nexus_v1_level_get_square(const Nexus_V1_Level *level, int x, int y) {
     if (!level || x < 0 || x >= level->width || y < 0 || y >= level->height)
         return 0; /* wall */
     return level->squares[y][x];
+}
+
+int nexus_v1_level_saturn_source_cell(const Nexus_V1_Level *level, int x, int y,
+    uint8_t out_cell[NEXUS_DGN_STRUCTURE1B_CELL_BYTES])
+{
+    if (!level || !out_cell || !level->saturn_source_cells_bound ||
+        x < 0 || y < 0 || x >= level->width || y >= level->height ||
+        x >= NEXUS_MAX_MAP_SIZE || y >= NEXUS_MAX_MAP_SIZE)
+        return -1;
+    memcpy(out_cell, level->saturn_source_cells[y][x],
+           NEXUS_DGN_STRUCTURE1B_CELL_BYTES);
+    return 0;
 }
 
 int nexus_v1_level_get_collision_ref(const Nexus_V1_Level *level, int x, int y) {

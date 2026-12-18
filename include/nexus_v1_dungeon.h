@@ -1405,6 +1405,10 @@ typedef struct {
     uint16_t collision_refs[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
     /* Saturn's cell-bound selector and bounded Structure1C bytes. */
     uint8_t saturn_cell_flags[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
+    /* Initial Structure1B bytes, retained for source collision dispatch. */
+    uint8_t saturn_source_cells[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE]
+                               [NEXUS_DGN_STRUCTURE1B_CELL_BYTES];
+    int saturn_source_cells_bound;
     uint8_t saturn_cell_bounds_table[NEXUS_DGN_MAX_COLLISION_SECTORS * 4];
     size_t saturn_cell_bounds_table_size;
     uint8_t floor_material_refs[NEXUS_MAX_MAP_SIZE][NEXUS_MAX_MAP_SIZE];
@@ -2317,6 +2321,10 @@ int nexus_v1_level_get_material_ref(const Nexus_V1_Level *level, int x, int y,
                                     int wall_dir);
 int nexus_v1_level_get_cell_geometry(const Nexus_V1_Level *level, int x, int y,
                                      Nexus_V1_DgnCellGeometry *out_cell);
+/* Copy the initial eight Structure1B bytes. Returns 0 on success and -1
+ * for an unbound level, invalid coordinates or a null output. */
+int nexus_v1_level_saturn_source_cell(const Nexus_V1_Level *level, int x, int y,
+    uint8_t out_cell[NEXUS_DGN_STRUCTURE1B_CELL_BYTES]);
 /* Return the Saturn bounds selection for a loaded cell. Return values and
  * output rules match nexus_v1_saturn_cell_bounds. */
 int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,

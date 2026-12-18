@@ -741,6 +741,29 @@ static void test_real_dgn_structure1_layout_corpus(void) {
             CHECK(nexus_v1_level_load(&gated_level, gated_data,
                                       (int)gated_size, level) == 0,
                   "capture-gated retail LEV parses");
+            {
+                uint8_t cell[NEXUS_DGN_STRUCTURE1B_CELL_BYTES];
+                uint8_t unchanged[NEXUS_DGN_STRUCTURE1B_CELL_BYTES];
+                int x, y, matches = 0;
+                memset(unchanged, 0xa5, sizeof(unchanged));
+                memcpy(cell, unchanged, sizeof(cell));
+                CHECK(nexus_v1_level_saturn_source_cell(&gated_level, -1, 0, cell) == -1 &&
+                      memcmp(cell, unchanged, sizeof(cell)) == 0 &&
+                      nexus_v1_level_saturn_source_cell(&gated_level, 0, 0, NULL) == -1,
+                      "source cell rejects invalid inputs without changing output");
+                for (y = 0; y < NEXUS_MAX_MAP_SIZE; ++y) {
+                    for (x = 0; x < NEXUS_MAX_MAP_SIZE; ++x) {
+                        size_t offset = (size_t)gated_level.geometry_info.structure1b_offset +
+                            ((size_t)y * NEXUS_MAX_MAP_SIZE + (size_t)x) * sizeof(cell);
+                        if (offset + sizeof(cell) <= (size_t)gated_size &&
+                            nexus_v1_level_saturn_source_cell(&gated_level, x, y, cell) == 0 &&
+                            memcmp(cell, gated_data + offset, sizeof(cell)) == 0)
+                            ++matches;
+                    }
+                }
+                CHECK(matches == NEXUS_MAX_MAP_SIZE * NEXUS_MAX_MAP_SIZE,
+                      "all source cells retain the authenticated Structure1B bytes");
+            }
             memset(&gated_handoff, 0, sizeof(gated_handoff));
             CHECK(nexus_v1_level_dgn_renderer_handoff_receipt(
                       &gated_level, &gated_handoff) == 0 &&
