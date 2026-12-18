@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve short Theron keyboard presses until the native pad reads them.
+
 - Preserve quick Theron mouse clicks and account for absolute VDC write waits.
 
 - Support the Theron JP alternate glyph transfer using an authenticated,

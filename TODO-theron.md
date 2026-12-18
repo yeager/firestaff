@@ -3580,3 +3580,8 @@ compare dungeon scanout and interactive play against original media.
 
 Trace the next regional record selection after JP $575E / US $56E7 and
 verify native dungeon scanout and interactive keyboard and mouse play.
+
+## 2026-12-18 — continue the selected list subroutine
+
+Trace JP $5788 / US $570E and verify native dungeon scanout and
+interactive keyboard and mouse play against original media.

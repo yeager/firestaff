@@ -73,9 +73,10 @@ int main(int argc,char **argv)
     };
     bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
     bool small_font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_SMALL_FONT")!=NULL;
+    bool key_edges=getenv("FIRESTAFF_THERON_VERIFY_KEY_EDGES")!=NULL;
     bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
     bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
-    bool run_stage=pointer_stage || getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
+    bool run_stage=key_edges || pointer_stage || getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
     bool idle_long=getenv("FIRESTAFF_THERON_VERIFY_IDLE_LONG")!=NULL;
     bool idle_extended=idle_long || getenv("FIRESTAFF_THERON_VERIFY_IDLE_EXTENDED")!=NULL;
     bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
@@ -766,6 +767,33 @@ int main(int argc,char **argv)
                 bool pointer_click=false;
                 if (theron_v1_native_frontend_game_started(s)) {
                     ++game_frames;
+                    if (key_edges && game_frames==1u) {
+                        /* The source pad port reads the two nibbles separately.
+                         * A complete host tap is retained until its own read. */
+                        TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
+                        assert(port);
+                        uint8_t select=port->select,index=port->read_index,v;
+                        port->read_index=0;
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        assert(theron_v1_native_frontend_key_press(s,THERON_PAD_UP|THERON_PAD_I));
+                        port->select=1;
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v));
+                        assert(v==(uint8_t)(0x30u|((~(THERON_PAD_UP>>4u))&15u)));
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        port->select=0;
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3e);
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        /* A held key remains down after the make is consumed. */
+                        assert(theron_v1_native_frontend_key_press(s,THERON_PAD_II));
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_II,true));
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3d);
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3d);
+                        assert(theron_v1_native_frontend_key_press(s,THERON_PAD_I));
+                        assert(theron_v1_native_frontend_pad(s,0,false));
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        port->select=select; port->read_index=index;
+                    }
                     if (pointer_stage && !pointer_probe.port) {
                         pointer_probe.port=theron_v1_native_frontend_port(s);
                         assert(pointer_probe.port && pointer_probe.port->sample_held);
@@ -860,7 +888,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x56e7u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x570eu));
         }
         if (idle_stage) {
 

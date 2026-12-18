@@ -42,7 +42,7 @@ struct TheronV1NativeFrontend {
     size_t jp_size13,jp_size17;
     char *jp_zip_path;
     uint16_t vector;
-    uint8_t control;
+    uint8_t control,key_pending;
     TheronV1HostPointerPad pointer;
     bool mouse,frame,scan,boundary,failed,pointer_seen;
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
@@ -193,7 +193,15 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         held|=THERON_PAD_RUN;
         focused=true; /* The opt-in firmware Run pulse owns this bit. */
     }
+    if (s && !focused) s->key_pending=0;
     return p && theron_v1_host_physical_pad_publish(p,held,focused);
+}
+
+bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
+{
+    if (!s || !s->bridge || s->mouse || s->failed || !bits) return false;
+    s->key_pending|=bits;
+    return true;
 }
 
 static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
@@ -254,7 +262,11 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     if (s->viewport && s->viewport->native_vdc_frame_ready)
         cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
     TheronV1ScenePhysicalPad *port=pad(s);
-    return sample_pointer_pad_read(s,held,cursor,port && !(port->select&1u));
+    bool buttons=port && !(port->select&1u);
+    uint8_t value=sample_pointer_pad_read(s,(uint8_t)(held|s->key_pending),cursor,buttons);
+    /* Each nibble is consumed only by its actual physical-port read. */
+    if (port) s->key_pending&=(uint8_t)~(buttons ? 0x0fu : 0xf0u);
+    return value;
 }
 
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,

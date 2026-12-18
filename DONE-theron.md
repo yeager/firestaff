@@ -14730,3 +14730,9 @@ The selected record counter and pointer helper follow the regional source
 caller. Native standard-pad input retains ordered SDL button edges and
 discards a released click when its target moves. Absolute VDC stores
 account for the HuC6280 I/O wait cycle.
+
+## 2026-12-18 — retain keyboard makes and advance list selection
+
+The native pad retains a short key press until its source nibble is read.
+The regional record path now follows the saved pointer and list selection
+through the next source subroutine call.

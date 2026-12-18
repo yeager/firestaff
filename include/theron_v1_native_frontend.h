@@ -71,6 +71,10 @@ bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
  * Mouse deltas are accumulated by the live serial port. Unfocused samples
  * release buttons and discard incoming motion. */
 bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool focused);
+/* Retain a non-repeating host key make until the corresponding standard-pad
+ * nibble is read. Held state is still published separately by pad().
+ * Returns false for a physical mouse or before the standard pad attaches. */
+bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *,uint8_t bits);
 /* Absolute host pointer in the M11 320x200 presented coordinate system.
  * Publish observed changes only; a stationary pointer does not reclaim
  * ownership after keyboard/gamepad takeover. Unfocused samples release it. */
