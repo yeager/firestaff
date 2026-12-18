@@ -83,6 +83,16 @@ int nexus_v1_saturn_collision_angle_response(unsigned mask, uint16_t requested,
     const uint16_t *hits, const uint16_t *secondary, size_t count,
     uint16_t scratch, uint32_t *response);
 
+/* Compose the five source collision results into the response returned by
+ * 06019100. Each result is -1 or a source angle word. secondary contains
+ * the five source scratch words, which may retain earlier values. scratch
+ * is the source word at stack offset 34. normalization_status is the
+ * initial placement's status (-1, 0 or 1). Return zero without changing
+ * response when the source inputs cannot be represented. */
+int nexus_v1_saturn_collision_response(const int32_t *results, size_t count,
+    const uint16_t *secondary, uint16_t requested, uint16_t scratch,
+    int normalization_status, uint32_t *response);
+
 /* Whether the source movement caller retries along a collision angle.
  * actor_mode is byte 1 of the source actor record. Other response handling
  * remains owned by the caller. */

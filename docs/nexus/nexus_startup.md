@@ -3255,3 +3255,24 @@ python3 -B scripts/verify_nexus_ymir_angle_responses.py \
 python3 -B scripts/verify_nexus_saturn_collision_angles.py \
   <capture>/wram-hi.bin <native-library>
 ```
+
+### Collision response composition
+
+`nexus_v1_saturn_collision_response` combines the five probe results,
+the source scratch words and the initial placement status. It dispatches
+the fixed and angle responses and preserves the source's clear-path
+status. The caller must supply the actual source scratch state and retain
+the appropriate placement. Collision lookup and movement timing remain
+separate.
+
+The paired Ymir captures verify 658 complete response values, including
+clear, fixed and angle paths. The two captures are retained in
+`nexus_collision_response_20261218` and
+`nexus_collision_default_20261218`. Run the check for each capture.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_collision_responses.py \
+  <capture>/dispatch <capture>/9442 <native-library> --angles <capture>/angles
+python3 -B scripts/verify_nexus_ymir_collision_responses.py \
+  <default-capture>/dispatch <default-capture>/response <native-library>
+```

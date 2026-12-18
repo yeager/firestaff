@@ -288,6 +288,33 @@ int nexus_v1_saturn_collision_angle_response(unsigned mask, uint16_t requested,
     return 1;
 }
 
+int nexus_v1_saturn_collision_response(const int32_t *results, size_t count,
+    const uint16_t *secondary, uint16_t requested, uint16_t scratch,
+    int normalization_status, uint32_t *response)
+{
+    uint16_t hits[5];
+    int mask;
+    size_t i;
+    /* 0601925a..0601943e dispatches the hit mask and preserves the
+     * initial placement status when no probe hits. */
+    if (!results || count != 5 || !secondary || !response ||
+        normalization_status < -1 || normalization_status > 1) return 0;
+    for (i = 0; i < count; ++i) {
+        if (results[i] < -1 || results[i] >= 0xffff) return 0;
+        hits[i] = results[i] == -1 ? 0xffffU : (uint16_t)results[i];
+    }
+    mask = nexus_v1_saturn_collision_probe_mask(results, count);
+    if (!mask) {
+        *response = normalization_status < 0 ? 4U : (uint32_t)normalization_status;
+        return 1;
+    }
+    if (mask == 1 || mask == 2 || mask == 3 || mask == 8 || mask == 16 || mask == 24)
+        return nexus_v1_saturn_collision_angle_response((unsigned)mask, requested,
+            hits, secondary, count, scratch, response);
+    return nexus_v1_saturn_collision_fixed_response((unsigned)mask, secondary + 1,
+        count - 1, response);
+}
+
 int nexus_v1_saturn_collision_retry_required(uint32_t response, uint8_t actor_mode)
 {
     /* SH-2 06018d7c..06018d94 enters the angle retry only when

@@ -95,6 +95,28 @@ int main(void)
                 4, 0, &response));
             CHECK(response == 0x1aU);
         }
+        {
+            int32_t hits[5] = {-1, -1, -1, -1, -1};
+            uint16_t secondary[5] = {0xffff, 0xffff, 0xffff, 0xffff, 0xffff};
+            uint32_t response = 123;
+            CHECK(nexus_v1_saturn_collision_response(hits, 5, secondary, 0, 0, -1, &response));
+            CHECK(response == 4);
+            CHECK(nexus_v1_saturn_collision_response(hits, 5, secondary, 0, 0, 1, &response));
+            CHECK(response == 1);
+            hits[2] = 0;
+            secondary[1] = 0xfe8c;
+            CHECK(nexus_v1_saturn_collision_response(hits, 5, secondary, 0, 0, 0, &response));
+            CHECK(response == 0x22);
+            hits[2] = -1;
+            hits[4] = 0xc000;
+            CHECK(nexus_v1_saturn_collision_response(hits, 5, secondary, 0xf1e3, 0, 0, &response));
+            CHECK(response == 0xc000001aU);
+            CHECK(!nexus_v1_saturn_collision_response(hits, 4, secondary, 0, 0, 0, &response));
+            CHECK(!nexus_v1_saturn_collision_response(hits, 5, secondary, 0, 0, 2, &response));
+            hits[4] = 0x10000;
+            CHECK(!nexus_v1_saturn_collision_response(hits, 5, secondary, 0, 0, 0, &response));
+            CHECK(response == 0xc000001aU);
+        }
         CHECK(!nexus_v1_saturn_collision_retry_required(0x22, 0));
         CHECK(nexus_v1_saturn_collision_retry_required(0x12, 0));
         CHECK(!nexus_v1_saturn_collision_retry_required(0x12, 1));
