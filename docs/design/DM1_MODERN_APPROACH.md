@@ -144,6 +144,11 @@ the source's actual restrictions rather than introducing per-button timers.
 New artwork can use authored 2D assets or 3D-rendered sprites. A live 3D renderer
 is also possible, but is a larger, separately validated renderer project: it
 must still represent the original grid, occlusion, interactions and timing.
+
+Initial static DM1 Skeleton, Stone Golem and Mummy studies are indexed in
+[Modern DM1 creature studies](../../assets-v2/creatures/modern3d/README.md).
+They are concept assets: they are not rigged, animated, wired into the
+runtime, or evidence of original creature parity.
 Free movement, new combat rules or altered level topology require an explicitly
 separate Custom ruleset; they are not prerequisites for this Modern design.
 
