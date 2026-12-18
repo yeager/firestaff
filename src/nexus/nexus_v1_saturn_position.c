@@ -55,6 +55,27 @@ int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
     return (c < 0 && d > 0) || (c > 0 && d < 0);
 }
 
+int32_t nexus_v1_saturn_bounds_entry(const Nexus_V1_SaturnPoint path[2],
+    const Nexus_V1_SaturnCellBounds *bounds)
+{
+    Nexus_V1_SaturnPoint corners[4], edge[2];
+    static const int32_t angles[4] = {0xc000, 0x8000, 0x4000, 0};
+    unsigned i;
+    if (!path || !bounds ||
+        nexus_v1_saturn_point_in_bounds(path[1].x, path[1].z, bounds) != 1)
+        return -1;
+    corners[0].x = bounds->x1; corners[0].z = bounds->z1;
+    corners[1].x = bounds->x2; corners[1].z = bounds->z1;
+    corners[2].x = bounds->x2; corners[2].z = bounds->z2;
+    corners[3].x = bounds->x1; corners[3].z = bounds->z2;
+    for (i = 0; i < 4; ++i) {
+        edge[0] = corners[i];
+        edge[1] = corners[(i + 1U) % 4U];
+        if (nexus_v1_saturn_segments_cross(path, edge) == 1) return angles[i];
+    }
+    return -1;
+}
+
 int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
     const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds)
 {

@@ -2922,3 +2922,16 @@ the cross products, twelve return one, and twelve return zero after the
 cross products. The retained register snapshots reconstruct both cross
 products for the latter 24 calls. The verification script can also
 compare the native implementation against those 24 returns.
+
+### Saturn bounds entry
+
+The native `nexus_v1_saturn_bounds_entry` reproduces the edge order and
+angle returns of SH-2 `0x06017802`. It checks the final point, then
+tests the four edges in source order. The return is -1 for an outside
+endpoint or when no edge comparison succeeds. The coordinate space and
+the movement response still require caller verification.
+
+The four-frame Ymir capture records 15 returns. Twelve return `0x8000`
+and three return -1. The native implementation matched all 15 when
+checked against the retained register snapshots with
+`scripts/verify_nexus_saturn_bounds_entry.py`.

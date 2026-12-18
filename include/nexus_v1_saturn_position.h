@@ -33,6 +33,13 @@ typedef struct {
 int nexus_v1_saturn_segments_cross(const Nexus_V1_SaturnPoint first[2],
     const Nexus_V1_SaturnPoint second[2]);
 
+/* SH-2 0x06017802 checks a segment whose final point is in bounds.
+ * Return the first intersected edge's angle (0, 0x4000, 0x8000 or
+ * 0xc000), or -1 when the endpoint is outside or no edge is crossed.
+ * Coordinates must share the same space. Null inputs return -1. */
+int32_t nexus_v1_saturn_bounds_entry(const Nexus_V1_SaturnPoint path[2],
+    const Nexus_V1_SaturnCellBounds *bounds);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

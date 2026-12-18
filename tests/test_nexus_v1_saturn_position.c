@@ -33,6 +33,23 @@ int main(void)
         CHECK(nexus_v1_saturn_segments_cross(NULL, b) == -1);
     }
     {
+        const Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
+        Nexus_V1_SaturnPoint path[2] = {{0, 0}, {0, 0}};
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == -1);
+        path[0].z = -60;
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == 0xc000);
+        path[0].z = 60;
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == 0x4000);
+        path[0].z = 0;
+        path[0].x = -60;
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == 0);
+        path[0].x = 60;
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == 0x8000);
+        path[1].x = 41;
+        CHECK(nexus_v1_saturn_bounds_entry(path, &bounds) == -1);
+        CHECK(nexus_v1_saturn_bounds_entry(NULL, &bounds) == -1);
+    }
+    {
         Nexus_V1_SaturnCellBounds bounds = {-40, -40, 40, 40};
         CHECK(nexus_v1_saturn_point_in_bounds(-40, -40, &bounds) == 1);
         CHECK(nexus_v1_saturn_point_in_bounds(40, 40, &bounds) == 1);
