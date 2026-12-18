@@ -426,6 +426,22 @@ static void test_statistic_text_run_model(void)
 static void test_f0351_skill_spacing(void)
 {
     char line[40];
+    static const char *const source_ranks[] = {
+        "NEOPHYTE   ", "NOVICE     ", "APPRENTICE ", "JOURNEYMAN ",
+        "CRAFTSMAN  ", "ARTISAN    ", "ADEPT      ", "EXPERT     ",
+        "` MASTER   ", "a MASTER   ", "b MASTER   ", "c MASTER   ",
+        "d MASTER   ", "e MASTER   ", "ARCHMASTER "
+    };
+    static const char *const source_skills[] = {"FIGHTER", "NINJA", "PRIEST", "WIZARD"};
+    for (int level = 2; level <= 16; ++level) {
+        for (int skill = 0; skill < 4; ++skill) {
+            assert(CSB_ChampionPanel_FormatF0351Skill(level, skill, line, sizeof(line)));
+            assert(strlen(source_ranks[level - 2]) == 11u);
+            assert(!memcmp(line, source_ranks[level - 2], 11u));
+            assert(line[11] == ' ');
+            assert(!strcmp(line + 12, source_skills[skill]));
+        }
+    }
     assert(CSB_ChampionPanel_FormatF0351Skill(2, 0, line, sizeof(line)));
     assert(!strcmp(line, "NEOPHYTE    FIGHTER"));
     assert(CSB_ChampionPanel_FormatF0351Skill(3, 1, line, sizeof(line)));

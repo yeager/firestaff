@@ -6497,12 +6497,6 @@ static void m11_csb_atari_st_description_line(
 static int m11_csb_atari_st_draw_statistics(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
 {
-    static const char *const ranks[15] = {
-        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
-        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
-        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
-    };
-    static const char *const skills[4] = {"FIGHTER", "NINJA", "PRIEST", "WIZARD"};
     static const char *const names[6] = {
         "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
     };
@@ -6527,7 +6521,10 @@ static int m11_csb_atari_st_draw_statistics(
         int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, i | 0x8000);
         if (level <= 1) continue;
         if (level > 16) level = 16;
-        (void)snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
+        /* PANEL.C F0351 concatenates the padded 11-character CEDTDATA.C
+         * rank and a space before the skill name, including on S20/S21. */
+        if (!CSB_ChampionPanel_FormatF0351Skill(level, i, line, sizeof(line)))
+            return 0;
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
                 48 + 108 + 6 * c, y - 4, (unsigned char)line[c],
