@@ -3289,6 +3289,8 @@ static void check_f31j_creature_scroll_edge(M11_GameViewState *view, int saved_s
     uint8_t panel[144 * 73], frame[320 * 200], old_scroll[2], old_text[2], old_words[12];
     uint8_t *scroll, *text, *words;
     char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    uint8_t unpacked[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    size_t unpacked_size = 0u;
     int ss = 0, ts = 0, vx, vy, wrong = 0, checked = 0;
     int old_x, old_y, old_dir;
     uint16_t old_slot;
@@ -3347,7 +3349,10 @@ static void check_f31j_creature_scroll_edge(M11_GameViewState *view, int saved_s
         }
     }
     CHECK(csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, 0x1c00u,
-          decoded, sizeof(decoded)) && !strcmp(decoded, marker),
+          decoded, sizeof(decoded)) &&
+          csb_v1_f31j_unpack_f0168_text((const uint8_t *)decoded, strlen(decoded) + 1u,
+              unpacked, sizeof(unpacked), &unpacked_size) &&
+          unpacked_size == sizeof(marker) - 1u && !strcmp((const char *)unpacked, marker),
           "F31J synthetic CREANAME decodes through F0168");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = 0x1c00u;
     bp->runtime.party_x = bp->runtime.party_y = bp->runtime.party_dir = 0;
@@ -5035,6 +5040,17 @@ int main(void)
                   (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0xfd9986bfu :
                                                            0xdceefc60u),
           "verified F31 profile resolves its language-owned C06 menu bytes");
+    memset(&utility_font, 0, sizeof(utility_font));
+    CHECK(csb_v1_fmtowns_utility_font_open(
+              (const CSB_V1_BootProfile *)view.csbBootProfile,
+              language, &utility_font) && utility_font.valid &&
+              utility_font.source_size ==
+                  CSB_V1_FMTOWNS_UTILITY_INTERFACE_FONT_BYTES &&
+              utility_font.source_fnv1a == 0x8c36f65bu &&
+              utility_font.source_file_offset ==
+                  (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0x150d8u :
+                                                           0x15140u),
+          "C06 interface font is read from the selected retail utility image");
     if (language == CSB_FMTOWNS_SWITCH_JAPANESE) {
         static const uint16_t expected_offsets[6] = {0u, 12u, 28u, 40u, 48u, 56u};
         static const uint8_t revert[] = {0x95, 0x9c, 0x8c, 0xb3, 0};
@@ -5286,17 +5302,6 @@ int main(void)
                   utility_game_source.ok[1] == 0xc5u,
               "F31J C06 binds its own authenticated Shift-JIS source and save-medium strings");
     }
-    memset(&utility_font, 0, sizeof(utility_font));
-    CHECK(csb_v1_fmtowns_utility_font_open(
-              (const CSB_V1_BootProfile *)view.csbBootProfile,
-              language, &utility_font) && utility_font.valid &&
-              utility_font.source_size ==
-                  CSB_V1_FMTOWNS_UTILITY_INTERFACE_FONT_BYTES &&
-              utility_font.source_fnv1a == 0x8c36f65bu &&
-              utility_font.source_file_offset ==
-                  (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0x150d8u :
-                                                           0x15140u),
-          "C06 interface font is read from the selected retail utility image");
     memset(&utility_portrait_catalog, 0, sizeof(utility_portrait_catalog));
     CHECK(csb_v1_fmtowns_utility_portrait_catalog_open(
               (const CSB_V1_BootProfile *)view.csbBootProfile, language,
