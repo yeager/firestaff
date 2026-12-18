@@ -106,6 +106,13 @@ int main(void) {
     if (pool.champions[0].alive != 0 ||
         pool.champions[0].roster_row_available != 1 ||
         pool.champions[0].portrait_index != -1) return 1;
+    if (nexus_v1_champion_recruit(&pool, 0) != 0 ||
+        nexus_v1_champion_recruit(&pool, 1) != 1) return 1;
+    if (pool.leader_index != 0 ||
+        !nexus_v1_champion_party_renderable(&pool) ||
+        nexus_v1_champion_unrecruit_last(&pool) != 1 ||
+        nexus_v1_champion_unrecruit_last(&pool) != 0 ||
+        pool.leader_index != -1) return 1;
     {
         int row;
         for (row = 0; row < NEXUS_NEXUS_PLRD_CHAMPION_COUNT; ++row) {

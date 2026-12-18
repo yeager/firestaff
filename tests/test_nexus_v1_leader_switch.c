@@ -78,6 +78,31 @@ int main(void) {
                "reverse cycle skips dead party member");
     }
 
+    /* The retail roster does not supply a runtime liveness flag. */
+    {
+        Nexus_V1_ChampionPool pool;
+        memset(&pool, 0, sizeof(pool));
+        pool.champion_count = 3;
+        pool.party_count = 2;
+        pool.party[0] = 2;
+        pool.party[1] = 0;
+        pool.champions[2].roster_row_available = 1;
+        pool.champions[0].roster_row_available = 1;
+        expect(nexus_v1_champion_party_renderable(&pool),
+               "retail party renders without invented liveness");
+        pool.party[1] = 2;
+        expect(!nexus_v1_champion_party_renderable(&pool), "duplicate party rejected");
+        pool.party[1] = 3;
+        expect(!nexus_v1_champion_party_renderable(&pool), "invalid index rejected");
+        pool.party[1] = 1;
+        expect(!nexus_v1_champion_party_renderable(&pool), "unknown record rejected");
+        pool.champions[1].alive = 1;
+        expect(nexus_v1_champion_party_renderable(&pool), "runtime record accepted");
+        pool.leader_index = 2;
+        expect(!nexus_v1_champion_party_renderable(&pool), "invalid leader rejected");
+        expect(!nexus_v1_champion_party_renderable(NULL), "null pool rejected");
+    }
+
     /* Test 5: encumbrance move ticks basic */
     {
         Nexus_MechanicsState st;

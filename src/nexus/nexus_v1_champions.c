@@ -309,12 +309,30 @@ int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index) {
     for (i = 0; i < pool->party_count; i++)
         if (pool->party[i] == mirror_index) return -1;
     pool->party[pool->party_count++] = mirror_index;
+    if (pool->party_count == 1) pool->leader_index = 0;
     if (pool->debug_enabled) {
         printf("Nexus: recruited %s (%s)\n",
                pool->champions[mirror_index].name_ascii,
                pool->champions[mirror_index].name_jp);
     }
     return pool->party_count - 1;
+}
+
+int nexus_v1_champion_party_renderable(const Nexus_V1_ChampionPool *pool) {
+    int slot, previous;
+    if (!pool || pool->party_count <= 0 ||
+        pool->party_count > NEXUS_MAX_PARTY || pool->champion_count <= 0 ||
+        pool->champion_count > NEXUS_MAX_CHAMPIONS || pool->leader_index < 0 ||
+        pool->leader_index >= pool->party_count) return 0;
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        int index = pool->party[slot];
+        if (index < 0 || index >= pool->champion_count ||
+            (!pool->champions[index].roster_row_available &&
+             !pool->champions[index].alive)) return 0;
+        for (previous = 0; previous < slot; ++previous)
+            if (pool->party[previous] == index) return 0;
+    }
+    return 1;
 }
 
 int nexus_v1_champion_in_party(const Nexus_V1_ChampionPool *pool,
@@ -385,7 +403,9 @@ int nexus_v1_champion_unrecruit_last(Nexus_V1_ChampionPool *pool) {
     mirror_index = pool->party[pool->party_count - 1];
     pool->party[pool->party_count - 1] = -1;
     --pool->party_count;
-    if (pool->leader_index >= pool->party_count) {
+    if (pool->party_count == 0) {
+        pool->leader_index = -1;
+    } else if (pool->leader_index >= pool->party_count) {
         pool->leader_index = 0;
     }
     return mirror_index;

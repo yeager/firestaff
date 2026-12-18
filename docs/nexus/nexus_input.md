@@ -509,3 +509,13 @@ The comparison checks the conditional arithmetic using those values. It
 does not establish the game packet's byte mapping or prove that Nexus selected
 the mouse branch. A paired run from a pad-initialized gameplay state
 continued executing the pad branch even with a Shuttle Mouse configured.
+
+## Native viewport party admission
+
+Retail PLRD records supply statistics and roster availability without a runtime
+liveness flag. The startup selection can recruit these records while their
+`alive` fields remain zero. Native viewport presentation now validates the
+party indices and their backing roster records independently of that flag.
+It also rejects duplicate members and invalid leader slots. Recruiting the
+first party member initializes the leader slot, and removing the last member
+clears it. Runtime liveness remains unknown until a source-backed runtime state supplies it.

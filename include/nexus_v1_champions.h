@@ -124,6 +124,9 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index);
 int nexus_v1_champion_unrecruit_last(Nexus_V1_ChampionPool *pool);
 int nexus_v1_champion_resurrect(Nexus_V1_ChampionPool *pool, int party_slot);
+/* Presentation needs valid party records, including members whose runtime
+ * liveness has not been established by the retail roster. */
+int nexus_v1_champion_party_renderable(const Nexus_V1_ChampionPool *pool);
 int nexus_v1_champion_in_party(const Nexus_V1_ChampionPool *pool,
                                int champion_index);
 int nexus_v1_champion_next_selectable(const Nexus_V1_ChampionPool *pool,

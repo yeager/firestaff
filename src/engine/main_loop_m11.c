@@ -1947,15 +1947,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         static uint8_t native_rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
         Nexus_V1_DgnViewportHostRouteReceipt native_receipt;
         const Nexus_V1_ChampionPool *pool = &gameView->nexusEngine->champions;
-        int slot, party_ready = pool->party_count > 0 &&
-            pool->party_count <= NEXUS_MAX_PARTY && pool->champion_count > 0 &&
-            pool->champion_count <= NEXUS_MAX_CHAMPIONS;
-        for (slot = 0; party_ready && slot < pool->party_count; ++slot) {
-            int index = pool->party[slot];
-            if (index < 0 || index >= pool->champion_count ||
-                !pool->champions[index].alive) party_ready = 0;
-        }
-        if (party_ready) {
+        if (nexus_v1_champion_party_renderable(pool)) {
             nexus_viewport_init(&native_viewport);
             nexus_viewport_render(&native_viewport, gameView->nexusEngine);
             if (nexus_viewport_dgn_host_route_receipt(&native_viewport,
