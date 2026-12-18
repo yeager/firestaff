@@ -16,8 +16,26 @@ source's transient skill-change highlighting and random enchantment bonus
 are not represented by this read-only presentation query. The full runtime
 framebuffer test now passes its clipped frame comparison; a complete pixel
 oracle for changing skill labels and values remains open.
-The detailed item survey remains unimplemented. Verify it and the full
-runtime path before claiming eye-flow parity. References:
+2026-12-18 DM2 DOS item survey: the live eye-held path now resolves a named
+leader-hand item through its admitted record pool and GDAT receipt, then draws
+the source CHARSHEET frame, available static item image and source-font name at
+SKProject RAW4 anchors. Empty-hand eye hold still uses the skill panel. The
+image blitter validates a complete 4bpp crop before changing the framebuffer.
+The weight template preserves decoded SKSTR tokens and displays the source
+whole/tenths weight at RAW4 `0x22c`; weight evaluation reads item charges from
+a local W2 copy, and moneybox currency uses its six-bit count at W2 bits 8..13.
+Item-icon selection now calls the DOS `2405_014a` source helper with survey
+slot `0x26`, including its tick, random, direction, charge and charge-phase
+branches; its charge query is read-only. Focused tests cover every animation
+mode and the zero-charge fallback.
+The source DOS-English real-media test passed an authentic hand pickup, eye
+press/release, pixel checks for GDAT frame `0x19`, name and weight, and item
+ownership roundtrip, alongside the existing new-game/resume checks. Direct
+GDAT text and SKProject helper tests also pass. This verifies the named-item
+name, weight and selected animation frame on the tested save, not every
+rendered item frame or the full survey. Champion-name bones, container
+contents, scroll text and item stat bars remain open; French DOS and other
+platform routes also remain unverified. References:
 SKWINDOS/dm2bya.cpp:1995-2058 SKW_24a5_1532 and
 SKWINDOS/dm2byf.cpp:716-810 SKW_DRAW_ITEM_SURVEY,
 SKWINDOS/dm2byb.cpp:948-965

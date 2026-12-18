@@ -3192,7 +3192,10 @@ static void test_item_value_weight_helpers(void)
     records[3].gdat_word_values[1] = 1u;
 
     records[4].object_id = 0x2804u;
-    records[4].w2 = (uint16_t)(2u << 14);
+    /* Moneybox currency quantity is W2 bits 8..13. Keep DB10's ordinary
+     * ADD_ITEM_CHARGE bits nonzero too so the test distinguishes the source
+     * moneybox path from the generic two-bit charge. */
+    records[4].w2 = (uint16_t)((2u << 8) | (3u << 14));
     records[4].next_object_id = 0x2805u;
     records[4].gdat_word_values[0] = 0x4000u;
     records[4].gdat_word_values[1] = 5u;

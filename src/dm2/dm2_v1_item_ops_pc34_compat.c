@@ -344,31 +344,42 @@ static uint16_t dm2_v1_sksave_item_bonus_query_dbspec(
  * c_record/GDAT and could silently invent container contents. */
 #define DM2_V1_SOURCE_ITEM_WEIGHT_MAX_DEPTH 32u
 
-static uint8_t *dm2_v1_source_item_weight_record_address(
-    void *ctx, uint16_t record_word)
+static uint16_t dm2_v1_source_item_weight_read_word(
+    const DM2_V1_SksaveItemBonusContext *context,
+    const uint8_t *record, size_t offset)
 {
-    DM2_V1_SksaveItemBonusContext *context =
-        (DM2_V1_SksaveItemBonusContext *)ctx;
-
-    return context && context->pools
-        ? (uint8_t *)dm2_v1_record_pool_address(context->pools,
-                                                 (int16_t)record_word)
-        : NULL;
+    if (!context || !context->pools || !record) return 0u;
+    if (context->pools->source_words_big_endian)
+        return (uint16_t)(((uint16_t)record[offset] << 8) | record[offset + 1u]);
+    return (uint16_t)(record[offset] |
+                      ((uint16_t)record[offset + 1u] << 8));
 }
 
 static int dm2_v1_source_item_weight_add_charge(
     DM2_V1_SksaveItemBonusContext *context, uint16_t record_word,
     uint16_t *out_charge)
 {
-    DM2_V1_ChargeCallbacks callbacks;
-    int16_t charge;
+    const uint8_t *record;
+    DM2_V1_SkprojectItemChargeReceipt receipt;
+    uint16_t record_w2;
+    uint16_t charge;
+    int db_type;
 
     if (!context || !out_charge) return 0;
-    memset(&callbacks, 0, sizeof(callbacks));
-    callbacks.get_record_address = dm2_v1_source_item_weight_record_address;
-    charge = dm2_v1_add_item_charge(record_word, 0, &callbacks, context);
-    if (charge < 0 || context->invalid) return 0;
-    *out_charge = (uint16_t)charge;
+    db_type = dm2_v1_record_handle_pool((int16_t)record_word);
+    if (db_type < 0 || db_type >= DM2_V1_RECORD_POOL_COUNT ||
+        context->pools->pools[db_type].record_size < 4 ||
+        !(record = dm2_v1_record_pool_address(
+              context->pools, (int16_t)record_word))) return 0;
+    /* QUERY_ITEM_WEIGHT calls ADD_ITEM_CHARGE(record, 0), which writes back
+     * the same logical charge while also clearing reserved bits in live W2.
+     * Its result is read-only here: run the source charge operation on a
+     * local W2 copy instead. */
+    record_w2 = dm2_v1_source_item_weight_read_word(context, record, 2u);
+    charge = dm2_v1_skproject_add_item_charge(
+        record_word, &record_w2, 0, &receipt);
+    if (!receipt.valid || context->invalid) return 0;
+    *out_charge = charge;
     return 1;
 }
 
@@ -411,9 +422,11 @@ static int dm2_v1_source_item_weight_value(
     receipt->source_hash = dm2_v1_sksave_item_bonus_hash_word(
         receipt->source_hash, record_word);
     receipt->source_hash = dm2_v1_sksave_item_bonus_hash_word(
-        receipt->source_hash, (uint16_t)(record[0] | ((uint16_t)record[1] << 8)));
+        receipt->source_hash,
+        dm2_v1_source_item_weight_read_word(context, record, 0u));
     receipt->source_hash = dm2_v1_sksave_item_bonus_hash_word(
-        receipt->source_hash, (uint16_t)(record[2] | ((uint16_t)record[3] << 8)));
+        receipt->source_hash,
+        dm2_v1_source_item_weight_read_word(context, record, 2u));
     receipt->source_hash = dm2_v1_sksave_item_bonus_hash_word(
         receipt->source_hash, base_weight);
     ++receipt->visited_object_count;
@@ -437,7 +450,8 @@ static int dm2_v1_source_item_weight_value(
     }
 
     if (db_type == 9 && (record[4] & 0x06u) == 0u) {
-        uint16_t child = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        uint16_t child = dm2_v1_source_item_weight_read_word(
+            context, record, 2u);
         uint16_t moneybox_marker = 0xffffu;
         int is_moneybox = dm2_v1_query_gdat_entry_data_index(
             context->loader, 0x14, cls2, 5, 0x40, &moneybox_marker) &&
@@ -461,20 +475,25 @@ static int dm2_v1_source_item_weight_value(
             ++receipt->contained_object_count;
             if (is_moneybox && child_type == 10) {
                 uint16_t child_weight;
+                uint16_t child_w2;
                 uint16_t child_charge;
+                const uint8_t *child_record;
 
                 if (!dm2_v1_sksave_item_bonus_classify(
-                        context, child, NULL, NULL)) {
+                        context, child, NULL, NULL) ||
+                    !(child_record = dm2_v1_record_pool_address(
+                          context->pools, (int16_t)child)) ||
+                    context->pools->pools[10].record_size < 4) {
                     receipt->blocked_record_owner = 1;
                     return 0;
                 }
                 child_weight = dm2_v1_sksave_item_bonus_query_dbspec(
                     context, child, 1);
-                if (!dm2_v1_source_item_weight_add_charge(
-                        context, child, &child_charge)) {
-                    receipt->blocked_record_owner = 1;
-                    return 0;
-                }
+                child_w2 = dm2_v1_source_item_weight_read_word(
+                    context, child_record, 2u);
+                /* Moneybox currency stacks use their six-bit count in W2
+                 * bits 8..13, unlike ADD_ITEM_CHARGE's DB10 bits 14..15. */
+                child_charge = (uint16_t)((child_w2 >> 8) & 0x3fu);
                 moneybox_weight += (int32_t)child_weight *
                                    (int32_t)(child_charge + 1u);
                 receipt->source_hash = dm2_v1_sksave_item_bonus_hash_word(

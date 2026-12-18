@@ -1,0 +1,18 @@
+# Modern DM1 creature studies
+
+These are separately authored 3D concept assets for the approved Modern DM1
+presentation. They do not replace authenticated Original-mode art or change
+creature rules, timing, item drops or campaign state.
+
+| Creature | Editable scene | Exchange model | Review images | Evidence basis |
+|---|---|---|---|---|
+| Skeleton | [skeleton.blend](skeleton-blender/skeleton.blend) | [skeleton.glb](skeleton-blender/skeleton.glb) | [front](skeleton-blender/skeleton-front.png), [three-quarter](skeleton-blender/skeleton-three-quarter.png) | DM1 skeleton card; fixed falchion and wooden shield checked against ReDMCSB `DUNGEON.C` / `GROUP.C` |
+| Stone Golem | [stone-golem.blend](stone-golem-blender/stone-golem.blend) | [stone-golem.glb](stone-golem-blender/stone-golem.glb) | [full figure](stone-golem-blender/stone-golem-review.png), [three-quarter](stone-golem-blender/stone-golem-three-quarter.png), [head](stone-golem-blender/stone-golem-head.png) | DM1 stone-golem card; DMWeb view index/size and fixed Stone Club checked against ReDMCSB `DUNGEON.C` / `GROUP.C` |
+| Mummy | [mummy.blend](mummy-blender/mummy.blend) | [mummy.glb](mummy-blender/mummy.glb) | [full figure](mummy-blender/mummy-review.png), [three-quarter](mummy-blender/mummy-three-quarter.png), [portrait](mummy-blender/mummy-head.png) | DMWeb Atari ST view and creature table; ReDMCSB confirms creature type 10 has no fixed possessions |
+| Giant Scorpion | [giant-scorpion.blend](giant-scorpion-blender/giant-scorpion.blend) | [giant-scorpion.glb](giant-scorpion-blender/giant-scorpion.glb) | [three-quarter](giant-scorpion-blender/giant-scorpion-three-quarter.png) | DM1 giant-scorpion card and DMWeb creature imagery; conceptual proportions only |
+| Red Dragon | [red-dragon.blend](red-dragon-blender/red-dragon.blend) | [red-dragon.glb](red-dragon-blender/red-dragon.glb) | [three-quarter](red-dragon-blender/red-dragon-three-quarter.png) | [DMWeb Atari ST stance and DM1 card details](red-dragon-blender/README.md#visual-references) |
+
+All models are static art studies. Rigging, animation with source-matched
+cycle lengths, distance variants, optimized runtime meshes, dungeon lighting,
+engine integration and original-media gameplay verification remain open.
+The preview images are Blender renders, not Firestaff runtime captures.
