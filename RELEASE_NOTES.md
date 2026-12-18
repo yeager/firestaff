@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari skill rank spacing and verify native portrait opacity.
+
 - Restore native CSB FM Towns leader-hand labels and verify F31E/J rendering.
 
 - Preserve the CSB FM Towns source random seed while previewing the inventory.

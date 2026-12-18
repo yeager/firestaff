@@ -2588,6 +2588,7 @@ msgstr "游戏已冻结"
 #: src/engine/m11_game_view.c:99657 src/engine/m11_game_view.c:99654
 #: src/engine/m11_game_view.c:99706 src/engine/m11_game_view.c:99721
 #: src/engine/m11_game_view.c:99791 src/engine/m11_game_view.c:99811
+#: src/engine/m11_game_view.c:99817
 msgid "RESTART THIS GAME"
 msgstr "重新开始此游戏"
 
@@ -2723,5 +2724,6 @@ msgstr "重新开始此游戏"
 #: src/engine/m11_game_view.c:99658 src/engine/m11_game_view.c:99655
 #: src/engine/m11_game_view.c:99707 src/engine/m11_game_view.c:99722
 #: src/engine/m11_game_view.c:99792 src/engine/m11_game_view.c:99812
+#: src/engine/m11_game_view.c:99818
 msgid "QUIT GAME"
 msgstr "退出游戏"

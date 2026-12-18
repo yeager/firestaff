@@ -4126,3 +4126,10 @@ source game loop's pause of dungeon processing while the inventory is
 open. The F0029 checks passed for both languages with original CUE/BIN
 media. Full source-tick ownership during repeated host paints remains
 under review.
+
+## CSB Atari skill ranks and portrait verification
+
+Atari skill rows now use the unpadded PANEL.C rank strings. The native
+S20/S21 portrait blit is opaque, and the focused test now compares both
+portrait states directly instead of requiring a hatch from the MEDIA720
+path. The original STX/MINI test passed 21,571 checks with one skip.
