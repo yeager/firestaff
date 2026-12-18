@@ -2,6 +2,8 @@
 
 - Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
 - Connect the CSB FM Towns Japanese utility to its read-only editor presentation and input. Japanese file operations remain unavailable.
+- Restore CSB FM Towns utility function keys, held palette selection and name-field focus.
+- Correct CSB Atari mirror test coordinates and FM Towns handoff test initialization.
 - Install Python for Windows CMake verification.
 
 - Preserve Atari CSB credits input through palette fades and correct rest HUD composition.

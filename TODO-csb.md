@@ -4,6 +4,8 @@ Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
 font ROM and complete Japanese input and file-dialog parity. The editor
 handoff currently reads the source save without writing it.
+The original-media F31 handoff has pre-existing failures in several HUD and
+input checks. Compare each against matched source state before claiming parity.
 
 ## CSB FM Towns full handoff
 

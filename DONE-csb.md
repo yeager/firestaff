@@ -7,6 +7,11 @@ the new origin. Matching original-frame verification remains open.
 
 The F31J utility opens an admitted CSB save read-only and presents its
 source-bound editor with roster, portraits, fields, skills and vitals.
+F31 utility function keys select champions, quit and undo according to
+the source tables. Modal dialogs consume these keys before host shortcuts.
+The name field regains focus after champion selection or a read-only load.
+Held palette selection follows the source hit box.
+
 Portrait strokes retain a single undo snapshot while the pointer is held.
 Text insertion follows the source field limits and preserves complete
 Shift-JIS glyphs. Portrait and text input use the Japanese layout. Japanese file operations
