@@ -116,13 +116,13 @@ static void check_pointer_without_cursor(void)
     s.viewport=&vp;
     s.bridge=(TheronV1NativeBootBridge *)&s;
     theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
-    assert(sample_pointer_pad(&s,THERON_PAD_UP)==(THERON_PAD_UP|THERON_PAD_I));
+    assert(sample_pointer_pad_read(&s,THERON_PAD_UP,(TheronV1HostPointerCursor){0},true)==(THERON_PAD_UP|THERON_PAD_I));
     theron_v1_native_frontend_pointer(&s,150,100,false,true,true);
-    assert(sample_pointer_pad(&s,0)==THERON_PAD_II);
+    assert(sample_pointer_pad_read(&s,0,(TheronV1HostPointerCursor){0},true)==THERON_PAD_II);
     theron_v1_native_frontend_pointer(&s,-1,-1,true,true,true);
-    assert(sample_pointer_pad(&s,0)==0);
+    assert(sample_pointer_pad_read(&s,0,(TheronV1HostPointerCursor){0},true)==0);
     theron_v1_native_frontend_pointer(&s,150,100,true,true,false);
-    assert(sample_pointer_pad(&s,0)==0);
+    assert(sample_pointer_pad_read(&s,0,(TheronV1HostPointerCursor){0},true)==0);
     s.bridge=NULL;
     assert(sample_pointer_pad(&s,THERON_PAD_RUN)==THERON_PAD_RUN);
 }
@@ -145,7 +145,7 @@ static void check_pointer_button_latch(void)
     assert(sample_pointer_pad_at(&s,0,valid)==THERON_PAD_RIGHT);
     theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
     assert(sample_pointer_pad_at(&s,0,valid)==THERON_PAD_RIGHT);
-    assert(sample_pointer_pad_at(&s,0,target)==THERON_PAD_I);
+    assert(sample_pointer_pad_read(&s,0,target,true)==THERON_PAD_I);
     theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
     assert(sample_pointer_pad_at(&s,0,invalid)==0);
     theron_v1_native_frontend_pointer(&s,150,100,true,true,true);
@@ -156,6 +156,43 @@ static void check_pointer_button_latch(void)
     assert(sample_pointer_pad_at(&s,0,valid)==0);
 }
 
+/* A short click must survive the source cursor's travel until the
+ * button nibble is actually read. Keyboard takeover cancels it. */
+static void check_short_pointer_click(void)
+{
+    Theron_V1_Viewport vp={0}; vp.fb.w=320; vp.fb.h=200;
+    TheronV1NativeFrontend s={0}; s.viewport=&vp;
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    TheronV1HostPointerCursor far={100,100,true},target={150,100,true},invalid={0};
+    /* Both host edges can occur before any source pad sample. */
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,0,far,false)==THERON_PAD_RIGHT);
+    assert(sample_pointer_pad_read(&s,0,target,true)==THERON_PAD_I);
+    assert(sample_pointer_pad_read(&s,0,target,true)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,false,true,true);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,0,invalid,true)==THERON_PAD_II);
+    assert(sample_pointer_pad_read(&s,0,invalid,true)==0);
+    /* A physical hold is not requeued after its first button read. */
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,target,true)==THERON_PAD_I);
+    assert(sample_pointer_pad_read(&s,0,target,true)==THERON_PAD_I);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,0,target,true)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,far,false)==THERON_PAD_RIGHT);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,0,far,false)==THERON_PAD_RIGHT);
+    assert(sample_pointer_pad_read(&s,0,target,false)==THERON_PAD_I);
+    assert(sample_pointer_pad_read(&s,0,target,true)==THERON_PAD_I);
+    assert(sample_pointer_pad_read(&s,0,target,true)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,far,false)==THERON_PAD_RIGHT);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,THERON_PAD_UP,far,true)==THERON_PAD_UP);
+    assert(sample_pointer_pad_read(&s,0,target,true)==0);
+}
 static void check_debug_snapshot(void)
 {
     TheronV1NativeSnapshot snap;
@@ -184,6 +221,7 @@ static void check_debug_snapshot(void)
 int main(int argc,char **argv)
 {
     check_debug_snapshot();
+    check_short_pointer_click();
     check_pointer_without_cursor();
     check_pointer_button_latch();
     if (argc==2 && !strcmp(argv[1],"--pointer-only")) return 0;

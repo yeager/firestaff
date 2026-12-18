@@ -343,6 +343,11 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
                     theron_v1_native_frontend_pc(o->session),(int)game_started);
                 o->debug_game_started=game_started;
             }
+            if (v->debugMovementTraceEnabled && o->native_frames%120u==0) {
+                fprintf(stderr,"firestaff: theron-native-rate frames=%llu master=%llu wall-ns=%llu\n",
+                    (unsigned long long)o->native_frames,(unsigned long long)master,
+                    (unsigned long long)(SDL_GetTicksNS()-o->epoch_ns));
+            }
             o->deadline_ns=(master/THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)+
                 (master%THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)/THERON_V1_MASTER_HZ_NUM;
             o->frame_waiting=true;

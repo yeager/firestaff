@@ -48,6 +48,7 @@ struct TheronV1NativeFrontend {
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
     bool pointer_left,pointer_right;
+    uint8_t pointer_pending;
 };
 
 static bool frontend_read(void *context,uint32_t address,uint8_t *value)
@@ -188,12 +189,19 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
 static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
     TheronV1HostPointerCursor cursor)
 {
-    bool buttons=s->pointer_seen && (s->pointer_left || s->pointer_right);
-    if (!buttons) s->pointer_button_mode=POINTER_BUTTON_IDLE;
-    else if (s->pointer_button_mode==POINTER_BUTTON_IDLE)
-        s->pointer_button_mode=cursor.valid ? POINTER_BUTTON_STEER : POINTER_BUTTON_DIRECT;
-    else if (s->pointer_button_mode==POINTER_BUTTON_STEER && !cursor.valid)
+    if (held && (s->pointer_button_mode==POINTER_BUTTON_STEER ||
+        (s->pointer_button_mode==POINTER_BUTTON_IDLE && cursor.valid))) {
+        s->pointer_pending=0;
         s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
+    }
+    bool buttons=s->pointer_seen && (s->pointer_left || s->pointer_right || s->pointer_pending);
+    if (!buttons) s->pointer_button_mode=POINTER_BUTTON_IDLE;
+    else if (s->pointer_button_mode==POINTER_BUTTON_IDLE) {
+        s->pointer_button_mode=cursor.valid ? POINTER_BUTTON_STEER : POINTER_BUTTON_DIRECT;
+    } else if (s->pointer_button_mode==POINTER_BUTTON_STEER && !cursor.valid) {
+        s->pointer_pending=0;
+        s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
+    }
 
     /* A press begun in a nonsteerable mode remains physical. A press begun
      * while steering must never turn into a click at the old selection if
@@ -204,11 +212,28 @@ static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
         if (s->pointer_button_mode==POINTER_BUTTON_DIRECT) {
             if (s->pointer_left) held|=THERON_PAD_I;
             if (s->pointer_right) held|=THERON_PAD_II;
+            held|=s->pointer_pending;
         }
         return held;
     }
     return theron_v1_host_pointer_pad_sample(&s->pointer,cursor,
         s->viewport->fb.w,s->viewport->fb.h,held);
+}
+
+/* Deliver a short host click after the source cursor arrives. Consume it
+ * only when the game reads the button nibble, so directional reads cannot
+ * discard the click. Physical holds remain held after that read. */
+static uint8_t sample_pointer_pad_read(TheronV1NativeFrontend *s,uint8_t held,
+    TheronV1HostPointerCursor cursor,bool button_read)
+{
+    uint8_t value=sample_pointer_pad_at(s,held,cursor);
+    if (button_read && (s->pointer_button_mode==POINTER_BUTTON_DIRECT ||
+        (!held && s->pointer_button_mode==POINTER_BUTTON_STEER))) {
+        s->pointer_pending&=(uint8_t)~value;
+        s->pointer.left=s->pointer_left || (s->pointer_pending&THERON_PAD_I);
+        s->pointer.right=s->pointer_right || (s->pointer_pending&THERON_PAD_II);
+    }
+    return value;
 }
 
 static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
@@ -218,7 +243,8 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     TheronV1HostPointerCursor cursor={0};
     if (s->viewport && s->viewport->native_vdc_frame_ready)
         cursor=theron_v1_native_boot_bridge_cursor(s->bridge);
-    return sample_pointer_pad_at(s,held,cursor);
+    TheronV1ScenePhysicalPad *port=pad(s);
+    return sample_pointer_pad_read(s,held,cursor,port && !(port->select&1u));
 }
 
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
@@ -227,15 +253,28 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     if (!s) return;
     if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
-        s->pointer_seen=false; s->pointer_button_mode=POINTER_BUTTON_IDLE;
+        s->pointer_seen=false; s->pointer_pending=0;
+        s->pointer_button_mode=POINTER_BUTTON_IDLE;
         return;
     }
-    bool changed=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y ||
+    bool moved=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y);
+    bool changed=s->pointer_seen && (moved ||
         s->pointer_left!=left || s->pointer_right!=right);
     if (!s->pointer_seen && (left || right)) changed=true;
+    /* Capture edges at host events, including a complete click between
+     * source pad reads. A held button contributes only its initial edge. */
+    if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED) {
+        if (left && (!s->pointer_seen || !s->pointer_left)) s->pointer_pending|=THERON_PAD_I;
+        if (right && (!s->pointer_seen || !s->pointer_right)) s->pointer_pending|=THERON_PAD_II;
+    }
+    /* Moving after a released click supersedes its pending target. */
+    if (moved && !s->pointer_left && !s->pointer_right && !left && !right)
+        s->pointer_pending=0;
     s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
     s->pointer_left=left; s->pointer_right=right;
-    if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,left,right);
+    if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,
+        left || (s->pointer_pending&THERON_PAD_I),
+        right || (s->pointer_pending&THERON_PAD_II));
 }
 
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,

@@ -14555,3 +14555,15 @@ parameter reader now reach $42F2 on original JP and US media.
 
 - Execute the $41D8 comparison loop and return to $42FB on original JP and US
   media, preserving the live stack and branch timing.
+## 2026-12-18 — verify regional dispatch and repeated CD reads
+
+Paired original-media held-Run tests reach JP $5800 and US $5786 after
+the regional helper and word test. Idle tests verify the repeated CD return
+through $3142 and the next $E009 call with the observed $6C–$6F mapping and caller frames. The native
+debug output reports frame rate and stop state.
+
+## 2026-12-18 — preserve short mouse clicks
+
+Host button edges survive cursor steering and are consumed on the source
+button-nibble read. Focus loss and keyboard takeover cancel pending steering.
+Focused tests cover clicks between samples and physical button holds.

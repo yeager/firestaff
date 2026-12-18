@@ -3456,3 +3456,8 @@ and US media. Use the native debug snapshot to inspect remaining stops.
 
 Continue the live $42FB stage dispatch and verify the resulting scene and
 keyboard and mouse interaction on original JP and US media.
+## 2026-12-18 — continue the regional scene dispatch
+
+The held-Run path reaches JP $5800 and US $5786 on original media. Continue
+the live regional loop and the next idle-bank $E009 return. Verify dungeon scanout
+and keyboard and mouse interaction before declaring native play complete.

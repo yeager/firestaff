@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_cold_startup_colors.h"
@@ -2067,8 +2068,8 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
               theron_v1_scene_cold_bus_read(&t->host->bus,
                 (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+4u)),&outer_hi) &&
               outer_lo==0x41 && outer_hi==0x31) ||
-             (lo==0xfa && hi==0x32 && t->host->bus.mpr[2]==0x80 &&
-              t->host->bus.mpr[3]==0x68 &&
+             (lo==0xfa && hi==0x32 &&
+              theron_v1_syscard_cd_stage_bank(&t->host->bus) &&
               theron_v1_scene_cold_bus_read(&t->host->bus,
                 (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+3u)),&outer_lo) &&
               theron_v1_scene_cold_bus_read(&t->host->bus,

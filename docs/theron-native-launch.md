@@ -578,3 +578,16 @@ an instruction is executed.
 The stage palette returns through $42F8 to the $41D8 comparison loop. The
 single-byte and two-byte comparisons use the live source table and stack.
 Original JP and US held-Run tests reach $42FB.
+
+Native `--debug` also reports the frame count, master clock and elapsed wall
+time every 120 frames. Wall time includes pauses and host delays.
+
+The live held-Run path continues through the $42FB comparison return, the
+bank selection and the regional helper at JP $5729 or US $56AF. Paired
+original-media tests reach JP $5800 and US $5786 through the nested pointer. The idle path also exercises
+the repeated CD read with its $6C–$6F bank mapping and verifies the enclosing
+caller frames, then reaches the next $E009 call via $4EF4 and $3879. Full dungeon play remains unverified.
+
+Short host clicks are retained until the game reads the button nibble, including
+presses and releases between source pad samples. Keyboard takeover, focus loss
+and invalidated cursor targets cancel a pending steered click.

@@ -565,13 +565,27 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return fail(b);
             bool original_caller=v[2]==0x40 && v[3]==0x48;
             bool descriptor_caller=false, stage_caller=false;
+            /* The idle transfer can retain the selected CD bank $6C.
+             * Its $3141 caller frame distinguishes this path from other
+             * uses of the same RAM service. */
+            bool idle_bank=h->bus.mpr[3]==0x6c && h->bus.mpr[4]==0x6d &&
+                h->bus.mpr[5]==0x6e && h->bus.mpr[6]==0x6f;
             if (v[2]==0xfa && v[3]==0x32 && h->bus.mpr[2]==0x80 &&
-                h->bus.mpr[3]==0x68) {
+                (h->bus.mpr[3]==0x68 || idle_bank)) {
                 uint8_t call[3];
                 for (unsigned i=0;i<3;i++)
                     if (!theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x32f8u+i),&call[i]))
                         return fail(b);
-                stage_caller=call[0]==0x20 && call[1]==0x3e && call[2]==0x38;
+                bool parent=true;
+                if (h->bus.mpr[3]==0x6c) {
+                    uint8_t lo,hi;
+                    parent=theron_v1_scene_cold_bus_read(&h->bus,
+                        (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+5u)),&lo) &&
+                        theron_v1_scene_cold_bus_read(&h->bus,
+                        (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+6u)),&hi) &&
+                        lo==0x41 && hi==0x31;
+                }
+                stage_caller=parent && call[0]==0x20 && call[1]==0x3e && call[2]==0x38;
             }
             if (v[2]==0xf7 && v[3]==0x36 && h->bus.mpr[2]==0x80) {
                 uint8_t call[3];

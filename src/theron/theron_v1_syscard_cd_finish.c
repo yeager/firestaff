@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
@@ -22,7 +23,9 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     if (theron_v1_syscard_cdda_play_caller(b,sp,off)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
     if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
-        frame(b,sp,off+4u,0xf7,0x36) && frame(b,sp,off+6u,0x41,0x31))
+        (frame(b,sp,off+4u,0xf7,0x36) ||
+         (theron_v1_syscard_cd_stage_bank(b) && frame(b,sp,off+4u,0xfa,0x32))) &&
+        frame(b,sp,off+6u,0x41,0x31))
         return true;
 
     /* $3840 calls $E009. The descriptor caller is $36F5 ->
@@ -30,9 +33,9 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0xf7,0x36) &&
         frame(b,sp,off+4u,0x41,0x31)) return true;
 
-    /* $383E called directly by $483E. */
+    /* $383E called by $483E or the banked $32F8 path. */
     if (frame(b,sp,off,0x42,0x38) && (frame(b,sp,off+2u,0x40,0x48) ||
-         (b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+         (theron_v1_syscard_cd_stage_bank(b) &&
           frame(b,sp,off+2u,0xfa,0x32) && frame(b,sp,off+4u,0x41,0x31))))
         return true;
 

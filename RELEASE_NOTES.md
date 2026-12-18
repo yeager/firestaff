@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Advance native Theron regional scene dispatch and correct repeated CD reads
+  on the idle bank. Add native frame timing diagnostics. Dungeon play remains
+  under development.
+- Preserve short native Theron mouse clicks until the source reads the buttons.
+
 - Correct native Theron raster IRQ sampling and speed up boot instruction lookup.
 
 - Advance native Theron stage parameters and improve PSG balance, noise and LFO timing.

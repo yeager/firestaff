@@ -403,8 +403,14 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+3u)),&ol) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+4u)),&oh) &&
             sl==0xe4 && sh==0x4b);
-        if (ol==0xd7 && oh==0x49)
-            BREQ(b->mpr[3]==0x68 && theron_v1_native_stage_root_frame(b,cpu->sp,4));
+        if (ol==0xd7 && oh==0x49) {
+            /* The idle scene has the same command frame in the $6C RAM
+             * bank. Its enclosing stage stack still owns the return. */
+            bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
+                b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+            BREQ((b->mpr[3]==0x68 || idle_bank) &&
+                theron_v1_native_stage_root_frame(b,cpu->sp,4));
+        }
         else if (ol==0xf4 && oh==0x42)
             BREQ(b->mpr[3]==0x68 && theron_v1_native_stage_root_frame(b,cpu->sp,4));
         else {
@@ -417,7 +423,9 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
         (cpu->pc>=0x3692u && cpu->pc<=0x369eu)) {
         uint8_t sl,sh;
         unsigned off=cpu->pc>=0x3692u ? 2u : 0u;
-        BREQ(b->mpr[3]==0x68 &&
+        bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
+            b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+        BREQ((b->mpr[3]==0x68 || (idle_bank && frame(b,cpu->sp,off,0x41,0x31))) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+1u)),&sl) &&
             rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+off+2u)),&sh) &&
             sl==0x41 && sh==0x31);
@@ -1868,11 +1876,15 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             stage49_frame(b,cpu->sp,2,0x4bd4) &&
             stage_zero_frame(b,cpu->sp,4,0xf4,0x42)) off=6;
         else if (stage49_frame(b,cpu->sp,0,0x4f49) &&
+            stage49_frame(b,cpu->sp,2,0x4304)) off=5;
+        else if (stage49_frame(b,cpu->sp,0,0x4f49) &&
             stage49_frame(b,cpu->sp,2,0x42e7)) off=4;
         else if (direct) off=6;
         else if (!lookup && !transfer) return false;
         else if (stage49_frame(b,cpu->sp,4,0x49d7)) {
-            if (transfer && b->mpr[3]!=0x68) return false;
+            bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
+                b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+            if (transfer && b->mpr[3]!=0x68 && !idle_bank) return false;
             off=6;
         } else if (transfer && stage49_frame(b,cpu->sp,4,0x4bd4) &&
                    stage49_frame(b,cpu->sp,6,0x42f4)) {
@@ -1896,6 +1908,7 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             else return false;
         } else if (stage49_frame(b,cpu->sp,0,0x444e) &&
                    stream_parent(b,cpu->sp,2)) off=4;
+        else if (stage49_frame(b,cpu->sp,0,0x4304)) off=3;
         else if (stage49_frame(b,cpu->sp,0,0x42e7)) off=2;
         else return false;
     } else if (pc>=0x4bd2u && pc<=0x4be5u) {
@@ -1975,7 +1988,8 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
     case 0x4f54: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x4f5d:
         if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x42e7) ? 0x42e7 :
-            stage49_frame(b,c.sp,0,0x444e) ? 0x444e : 0x4bd4))
+            stage49_frame(b,c.sp,0,0x444e) ? 0x444e :
+            stage49_frame(b,c.sp,0,0x4304) ? 0x4304 : 0x4bd4))
             return false;
         n=7; break;
     default: return false;
@@ -2060,7 +2074,10 @@ bool theron_v1_native_stage_3879_step(TheronV1SceneColdMappedBus *b,
     if ((sub && !stage49_frame(b,cpu->sp,0,0x387d)) ||
         !stage49_frame(b,cpu->sp,off,0x4f0d) ||
         !stage49_frame(b,cpu->sp,off+2u,0x4be4)) return false;
-    if (b->mpr[3]==0x68 && stage49_frame(b,cpu->sp,off+4u,0x42f4)) off+=6u;
+    bool idle_bank=b->mpr[3]==0x6c && b->mpr[4]==0x6d &&
+        b->mpr[5]==0x6e && b->mpr[6]==0x6f;
+    if (idle_bank && stage49_frame(b,cpu->sp,off+4u,0x49d7)) off+=6u;
+    else if (b->mpr[3]==0x68 && stage49_frame(b,cpu->sp,off+4u,0x42f4)) off+=6u;
     else if (b->mpr[3]==0x68 && stage49_frame(b,cpu->sp,off+4u,0x49d7)) off+=6u;
     else if ((b->mpr[3]==0x81 || b->mpr[3]==0x68) && stage49_frame(b,cpu->sp,off+4u,0x445d) &&
              stream_parent(b,cpu->sp,off+6u)) off+=8u;
