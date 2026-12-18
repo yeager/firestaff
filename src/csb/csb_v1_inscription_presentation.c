@@ -2483,9 +2483,9 @@ int csb_v1_f31j_creature_name_scroll(uint8_t *text, size_t capacity, int creatur
         "\033GAZER", "\033HELL\n\033HOUND", "\033RUSTER", "\033SCREAMER",
         "\033ROCKPILE", "\033RIVE", "\033STONE\n\033GOLEM", "\033MUMMY",
         "\033BLACK\n\033FLAME", "\033SKELETON", "\033COUATL", "\033MON VEXIRK",
-        "\033ARMOURED\n\033WORM", "\033ANT MAN", "\033MUNCHER",
-        "\033DETH\n\033KNIGHT", "\033ZYTAZ", "\033WATER\n\033ELEMENTAL",
-        "\033GREATER\n\033OITU", "\033VIPER\n\033DEMON", "\033LORD CHAOS",
+        "\033ARMOURED\nWORM", "\033ANT MAN", "\033MUNCHER",
+        "\033DETH\nKNIGHT", "\033ZYTAZ", "\033WATER\nELEMENTAL",
+        "\033GREATER\nOITU", "\033VIPER\nDEMON", "\033LORD CHAOS",
         "\033RED DRAGON", "\033LORD ORDER", "\033GREY LORD"
     };
     static const uint8_t no_creature[] = {

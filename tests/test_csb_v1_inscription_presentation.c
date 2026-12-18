@@ -1343,6 +1343,19 @@ int main(void)
         check(csb_v1_f31j_creature_name_scroll(empty, sizeof(empty), -1) &&
               !memcmp(empty, no_creature, sizeof(no_creature)),
               "F31J F0805 uses Japanese no-creature text");
+        {
+            static const int types[] = {15, 18, 20, 21, 22};
+            static const char *const expected_names[] = {
+                "\033ARMOURED\nWORM", "\033DETH\nKNIGHT", "\033WATER\nELEMENTAL",
+                "\033GREATER\nOITU", "\033VIPER\nDEMON"
+            };
+            for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); ++i) {
+                uint8_t name[64] = "CREANAME";
+                check(csb_v1_f31j_creature_name_scroll(name, sizeof(name), types[i]) &&
+                      !strcmp((const char *)name, expected_names[i]),
+                      "F31J F0805 preserves the source font on second lines");
+            }
+        }
         check(!csb_v1_f31j_creature_name_scroll(short_text, sizeof(short_text), 0) &&
               !strcmp((const char *)short_text, "CREANAME"),
               "F31J F0805 preserves text when capacity is insufficient");
