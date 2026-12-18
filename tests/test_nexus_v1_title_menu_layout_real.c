@@ -189,6 +189,9 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
     const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
     static uint8_t work[0x100000], captured[0x80000], vram[0x80000], saved_vram[0x80000];
     static uint8_t captured_cram[0x1000], cram[0x1000], title[112216];
+    static uint8_t fbs[0x80000], display_vram[0x80000];
+    const char *fbs_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_FBS");
+    const char *display_path = getenv("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM");
     static Nexus_V1_SceneVdp1WordSurface actual, reference, batched, saved_batch;
     Nexus_V1_TitleMenuLayoutSprite sprites[5];
     Nexus_V1_SceneVdp1RasterState state = {0};
@@ -197,7 +200,12 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
     uint16_t colours[5];
     uint8_t descriptors[50], invalid[50];
     size_t i;
-    if (!cram_path) return 1;
+    if (!cram_path) return !fbs_path && !display_path;
+    if ((fbs_path || display_path) && (!fbs_path || !display_path ||
+        !read_pinned(fbs_path, fbs, sizeof(fbs),
+            "36aa629d944a26934138377b92ecd33607b42e89152e81e6c57563a842f7f8b4") ||
+        !read_pinned(display_path, display_vram, sizeof(display_vram),
+            "ab689a754073922e123ad1ae49e128423be6cfe9d55c4278d97c07df9620c61c"))) return 0;
     if (!work_path || !vram_path || !title_path ||
         !read_pinned(work_path, work, sizeof(work),
             "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48") ||
@@ -289,8 +297,89 @@ static int check_assembled_menu(const uint8_t *dm, size_t dm_size)
                 vram, sizeof(vram), &head) || head != saved_head ||
             memcmp(vram, saved_vram, sizeof(vram))) return 0;
     }
-    return nexus_v1_title_menu_release_layout(sprites, 5, descriptors, sizeof(descriptors), 1,
-               vram, sizeof(vram), &head) && head == initial_head;
+    if (!nexus_v1_title_menu_release_layout(sprites, 5, descriptors, sizeof(descriptors), 1,
+            vram, sizeof(vram), &head) || head != initial_head) return 0;
+    {
+        unsigned int row, frame;
+        for (row = 0; row < 3; ++row) for (frame = 0; frame < 15; ++frame) {
+            Nexus_V1_SceneVdp1BatchReceipt batch;
+            if (!nexus_v1_title_menu_layout(dm, dm_size, row, frame, sprites, 5)) return 0;
+            memcpy(vram, captured, sizeof(vram));
+            memcpy(cram, captured_cram, sizeof(cram));
+            head = initial_head;
+            for (i = 0; i < 5; ++i) {
+                unsigned int id = sprites[i].sprite_id;
+                if (id >= 0x336U && id <= 0x344U) {
+                    colours[i] = (uint16_t)(((unsigned)captured[0x1566] << 8) | captured[0x1567]);
+                } else if (id >= 0x330U && id <= 0x335U) {
+                    size_t off = 0x1560U + (2U + (id - 0x330U) / 2U) * 32U + 6U;
+                    colours[i] = (uint16_t)(((unsigned)captured[off] << 8) | captured[off+1]);
+                } else return 0;
+            }
+            if (fbs_path && row == 0 && frame == 5) {
+                for (i = 0; i < 5; ++i) {
+                    size_t packet = 0x1560U + i * 32U;
+                    colours[i] = (uint16_t)(((unsigned)display_vram[packet+6] << 8) | display_vram[packet+7]);
+                }
+            }
+            if (!nexus_v1_title_menu_build_layout(sprites, 5, colours, title, sizeof(title),
+                    vram, sizeof(vram), &head, cram, sizeof(cram), descriptors,
+                    sizeof(descriptors))) return 0;
+            memset(&actual, 0, sizeof(actual));
+            memset(&batched, 0, sizeof(batched));
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+                actual.command_owner[i] = batched.command_owner[i] = UINT16_MAX;
+            state.command_index = 0;
+            for (i = 0; i < 5; ++i) {
+                Nexus_V1_TitleMenuSource source;
+                uint8_t packet[32] = {0};
+                if (!nexus_v1_title_menu_sprite_source(sprites[i].sprite_id, &source) ||
+                    !nexus_v1_title_menu_command_prefix(&sprites[i], descriptors + i * 10U,
+                        10, 1, 0, packet, 16)) return 0;
+                state.command_index = (uint16_t)i;
+                if (!nexus_v1_title_vdp1_bank_words(&actual, packet, sizeof(packet), title,
+                        sizeof(title), source.image_offset, 1, &state, &receipt)) return 0;
+            }
+            state.command_index = 0;
+            if (!nexus_v1_title_menu_vdp1_draw_words(&batched, sprites, 5, descriptors,
+                    sizeof(descriptors), 1, title, sizeof(title), cram, sizeof(cram),
+                    &state, &batch) || batch.commands != 5 ||
+                memcmp(&actual, &batched, sizeof(actual))) return 0;
+            if (fbs_path && row == 0 && frame == 5) {
+                size_t p, owned = 0, marker_owned = 0;
+                for (i = 0; i < 5; ++i) {
+                    Nexus_V1_TitleMenuSource source;
+                    uint8_t prefix[16];
+                    const uint8_t *packet = display_vram + 0x1560U + i * 32U;
+                    size_t texture = (size_t)(((unsigned)packet[8] << 8) | packet[9]) * 8U;
+                    if (!nexus_v1_title_menu_sprite_source(sprites[i].sprite_id, &source) ||
+                        !nexus_v1_title_menu_command_prefix(&sprites[i], descriptors + i * 10U,
+                            10, 1, 0, prefix, sizeof(prefix))) return 0;
+                    if (memcmp(prefix, packet, 2) || memcmp(prefix + 4, packet + 4, 4) ||
+                        memcmp(prefix + 10, packet + 10, 6) || texture > sizeof(display_vram) ||
+                        (size_t)source.width * source.height / 2U > sizeof(display_vram) - texture ||
+                        memcmp(display_vram + texture, title + source.image_offset,
+                            (size_t)source.width * source.height / 2U)) return 0;
+                }
+                for (p = 0; p < NEXUS_FB_W * NEXUS_FB_H; ++p) {
+                    size_t off = 0x40000U + ((p / NEXUS_FB_W) * 512U + p % NEXUS_FB_W) * 2U;
+                    if (batched.command_owner[p] >= 5U) continue;
+                    ++owned;
+                    marker_owned += batched.command_owner[p] < 2U;
+                    if (batched.words[p] != (uint16_t)(((unsigned)fbs[off] << 8) | fbs[off+1])) {
+                        fprintf(stderr, "word mismatch %zu: %04x %02x%02x owner %u\n", p,
+                            batched.words[p], fbs[off], fbs[off+1], batched.command_owner[p]); return 0;
+                    }
+                }
+                if (owned != 1451U || marker_owned != 382U) return 0;
+                printf("Menu VDP1 capture: %zu source-owned words match, including %zu marker words\n",
+                    owned, marker_owned);
+            }
+            if (!nexus_v1_title_menu_release_layout(sprites, 5, descriptors, sizeof(descriptors),
+                    1, vram, sizeof(vram), &head) || head != initial_head) return 0;
+        }
+    }
+    return 1;
 }
 
 static uint32_t expected_nbg_colour(const uint8_t *word);

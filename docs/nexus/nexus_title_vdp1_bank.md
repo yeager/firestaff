@@ -141,3 +141,12 @@ The optional title scene regression compares the combined path with separate
 composition steps and checks rejection with a damaged descriptor. Its menu
 descriptors are constructed for the test from the captured palette values.
 The caller still needs to establish the live descriptor and scene join.
+
+The retail regression also exercises all 45 combinations of selection and
+marker frame through the batch and individual draws. When
+`FIRESTAFF_NEXUS_YMIR_TITLE_FBS` and
+`FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM` are supplied together, it verifies
+the pinned display snapshots and joins the matching marker frame to the
+captured VDP1 commands and textures. All 1,451 source-owned framebuffer words
+match, including 382 marker words. The separate layout snapshot uses a
+different marker frame and cannot establish that framebuffer comparison.
