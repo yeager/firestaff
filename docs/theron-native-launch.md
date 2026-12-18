@@ -498,3 +498,5 @@ path is modeled.
 Original ZIPs with their canonical names
 are discovered directly under the data directory or its `theron` subdirectory.
 An explicit `--theron-native us|jp` selects a region.
+
+The $4CBF VDC control writes now return to $4860 on the held-Run path in both regions.

@@ -14485,3 +14485,5 @@ bank-$80 stream and $4CFE/$4D55 calls through the next $4CBF object on JP and US
 
 The CD drive now returns and clears the reference's 18-byte REQUEST SENSE
 response for a stopped-transport PAUSE error.
+
+The held-Run path executes the $4CBF VDC control writes and returns to $4860 on JP and US.

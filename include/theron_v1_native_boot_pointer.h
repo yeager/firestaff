@@ -176,3 +176,7 @@ bool theron_v1_native_stage_45f8_bank80_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_native_stage_4cfe_owns(uint16_t pc);
 bool theron_v1_native_stage_4cfe_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+
+bool theron_v1_native_stage_4cbf_owns(uint16_t pc);
+bool theron_v1_native_stage_4cbf_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);

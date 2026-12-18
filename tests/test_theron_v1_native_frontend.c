@@ -74,6 +74,7 @@ int main(int argc,char **argv)
         bool stage_product_end=false,stage_row=false,stage_bank80=false;
         bool stage_stream=false,stage_object=false,stage_object_return=false;
         bool stage_next_object=false,stage_next_return=false,stage_third_object=false;
+        bool stage_control_done=false,stage_control_return=false;
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -147,7 +148,9 @@ int main(int argc,char **argv)
             if (stage_object && pc==0x45feu) stage_object_return=true;
             if (stage_object_return && pc==0x4d55u) stage_next_object=true;
             if (stage_next_object && pc==0x45f0u) stage_next_return=true;
-            if (stage_next_return && pc==0x4cbfu) { stage_third_object=true; break; }
+            if (stage_next_return && pc==0x4cbfu) stage_third_object=true;
+            if (stage_third_object && pc==0x4ce2u) stage_control_done=true;
+            if (stage_control_done && pc==0x4860u) { stage_control_return=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -175,7 +178,7 @@ int main(int argc,char **argv)
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
             flags_done && flags_advance && command && indexed && stage_service && stage_transfer && stage_return && stage_copy && stage_bit_loop && stage_copy_return && stage_cd && stage_cd_return && stage_result && stage_next && stage_lookup && stage_append && stage_append_return && stage_wait && stage_wait_return && stage_record && stage_record_return &&
-            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object);
+            stage_far && stage_bank && stage_initializer && stage_init_call && stage_init_return && stage_setup && stage_shift_return && stage_next_call && stage_nested_call && stage_palette_return && stage_dynamic_return && stage_record_end && stage_product_end && stage_row && stage_bank80 && stage_stream && stage_object && stage_object_return && stage_next_object && stage_next_return && stage_third_object && stage_control_done && stage_control_return);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

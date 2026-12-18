@@ -3856,3 +3856,58 @@ bool theron_v1_native_stage_4cfe_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+
+/* $4CBF writes the live VDC control state through the hardware ports. */
+bool theron_v1_native_stage_4cbf_owns(uint16_t pc)
+{
+    switch(pc) {
+    case 0x4cbf: case 0x4cc1: case 0x4cc4: case 0x4cc7: case 0x4cc9: case 0x4ccb: case 0x4cce: case 0x4cd1: case 0x4cd4: case 0x4cd7: case 0x4cd9: case 0x4cdb: case 0x4cdd: case 0x4ce0: case 0x4ce2: return true;
+    default: return false;
+    }
+}
+bool theron_v1_native_stage_4cbf_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa9,0x40,0x8d,0xd9,0x27,0x8d,0xda,0x4d,0xc6,0x5a,0x3,0x13,0xad,0xda,0x27,0x8d,0x2,0x0,0xad,0xdb,0x27,0x8d,0x3,0x0,0x3,0x5,0xe7,0xf3,0xa5,0xf3,0x8d,0x2,0x0,0x64,0x5a,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 || b->mpr[7]!=0 ||
+        !theron_v1_native_stage_4cbf_owns(cpu->pc) ||
+        !stage_zero_frame(b,cpu->sp,0,0xd4,0x3a) ||
+        !stage_zero_frame(b,cpu->sp,7,0xf4,0x45) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,9)) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned i=c.pc-0x4cbfu,n;
+    uint8_t op=code[i],arg=i+1u<sizeof code ? code[i+1u] : 0,v;
+    unsigned len=op==0x8d || op==0xad ? 3u : op==0x60 ? 1u : 2u;
+    for (unsigned j=0;j<len;j++)
+        if (!rd(b,(uint16_t)(c.pc+j),&v) || v!=code[i+j]) return false;
+    switch(op) {
+    case 0xa9: c.a=arg; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xa5: if (!rd(b,(uint16_t)(0x2000u|arg),&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xad: if (!rd(b,(uint16_t)(arg|((uint16_t)code[i+2u]<<8)),&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x8d:
+        if (!wr(b,(uint16_t)(arg|((uint16_t)code[i+2u]<<8)),c.a)) return false;
+        c.pc+=3; n=5; break;
+    case 0xc6:
+        if (!rd(b,(uint16_t)(0x2000u|arg),&v) ||
+            !wr(b,(uint16_t)(0x2000u|arg),--v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0x03:
+        if (!b->storage.write_other ||
+            !b->storage.write_other(b->storage.other_context,0x1fe000u,arg)) return false;
+        c.pc+=2; n=4; break;
+    case 0xe7:
+        if (!rd(b,(uint16_t)(0x2000u|arg),&v) ||
+            !wr(b,(uint16_t)(0x2000u|arg),(uint8_t)(v|0x40u))) return false;
+        c.pc+=2; n=7; break;
+    case 0x64:
+        if (!wr(b,(uint16_t)(0x2000u|arg),0)) return false;
+        c.pc+=2; n=4; break;
+    case 0x60: if (!boot_return(b,&c,0x3ad4)) return false;
+        n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
