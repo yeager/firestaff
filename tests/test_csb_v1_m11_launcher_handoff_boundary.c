@@ -9810,13 +9810,14 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_action_row_geometry(&view, "A31M");
     expect_amiga_c005_credits_source_frame(
         &view, "A31M presents original C005 credits with the Amiga G0019 palette");
-    expect_amiga_c017_inventory_source_frame(
-        &view, "A31M inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_language_statistics(&view);
     expect_amiga_candidate_c026_source_frame(
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
+    /* F0355 requires a recruited, living champion. */
+    expect_amiga_c017_inventory_source_frame(
+        &view, "A31M inventory presents original Amiga C017 without a PC34 panel");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_inventory_slots(&view);
