@@ -9855,6 +9855,47 @@ static void test_native_d3_wall_parity(void)
     }
 }
 
+/* F31 F0116/F0117 use G2107 C13/C12 at C705/C706.
+ * F0128 installs the flipped opposite native bitmap on odd parity. */
+static void test_fmtowns_d3_side_wall_parity(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    static CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[121], aspects[121], screen[320 * 200], background[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_amiga_side_graphic;
+    cfg.floor_pit_geometry_callback = test_amiga_side_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 11, 11);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int parity = 0; parity < 2; ++parity) {
+        int party_y = 5 + parity;
+        for (int right = 0; right < 2; ++right) {
+            int x = right ? 180 : 20;
+            int material = (right != parity) ? 105 : 106;
+            memset(aspects, 1, sizeof(aspects));
+            memset(background, 0x55, sizeof(background));
+            cfg.viewport_pixels = background;
+            csb_v1_viewport_render_frame(&cfg, 0, 5, party_y);
+            memcpy(screen, background, sizeof(screen));
+            cfg.viewport_pixels = screen;
+            aspects[(party_y - 3) * 11 + 5 + (right ? 1 : -1)] = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 5, party_y);
+            check_int("fmtowns.d3.side.first", screen[60 * 320 + x],
+                      material - (parity ? 78 : 80));
+            check_int("fmtowns.d3.side.second", screen[60 * 320 + x + 1],
+                      parity ? material - 79 : background[60 * 320 + x + 1]);
+            check_int("fmtowns.d3.side.last", screen[60 * 320 + x + 3],
+                      material - (parity ? 80 : 78));
+        }
+    }
+}
+
 static void test_native_d2_outer_walls(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -10661,6 +10702,7 @@ int main(void)
     test_native_d3_teleporter_footprints();
     test_native_d2_outer_walls();
     test_native_d3_wall_parity();
+    test_fmtowns_d3_side_wall_parity();
     test_native_d0_field();
     test_f31_wall_parity_material();
     test_native_d0_wall_layout();

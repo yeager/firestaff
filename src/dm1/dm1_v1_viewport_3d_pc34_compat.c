@@ -4549,7 +4549,7 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
      * then call F0104 with that cached bitmap at the original zone. */
     if (state && state->fmtowns_background_parity && state->parity_flip) {
         switch (zone_index) {
-        case 702: case 703: case 707: case 708: case 710: case 711:
+        case 702: case 703: case 705: case 706: case 707: case 708: case 710: case 711:
         case 713: case 714: case 716: case 717:
             switch (graphic_index) {
             case 93: material_graphic = 94; break;
@@ -4560,6 +4560,8 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
             case 99: material_graphic = 98; break;
             case 100: material_graphic = 101; break;
             case 101: material_graphic = 100; break;
+            case 105: material_graphic = 106; break;
+            case 106: material_graphic = 105; break;
             case 103: material_graphic = 104; break;
             case 104: material_graphic = 103; break;
             default: break;
@@ -4588,6 +4590,8 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
           (zone_index == 717 && graphic_index == 93) ||
           (zone_index == 702 && graphic_index == 104) ||
           (zone_index == 703 && graphic_index == 103) ||
+          (zone_index == 705 && graphic_index == 106) ||
+          (zone_index == 706 && graphic_index == 105) ||
           (zone_index == 707 && graphic_index == 99) ||
           (zone_index == 708 && graphic_index == 98) ||
           (zone_index == 710 && graphic_index == 101) ||
@@ -4804,7 +4808,7 @@ static void dm1_viewport_3d_draw_d3_side_square(
          * G2107 bitmap before mirroring when G0076 is set. */
         const int swap = state->csb_native_wall_front_ornaments &&
                          state->parity_flip;
-        if (!state->native_floor_ceiling_parity ||
+        if ((!state->native_floor_ceiling_parity && !state->fmtowns_background_parity) ||
             !dm1_viewport_3d_draw_native_zone_graphic(
                 state, square, right ? 105 : 106, 0, right ? 706 : 705)) {
             dm1_viewport_3d_draw_selected_wall(state, wall_base,
