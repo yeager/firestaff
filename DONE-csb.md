@@ -3923,3 +3923,9 @@ The FM Towns and Amiga F0351 paths preserve the 11-character rank
 field from CEDTDATA.C before the separator and skill name. The focused
 champion-panel test passed on trv2 after reproducing the spacing failure.
 Original raster comparison remains open.
+
+The live M11 F31 entrance renderer now obtains its plan through the
+edition-aware host receipt, including the strip redraw after the viewport.
+A private original-media pixel assertion was added. The startup API tests
+and M11 syntax checks passed on trv2. The full original-media integration
+test remains unrun because a clean linked build needs more disk space.

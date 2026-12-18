@@ -22194,6 +22194,8 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
         const CSB_V1_StartupRuntimeSurface_PC34 *entrance =
             fmtowns_session ? &fmtowns_session->surfaces.surfaces[
                 CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34] : NULL;
+        CSB_V1_StartupHostFacts_PC34 render_facts;
+        CSB_V1_StartupPresentationReceipt_PC34 render_receipt;
         CSB_V1_StartupRenderState_PC34 render_state;
         CSB_V1_StartupRenderPlan_PC34 render_plan;
         CSB_V1_StartupRuntimeHostSurfaceReceipt_PC34 opening;
@@ -22206,20 +22208,25 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
             !entrance->decode_receipt.ended_at_record_boundary) return;
         if (state->csbState.startup_entrance_opening_active) {
             uint8_t micro_viewport[224 * 136];
-            memset(&render_state, 0, sizeof(render_state));
+            csb_v1_startup_host_facts_init_pc34(&render_facts);
             memset(&render_plan, 0, sizeof(render_plan));
             memset(&opening, 0, sizeof(opening));
-            render_state.entrance_active = 1;
-            render_state.entrance_source_step =
+            render_facts.entrance_active = 1;
+            render_facts.entrance_source_step =
                 state->csbState.startup_entrance_source_step;
-            render_state.opening_active = 1;
-            render_state.opening_delay_ticks =
+            render_facts.opening_active = 1;
+            render_facts.opening_delay_ticks =
                 state->csbState.startup_entrance_opening_delay_ticks;
-            render_state.opening_step =
+            render_facts.opening_step =
                 state->csbState.startup_entrance_opening_step;
-            if (!csb_v1_startup_source_render_plan_from_state_pc34(
-                    &render_state, &render_plan) ||
-                render_plan.surface !=
+            render_facts.boot_profile = state->csbBootProfile;
+            /* The native F31 source offsets belong to the selected edition.
+             * Preserve that identity through the same receipt used by CSB
+             * startup, including the subsequent strip redraw over C432. */
+            if (!csb_v1_startup_presentation_receipt_from_host_facts_pc34(
+                    &render_facts, &render_receipt)) return;
+            render_plan = render_receipt.render_plan;
+            if (render_plan.surface !=
                     CSB_V1_STARTUP_RENDER_ENTRANCE_OPENING_FRAME_PC34 ||
                 !csb_v1_boot_startup_runtime_host_surface_receipt_from_session_pc34(
                     (CSB_V1_StartupRuntimeAssetSession_PC34 *)fmtowns_session,

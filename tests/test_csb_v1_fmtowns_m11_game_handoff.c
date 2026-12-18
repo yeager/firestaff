@@ -3665,6 +3665,7 @@ int main(void)
     unsigned int tick;
     int result;
     int door_frame_seen = 0;
+    int native_door_offset_seen = 0;
     int entrance_micro_viewport_seen = 0;
     int live_frame_nonblack = 0;
     uint32_t live_viewport_hash = 0u;
@@ -5614,6 +5615,26 @@ int main(void)
         (void)M11_GameView_AdvanceIdleTick(&view);
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
+            view.csbState.startup_entrance_opening_step == 2) {
+            const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+                (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
+                    view.csbStartupRuntimeAssetSession;
+            const CSB_V1_StartupRuntimeSurface_PC34 *left =
+                session ? &session->surfaces.surfaces[
+                    CSB_V1_STARTUP_RUNTIME_SURFACE_OPENING_LEFT_PC34] : NULL;
+            int matches = left && left->pixels && left->width >= 40 && left->height >= 161;
+            /* Outside C432, compare the live F31 strip with C002 at the
+             * source offset 2 * M075_BITMAP_BYTE_COUNT(2, 4). */
+            for (int y = 0; matches && y < 161; ++y)
+                for (int x = 0; x < 32; ++x)
+                    if ((framebuffer[(30 + y) * 320 + x] & 15u) !=
+                        (left->pixels[y * left->width + x + 8] & 15u)) {
+                        matches = 0;
+                        break;
+                    }
+            native_door_offset_seen |= matches;
+        }
+        if (view.csbState.startup_entrance_opening_active &&
             view.csbState.startup_entrance_opening_step > 0 &&
             memcmp(framebuffer,
                    ((const CSB_V1_StartupRuntimeAssetSession_PC34 *)
@@ -5651,6 +5672,8 @@ int main(void)
     }
     CHECK(door_frame_seen,
           "F31 Prison transition draws a source-owned C002/C003 door frame");
+    CHECK(native_door_offset_seen,
+          "F31 live entrance draws C002 with the native step-two source offset");
     CHECK(entrance_micro_viewport_seen,
           "F31 opening replaces C004's red placeholder with F0797/F0128 C255 viewport");
     CHECK(!view.csbState.startup_entrance_active && view.csbState.level_loaded,
