@@ -1,5 +1,23 @@
 #include "theron_v1_vdc_display_clock.h"
 
+/* PCE Fast DrawSprites counts 16-pixel SAT units, including those
+ * horizontally off screen. A 32-pixel sprite consumes two units. */
+static bool sprite_overflow(const Theron_V1_VdcDevice *d,unsigned row)
+{
+    static const unsigned height[4]={16,32,64,64};
+    unsigned units=0;
+    for (unsigned i=0;i<64u;++i) {
+        const uint8_t *s=d->sat+i*8u;
+        unsigned y=((unsigned)s[0]|((unsigned)s[1]<<8))&0x3ffu;
+        unsigned flags=(unsigned)s[6]|((unsigned)s[7]<<8);
+        int delta=(int)row-((int)y-0x40);
+        if (delta<0 || (unsigned)delta>=height[(flags>>12)&3u]) continue;
+        units+=(flags&0x100u)?2u:1u;
+        if (units>16u) return true;
+    }
+    return false;
+}
+
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
     Theron_V1_VdcDevice *device)
 {
@@ -50,6 +68,14 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
         if (clock->raster_count_valid && (clock->device->ports.registers[5]&4u) &&
             rcr>=0x40u && clock->raster_count==rcr-0x40u) {
             clock->status|=0x04u;
+            clock->irq_asserted=true;
+        }
+        /* Sprite overflow is generated during active sprite drawing,
+         * even when the host does not render this frame. */
+        if (!clock->dma_burst && dc>=first && dc-first<clock->scan.display_height &&
+            (clock->device->ports.registers[5]&0x42u)==0x42u &&
+            sprite_overflow(clock->device,dc-first)) {
+            clock->status|=0x02u;
             clock->irq_asserted=true;
         }
         if (event & THERON_V1_SCAN_VBLANK) clock->vblank_phase=1;

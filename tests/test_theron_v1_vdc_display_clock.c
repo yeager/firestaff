@@ -15,6 +15,39 @@ static int begin_line(TheronV1VdcDisplayClock *clock)
     }
     return event;
 }
+/* Constructed SAT vectors exercise the PCE Fast DrawSprites unit limit.
+ * No game data is represented by these hardware boundary cases. */
+static void overflow_case(Theron_V1_VdcDevice *vdc, unsigned count,
+    bool wide, uint16_t cr, unsigned sy, bool expected)
+{
+    TheronV1VdcDisplayClock clock={0};
+    uint8_t status=0xff;
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[5]=cr;
+    for (unsigned i=0;i<count;++i) {
+        uint8_t *sat=vdc->sat+i*8u;
+        sat[0]=(uint8_t)sy;
+        sat[1]=(uint8_t)(sy>>8);
+        sat[2]=0xff; sat[3]=3; /* Offscreen X still counts. */
+        sat[7]=wide ? 1u : 0u;
+    }
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<5;++line) {
+        assert(begin_line(&clock)==0);
+        assert(!clock.irq_asserted && !clock.status);
+        assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+    }
+    assert(begin_line(&clock)==0);
+    assert(((clock.status&2u)!=0)==expected);
+    assert(clock.irq_asserted==expected);
+    assert(theron_v1_vdc_display_status_read(&clock,&status));
+    assert(status==(expected?2u:0u) && !clock.irq_asserted);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+}
+
 int main(void)
 {
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc),*other=calloc(1,sizeof *other);
@@ -369,6 +402,13 @@ int main(void)
     assert(!theron_v1_vdc_display_write(&clock,3,0x56));
     assert(vdc->dma.running && vdc->ports.registers[0]==2);
     assert(!clock.irq_asserted && !clock.status);
+    overflow_case(vdc,16,false,0x42,0x40,false);
+    overflow_case(vdc,17,false,0x42,0x40,true);
+    overflow_case(vdc,8,true,0x42,0x40,false);
+    overflow_case(vdc,9,true,0x42,0x40,true);
+    overflow_case(vdc,17,false,0x40,0x40,false); /* IRQ disabled */
+    overflow_case(vdc,17,false,0x02,0x40,false); /* Sprites disabled */
+    overflow_case(vdc,17,false,0x42,0x41,false); /* Next row */
     free(other);free(vdc);
     puts("PASS: VDC scan status timing");
     return 0;

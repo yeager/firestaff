@@ -124,6 +124,15 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==63) r=loaded_stage_record_36fc(&b,cpu,cycles);
     if (owner==64) r=loaded_stage_record_3719(&b,cpu,cycles);
     if (owner==65) r=loaded_stage_record_3672(&b,cpu,cycles);
+    if (owner==83 || owner==84) {
+        static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
+        memcpy(cd+24u*8192u,mem+0x4000,8192);
+        b.storage.cd_ram=cd;
+        bool jp=cpu->pc>=0x5b44u;
+        r=owner==83 ? loaded_loop_list_choice_output(&b,cpu,cycles,jp) :
+                      loaded_loop_list_choice_output_prefix(&b,cpu,cycles,jp);
+    }
+    if (owner==66) r=loaded_stage_stream_test(&b,cpu,cycles);
     if (owner==44) {
         static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
         memcpy(cd+25u*8192u,mem+0x6000,8192);
@@ -201,7 +210,7 @@ def compile_stage(source, loaded_source, ad_source, pause_source, joy_source, in
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","stage_record_decode_frame","loaded_stage_record_3656","loaded_stage_record_36fc","stage_record_3719_valid","loaded_stage_record_3719","loaded_stage_record_3672","loaded_stage_record_35f6","loaded_stage_record_bank_swap","loaded_stage_record_map_next","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
+        ("compare","stage_record_saved_bank","stage_record_decode_frame","loaded_stage_record_3656","loaded_stage_record_36fc","stage_record_3719_valid","loaded_stage_record_3719","loaded_stage_record_3672","loaded_stage_record_35f6","loaded_stage_record_bank_swap","loaded_stage_record_map_next","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far","loaded_stage_stream_test"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -213,6 +222,11 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 { return boot_pop(b,c,v); }
 """
     helpers += cpu_model.extract(loaded,"pull_frame") + "\n"
+    # These owners read the live CD window and validate the full caller.
+    helpers += "\n".join(cpu_model.extract(loaded,name) for name in
+        ("loaded_cd_code_matches","loaded_loop_mapping",
+         "loaded_loop_regional_root","loaded_loop_outer",
+         "loaded_loop_list_choice_output","loaded_loop_list_choice_output_prefix")) + "\n"
     code = SHIM.replace("SOURCE_PATH", json.dumps(str(source.resolve()))).replace(
         "LOADED_OWNER", helpers + function)
     cmd = shlex.split(cc) + ["-O2", "-fvisibility=hidden", "-ffunction-sections",
@@ -2384,6 +2398,90 @@ def verify_panel_vdc(dll, track, edition):
 
 
 
+def verify_choice_output(dll,track,edition):
+    jp=edition=="jp"
+    start=(224+0x3e7 if jp else 225+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                              for a in range(start,start+8192))
+    base,sub,callee,resume=(0x5b44,0x5b53,0x5ca7,0x59e3) if jp else (
+                          0x5ac2,0x5ad1,0x5c25,0x5961)
+    assert image[base:base+15]==bytes.fromhex(
+        "20 53 5b 68 85 1b 68 85 1a 20 7a 4f 4c e3 59" if jp else
+        "20 d1 5a 68 85 1b 68 85 1a 20 7a 4f 4c 61 59")
+    assert image[sub:sub+12]==bytes.fromhex(
+        "a0 0e b1 18 a8 b2 1a 91 0c 20 a7 5c" if jp else
+        "a0 0e b1 18 a8 b2 1a 91 0c 20 25 5c")
+    assert image[0x4313:0x4319]==bytes.fromhex(
+        "20 29 57 4c f5 40" if jp else "20 af 56 4c f5 40")
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)
+    count=0
+    # Controlled pointer inputs refer to authenticated code bytes. This is
+    # an instruction fixture, not a reconstructed gameplay state.
+    for ptr in (base,sub,base-0x40):
+      mem=image.copy(); sp=0xe0
+      stack(mem,sp,[(2,0x578a if jp else 0x5710),(4,0x1260),
+                    (6,0x8a27),(8,0x4315),(10,0x42bc),(12,0x429c),(14,0x4d60)])
+      mem[0x2100|((sp+1)&255)]=0x60
+      mem[0x2100|((sp+2)&255)]=0xa5
+      mem[0x2018:0x201a]=bytes((ptr&255,ptr>>8))
+      mem[0x201a:0x201c]=bytes((sub&255,sub>>8))
+      mem[0x200c:0x200e]=bytes((0,0x30))
+      cpu=cpu_model.CPU(base,0x60,3,15,0,sp); mpr=mapping()
+      for _ in range(32):
+        pc=cpu.pc
+        if pc==callee:
+            # The nested callee and the remainder of the enclosing
+            # subroutine are outside these owners. Check their real return
+            # words and resume the separately verified caller.
+            for expected in (sub+11,base+2):
+                lo=mem[0x2100|((cpu.sp+1)&255)]
+                hi=mem[0x2100|((cpu.sp+2)&255)]
+                assert lo|hi<<8==expected
+                cpu.sp=(cpu.sp+2)&255; cpu.pc=((lo|hi<<8)+1)&65535
+            continue
+        if pc==0x4f7a:
+            lo=mem[0x2100|((cpu.sp+1)&255)]
+            hi=mem[0x2100|((cpu.sp+2)&255)]
+            assert lo|hi<<8==base+11
+            cpu.sp=(cpu.sp+2)&255; cpu.pc=((lo|hi<<8)+1)&65535
+            continue
+        if pc==resume: break
+        owner=83 if base<=pc<=base+12 else 84
+        assert owner==83 or sub<=pc<=sub+9, f"unexpected output PC {pc:04x}"
+        compare_tail(dll,mem,cpu,mpr,owner); count+=1
+      else: raise AssertionError("choice output did not resume")
+      assert cpu.sp==(sp+2)&255 and mem[0x201a:0x201c]==bytes((0xa5,0x60))
+    # Each owner must reject source, mapping and nested/outer frame
+    # mutations before changing CPU, memory, mapping or cycle output.
+    for pc,owner in ((base,83),(sub,84)):
+      for fault in ("code","operand","frame","caller","outer","root-code","bank","flags"):
+        mem=image.copy(); sp=0xe0; mpr=mapping()
+        if owner==83:
+            stack(mem,sp,[(2,0x578a if jp else 0x5710),(4,0x1260),(6,0x8a27),
+                          (8,0x4315),(10,0x42bc),(12,0x429c),(14,0x4d60)])
+            frame,outer=2,8
+        else:
+            stack(mem,sp,[(0,base+2),(4,0x578a if jp else 0x5710),(6,0x1260),
+                          (8,0x8a27),(10,0x4315),(12,0x42bc),(14,0x429c),(16,0x4d60)])
+            frame,outer=0,10
+        if fault=="code": mem[pc]^=1
+        elif fault=="operand": mem[pc+2]^=1
+        elif fault=="frame": mem[0x2100|((sp+frame+1)&255)]^=1
+        elif fault=="caller": mem[0x2100|((sp+(8 if owner==83 else 4)+1)&255)]^=1
+        elif fault=="outer": mem[0x2100|((sp+outer+3)&255)]^=1
+        elif fault=="root-code": mem[0x4313]^=1
+        elif fault=="bank": mpr[3]^=1
+        cpu=cpu_model.CPU(pc,0x60,3,15,0x20 if fault=="flags" else 0,sp)
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,owner)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, (pc,fault)
+    print(f"{edition}: {count} choice-output instruction comparisons and guard mutations passed")
+
+
+
+
 def verify_slot_dispatch(dll, track, edition):
     base=((224 if edition=="jp" else 225)+0x3e7)*2048
     image=bytearray(65536)
@@ -3070,6 +3168,64 @@ def verify_bank_swap(dll,track,edition):
         assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old_mpr and n.value==999, (hex(pc),fault)
     print(f"{edition}: {count} $3625/$329B/$3583 instruction, mapping and stack comparisons; mutation guards passed")
 
+def verify_signal_dispatch(dll, track, edition):
+    """Compare the two $46B8 paths using the authenticated bank-$80 code.
+
+    The stream byte and outer frame are controlled instruction-test inputs.
+    The two external calls are checked at their actual JSR boundaries.
+    """
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+8192))
+    palette=0x5e7d if jp else 0x5e4d
+    code=bytes.fromhex("c8 b1 1c d0 07 a9 13 20 b7 3a 80 03 20")
+    code+=palette.to_bytes(2,"little")+bytes.fromhex("4c f5 40")
+    assert image[0x46b8:0x46ca]==code
+    assert image[0x42f6]==(0x57 if jp else 0x27)
+    comparisons=0
+    def setup(value):
+        mem=image.copy()
+        stack(mem,0xe0,[(0,0x42bc),(2,0x429c),(4,0x2468),(6,0x401d)])
+        mem[0x201c:0x201e]=bytes.fromhex("00 22")
+        mem[0x2201]=value
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+    for value,target in ((0,0x3ab7),(1,palette),(0x80,palette),(0xff,palette)):
+        mem=setup(value); mpr=mapping()
+        cpu=cpu_model.CPU(0x46b8,0x6a,0x6a,0,0,0xe0)
+        for _ in range(10):
+            if cpu.pc==target: break
+            compare_tail(dll,mem,cpu,mpr,66); comparisons+=1
+        else: raise AssertionError(f"signal call not reached: {cpu.pc:04x}")
+        raw=mem[0x2100|((cpu.sp+1)&255)] | (mem[0x2100|((cpu.sp+2)&255)]<<8)
+        assert raw==(0x46c1 if not value else 0x46c6)
+        assert cpu.sp==0xde
+        # The external owner is tested separately. Resume at the authentic
+        # return address, preserving its caller's stack and live registers.
+        cpu.sp=(cpu.sp+2)&255; cpu.pc=raw+1
+        if not value:
+            compare_tail(dll,mem,cpu,mpr,66); comparisons+=1
+            assert cpu.pc==0x46c7
+        compare_tail(dll,mem,cpu,mpr,66); comparisons+=1
+        assert cpu.pc==0x40f5
+    for problem in ("code","region","frame","outer","bank"):
+        mem=setup(0); mpr=mapping()
+        cpu=cpu_model.CPU(0x46b8,0x6a,0x6a,0,0,0xe0)
+        if problem=="code": mem[0x46bc]^=1
+        elif problem=="region": mem[0x42f6]^=1
+        elif problem=="frame": mem[0x21e1]^=1
+        elif problem=="outer": mem[0x21e7]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(n),mpr,66)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, problem
+    print(f"{edition}: {comparisons} $46B8 dispatch comparisons and guard rejection passed")
+
+
 def main():
     root=Path(__file__).resolve().parents[2]
     p=argparse.ArgumentParser(description=__doc__)
@@ -3117,6 +3273,7 @@ def main():
         verify_panel_render_prefix(dll,track,a.edition)
         verify_panel_scale(dll,track,a.edition)
         verify_panel_vdc(dll,track,a.edition)
+        verify_signal_dispatch(dll,track,a.edition)
         verify_pad_far_frames(dll,track,a.edition)
         verify_slot_dispatch(dll,track,a.edition)
         verify_alternate_record_frames(dll,track,a.edition)
@@ -3133,5 +3290,6 @@ def main():
         verify_decode_frame_layouts(dll,a.edition)
         verify_live_vdc_transfer(dll,track,a.edition)
         verify_live_stage_remap(dll,track,a.edition)
+        verify_choice_output(dll,track,a.edition)
 if __name__=="__main__":
     main()

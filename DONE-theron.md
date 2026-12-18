@@ -15089,6 +15089,16 @@ read DMA word, destination overlap, IRQ acknowledgement and unavailable sources.
 The ordered original JP and US replays continue from $3142 through the
 mapper calls to $4101 with the expected live stack and bank mapping.
 
+Both editions continue through the $46B8 stream test and regional palette
+call to $46C7. Source comparisons cover the zero and nonzero branches.
+
 VRR increments MARR on the high-byte read using the live increment setting.
 Tests cover partial writes, address wrap and unavailable VRAM. Strict input
 replay tests require each scheduled gameplay-port event to be sampled.
+
+The selected-list output continues through the regional $5B44/$5AC2 caller
+and its nested record prefix. Original-media replay checks the live stack at
+the next call boundary.
+
+The VDC display clock latches sprite overflow and its IRQ when enabled. Tests
+cover the 16-unit limit, wide sprites and horizontally offscreen entries.

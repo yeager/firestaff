@@ -1037,7 +1037,16 @@ DMA/VWR overlap at frame 2972.
 The ordered JP and US ZIP checks continue from $3142 to $4101 and verify the
 live stack and bank mapping at the return handoffs.
 
+The ordered replay continues through $46B8 and the regional palette call to
+$46C7. The source verifier also checks the alternate bank-trampoline branch.
+
 VRR samples the address increment on the high-byte read. Initial MARR values
 outside mapped VRAM remain unsupported because their reference behavior is
 undefined. The `theron_v1_native_world_replay_jp` and `_us` tests check actual
 physical-pad reads for scheduled input. They do not establish dungeon movement.
+
+The `theron_v1_native_world_choice_jp` and `_us` checks follow the selected-list
+output to its nested record call using the scripted physical-pad path.
+
+Sprite overflow uses the active scanline's 16-pixel SAT units at the current
+scanline timing boundary. Sprite collision and subline timing remain open.

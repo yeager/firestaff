@@ -1421,6 +1421,17 @@ int main(int argc,char **argv)
         bool diagnostics=getenv("FIRESTAFF_THERON_WORLD_DIAGNOSTICS")!=NULL;
         unsigned stop=stimulus+30u;
         if (scripted && replay.end+30u>stop) stop=replay.end+30u;
+        const char *choice_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_OUTPUT");
+        if (choice_check && (!scripted || strcmp(choice_check,"1"))) {
+            fprintf(stderr,"WORLD choice output verification requires script mode and value 1\n");
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
+        const uint16_t choice_jp[]={0x5b44,0x5b53,0x5b55,0x5b57,0x5b58,0x5b5a,0x5b5c,0x5ca7};
+        const uint16_t choice_us[]={0x5ac2,0x5ad1,0x5ad3,0x5ad5,0x5ad6,0x5ad8,0x5ada,0x5c25};
+        unsigned choice_index=0;
+        bool choice_done=false;
         WorldPadTrace trace={0};
         trace.start=stimulus;
         const char *strict=getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY");
@@ -1437,6 +1448,25 @@ int main(int argc,char **argv)
         while (steps++<500000000u && frames<stop) {
             TheronV1NativeSnapshot snap={0};
             bool valid=theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid;
+            if (choice_check && valid && snap.mpr[2]==0x80 && snap.mpr[3]==0x68 &&
+                choice_index<sizeof choice_jp/sizeof choice_jp[0] &&
+                snap.cpu.pc==(jp ? choice_jp : choice_us)[choice_index]) {
+                if (choice_index==0u || choice_index==1u || choice_index==7u) {
+                    unsigned depth=choice_index==0u ? 2u : choice_index==1u ? 4u : 6u;
+                    const uint8_t expected[]={(uint8_t)(jp ? 0x8a : 0x10),(uint8_t)(jp ? 0x57 : 0x57)};
+                    for (unsigned j=0;j<2u;j++)
+                        assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+depth+j)]==expected[j]);
+                    if (choice_index==7u) {
+                        assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u)]==(jp ? 0x5e : 0xdc));
+                        assert(ram[0x100u|(uint8_t)(snap.cpu.sp+2u)]==(jp ? 0x5b : 0x5a));
+                        assert(ram[0x100u|(uint8_t)(snap.cpu.sp+3u)]==(jp ? 0x46 : 0xc4));
+                        assert(ram[0x100u|(uint8_t)(snap.cpu.sp+4u)]==(jp ? 0x5b : 0x5a));
+                        choice_done=true;
+                    }
+                }
+                ++choice_index;
+                if (choice_done) break;
+            }
             if (scripted && theron_v1_native_frontend_game_started(s)) {
                 TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
                 if (port && port->sample_held!=world_pad_sample) {
@@ -1517,8 +1547,11 @@ int main(int argc,char **argv)
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
         /* Control measures spontaneous changes. A shared TII or position
          * change alone is not proof of movement. */
-        bool ok=frames>=stop && (scripted || !strcmp(world_probe,"control") ||
-            (complete && position_changes));
+        bool ok=choice_check ? choice_done :
+            frames>=stop && (scripted || !strcmp(world_probe,"control") ||
+                (complete && position_changes));
+        if (choice_check)
+            fprintf(stderr,"WORLD choice-output ordered=%u/8\n",choice_index);
         if (trace.verify_replay) {
             uint32_t required=0;
             for (unsigned i=0;i<replay.count;i++) {
@@ -1674,6 +1707,7 @@ panel_continue:
         size_t record_index=0;
         unsigned mapped_phase=0;
         unsigned mapped_return_phase=0;
+        unsigned mapped_signal_phase=0;
         uint8_t mapped_counter=0,mapped_values[4]={0};
         uint8_t initializer_sp=0;
         unsigned stage_callback_index=0;
@@ -2500,7 +2534,36 @@ panel_continue:
                     for (unsigned j=off;j<sizeof expected;j++)
                         assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+j-off)]==expected[j]);
                     ++mapped_return_phase;
-                    if (mapped_return_phase==sizeof returns/sizeof returns[0]) break;
+
+                }
+            }
+            if (mapped_stream && mapped_return_phase==6) {
+                const uint16_t signal[]={0x46b8,0x46b9,0x46bb,0x46c4,
+                    jp ? 0x5e7d : 0x5e4d,0x46c7};
+                if (mapped_signal_phase<sizeof signal/sizeof signal[0] &&
+                    pc==signal[mapped_signal_phase]) {
+                    TheronV1NativeSnapshot snap={0};
+                    assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                    if (snap.mpr[2]==0x80 && snap.mpr[3]==0x81) {
+                        const uint8_t root[]={0xbc,0x42,0x9c,0x42};
+                        unsigned off=mapped_signal_phase==4 ? 2u : 0u;
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                            snap.mpr[4]==0x69 && snap.mpr[5]==0x6a &&
+                            snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                        if (off) {
+                            assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u)]==0xc6 &&
+                                ram[0x100u|(uint8_t)(snap.cpu.sp+2u)]==0x46);
+                        }
+                        for (unsigned j=0;j<sizeof root;j++)
+                            assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+off+j)]==root[j]);
+                        if (mapped_signal_phase==0)
+                            assert(snap.cpu.a==0x6a && snap.cpu.x==0x6a &&
+                                snap.cpu.y==0 && snap.cpu.sp==0xf9);
+                        if (mapped_signal_phase==2 || mapped_signal_phase==3)
+                            assert(snap.cpu.a==1 && snap.cpu.y==1 && !(snap.cpu.p&2u));
+                        ++mapped_signal_phase;
+                        if (mapped_signal_phase==sizeof signal/sizeof signal[0]) break;
+                    }
                 }
             }
             if (initializer_probe && !record_path &&
@@ -2940,7 +3003,7 @@ panel_continue:
             assert(record_index==RECORD_PATH_COUNT && result==THERON_FRONTEND_STEP &&
 #ifdef THERON_ZIP_STAGE_PROBE
                 (mapped_stream ? mapped_phase==20 && mapped_return_phase==6 &&
-                    theron_v1_native_frontend_pc(s)==0x4101u :
+                    mapped_signal_phase==6 && theron_v1_native_frontend_pc(s)==0x46c7u :
                     theron_v1_native_frontend_pc(s)==0x48aeu));
 #else
                 theron_v1_native_frontend_pc(s)==0x4328u);
