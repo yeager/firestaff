@@ -11181,12 +11181,10 @@ static void m11_phase_a_advance_boot_probe_frames(M11_GameViewState* gameView,
             gameView->csbBootProfile) {
             const CSB_V1_BootProfile *profile =
                 (const CSB_V1_BootProfile *)gameView->csbBootProfile;
-            if ((profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                 profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
-                (gameView->csbState.startup_title_active ||
-                 gameView->csbState.startup_entrance_active ||
-                 gameView->csbFmtownsEndingActive)) {
-                (void)M11_GameView_TickSessionTimerMs(gameView, 16u);
+            if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                (void)M11_GameView_TickSessionTimerMs(gameView,
+                    M11_GameView_IdleTickIntervalMs(gameView, 100));
             }
         }
         M11_GameInputResult result = m11_current_mouse_AdvanceIdleTick(gameView);
