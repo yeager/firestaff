@@ -2843,3 +2843,17 @@ Set `FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR` to the retained
 test wrapper authenticates its six files. Camera height, the prior
 camera state and display registers remain capture inputs. Live
 collision, input scheduling and display-state production remain open.
+
+### Native movement on the retail level
+
+`test_nexus_v1_dungeon_start_provenance` accepts the Japanese `DM.BIN`
+and `LEV01.DGN` paths as two arguments. It verifies both file identities,
+then exercises the native mechanics queue from each floor cell in all four
+directions. The comparison covers floor and wall destinations, including
+forward, backward and lateral commands. On the retail level, 58,464 moves
+were allowed and 3,048 blocked. Special-square events, continuous motion,
+and Saturn input timing require separate evidence.
+
+A third argument supplies the directory containing `LEV01.DGN` through
+`LEV15.DGN`. The test checks each file against the retail identity registry
+and repeats the movement comparison across all fifteen playable levels.

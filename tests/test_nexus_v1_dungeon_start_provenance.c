@@ -1,6 +1,8 @@
 #include "nexus_v1_game.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_movement.h"
+#include "nexus_v1_mechanics.h"
+#include "asset_find_by_hash.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +63,85 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     return bytes;
 }
 
+/* Exercise the retail movement owner against actual LEV01 cells. Special
+ * squares have separate event owners and are outside this comparison. */
+static int verify_retail_movement(const char *path, int level, const char *md5)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    static const int commands[4] = {NEXUS_CMD_FORWARD, NEXUS_CMD_STRAFE_RIGHT,
+                                    NEXUS_CMD_BACKWARD, NEXUS_CMD_STRAFE_LEFT};
+    size_t size = 0;
+    uint8_t *bytes = read_file(path, &size);
+    Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
+    int x, y, dir, step, passed = 0, blocked = 0, ok = 0;
+    if (!bytes || !engine || size > 0x7fffffffU ||
+        !asset_memory_matches_md5(bytes, size, md5) ||
+        nexus_v1_level_load(&engine->current_level, bytes, (int)size, level))
+        goto done;
+    engine->source = NEXUS_SRC_ISO;
+    engine->level_loaded = 1;
+    for (y = 0; y < engine->current_level.height; ++y) {
+        for (x = 0; x < engine->current_level.width; ++x) {
+            if (nexus_v1_level_get_square(&engine->current_level, x, y) != 1)
+                continue;
+            for (dir = 0; dir < 4; ++dir) {
+                for (step = 0; step < 4; ++step) {
+                    int target = (dir + step) & 3;
+                    int tx = x + dx[target], ty = y + dy[target];
+                    int square = nexus_v1_level_get_square(&engine->current_level, tx, ty);
+                    int allowed = square == 1 &&
+                        nexus_v1_level_get_collision_ref(&engine->current_level, tx, ty) != 0x0fff;
+                    Nexus_MechanicsState mechanics;
+                    if (square != 0 && square != 1) continue;
+                    nexus_mechanics_init(&mechanics, x, y, dir);
+                    mechanics.map_index = level;
+                    nexus_mechanics_push_command(&mechanics, commands[step]);
+                    (void)nexus_mechanics_tick(&mechanics, engine);
+                    if (mechanics.party_x != (allowed ? tx : x) ||
+                        mechanics.party_y != (allowed ? ty : y) ||
+                        mechanics.party_dir != dir) {
+                        fprintf(stderr, "FAIL: LEV%02d movement at %d,%d dir %d step %d\n",
+                                level, x, y, dir, step);
+                        goto done;
+                    }
+                    if (allowed) ++passed;
+                    else ++blocked;
+                }
+            }
+        }
+    }
+    ok = passed > 0;
+    if (ok) printf("Nexus authentic LEV%02d movement: %d allowed, %d blocked\n", level, passed, blocked);
+done:
+    free(engine);
+    free(bytes);
+    return ok;
+}
+
+static int verify_retail_levels(const char *directory)
+{
+    /* Identities from the Nexus retail level registry in nexus_v1_game.c. */
+    static const char *const hashes[] = {
+        "751e1442bf7dccbd41bf146b5be144ab", "e2cb85d9fedc27f894a84e0f465fcde1",
+        "19637d6b59849565f64565aed786d7ea", "85abc1b822e5c66ec4e99f1f676c140e",
+        "ed5d54ab0ac1c927c1346dd966c8a5cc", "58c336ff6146e7216f0081e726823ea1",
+        "c19e6038a017a320515ecbb66f6da197", "9bfc31bea631345a3660c2645be0e95b",
+        "32a6450f29eb7babd73fcbe7a0310f22", "2928440e9c21457929f1323a28a42f70",
+        "d7be5cd0d6e5c10afe99ec9950614fad", "db1cf70d6730615f73f191fad5e11e32",
+        "f8876d0181d79727013236a6b597b99b", "a634dd5e95567ecbbbc332350c8cf12b",
+        "5e6e237074f1e6b0decc629868a51f3c"
+    };
+    size_t i;
+    for (i = 0; i < sizeof(hashes) / sizeof(hashes[0]); ++i) {
+        char path[1024];
+        int n = snprintf(path, sizeof(path), "%s/LEV%02u.DGN", directory, (unsigned)i + 1U);
+        if (n < 0 || (size_t)n >= sizeof(path) ||
+            !verify_retail_movement(path, (int)i + 1, hashes[i])) return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     Nexus_V1_DungeonStartReceipt receipt;
@@ -68,16 +149,18 @@ int main(int argc, char **argv)
     Nexus_V1_Engine engine;
     Nexus_V1_Level level;
 
-    if (argc > 2) {
-        fprintf(stderr, "usage: %s [authentic-DM.BIN]\n", argv[0]);
+    if (argc > 4) {
+        fprintf(stderr, "usage: %s [authentic-DM.BIN [authentic-LEV01.DGN [level-directory]]]\n", argv[0]);
         return 2;
     }
-    if (argc == 2) {
+    if (argc >= 2) {
         size_t retail_size = 0;
         uint8_t *retail_dm_bin = read_file(argv[1], &retail_size);
-        if (!retail_dm_bin) {
+        if (!retail_dm_bin || !asset_memory_matches_md5(retail_dm_bin, retail_size,
+                "e88d60859f65f08fa622e1992b02280f")) {
             fprintf(stderr, "FAIL: unable to read authentic DM.BIN: %s\n",
                     argv[1]);
+            free(retail_dm_bin);
             return 1;
         }
         if (!verify_retail_headings(retail_dm_bin, retail_size)) {
@@ -85,6 +168,8 @@ int main(int argc, char **argv)
             return 1;
         }
         free(retail_dm_bin);
+        if (argc >= 3 && !verify_retail_movement(argv[2], 1, "751e1442bf7dccbd41bf146b5be144ab")) return 1;
+        if (argc == 4 && !verify_retail_levels(argv[3])) return 1;
         puts("Nexus authentic DM.BIN start headings: PASS");
         return 0;
     }
