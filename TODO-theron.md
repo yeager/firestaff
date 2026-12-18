@@ -3702,7 +3702,7 @@ dungeon view and movement from keyboard and mouse.
 Trace the remaining main-gate calls and far-call continuations from a native
 cold start through dungeon scanout and interactive movement.
 
-Continue the $BA74/$BAF7 outline reader and resolve the $59A3/$59A5 indirect destination.
+Continue the outline drawing bodies and the $59A3/$59A5 indirect destination.
 Trace the $C7BF/$C804 far returns and $C852 scene dispatch.
 Verify their actual cold-start reachability and native dungeon scanout.
 
@@ -3712,9 +3712,8 @@ Connect the non-sentinel $C79F continuation, $C7D4 scene dispatch and
 $BA4A/$BACD outline call. Verify native dungeon entry and keyboard and mouse
 movement from a cold start against the original media.
 
-The $C7A6 post-builder continuation and outline reader still need ownership.
-Verify the full native input and dungeon path from original media.
-
-Resolve the US $EA31 RAM-IRQ boundary seen in record-path and idle tests.
-Continue the outline drawing calls and visibility far targets, then verify
-cold dungeon entry and interactive keyboard and mouse movement.
+Supply authenticated US CloneCD metadata for record-path and idle tests.
+Use the authentic JP archive or original CUE and tracks for CDDA and
+subchannel timing. The legacy projected CUE has different track positions.
+Continue the remaining external drawing targets and verify cold dungeon
+entry and interactive keyboard and mouse movement.

@@ -1131,7 +1131,8 @@ the bounded $C761 visibility prefix. The sentinel branch scans the source
 slot table and executes the $C7D4 arithmetic prefix. The non-sentinel
 path reaches the regional $5136/$513B sample-preparation call and routes
 its builder to the tile helper. Original-media tests exercise constructed
-entry frames. The $C7F4/$C852 dispatch and post-builder continuation remain incomplete.
+entry frames. The $C7F4/$C852 dispatch and post-builder paths now reach
+the indexed reader and bounded far-call boundaries.
 
 The main presentation gate covers the live $4077 call to $4DBD/$4DBC.
 The zero-flag branch returns to $407A. The gate owns the optional
@@ -1159,3 +1160,18 @@ The next outline record now runs through the horizontal and vertical drawing
 call boundaries. The visibility path also covers $C877/$C8CC and the indexed
 reader handoffs. Constructed source tests cover both list outcomes. Live
 drawing and dungeon movement remain unverified.
+
+The outline record executes the horizontal and vertical loops, surface address
+helpers and source block transfers through the drawing-call boundaries.
+The block transfers use live bus data. Timed execution budgets include the
+29-cycle transfers and 8-cycle branches.
+
+For US cold-path tests, provide the authenticated CloneCD descriptor, image
+and subchannel through `FIRESTAFF_THERON_US_CCD`,
+`FIRESTAFF_THERON_US_IMG` and `FIRESTAFF_THERON_US_SUB_RAW`.
+Without these inputs, the record and idle paths can stop at $EA31.
+
+When the authenticated JP raw Track 02 is selected alongside its original
+CUE package, the native loader can use the independently authenticated ISO
+projection to locate the CUE. The CD resolver checks the normalized data
+sectors against the selected raw track before accepting the pairing.

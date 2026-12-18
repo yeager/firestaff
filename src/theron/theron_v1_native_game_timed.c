@@ -1247,7 +1247,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         unsigned limit=(cpu->pc==0xba4au || cpu->pc==0xbacdu ||
             cpu->pc==0xbab4u || cpu->pc==0xbb37u) ? 143u :
-            (cpu->pc==0x4210u || cpu->pc==0x4213u) ? 29u : 7u;
+            (cpu->pc==0x4210u || cpu->pc==0x4213u ||
+             cpu->pc==0xb8f8u || cpu->pc==0xb90cu ||
+             cpu->pc==0xb97bu || cpu->pc==0xb98fu) ? 29u : 8u;
+        unsigned hd=g->scene_main_source.display_pc==0x4222u ? 0xbae5u : 0xbb68u;
+        unsigned vd=g->scene_main_source.display_pc==0x4222u ? 0xbb86u : 0xbc09u;
+        bool horizontal_block=cpu->pc==hd+3u || cpu->pc==hd+12u ||
+            cpu->pc==hd+102u || cpu->pc==hd+111u;
+        bool vertical_block=cpu->pc==vd+3u || cpu->pc==vd+12u ||
+            cpu->pc==vd+37u || cpu->pc==vd+46u;
+        if (horizontal_block || vertical_block) limit=209u;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,limit*ratio,budget))
             goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
@@ -1279,7 +1288,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         } else if (r==THERON_NATIVE_MAIN_CALL) {
             g->scene_main_waiting=true;
             unsigned skip=(pc==0x5d85u || pc==0x5d87u) ? 5u :
-                (pc==0xba84u || pc==0xba92u || pc==0xbb07u || pc==0xbb15u) ? 2u : 3u;
+                (pc==0xba84u || pc==0xba92u || pc==0xbb07u || pc==0xbb15u ||
+                 pc==0xbacdu || pc==0xbb50u || pc==0xbb66u || pc==0xbbe9u) ? 2u : 3u;
             g->scene_main_resume_pc=(uint16_t)(pc+skip);
             g->scene_main_resume_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_STEP && (pc==0x59b6u || pc==0x59b8u) &&

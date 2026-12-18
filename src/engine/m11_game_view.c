@@ -43463,6 +43463,14 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
             media.has_cue && media.paired_track01_track02 &&
             !strcmp(media.track02_path,verifiedPath))
             cue=media.cue_path;
+        /* A JP raw Track 02 may be selected alongside the original CUE's
+         * ISO projection. Both identities are authenticated independently. */
+        if (!cue && !strcmp(verifiedMd5,THERON_TRACK02_MD5_JP_BIN) &&
+            FSP_ParentDir(root,sizeof root,verifiedPath) &&
+            FirestaffTheronMedia_FindCuePackageByTrack02Md5(
+                root,THERON_TRACK02_MD5_JP_ISO,&media)==0 &&
+            media.has_cue && media.paired_track01_track02)
+            cue=media.cue_path;
         M11_TheronNativeOwner *native=m11_theron_native_open(
             verifiedPath,verifiedMd5,cue,dataDir);
         if (!native) {

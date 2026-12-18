@@ -7,6 +7,8 @@
 typedef struct {
     uint8_t main[42], wait[12], display[8], mapper[10];
     uint8_t present[28], present_next[15], outline_prefix[12], outline_helper[34], outline_reader[30], outline_end[11], surface_helper[28], outline_dispatch[22], outline_record[46];
+    uint8_t horizontal[38], vertical[33], surface_address[65], surface_ops[26];
+    uint8_t horizontal_draw[120], vertical_draw[55], horizontal_masks[16], vertical_masks[8], vertical_helper[69];
     uint16_t wait_pc, display_pc, mapper_pc;
     uint32_t tag;
 } TheronV1NativeSceneMainSource;

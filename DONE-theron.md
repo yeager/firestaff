@@ -15198,4 +15198,15 @@ The outline dispatch and next record execute through the drawing call
 boundaries. The $C877/$C8CC visibility paths and indexed-reader handoffs
 are covered by original-code branch tests. Six targeted tests passed on trv2.
 A broader 186-test run reported three US failures at $EA31 and skipped
-15 tests for unavailable fixtures. The failure investigation remains open.
+15 tests for unavailable fixtures. The three US tests passed serially with
+the authenticated CloneCD metadata explicitly provided.
+
+The outline drawing loops and surface address helpers execute through their
+source drawing-call boundaries. Timed bounds include the 29-cycle transfers.
+Six targeted tests passed on trv2.
+
+The shared stage-two dispatch now covers $461D through $4644 for both
+regions. The original source, stack frames and bank mapping are checked before
+execution. The new original-media test covers all five entries and rejects
+corrupted source and stack data. The native CLI debug test passed with complete
+JP and US descriptors on trv2.
