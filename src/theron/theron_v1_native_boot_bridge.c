@@ -9,6 +9,7 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_game_ram_irq.h"
 #include "theron_v1_native_irq_graphics.h"
+#include "theron_v1_native_irq_vdc.h"
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
@@ -502,7 +503,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         uint8_t p=h->cpu.p;
         unsigned cycles=0;
         if (b->ram_graphics && h->cpu.pc!=0x3b47u) {
-            if ((h->cpu.pc>=0x4943u && h->cpu.pc<=0x4a08u) ||
+            if (theron_v1_native_irq_vdc_tail_owns(&h->bus,&h->cpu)) {
+                if (!theron_v1_native_irq_vdc_step(&h->bus,&h->cpu,&cycles))
+                    return boundary(b,0);
+            } else if ((h->cpu.pc>=0x4943u && h->cpu.pc<=0x4a08u) ||
                 theron_v1_native_irq_scene_owns(&h->bus,&h->cpu)) {
                 if (!theron_v1_native_irq_graphics_step(&h->bus,&h->cpu,&cycles))
                     return boundary(b,0);

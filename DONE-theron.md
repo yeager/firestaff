@@ -14516,3 +14516,5 @@ through its far-call handoff at $6E3E.
 The $4A84 IRQ scene callee executes its source VDC setup and pointer helper.
 The $6E3E source VBlank/pad loop and regional wait now return to $528E.
 A real-media regression checks the sprite CLA and all VCE transfer ports.
+The IRQ $56DE/$571A path now completes the live VCE readback and returns to
+$49BD with its original caller frame.

@@ -537,3 +537,5 @@ helper, with the original nested return frames.
 The $6E3E VBlank/pad loop accepts the US $7549 and JP $754B wait paths and
 returns to $528E. A source-backed regression verifies the sprite CLA, VCE
 address selection and all sixteen transferred palette words.
+The IRQ VDC tail reads the live VCE palette into the source work area through
+$58C5 and returns to $49BD with the original stack frame.
