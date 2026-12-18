@@ -24356,7 +24356,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_game_entrance_input(
             state->csbState.startup_entrance_resume_available,
             state->csbState.startup_entrance_resume_path,
             state->csbBootProfile) ||
-        !csb_v1_startup_execute_entrance_command_from_host_facts_with_receipts_pc34(
+        !csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
             &facts, CSB_V1_STARTUP_ENTRANCE_COMMAND_ENTER_DUNGEON_PC34,
             &action) || !action.handled) {
         return M11_GAME_INPUT_IGNORED;

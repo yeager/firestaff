@@ -189,10 +189,6 @@ static int csb_v1_boot_runtime_execute_startup_pointer_gate_from_snapshot_pc34(
     int y,
     unsigned int button_mask,
     CSB_V1_BootStartupInputGateReceipt_PC34 *out_receipt);
-static int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
-    const CSB_V1_StartupHostFacts_PC34 *facts,
-    int command_id,
-    CSB_V1_StartupEntranceHostActionReceipt_PC34 *out_receipt);
 static int csb_v1_boot_startup_host_decision_from_action_receipt_pc34(
     const CSB_V1_BootStartupActionReceipt_PC34 *receipt,
     CSB_V1_BootStartupHostDecisionReceipt_PC34 *out_decision);
@@ -8000,7 +7996,7 @@ static int csb_v1_boot_runtime_util_apply_firestaff_input_from_snapshot_pc34(
     return 1;
 }
 
-static int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
+int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
     const CSB_V1_StartupHostFacts_PC34 *facts,
     int command_id,
     CSB_V1_StartupEntranceHostActionReceipt_PC34 *out_receipt)
