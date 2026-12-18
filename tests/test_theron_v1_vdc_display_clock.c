@@ -242,23 +242,27 @@ int main(void)
     vdc->ports.registers[5]=4;
     vdc->ports.registers[6]=0x42;
     assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
-    for (unsigned line=0;line<7;line++) {
+    for (unsigned line=0;line<8;line++) {
         assert(begin_line(&clock)==0);
+        assert(clock.irq_asserted==(line==7));
         assert(theron_v1_vdc_display_line_end(&clock,0)==0);
-        assert(clock.irq_asserted==(line==6));
+        if (line==6) assert(!clock.irq_asserted); /* no early next-line IRQ */
     }
-    assert(clock.raster_count==2 && clock.status==4);
+    assert(clock.raster_count==3 && clock.status==4);
     assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
     assert(!clock.irq_asserted && !clock.status);
-    /* Changing the compare register takes effect on the next line. */
+    /* Change RCR after the preceding line ends and before sampling.
+     * The new value, including a newly enabled CR, must take effect. */
+    vdc->ports.registers[5]=0;
     vdc->ports.registers[6]=0x43;
-    assert(begin_line(&clock)==0);
-    assert(theron_v1_vdc_display_line_end(&clock,0)==0 && clock.irq_asserted);
+    vdc->ports.registers[5]=4;
+    assert(begin_line(&clock)==0 && clock.irq_asserted);
     assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0);
     vdc->ports.registers[5]=0;
     vdc->ports.registers[6]=0x44;
-    assert(begin_line(&clock)==0);
-    assert(theron_v1_vdc_display_line_end(&clock,0)==0 && !clock.irq_asserted);
+    assert(begin_line(&clock)==0 && !clock.irq_asserted);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0);
     while (clock.scan.active) {
         assert(begin_line(&clock)>=0);
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
@@ -266,12 +270,12 @@ int main(void)
     vdc->ports.registers[5]=4;
     vdc->ports.registers[6]=0x40;
     assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
-    for (unsigned line=0;line<5;line++) {
+    for (unsigned line=0;line<=5;line++) {
         assert(begin_line(&clock)==0);
+        assert(clock.irq_asserted==(line==5));
         assert(theron_v1_vdc_display_line_end(&clock,0)==0);
-        assert(clock.irq_asserted==(line==4));
     }
-    assert(clock.raster_count==0 && clock.status==4);
+    assert(clock.raster_count==1 && clock.status==4);
     assert(theron_v1_vdc_display_status_read(&clock,&status) && status==4);
     /* LENR starts a request. Each read/write takes two VDC clocks,
      * and SAT transfer has priority. The final write latches DV IRQ. */

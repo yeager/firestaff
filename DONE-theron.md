@@ -14545,3 +14545,13 @@ parameter reader now reach $42F2 on original JP and US media.
 - Match the PSG balance scale, noise clocking and LFO divider to the PCE Fast
   reference. Add focused regression coverage.
 - Expose read-only native CPU and MPR snapshots in debug stop diagnostics.
+
+## 2026-12-18 — sample raster IRQ at line start
+
+- Sample the live raster compare and enable registers at the next line start.
+- Order the boot-return instruction table by PC for bounded lookup time.
+
+## 2026-12-18 — continue stage comparisons
+
+- Execute the $41D8 comparison loop and return to $42FB on original JP and US
+  media, preserving the live stack and branch timing.

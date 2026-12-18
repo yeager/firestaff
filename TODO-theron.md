@@ -3453,3 +3453,6 @@ drive Q model has no physical SUB or SBI data to validate against.
 
 Continue the live $42F8 handoff after the regional palette upload. Verify dungeon rendering and keyboard and mouse play on original JP
 and US media. Use the native debug snapshot to inspect remaining stops.
+
+Continue the live $42FB stage dispatch and verify the resulting scene and
+keyboard and mouse interaction on original JP and US media.

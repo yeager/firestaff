@@ -5440,8 +5440,79 @@ static TheronV1LoadedEntryResult loaded_sprite_scroll(
  * Interrupt arbitration remains with the boot bridge between instructions. */
 /* The mapped wrapper temporarily selects the game data bank to clear
  * $4DDA, then restores the caller's live MPR2. */
-/* Read the live stage stream into the three source parameters, then
- * invoke the existing table service. */
+/* Compare the live stage stream against the indexed input table.
+ * The two-byte comparison preserves the first value on the CPU stack. */
+static TheronV1LoadedEntryResult loaded_stage_compare(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t branches[]={0x44,0x1e,0xd0,0xf3,0x80,0xf7,0x44,0x18,
+        0x90,0xf3,0xf0,0xf1,0x80,0xe9,0x44,0x10,0xb0,0xeb,0x80,0xe3,
+        0x44,0x15,0x80,0xdd,0x44,0x11,0x80,0xe6,0x44,0x0d,0x80,0xf0};
+    static const uint8_t single[]={0xc8,0xb1,0x1c,0xaa,0xbd,0x80,0x27,0xc8,0xd1,0x1c,0x60};
+    static const uint8_t pair[]={0xc8,0xb1,0x1c,0xaa,0xbd,0x80,0x27,0x48,
+        0xc8,0xb1,0x1c,0xaa,0x68,0xdd,0x80,0x27,0x60};
+    uint8_t v,lo,hi;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+      b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x80 && b->mpr[7]==0);
+    uint16_t pc=cpu->pc;
+    bool sub=pc>=0x41f8 && pc<=0x4213;
+    unsigned depth=pc>=0x420bu && pc<=0x420fu ? 1u : 0u;
+    if (sub) {
+        bool ok=pc<=0x4202u ?
+            (dir_frame(b,cpu->sp,depth,0x41d9) || dir_frame(b,cpu->sp,depth,0x41df) ||
+             dir_frame(b,cpu->sp,depth,0x41e7)) :
+            (dir_frame(b,cpu->sp,depth,0x41ed) || dir_frame(b,cpu->sp,depth,0x41f1) ||
+             dir_frame(b,cpu->sp,depth,0x41f5));
+        G(ok && theron_v1_native_stage_root_frame(b,cpu->sp,depth+2u));
+    } else G(theron_v1_native_stage_root_frame(b,cpu->sp,0));
+    for(unsigned i=0;i<sizeof branches;i++) G(R((uint16_t)(0x41d8u+i),&v) && v==branches[i]);
+    for(unsigned i=0;i<sizeof single;i++) G(R((uint16_t)(0x41f8u+i),&v) && v==single[i]);
+    for(unsigned i=0;i<sizeof pair;i++) G(R((uint16_t)(0x4203u+i),&v) && v==pair[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x41d8: case 0x41de: case 0x41e6:
+    case 0x41ec: case 0x41f0: case 0x41f4: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=c.pc>=0x41ec ? 0x4203 : 0x41f8; n=8; break;
+    }
+    case 0x41da: c.pc=(c.p&2u) ? 0x41dc : 0x41cf; n=(c.p&2u) ? 2 : 4; break;
+    case 0x41dc: c.pc=0x41d5; n=4; break;
+    case 0x41e0: c.pc=(c.p&1u) ? 0x41e2 : 0x41d5; n=(c.p&1u) ? 2 : 4; break;
+    case 0x41e2: c.pc=(c.p&2u) ? 0x41d5 : 0x41e4; n=(c.p&2u) ? 4 : 2; break;
+    case 0x41e8: c.pc=(c.p&1u) ? 0x41d5 : 0x41ea; n=(c.p&1u) ? 4 : 2; break;
+    case 0x41e4: case 0x41ea: c.pc=0x41cf; n=4; break;
+    case 0x41ee: c.pc=0x41cd; n=4; break;
+    case 0x41f2: c.pc=0x41da; n=4; break;
+    case 0x41f6: c.pc=0x41e8; n=4; break;
+    case 0x41f8: case 0x41ff: case 0x4203: case 0x420b:
+        ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x41f9: case 0x4200: case 0x4204: case 0x420c:
+        G(R(0x201c,&lo) && R(0x201d,&hi) &&
+          R((uint16_t)((lo|((uint16_t)hi<<8))+c.y),&v));
+        if(c.pc==0x4200) compare(&c,v); else {c.a=v; nz(&c,c.a);}
+        c.pc+=2; n=7; break;
+    case 0x41fb: case 0x4206: case 0x420e:
+        c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x41fc: case 0x4207:
+        G(R((uint16_t)(0x2780u+c.x),&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x420a: G(push(b,&c,c.a)); ++c.pc; n=3; break;
+    case 0x420f: G(dir_pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+    case 0x4210: G(R((uint16_t)(0x2780u+c.x),&v)); compare(&c,v); c.pc+=3; n=5; break;
+    case 0x4202: case 0x4213:
+        G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
+}
+
 /* Initialize the stage work area and upload the source palette through
  * the VCE. The block transfers complete atomically on the CPU clock. */
 static TheronV1LoadedEntryResult loaded_stage_palette(
@@ -5509,6 +5580,8 @@ static TheronV1LoadedEntryResult loaded_stage_palette(
     return THERON_LOADED_ENTRY_STEP;
 }
 
+/* Read the live stage stream into the three source parameters, then
+ * invoke the existing table service. */
 static TheronV1LoadedEntryResult loaded_stage_parameters(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -5938,6 +6011,13 @@ static TheronV1LoadedEntryResult loaded_sprite_adjust(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && b && b->mpr[2]==0x80 &&
+        ((cpu->pc>=0x41d8u && cpu->pc<=0x41f6u) ||
+         (cpu->pc>=0x4203u && cpu->pc<=0x4213u) ||
+         (cpu->pc>=0x41f8u && cpu->pc<=0x4202u &&
+          (dir_frame(b,cpu->sp,0,0x41d9) || dir_frame(b,cpu->sp,0,0x41df) ||
+           dir_frame(b,cpu->sp,0,0x41e7)))))
+        return loaded_stage_compare(b,cpu,cycles);
     if (cpu && b && b->mpr[2]==0x80 &&
         ((cpu->pc>=0x5e27u && cpu->pc<=0x5e5eu) ||
          (cpu->pc>=0x5e57u && cpu->pc<=0x5e8eu)) &&

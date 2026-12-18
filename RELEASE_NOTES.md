@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native Theron raster IRQ sampling and speed up boot instruction lookup.
+
 - Advance native Theron stage parameters and improve PSG balance, noise and LFO timing.
 
 - Report live native Theron CPU and bank state when a debug session stops.

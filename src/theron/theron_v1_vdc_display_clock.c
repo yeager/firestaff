@@ -40,6 +40,18 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
             else ++d->background_y_counter;
             clock->background_y_offset=(uint16_t)d->background_y_counter;
         }
+        /* PCE Fast samples RCR/CR at the start of this line, after
+         * CPU work since the preceding boundary. */
+        if (dc==first) {
+            clock->raster_count=0;
+            clock->raster_count_valid=true;
+        }
+        unsigned rcr=clock->device->ports.registers[6]&0x3ffu;
+        if (clock->raster_count_valid && (clock->device->ports.registers[5]&4u) &&
+            rcr>=0x40u && clock->raster_count==rcr-0x40u) {
+            clock->status|=0x04u;
+            clock->irq_asserted=true;
+        }
         if (event & THERON_V1_SCAN_VBLANK) clock->vblank_phase=1;
     }
     return event;
@@ -78,19 +90,9 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
         if (clock->scan.display_counter==clock->scan.vblank_counter) {
             clock->dma_burst=true;
         }
-        /* At the horizontal display boundary IncRCR advances the counter.
-         * Entry into VDW resets it before the live RCR/CR comparison.
-         * This line clock publishes that event at the line boundary. */
-        if (clock->scan.display_counter==clock->scan.display_start_counter) {
-            clock->raster_count=0;
-            clock->raster_count_valid=true;
-        } else if (clock->raster_count_valid) ++clock->raster_count;
-        unsigned rcr=clock->device->ports.registers[6]&0x3ffu;
-        if (clock->raster_count_valid && (clock->device->ports.registers[5]&4u) &&
-            rcr>=0x40u && clock->raster_count==rcr-0x40u) {
-            clock->status|=0x04u;
-            clock->irq_asserted=true;
-        }
+        /* RCRCount advances at line end. The next comparison belongs
+         * to the next line's start, using the then-live registers. */
+        if (clock->raster_count_valid) ++clock->raster_count;
     }
     return event;
 }

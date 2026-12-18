@@ -570,3 +570,11 @@ of channel and stereo balance values, noise continuity and LFO timing.
 With `--debug`, a native stop reports the live phase, CPU registers and MPRs
 when available. The snapshot reads architectural state without advancing
 the bus or device clocks.
+
+The boot-return instruction table is ordered by PC and searched in logarithmic
+time. All 220 source records are retained. The live bus checks still run when
+an instruction is executed.
+
+The stage palette returns through $42F8 to the $41D8 comparison loop. The
+single-byte and two-byte comparisons use the live source table and stack.
+Original JP and US held-Run tests reach $42FB.

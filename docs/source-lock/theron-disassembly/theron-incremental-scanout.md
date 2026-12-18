@@ -47,3 +47,8 @@ Burst mode is latched at VDW entry and emits VCE $100 for the frame.
 The PCE Fast reference is mednafen/src/pce_fast/vdc.cpp:1194-1201,
 1330-1340 and 1401-1405. A control change after the latch takes effect
 at the next VDW entry.
+
+Raster IRQ comparison samples the live RCR and CR registers at line start.
+The counter advances at line end and resets on entry to VDW. This follows
+PCE Fast vdc.cpp:1330-1340, 1362 and 1522-1526. Writes between lines
+therefore affect the next comparison.
