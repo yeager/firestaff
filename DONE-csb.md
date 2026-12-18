@@ -4159,3 +4159,10 @@ without a host repaint. The focused runtime test covers the exact
 expiry boundary, a paused clock and a subsequent clock restore.
 Original F31E/J ISO handoff checks retained their previous failure
 lists without new failures.
+
+## CSB FM Towns Japanese direct text baseline
+
+F31J direct ASCII message glyphs now use the F0046/F0053 baseline.
+The focused glyph test passed after five assertions failed on the
+previous placement. The original F31J ISO handoff retained the same
+nine pre-existing failures with no new failure lines.
