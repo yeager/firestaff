@@ -123,3 +123,51 @@ const uint8_t *csb_v1_viewport_f0115_amiga_object_palette_pc34(int scale_index)
     if (scale_index == 3 || scale_index == 4) return DM1_FloorOrnPalette_D3;
     return NULL;
 }
+
+int csb_v1_viewport_f0115_alcove_plan_pc34(
+    int native_graphic, int view_wall_index, int party_direction,
+    int pile_ordinal, CSB_V1_F0115AlcovePlan *out)
+{
+    /* ReDMCSB DUNVIEW.C G0209 MEDIA720, FirstNativeBitmapRelativeIndex.
+     * G2029 maps only the seven front-wall views to C2548 rows. */
+    static const unsigned char first_native[85] = {
+        0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85
+    };
+    int row, depth, aspect = -1, coordinate_set, absolute_cell, shift;
+    int center, right, info;
+    CSB_V1_F0115AlcovePlan plan;
+    if (!out || party_direction < 0 || party_direction > 3 ||
+        pile_ordinal < 0) return 0;
+    switch (view_wall_index) {
+    case 4: row = 0; depth = 3; break; /* D3L */
+    case 5: row = 1; depth = 3; break; /* D3C */
+    case 6: row = 2; depth = 3; break; /* D3R */
+    case 9: row = 3; depth = 2; break; /* D2L */
+    case 10: row = 4; depth = 2; break; /* D2C */
+    case 11: row = 5; depth = 2; break; /* D2R */
+    case 14: row = 6; depth = 1; break; /* D1C */
+    default: return 0;
+    }
+    for (int i = 0; i < 85; ++i) {
+        if (native_graphic == CSB_FIRST_OBJECT_NATIVE + first_native[i]) {
+            aspect = i;
+            break;
+        }
+    }
+    if (aspect < 0) return 0;
+    coordinate_set = dm1_object_aspect_coordinate_set(aspect);
+    info = (int)dm1_object_aspect_graphic_info(aspect);
+    center = view_wall_index == 5 || view_wall_index == 10 ||
+             view_wall_index == 14;
+    right = view_wall_index == 6 || view_wall_index == 11;
+    plan.graphic = native_graphic + (center && (info & 0x10) ? 1 : 0);
+    plan.zone = 2548 + coordinate_set * 7 + row;
+    plan.scale_index = depth * 2 - 2;
+    absolute_cell = (party_direction + 2) & 3;
+    /* F0115 starts at 2 or 10 and wraps to 2 on reaching 14. */
+    shift = ((absolute_cell & 1) << 3) + pile_ordinal % 12;
+    plan.shift_index = 2 + shift % 12;
+    plan.mirror = (info & 1) && !(center && (info & 0x10)) && right;
+    *out = plan;
+    return 1;
+}

@@ -6539,6 +6539,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->floor_ornament_geometry_user_data = NULL;
         cfg->front_inscription_callback = NULL;
         cfg->front_inscription_user_data = NULL;
+        cfg->alcove_objects_callback = NULL;
+        cfg->alcove_objects_user_data = NULL;
         cfg->front_wall_portrait_callback = NULL;
         cfg->front_wall_portrait_user_data = NULL;
         cfg->wall_ornament_geometry_callback = NULL;
@@ -6602,6 +6604,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         binding->floor_ornament_geometry_user_data;
     cfg->front_inscription_callback = binding->front_inscription_callback;
     cfg->front_inscription_user_data = binding->front_inscription_user_data;
+    cfg->alcove_objects_callback = binding->alcove_objects_callback;
+    cfg->alcove_objects_user_data = binding->alcove_objects_user_data;
     cfg->front_wall_portrait_callback = binding->front_wall_portrait_callback;
     cfg->front_wall_portrait_user_data = binding->front_wall_portrait_user_data;
     cfg->wall_ornament_geometry_callback =
@@ -7500,6 +7504,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.wall_aspect_user_data = cfg->wall_aspect_user_data;
     vp.front_inscription_callback = cfg->front_inscription_callback;
     vp.front_inscription_user_data = cfg->front_inscription_user_data;
+    vp.alcove_objects_callback = cfg->alcove_objects_callback;
+    vp.alcove_objects_user_data = cfg->alcove_objects_user_data;
     vp.front_wall_portrait_callback = cfg->front_wall_portrait_callback;
     vp.front_wall_portrait_user_data = cfg->front_wall_portrait_user_data;
     vp.wall_ornament_geometry_callback =

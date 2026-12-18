@@ -261,6 +261,11 @@ typedef int (*DM1_ViewportWallAspectCallback)(
 typedef void (*DM1_ViewportFrontInscriptionCallback)(
     void *user_data, uint8_t *pixels, int stride, int width, int height);
 
+/* Called immediately after a front alcove ornament, before nearer squares. */
+typedef void (*DM1_ViewportAlcoveObjectsCallback)(
+    void *user_data, int view_wall_index, int map_x, int map_y,
+    uint8_t *pixels, int stride);
+
 /* Optional source-owned F0107 geometry for native platform wall ornaments.
  * The callback resolves source scale, crop, and F0635 placement from the
  * original coordinate set/view row and bitmap dimensions. */
@@ -1117,6 +1122,8 @@ typedef struct {
     void *front_inscription_user_data;
     DM1_ViewportFrontInscriptionCallback front_wall_portrait_callback;
     void *front_wall_portrait_user_data;
+    DM1_ViewportAlcoveObjectsCallback alcove_objects_callback;
+    void *alcove_objects_user_data;
 } DM1_Viewport3DState;
 
 /* ────────────────────────────────────────────────────────────────────────────

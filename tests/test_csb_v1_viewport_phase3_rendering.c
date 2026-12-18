@@ -10668,6 +10668,123 @@ static void test_f31_scaled_bitmap_sampling(void)
     }
 }
 
+typedef struct AlcoveDispatchFixture {
+    int view, calls, pixel, map_x, map_y;
+} AlcoveDispatchFixture;
+
+static int alcove_fixture_wall(void *user, int x, int y, int view, int *lines)
+{
+    AlcoveDispatchFixture *f = user;
+    (void)x; (void)y;
+    *lines = 0;
+    return view == f->view ? 1 : -1;
+}
+
+static int alcove_fixture_graphic(void *user, int graphic,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t bitmap[2] = {7, 7};
+    (void)user; (void)graphic;
+    *pixels = bitmap; *width = 2; *height = 1;
+    return 1;
+}
+
+static int alcove_fixture_geometry(void *user, int set, int view,
+    int width, int height, int max_height, int *sx, int *sy,
+    int *scale_x, int *scale_y, int *x, int *y)
+{
+    (void)user; (void)set; (void)view; (void)width; (void)height;
+    (void)max_height;
+    *sx = *sy = 0; *scale_x = *scale_y = 32; *x = 100; *y = 40;
+    return 1;
+}
+
+static void alcove_fixture_dispatch(void *user, int view, int x, int y,
+                                     uint8_t *pixels, int stride)
+{
+    AlcoveDispatchFixture *f = user;
+    ++f->calls; f->pixel = pixels[40 * stride + 100];
+    f->map_x = x; f->map_y = y;
+    check_int("alcove.dispatch.view", view, f->view);
+}
+
+static void test_csb_native_alcove_dispatch(void)
+{
+    static const int views[] = {4, 5, 6, 9, 10, 11, 14, 2, 7, 12};
+    static const int mx[] = {2, 3, 4, 2, 3, 4, 3, 2, 2, 2};
+    static const int my[] = {0, 0, 0, 1, 1, 1, 2, 0, 1, 2};
+    const int globals[] = {1};
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    CSB_V1_ViewportConfig cfg;
+    dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, globals, 1);
+    memset(grid, 0x20, sizeof(grid)); memset(aspects, 0, sizeof(aspects));
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen; cfg.viewport_stride = 320;
+    cfg.graphic_provider_callback = alcove_fixture_graphic;
+    cfg.wall_aspect_callback = alcove_fixture_wall;
+    cfg.wall_ornament_geometry_callback = alcove_fixture_geometry;
+    cfg.alcove_objects_callback = alcove_fixture_dispatch;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (unsigned i = 0; i < sizeof(views) / sizeof(views[0]); ++i) {
+        AlcoveDispatchFixture f = {0};
+        f.view = views[i]; cfg.wall_aspect_user_data = &f;
+        cfg.alcove_objects_user_data = &f;
+        memset(screen, 0x55, sizeof(screen));
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("alcove.dispatch.count", f.calls, i < 7 ? 1 : 0);
+        if (i < 7 && f.calls) {
+            check_int("alcove.dispatch.after_ornament", f.pixel, i < 3 ? 6 : 7);
+            check_int("alcove.dispatch.map_x", f.map_x, mx[i]);
+            check_int("alcove.dispatch.map_y", f.map_y, my[i]);
+        }
+    }
+}
+
+static void test_csb_native_alcove_plan(void)
+{
+    CSB_V1_F0115AlcovePlan p;
+    check_int("alcove.plan.center", csb_v1_viewport_f0115_alcove_plan_pc34(
+        498, 14, 0, 0, &p), 1);
+    check_int("alcove.plan.center.graphic", p.graphic, 499);
+    check_int("alcove.plan.center.zone", p.zone, 2554);
+    check_int("alcove.plan.center.scale", p.scale_index, 0);
+    check_int("alcove.plan.center.shift", p.shift_index, 2);
+    check_int("alcove.plan.right", csb_v1_viewport_f0115_alcove_plan_pc34(
+        498, 6, 1, 4, &p), 1);
+    check_int("alcove.plan.right.graphic", p.graphic, 498);
+    check_int("alcove.plan.right.zone", p.zone, 2550);
+    check_int("alcove.plan.right.scale", p.scale_index, 4);
+    check_int("alcove.plan.right.shift_wrap", p.shift_index, 2);
+    check_int("alcove.plan.right.mirror", p.mirror, 1);
+    check_int("alcove.plan.scroll", csb_v1_viewport_f0115_alcove_plan_pc34(
+        500, 10, 2, 0, &p), 1);
+    check_int("alcove.plan.scroll.graphic", p.graphic, 500);
+    check_int("alcove.plan.scroll.zone", p.zone, 2559);
+    check_int("alcove.plan.scroll.scale", p.scale_index, 2);
+    check_int("alcove.plan.side_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
+        498, 12, 0, 0, &p), 0);
+    check_int("alcove.plan.invalid_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
+        -1, 14, 0, 0, &p), 0);
+    {
+        /* Synthetic big-endian C696: C2548 is a type-0 bitmap anchor in
+         * viewport C004. Exercise the actual zone selected for the scroll. */
+        uint8_t layout[8 + 68 * 8] = {0};
+        int x = 0, y = 0, offset = 8 + (2559 - 2500) * 8;
+        layout[0] = 0xfc; layout[1] = 0x0d;
+        layout[3] = 1;
+        layout[4] = 2500 >> 8; layout[5] = 2500 & 255;
+        layout[6] = 2567 >> 8; layout[7] = 2567 & 255;
+        layout[offset + 3] = 4;
+        layout[offset + 5] = 112; layout[offset + 7] = 68;
+        check_int("alcove.geometry.native_zone",
+            csb_v1_media720_f0635_amiga_object_origin(
+                layout, sizeof(layout), p.zone, 20, 10, 3, -2, &x, &y), 1);
+        check_int("alcove.geometry.x", x, 105);
+        check_int("alcove.geometry.y", y, 61);
+    }
+}
+
 int main(void)
 {
     test_f31_scaled_bitmap_sampling();
@@ -10791,6 +10908,8 @@ int main(void)
     test_csb_f0115_party_square_floor_objects();
     test_csb_f0115_native_floor_mirror();
     test_csb_f0115_object_blit_contracts();
+    test_csb_native_alcove_plan();
+    test_csb_native_alcove_dispatch();
     test_csb_f0115_amiga_object_palette();
     test_csb_f0115_projectile_blit_contracts();
     test_csb_creature_visibility_zone_contracts();

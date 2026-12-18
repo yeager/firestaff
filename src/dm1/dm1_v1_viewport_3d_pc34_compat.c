@@ -5259,6 +5259,17 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
         state->front_wall_portrait_callback(state->front_wall_portrait_user_data,
             state->viewport_pixels, state->viewport_stride,
             DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT);
+    /* F0107 returns true to the front-wall caller, which immediately
+     * invokes F0115 with the zero cell order. Side walls never do so. */
+    if (input.is_alcove && state->alcove_objects_callback &&
+        (view_wall_index == 4 || view_wall_index == 5 ||
+         view_wall_index == 6 || view_wall_index == 9 ||
+         view_wall_index == 10 || view_wall_index == 11 ||
+         view_wall_index == 14)) {
+        state->alcove_objects_callback(state->alcove_objects_user_data,
+            view_wall_index, map_x, map_y, state->viewport_pixels,
+            state->viewport_stride);
+    }
 }
 
 void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,

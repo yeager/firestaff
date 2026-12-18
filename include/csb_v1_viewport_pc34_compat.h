@@ -696,6 +696,8 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     void *front_inscription_user_data;
     DM1_ViewportFrontInscriptionCallback front_wall_portrait_callback;
     void *front_wall_portrait_user_data;
+    DM1_ViewportAlcoveObjectsCallback alcove_objects_callback;
+    void *alcove_objects_user_data;
 } CSB_V1_ViewportConfig;
 
 /* ReDMCSB DUNGEON.C F0169/F0170: reproduce the map-local random floor
@@ -760,6 +762,8 @@ typedef struct {
     void *front_inscription_user_data;
     DM1_ViewportFrontInscriptionCallback front_wall_portrait_callback;
     void *front_wall_portrait_user_data;
+    DM1_ViewportAlcoveObjectsCallback alcove_objects_callback;
+    void *alcove_objects_user_data;
 } CSB_V1_ViewportRuntimeDrawerBinding;
 
 typedef struct {
@@ -1810,6 +1814,19 @@ int csb_v1_viewport_f0115_object_native_graphic_pc34(
 
 /* MEDIA721 F0115 uses G2031 to select G0213/G0214 by scale bucket. */
 const uint8_t *csb_v1_viewport_f0115_amiga_object_palette_pc34(int scale_index);
+
+typedef struct CSB_V1_F0115AlcovePlan {
+    int graphic;
+    int zone;
+    int scale_index;
+    int shift_index;
+    int mirror;
+} CSB_V1_F0115AlcovePlan;
+/* MEDIA720 F0115 zero-order alcove pass, using the native G0209 graphic. */
+int csb_v1_viewport_f0115_alcove_plan_pc34(
+    int native_graphic, int view_wall_index, int party_direction,
+    int pile_ordinal, CSB_V1_F0115AlcovePlan *out);
+
 
 /* MEDIA720 F0115 uses G0209 GraphicInfo and G2026 view lanes.
  * Returns -1 for a non-floor zone or an invalid source row/cell. */

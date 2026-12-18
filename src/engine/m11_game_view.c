@@ -14262,6 +14262,65 @@ static int m11_csb_amiga_object_geometry(
         bitmap_width, bitmap_height, shift_x, shift_y, out_x, out_y);
 }
 
+/* F0107/F0124 invokes the zero-order F0115 pass immediately after each
+ * front alcove. Resolve the live Thing list rather than the floor overlay
+ * collection, which deliberately excludes wall squares. */
+static void m11_csb_amiga_alcove_objects(
+    void *user_data, int view_wall_index, int map_x, int map_y,
+    uint8_t *pixels, int stride)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    const CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+    int thing, links = 0, pile = 0;
+    if (!dungeon || !pixels || stride < DM1_VIEWPORT_WIDTH) return;
+    thing = csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, map_x, map_y);
+    while (thing >= 0 && thing != CSB_THING_ENDOFLIST &&
+           thing != CSB_THING_PARTY && links++ < 4096) {
+        const uint16_t id = (uint16_t)thing;
+        const int next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, id);
+        CSB_V1_RuntimeObjectOverlayInfo info;
+        if ((int)THING_GET_CELL(id) == ((runtime->party_dir + 2) & 3) &&
+            csb_v1_runtime_object_overlay_info(runtime, id, &info)) {
+            const int graphic = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                info.thing_type, info.subtype_index);
+            CSB_V1_F0115AlcovePlan plan;
+            if (csb_v1_viewport_f0115_alcove_plan_pc34(
+                    graphic, view_wall_index, runtime->party_dir, pile, &plan) &&
+                m11_csb_install_runtime_source_graphic(state, (unsigned)plan.graphic)) {
+                const M11_AssetSlot *slot = M11_AssetLoader_Load(
+                    (M11_AssetLoader *)&state->assetLoader, (unsigned)plan.graphic);
+                if (slot && slot->loaded && slot->pixels && slot->width && slot->height) {
+                    const int scale = dm1_viewport_3d_object_source_scale_units(
+                        plan.scale_index);
+                    const int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
+                    const int height = ((int)slot->height * scale + (scale >> 1)) >> 5;
+                    const int shift_set = (plan.scale_index + 1) >> 1;
+                    int sx, sy, x, y;
+                    dm1_viewport_3d_object_pile_shift_indices(
+                        plan.shift_index, &sx, &sy);
+                    ++pile;
+                    if (m11_csb_amiga_object_geometry(state, plan.zone, width, height,
+                            dm1_viewport_3d_object_source_shift_value(shift_set, sx),
+                            dm1_viewport_3d_object_source_shift_value(shift_set, sy),
+                            &x, &y)) {
+                        (void)m11_csb_blit_verified_native_object_slot(
+                            slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
+                            x, y, width, height, plan.mirror, 10,
+                            csb_v1_viewport_f0115_amiga_object_palette_pc34(
+                                plan.scale_index));
+                    }
+                }
+            }
+        }
+        if (next == thing) break;
+        thing = next;
+    }
+}
+
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
  * F0095 have loaded the active MAP.C floor and wall sets.  The PC34 terminal
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
@@ -14337,6 +14396,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.floor_ornament_geometry_callback =
         m11_csb_amiga_floor_ornament_geometry;
     binding.floor_ornament_geometry_user_data = (void *)state;
+    binding.alcove_objects_callback = m11_csb_amiga_alcove_objects;
+    binding.alcove_objects_user_data = state;
     binding.wall_ornament_geometry_callback =
         m11_csb_amiga_wall_ornament_geometry;
     binding.wall_ornament_geometry_user_data = &ornament_context;
