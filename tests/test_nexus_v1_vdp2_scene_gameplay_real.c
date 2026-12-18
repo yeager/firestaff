@@ -808,6 +808,7 @@ int main(int argc, char **argv)
     size_t x, y, matches = 0;
     int result = 1;
     int capture_only = argc == 7 && strcmp(argv[6], "--capture") == 0;
+    int reference_only = argc == 7 && strcmp(argv[6], "--reference") == 0;
     if ((argc != 6 && argc != 7) || !display || !frame || !composed || !fbs || !vram || !cram || !reference)
         goto done;
     if (!read_exact(argv[1], fbs, NEXUS_V1_SATURN_VDP1_VRAM_BYTES) ||
@@ -823,7 +824,7 @@ int main(int argc, char **argv)
         display->words[y * NEXUS_FB_W + x] =
             (uint16_t)(((uint16_t)fbs[offset] << 8U) | fbs[offset + 1U]);
     }
-    if (argc == 7 && !capture_only) {
+    if (argc == 7 && !capture_only && !reference_only) {
         const size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 2U;
         uint8_t *native = malloc(bytes);
         if (!native || !read_exact(argv[6], native, bytes)) {
@@ -870,7 +871,7 @@ int main(int argc, char **argv)
         goto done;
     }
     if (!receipt.valid || (capture_only && receipt.back_pixels != 13031) ||
-        (!capture_only && (receipt.vdp1_rgb_pixels != 65500 ||
+        (!capture_only && !reference_only && (receipt.vdp1_rgb_pixels != 65500 ||
         receipt.vdp1_palette_pixels != 491 || receipt.nbg0_pixels != 2110 ||
         receipt.nbg1_pixels != 74 || receipt.nbg2_pixels != 3505))) goto done;
     memset(composed, 0x55, sizeof(*composed));
@@ -914,7 +915,7 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_color_offsets(vram, cram, registers, display) &&
+        (capture_only || reference_only || (check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&
                           check_nbg1_addition(vram, cram, registers, display) &&
                           check_nbg2_color_modes(vram, cram, registers, display) &&

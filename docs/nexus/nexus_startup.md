@@ -2995,3 +2995,17 @@ transition values. Verify this evidence with
 `python3 scripts/verify_nexus_new_game_camera.py CAPTURE DM.BIN LEV01.DGN`.
 The verifier checks the trace bundle, writer PCs, values and retail media
 identities.
+
+### Paired movement display composition
+
+The control and Up captures in
+`nexus_movement_writer_capture_20261030` each match the native VDP2
+compositor at all 71,680 RGB pixels. Both use the captured VDP1 display
+banks and VDP2 state. This verifies composition of these two states,
+including the changed viewport. It does not establish a native producer
+for the VDP1 commands or VDP2 state.
+
+Set `FIRESTAFF_NEXUS_MOVEMENT_WRITER_CAPTURE_DIR` to the external
+capture directory and run `nexus_v1_vdp2_scene_movement_pair_real`
+with CTest. The test checks the screenshot and memory hashes, decodes
+the exact 2x PNG pixels, and compares both frames.
