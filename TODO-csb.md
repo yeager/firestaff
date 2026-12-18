@@ -1,3 +1,10 @@
+## CSB Atari and F31J presentation verification
+
+Compare the Atari native-origin composition and inventory against a
+matching original capture. Verify F31J editor raster with the original
+font ROM and complete Japanese input and file-dialog parity. The editor
+handoff currently reads the source save without writing it.
+
 ## CSB FM Towns full handoff
 
 The focused F31E/J original MINI handoff and startup/CDDA checks pass with
@@ -14,10 +21,10 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 ## CSB Atari rest-view verification
 
-Compare the complete Atari rest screen, including the overlapping HUD,
-against a matching original capture. The focused original-media check covers
-the unobscured viewport and verifies the source cache and wake glyphs. The
-consistent trv2 M11 handoff run passed 21,570 checks with one skip.
+Compare the complete Atari rest screen and native HUD against a matching
+original capture. The focused original-media check verifies the source cache
+and wake glyphs. The consistent trv2 M11 handoff run passed 21,570 checks
+with one skip.
 
 ## CSB Amiga interactive presentation verification
 

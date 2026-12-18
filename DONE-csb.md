@@ -1,3 +1,18 @@
+## CSB Atari native viewport origin and FM Towns editor (2026-12-19)
+
+The Atari viewport is presented at the source screen origin (0,33), with
+inventory and pointer coordinates translated consistently. The internal
+working aperture remains separate. Focused geometry and input checks cover
+the new origin. Matching original-frame verification remains open.
+
+The F31J utility opens an admitted CSB save read-only and presents its
+source-bound editor with roster, portraits, fields, skills and vitals.
+Portrait strokes retain a single undo snapshot while the pointer is held.
+Text insertion follows the source field limits and preserves complete
+Shift-JIS glyphs. Portrait and text input use the Japanese layout. Japanese file operations
+remain gated, and host Japanese IME input and original font-ROM raster
+comparison remain unverified.
+
 ## CSB Atari rest HUD and credits (2026-12-18)
 
 The Atari credits retain a buffered key through the entrance-to-credits
@@ -12,13 +27,11 @@ after a vertical blank. Deterministic boot probes advance the source CDDA
 fade clock while startup is active.
 
 The Japanese utility now presents source-bound file-not-found, loading and
-invalid-save dialogs. Native save validation is read-only. A valid save
-still returns to the chooser until the Japanese editor handoff is recovered.
+invalid-save dialogs. Native save validation is read-only. The editor handoff is described above.
 
 The Japanese utility now waits five VBlanks after acknowledging a damaged
 save. Source-bound editor helpers draw the native buttons, initial panels,
-palette and portrait preview. The editor remains gated until its complete
-text and input handoff is available.
+palette and portrait preview. The editor handoff is described above.
 
 ## CSB FM Towns startup and Timer A (2026-12-18)
 

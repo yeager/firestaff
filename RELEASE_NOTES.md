@@ -1,7 +1,11 @@
 # Unreleased development notes
 
+- Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
+- Connect the CSB FM Towns Japanese utility to its read-only editor presentation and input. Japanese file operations remain unavailable.
+- Install Python for Windows CMake verification.
+
 - Preserve Atari CSB credits input through palette fades and correct rest HUD composition.
-- Add source-bound Japanese CSB utility dialogs and editor rendering components; the full editor handoff remains incomplete.
+- Add source-bound Japanese CSB utility dialogs and editor rendering components.
 
 - Correct CSB FM Towns credits timing and show native Japanese utility file-error dialogs.
 
