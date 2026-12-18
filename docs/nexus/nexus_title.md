@@ -938,3 +938,10 @@ The Japanese verifier also accepts `--french-title` to check the pinned French
 retail resource across all seven configuration states. This compares the
 renderer with the decoded French source pixels. A paired French Ymir screenshot
 is still needed for an independent visual comparison.
+
+### Animated title marker presentation
+
+The M11 idle path requests a redraw whenever the retail marker clock changes
+its frame. The clock continues to use the Ymir-observed cadence, including
+when other startup state remains unchanged. The M11 retail title regression
+checks both frame advancement and the redraw result.
