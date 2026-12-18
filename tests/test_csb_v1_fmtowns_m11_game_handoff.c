@@ -4328,6 +4328,12 @@ int main(void)
               view.csbFmtownsTitleBound && !view.csbFmtownsSwitchBound &&
               !view.csbFmtownsEndingActive,
           "source SWITCHTW Story rectangle binds retail STORY.ANM");
+    if (!view.csbFmtownsTitleBound || !view.csbFmtownsStoryActive ||
+        view.csbFmtownsSwitchBound) {
+        /* Do not advance or inspect an animation that failed to bind. */
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     memset(framebuffer, 0, sizeof(framebuffer));
     f31_draw_source_frame(&view, framebuffer, 320, 200);
     for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
@@ -4350,6 +4356,12 @@ int main(void)
     }
     CHECK(view.csbFmtownsSwitchVblanksRemaining == 0u,
           "F31 Story return observes the source SWITCHTW VBlank wait");
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsTitleBound ||
+        view.csbFmtownsSwitchVblanksRemaining != 0u) {
+        /* Later checks require the returned SWITCHTW owner. */
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     {
         /* Synthetic CDDA isolates F0740 from the optional original CUE/BIN.
          * Force the active ANM to EOF after binding it, then use the real
@@ -4358,10 +4370,16 @@ int main(void)
         int bound = M11_GameView_HandlePointerButton(
             &view, (int)(story_button->x + story_button->width / 2u),
             (int)(story_button->y + story_button->height / 2u),
-            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW;
+            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+            view.csbFmtownsTitleBound && view.csbFmtownsStoryActive &&
+            !view.csbFmtownsSwitchBound;
         int played = bound && M11_Audio_PlayCdda(&view.audioState, pcm,
                                                  sizeof(pcm), 1);
         CHECK(played, "F31 Story completion opens synthetic CDDA transport");
+        if (!played) {
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
         if (played) {
             view.csbFmtownsCddaPlaying = 1;
             view.csbFmtownsCddaPaused = 0;
@@ -4380,6 +4398,20 @@ int main(void)
             view.csbFmtownsCddaPaused = 0;
             view.csbFmtownsCddaSourceTicksRemaining = 0u;
         }
+    }
+    /* The forced second STORY.ANM EOF also binds SWITCHTW before
+     * its sixty-VBlank input wait has elapsed. */
+    for (tick = 0u; tick < 80u &&
+                       view.csbFmtownsSwitchVblanksRemaining != 0u; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    CHECK(view.csbFmtownsSwitchBound && !view.csbFmtownsTitleBound &&
+              view.csbFmtownsSwitchVblanksRemaining == 0u,
+          "F31 forced Story return is ready for source input");
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsTitleBound ||
+        view.csbFmtownsSwitchVblanksRemaining != 0u) {
+        M11_GameView_Shutdown(&view);
+        return 1;
     }
     memset(&direct_session, 0, sizeof(direct_session));
     memset(&direct_runtime, 0, sizeof(direct_runtime));
