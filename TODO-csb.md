@@ -1,8 +1,8 @@
 ## CSB FM Towns full handoff
 
-The F31E/J full original-media handoff still has failures after the CDDA,
-palette and inventory corrections. Continue comparing individual source
-paths and matching original captures before claiming visual parity.
+The focused F31E/J original MINI handoff and startup/CDDA checks pass with
+the matching language media. Continue comparing interactive source paths
+and matching original captures before claiming complete visual parity.
 
 ## CSB Amiga original-media coverage
 

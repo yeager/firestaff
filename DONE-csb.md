@@ -4260,3 +4260,10 @@ The focused input test reproduces the previous missing-key behavior. The
 original English and Japanese MINI tests now compare pile sprites in the
 source's per-cell order and invalidate cached previews after fixture-only
 raw-data changes. Both original-media runs report zero failures.
+
+## CSB Amiga entrance keyboard
+
+The source entrance accepts the unqualified Return key. Repeated key events,
+keypad Enter and Control-Return no longer start the Amiga entrance. Credits
+still accept a fresh key. The focused input tests pass. The original FM Towns
+startup/CDDA checks pass in English and Japanese on trv2.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB Amiga entrance key qualifiers and reject repeated key events.
+
 - Verify CSB FM Towns native pile composition in both original languages and accept all credits keys.
 
 - Correct CSB FM Towns extraction from cooked CD images.
