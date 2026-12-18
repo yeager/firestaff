@@ -4731,9 +4731,88 @@ static TheronV1LoadedEntryResult loaded_irq_555e(TheronV1SceneColdMappedBus *b,
     return THERON_LOADED_ENTRY_STEP;
 }
 
+/* The sprite work-area initializer. TII copies the preceding byte forward
+ * through the live mapped bus as one interrupt-atomic instruction. */
+static TheronV1LoadedEntryResult loaded_sprite_init(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0x2c,0x69,0x3b,0x50,0x33,0xa9,0xe0,0x85,0x5c,
+        0xa9,0x58,0x85,0x5d,0x9c,0xe0,0x58,
+        0x73,0xe0,0x58,0xe1,0x58,0xff,0x03,0xa2,0x07,
+        0x9e,0x16,0x5e,0x9e,0x1e,0x5e,0xca,0x10,0xf7,
+        0xad,0x69,0x3b,0x29,0xbf,0x8d,0x69,0x3b,
+        0xa9,0x01,0x8d,0x27,0x5e,0xa9,0x08,0x8d,0x28,0x5e,
+        0x9c,0x26,0x5e,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[7]!=0 || !dir_frame(b,cpu->sp,0,0x4983))
+        return THERON_LOADED_ENTRY_INVALID;
+    static const uint8_t lens[]={
+        3,2,2,2,2,2,3,7,2,3,3,1,2,3,2,3,2,3,2,3,3,1};
+    unsigned off=0,k=0;
+    while (off<(unsigned)(cpu->pc-0x5ce4u) && k<sizeof lens) off+=lens[k++];
+    if (off!=(unsigned)(cpu->pc-0x5ce4u) || k>=sizeof lens)
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v;
+    for (unsigned i=0;i<lens[k];i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(cpu->pc+i),&v) ||
+            v!=code[off+i]) return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint16_t next=(uint16_t)(c.pc+lens[k]);
+    unsigned n=0;
+#define R(a,vp) theron_v1_scene_cold_bus_read(b,(a),(vp))
+#define W(a,vv) theron_v1_scene_cold_bus_write(b,(a),(vv))
+    switch (code[off]) {
+    case 0x2c:
+        if (!R(0x3b69,&v)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((c.a&v) ? 0u : 2u));
+        n=5; break;
+    case 0x50: if (!(c.p&0x40u)) {next=0x5d1c;n=4;} else n=2; break;
+    case 0xa9: c.a=code[off+1]; nz(&c,c.a); n=2; break;
+    case 0x85: if (!W((uint16_t)(0x2000u|code[off+1]),c.a)) return THERON_LOADED_ENTRY_INVALID; n=4; break;
+    case 0x9c:
+        if (!W((uint16_t)(code[off+1]|((uint16_t)code[off+2]<<8)),0)) return THERON_LOADED_ENTRY_INVALID;
+        n=5; break;
+    case 0x73:
+        for (unsigned i=0;i<0x3ffu;i++)
+            if (!R((uint16_t)(0x58e0u+i),&v) || !W((uint16_t)(0x58e1u+i),v))
+                return THERON_LOADED_ENTRY_INVALID;
+        n=17+6*0x3ff; break;
+    case 0xa2: c.x=code[off+1]; nz(&c,c.x); n=2; break;
+    case 0x9e:
+        if (!W((uint16_t)((code[off+1]|((uint16_t)code[off+2]<<8))+c.x),0))
+            return THERON_LOADED_ENTRY_INVALID;
+        n=5; break;
+    case 0xca: --c.x; nz(&c,c.x); n=2; break;
+    case 0x10: if (!(c.p&0x80u)) {next=(uint16_t)(next+(int8_t)code[off+1]);n=4;} else n=2; break;
+    case 0xad:
+        if (!R(0x3b69,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5; break;
+    case 0x29: c.a&=code[off+1]; nz(&c,c.a); n=2; break;
+    case 0x8d:
+        if (!W((uint16_t)(code[off+1]|((uint16_t)code[off+2]<<8)),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        n=5; break;
+    case 0x60: {
+        uint8_t hi;
+        if (!R((uint16_t)(0x2100u|++c.sp),&v) ||
+            !R((uint16_t)(0x2100u|++c.sp),&hi)) return THERON_LOADED_ENTRY_INVALID;
+        next=(uint16_t)((v|((uint16_t)hi<<8))+1u); n=7; break;
+    }
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef R
+#undef W
+    c.pc=next; *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && cpu->pc>=0x5ce4u && cpu->pc<=0x5d1bu)
+        return loaded_sprite_init(b,cpu,cycles);
+
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x82 && theron_v1_native_stage_4cbf_owns(cpu->pc))
         return theron_v1_native_stage_4cbf_step(b,cpu,cycles) ?
@@ -4832,6 +4911,13 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_stage_bank82_init_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
 
+    if (b && b->mpr[2]==0x82 && cpu->pc>=0x4860u && cpu->pc<=0x4874u)
+        return theron_v1_native_graphics_4860_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 && cpu->pc>=0x48a6u && cpu->pc<=0x48aeu &&
+        dir_frame(b,cpu->sp,0,0x4863))
+        return theron_v1_native_graphics_4875_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x4875u && cpu->pc<=0x48aeu &&
         (dir_frame(b,cpu->sp,0,0x3ad4) || dir_frame(b,cpu->sp,0,0x4878)))
         return theron_v1_native_graphics_4875_step(b,cpu,cycles) ?

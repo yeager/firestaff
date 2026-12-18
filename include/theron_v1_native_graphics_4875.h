@@ -6,4 +6,6 @@
  * Return to $3AD5 is the boundary; the trampoline owner restores banks. */
 bool theron_v1_native_graphics_4875_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_graphics_4860_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif
