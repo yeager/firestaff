@@ -294,6 +294,20 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
 
     if (speedMultiplier < 50) speedMultiplier = 50;
     if (speedMultiplier > 400) speedMultiplier = 400;
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            /* GAMELOOP.C sets the wait maximum to 10. BASE.C stops
+             * waiting when the count exceeds it, on the eleventh PAL
+             * VBlank. Accepted input can close the wait earlier. */
+            const uint32_t sourceInterval = 11u * 20u;
+            return (sourceInterval * 100u + (uint32_t)speedMultiplier / 2u) /
+                (uint32_t)speedMultiplier;
+        }
+    }
     if (gameView && gameView->sourceId[0] != '\0' &&
         strcmp(gameView->sourceId, "dm1") == 0 &&
         gameView->assetLoader.dm1Amiga36) {

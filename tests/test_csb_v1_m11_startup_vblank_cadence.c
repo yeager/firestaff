@@ -140,6 +140,22 @@ int main(void) {
                     "DM2 runtime returns to ordinary gameplay cadence");
 
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    {
+        CSB_V1_BootProfile profile;
+        const CSB_V1_VariantId variants[] = {
+            CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN
+        };
+        memset(&profile, 0, sizeof(profile));
+        view.csbBootProfile = &profile;
+        for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+            profile.variant_id = variants[i];
+            expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100),
+                            220u, "CSB Atari ST waits eleven PAL blanks");
+            expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200),
+                            110u, "CSB Atari ST scales idle wait with speed");
+        }
+        view.csbBootProfile = NULL;
+    }
     view.csbState.startup_title_active = 1;
     view.csbState.startup_title_source_step = 1;
     view.csbState.startup_title_frame = 0;
