@@ -20,7 +20,7 @@ static const char* const g_changelogLines[] = {
     "  - DM1 and CSB: extend native source-driven gameplay, HUD, inventory, viewport and original-media verification across covered editions.",
     "  - DM2 DOS: correct poison HUD, source spell-mode hand sentinel, inventory-eye release and source GDAT skill/ability panel rendering.",
     "  - Nexus Saturn: compose the title/menu from source-bound scene and VDP assets and compare against authenticated Ymir frames; playable handoff remains gated.",
-    "  - Theron: extend bounded stage, panel, bank, disc and input handoffs; complete native gameplay remains open.",
+    "  - Theron: extend bounded stage decoding, direction rendering, panel, bank, disc and input handoffs; complete native gameplay remains open.",
     "  - Cross-game: expand source parity tests, documentation, package metadata and the reproducible SPDX source SBOM.",
     "  - DM2 DOS restores active champion turning and GDAT magic-map terrain, markers, floor objects, creatures, carried items, missiles, clouds, rune labels, direct-color icons, teleporter creature markers and saved-map scout routing.",
     "  - DM2 DOS restores generic HUD portrait crops, status bars and native floor and ceiling placement and clipping; the map draws source-owned command slots.",
