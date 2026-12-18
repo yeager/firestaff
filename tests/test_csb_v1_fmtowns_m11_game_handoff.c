@@ -2163,7 +2163,8 @@ static void check_f31_english_plain_junk(M11_GameViewState *view)
         f31_draw_source_frame(view, frame, 320, 200);
         for (int line = 0; line < 2; ++line) {
             const char *str = line ? text : name;
-            int x = line ? 108 : 134, y = line ? 55 : 66;
+            /* F0342 sets the F0335 baseline to 87; F0644 starts at 83. */
+            int x = line ? 108 : 134, y = line ? 83 : 66;
             for (int c = 0; str[c]; ++c)
                 for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
@@ -2235,7 +2236,8 @@ static void check_f31_english_compass(M11_GameViewState *view)
             }
             for (int line = 0; line < 2; ++line) {
                 const char *str = line ? weight : directions[dir];
-                int y = line ? 62 : 55;
+                /* F0335 advances its baseline from 87 to 94. */
+                int y = line ? 90 : 83;
                 for (int c = 0; str[c]; ++c)
                     for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
