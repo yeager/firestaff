@@ -12,10 +12,62 @@ static void check(int condition, const char *description)
     }
 }
 
+static void check_configuration_option_edges(void)
+{
+    static const struct {
+        int x, width, y;
+        Nexus_V1_RetailConfigurationRow row;
+        int value;
+    } cases[] = {
+        {175, 24, 70, NEXUS_V1_RETAIL_CONFIGURATION_MUSIC, 1},
+        {205, 32, 70, NEXUS_V1_RETAIL_CONFIGURATION_MUSIC, 0},
+        {174, 64, 95, NEXUS_V1_RETAIL_CONFIGURATION_SOUND, 0},
+        {243, 56, 95, NEXUS_V1_RETAIL_CONFIGURATION_SOUND, 1},
+        {175, 56, 115, NEXUS_V1_RETAIL_CONFIGURATION_LEVEL, 0},
+        {236, 40, 115, NEXUS_V1_RETAIL_CONFIGURATION_LEVEL, 1},
+        {175, 24, 140, NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE, 1},
+        {204, 32, 140, NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE, 0}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int edge;
+        for (edge = 0; edge < 4; ++edge) {
+            Nexus_V1_RetailTitleMenuState state;
+            int *setting;
+            int x = edge == 0 ? cases[i].x - 1 :
+                    edge == 1 ? cases[i].x :
+                    edge == 2 ? cases[i].x + cases[i].width - 1 :
+                                cases[i].x + cases[i].width;
+            Nexus_V1_RetailTitleMenuResult result;
+            nexus_v1_retail_title_menu_init(&state);
+            state.menu_active = 1;
+            state.configuration_active = 1;
+            state.configuration_row = cases[i].row;
+            switch (cases[i].row) {
+            case NEXUS_V1_RETAIL_CONFIGURATION_MUSIC: setting = &state.music_enabled; break;
+            case NEXUS_V1_RETAIL_CONFIGURATION_SOUND: setting = &state.stereo_enabled; break;
+            case NEXUS_V1_RETAIL_CONFIGURATION_LEVEL: setting = &state.easy_level_enabled; break;
+            default: setting = &state.monster_gauge_enabled; break;
+            }
+            *setting = !cases[i].value;
+            result = nexus_v1_retail_title_menu_select_configuration_pointer(
+                &state, x, cases[i].y);
+            if (edge == 1 || edge == 2) {
+                check(result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CHANGED &&
+                      *setting == cases[i].value, "Configuration option includes sprite edges");
+            } else {
+                check(result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED &&
+                      *setting != cases[i].value, "Configuration option excludes adjacent pixels");
+            }
+        }
+    }
+}
+
 int main(void)
 {
     Nexus_V1_RetailTitleMenuState state;
 
+    check_configuration_option_edges();
     nexus_v1_retail_title_menu_init(&state);
     check(state.selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME,
           "retail title menu initializes with New Game selected");

@@ -96,24 +96,32 @@ static int render_retail_configuration_page(
         }; \
     } while (0)
 
+#define ADD_CONFIG_OPTION(offset, option, palette, base) \
+    do { \
+        const Nexus_V1_RetailConfigurationOption *rect = \
+            &nexus_v1_retail_configuration_options[option]; \
+        ADD_CONFIG_SPRITE(offset, rect->width, rect->height, rect->x, rect->y, \
+                          palette, base, 0); \
+    } while (0)
+
     ADD_CONFIG_SPRITE(0x1a592,232,37,45,20,active_palette,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
     ADD_CONFIG_SPRITE(0x170ca,56,18,31,65,0x170aa,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
-    ADD_CONFIG_SPRITE(0x172f2,24,13,175,67,music_on_palette,music_on_base,0);
-    ADD_CONFIG_SPRITE(0x1748a,32,14,205,66,music_off_palette,music_off_base,0);
+    ADD_CONFIG_OPTION(0x172f2,NEXUS_V1_CONFIG_MUSIC_ON,music_on_palette,music_on_base);
+    ADD_CONFIG_OPTION(0x1748a,NEXUS_V1_CONFIG_MUSIC_OFF,music_off_palette,music_off_base);
     ADD_CONFIG_SPRITE(0x1787e,56,17,31,88,0x170aa,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
-    ADD_CONFIG_SPRITE(0x17a8a,64,12,174,89,sound_mono_palette,sound_mono_base,0);
-    ADD_CONFIG_SPRITE(0x17dea,56,12,243,89,sound_stereo_palette,sound_stereo_base,0);
+    ADD_CONFIG_OPTION(0x17a8a,NEXUS_V1_CONFIG_SOUND_MONO,sound_mono_palette,sound_mono_base);
+    ADD_CONFIG_OPTION(0x17dea,NEXUS_V1_CONFIG_SOUND_STEREO,sound_stereo_palette,sound_stereo_base);
     ADD_CONFIG_SPRITE(0x183f2,104,16,29,111,0x170aa,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
-    ADD_CONFIG_SPRITE(0x18762,56,13,175,111,level_normal_palette,level_normal_base,0);
-    ADD_CONFIG_SPRITE(0x18a9a,40,13,236,111,level_easy_palette,level_easy_base,0);
+    ADD_CONFIG_OPTION(0x18762,NEXUS_V1_CONFIG_LEVEL_NORMAL,level_normal_palette,level_normal_base);
+    ADD_CONFIG_OPTION(0x18a9a,NEXUS_V1_CONFIG_LEVEL_EASY,level_easy_palette,level_easy_base);
     ADD_CONFIG_SPRITE(0x19132,128,18,31,132,0x170aa,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
-    ADD_CONFIG_SPRITE(0x195e2,24,13,175,134,gauge_on_palette,gauge_on_base,0);
-    ADD_CONFIG_SPRITE(0x1977a,32,14,204,133,gauge_off_palette,gauge_off_base,0);
+    ADD_CONFIG_OPTION(0x195e2,NEXUS_V1_CONFIG_GAUGE_ON,gauge_on_palette,gauge_on_base);
+    ADD_CONFIG_OPTION(0x1977a,NEXUS_V1_CONFIG_GAUGE_OFF,gauge_off_palette,gauge_off_base);
     ADD_CONFIG_SPRITE(0x1a40e,40,17,31,179,0x170aa,
                       NEXUS_TITLE_MENU_TEXT_COLOR_BASE,0);
     if (state->configuration_row <= NEXUS_V1_RETAIL_CONFIGURATION_EXIT) {
@@ -126,6 +134,7 @@ static int render_retail_configuration_page(
                           marker_palette,
                           NEXUS_TITLE_MENU_ICON_COLOR_BASE,1);
     }
+#undef ADD_CONFIG_OPTION
 #undef ADD_CONFIG_SPRITE
 
     if (count > sizeof(sprites) / sizeof(sprites[0])) {

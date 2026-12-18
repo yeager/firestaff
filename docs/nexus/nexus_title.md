@@ -1008,3 +1008,10 @@ main menu. The clock advances while Configuration is open and retains its
 phase when returning. The two-unit host tick follows the observed main-menu
 cadence. The Configuration entry phase has not been independently measured
 across a full input transition.
+
+
+The Configuration renderer and pointer selector share the option sprite
+geometry. Pointer selection uses each option's horizontal extent within its
+retained row bounds. The Music ON option ends at the sprite's exclusive right
+edge. Boundary tests cover both edges and adjacent pixels for all eight options.
+The row bounds remain the existing host input mapping.

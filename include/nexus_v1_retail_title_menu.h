@@ -10,7 +10,7 @@ extern "C" {
 /*
  * Evidence-bounded reducer for the Japanese retail title-menu observations
  * retained in docs/nexus/nexus_startup.md. This models menu selection and semantic
- * actions only; it does not assign screen geometry or render menu pixels.
+ * actions and shared option geometry. Pixel rendering belongs to the renderer.
  */
 typedef enum {
     NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME = 0,
@@ -51,6 +51,27 @@ typedef enum {
     NEXUS_V1_RETAIL_CONFIGURATION_EXIT = 4
 } Nexus_V1_RetailConfigurationRow;
 
+/* Retail Configuration option sprite positions in native screen coordinates.
+ * The pointer uses their horizontal extents within the corresponding row. */
+typedef enum {
+    NEXUS_V1_CONFIG_MUSIC_ON,
+    NEXUS_V1_CONFIG_MUSIC_OFF,
+    NEXUS_V1_CONFIG_SOUND_MONO,
+    NEXUS_V1_CONFIG_SOUND_STEREO,
+    NEXUS_V1_CONFIG_LEVEL_NORMAL,
+    NEXUS_V1_CONFIG_LEVEL_EASY,
+    NEXUS_V1_CONFIG_GAUGE_ON,
+    NEXUS_V1_CONFIG_GAUGE_OFF,
+    NEXUS_V1_CONFIG_OPTION_COUNT
+} Nexus_V1_RetailConfigurationOptionId;
+
+typedef struct {
+    int x, y, width, height;
+} Nexus_V1_RetailConfigurationOption;
+
+extern const Nexus_V1_RetailConfigurationOption
+    nexus_v1_retail_configuration_options[NEXUS_V1_CONFIG_OPTION_COUNT];
+
 typedef struct {
     int menu_active;
     Nexus_V1_RetailTitleMenuSelection selection;
@@ -79,7 +100,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
     Nexus_V1_RetailTitleMenuInput input,
     int continue_save_available);
 
-/* Enter the source-authenticated English retail Configuration page. */
+/* Enter the source-authenticated regional retail Configuration page. */
 Nexus_V1_RetailTitleMenuResult
 nexus_v1_retail_title_menu_enter_configuration(
     Nexus_V1_RetailTitleMenuState *state);
@@ -87,7 +108,7 @@ nexus_v1_retail_title_menu_enter_configuration(
 /* Select a source-bound title row from authenticated retail sprite rectangles
  * in 320x224 Saturn screen coordinates. `configuration_renderable` is true
  * only for a region whose selected Configuration sprites are source-bound. */
-/* Select using the current Japanese DM.BIN layout in emission order.
+/* Select using the current regional DM.BIN layout in emission order.
  * Marker sprites are excluded from hit testing. Invalid or overlapping
  * label rectangles leave the state unchanged. */
 Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(

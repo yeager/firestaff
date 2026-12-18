@@ -1,5 +1,22 @@
 #include "nexus_v1_retail_title_menu.h"
 
+/* Sprite geometry used by the regional retail Configuration renderer. */
+const Nexus_V1_RetailConfigurationOption
+nexus_v1_retail_configuration_options[NEXUS_V1_CONFIG_OPTION_COUNT] = {
+    {175, 67, 24, 13}, {205, 66, 32, 14},
+    {174, 89, 64, 12}, {243, 89, 56, 12},
+    {175, 111, 56, 13}, {236, 111, 40, 13},
+    {175, 134, 24, 13}, {204, 133, 32, 14}
+};
+
+static int configuration_option_contains_x(
+    Nexus_V1_RetailConfigurationOptionId option, int x)
+{
+    const Nexus_V1_RetailConfigurationOption *rect =
+        &nexus_v1_retail_configuration_options[option];
+    return x >= rect->x && x < rect->x + rect->width;
+}
+
 void nexus_v1_retail_title_menu_init(Nexus_V1_RetailTitleMenuState *state)
 {
     if (state) {
@@ -204,28 +221,28 @@ nexus_v1_retail_title_menu_select_configuration_pointer(
         } \
     } while (0)
     if (row == NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
-        x >= 175 && x < 200) {
+        configuration_option_contains_x(NEXUS_V1_CONFIG_MUSIC_ON, x)) {
         SELECT_VALUE(state->music_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
-               x >= 205 && x < 237) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_MUSIC_OFF, x)) {
         SELECT_VALUE(state->music_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_SOUND &&
-               x >= 174 && x < 238) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_SOUND_MONO, x)) {
         SELECT_VALUE(state->stereo_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_SOUND &&
-               x >= 243 && x < 299) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_SOUND_STEREO, x)) {
         SELECT_VALUE(state->stereo_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_LEVEL &&
-               x >= 175 && x < 231) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_LEVEL_NORMAL, x)) {
         SELECT_VALUE(state->easy_level_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_LEVEL &&
-               x >= 236 && x < 276) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_LEVEL_EASY, x)) {
         SELECT_VALUE(state->easy_level_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE &&
-               x >= 175 && x < 199) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_GAUGE_ON, x)) {
         SELECT_VALUE(state->monster_gauge_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE &&
-               x >= 204 && x < 236) {
+               configuration_option_contains_x(NEXUS_V1_CONFIG_GAUGE_OFF, x)) {
         SELECT_VALUE(state->monster_gauge_enabled, 0);
     }
 #undef SELECT_VALUE
