@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "nexus_v1_dungeon.h"
+#include "nexus_v1_saturn_event.h"
 
 /* Nexus V1 game state — ties together DM1 logic + Nexus 3D assets. */
 
@@ -66,6 +67,7 @@ typedef struct {
     const char *data_dir;
     char level_path[512];
     Nexus_V1_DungeonStartReceipt dungeon_start;
+    Nexus_V1_SaturnEventQueue saturn_events;
 } Nexus_V1_GameState;
 
 void nexus_v1_game_init(Nexus_V1_GameState *state, const char *data_dir);

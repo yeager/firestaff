@@ -1,0 +1,30 @@
+#ifndef NEXUS_V1_SATURN_EVENT_H
+#define NEXUS_V1_SATURN_EVENT_H
+
+#include <stdint.h>
+
+#define NEXUS_V1_SATURN_EVENT_CAPACITY 8
+
+/* The retail queue stores three 32-bit words per record. Event dispatch
+ * remains separate from this storage and ordering behavior. */
+typedef struct {
+    int32_t id;
+    int32_t argument1;
+    int32_t argument2;
+} Nexus_V1_SaturnEvent;
+
+typedef struct {
+    Nexus_V1_SaturnEvent records[NEXUS_V1_SATURN_EVENT_CAPACITY];
+    uint32_t read_cursor;
+    uint32_t count;
+} Nexus_V1_SaturnEventQueue;
+
+/* Zero initialization establishes an empty queue. Return 1 on success,
+ * 0 for full or empty, and -1 for an invalid queue. A null output discards
+ * the next record. Output must not overlap the queue. */
+int nexus_v1_saturn_event_push(Nexus_V1_SaturnEventQueue *queue,
+                               Nexus_V1_SaturnEvent event);
+int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
+                              Nexus_V1_SaturnEvent *output);
+
+#endif

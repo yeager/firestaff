@@ -60,6 +60,58 @@ int main(void) {
 
     nexus_v1_game_init(&state, "/tmp/test");
 
+    {
+        Nexus_V1_SaturnEventQueue *queue = &state.saturn_events;
+        Nexus_V1_SaturnEvent event = {NEXUS_EV_MOUSE_CLICK, -7, 42};
+        Nexus_V1_SaturnEvent out = {0, 0, 0};
+        Nexus_V1_SaturnEventQueue saved;
+        int i;
+        expect(nexus_v1_saturn_event_pop(queue, &out) == 0,
+               "initial queue is empty");
+        for (i = 0; i < NEXUS_V1_SATURN_EVENT_CAPACITY; ++i) {
+            event.argument1 = i;
+            expect(nexus_v1_saturn_event_push(queue, event) == 1,
+                   "queue accepts record");
+        }
+        saved = *queue;
+        expect(nexus_v1_saturn_event_push(queue, event) == 0 &&
+               memcmp(queue, &saved, sizeof(saved)) == 0,
+               "full queue is unchanged");
+        for (i = 0; i < 3; ++i) {
+            expect(nexus_v1_saturn_event_pop(queue, &out) == 1 &&
+                   out.id == NEXUS_EV_MOUSE_CLICK &&
+                   out.argument1 == i && out.argument2 == 42,
+                   "queue preserves FIFO records");
+        }
+        event.id = NEXUS_EV_SELECT_3DVIEW;
+        event.argument1 = 99;
+        expect(nexus_v1_saturn_event_push(queue, event) == 1,
+               "queue wraps to a freed slot");
+        for (i = 3; i < NEXUS_V1_SATURN_EVENT_CAPACITY; ++i) {
+            expect(nexus_v1_saturn_event_pop(queue, &out) == 1 &&
+                   out.argument1 == i, "wrapped queue preserves order");
+        }
+        expect(nexus_v1_saturn_event_pop(queue, &out) == 1 &&
+               out.id == NEXUS_EV_SELECT_3DVIEW && out.argument1 == 99,
+               "wrapped record is last");
+        expect(nexus_v1_saturn_event_push(queue, event) == 1 &&
+               nexus_v1_saturn_event_pop(queue, NULL) == 1 &&
+               nexus_v1_saturn_event_pop(queue, NULL) == 0,
+               "discard and empty queue");
+        queue->count = 9;
+        saved = *queue;
+        expect(nexus_v1_saturn_event_push(queue, event) == -1 &&
+               nexus_v1_saturn_event_pop(queue, &out) == -1 &&
+               memcmp(queue, &saved, sizeof(saved)) == 0,
+               "invalid count is rejected without mutation");
+        queue->count = 0;
+        queue->read_cursor = 8;
+        expect(nexus_v1_saturn_event_push(queue, event) == -1 &&
+               nexus_v1_saturn_event_pop(queue, &out) == -1 &&
+               nexus_v1_saturn_event_push(NULL, event) == -1,
+               "invalid cursor and null queue are rejected");
+    }
+
     /* Event names match DM.BIN string table */
     expect(strcmp(nexus_v1_event_name(NEXUS_EV_NO_EVENT), "EV_NO_EVENT") == 0,
            "EV_NO_EVENT name");

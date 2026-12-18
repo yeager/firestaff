@@ -409,3 +409,24 @@ unverified. Build limitations and captures are recorded in
 [`nexus-shuttle-mouse-ymir-pr963-20261025`](../../parity-evidence/verification/nexus-shuttle-mouse-ymir-pr963-20261025/README.md).
 Firestaff's desktop mouse actions still need to follow proven Nexus state
 changes before enabling equipment or other pointer actions.
+
+## Retail event queue
+
+The retail SH2 routines at `0x06024288` and `0x060242d6` enqueue and
+dequeue three-word records. The eight slots start at `0x060797b0`, with
+the read cursor at `0x06079810` and count at `0x06079814`. Enqueue rejects
+a full queue, and dequeue can discard a record when the output pointer is
+null. Both advance through the ring using modulo eight.
+
+The native game state owns a zero-initialized queue with the same record
+ordering and bounded operations. The native API rejects invalid cursors and
+counts. Dispatch remains unbound until the retail consumer and its state
+transitions have been verified.
+
+An authenticated retail Ymir debug run with a ControlPad recorded events
+46, 18, 19 and 32. The replay script checks the queue addresses, record words,
+count writes, cursor advances and reset against the captured trace. Run
+`python3 scripts/verify_nexus_saturn_event_queue.py <capture-directory>` to
+compare the native implementation. The capture is retained outside the
+repository on the external evidence disk. It establishes pad input and queue
+behavior and leaves mouse action semantics unverified.
