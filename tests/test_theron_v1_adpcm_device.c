@@ -1,4 +1,5 @@
 #include "theron_v1_adpcm_device.h"
+#include "theron_v1_adpcm_dma.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -62,8 +63,43 @@ static void test_saturation(void)
     assert(sample== -2048);
 }
 
+static void test_dma_unknown_prefetch(void)
+{
+    static Theron_V1_AdpcmDevice dev;
+    static TheronV1AdpcmDma dma;
+    TheronV1CdDrive cd={.bound=true};
+    uint8_t enabled=0, value=0xff, byte=0xa7;
+    theron_v1_adpcm_init(&dev);
+    assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+    /* The initial latch is readable, and schedules a delayed RAM fetch. */
+    assert(theron_v1_adpcm_dma_read(&dma,0x0a,0,&value) && value==0);
+    cd.now=dma.read_due;
+    assert(theron_v1_adpcm_dma_sync(&dma,&cd,cd.now));
+    assert(!dma.read_pending);
+    assert(!theron_v1_adpcm_read(&dev,0,&value,1));
+    assert(theron_v1_adpcm_dma_read(&dma,0x0a,cd.now,&value) && value==0);
+    /* Command reset preserves physical RAM and pending reads. */
+    assert(theron_v1_adpcm_write(&dev,0,&byte,1));
+    assert(theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x80));
+    assert(theron_v1_adpcm_dma_read(&dma,0x0a,cd.now,&value) && value==0);
+    cd.now=dma.read_due;
+    assert(theron_v1_adpcm_dma_sync(&dma,&cd,cd.now));
+    assert(theron_v1_adpcm_dma_read(&dma,0x0a,cd.now,&value) && value==byte);
+    assert(theron_v1_adpcm_read(&dev,0,&value,1) && value==byte);
+    /* Reset retains the nonzero read buffer and both in-flight operations. */
+    assert(theron_v1_adpcm_dma_write(&dma,0x0a,cd.now,0x52));
+    assert(theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x80));
+    assert(dma.read_pending && dma.write_pending);
+    assert(theron_v1_adpcm_dma_read(&dma,0x0a,cd.now,&value) && value==byte);
+    cd.now=dma.read_due>dma.write_due ? dma.read_due : dma.write_due;
+    assert(theron_v1_adpcm_dma_sync(&dma,&cd,cd.now));
+    assert(!dma.read_pending && !dma.write_pending);
+    assert(theron_v1_adpcm_read(&dev,0,&value,1) && value==0x52);
+}
+
 int main(void)
 {
+    test_dma_unknown_prefetch();
     test_buffer_and_clock();
     test_saturation();
     puts("ADPCM bounded buffer, playback and decoder tests passed");

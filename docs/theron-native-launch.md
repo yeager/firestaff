@@ -844,3 +844,11 @@ The stage-stream continuation follows the mixed-bank System Card and VDC
 wait callers. The saved stream pointer may vary. The stage-root walker
 checks the source return frames beyond it. The live dispatcher entry $0E
 selects $35F6. Reaching that target does not establish dungeon gameplay.
+
+The `theron_v1_native_stage_record_jp` and
+`theron_v1_native_stage_record_us` tests follow the live stage record through
+AD_READ and its return to $3142. The source projection currently supports
+the observed VDC destination. The optional System Card ROM test verifies
+its pinned instruction spans when the private firmware is available.
+The timed ADPCM bus reads physical RAM with the reference power-on state.
+Logical media reads retain their separate validity checks.

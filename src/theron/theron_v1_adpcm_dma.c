@@ -104,8 +104,10 @@ bool theron_v1_adpcm_dma_write(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uin
         if (v&0x80u) {
             if (!play_stop(d,now)) return false;
             d->latch=d->write_address=d->read_address=d->length=0;
-            d->control=d->write_data=d->read_data=0;
-            d->write_pending=d->read_pending=d->half=d->end=false;
+            /* Bit 7 resets the command and addresses. PCE Fast retains
+             * the read buffer and pending RAM operations across this reset. */
+            d->control=0;
+            d->half=d->end=false;
             return true;
         }
         if (v&0x20u) {
@@ -188,7 +190,13 @@ bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *d,TheronV1CdDrive *cd,uint64_t n
         ++d->write_address; d->write_pending=false;
     }
     if (d->read_pending && d->read_due<=now) {
-        if (!theron_v1_adpcm_read(d->device,d->read_address,&d->read_data,1)) return false;
+        /* PCE Fast PCECD_Power clears the physical 64 KiB ADPCM RAM
+         * and ReadBuffer. The bus reads physical RAM, including bytes
+         * not yet supplied by a media transfer. The device's separate
+         * validity map still protects logical playback and media reads.
+         * Reference pce_fast/pcecd.cpp, SHA256
+         * c1cabe0ed4e6d0efab287efe15a9033e00ec91b08eb1aae4cfcc8e0f5e5b7ee4. */
+        d->read_data=d->device->ram[d->read_address];
         ++d->read_address; d->read_pending=false;
         d->half=d->length<0x8000u;
         if (!(d->control&0x10u)) {

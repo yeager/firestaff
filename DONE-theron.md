@@ -14849,3 +14849,15 @@ The System Card and VDC wait accept the source-defined mixed-bank caller
 layout. The stage-root walker validates the frames beyond the saved stream
 pointer. The stream reader transfers the live bytes and calls the RAM
 dispatcher, which follows the live $0E table entry to $35F6.
+
+## 2026-12-18 — return from the stage record read
+
+The native stage record follows the source scan, field copy, transfer setup,
+System Card AD_READ and caller restoration through $3142. The AD_READ owner
+covers the observed VDC destination mode and clocks VDC write waits.
+The paired stage-record probes check the live return frames. The optional
+System Card verifier checks the pinned firmware source spans.
+
+The timed ADPCM bus reads physical RAM using the reference power-on state.
+The separate media validity map remains in force for logical playback.
+Command reset preserves the read buffer and pending RAM operations.

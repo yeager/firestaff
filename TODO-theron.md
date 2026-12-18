@@ -3620,3 +3620,10 @@ US $5AC2 before its next unsupported call.
 The stage stream now reaches $35F6 through the RAM dispatcher. Continue
 from this source target and verify native dungeon scanout and interactive
 movement with original media.
+
+## 2026-12-18 — continue after the stage record read
+
+The paired native stage-record probe returns to $3142 after AD_READ.
+Continue through the remaining source caller and verify dungeon scanout and
+keyboard and mouse movement against the original media. Other AD_READ
+destinations remain unsupported.

@@ -326,7 +326,8 @@ int main(int argc,char **argv)
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
         .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
     };
-    bool stage_stream=getenv("FIRESTAFF_THERON_VERIFY_STAGE_STREAM")!=NULL;
+    bool stage_record=getenv("FIRESTAFF_THERON_VERIFY_STAGE_RECORD")!=NULL;
+    bool stage_stream=stage_record || getenv("FIRESTAFF_THERON_VERIFY_STAGE_STREAM")!=NULL;
     bool font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_FONT_BIND")!=NULL;
     bool small_font_bind=getenv("FIRESTAFF_THERON_VERIFY_JP_SMALL_FONT")!=NULL;
     bool list_service=getenv("FIRESTAFF_THERON_VERIFY_LIST_SERVICE")!=NULL;
@@ -392,18 +393,21 @@ int main(int argc,char **argv)
         /* Follow the selected stage's live stream call, including the
          * VBlank wait and the RAM dispatch. The saved pointer is data. */
         static const uint16_t path[]={0x5732,0x5747,0x574c,0x49bb,0x49e1,
-            0x49e7,0x49bd,0x49ce,0x4f5e,0x313f,0x35f6};
+            0x49e7,0x49bd,0x49ce,0x4f5e,0x313f,0x35f6,
+            0x385f,0x3861,0xe036,0x3864,0x3866,0x3868,0x361c,0x361e,
+            0x3692,0x3695,0x3698,0x369b,0x369e,0x3621,0x3622,0x3142};
+        const size_t path_count=stage_record ? sizeof path/sizeof path[0] : 11u;
         size_t index=0;
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<50000000u && frames<850u && index<sizeof path/sizeof path[0]) {
+        while (steps++<50000000u && frames<850u && index<path_count) {
             if (theron_v1_native_frontend_pc(s)==path[index]) {
                 TheronV1NativeSnapshot snap={0};
                 assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
                 if (snap.mpr[2]==(index<3 ? 0x82 : 0x80) &&
                     snap.mpr[3]==(index<3 ? 0x68 : 0x81)) ++index;
             }
-            if (index==sizeof path/sizeof path[0]) break;
+            if (index==path_count) break;
             result=theron_v1_native_frontend_step(s,200);
             assert(result!=THERON_FRONTEND_BOUNDARY && result!=THERON_FRONTEND_ERROR);
             if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
@@ -425,19 +429,30 @@ int main(int argc,char **argv)
                 result=THERON_FRONTEND_STEP;
             }
         }
-        if (index<sizeof path/sizeof path[0])
+        if (index<path_count)
             fprintf(stderr,"Stage stream milestone %zu pc=%04x\n",index,
                 theron_v1_native_frontend_pc(s));
-        assert(index==sizeof path/sizeof path[0]);
+        assert(index==path_count);
         TheronV1NativeSnapshot snap={0};
         assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
-        assert(snap.cpu.pc==0x35f6 && snap.cpu.x==0x0e && snap.mpr[4]==0x69 &&
-            snap.mpr[5]==0x6a && snap.mpr[6]==0x6b);
-        static const uint8_t frames_expected[]={0x41,0x31};
-        for (unsigned i=0;i<sizeof frames_expected;i++)
-            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+i+1u)]==frames_expected[i]);
-        static const uint8_t code[]={0xad,0x01,0x30,0x8d,0xcc,0x37};
-        assert(!memcmp(ram+0x15f6,code,sizeof code));
+        assert(snap.mpr[4]==0x69 && snap.mpr[5]==0x6a && snap.mpr[6]==0x6b);
+        if (stage_record) {
+            /* The AD_READ return restores the VDC coordinates before
+             * returning through the live stage dispatcher. */
+            assert(snap.cpu.pc==0x3142 && snap.cpu.sp==0xf1 &&
+                snap.cpu.a==0xa0 && snap.cpu.x==0 && snap.cpu.y==0 &&
+                snap.cpu.p==0x80 && snap.mpr[3]==0x81);
+            static const uint8_t stack[]={0x80,0x00,0x17,0x31,0x64,0x4f,
+                0xd0,0x49,0xbc,0x42,0x9c,0x42,0x60,0x4d};
+            for (unsigned i=0;i<sizeof stack;i++)
+                assert(ram[0x100u+(uint8_t)(snap.cpu.sp+i+1u)]==stack[i]);
+        } else {
+            assert(snap.cpu.pc==0x35f6 && snap.cpu.x==0x0e);
+            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==0x41 &&
+                ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x31);
+            static const uint8_t code[]={0xad,0x01,0x30,0x8d,0xcc,0x37};
+            assert(!memcmp(ram+0x15f6,code,sizeof code));
+        }
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19); free(font_card);
         return 0;

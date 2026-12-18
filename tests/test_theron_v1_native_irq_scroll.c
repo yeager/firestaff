@@ -1,5 +1,6 @@
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_irq_scroll.h"
+#include "theron_v1_native_loaded_entry.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -264,6 +265,163 @@ static void check_stage_dispatch(void)
     }
     free(cd);
 }
+/* Exercise the source-defined $35F6 caller and the reset/scan handoff.
+ * These are instruction-level CPU frames, not a saved game. */
+static void check_stage_record(void)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    static const uint8_t entry[]={0xad,0x01,0x30,0x8d,0xcc,0x37,0x20,0x2c,0x3a,0xb0,0x22,
+        0x20,0x85,0x37,0xad,0x04,0x30,0xd0,0x1c,
+        0xad,0x02,0x30,0x85,0x28,0xad,0x03,0x30,0x85,0x29,0xa9,0xff,
+        0x85,0x2d,0xc6,0x5a,0x20,0x5f,0x38,0x64,0x5a,0x20,0x92,0x36,0x18,0x60};
+    static const uint8_t transfer[]={0x44,0x08,0x20,0x36,0xe0,0xc9,0x00,
+        0xd0,0xf7,0x60,0xa9,0x26,0x8d,0x37,0x38,0xa9,0x20,0x8d,0x38,
+        0x38,0x44,0xc1,0x60};
+    static const uint8_t block[]={
+        0x73,0x1e,0x20,0xf8,0x20,0x08,0x00,0x60,
+        0x44,0x08,0x20,0x09,0xe0,0xc9,0x00,0xd0,0xf7,0x60,
+        0xa9,0x1e,0x8d,0x37,0x38,0xa9,0x20,0x8d,0x38,0x38,0x44,0xe2,0x60};
+    static const uint8_t fields[]={0xad,0xce,0x37,0x85,0x2a,0xad,0xcf,0x37,
+        0x85,0x2b,0xad,0xd0,0x37,0x85,0x26,0xad,0xd1,0x37,0x85,0x27,0x60};
+    static const uint8_t scan[]={0x44,0xec,0x44,0x05,0xb0,0x02,0x44,0x2b,0x60};
+    static const uint8_t reset[]={0xa9,0x0b,0x85,0x00,0xa9,0x30,0x85,0x01,0x60};
+    memcpy(ram+0x15f6,entry,sizeof entry);
+    memcpy(ram+0x1785,fields,sizeof fields);
+    memcpy(ram+0x185f,transfer,sizeof transfer);
+    memcpy(ram+0x1836,block,sizeof block);
+    memcpy(ram+0x1a2c,scan,sizeof scan);
+    memcpy(ram+0x1a1a,reset,sizeof reset);
+    static const uint8_t stack[]={0x41,0x31,0,0,0x17,0x31,0x64,0x4f,
+        0xd0,0x49,0xbc,0x42,0x9c,0x42,0,0,0x1d,0x40};
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    ram[0x1001]=0x71;
+    TheronV1ColdCpu initial={.pc=0x35f6,.sp=0xe0,.p=0};
+    TheronV1ColdCpu cpu=initial;
+    unsigned cycles=0;
+    for (unsigned a=0x15f6;a<0x15f6+sizeof entry;a++) {
+        ram[a]^=1; cpu=initial;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[a]^=1;
+    }
+    for (unsigned i=0;i<sizeof reset;i++) {
+        ram[0x1a1a+i]^=1; cpu=initial;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1a1a+i]^=1;
+    }
+    for (unsigned i=0;i<sizeof scan;i++) {
+        ram[0x1a2c+i]^=1; cpu=initial;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1a2c+i]^=1;
+    }
+    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,13,16,17};
+    for (unsigned i=0;i<sizeof fixed/sizeof fixed[0];i++) {
+        ram[0x1e1+fixed[i]]^=1; cpu=initial;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1e1+fixed[i]]^=1;
+    }
+    cpu=initial;
+    static const uint16_t pcs[]={0x35f6,0x35f9,0x35fc,0x3a2c,0x3a1a,0x3a1c,
+        0x3a1e,0x3a20,0x3a22};
+    static const unsigned timing[]={5,5,7,8,2,4,2,4,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
+        assert(cpu.pc==pcs[i]);
+        TheronV1LoadedEntryResult result=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (result!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"Stage record step %u at %04x failed\n",i,pcs[i]);
+        assert(result==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==timing[i]);
+    }
+    assert(cpu.pc==0x3a2e && cpu.sp==0xde);
+    assert(ram[0x17cc]==0x71 && ram[0]==0x0b && ram[1]==0x30);
+    assert(ram[0x1df]==0xfe && ram[0x1e0]==0x35);
+    /* Both carry outcomes at the subsequent BCS, including the live
+     * return to $35FF. The stream frame remains below the reset frame. */
+    cpu.p|=1u;
+    assert(theron_v1_native_stage_3a2e_step(&bus,&cpu,&cycles) && cpu.pc==0x3a35 && cycles==8);
+    /* Restore the $3A2E caller layout for the isolated branch check. */
+    cpu.pc=0x3a30; cpu.sp=0xde; cpu.p|=1u;
+    assert(theron_v1_native_stage_3a2e_step(&bus,&cpu,&cycles) && cpu.pc==0x3a34 && cycles==4);
+    assert(theron_v1_native_stage_3a2e_step(&bus,&cpu,&cycles) && cpu.pc==0x35ff && cpu.sp==0xe0);
+    cpu.pc=0x3a30; cpu.sp=0xde; cpu.p&=(uint8_t)~1u;
+    assert(theron_v1_native_stage_3a2e_step(&bus,&cpu,&cycles) && cpu.pc==0x3a32 && cycles==2);
+    /* Carry set skips the field copy, carry clear enters the JSR. */
+    cpu=initial; cpu.pc=0x35ff; cpu.p=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3623 && cpu.sp==0xe0 && cycles==4);
+    cpu=initial; cpu.pc=0x35ff; cpu.p=0;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3601 && cycles==2);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3785 && cpu.sp==0xde && cycles==7);
+    assert(ram[0x1df]==0x03 && ram[0x1e0]==0x36);
+    for (unsigned i=0;i<sizeof fields;i++) {
+        ram[0x1785+i]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1785+i]^=1;
+    }
+    for (unsigned i=0;i<2;i++) {
+        ram[0x1df+i]^=1; TheronV1ColdCpu copy=cpu;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x1df+i]^=1;
+    }
+    ram[0x17ce]=0x12; ram[0x17cf]=0x34; ram[0x17d0]=0x56; ram[0x17d1]=0x78;
+    static const uint16_t field_pcs[]={0x3785,0x3788,0x378a,0x378d,0x378f,
+        0x3792,0x3794,0x3797,0x3799};
+    static const unsigned field_cycles[]={5,4,5,4,5,4,5,4,7};
+    for (unsigned i=0;i<sizeof field_pcs/sizeof field_pcs[0];i++) {
+        assert(cpu.pc==field_pcs[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==field_cycles[i]);
+    }
+    assert(cpu.pc==0x3604 && cpu.sp==0xe0);
+    assert(ram[0x2a]==0x12 && ram[0x2b]==0x34 && ram[0x26]==0x56 && ram[0x27]==0x78);
+    ram[0x1004]=0;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3607 && (cpu.p&2u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3609 && cycles==2);
+    cpu.pc=0x3604; ram[0x1004]=0x80;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3607 && (cpu.p&0x80u) && !(cpu.p&2u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3625 && cycles==4);
+    /* Zero at $3004 enters the source setup and its nested transfer.
+     * The block-transfer owner executes the actual $3836 TII and RTS. */
+    cpu=initial; cpu.pc=0x3609; cpu.p=2;
+    ram[0x1002]=0x12; ram[0x1003]=0x34; ram[0x5a]=0;
+    for (unsigned i=0;i<sizeof transfer;i++) {
+        ram[0x185f+i]^=1; TheronV1ColdCpu copy=cpu; copy.pc=0x3619;
+        assert(theron_v1_native_loaded_entry_step(&bus,&copy,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        ram[0x185f+i]^=1;
+    }
+    static const uint16_t setup_pc[]={0x3609,0x360c,0x360e,0x3611,0x3613,
+        0x3615,0x3617,0x3619,0x385f,0x3869,0x386b,0x386e,0x3870,0x3873};
+    static const unsigned setup_cycles[]={5,4,5,4,2,4,6,7,8,2,5,2,5,8};
+    for (unsigned i=0;i<sizeof setup_pc/sizeof setup_pc[0];i++) {
+        assert(cpu.pc==setup_pc[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==setup_cycles[i]);
+    }
+    assert(cpu.pc==0x3836 && cpu.sp==0xda);
+    assert(ram[0x28]==0x12 && ram[0x29]==0x34 && ram[0x2d]==0xff && ram[0x5a]==0xff);
+    assert(ram[0x1db]==0x74 && ram[0x1dc]==0x38 &&
+        ram[0x1dd]==0x60 && ram[0x1de]==0x38 && ram[0x1df]==0x1b && ram[0x1e0]==0x36);
+    for (unsigned i=0;i<8;i++) ram[0x26+i]=(uint8_t)(0x40+i);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x383d && cycles==65);
+    assert(!memcmp(ram+0xf8,ram+0x26,8));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3875 && cpu.sp==0xdc && cycles==7);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x3861 && cpu.sp==0xde && cycles==7);
+    free(cd);
+}
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
@@ -322,6 +480,7 @@ int main(void)
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp || !us) return 77;
     check_stage_dispatch();
+    check_stage_record();
     check(jp,0x4d0); check(us,0x4d1);
     puts("PASS JP/US authentic scroll early/full and selector entry"); return 0;
 }

@@ -3139,13 +3139,25 @@ bool theron_v1_native_stage_3a2e_step(TheronV1SceneColdMappedBus *b,
             return false;
         off+=2;
     }
-    if (!stage_zero_frame(b,cpu->sp,off,0xd6,0x4e)) return false;
-    off+=2;
-    if (!(stage_zero_frame(b,cpu->sp,off,0xf4,0x78) ||
-          stage_zero_frame(b,cpu->sp,off,0xf2,0x78))) return false;
-    off+=2;
-    if (!stage_zero_frame(b,cpu->sp,off,0x2a,0x43) ||
-        !theron_v1_native_stage_root_frame(b,cpu->sp,off+4u)) return false;
+    bool stream=stage_zero_frame(b,cpu->sp,off,0xfe,0x35);
+    if (stream) {
+        off+=2;
+        if (!stage_zero_frame(b,cpu->sp,off,0x41,0x31) ||
+            !stage_zero_frame(b,cpu->sp,off+4u,0x17,0x31) ||
+            !stage_zero_frame(b,cpu->sp,off+6u,0x64,0x4f) ||
+            !stage_zero_frame(b,cpu->sp,off+8u,0xd0,0x49) ||
+            !stage_zero_frame(b,cpu->sp,off+10u,0xbc,0x42) ||
+            !stage_zero_frame(b,cpu->sp,off+12u,0x9c,0x42) ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,off+16u)) return false;
+    } else {
+        if (!stage_zero_frame(b,cpu->sp,off,0xd6,0x4e)) return false;
+        off+=2;
+        if (!(stage_zero_frame(b,cpu->sp,off,0xf4,0x78) ||
+              stage_zero_frame(b,cpu->sp,off,0xf2,0x78))) return false;
+        off+=2;
+        if (!stage_zero_frame(b,cpu->sp,off,0x2a,0x43) ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,off+4u)) return false;
+    }
     const uint8_t *code=adv ? advance : scan;
     uint16_t start=adv ? 0x3965 : 0x3a2e;
     size_t size=adv ? sizeof advance : sizeof scan;
@@ -3209,7 +3221,7 @@ bool theron_v1_native_stage_3a2e_step(TheronV1SceneColdMappedBus *b,
     case 0xc8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x60: {
         uint16_t ret=adv ? 0x3a54 : copy ? 0x3a33 :
-            inner ? 0x3a2f : 0x4ed6;
+            inner ? 0x3a2f : stream ? 0x35fe : 0x4ed6;
         if (!boot_return(b,&c,ret)) return false;
         n=7; break;
     }

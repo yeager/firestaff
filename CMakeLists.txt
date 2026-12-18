@@ -71231,6 +71231,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_stage2_dispatch COMMAND test_theron_v1_cold_stage2_dispatch)
     set_tests_properties(theron_v1_cold_stage2_dispatch PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_syscard_ad_read tests/test_theron_v1_syscard_ad_read.c)
+    target_link_libraries(test_theron_v1_syscard_ad_read PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_ad_read PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_ad_read PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_ad_read COMMAND test_theron_v1_syscard_ad_read)
+    set_tests_properties(theron_v1_syscard_ad_read PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 20)
     add_executable(test_theron_v1_syscard_ad_trans tests/test_theron_v1_syscard_ad_trans.c)
     target_link_libraries(test_theron_v1_syscard_ad_trans PRIVATE firestaff_theron)
     if(MSVC)
@@ -71996,6 +72006,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_stage_stream_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_STAGE_STREAM=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_stage_record_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_stage_record_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_STAGE_RECORD=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_run_stage_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
@@ -72642,6 +72659,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_syscard_adpcm_dispatch COMMAND test_theron_v1_syscard_adpcm_dispatch)
     set_tests_properties(theron_v1_syscard_adpcm_dispatch PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_syscard_ad_read_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_ad_read_bios.py")
+    set_tests_properties(theron_v1_syscard_ad_read_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_adpcm_dispatch_bios COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_adpcm_dispatch_bios.py")
