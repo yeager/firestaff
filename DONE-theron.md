@@ -14958,3 +14958,22 @@ The native bridge recognizes the $E018 CD_PAUSE tail call with the checked
 $4328 caller. Original-byte comparisons cover the source call and pointer
 restoration with varied values. CD_PAUSE still requires bound subchannel
 data. The live replay stops before the indirect jump.
+
+## 2026-12-18 — follow the panel renderer and backup directory
+
+The native stage owns the panel renderer prefix, coordinate scaling and
+palette loop, plus the direct and poll-called directory paths. The source
+handles the nonempty directory setup and checks the corresponding System Card
+read, delete and write caller frames. The saved stream pointer remains live
+data across these calls.
+
+Original JP and US instruction comparisons cover the renderer, scale helper,
+palette loop, directory branches and write setup. The nonempty tests exercise
+successful and zero-result reads with explicit service returns. The live
+ordered replay still stops at $4328 until the extended path is verified.
+
+The panel writer accepts its distinct $7E0D/$7E0B caller frame and
+one-byte tail update at offset $0198. The original JP and US native
+probes reach $4253 through $E051 and $432B with the saved pointer intact.
+The actual loaded-entry dispatcher is checked separately against original
+tracks, including the regional $759A/$7598 poll frames and crossed callers.

@@ -62,6 +62,45 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
         NULL,0,read_io,write_io,&q};
     TheronV1SceneColdMappedBus bus;
     CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    if (!timed) {
+        /* $7E0B/$7E09 calls $E051 after preparing the nonempty
+         * panel request. Use the original first-record bytes as data. */
+        bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+                !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x81));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x69));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x6a));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6b));
+        const uint16_t frames[]={jp ? 0x7e0d : 0x7e0b,0x432a,0x856d,0x42bc,0x429c,0x4d60};
+        TheronV1ColdCpu panel={0xe051,1,0,0,0,0xf3};
+        for (unsigned j=0;j<sizeof frames/sizeof *frames;j++) {
+            main[0x100u|(uint8_t)(panel.sp+1u+2u*j)]=(uint8_t)frames[j];
+            main[0x100u|(uint8_t)(panel.sp+2u+2u*j)]=(uint8_t)(frames[j]>>8);
+        }
+        const uint8_t zp[]={jp ? 0x74 : 0x72,0x7c,jp ? 0x4b : 0x49,0x7e,1,0,0x98,1};
+        memcpy(main+0xf8,zp,sizeof zp);
+        for (unsigned j=0;j<12;j++)
+            CHECK(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x7c00u+zp[0]+j),boot.bytes[0x1ac+j]));
+        CHECK(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x7e00u+zp[2]),boot.bytes[0xec5]));
+        /* Seed the existing first slot from the authentic source. The
+         * request writes its final byte at offset $0198. */
+        const unsigned size=0x1a9u;
+        backup[6]=0xb9; backup[7]=0x81;
+        backup[16]=(uint8_t)size; backup[17]=(uint8_t)(size>>8);
+        memcpy(backup+20,boot.bytes+0x1ac,12);
+        memcpy(backup+32,boot.bytes+0xec5,0x199);
+        unsigned sum=0;
+        for (unsigned j=4;j<size;j++) sum+=backup[16+j];
+        backup[18]=(uint8_t)(0u-sum); backup[19]=(uint8_t)((0u-sum)>>8);
+        TheronV1BmPrefix prefix={0};
+        CHECK(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&panel,false,THERON_CPU_CLOCK_HIGH));
+        main[0x100u|(uint8_t)(panel.sp+5u)]^=1;
+        prefix=(TheronV1BmPrefix){0};
+        CHECK(!theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&panel,false,THERON_CPU_CLOCK_HIGH));
+        memset(main,0,8192);
+        memset(backup+16,0,2048u-16u); backup[6]=0x10; backup[7]=0x80;
+        CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    }
     main[0x1ff]=0x40; main[0x1fe]=0x4f;
     main[0xf3]=0x27; main[0xf7]=3;
     TheronV1ColdCpu cpu={0x40e3,0x12,3,0,3,0xfd};

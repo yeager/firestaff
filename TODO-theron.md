@@ -3640,8 +3640,9 @@ Continue the native path after $6DBA on both editions. Verify the following
 input dispatch, dungeon scanout and interactive keyboard and mouse play
 against original media.
 
-## 2026-12-18 — continue the indirect panel call
+## 2026-12-18 — continue beyond the panel directory
 
-Continue after $4328 through the CD_PAUSE and panel dispatch paths with
-authentic subchannel and CDDA data on both editions. Verify native dungeon
-scanout and interactive keyboard and mouse play.
+The paired native probe reaches $4253 after the panel write. Add a
+permanent ordered regression using full original disc transport, then
+continue from $4253 and verify native dungeon scanout and interactive
+keyboard and mouse play against original media.

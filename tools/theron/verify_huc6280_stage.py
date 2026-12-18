@@ -71,11 +71,17 @@ __attribute__((visibility("default"))) int stage_run_map(uint8_t *mem,
     return result;
 }
 
+static bool panel_test_io_write(void *ctx,uint32_t addr,uint8_t value)
+{
+    if (addr!=0x1fe000u) return false;
+    ((uint8_t *)ctx)[0]=value; return true;
+}
 __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t *mpr,int owner)
 {
     TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
     memcpy(b.mpr,mpr,8);
+    b.storage.write_other=panel_test_io_write; b.storage.other_context=mem;
     TheronV1LoadedEntryResult r=THERON_LOADED_ENTRY_INVALID;
     if (owner==11) r=loaded_stage_record_3bf5(&b,cpu,cycles);
     if (owner==12) r=loaded_stage_record_3c83(&b,cpu,cycles);
@@ -98,12 +104,20 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==38) r=loaded_stage_panel_scan(&b,cpu,cycles);
     if (owner==39) r=loaded_stage_slot_dispatch(&b,cpu,cycles);
     if (owner==40) r=loaded_stage_record_3518(&b,cpu,cycles);
+    if (owner==80) r=loaded_stage_panel_render(&b,cpu,cycles);
+    if (owner==81) r=loaded_stage_panel_scale(&b,cpu,cycles);
+    if (owner==82) r=loaded_stage_panel_vdc(&b,cpu,cycles);
     if (owner==48) r=loaded_stage_slot_fade(&b,cpu,cycles);
     if (owner==49) r=loaded_stage_slot_lookup(&b,cpu,cycles);
     if (owner==50) r=loaded_stage_slot_wait(&b,cpu,cycles);
     if (owner==51) r=loaded_stage_slot_input(&b,cpu,cycles);
     if (owner==52) return theron_v1_native_joy_call_step(&b,cpu,cycles);
     if (owner==53) r=loaded_stage_panel_poll(&b,cpu,cycles);
+    if (owner==54) r=loaded_stage_panel_directory(&b,cpu,cycles);
+    if (owner==55) r=loaded_stage_panel_flags(&b,cpu,cycles);
+    if (owner==56) r=loaded_stage_panel_slots(&b,cpu,cycles);
+    if (owner==57) r=loaded_stage_panel_write(&b,cpu,cycles);
+    if (owner==58) r=loaded_stage_panel_nonempty(&b,cpu,cycles);
     if (owner==44) {
         static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
         memcpy(cd+25u*8192u,mem+0x6000,8192);
@@ -174,7 +188,7 @@ def compile_stage(source, loaded_source, ad_source, pause_source, joy_source, in
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
+        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -217,6 +231,32 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     return dll
 
 def step_ref(mem, cpu):
+    op=mem[cpu.pc]
+    if op==0xc0:  # CPY immediate
+        v=mem[(cpu.pc+1)&65535]
+        cpu.p=(cpu.p&~1)|int(cpu.y>=v)
+        cpu_model.nz(cpu,(cpu.y-v)&255); cpu.pc=(cpu.pc+2)&65535
+        return 2
+    if op==0x73 and cpu.pc in (0x7d13,0x7d11):
+        for i,v in enumerate((cpu.y,cpu.a,cpu.x)):
+            mem[0x2100|((cpu.sp-i)&255)]=v
+        return cpu_model.reference(mem,cpu)
+    if op==0x66:  # ROR direct page
+        addr=0x2000|mem[(cpu.pc+1)&65535]
+        v=mem[addr]; carry=cpu.p&1
+        cpu.p=(cpu.p&~1)|(v&1); mem[addr]=(v>>1)|(carry<<7)
+        cpu_model.nz(cpu,mem[addr]); cpu.pc=(cpu.pc+2)&65535
+        return 6
+    # Absolute VDC port accesses take one extra HuC6280 cycle.
+    op=mem[cpu.pc]
+    addr=mem[(cpu.pc+1)&65535]|(mem[(cpu.pc+2)&65535]<<8)
+    if op in (0xad,0xae,0x8d,0x8e) and addr in (2,3):
+        if op==0xad: cpu.a=mem[addr]; cpu_model.nz(cpu,cpu.a)
+        elif op==0xae: cpu.x=mem[addr]; cpu_model.nz(cpu,cpu.x)
+        elif op==0x8d: mem[addr]=cpu.a
+        else: mem[addr]=cpu.x
+        cpu.pc=(cpu.pc+3)&65535
+        return 6
     op=mem[cpu.pc]
     if op==0x73 and cpu.pc==0x6da4:  # TII saves and restores Y/A/X
         pc=cpu.pc
@@ -1903,6 +1943,154 @@ def verify_panel_scan(dll, track, edition):
     print(f"{edition}: {count} $75C8/$75C6 panel scan comparisons and rejection passed")
 
 
+def verify_panel_render_prefix(dll, track, edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    base=0x75db if jp else 0x75d9
+    table=0x764b if jp else 0x7649
+    helper=0x5237 if jp else 0x51f9
+    count=0
+    # Controlled slot and sentinel inputs exercise both branches of the
+    # authentic code. They are instruction tests, not captured game state.
+    for slot in range(1,8):
+        for sentinel in (False,True):
+            mem=image.copy()
+            stack(mem,0xe0,[(0,base-8),(3,0x432a),(5,0x826d),
+                (7,0x42bc),(9,0x429c),(11,0x4d60),(13,0x401d)])
+            mem[0x2100|0xe3]=slot
+            mem[0x21e3]=slot
+            put_frame(mem,0xe0,5,(slot*0x213d)&65535)  # saved $1C/$1D
+            ptr=mem[table+2*(slot-1)]|(mem[table+2*(slot-1)+1]<<8)
+            if sentinel: mem[ptr]=0xff
+            cpu=cpu_model.CPU(base,0x55,slot,0x34,1,0xe0)
+            mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+            for _ in range(40):
+                if cpu.pc in (helper,base-7): break
+                compare_tail(dll,mem,cpu,mpr,80); count+=1
+            else: raise AssertionError(f"panel prefix did not exit: {cpu.pc:04x}")
+            if sentinel or image[ptr]==0xff:
+                assert cpu.pc==base-7 and cpu.sp==0xe2
+            else:
+                assert cpu.pc==helper and cpu.sp==0xde
+                assert mem[0x21df:0x21e1]==bytes(((base+52)&255,(base+52)>>8))
+    for problem in ("frame","slot","outer","root","code","bank"):
+        mem=image.copy()
+        stack(mem,0xe0,[(0,base-8),(3,0x432a),(5,0x826d),
+            (7,0x42bc),(9,0x429c),(11,0x4d60),(13,0x401d)])
+        mem[0x21e3]=1
+        cpu=cpu_model.CPU(base,0x55,1,0x34,1,0xe0)
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+        if problem=="frame": mem[0x21e1]^=1
+        elif problem=="slot": mem[0x21e3]=8
+        elif problem=="outer": mem[0x21e8]^=1
+        elif problem=="root": mem[0x21ea]^=1
+        elif problem=="code": mem[base+24]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(n),mpr,80)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, problem
+    print(f"{edition}: {count} $75DB/$75D9 prefix comparisons and guard rejection passed")
+
+
+def verify_panel_scale(dll, track, edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    base=0x5237 if jp else 0x51f9
+    call=0x760d if jp else 0x760b
+    scan=0x75d3 if jp else 0x75d1
+    count=0
+    def setup():
+        mem=image.copy()
+        stack(mem,0xe0,[(0,call+2),(2,scan),(5,0x432a),(7,0x826d),
+            (9,0x42bc),(11,0x429c),(13,0x4d60),(15,0x401d)])
+        mem[0x21e5]=1
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+    # Constructed arithmetic operands exercise both carry paths in the
+    # original helper, with the original code and authentic caller layout.
+    for low,high,offset in ((0,0,0),(1,255,255),(255,255,255),(128,17,31)):
+        mem=setup(); put_frame(mem,0xe0,7,(low*257+high)&65535)
+        mem[0x4f8b]=low; mem[0x4f8c]=high
+        cpu=cpu_model.CPU(base,offset,0x12,0x34,1,0xe0); mpr=mapping()
+        for _ in range(25):
+            if cpu.pc==call+3: break
+            compare_tail(dll,mem,cpu,mpr,81); count+=1
+        else: raise AssertionError(f"panel scale did not return: {cpu.pc:04x}")
+        assert cpu.sp==0xe2
+    for problem in ("frame","slot","outer","root","caller","code","bank"):
+        mem=setup(); cpu=cpu_model.CPU(base,0,0,0,0,0xe0); mpr=mapping()
+        if problem=="frame": mem[0x21e1]^=1
+        elif problem=="slot": mem[0x21e5]=8
+        elif problem=="outer": mem[0x21ea]^=1
+        elif problem=="root": mem[0x21ec]^=1
+        elif problem=="caller": mem[call]^=1
+        elif problem=="code": mem[base]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(n),mpr,81)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, problem
+    print(f"{edition}: {count} panel $5237/$51F9 address-helper comparisons and rejection passed")
+
+
+def verify_panel_vdc(dll, track, edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    base=0x75db if jp else 0x75d9
+    counter=0x7649 if jp else 0x7647
+    def setup():
+        mem=image.copy()
+        stack(mem,0xe0,[(0,0x75d3 if jp else 0x75d1),(3,0x432a),
+            (5,0x826d),(7,0x42bc),(9,0x429c),(11,0x4d60),(13,0x401d)])
+        mem[0x21e3]=1
+        return mem
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+    count=0
+    # Controlled VDC port values exercise instruction semantics, not device
+    # timing. Code bytes come directly from the authenticated track.
+    for iterations in (1,2,3):
+        mem=setup(); mem[0x205a]=1; mem[0x200e]=0x23; mem[0x200f]=0x01
+        mem[counter]=iterations; mem[counter+1]=0x40
+        mem[2]=0x45; mem[3]=0x67
+        cpu=cpu_model.CPU(base+53,0x55,0x12,0x34,1,0xe0); mpr=mapping()
+        for _ in range(100):
+            if cpu.pc==base+22: break
+            compare_tail(dll,mem,cpu,mpr,82); count+=1
+        else: raise AssertionError(f"panel VDC loop did not exit: {cpu.pc:04x}")
+        assert mem[counter]==0 and mem[0x205a]==0
+    # A zero counter wraps on DEC rather than terminating before the write.
+    mem=setup(); mem[counter]=0; mem[0x205a]=1
+    cpu=cpu_model.CPU(base+100,0x55,0x12,0x34,1,0xe0); mpr=mapping()
+    compare_tail(dll,mem,cpu,mpr,82); count+=1
+    assert mem[counter]==255 and cpu.pc==base+103 and not (cpu.p&2)
+    for problem in ("frame","slot","outer","root","code","bank"):
+        mem=setup(); cpu=cpu_model.CPU(base+53,0,0,0,0,0xe0); mpr=mapping()
+        if problem=="frame": mem[0x21e1]^=1
+        elif problem=="slot": mem[0x21e3]=8
+        elif problem=="outer": mem[0x21e8]^=1
+        elif problem=="root": mem[0x21ea]^=1
+        elif problem=="code": mem[base+90]^=1
+        else: mpr[3]^=1
+        before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),
+            C.byref(cpu),C.byref(n),mpr,82)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, problem
+    print(f"{edition}: {count} panel VDC-loop comparisons and guard rejection passed")
+
+
+
 def verify_slot_dispatch(dll, track, edition):
     base=((224 if edition=="jp" else 225)+0x3e7)*2048
     image=bytearray(65536)
@@ -2292,6 +2480,183 @@ def verify_panel_poll_pointer(dll, track, edition):
     print(f"{edition}: {count} panel-poll comparisons with variable saved pointers and nested-frame rejection passed")
 
 
+def verify_panel_directory_callers(dll,track,edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    poll=0x755f if jp else 0x755d
+    directory=0x7c80 if jp else 0x7c7e
+    flags=0x75b2 if jp else 0x75b0
+    slots=0x7d76 if jp else 0x7d74
+    assert image[poll+55:poll+61]==bytes((0x20,directory&255,directory>>8,0x44,0x1e,0x60))
+    assert image[directory+88:directory+94]==bytes((0x44,0x47,0x20,flags&255,flags>>8,0xa9))
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+    count=0
+    for ptr in (0x826d,0x856d,0x6d14,0x27ff):
+        saved=((ptr&255)<<8)|(ptr>>8)
+        root=[(0,0x432a),(2,saved),(4,0x42bc),(6,0x429c),(8,0x4d60),(10,0x401d)]
+        def frames(nested):
+            return ([(0,poll+57)]+[(o+2,v) for o,v in root]) if nested else root
+        # Both direct stage dispatch and the poll's JSR enter the same
+        # directory initializer. Its CD command is an external boundary.
+        for nested in (False,True):
+            mem=image.copy(); stack(mem,0xe0,frames(nested)); mem[0x2789]=0
+            cpu=cpu_model.CPU(directory,0x55,0x12,3,0,0xe0); mpr=mapping()
+            for _ in range(40):
+                if cpu.pc==0xe04e: break
+                compare_tail(dll,mem,cpu,mpr,54); count+=1
+            else: raise AssertionError(f"directory setup did not call CD: {cpu.pc:04x}")
+            for fault in ("return","outer1","outer2","root","code","mpr"):
+                mem=image.copy(); stack(mem,0xe0,frames(nested))
+                cpu=cpu_model.CPU(directory,0,0,0,0,0xe0); mpr=mapping()
+                off=2 if nested else 0
+                if fault=="return": mem[0x2100|0xe1]^=1
+                elif fault=="outer1": mem[0x2100|((0xe0+off+5)&255)]^=1
+                elif fault=="outer2": mem[0x2100|((0xe0+off+7)&255)]^=1
+                elif fault=="root": mem[0x2100|((0xe0+off+11)&255)]^=1
+                elif fault=="code": mem[directory]^=1
+                else: mpr[3]^=1
+                before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+                ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,54)
+                assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, (nested,fault)
+        # Directory zero-state calls the flag initializer; the panel poll
+        # calls its second entry after returning from the directory.
+        for target,layout in ((flags,[(0,directory+92)]+[(o+2,v) for o,v in root]),
+                              (flags,[(0,directory+92),(2,poll+57)]+[(o+4,v) for o,v in root]),
+                              (flags+7,[(0,poll+59)]+[(o+2,v) for o,v in root])):
+            mem=image.copy(); stack(mem,0xe0,layout)
+            cpu=cpu_model.CPU(target,0x55,0x12,3,0,0xe0); mpr=mapping()
+            for _ in range(60):
+                if cpu.pc in ((directory+93),poll+60): break
+                compare_tail(dll,mem,cpu,mpr,55); count+=1
+            else: raise AssertionError(f"flag initializer did not return: {cpu.pc:04x}")
+        # The nested directory's slot copier retains the same caller chain.
+        mem=image.copy(); stack(mem,0xe0,[(0,slots-0x25),(2,directory+89),(4,poll+57)]+
+            [(o+6,v) for o,v in root])
+        cpu=cpu_model.CPU(slots,0x55,0x12,3,0,0xe0); mpr=mapping()
+        for _ in range(12):
+            compare_tail(dll,mem,cpu,mpr,56); count+=1
+        # Poll's final JSR/BSR/RTS execute with their actual frame effects.
+        mem=image.copy(); stack(mem,0xe0,root)
+        cpu=cpu_model.CPU(poll+50,0x55,0x12,3,0,0xe0); mpr=mapping()
+        for _ in range(3): compare_tail(dll,mem,cpu,mpr,53); count+=1
+        assert cpu.pc==directory and mem[0x2100|((cpu.sp+1)&255)]==(poll+57)&255
+    print(f"{edition}: {count} directory/flag/slot caller comparisons and nested-frame rejection passed")
+
+
+def verify_panel_nonempty(dll,track,edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    entry=0x7c80 if jp else 0x7c7e
+    init=0x7ce3 if jp else 0x7ce1
+    scale=0x7dbf if jp else 0x7dbd
+    sub=0x7d21 if jp else 0x7d1f
+    flags=0x75b2 if jp else 0x75b0
+    poll=0x755f if jp else 0x755d
+    count=0
+    for nested in (False,True):
+        for mask in (1,2,4,8,16,31,32,128,255):
+            for repetitions in (0,1,2):
+                mem=image.copy()
+                root=[(0,0x432a),(2,0x6d85),(4,0x42bc),(6,0x429c),(8,0x4d60),(10,0x401d)]
+                layout=([(0,poll+57)]+[(o+2,v) for o,v in root]) if nested else root
+                stack(mem,0xe0,layout)
+                mem[0x2789]=1; mem[0x7e4b if jp else 0x7e49]=mask
+                mem[0x278c]=repetitions
+                cpu=cpu_model.CPU(entry,0x55,0x12,3,0,0xe0)
+                mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+                services=[]
+                for _ in range(2500):
+                    if cpu.pc in (0xe04e,0xe054,0xe051):
+                        services.append(cpu.pc)
+                        # Service behavior is tested separately. Resume with
+                        # explicit success and the actual JSR return frame.
+                        lo=mem[0x2100|((cpu.sp+1)&255)]
+                        hi=mem[0x2100|((cpu.sp+2)&255)]
+                        cpu.sp=(cpu.sp+2)&255
+                        cpu.pc=((lo|(hi<<8))+1)&65535
+                        cpu.a=0 if mask==128 and services==[0xe04e] else 1
+                        continue
+                    if cpu.pc in (0x432b,poll+58):
+                        break
+                    pc=cpu.pc
+                    if pc in (entry,entry+3): owner=54
+                    elif flags<=pc<=flags+21: owner=55
+                    elif sub+49<=pc<=sub+84: owner=54
+                    else: owner=58
+                    compare_tail(dll,mem,cpu,mpr,owner); count+=1
+                else: raise AssertionError(f"nonempty directory stalled at {cpu.pc:04x}")
+                assert services==([0xe04e] if mask==128 else [0xe04e,0xe054,0xe051]), (mask,services)
+        for pc,frames in ((init,[(0,entry+7)]),
+                          (scale,[(0,init+26),(2,entry+7)])):
+            for fault in ("return","root","code","mpr"):
+                mem=image.copy()
+                root=[(0,0x432a),(2,0x6d85),(4,0x42bc),(6,0x429c),(8,0x4d60),(10,0x401d)]
+                outer=([(0,poll+57)]+[(o+2,v) for o,v in root]) if nested else root
+                shift=4 if pc==scale else 2
+                stack(mem,0xe0,frames+[(o+shift,v) for o,v in outer])
+                cpu=cpu_model.CPU(pc,0,0,0,0,0xe0)
+                mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+                if fault=="return": mem[0x2100|0xe1]^=1
+                elif fault=="root": mem[0x2100|((0xe0+shift+(2 if nested else 0)+5)&255)]^=1
+                elif fault=="code": mem[pc]^=1
+                else: mpr[3]^=1
+                before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+                ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,58)
+                assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, (nested,hex(pc),fault)
+    print(f"{edition}: {count} nonempty directory comparisons and corrupt-frame checks passed")
+
+
+def verify_panel_write(dll,track,edition):
+    jp=edition=="jp"
+    start=((224 if jp else 225)+0x3e7)*2048
+    image=bytearray(65536)
+    image[0x4000:0x8000]=bytes(track[(a//2048)*2352+16+a%2048]
+        for a in range(start,start+16384))
+    base=0x7de5 if jp else 0x7de3
+    assert image[base:base+6]==bytes((0xad,0x8c,0x27,0x8d,0x4b if jp else 0x49,0x7e))
+    assert image[base+38:base+42]==bytes.fromhex("20 51 e0 60")
+    count=0
+    for ptr in (0x826d,0x856d,0x6d74):
+        saved=((ptr&255)<<8)|(ptr>>8)
+        root=[(0,0x432a),(2,saved),(4,0x42bc),(6,0x429c),(8,0x4d60),(10,0x401d)]
+        mem=image.copy(); stack(mem,0xe0,root)
+        cpu=cpu_model.CPU(base,0x55,0x12,3,0,0xe0)
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+        for _ in range(32):
+            if cpu.pc==0xe051:
+                # The System Card write service owns the transfer.
+                raw=mem[0x2100|((cpu.sp+1)&255)]|(mem[0x2100|((cpu.sp+2)&255)]<<8)
+                assert raw==base+40
+                cpu.sp=(cpu.sp+2)&255; cpu.pc=raw+1
+            if cpu.pc==0x432b: break
+            compare_tail(dll,mem,cpu,mpr,57); count+=1
+        else: raise AssertionError(f"panel write did not return: {cpu.pc:04x}")
+        assert mem[0x7e4b if jp else 0x7e49]==image[0x278c]
+        assert mem[0x20f8:0x2100]==bytes((0x74 if jp else 0x72,0x7c,
+            0x4b if jp else 0x49,0x7e,1,0,0x98,1))
+        for fault in ("return","outer1","outer2","root","code","mpr"):
+            mem=image.copy(); stack(mem,0xe0,root)
+            cpu=cpu_model.CPU(base,0,0,0,0,0xe0)
+            mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+            if fault=="return": mem[0x21e1]^=1
+            elif fault=="outer1": mem[0x21e5]^=1
+            elif fault=="outer2": mem[0x21e7]^=1
+            elif fault=="root": mem[0x21eb]^=1
+            elif fault=="code": mem[base]^=1
+            else: mpr[3]^=1
+            before=mem.copy(); state=cpu_model.state(cpu); old=list(mpr); n=C.c_uint(999)
+            ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,57)
+            assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old and n.value==999, fault
+    print(f"{edition}: {count} panel $7DE5/$7DE3 write comparisons and guard rejection passed")
+
+
 def main():
     root=Path(__file__).resolve().parents[2]
     p=argparse.ArgumentParser(description=__doc__)
@@ -2336,6 +2701,9 @@ def main():
         verify_record_builders(dll,track,a.edition)
         verify_45b1_resume(dll,track,a.edition)
         verify_panel_scan(dll,track,a.edition)
+        verify_panel_render_prefix(dll,track,a.edition)
+        verify_panel_scale(dll,track,a.edition)
+        verify_panel_vdc(dll,track,a.edition)
         verify_pad_far_frames(dll,track,a.edition)
         verify_slot_dispatch(dll,track,a.edition)
         verify_alternate_record_frames(dll,track,a.edition)
@@ -2343,5 +2711,8 @@ def main():
         verify_saved_slot_pointer(dll,track,a.edition)
         verify_slot_services(dll,track,a.edition)
         verify_panel_poll_pointer(dll,track,a.edition)
+        verify_panel_directory_callers(dll,track,a.edition)
+        verify_panel_write(dll,track,a.edition)
+        verify_panel_nonempty(dll,track,a.edition)
 if __name__=="__main__":
     main()

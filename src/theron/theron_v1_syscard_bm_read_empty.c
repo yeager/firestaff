@@ -1,3 +1,4 @@
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_syscard_bm_write.h"
 #include <string.h>
@@ -30,6 +31,16 @@ static bool rts(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t ret)
 {
     uint8_t lo,hi;
     return pop(b,c,&lo) && pop(b,c,&hi) && lo==(uint8_t)ret && hi==(uint8_t)(ret>>8);
+}
+/* The nonempty initializer can be called from the stage trampoline or
+ * from the panel poll. Its saved stream pointer is live data. */
+static bool panel_directory_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off,bool jp)
+{
+    if (frame(b,sp,off,jp ? 0x98 : 0x96,0x75)) off+=2u;
+    return frame(b,sp,off,0x2a,0x43) &&
+        frame(b,sp,off+4u,0xbc,0x42) && frame(b,sp,off+6u,0x9c,0x42) &&
+        theron_v1_native_stage_root_frame(b,sp,off+4u);
 }
 static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     bool deleting,uint8_t *cr)
@@ -65,10 +76,16 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
         frame(b,cpu->sp,4,0x2a,0x43) && frame(b,cpu->sp,6,0x6d,0x14) &&
         frame(b,cpu->sp,8,0xbc,0x42) && frame(b,cpu->sp,10,0x9c,0x42) &&
         frame(b,cpu->sp,12,0x60,0x4d);
-    if (!stage && !game && !panel) return false;
+    bool nonempty=b->mpr[3]==0x81 && b->mpr[4]==0x69 && hi==0x7c &&
+        (lo==0x72 || lo==0x74) &&
+        frame(b,cpu->sp,0,deleting ? (jp ? 0x0f : 0x0d) : (jp ? 0x00 : 0xfe),
+              deleting ? 0x7d : (jp ? 0x7d : 0x7c)) &&
+        frame(b,cpu->sp,2,jp ? 0x87 : 0x85,0x7c) &&
+        panel_directory_parent(b,cpu->sp,4,jp);
+    if (!stage && !game && !panel && !nonempty) return false;
     static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
     static const uint8_t game_tail[]={0x88,0x00};
-    if (panel) {
+    if (panel || nonempty) {
         static const uint8_t tail[]={0x99,0x01,0x00,0x00};
         uint8_t v;
         if (!rd(b,0x20fa,&v) || v!=(jp ? 0x4b : 0x49) ||
@@ -126,14 +143,25 @@ static bool eligible_panel_write(TheronV1SceneColdMappedBus *b,const TheronV1Col
         !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || hi!=0x7c ||
         (lo!=0x72 && lo!=0x74)) return false;
     bool jp=lo==0x74;
-    if (!frame(b,cpu->sp,0,jp ? 0x74 : 0x72,0x7d) ||
-        !frame(b,cpu->sp,2,jp ? 0xd9 : 0xd7,0x7c) ||
-        !frame(b,cpu->sp,4,0x2a,0x43) || !frame(b,cpu->sp,6,0x6d,0x14) ||
-        !frame(b,cpu->sp,8,0xbc,0x42) || !frame(b,cpu->sp,10,0x9c,0x42) ||
-        !frame(b,cpu->sp,12,0x60,0x4d)) return false;
+    bool zero=frame(b,cpu->sp,2,jp ? 0xd9 : 0xd7,0x7c) &&
+        frame(b,cpu->sp,4,0x2a,0x43) && frame(b,cpu->sp,6,0x6d,0x14) &&
+        frame(b,cpu->sp,8,0xbc,0x42) && frame(b,cpu->sp,10,0x9c,0x42) &&
+        frame(b,cpu->sp,12,0x60,0x4d);
+    bool nonempty=frame(b,cpu->sp,2,jp ? 0x1c : 0x1a,0x7d) &&
+        frame(b,cpu->sp,4,jp ? 0x87 : 0x85,0x7c) &&
+        panel_directory_parent(b,cpu->sp,6,jp);
+    bool panel_write=frame(b,cpu->sp,0,jp ? 0x0d : 0x0b,0x7e) &&
+        frame(b,cpu->sp,2,0x2a,0x43) && frame(b,cpu->sp,4,0x6d,0x85) &&
+        frame(b,cpu->sp,6,0xbc,0x42) && frame(b,cpu->sp,8,0x9c,0x42) &&
+        frame(b,cpu->sp,10,0x60,0x4d);
+    bool init=frame(b,cpu->sp,0,jp ? 0x74 : 0x72,0x7d) && (zero || nonempty);
+    if (!init && !panel_write) return false;
     const uint8_t zp[]={jp ? 0x4b : 0x49,0x7e,0x99,0x01,0x00,0x00};
-    for (unsigned i=0;i<sizeof zp;i++)
-        if (!rd(b,(uint16_t)(0x20fau+i),&v) || v!=zp[i]) return false;
+    const uint8_t nzp[]={jp ? 0x4b : 0x49,0x7e,0x01,0x00,0x98,0x01};
+    for (unsigned i=0;i<sizeof zp;i++) {
+        uint8_t expected=panel_write ? nzp[i] : zp[i];
+        if (!rd(b,(uint16_t)(0x20fau+i),&v) || v!=expected) return false;
+    }
     return theron_v1_syscard_bm_write_supported(0xe051,b);
 }
 

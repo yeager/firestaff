@@ -928,3 +928,16 @@ The bridge recognizes the $E018 CD_PAUSE tail call when the required
 subchannel is bound. The instruction verifier checks the source call and
 restoration with varied pointer values. The paired live replay stops at
 $4328. Dungeon entry and interactive play remain unverified.
+
+The source-owned panel path now includes the renderer prefix, coordinate
+scaling, palette writes and the backup directory. Direct and poll-called
+directory frames retain the saved stream pointer as data. The nonempty path
+checks the System Card read, delete and write handoffs.
+
+The paired instruction tests compare original bytes with a flat test bus.
+The VDC test uses controlled port values and the backup tests model service
+returns. These checks do not establish device timing or interactive gameplay
+parity. The legacy ordered replay ends at $4328. The paired native probe
+with full original disc transport reaches $4253 through the nonempty panel
+write. Its $E051 request updates one byte at offset $0198. The loaded-entry
+dispatcher checks the paired regional poll and directory frames separately.
