@@ -49,6 +49,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* F0352 samples current LEFT, then waits eight video VBlanks. Tests of
+ * the resulting panel must cross that boundary with a held button. */
+static int f31_test_current_mouse(void *user, struct M11_Dm1CurrentMouseState *out)
+{
+    out->buttons = *(const int *)user;
+    return 1;
+}
+
+static M11_GameInputResult f31_test_press_eye(M11_GameViewState *view,
+                                               int x, int y, int buttons)
+{
+    const struct M11_Dm1CurrentMouseProvider saved = view->dm1CurrentMouse;
+    int left = 2;
+    const struct M11_Dm1CurrentMouseProvider mouse = {f31_test_current_mouse, &left};
+    M11_GameView_BindDm1CurrentMouse(view, &mouse);
+    M11_GameInputResult result = M11_GameView_HandlePointerButton(view, x, y, buttons);
+    if (view->dm1EyeDelayPending)
+        (void)M11_GameView_TickSessionTimerMs(view, 134);
+    M11_GameView_BindDm1CurrentMouse(view, &saved);
+    return result;
+}
+
 #ifndef _WIN32
 #include <sys/stat.h>
 #include <unistd.h>
@@ -2158,7 +2180,7 @@ static void check_f31_english_potion_description(M11_GameViewState *view)
                 snprintf(expected_name, sizeof(expected_name), "%s", runtime->object_names[icon]);
             CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
                   "F31 potion fixture sets the native leader hand");
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2235,7 +2257,7 @@ static void check_f31_english_equipment_description(M11_GameViewState *view, int
             f |= t == 4 ? (type == THING_TYPE_ARMOUR ? 0x2100u : 0x4300u) :
                 (type == THING_TYPE_ARMOUR && t == 2 ? 0x2000u : flags[t]);
             record[2] = (uint8_t)f; record[3] = (uint8_t)(f >> 8);
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2322,7 +2344,7 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 bones fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2387,7 +2409,7 @@ static void check_f31_english_plain_junk(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 plain junk fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2456,7 +2478,7 @@ static void check_f31_english_compass(M11_GameViewState *view)
             bp->runtime.party_dir = dir;
             CHECK(csb_v1_runtime_object_icon_index(&bp->runtime, thing) == dir,
                   "F31 compass follows native party direction");
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2548,7 +2570,7 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31J bones fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2649,7 +2671,7 @@ static void check_f31_english_burnt_torch(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 torch fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2720,7 +2742,7 @@ static void check_f31_english_water_description(M11_GameViewState *view)
         for (int charge = 0; charge < 4; ++charge) {
             int wrong = 0, count = 0;
             record[3] = (uint8_t)((original & 0x3fu) | (charge << 6));
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2770,7 +2792,7 @@ static void check_f31_english_food_description(M11_GameViewState *view,
         return;
     }
     csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
-    CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+    CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
               vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
               view->v1ObjectDescriptionPanelActive &&
@@ -9052,7 +9074,57 @@ int main(void)
             check_f31j_message_geometry(&view);
             {
                 const int eye_y = (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33) + 13;
+                /* F0706 checks the physical button at consumption. F0022
+                 * then waits eight VSYNCs even when LEFT is released early. */
+                const struct M11_Dm1CurrentMouseProvider saved_mouse = view.dm1CurrentMouse;
+                const uint32_t saved_phase = view.csbFmtownsCreditsVblankPhase;
+                int left = 0;
+                const struct M11_Dm1CurrentMouseProvider mouse = {f31_test_current_mouse, &left};
+                M11_GameView_BindDm1CurrentMouse(&view, &mouse);
                 CHECK(M11_GameView_HandlePointerButton(
+                          &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_IGNORED && !view.dm1EyeDelayPending &&
+                          !view.v1EyePressActive && !view.dm1SourcePointerHidden,
+                      "F31 C071 rejects a button released before F0706");
+                left = 2;
+                view.csbFmtownsCreditsVblankPhase = 0;
+                CHECK(M11_GameView_HandlePointerButton(
+                          &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW && view.dm1EyeDelayPending &&
+                          view.dm1EyeDelayRemaining == 8 && !view.v1EyePressActive &&
+                          view.dm1SourcePointerHidden,
+                      "F31 C071 hides the pointer before the eight-VBlank wait");
+                (void)M11_GameView_TickSessionTimerMs(&view, 116);
+                CHECK(view.dm1EyeDelayPending && view.dm1EyeDelayRemaining == 2 &&
+                          !view.v1EyePressActive,
+                      "F31 C071 waits through six video VBlanks");
+                (void)M11_GameView_TickSessionTimerMs(&view, 16);
+                CHECK(view.dm1EyeDelayPending && view.dm1EyeDelayRemaining == 1 &&
+                          !view.v1EyePressActive,
+                      "F31 C071 does not draw at the seventh VBlank");
+                (void)M11_GameView_TickSessionTimerMs(&view, 2);
+                CHECK(!view.dm1EyeDelayPending && view.v1EyePressActive &&
+                          view.v1ChampionStatsPanelActive,
+                      "F31 C071 draws at the eighth video VBlank");
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(!view.v1EyePressActive && !view.dm1SourcePointerHidden,
+                      "F31 C071 releases the panel and pointer");
+                view.csbFmtownsCreditsVblankPhase = 0;
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                left = 0;
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(view.dm1EyeDelayPending && !view.v1EyePressActive,
+                      "F31 C071 queues a release during the VBlank wait");
+                (void)M11_GameView_TickSessionTimerMs(&view, 134);
+                CHECK(!view.dm1EyeDelayPending && !view.v1EyePressActive &&
+                          !view.dm1SourcePointerHidden && view.inventoryPanelActive,
+                      "F31 C071 completes then restores after an early release");
+                M11_GameView_BindDm1CurrentMouse(&view, &saved_mouse);
+                view.csbFmtownsCreditsVblankPhase = saved_phase;
+                CHECK(f31_test_press_eye(
                           &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                           M11_GAME_INPUT_REDRAW && view.v1EyePressActive &&
                           view.v1ChampionStatsPanelActive,

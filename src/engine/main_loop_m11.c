@@ -17260,8 +17260,11 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
             /* Preserve subsecond frame time; ordinary frames are much shorter
              * than one second. The view resets the remainder per session. */
+            const int eyeWaitBeforeTimer = gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.dm1EyeDelayPending;
             (void)M11_GameView_TickSessionTimerMs(&gameView, loopDeltaMs);
-            if (timerReminderBefore != gameView.sessionTimerReminderOverlayActive ||
+            if ((eyeWaitBeforeTimer && !gameView.dm1EyeDelayPending) ||
+                timerReminderBefore != gameView.sessionTimerReminderOverlayActive ||
                 timerPauseBefore != gameView.sessionTimerForcedPauseDialogActive) {
                 if (gameView.sessionTimerForcedPauseDialogActive)
                     idleAccumulatorMs = 0;

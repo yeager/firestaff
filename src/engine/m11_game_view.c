@@ -44801,12 +44801,38 @@ static void m11_csb_advance_fmtowns_cdda_fade_ms(M11_GameViewState *state,
         (uint32_t)(elapsed % M11_CSB_FMTOWNS_TIMER_A_TICK_US);
 }
 
+static int m11_draw_v1_eye_panel_body(M11_GameViewState *state);
+static int m11_finish_v1_eye_press(M11_GameViewState *state);
+
 SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
     M11_GameViewState* state, uint32_t elapsedMs) {
     uint64_t totalMs;
     if (!state) return SESSION_TIMER_RUNTIME_EVENT_RUNNING;
     if (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)
         return SessionTimerRuntime_Poll(&state->sessionTimerRuntime);
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        !m11_csb_boot_startup_active_from_capture(state)) {
+        /* F31 F0352 calls F0022 -> F0693 (video VBlank), not Timer A.
+         * The credits and gameplay cannot own this video phase together. */
+        uint64_t phase = (uint64_t)state->csbFmtownsCreditsVblankPhase +
+            (uint64_t)elapsedMs * 60000u;
+        uint64_t edges = phase / 1000000u;
+        state->csbFmtownsCreditsVblankPhase = (uint32_t)(phase % 1000000u);
+        if (state->dm1EyeDelayPending && edges) {
+            if (edges < state->dm1EyeDelayRemaining) {
+                state->dm1EyeDelayRemaining -= (unsigned int)edges;
+            } else {
+                int released = state->dm1EyeLookingIcon < 0;
+                state->dm1EyeDelayPending = 0;
+                state->dm1EyeDelayRemaining = 0;
+                state->dm1EyeLookingIcon = 1;
+                state->v1EyePressActive = 1;
+                (void)m11_draw_v1_eye_panel_body(state);
+                if (released) (void)m11_finish_v1_eye_press(state);
+            }
+        }
+    }
     m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage == 4 &&
@@ -53022,6 +53048,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    /* F0352 owns the source until its F0022 wait has completed. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->dm1EyeDelayPending)
+        return M11_GAME_INPUT_IGNORED;
     if (state && state->theronNativeFrontend && !state->graphicsPopupActive &&
         !state->dialogOverlayActive) {
         M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
@@ -54590,6 +54620,13 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        state->dm1EyeDelayPending) {
+        /* F0352 already sampled LEFT. Queue its release behind F0022. */
+        state->dm1EyeLookingIcon = -1;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->csbFmtownsUtilityBound &&
         (state->csbFmtownsUtilityStrokeActive || state->csbFmtownsUtilityPaletteDragActive)) {
         state->csbFmtownsUtilityStrokeActive = 0;
@@ -55455,6 +55492,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                                                      int x,
                                                      int y,
                                                      int buttonMask) {
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->dm1EyeDelayPending)
+        return M11_GAME_INPUT_IGNORED;
     if (state && state->active &&
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbAmigaAppbSelectionActive) {
@@ -55546,7 +55586,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                                                     M12_MENU_INPUT_REST_TOGGLE);
                 } else if (row[0] == 71) {
                     handled = m11_process_v1_eye_click(state);
-                    if (handled) state->v1EyePressActive = 1;
+                    if (handled && !state->dm1EyeDelayPending) state->v1EyePressActive = 1;
                 } else if (row[0] == 81 && m11_v1_open_chest_valid(state)) {
                     int chestIndex;
                     for (chestIndex = 0;
@@ -56121,7 +56161,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             }
             if ((control_command == 70 && m11_process_v1_mouth_click(state)) ||
                 (control_command == 71 && m11_process_v1_eye_click(state))) {
-                if (control_command == 71) state->v1EyePressActive = 1;
+                if (control_command == 71 && !state->dm1EyeDelayPending)
+                    state->v1EyePressActive = 1;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -56759,7 +56800,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (command == 71 && zoneId == 546) {
             if (m11_process_v1_eye_click(state)) {
-                state->v1EyePressActive = 1;
+                if (!state->dm1EyeDelayPending) state->v1EyePressActive = 1;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -83862,6 +83903,23 @@ static void m11_cancel_dm1_eye_clock_wait(M11_GameViewState *state)
 
 static int m11_process_v1_eye_click(M11_GameViewState *state)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        /* PANEL.C F0352:2123-2142 samples F0706 at consumption, then
+         * discards input, hides the pointer and waits eight video VBlanks.
+         * A release after this sample is processed after the continuation. */
+        int owner = m11_inventory_champion_index(state);
+        if (!state->inventoryPanelActive || owner < 0 ||
+            owner >= state->world.party.championCount ||
+            !state->world.party.champions[owner].present ||
+            !m11_dm1_current_left(state)) return 0;
+        state->dm1IgnoreMouseMovements = 1;
+        state->dm1SourcePointerHidden = 1;
+        state->dm1EyeLookingIcon = 0;
+        state->dm1EyeDelayRemaining = 8;
+        state->dm1EyeDelayPending = 1;
+        return 1;
+    }
     if (!m11_dm1_english_input_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state))
         return m11_draw_v1_eye_panel_body(state);
     const int champion=m11_inventory_champion_index(state);
