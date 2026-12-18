@@ -219,6 +219,16 @@ int main(void) {
                         DM1_V1_VGA_VBLANK_MS,
                         "CSB entrance ignores gameplay tick cadence");
         profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        view.csbState.startup_title_active = 0;
+        view.csbState.startup_entrance_active = 0;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 166u,
+                        "FM Towns gameplay uses ten Timer-A periods");
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200), 83u,
+                        "FM Towns gameplay follows speed settings");
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 166u,
+                        "Japanese FM Towns gameplay uses the same Timer A");
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
         view.csbState.startup_title_active = 1;
         view.csbState.startup_entrance_active = 0;
         view.csbFmtownsTitleBound = 1;

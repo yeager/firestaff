@@ -84,6 +84,7 @@
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_fmtowns_game_clock.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_f0908_f0909_f0910_swsh_sound_pc34_compat.h"
 #include "dm2_v1_boot.h"
@@ -298,6 +299,13 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+            /* The loop retains the fractional part between ticks. */
+            M11_CsbFmtownsGameClock clock;
+            m11_csb_fmtowns_game_clock_reset(&clock, speedMultiplier);
+            return m11_csb_fmtowns_game_clock_peek(&clock);
+        }
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
             /* GAMELOOP.C sets the wait maximum to 10. BASE.C stops
@@ -17012,6 +17020,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int gameFrameNeedsPresent = 0;
     uint32_t foodClockLastMs = (uint32_t)SDL_GetTicks();
     unsigned int observedLaunchSerial = 0;
+    M11_CsbFmtownsGameClock csbFmtownsGameClock = {0u, 0u};
+    unsigned int csbFmtownsClockLaunchSerial = 0u;
+    int csbFmtownsClockActive = 0;
+    int csbFmtownsClockSpeed = 0;
     Uint64 perfWindowStart = SDL_GetPerformanceCounter();
     Uint64 perfLastLoopEnd = perfWindowStart;
     Uint64 perfLoopCount = 0;
@@ -17088,6 +17100,31 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 &gameView, speedMul);
 #endif
             if (gameTickInterval < 1) gameTickInterval = 1;
+            {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)gameView.csbBootProfile;
+                const int clockActive = gameView.active &&
+                    gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    profile &&
+                    (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                     profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                    !gameView.csbState.startup_title_active &&
+                    !gameView.csbState.startup_entrance_active &&
+                    !gameView.csbFmtownsEndingActive;
+                if (clockActive) {
+                    if (!csbFmtownsClockActive ||
+                        csbFmtownsClockSpeed != speedMul ||
+                        csbFmtownsClockLaunchSerial != g_m11_sync_launch_serial) {
+                        m11_csb_fmtowns_game_clock_reset(
+                            &csbFmtownsGameClock, speedMul);
+                        csbFmtownsClockSpeed = speedMul;
+                        csbFmtownsClockLaunchSerial = g_m11_sync_launch_serial;
+                    }
+                    gameTickInterval = m11_csb_fmtowns_game_clock_peek(
+                        &csbFmtownsGameClock);
+                }
+                csbFmtownsClockActive = clockActive;
+            }
         }
         /* SDL updates window focus while pumping. Observe it before advancing
          * any source clocks, including when scripted input bypasses polling. */
@@ -17779,6 +17816,11 @@ native_end_return_to_menu:
                     }
                 }
                 idleAccumulatorMs -= (uint32_t)gameTickInterval;
+                if (csbFmtownsClockActive) {
+                    m11_csb_fmtowns_game_clock_consume(&csbFmtownsGameClock);
+                    gameTickInterval = m11_csb_fmtowns_game_clock_peek(
+                        &csbFmtownsGameClock);
+                }
                 /* Source-ticked DM2 media and CSB startup retain elapsed
                  * scheduler debt. They consume overdue source steps in order
                  * and present the latest composed frame after catch-up. */

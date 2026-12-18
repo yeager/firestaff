@@ -24033,6 +24033,14 @@ endif()
         TIMEOUT 180
     )
 
+    add_executable(test_csb_fmtowns_game_clock
+        tests/test_csb_fmtowns_game_clock.c
+    )
+    add_test(
+        NAME csb_fmtowns_game_clock
+        COMMAND test_csb_fmtowns_game_clock
+    )
+
     add_executable(test_csb_v1_m11_startup_vblank_cadence
         tests/test_csb_v1_m11_startup_vblank_cadence.c
     )
