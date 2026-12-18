@@ -8040,7 +8040,7 @@ static void expect_atari_native_inventory_load(M11_GameViewState *view)
     M11_GameView_Draw(view, frame, 320, 200);
     {
         const char *strings[2] = {"LOAD ", value};
-        const int xs[2] = {152, 196};
+        const int xs[2] = {104, 148};
         unsigned color = 123u > maximum ? 8u :
             (123u * 8u > maximum * 5u ? 11u : 13u);
         for (int k = 0; k < 2; ++k)
@@ -8417,10 +8417,10 @@ static void expect_atari_native_selected_inventory_slots(M11_GameViewState *view
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x)
                 bad += frame[(33 + material.destination.pixel_y + y) * 320 +
-                             48 + material.destination.pixel_x + x] !=
+                             material.destination.pixel_x + x] !=
                        atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
         {
-            int x = 48 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_x - 1;
+            int x = layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_x - 1;
             int y = 33 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_y - 1;
             for (int row = 0; row < 18; ++row)
                 for (int col = 0; col < 18; ++col)
