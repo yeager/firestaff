@@ -5491,14 +5491,16 @@ int main(void)
                   japanese_utility_width == 640 && japanese_utility_height == 400,
               "F31J Utility opens its ROM-bound native 640x400 C06 chooser");
         {
-            /* White ink in the first and cancel labels, measured in the
+            /* White ink in the title and labels, measured in the
              * original F31J Tsugaru C06 capture after removing its 40-line
              * letterbox. The cursor is outside both rectangles. */
             static const struct {
                 int x, y, width;
                 uint32_t hash;
             } labels[] = {
+                {142, 110, 352, UINT32_C(0x13c8b271)},
                 {220, 158, 192, UINT32_C(0x1b28a321)},
+                {244, 206, 144, UINT32_C(0xff40d469)},
                 {276, 254,  80, UINT32_C(0x309937ad)}
             };
             for (size_t label = 0u; label < sizeof(labels) / sizeof(labels[0]);
@@ -5513,7 +5515,7 @@ int main(void)
                         hash *= UINT32_C(16777619);
                     }
                 CHECK(hash == labels[label].hash,
-                      "F31J C06 ANK label matches original captured pixels");
+                      "F31J C06 mixed-width text matches original captured pixels");
             }
         }
         memset(framebuffer, 0, sizeof(framebuffer));

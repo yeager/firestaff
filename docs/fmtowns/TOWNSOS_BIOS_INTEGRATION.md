@@ -178,7 +178,7 @@ slot mapping with planted glyph bytes, out-of-range trail, buffer-too-small,
 unload and end-to-end dispatch through `fmtowns_bios_host_fetch_sjis_glyph_pc34()`.
 When `FIRESTAFF_FMTOWNS_FONT_ROM` names the authorised external FNT ROM, the
 test also checks F31J chooser glyph `ど` against its captured native glyph
-receipt (`af14d837`).
+receipt (`9f922236`).
 
 M11 uses the same opt-in path for CSB's Japanese C06 selector. It reads the
 exact 256 KiB `FMT_FNT.ROM` into process memory, binds only the glyph callback

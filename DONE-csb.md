@@ -3951,3 +3951,19 @@ G2260. A focused original-ROM probe matches the first and cancel labels
 against the Tsugaru C06 capture. Some full-width glyph shapes still differ
 from that capture and need further investigation. The Japanese source
 selection does not open a save medium.
+
+## CSB FM Towns Shift-JIS glyph mapping
+
+The second half of a Shift-JIS row now maps 0x9f to the first JIS column.
+A focused original-ROM probe matched all four F31J C06 title and label
+regions against the Tsugaru capture after this correction. The shim test
+covers original ROM glyphs and synthetic boundary cases. The full linked
+M11 original-media integration test remains unrun.
+
+## CSB Atari ST gameplay VBlank
+
+The ST20/ST21 gameplay wait uses the source's eleven PAL VBlanks at
+normal speed. Palette interrupts now advance from elapsed host time
+independently of game-loop waits. Focused cadence and interrupt tests
+passed on trv2. Full host-runtime timing and physical display behavior
+remain to be verified.

@@ -54,7 +54,10 @@ static int sjis_to_jis(uint8_t lead, uint8_t trail,
                              : (unsigned int)trail - 0x41u) + 0x21u;
     } else {
         row = 2u * r + 0x22u;
-        col = (unsigned int)trail - 0x9eu + 0x21u;
+        /* Shift-JIS 0x9f is the first column of the second JIS row.
+         * Subtracting 0x9e selects the following glyph for every pair
+         * in this half of the row. */
+        col = (unsigned int)trail - 0x9fu + 0x21u;
     }
     if (row < 0x21u || row > 0x7eu) return 0;
     if (col < 0x21u || col > 0x7eu) return 0;

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct FM Towns Shift-JIS glyph selection for second-row characters.
+- Drive CSB Atari ST gameplay VBlank from elapsed host time and respect its input wait cadence.
+
 - Correct CSB FM Towns Japanese Utility chooser text widths and input regions.
 
 - Hold the final CSB FM Towns entrance frame and correct Atari movement click routing.

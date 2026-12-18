@@ -47,15 +47,15 @@ static void test_real_font_rom_if_configured(const fmtowns_bios_host_t *host) {
     assert(fread(bytes, 1u, size, file) == size);
     fclose(file);
 
-    /* Tsugaru's FontROMCode maps the F31J chooser's first glyph, ど
-     * (Shift-JIS 82c7 -> JIS 2449), to native slot 393.  The checked
+    /* F31J chooser's first glyph, ど (Shift-JIS 82c7 -> JIS 2449),
+     * maps to native slot 649. The checked
      * FMT_FNT.ROM glyph has this independently captured FNV-1a receipt. */
     assert(fmtowns_tbios_shim_load_rom_pc34(bytes, size) == 1);
     assert(host->tbios_fetch_sjis_glyph(NULL, 0x82, 0xc7, glyph,
                                         sizeof(glyph), &n, &width, &height)
            == FMTOWNS_BIOS_HOST_OK);
     assert(n == sizeof(glyph) && width == 16u && height == 16u);
-    assert(fnv1a(glyph, sizeof(glyph)) == UINT32_C(0xaf14d837));
+    assert(fnv1a(glyph, sizeof(glyph)) == UINT32_C(0x9f922236));
     assert(fmtowns_tbios_shim_load_rom_pc34(NULL, 0) == 1);
     free(bytes);
 }
@@ -108,6 +108,23 @@ int main(void) {
            == FMTOWNS_BIOS_HOST_OK);
     assert(n == 32 && gw == 16 && gh == 16);
     for (int i = 0; i < 32; ++i) assert(buf[i] == (uint8_t)(0xb0 + i));
+
+    /* Check both halves of a Shift-JIS row against independently calculated
+     * JIS positions. 0x9f starts the second row, at column 0x21. */
+    {
+        static const struct { uint8_t lead, trail; unsigned slot; } cases[] = {
+            {0x82, 0x9e, 382}, {0x82, 0x9f, 129},
+            {0x82, 0xc7, 649}, {0x82, 0xfc, 414}
+        };
+        for (size_t i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            memset(rom + cases[i].slot * 32u, (int)(0x40u + i), 32u);
+            assert(host->tbios_fetch_sjis_glyph(NULL, cases[i].lead,
+                       cases[i].trail, buf, sizeof(buf), &n, &gw, &gh)
+                   == FMTOWNS_BIOS_HOST_OK);
+            for (size_t j = 0u; j < sizeof(buf); ++j)
+                assert(buf[j] == (uint8_t)(0x40u + i));
+        }
+    }
 
     /* Out-of-range SJIS trail: FAILED (ROM loaded but pair invalid). */
     assert(host->tbios_fetch_sjis_glyph(NULL, 0x81, 0x3f, buf, sizeof(buf), &n, &gw, &gh)
