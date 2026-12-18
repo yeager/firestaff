@@ -4901,12 +4901,14 @@ int main(void)
     memset(&mini_party, 0, sizeof(mini_party));
     CHECK(csb_v1_fmtowns_game_load_startup_party(&direct_handoff, &mini_party) &&
               mini_party.ChampionCount == 1 &&
+              mini_party.LeaderIndex == 0 &&
+              mini_party.MagicCasterIndex == 0 &&
               mini_party.PartyDirection == 2 &&
               mini_party.PartyMapX == 22 && mini_party.PartyMapY == 18 &&
               mini_party.MagicalLightAmount == 0 &&
               mini_party.Champions[0].Name[0] != '\0' &&
               mini_party.Champions[0].CurrentHealth > 0,
-          "F31 MINI.DAT supplies its checksum-verified champion and PARTY_INFO records");
+          "F31 MINI.DAT supplies its checksum-verified selectors, champion and PARTY_INFO");
     memset(&mini_portraits, 0, sizeof(mini_portraits));
     CHECK(csb_v1_fmtowns_game_load_startup_portraits(
               &direct_handoff, &mini_portraits) && mini_portraits.valid &&

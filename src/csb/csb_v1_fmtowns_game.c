@@ -800,10 +800,12 @@ int csb_v1_fmtowns_game_load_startup_party(
     };
     unsigned char bytes[CSB_V1_FMTOWNS_CHAMPION_PARTY_BYTES];
     unsigned char header[CSB_V1_FMTOWNS_SAVE_HEADER_BYTES];
+    unsigned char global_data[CSB_V1_FMTOWNS_GLOBAL_DATA_BYTES];
     uint32_t champion_part_offset;
     uint32_t champion_index;
     uint16_t key;
     uint16_t checksum;
+    int16_t leader_index, magic_caster_index;
     int stat;
     static const int k_source_stat_to_firestaff[CSB_V1_STAT_COUNT] =
         { 6, 0, 1, 2, 3, 4, 5 };
@@ -824,6 +826,24 @@ int csb_v1_fmtowns_game_load_startup_party(
             header, sizeof(header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX)) {
         return 0;
     }
+    /* ReDMCSB DEFS.H GLOBAL_DATA places LeaderIndex and
+     * MagicCasterChampionIndex at bytes 20 and 22. LOADSAVE.C F0435
+     * restores G0411/G0514 from this checksum-verified part. F31 uses
+     * little-endian words, as for the adjacent party coordinates. */
+    if (!csb_v1_fmtowns_game_read_startup_span(
+            receipt, CSB_V1_FMTOWNS_SAVE_HEADER_BYTES,
+            global_data, sizeof(global_data)) ||
+        !redmcsb_f7057_read_save_part_with_checksum_pc34(
+            global_data, sizeof(global_data),
+            csb_v1_fmtowns_game_read_le16(
+                header + CSB_V1_FMTOWNS_SAVE_HEADER_KEYS_OFFSET),
+            csb_v1_fmtowns_game_read_le16(
+                header + CSB_V1_FMTOWNS_SAVE_HEADER_CHECKSUMS_OFFSET))) return 0;
+    leader_index = (int16_t)csb_v1_fmtowns_game_read_le16(global_data + 20u);
+    magic_caster_index = (int16_t)csb_v1_fmtowns_game_read_le16(global_data + 22u);
+    if (leader_index < -1 || leader_index >= (int)receipt->startup_mini_party_champion_count ||
+        magic_caster_index < -1 ||
+        magic_caster_index >= (int)receipt->startup_mini_party_champion_count) return 0;
     champion_part_offset = CSB_V1_FMTOWNS_SAVE_HEADER_BYTES +
         CSB_V1_FMTOWNS_GLOBAL_DATA_BYTES +
         (uint32_t)receipt->startup_mini_active_group_capacity *
@@ -842,8 +862,8 @@ int csb_v1_fmtowns_game_load_startup_party(
     out_party->PartyDirection = receipt->startup_mini_party_direction & 3;
     out_party->PartyMapX = receipt->startup_mini_party_map_x;
     out_party->PartyMapY = receipt->startup_mini_party_map_y;
-    out_party->LeaderIndex = -1;
-    out_party->MagicCasterIndex = -1;
+    out_party->LeaderIndex = leader_index;
+    out_party->MagicCasterIndex = magic_caster_index;
     out_party->MagicalLightAmount = (int16_t)csb_v1_fmtowns_game_read_le16(
         bytes + party_magical_light_amount_offset);
     out_party->ShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
