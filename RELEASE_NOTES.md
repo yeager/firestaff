@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify CSB FM Towns native pile composition in both original languages and accept all credits keys.
+
 - Correct CSB FM Towns extraction from cooked CD images.
 
 - Correct CSB FM Towns entrance handoff and final-frame timing, and restore native credits presentation.

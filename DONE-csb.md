@@ -4252,3 +4252,11 @@ Memory-backed CD extraction now identifies raw and cooked images from the
 volume descriptor, matching the directory parser. A synthetic two-sector
 fixture reproduces the previous cooked-image failure and passes for both
 formats after the correction.
+
+## CSB FM Towns verification fixtures
+
+The F31 credits accept unmapped key events before normal menu translation.
+The focused input test reproduces the previous missing-key behavior. The
+original English and Japanese MINI tests now compare pile sprites in the
+source's per-cell order and invalidate cached previews after fixture-only
+raw-data changes. Both original-media runs report zero failures.
