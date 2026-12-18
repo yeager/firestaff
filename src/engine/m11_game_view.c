@@ -60037,7 +60037,9 @@ static int m11_sample_viewport_cell_for_wall_face(
                             cell.wallOrnamentOrdinal =
                                 mirrorReceipt.wallOrnamentOrdinal;
                         }
-                        break;
+                        /* F0172 records the portrait independently, then
+                         * continues the sensor chain. A later sensor on
+                         * this face can replace the wall ornament. */
                     }
                     if ((int)THING_GET_CELL(scanThing) != visibleWallCell) {
                         scanThing = m11_raw_next_thing(state->world.things, scanThing);

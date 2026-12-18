@@ -2,6 +2,8 @@
 
 The active viewport now applies each visible wall sensor's ornament ordinal
 in source order, including zero. The last matching sensor owns the result.
+Champion portrait sensors retain their separate portrait ordinal while the
+wall scan continues to later sensors.
 A focused viewport regression covers zero and multiple sensors. The isolated
 linked test passed with an older build and an unrelated DM2 link stub.
 

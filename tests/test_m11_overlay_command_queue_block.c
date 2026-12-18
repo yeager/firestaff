@@ -2053,6 +2053,22 @@ static void test_closed_fakewall_wall_sensor_follows_redmcsb(void)
                   NULL, NULL, NULL), 1, "last zero wall sensor samples");
     ASSERT_EQ(wallOrdinal, 0, "last zero F0172 sensor clears the wall");
 
+    /* F0172 records C127 portrait state separately from M552. A later
+     * visible sensor replaces M552 without clearing the portrait. */
+    sensors[0].sensorType = 127;
+    sensors[0].sensorData = 13;
+    sensors[0].ornamentOrdinal = 4;
+    sensors[1].sensorType = 1;
+    sensors[1].ornamentOrdinal = 3;
+    {
+        int portrait = -1;
+        ASSERT_EQ(M11_GameView_ProbeViewportRenderMetadata(
+                      &state, 0, 0, NULL, NULL, NULL, &wallOrdinal,
+                      &portrait, NULL, NULL), 1, "mirror chain samples");
+        ASSERT_EQ(wallOrdinal, 3, "later sensor replaces mirror ornament");
+        ASSERT_EQ(portrait, 13, "mirror portrait survives later sensor");
+    }
+
 }
 
 static M11_GameInputResult run_wall_c017_click_fixture(int c017IsHead,

@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Correct DM1 viewport wall sensor ordering, including zero ornament ordinals.
+- Correct DM1 viewport wall sensor ordering, including zero ornament ordinals and sensors after champion portraits.
 
 - Correct the CSB Atari F1/F2 original-media inventory verification oracle.
 
