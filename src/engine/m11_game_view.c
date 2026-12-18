@@ -72696,7 +72696,7 @@ static int m11_csb_runtime_palette_index(
     for (champion_index = 0; champion_index < runtime->party_state.ChampionCount;
          ++champion_index) {
         int slot;
-        for (slot = 0; slot < 2; ++slot) {
+        for (slot = 1; slot >= 0; --slot) {
             const uint16_t thing = runtime->party_state.Champions[
                 champion_index].Slots[slot];
             const uint8_t *record;
@@ -72718,18 +72718,16 @@ static int m11_csb_runtime_palette_index(
             }
         }
     }
-    /* F0337 sorts the eight hand charges and weights the five strongest
-     * contributions 64,32,16,8,4 before adding MagicalLightAmount.  F31
-     * persists the latter as the first signed word of PARTY_INFO in its
-     * verified third save part; do not substitute a CSBWin tail field. */
-    for (int i = 0; i < 5; ++i) {
-        int best = i;
-        for (int j = i + 1; j < 8; ++j)
-            if (charges[j] > charges[best]) best = j;
-        if (best != i) {
-            const uint8_t value = charges[i];
-            charges[i] = charges[best];
-            charges[best] = value;
+    /* PANEL.C F0337 scans action before ready and performs four
+     * in-place selection passes. The fifth contribution is the first
+     * remaining entry, which can differ from the fifth strongest. */
+    for (int i = 0; i < 4; ++i) {
+        for (int j = i + 1; j < 8; ++j) {
+            if (charges[j] > charges[i]) {
+                const uint8_t value = charges[i];
+                charges[i] = charges[j];
+                charges[j] = value;
+            }
         }
     }
     total_light = runtime->party_state.MagicalLightAmount;

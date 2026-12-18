@@ -17,6 +17,7 @@
  */
 
 #include "m11_game_view.h"
+#include "csb_v1_boot.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
@@ -6991,6 +6992,46 @@ static void test_light_decrements_action_hand_charges(void) {
     }
 }
 
+/* PANEL.C F0337:373-414. Four selection passes leave the original
+ * first remaining charge in the fifth position. M11 must publish the
+ * same row as the native runtime when it advances a tick. */
+static void test_csb_f0337_partial_torch_order(void) {
+    static M11_GameViewState state;
+    static CSB_V1_BootProfile profile;
+    static CSB_V1_DungeonData dungeon;
+    static unsigned char raw[32];
+    static const unsigned char charges[8] = {2,5,5,5,3,4,0,3};
+    init_fixture_state(&state);
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.map_difficulty[0] = 1;
+    dungeon.map_experience_multiplier[0] = 1;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 8;
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+    profile.runtime.dungeon_handle = &dungeon;
+    profile.runtime.party_state_valid = 1;
+    profile.runtime.party_state.ChampionCount = 4;
+    for (int i = 0; i < 8; ++i) {
+        uint16_t thing = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        uint16_t word = (uint16_t)(2u | ((unsigned)charges[i] << 10));
+        int slot = (i & 1) ? CSB_V1_SLOT_READY_HAND : CSB_V1_SLOT_ACTION_HAND;
+        raw[4*i+2] = (unsigned char)word;
+        raw[4*i+3] = (unsigned char)(word >> 8);
+        profile.runtime.party_state.Champions[i/2].Slots[slot] = thing;
+    }
+    state.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    state.csbBootProfile = &profile;
+    ASSERT_EQ(M11_GameView_GetDungeonPaletteIndex(&state), 2,
+              "F0337 uses first remaining fifth charge after four passes");
+    state.csbBootProfile = NULL;
+    M11_GameView_Shutdown(&state);
+    g_fixture_audio_owner = NULL;
+}
+
 static void test_csb_bright_map_uses_source_f0337_palette_zero(void) {
     static M11_GameViewState state;
 
@@ -11563,6 +11604,7 @@ int main(void) {
     test_freeze_life_blue_box_consumes_action_hand();
     test_freeze_life_green_box_consumes_action_hand_and_caps();
     test_light_decrements_action_hand_charges();
+    test_csb_f0337_partial_torch_order();
     test_csb_bright_map_uses_source_f0337_palette_zero();
     test_heal_action_uses_hidden_heal_skill();
     test_heal_no_effect_still_runs_f0407_tail();
