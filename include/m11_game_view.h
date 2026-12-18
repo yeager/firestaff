@@ -1,6 +1,7 @@
 #ifndef FIRESTAFF_M11_GAME_VIEW_H
 #define FIRESTAFF_M11_GAME_VIEW_H
 
+#include "csb_v1_inscription_presentation.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
 #include "dm1_pc34_c73_c74_native_timeline.h"
@@ -831,6 +832,16 @@ typedef struct {
     int theronTrack01CddaReady;
     uint32_t dm1WorldTick;
 } M11_BootProbeReceipt;
+
+#define M11_CSB_RENDERED_FLOOR_TARGET_MAX 80
+typedef struct M11_CSBRenderedFloorTarget {
+    int valid;
+    int viewCell;
+    int x;
+    int y;
+    int w;
+    int h;
+} M11_CSBRenderedFloorTarget;
 
 typedef struct M11_GameViewState {
     int active;
@@ -2275,6 +2286,12 @@ typedef struct M11_GameViewState {
     int csbAtariStTitleEntranceFadePhase;
     unsigned int csbAtariStTitleEntranceFadeStep;
     int csbFmtownsSwitchPageVisible;
+    /* F31 source-frame receipt, retained alongside the mutually exclusive
+     * Atari/F31 viewport page. Appended to preserve existing field offsets. */
+    CSB_V1_FmtownsFountainReceipt csbFmtownsSourceFountain;
+    int csbFmtownsSourceFloorTargetCount;
+    M11_CSBRenderedFloorTarget
+        csbFmtownsSourceFloorTargets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

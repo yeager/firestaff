@@ -4133,3 +4133,15 @@ Atari skill rows now use the unpadded PANEL.C rank strings. The native
 S20/S21 portrait blit is opaque, and the focused test now compares both
 portrait states directly instead of requiring a hatch from the MEDIA720
 path. The original STX/MINI test passed 21,571 checks with one skip.
+
+## CSB FM Towns source-frame ownership
+
+The F31 viewport now retains the completed source frame and its fountain
+and floor-input receipts. Host repaints no longer consume source RNG or
+staged runtime handoffs. The initial handoff preview restores the boot
+state before publishing its provisional page. The next source frame
+replaces that preview.
+
+The focused original F31E/J ISO handoff checks introduced no new failures
+against the preceding baseline. CDDA requires the original BIN alongside
+the ISO. Full interactive parity remains unverified.

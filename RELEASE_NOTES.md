@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Retain CSB FM Towns source viewport and input receipts across host repaints.
+
 - Correct CSB Atari skill rank spacing and verify native portrait opacity.
 
 - Restore native CSB FM Towns leader-hand labels and verify F31E/J rendering.

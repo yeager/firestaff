@@ -2100,19 +2100,10 @@ static int s_m11_dm1_rendered_pile_target_count;
  * CLIKVIEW.C F0377:410-415 hit-tests the frame-owned view-cell zone. Firestaff
  * pairs its current successfully drawn box with that source view-cell so input
  * matches its own rendering. Platform-live C696/F0635 placement is still open. */
-typedef struct M11_CSBRenderedFloorTarget {
-    int valid;
-    int viewCell;
-    int x;
-    int y;
-    int w;
-    int h;
-} M11_CSBRenderedFloorTarget;
 static M11_CSBRenderedFloorTarget s_m11_csb_atari_alcove_target;
 static CSB_V1_F0115AlcoveClickBounds s_m11_csb_amiga_alcove_click;
 static const M11_GameViewState *s_m11_csb_amiga_alcove_click_owner;
 
-#define M11_CSB_RENDERED_FLOOR_TARGET_MAX 80
 static M11_CSBRenderedFloorTarget
     s_m11_csb_rendered_floor_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
 static int s_m11_csb_rendered_floor_target_count;
@@ -10964,10 +10955,35 @@ static void m11_csb_fmtowns_hatch_disabled_menus(
                    87, jp ? 72 : 45, 0, 1);
 }
 
+/* F31 and Atari use the same mutually exclusive source-page storage.
+ * Valid 1 is an F0002 frame, valid 2 is a pre-handoff preview only. */
+static void m11_csb_store_fmtowns_viewport(
+    M11_GameViewState *state, CSB_V1_BootProfile *boot,
+    const unsigned char *page, int valid)
+{
+    const CSB_V1_RuntimeProfile *runtime = &boot->runtime;
+    int x, y;
+    csb_v1_boot_viewport_origin_pc34(boot, &x, &y);
+    for (int row = 0; row < DM1_VIEWPORT_HEIGHT; ++row)
+        memcpy(state->csbAtariStSourceViewport + row * DM1_VIEWPORT_WIDTH,
+               page + (size_t)(y + row) * 320 + x, DM1_VIEWPORT_WIDTH);
+    state->csbFmtownsSourceFountain = s_m11_csb_fmtowns_fountain;
+    state->csbFmtownsSourceFloorTargetCount = s_m11_csb_rendered_floor_target_count;
+    memcpy(state->csbFmtownsSourceFloorTargets, s_m11_csb_rendered_floor_targets,
+           sizeof(state->csbFmtownsSourceFloorTargets));
+    state->csbAtariStSourceViewportTime = runtime->game_time;
+    state->csbAtariStSourceViewportLevel = runtime->current_level;
+    state->csbAtariStSourceViewportX = runtime->party_x;
+    state->csbAtariStSourceViewportY = runtime->party_y;
+    state->csbAtariStSourceViewportDirection = runtime->party_dir;
+    state->csbAtariStSourceViewportValid = valid;
+}
+
 static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                                         unsigned char *framebuffer,
                                         int framebufferWidth,
-                                        int framebufferHeight)
+                                        int framebufferHeight,
+                                        int source_frame)
 {
     M11_CsbFmtownsOrnamentContext ornament_context;
     CSB_V1_ViewportRuntimeDrawerBinding drawer_binding;
@@ -10980,13 +10996,82 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
     int viewport_x;
     int viewport_y;
 
-    memset(&s_m11_csb_fmtowns_fountain, 0, sizeof(s_m11_csb_fmtowns_fountain));
-    memset(&ornament_context, 0, sizeof(ornament_context));
-    ornament_context.state = state;
     if (!state || !state->csbBootProfile || !framebuffer) {
         return 0;
     }
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    /* The entrance can hand off to a host draw before F0002 runs.
+     * Render a provisional page against a reversible boot snapshot. This
+     * preview never owns the source tick or consumes staged state. F0002
+     * replaces it unconditionally at the next source-frame hook. */
+    if (!source_frame && m11_csb_is_fmtowns_profile(profile) &&
+        !state->resting && !state->world.partyIsResting &&
+        !profile->runtime.csbwin_party_sleeping) {
+        CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (state->csbAtariStSourceViewportValid == 2 &&
+            (state->csbAtariStSourceViewportTime != boot->runtime.game_time ||
+             state->csbAtariStSourceViewportLevel != boot->runtime.current_level ||
+             state->csbAtariStSourceViewportX != boot->runtime.party_x ||
+             state->csbAtariStSourceViewportY != boot->runtime.party_y ||
+             state->csbAtariStSourceViewportDirection != boot->runtime.party_dir))
+            state->csbAtariStSourceViewportValid = 0;
+        if (!state->csbAtariStSourceViewportValid) {
+            CSB_V1_BootProfile *snapshot = malloc(sizeof(*snapshot));
+            unsigned char *page = calloc(320u * 200u, 1u);
+            int rendered = 0;
+            if (snapshot && page) {
+                M11_CSBRenderedFloorTarget saved_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
+                M11_CSBRenderedFloorTarget saved_last = s_m11_csb_last_object_sprite_receipt;
+                CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
+                int saved_count = s_m11_csb_rendered_floor_target_count;
+                memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
+                memcpy(snapshot, boot, sizeof(*snapshot));
+                rendered = m11_render_csb_boot_viewport(state, page, 320, 200, 1);
+                memcpy(boot, snapshot, sizeof(*snapshot));
+                if (rendered) m11_csb_store_fmtowns_viewport(state, boot, page, 2);
+                memcpy(s_m11_csb_rendered_floor_targets, saved_targets, sizeof(saved_targets));
+                s_m11_csb_rendered_floor_target_count = saved_count;
+                s_m11_csb_last_object_sprite_receipt = saved_last;
+                s_m11_csb_fmtowns_fountain = saved_fountain;
+            }
+            free(page);
+            free(snapshot);
+            if (!rendered) return 0;
+        }
+    }
+    /* F0002 owns the completed F0128 page and its receipts. Repainting
+     * must not re-enter the source renderer, which consumes staged runtime
+     * handoffs as well as RNG. Inventory overlays are drawn by the caller. */
+    if (!source_frame && m11_csb_is_fmtowns_profile(profile) &&
+        state->csbAtariStSourceViewportValid &&
+        !state->resting && !state->world.partyIsResting &&
+        !profile->runtime.csbwin_party_sleeping &&
+        framebufferWidth >= 320 && framebufferHeight >= 200 &&
+        m11_csb_dsa_save_runtime_viewport_current(state) &&
+        m11_csb_dsa_restored_timer_transaction_current(state)) {
+        csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+        if (viewport_x < 0 || viewport_y < 0 ||
+            viewport_x + DM1_VIEWPORT_WIDTH > framebufferWidth ||
+            viewport_y + DM1_VIEWPORT_HEIGHT > framebufferHeight)
+            return 0;
+        for (int row = 0; row < DM1_VIEWPORT_HEIGHT; ++row)
+            memcpy(framebuffer + (size_t)(viewport_y + row) * framebufferWidth +
+                       viewport_x,
+                   state->csbAtariStSourceViewport + row * DM1_VIEWPORT_WIDTH,
+                   DM1_VIEWPORT_WIDTH);
+        s_m11_csb_fmtowns_fountain = state->csbFmtownsSourceFountain;
+        memcpy(s_m11_csb_rendered_floor_targets, state->csbFmtownsSourceFloorTargets,
+               sizeof(s_m11_csb_rendered_floor_targets));
+        s_m11_csb_rendered_floor_target_count = state->csbFmtownsSourceFloorTargetCount;
+        return 1;
+    }
+    if (source_frame && m11_csb_is_fmtowns_profile(profile)) {
+        memset(s_m11_csb_rendered_floor_targets, 0, sizeof(s_m11_csb_rendered_floor_targets));
+        s_m11_csb_rendered_floor_target_count = 0;
+    }
+    memset(&s_m11_csb_fmtowns_fountain, 0, sizeof(s_m11_csb_fmtowns_fountain));
+    memset(&ornament_context, 0, sizeof(ornament_context));
+    ornament_context.state = state;
     state->csbState.runtime_viewport_source_session_ready = 0;
     state->csbState.runtime_viewport_source_session_generation = 0u;
     state->csbState.runtime_viewport_source_tick = 0u;
@@ -11141,17 +11226,15 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
 
     {
         CSB_V1_BootProfile *runtime_profile = state->csbBootProfile;
-        const int inventory_preview = m11_csb_is_fmtowns_profile(profile) &&
-                                      state->inventoryPanelActive &&
-                                      runtime_profile->runtime.csbwin_random_seed_valid;
+        const int fmtowns = m11_csb_is_fmtowns_profile(profile);
         const uint32_t seed = runtime_profile->runtime.csbwin_random_seed;
         const int rendered = csb_v1_boot_render_viewport_frame_pc34(
             state->csbBootProfile, candidate_page, framebufferWidth,
             framebufferHeight, &drawer_binding, &draw_counts);
-        /* GAMELOOP.C F0002 skips F0128 while a champion inventory is open.
-         * M11 still prepares a background page for the inventory compositor.
-         * That host preview must not consume the source's G0349 stream. */
-        if (inventory_preview) runtime_profile->runtime.csbwin_random_seed = seed;
+        /* Failed material admission must never commit a partial source
+         * draw. A host preview before the first source page preserves RNG. */
+        if (fmtowns && (!source_frame || !rendered))
+            runtime_profile->runtime.csbwin_random_seed = seed;
         if (!rendered) {
             free(candidate_page);
             return 0;
@@ -12117,6 +12200,39 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
 {
     M11_GameViewState *state = context;
     CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    if (boot && runtime == &boot->runtime && m11_csb_is_fmtowns_profile(boot) &&
+        !state->resting && !state->world.partyIsResting &&
+        !runtime->csbwin_party_sleeping && !state->inventoryPanelActive &&
+        m11_csb_live_hud_session_ready(state)) {
+        const uint32_t seed = runtime->csbwin_random_seed;
+        /* F0128 runs in F0002 before the panel pass. Retain the completed
+         * page so host redraws cannot consume source state a second time. */
+        if (state->csbAtariStSourceViewportValid != 1 ||
+            state->csbAtariStSourceViewportTime != runtime->game_time ||
+            state->csbAtariStSourceViewportLevel != runtime->current_level ||
+            state->csbAtariStSourceViewportX != runtime->party_x ||
+            state->csbAtariStSourceViewportY != runtime->party_y ||
+            state->csbAtariStSourceViewportDirection != runtime->party_dir) {
+            unsigned char *page = calloc(320u * 200u, 1u);
+            state->csbAtariStSourceViewportValid = 0;
+            M11_CSBRenderedFloorTarget saved_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
+            M11_CSBRenderedFloorTarget saved_last = s_m11_csb_last_object_sprite_receipt;
+            CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
+            int saved_count = s_m11_csb_rendered_floor_target_count;
+            memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
+            if (page && m11_render_csb_boot_viewport(state, page, 320, 200, 1)) {
+                m11_csb_store_fmtowns_viewport(state, boot, page, 1);
+            } else {
+                runtime->csbwin_random_seed = seed;
+            }
+            /* Input still belongs to the last page actually presented. */
+            memcpy(s_m11_csb_rendered_floor_targets, saved_targets, sizeof(saved_targets));
+            s_m11_csb_rendered_floor_target_count = saved_count;
+            s_m11_csb_last_object_sprite_receipt = saved_last;
+            s_m11_csb_fmtowns_fountain = saved_fountain;
+            free(page);
+        }
+    }
     if (boot && runtime == &boot->runtime &&
         (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
          boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
@@ -98199,7 +98315,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              !m11_csb_consume_c040_clear_session(csb_state)) ||
             !m11_render_csb_boot_viewport(csb_state, framebuffer,
                                           framebufferWidth,
-                                          framebufferHeight)) {
+                                          framebufferHeight, 0)) {
             /* A verified CSB launch must not exchange missing source
              * material for a replacement host page or retain a stale page. */
             memset(framebuffer, 0,
@@ -102175,6 +102291,18 @@ void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *state)
 {
     CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
     if (boot) m11_csb_source_frame_and_panel(&boot->runtime, state);
+}
+
+/* Exercise presentation without the independent HUD/input passes. */
+int M11_GameView_TestPresentCsbSourceViewport(
+    M11_GameViewState *state, unsigned char *pixels)
+{
+    return m11_render_csb_boot_viewport(state, pixels, 320, 200, 0);
+}
+
+int M11_GameView_TestCsbFmtownsFloorTargetAt(int x, int y)
+{
+    return m11_csb_rendered_floor_target_at(x, y, 1);
 }
 
 int M11_GameView_TestProbeCsbAtariF0115Pass(

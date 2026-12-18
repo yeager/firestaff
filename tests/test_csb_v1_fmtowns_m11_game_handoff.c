@@ -117,6 +117,25 @@ static void f31_draw_source_frame(M11_GameViewState *view,
     }
 }
 
+extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
+
+/* A source frame is produced in F0002, while presentation may run any
+ * number of times. Tests that directly alter source state explicitly advance
+ * this boundary before checking the next frame. Rest and inventory retain
+ * the previous F0128 page, as in the source hook. */
+static void f31_draw_next_source_frame(M11_GameViewState *view,
+                                      unsigned char *pixels, int width, int height)
+{
+    CSB_V1_BootProfile *boot = view ? view->csbBootProfile : NULL;
+    if (boot && !view->resting && !view->world.partyIsResting &&
+        !boot->runtime.csbwin_party_sleeping && !view->inventoryPanelActive) {
+        ++boot->runtime.game_time;
+        ++boot->runtime.tick_count;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    }
+    f31_draw_source_frame(view, pixels, width, height);
+}
+
 static int failures;
 
 #define CHECK(condition, message) do { \
@@ -125,6 +144,184 @@ static int failures;
         ++failures; \
     } \
 } while (0)
+
+extern int M11_GameView_TestPresentCsbSourceViewport(
+    M11_GameViewState *, unsigned char *);
+extern int M11_GameView_TestCsbFmtownsFloorTargetAt(int, int);
+
+/* Exercise the shared F0002 source-frame hook independently of host paints. */
+static void check_f31_source_frame_rng(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? view->csbBootProfile : NULL;
+    M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+    CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+    unsigned char *reference = malloc(320u * 200u);
+    unsigned char frame[320 * 200];
+    uint32_t first, live;
+    CSB_V1_DungeonData *dungeon = profile ? profile->runtime.dungeon_handle : NULL;
+    size_t square = 0;
+    uint8_t original = 0;
+    int level = -1, map_x = 0, map_y = 0;
+    CHECK(profile && saved_view && saved_runtime && reference, "F31 source-frame snapshot");
+    if (!profile || !saved_view || !saved_runtime || !reference) goto done;
+    *saved_view = *view;
+    *saved_runtime = profile->runtime;
+    /* Select an original corridor and place one visible F0113 field three
+     * squares ahead. Its F0128 pass consumes two source random words. */
+    if (dungeon && dungeon->square_bytes == 1) {
+        for (int l = 0; l < dungeon->level_count && level < 0; ++l)
+            for (int x = 1; x + 1 < dungeon->level_widths[l] && level < 0; ++x)
+                for (int y = 0; y + 3 < dungeon->level_heights[l]; ++y) {
+                    int n;
+                    for (n = 0; n <= 3; ++n) {
+                        int raw = csb_v1_dungeon_get_raw_square(dungeon, l, x, y + n);
+                        if (raw < 0 || ((raw >> 5) & 7) != 1) break;
+                    }
+                    if (n == 4) { level = l; map_x = x; map_y = y; break; }
+                }
+    }
+    CHECK(level >= 0, "F31 source-frame fixture has an original corridor");
+    if (level < 0) goto done;
+    square = (size_t)dungeon->level_offsets[level] +
+             (size_t)map_x * dungeon->level_heights[level] + (size_t)map_y;
+    original = dungeon->raw_data[square];
+    dungeon->raw_data[square] = 0xacu;
+    profile->runtime.current_level = level;
+    profile->runtime.party_x = map_x;
+    profile->runtime.party_y = map_y + 3;
+    profile->runtime.party_dir = 0;
+    view->csbAtariStSourceViewportValid = 0;
+    profile->runtime.csbwin_random_seed = 31459u;
+    /* Entrance/load may present before the first F0002. Its preview must
+     * preserve the full boot state and must not substitute for that tick. */
+    {
+        CSB_V1_BootProfile *before = malloc(sizeof(*before));
+        unsigned char *raw_before = dungeon && dungeon->raw_size > 0
+            ? malloc((size_t)dungeon->raw_size) : NULL;
+        if (raw_before) memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+        CHECK(before != NULL && raw_before != NULL, "F31 initial handoff snapshot allocation");
+        if (before) {
+            memcpy(before, profile, sizeof(*before));
+            memset(frame, 0, sizeof(frame));
+            CHECK(M11_GameView_TestPresentCsbSourceViewport(view, frame) &&
+                      view->csbAtariStSourceViewportValid == 2 &&
+                      memcmp(before, profile, sizeof(*before)) == 0 &&
+                      raw_before && memcmp(raw_before, dungeon->raw_data,
+                                           (size_t)dungeon->raw_size) == 0,
+                  "F31 initial handoff previews without consuming source state");
+            free(before);
+        }
+        free(raw_before);
+    }
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    first = profile->runtime.csbwin_random_seed;
+    CHECK(view->csbAtariStSourceViewportValid && first != 31459u,
+          "F31 F0128 source frame commits its visible field RNG");
+    /* A cached frame carries its matching source-local input boxes.
+     * Install a synthetic receipt to test presentation independently of
+     * the original corridor's particular floor contents. */
+    {
+        M11_CSBRenderedFloorTarget saved = view->csbFmtownsSourceFloorTargets[0];
+        int count = view->csbFmtownsSourceFloorTargetCount;
+        view->csbFmtownsSourceFloorTargetCount = 1;
+        view->csbFmtownsSourceFloorTargets[0] =
+            (M11_CSBRenderedFloorTarget){1, 0, 40, 40, 20, 20};
+        memset(frame, 0, sizeof(frame));
+        CHECK(M11_GameView_TestPresentCsbSourceViewport(view, frame) &&
+                  M11_GameView_TestCsbFmtownsFloorTargetAt(45, 45) == 0 &&
+                  M11_GameView_TestCsbFmtownsFloorTargetAt(100, 100) == -1,
+              "F31 cached presentation restores matching floor input boxes");
+        view->csbFmtownsSourceFloorTargets[0] = saved;
+        view->csbFmtownsSourceFloorTargetCount = count;
+    }
+    /* A staged source handoff arriving after F0128 belongs to the next
+     * source frame. Presentation must leave the entire boot state alone. */
+    {
+        CSB_V1_BootProfile *before = malloc(sizeof(*before));
+        size_t pending = profile->runtime.post_teleport_projectile_count;
+        CHECK(before != NULL, "F31 transient snapshot allocation");
+        if (before) {
+            profile->runtime.post_teleport_projectile_count = 1;
+            memcpy(before, profile, sizeof(*before));
+            memset(frame, 0, sizeof(frame));
+            CHECK(M11_GameView_TestPresentCsbSourceViewport(view, frame) &&
+                      memcmp(before, profile, sizeof(*before)) == 0,
+                  "F31 host presentation preserves staged source handoff");
+            profile->runtime.post_teleport_projectile_count = pending;
+            free(before);
+        }
+    }
+    live = first + 123u; /* An intervening source event owns this value. */
+    profile->runtime.csbwin_random_seed = live;
+    for (int i = 0; i < 2; ++i) {
+        int vx, vy;
+        /* Change the source square after the first presentation. Until
+         * F0002 advances, host paints must retain the admitted source page
+         * rather than re-reading mutable dungeon state. */
+        if (i) dungeon->raw_data[square] = original;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(view, frame, 320, 200);
+        if (i) dungeon->raw_data[square] = 0xacu;
+        CHECK(profile->runtime.csbwin_random_seed == live,
+              "F31 host repaint preserves intervening source RNG");
+        if (!i) {
+            memcpy(reference, frame, sizeof(frame));
+            live += 456u;
+            profile->runtime.csbwin_random_seed = live;
+        } else {
+            int same = 1;
+            csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+            for (int y = 0; y < 136; ++y)
+                if (memcmp(reference + (vy + y) * 320 + vx,
+                           frame + (vy + y) * 320 + vx, 224)) same = 0;
+            CHECK(same, "F31 host repaint reproduces the source-frame viewport");
+        }
+    }
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    CHECK(profile->runtime.csbwin_random_seed == live,
+          "F31 duplicate source-frame preparation does not consume RNG");
+    ++profile->runtime.game_time;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    CHECK(view->csbAtariStSourceViewportValid &&
+              view->csbAtariStSourceViewportTime == profile->runtime.game_time &&
+              profile->runtime.csbwin_random_seed != live,
+          "F31 next source tick commits a fresh F0128 frame");
+    live = profile->runtime.csbwin_random_seed;
+    view->resting = 1;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    CHECK(profile->runtime.csbwin_random_seed == live,
+          "F31 resting skips the F0128 source frame");
+    view->resting = 0;
+    profile->runtime.party_dir = (profile->runtime.party_dir + 1) & 3;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    CHECK(view->csbAtariStSourceViewportValid &&
+              view->csbAtariStSourceViewportDirection == profile->runtime.party_dir,
+          "F31 changed facing invalidates the source-frame cache");
+    live = profile->runtime.csbwin_random_seed;
+    view->inventoryPanelActive = 1;
+    ++profile->runtime.game_time;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    CHECK(profile->runtime.csbwin_random_seed == live,
+          "F31 inventory skips the F0128 source frame");
+    view->inventoryPanelActive = 0;
+    if (profile->runtime.dungeon_handle &&
+        profile->runtime.dungeon_handle->level_count > 1) {
+        int level = (profile->runtime.current_level + 1) %
+                    profile->runtime.dungeon_handle->level_count;
+        profile->runtime.current_level = level;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        CHECK(!view->csbAtariStSourceViewportValid ||
+                  view->csbAtariStSourceViewportLevel == level,
+              "F31 changed level cannot reuse an old source frame");
+    }
+    dungeon->raw_data[square] = original;
+    profile->runtime = *saved_runtime;
+    *view = *saved_view;
+done:
+    free(reference);
+    free(saved_runtime);
+    free(saved_view);
+}
 
 /* F0386 hatches the action icon until F0253 clears MASK0x0008.
  * Real actions and Pass may schedule C11 in each presentation mode. */
@@ -5891,6 +6088,7 @@ int main(void)
                   view.csbStartupRuntimeAssetSession, &terminal) &&
               terminal.valid && terminal.c017_ready && terminal.c040_ready,
           "F31 title, Switch and Game handoff reaches the real C017/C040 terminal session");
+    check_f31_source_frame_rng(&view);
     memset(framebuffer, 0, sizeof(framebuffer));
     f31_draw_source_frame(&view, framebuffer, 320, 200);
     CHECK(f31_nonblack_champion_row_pixels(framebuffer) > 0u,
@@ -6949,12 +7147,12 @@ int main(void)
                     if (active) CHECK(M11_GameView_SetActingChampion(&view, 0),
                                       "F31 right-column source actor");
                     memset(before, 0, sizeof(before));
-                    f31_draw_source_frame(&view, before, 320, 200);
+                    f31_draw_next_source_frame(&view, before, 320, 200);
                     (void)M11_GameView_HandlePointerButton(&view, 50, 5,
                         DM1_V1_MOUSE_MASK_RIGHT_PC34);
                     CHECK(view.inventoryPanelActive, "F31 native inventory opens");
                     memset(after, 0, sizeof(after));
-                    f31_draw_source_frame(&view, after, 320, 200);
+                    f31_draw_next_source_frame(&view, after, 320, 200);
                     for (int y = top; y < 200; ++y)
                         for (int x = 233; x < 320; ++x) {
                             int i = y * 320 + x;
@@ -7097,7 +7295,7 @@ int main(void)
                 for (int mode = 0; mode < 3; ++mode) {
                     int mismatch = 0;
                     view.presentationMode = modes[mode];
-                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    f31_draw_next_source_frame(&view, framebuffer, 320, 200);
                     if (jp && mode == 0 && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
                         const CSB_V1_BootProfile *p =
                             (const CSB_V1_BootProfile *)view.csbBootProfile;
@@ -7172,7 +7370,7 @@ int main(void)
                       "F31E action test loads a distinct UI translation");
                 if (ready) {
                     view.presentationMode = modes[0];
-                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    f31_draw_next_source_frame(&view, framebuffer, 320, 200);
                     for (int cell = 0, ended = 0; cell < 12; ++cell) {
                         unsigned char ch = ' ';
                         if (!ended && label[cell]) ch = (unsigned char)label[cell];
@@ -7258,7 +7456,7 @@ int main(void)
                     int beforeY = live_profile->runtime.party_y;
                     int beforeLevel = live_profile->runtime.current_level;
                     view.presentationMode = modes[mode];
-                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    f31_draw_next_source_frame(&view, framebuffer, 320, 200);
                     for (int y = 0; y < height; ++y)
                         for (int x = 0; x < 87; ++x)
                             if (framebuffer[(panelY + y) * 320 + 233 + x] !=
