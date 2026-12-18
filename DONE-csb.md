@@ -1,3 +1,22 @@
+## CSB blocked archenemy movement (2026-12-18)
+
+ReDMCSB GROUP.C F0209 allows the archenemy's double step after
+all single-step candidates fail. F0203/F0204 retain their tested
+directions and fluxcage markers. A focused native tick test covers
+the landing and sound order.
+
+## CSB native wall composition and inventory (2026-12-18)
+
+ReDMCSB DUNVIEW.C F0765, F0104, F0122/F0123 and F0128
+supply the F31 center and side wall zones, side-door object traversal,
+and background parity. The native renderer now uses those origins and
+bitmap orientations. Controlled viewport tests cover these paths.
+PANEL.C F0355 closes the previous inventory chest on Atari and Amiga
+as well as F31. CHAMDRAW.C F0291 omits the empty-slot frame for
+occupied Amiga slots except the active action hand. Focused input and
+raster tests cover the transitions and frame layering. Interactive
+comparison remains open.
+
 ## CSB wall sensor effects (2026-12-17)
 
 ReDMCSB MOVESENS.C F0275/F0272 handles audible, one-shot, delayed

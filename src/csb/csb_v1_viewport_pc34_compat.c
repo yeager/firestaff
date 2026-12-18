@@ -2031,6 +2031,19 @@ int csb_v1_viewport_runtime_square_allows_thing_overlay(
  * denotes a side door. F0121/F0124 call F0115 on both sides of a
  * front door, even when closed. Only the front row can be drawn after
  * an entirely closed door by the current overlay pass. */
+/* F0172 classifies a door viewed along its edge as C16 regardless of
+ * its opening state. F0122/F0123 (and the corresponding D2/D3 drawers)
+ * send C16 directly to F0115 for the visible lane's things. */
+static int csb_v1_viewport_side_door(
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y, int dir)
+{
+    int raw;
+    if (!dungeon || dungeon->square_bytes != 1) return 0;
+    raw = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+    return raw >= 0 && ((raw >> 5) & 7) == 4 &&
+           ((raw >> 3) & 1) == (dir & 1);
+}
+
 static int csb_v1_viewport_closed_front_door(
     const CSB_V1_DungeonData *dungeon, int level, int x, int y, int dir)
 {
@@ -2081,7 +2094,9 @@ size_t csb_v1_viewport_runtime_collect_overlay_cells(
             if (!csb_v1_viewport_runtime_square_allows_thing_overlay(
                     dungeon, level, map_x, map_y) &&
                 !csb_v1_viewport_closed_front_door(
-                    dungeon, level, map_x, map_y, party_dir)) {
+                    dungeon, level, map_x, map_y, party_dir) &&
+                (forward != 1 || side == 0 || !csb_v1_viewport_side_door(
+                    dungeon, level, map_x, map_y, party_dir))) {
                 continue;
             }
             first_thing =
@@ -2305,10 +2320,13 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
          * are processed by F0115. */
         const int d1_open_side = cell->forward == 1 &&
             (cell->side == -1 || cell->side == 1) &&
-            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
             dungeon->square_bytes == 1 && raw_square >= 0 &&
-            ((raw_square >> 5) & 7) == 1;
+            (csb_v1_viewport_side_door(
+                 dungeon, runtime->current_level, cell->map_x, cell->map_y,
+                 runtime->party_dir) ||
+             (((raw_square >> 5) & 7) == 1 &&
+              (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+               runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)));
         static const int d1_left_order[2] = {1, 2};
         static const int d1_right_order[2] = {0, 3};
         static const int right_order[4] = {1, 0, 2, 3};
@@ -7053,6 +7071,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI))
         vp.native_floor_ceiling_parity = true;
+    if (cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA))
+        vp.fmtowns_background_parity = true;
     vp.csb_native_door_floor_ornaments = true;
     vp.csb_native_wall_front_ornaments = true;
     vp.graphic_provider_callback = cfg->graphic_provider_callback;

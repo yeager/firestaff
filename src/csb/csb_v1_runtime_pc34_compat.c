@@ -8300,7 +8300,10 @@ static int csb_v1_runtime_f0201_scent_direction(
     int party_primary,
     int party_secondary,
     int *out_direction,
-    int *out_primary)
+    int *out_primary,
+    int *out_secondary,
+    unsigned *out_tested,
+    unsigned *out_flux)
 {
     const DM1_V1_NeedsScentListPc34Compat *scents;
     const DM1_V1_NeedsScentPc34Compat *strength_scent;
@@ -8314,6 +8317,7 @@ static int csb_v1_runtime_f0201_scent_direction(
     int index;
 
     if (!profile || !dungeon || !creature || !out_direction || !out_primary ||
+        !out_secondary || !out_tested || !out_flux ||
         level < 0 || level > UINT16_MAX || source_x < 0 || source_x > UINT16_MAX ||
         source_y < 0 || source_y > UINT16_MAX) return 0;
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -8371,6 +8375,9 @@ static int csb_v1_runtime_f0201_scent_direction(
 
 select_directions:
     *out_primary = primary;
+    *out_secondary = secondary;
+    *out_tested = 0u;
+    *out_flux = 0u;
     directions[0] = primary;
     directions[1] = secondary;
     directions[2] = (secondary + 2) & 3;
@@ -8380,20 +8387,26 @@ select_directions:
          * probe, even when that square is ordinary floor. */
         int allow_imaginary = index == 1
             ? csb_v1_runtime_main_random1(profile) : 0;
-        if (csb_v1_runtime_c7_direction_is_possible(
-                profile, dungeon, creature, level, source_x, source_y,
-                directions[index], allow_imaginary, NULL)) {
+        int flux = 0;
+        int possible = csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            directions[index], allow_imaginary, &flux);
+        *out_tested |= 1u << directions[index];
+        if (flux) *out_flux |= 1u << directions[index];
+        if (possible) {
             *out_direction = directions[index];
             return 1;
         }
     }
-    if (csb_v1_runtime_main_random_mod(profile, 4) == 0 &&
-        csb_v1_runtime_c7_direction_is_possible(
+    *out_direction = -1;
+    if (csb_v1_runtime_main_random_mod(profile, 4) == 0) {
+        int flux = 0;
+        int possible = csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
-            directions[3], 0, NULL)) {
-        *out_direction = directions[3];
-    } else {
-        *out_direction = -1;
+            directions[3], 0, &flux);
+        *out_tested |= 1u << directions[3];
+        if (flux) *out_flux |= 1u << directions[3];
+        if (possible) *out_direction = directions[3];
     }
     return 1;
 }
@@ -9158,12 +9171,69 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                  * Both calls advance G0349 exactly once. */
                 if (behavior == 0) {
                     int scent_direction = -1;
-                    int scent_primary = 0;
+                    int scent_primary = 0, scent_secondary = 0;
+                    unsigned scent_tested = 0u, scent_flux = 0u;
                     scent_route_selected = csb_v1_runtime_f0201_scent_direction(
                         profile, dungeon, creature_profile,
                         record->mapIndex, record->mapX, record->mapY,
                         party_primary, party_secondary, &scent_direction,
-                        &scent_primary);
+                        &scent_primary, &scent_secondary,
+                        &scent_tested, &scent_flux);
+                    if (scent_route_selected && scent_direction < 0 &&
+                        creature_profile &&
+                        (creature_profile->attributes & CREATURE_ATTR_MASK_ARCHENEMY)) {
+                        int direction, double_direction;
+                        /* F0209 T0209089 calls F0203 for its side effects,
+                         * scanning only directions not already tested by
+                         * T0209085. F0204 may jump over blocked terrain or
+                         * the party; it checks the second square. */
+                        for (direction = 0; direction < 4; ++direction) {
+                            int flux = 0;
+                            int possible;
+                            if (scent_tested & (1u << direction)) continue;
+                            possible = csb_v1_runtime_c7_direction_is_possible(
+                                profile, dungeon, creature_profile, record->mapIndex,
+                                record->mapX, record->mapY, direction, 0, &flux);
+                            if (flux) scent_flux |= 1u << direction;
+                            if (possible) break;
+                        }
+                        if (csb_v1_runtime_c7_select_f0204_direction(
+                                profile, dungeon, creature_profile, record->mapIndex,
+                                record->mapX, record->mapY, scent_primary, scent_secondary,
+                                &scent_flux, &double_direction)) {
+                            static const int dx[4] = { 0, 1, 0, -1 };
+                            static const int dy[4] = { -1, 0, 1, 0 };
+                            int cadence_remaining;
+                            wander_dir = double_direction;
+                            wander_x = record->mapX + 2 * dx[wander_dir];
+                            wander_y = record->mapY + 2 * dy[wander_dir];
+                            csb_v1_runtime_request_buzz_sound(profile, wander_x, wander_y);
+                            csb_v1_runtime_sync_active_group_state_from_record(
+                                profile, group_thing, thing_record, record->mapIndex,
+                                record->mapX, record->mapY, 1, 0);
+                            active_state = csb_v1_runtime_active_group_state_for_thing(
+                                profile, group_thing);
+                            cadence_remaining = csb_v1_runtime_c0_wander_remaining_ticks(
+                                profile, active_state, movement_ticks);
+                            if (cadence_remaining > 0) {
+                                movement_ticks = cadence_remaining;
+                            } else {
+                                wandered = csb_v1_runtime_move_group_thing_to_square(
+                                    profile, dungeon, group_thing, record->mapIndex,
+                                    record->mapX, record->mapY, record->mapIndex,
+                                    wander_x, wander_y);
+                            }
+                        } else {
+                            /* No F0204 candidate: fall back to F0206. */
+                            csb_v1_runtime_sync_active_group_state_from_record(
+                                profile, group_thing, thing_record, record->mapIndex,
+                                record->mapX, record->mapY, 1, 0);
+                            csb_v1_runtime_set_active_group_direction_group(
+                                profile, group_thing, thing_record, record->mapIndex,
+                                record->mapX, record->mapY, scent_primary,
+                                creature_count, creature_size);
+                        }
+                    }
                     if (scent_route_selected && scent_direction < 0 &&
                         creature_profile &&
                         !(creature_profile->attributes & CREATURE_ATTR_MASK_ARCHENEMY)) {

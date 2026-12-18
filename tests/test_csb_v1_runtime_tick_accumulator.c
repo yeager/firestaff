@@ -7207,6 +7207,60 @@ static void test_c37_wander_follows_fresh_party_scent(void)
           "wandering group follows the next qualifying G0407 scent entry");
 }
 
+static void test_c37_archenemy_blocked_scent_double_step(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 archenemy blocked scent double step --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_widths[0] = 5;
+    dungeon.level_heights[0] = 5;
+    dungeon.square_first_thing_base = 72;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2 * 5 + 2] |= 0x10u;
+    raw[1 * 5 + 2] = 0u;
+    raw[3 * 5 + 2] = 0u;
+    raw[2 * 5 + 3] = 0u;
+    test_put_le16(raw, 60 + 2 * 2, 0u);
+    test_put_le16(raw, 60 + 3 * 2, 1u);
+    test_put_le16(raw, 72, (uint16_t)(4u << 10));
+    test_put_le16(raw, 74, 0xffffu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 23u; /* Lord Chaos, facing away from the adjacent party. */
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 210u);
+    test_put_le16(raw, 98, 0x0200u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x12345678u;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10), 2, 2, 2, 1, 2);
+    profile.active_group_state[0].last_move_time = (uint32_t)-127;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.b_mapX = 2;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "blocked archenemy scent C37 dispatches");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 0) == (int)(4u << 10),
+          "F0204 permits the archenemy to jump over the party");
+    CHECK(profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ ||
+              profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ,
+          "F0209 requests the double-step buzz");
+}
+
 static void test_c37_st21_blocked_scent_turns_to_primary(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -21760,6 +21814,7 @@ int main(void)
     test_c37_visible_diagonal_consumes_f0228();
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
+    test_c37_archenemy_blocked_scent_double_step();
     test_c37_st21_blocked_scent_turns_to_primary();
     test_c37_st21_wander_smells_current_party();
     test_c37_wander_follows_fresh_party_scent();

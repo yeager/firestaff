@@ -13855,6 +13855,17 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
+    if ((zone_index == 704 && graphic_index == 107) ||
+        (zone_index == 709 && graphic_index == 102) ||
+        (zone_index == 712 && graphic_index == 97) ||
+        (zone_index == 710 && graphic_index == 101) ||
+        (zone_index == 711 && graphic_index == 100) ||
+        (zone_index == 713 && graphic_index == 96) ||
+        (zone_index == 714 && graphic_index == 95)) {
+        return csb_v1_media720_f0635_object_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
+    }
     if (zone_index == 811 || zone_index == 812 ||
         zone_index == 824 || zone_index == 825) {
         const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
@@ -14786,7 +14797,7 @@ static void m11_csb_draw_amiga_language_statistics(
  * and C696's thirty C507..C536 slot zones. OBJECT.C F0038 copies each
  * 16x16 icon opaquely from the C042..C048 atlases after the body-slot frame.
  * The Amiga viewport starts at screen (0,33). */
-static int m11_csb_draw_amiga_inventory_slots(
+int m11_csb_draw_amiga_inventory_slots(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *framebuffer, int width, int height)
 {
@@ -14808,7 +14819,11 @@ static int m11_csb_draw_amiga_inventory_slots(
                   y = state->csbAmigaInventorySlotXY[slot][1];
         const uint16_t thing = champ->Slots[slot];
         int icon;
-        if (slot <= 5) {
+        /* CHAMDRAW.C F0291: a populated slot has no box blit
+         * except for the acting action hand, which overrides the frame. */
+        if (slot <= 5 &&
+            (thing == THING_NONE || thing == THING_ENDOFLIST ||
+             (slot == 1 && profile->runtime.acting_champion_ordinal == owner + 1))) {
             unsigned int frame = slot == 1 &&
                 profile->runtime.acting_champion_ordinal == owner + 1
                 ? 35u : (champ->Wounds & (1u << slot)) ? 34u : 33u;
@@ -88568,11 +88583,16 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         /* PANEL.C F0355 owns G0423 without changing CLIKCHAM.C G0411.
          * Close the previous chest before assigning the new panel owner. */
+        const CSB_V1_BootProfile *csb_profile = state->csbBootProfile;
         if (m11_is_dm1_source_kind(state->sourceKind) ||
-            (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-                (const CSB_V1_BootProfile *)state->csbBootProfile))) {
-            /* PANEL.C F0355:2315-2320 closes G0426 before F0347
-             * expands the newly selected inventory. */
+            (m11_source_is_csb(state) &&
+             (m11_csb_is_fmtowns_profile(csb_profile) ||
+              (state->inventoryPanelActive && csb_profile &&
+               (m11_csb_is_amiga_profile(csb_profile) ||
+                csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN))))) {
+            /* PANEL.C F0355:2315-2320 closes G0426 before changing
+             * the previous normal inventory owner on every native edition. */
             DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
         }
         state->dm1InventoryChampionOrdinal = sameOpen ? 0 : championIndex + 1;

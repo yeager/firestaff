@@ -365,8 +365,76 @@ static void test_csb_leader_selection_persists(void)
     }
 }
 
+/* Exercise F0291's native Amiga inventory frame and icon composition. */
+int m11_csb_draw_amiga_inventory_slots(M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int);
+static void check_amiga_inventory_slot_frames(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[128], frame[320 * 200], atlas[256 * 32], box[18 * 18];
+    if (!view || !profile) { check(0, "allocate slot-frame fixture"); goto done; }
+    init_csb_dungeon(&dungeon, raw, sizeof(raw));
+    write_u16(raw, THING_ENDOFLIST);
+    write_u16(raw + 2, 8u); /* dagger */
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.acting_champion_ordinal = 1;
+    profile->runtime.party_state.Champions[0].Wounds = 1u << 2;
+    for (int i = 0; i < 30; ++i) {
+        profile->runtime.party_state.Champions[0].Slots[i] = THING_NONE;
+        view->csbAmigaInventorySlotXY[i][0] = 5 + (i % 10) * 21;
+        view->csbAmigaInventorySlotXY[i][1] = 5 + (i / 10) * 21;
+    }
+    profile->runtime.party_state.Champions[0].Slots[0] = THING_TYPE_WEAPON << 10;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->inventoryPanelActive = 1;
+    view->csbAmigaInventorySlotValid = 1;
+    view->world.party.championCount = 1;
+    view->world.party.champions[0].present = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->assetsAvailable = 1;
+    view->csbStartupExpectedPackageIdentity = 1;
+    view->csbRuntimeSourceGraphicsPackageIdentity = 1;
+    view->csbRuntimeSourceGraphicsBound[0] = UINT64_MAX;
+    profile->graphics_verified = 1;
+    strcpy(profile->graphics_path, "synthetic");
+    check(M11_AssetLoader_InitDecodedOnly(&view->assetLoader, "synthetic"),
+          "initialize synthetic slot graphics");
+    memset(atlas, 5, sizeof(atlas));
+    for (unsigned int i = 42; i <= 48; ++i)
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, i,
+                  atlas, 256, 32), "install synthetic icon atlas");
+    for (unsigned int i = 33; i <= 35; ++i) {
+        memset(box, (int)i - 26, sizeof(box));
+        check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, i,
+                  box, 18, 18), "install synthetic slot frame");
+    }
+    memset(frame, 0xee, sizeof(frame));
+    check(m11_csb_draw_amiga_inventory_slots(view, profile, frame, 320, 200),
+          "draw native Amiga inventory slots");
+    /* F0291 leaves the frame untouched for an occupied non-acting slot. */
+    check(frame[(33 + 5 - 1) * 320 + 5 - 1] == 0xee,
+          "occupied normal hand does not draw an empty-slot frame");
+    check(frame[(33 + 5 - 1) * 320 + 26 - 1] == 9,
+          "acting hand draws C035 even when empty");
+    check(frame[(33 + 5 - 1) * 320 + 47 - 1] == 8,
+          "empty wounded head draws C034");
+    check(frame[(33 + 5) * 320 + 5] == 5,
+          "occupied hand draws the original object icon");
+    M11_AssetLoader_Shutdown(&view->assetLoader);
+done:
+    free(view);
+    free(profile);
+}
+
 int main(void)
 {
+    check_amiga_inventory_slot_frames();
     test_csb_leader_selection_persists();
     M11_GameViewState state;
     char name[32];
@@ -1561,6 +1629,51 @@ int main(void)
               "CSB action-hand chest opens from runtime container record");
         check(M11_GameView_GetV1OpenChestThing(&state) == chest,
               "CSB open chest state preserves raw container thing");
+        /* F0355 closes the old G0426 before changing G0423, including
+         * Atari and Amiga. Keep the surrounding combat fixture unchanged. */
+        {
+            static const CSB_V1_VariantId variants[] = {
+                CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+                CSB_V1_VARIANT_AMIGA31_MULTI, CSB_V1_VARIANT_AMIGA35_EN
+            };
+            M11_GameViewState *saved_state = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            unsigned char saved_raw[sizeof(raw)];
+            if (!saved_state || !saved_profile) {
+                free(saved_state);
+                free(saved_profile);
+                return 1;
+            }
+            memcpy(saved_state, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            memcpy(saved_raw, raw, sizeof(raw));
+            for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+                memcpy(&state, saved_state, sizeof(state));
+                memcpy(&profile, saved_profile, sizeof(profile));
+                memcpy(raw, saved_raw, sizeof(raw));
+                profile.variant_id = variants[i];
+                profile.runtime.variant_id = variants[i];
+                state.inventoryPanelActive = 1;
+                state.dm1InventoryChampionOrdinal = 1;
+                /* G0425 is authoritative until F0334 commits it. */
+                state.v1OpenChestSlots[0] = THING_NONE;
+                check(M11_GameView_HandleInput(&state,
+                          M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                          M11_GAME_INPUT_REDRAW && !state.inventoryPanelActive,
+                      "CSB native inventory toggle closes the active panel");
+                check(M11_GameView_GetV1OpenChestThing(&state) == THING_NONE,
+                      "CSB native inventory toggle closes the previous chest");
+                check((unsigned short)(raw[18] | ((unsigned short)raw[19] << 8)) ==
+                          THING_ENDOFLIST,
+                      "CSB native inventory toggle writes back the chest contents");
+            }
+            memcpy(&state, saved_state, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
+            memcpy(raw, saved_raw, sizeof(raw));
+            free(saved_state);
+            free(saved_profile);
+        }
+
         check(M11_GameView_GetV1ChestSlotBoxZone(0, &sx, &sy, &sw, &sh),
               "C537 first chest slot zone is available");
         check(M11_GameView_HandlePointerButton(

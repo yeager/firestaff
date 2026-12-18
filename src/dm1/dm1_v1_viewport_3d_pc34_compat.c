@@ -1707,11 +1707,13 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         for (int y = 0; y < DM1_PC34_VIEWPORT_CEILING_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + y * stride, ceiling_pixels + y * ceiling_width,
+                state->fmtowns_background_parity ? state->parity_flip :
                 state->native_floor_ceiling_parity && !state->parity_flip);
         }
         for (int y = 0; y < DM1_PC34_VIEWPORT_FLOOR_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + (DM1_PC34_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
+                !state->fmtowns_background_parity &&
                 state->native_floor_ceiling_parity && state->parity_flip);
         }
         state->floor_ceiling_dirty = false;
@@ -1739,6 +1741,7 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         for (int y = 0; y < DM1_VIEWPORT_CEILING_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + y * stride, ceiling_pixels + y * ceiling_width,
+                state->fmtowns_background_parity ? state->parity_flip :
                 state->native_floor_ceiling_parity && !state->parity_flip);
         }
     }
@@ -1752,6 +1755,7 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
         for (int y = 0; y < DM1_VIEWPORT_FLOOR_H; y++) {
             dm1_viewport_3d_copy_background_row(
                 vp + (DM1_VIEWPORT_FLOOR_Y + y) * stride, floor_pixels + y * floor_width,
+                !state->fmtowns_background_parity &&
                 state->native_floor_ceiling_parity && state->parity_flip);
         }
     }
@@ -4502,7 +4506,11 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
     if ((state->floor_pit_geometry_callback &&
-        ((dm1_viewport_3d_media720_stairs_graphic(state, zone_index) ==
+        (((zone_index == 710 && graphic_index == 101) ||
+          (zone_index == 711 && graphic_index == 100) ||
+          (zone_index == 713 && graphic_index == 96) ||
+          (zone_index == 714 && graphic_index == 95)) ||
+         (dm1_viewport_3d_media720_stairs_graphic(state, zone_index) ==
               graphic_index && graphic_index > 0) ||
          (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
          ((graphic_index == 52 || graphic_index == 58) &&
@@ -4814,6 +4822,36 @@ static void dm1_viewport_3d_draw_d3_side_square(
  *
  * Source: DUNVIEW.C:6707-6714 (D3C), 7299-7306 (D2C), 7833-7840 (D1C)
  * ──────────────────────────────────────────────────────────────────────── */
+/* F0765 draws the F31 center wall at its C696 bitmap origin without
+ * mirroring or transparency. The PC wall frame has different bounds. */
+static int dm1_viewport_3d_draw_csb_center_wall(
+    DM1_Viewport3DState *state, DM1_WallSetIndex wall, int zone)
+{
+    const uint8_t *pixels = NULL;
+    int width = 0, height = 0, dx = 0, dy = 0;
+    int graphic = dm1_v1_graphic_wallset0_index_pc34((int)wall);
+    if (!state->csb_native_wall_front_ornaments || !state->source_graphics_required ||
+        !state->floor_pit_geometry_callback || !state->graphic_provider_callback ||
+        !state->viewport_pixels || state->viewport_stride < 224 ||
+        !state->graphic_provider_callback(state->graphic_provider_user_data,
+            graphic, &pixels, &width, &height) || !pixels ||
+        width <= 0 || height <= 0 || width > 224 || height > 136 ||
+        !state->floor_pit_geometry_callback(state->floor_pit_geometry_user_data,
+            graphic, zone, width, height, &dx, &dy) ||
+        dx < -width || dx >= 224 || dy < -height || dy >= 136) return 0;
+    for (int y = 0; y < height; ++y) {
+        int vy = dy + y;
+        if (vy < 0 || vy >= 136) continue;
+        for (int x = 0; x < width; ++x) {
+            int vx = dx + x;
+            if (vx >= 0 && vx < 224)
+                state->viewport_pixels[vy * state->viewport_stride + vx] =
+                    pixels[y * width + x];
+        }
+    }
+    return 1;
+}
+
 static int dm1_viewport_3d_draw_center_wall_element(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -4859,7 +4897,9 @@ static int dm1_viewport_3d_draw_center_wall_element(
     fr = dm1_viewport_3d_get_wall_frame(square);
     if (!fr) return 1;
 
-    {
+    if (!dm1_viewport_3d_draw_csb_center_wall(state, native_wall,
+            square == DM1_VIEW_SQUARE_D3C ? 704 :
+            square == DM1_VIEW_SQUARE_D2C ? 709 : 712)) {
         dm1_viewport_3d_draw_selected_wall(
             state, bm_base, native_wall, fr, state->parity_flip);
     }
@@ -4925,9 +4965,19 @@ static int dm1_viewport_3d_draw_side_wall_element(
     if (!fr) return 1;
 
     {
-        bool flip_h = state->parity_flip;
-        DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        /* F31 F0119/F0120/F0122/F0123 use F0104 with the native
+         * bitmap and C710/C711/C713/C714. The flipped bitmap branch
+         * belongs to MEDIA463, which excludes F31. */
+        int zone = square == DM1_VIEW_SQUARE_D2L ? 710 :
+                   square == DM1_VIEW_SQUARE_D2R ? 711 :
+                   square == DM1_VIEW_SQUARE_D1L ? 713 : 714;
+        int graphic = dm1_v1_graphic_wallset0_index_pc34((int)native_wall);
+        if (!state->csb_native_wall_front_ornaments ||
+            !dm1_viewport_3d_draw_native_zone_graphic(state, square, graphic, 0, zone)) {
+            bool flip_h = state->parity_flip;
+            DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
+            dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
+        }
     }
 
     /* F0119/F0120 draw the inward side face before the front face.

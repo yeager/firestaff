@@ -1078,6 +1078,7 @@ typedef struct {
     bool csb_native_door_floor_ornaments;
     bool csb_native_wall_front_ornaments;
     bool native_floor_ceiling_parity;
+    bool fmtowns_background_parity;
 
     /* ReDMCSB G0407_s_Party.Event73Count_ThievesEye.  The owning game
      * supplies the persisted source counter; the viewport never infers it
