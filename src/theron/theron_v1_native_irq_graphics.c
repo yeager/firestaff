@@ -44,10 +44,48 @@ static unsigned length(uint8_t op)
     default: return 0;
     }
 }
+/* $49FA is entered by the JSR at $49C9 while the graphics banks
+ * are mapped. The two callees retain their actual source return frames. */
+static bool scene_dispatch(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    unsigned *cycles)
+{
+    static const uint8_t code[]={0xa5,0x51,0xf0,0x03,0x20,0x09,0x4a,
+        0xa5,0x50,0xf0,0x03,0x20,0x84,0x4a,0x60};
+    uint8_t v,lo,hi;
+    if (b->mpr[2]!=0x82 || b->mpr[0]!=0xff || !rd(b,0x2100u|(uint8_t)(cpu->sp+1u),&lo) ||
+        !rd(b,0x2100u|(uint8_t)(cpu->sp+2u),&hi) || lo!=0xcb || hi!=0x49)
+        return false;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x49fau+i),&v) || v!=code[i]) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x49fa: case 0x4a01:
+        if (!rd(b,c.pc==0x49fa ? 0x2051 : 0x2050,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x49fc: case 0x4a03:
+        if (c.p&2u) { c.pc+=5; n=4; }
+        else { c.pc+=2; n=2; }
+        break;
+    case 0x49fe: case 0x4a05: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+        c.pc=c.pc==0x49fe ? 0x4a09 : 0x4a84; n=7; break;
+    }
+    case 0x4a08:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
 bool theron_v1_native_irq_graphics_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    if (!b || !b->bound || !cpu || !cycles || cpu->pc<0x4943u ||
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || b->mpr[1]!=0xf8u)
+        return false;
+    if (cpu->pc>=0x49fau && cpu->pc<=0x4a08u) return scene_dispatch(b,cpu,cycles);
+    if (cpu->pc<0x4943u ||
         cpu->pc>=0x49fau || (cpu->p&0x20u) || b->mpr[1]!=0xf8u) return false;
     unsigned off=0;
     while (off<(unsigned)(cpu->pc-0x4943u)) {

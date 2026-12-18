@@ -63,7 +63,8 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool status(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
+{ return theron_v1_syscard_cd_sense_frame(b,sp,off,0xf07d) ||
+    (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
     (frame(b,sp,off,0xb4,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
     (frame(b,sp,off,0x61,0xec) && outer(b,sp,off+2u)); }
 static bool pause_error(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
@@ -83,6 +84,13 @@ static bool sense_command(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     return frame(b,sp,off,0x20,0xe2) && sense_caller(b,sp,off+2u);
 }
+bool theron_v1_syscard_cd_sense_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off,uint16_t ret)
+{
+    return (ret==0xf065u || ret==0xf07au || ret==0xf07du) &&
+        frame(b,sp,off,(uint8_t)ret,(uint8_t)(ret>>8)) &&
+        sense_command(b,sp,off+2u);
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
@@ -95,7 +103,13 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
         return THERON_CD_RECOVERY_INVALID;
     uint16_t pc=cpu->pc;
     bool valid;
-    if (pc==0xe900u)
+    if (pc==0xe221u && sense_caller(b,cpu->sp,0)) {
+        *cycles=0; return THERON_CD_RECOVERY_BOUNDARY;
+    }
+    if (pc>=0xf066u && pc<=0xf090u) {
+        unsigned off=(pc>=0xf07fu && pc<=0xf08fu) ? 1u : 0u;
+        valid=sense_command(b,cpu->sp,off);
+    } else if (pc==0xe900u)
         valid=frame(b,cpu->sp,0,0x65,0xf0) && sense_command(b,cpu->sp,2);
     else if (pc>=0xf053u && pc<=0xf063u)
         valid=sense_command(b,cpu->sp,0);
@@ -137,11 +151,40 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
     case 0xe21b: --c.y; nz(&c,c.y); c.pc=0xe21c; n=2; break;
     case 0xe21c: c.pc=(c.p&0x80u) ? 0xe21e : 0xe215; n=(c.p&0x80u) ? 2 : 4; break;
     case 0xe21e: if (!call(b,&c,0xf053,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
-    /* $F053 prepares the real $03 command. The device owns its response;
-     * stop at $E900 until REQUEST SENSE is supported by the drive. */
+    /* $F053 prepares the real $03 command. The caller routes $E900
+     * through the live CD handshake and resumes at $F066. */
     case 0xf053: case 0xf056:
         if (!call(b,&c,pc==0xf053u ? 0xf0f9u : 0xf0eeu,3))
             return THERON_CD_RECOVERY_INVALID;
+        n=7; break;
+    /* $F066 resumes the live command exchange. Read data through $EA3B,
+     * then obtain status through $E9C5. */
+    case 0xf066: cmp(&c,0xc8); c.pc=0xf068; n=2; break;
+    case 0xf068: c.pc=(c.p&2u) ? 0xf06a : 0xf07b; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf06a: case 0xf06e: case 0xf072:
+        c.a=pc==0xf06a ? 0x56 : pc==0xf06e ? 0x22 : 0x0a;
+        nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf06c: case 0xf070: case 0xf074: case 0xf076:
+        if (!wr(b,pc==0xf06c ? 0x20fa : pc==0xf070 ? 0x20fb :
+                   pc==0xf074 ? 0x20f8 : 0x20f9,pc==0xf076 ? 0 : c.a))
+            return THERON_CD_RECOVERY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0xf078: case 0xf07b:
+        if (!call(b,&c,pc==0xf078 ? 0xea3b : 0xe9c5,3)) return THERON_CD_RECOVERY_INVALID;
+        n=7; break;
+    case 0xf07e: if (!push(b,&c,c.a)) return THERON_CD_RECOVERY_INVALID;
+        ++c.pc; n=3; break;
+    case 0xf07f: cmp(&c,0); c.pc=0xf081; n=2; break;
+    case 0xf081: c.pc=(c.p&2u) ? 0xf083 : 0xf08f; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf083: case 0xf089:
+        if (!rd(b,pc==0xf083 ? 0x2258 : 0x225f,&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf086: case 0xf08c:
+        if (!wr(b,pc==0xf086 ? 0x227d : 0x227c,c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0xf08f: if (!pull(b,&c,&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xf090: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID;
         n=7; break;
     case 0xf059: case 0xf05e:
         c.a=pc==0xf059u ? 3u : 10u; nz(&c,c.a); c.pc+=2; n=2; break;

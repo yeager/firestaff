@@ -161,15 +161,16 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
     assert(handshake && cpu.pc==0xefd2);
     bool nested=false,prefix=false;
     unsigned status_calls=0;
+    bool sense_handshake=false,sense_command=false,sense_data=false,sense_status=false;
     uint8_t saved_command[10]={0};
     for (unsigned i=0;i<500000;i++) {
-        if (cpu.pc==0xe9c5u && ++status_calls==(fault==3u ? 1u : fault) && fault) {
+        if (cpu.pc==0xe9c5u && ++status_calls==(fault>=3u ? 1u : fault) && fault) {
             assert(theron_v1_scene_cold_bus_write(&bus,0x229b,1));
         }
         /* Exercise the source's $02 classifier branch after a real status
          * reset. The injected status is not a fabricated sense response. */
-        if (fault==3u && cpu.pc==0xefe6u) cpu.a=2;
-        if (fault==3u && cpu.pc==0xe213u) memcpy(saved_command,main+0x24c,10);
+        if (fault>=3u && cpu.pc==0xefe6u) cpu.a=2;
+        if (fault>=3u && cpu.pc==0xe213u) memcpy(saved_command,main+0x24c,10);
         if (fault==3u && cpu.pc==0xe900u) {
             TheronV1CddaPauseContinueResult r=
                 theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles);
@@ -185,6 +186,42 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
             assert(main[0x100u+(uint8_t)(cpu.sp+3u)]==0x20);
             assert(main[0x100u+(uint8_t)(cpu.sp+4u)]==0xe2);
             done=true; break;
+        }
+        if (fault==4u) {
+            if (cpu.pc==0xe900u && !sense_command) {
+                sense_command=true; sense_handshake=true;
+                assert(main[0x100u+(uint8_t)(cpu.sp+1u)]==0x65);
+                assert(main[0x100u+(uint8_t)(cpu.sp+2u)]==0xf0);
+                assert(!memcmp(main+0x291,saved_command,10));
+            }
+            if (sense_handshake && cpu.pc==0xf066u) {
+                unsigned slot=0x100u+(uint8_t)(cpu.sp+3u);
+                main[slot]^=1u;
+                assert(theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles)==
+                    THERON_CDDA_PAUSE_CONTINUE_INVALID);
+                main[slot]^=1u;
+                sense_handshake=false;
+            }
+            if (sense_handshake) {
+                TheronV1CddaPlayHandshakeResult h=theron_v1_syscard_cdda_play_handshake_step(&bus,&cpu,&cycles);
+                if (h==THERON_CDDA_PLAY_HANDSHAKE_INVALID)
+                    fprintf(stderr,"sense handshake pc=%04x sp=%02x phase=%d\n",cpu.pc,cpu.sp,drive.phase);
+                assert(h!=THERON_CDDA_PLAY_HANDSHAKE_INVALID && cycles);
+                assert(theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
+                continue;
+            }
+            if (cpu.pc==0xf078u) sense_data=true;
+            if (cpu.pc==0xf07bu) {
+                sense_status=true;
+                assert(main[0x256]==0x70 && main[0x25d]==0x0a);
+            }
+            if (cpu.pc==0xe221u) {
+                TheronV1CddaPauseContinueResult r=
+                    theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles);
+                assert(r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY && !cycles);
+                assert(sense_command && sense_data && sense_status && drive.phase==THERON_CD_BUS_FREE);
+                done=true; break;
+            }
         }
         if (cpu.pc==0xef94u || cpu.pc==0xefc2u) prefix=true;
         if (prefix) {
@@ -212,6 +249,10 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
         assert(theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
     }
     assert(done);
+    if (fault==4u) {
+        assert(cpu.pc==0xe221u && status_calls==2u);
+        theron_v1_cd_subchannel_close(sub); free(raw); free(main); free(cd); return;
+    }
     if (fault==3u) {
         assert(cpu.pc==0xe900u && status_calls==1u);
         theron_v1_cd_subchannel_close(sub); free(raw); free(main); free(cd); return;
@@ -240,7 +281,8 @@ int main(void)
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,1);
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true,2);
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,3);
-        free(sub); puts("PASS: authentic US CD_PAUSE through live $DD, RTS and REQUEST SENSE boundary"); return 0;
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,4);
+        free(sub); puts("PASS: authentic US CD_PAUSE through live $DD, RTS and REQUEST SENSE continuation"); return 0;
     }
     uint8_t q[10]; const uint8_t *payload=NULL;
     if (getenv("FIRESTAFF_THERON_SUB_STDIN")) {

@@ -27,6 +27,8 @@ static void check(const char *path,const char *md5,unsigned sector)
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     memcpy(cd+(0x82u-0x68u)*8192u+0x943u,
         raw+(size_t)sector*2352u+0x153u,183);
+    memcpy(cd+(0x82u-0x68u)*8192u+0x9fau,
+        raw+(size_t)sector*2352u+0x153u+183u,15);
     TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
         backup,sizeof backup,NULL,0,read_io,write_io,&status};
     uint8_t mpr[]={0xff,0xf8,0x82,0x81,0x84,0x85,0x86,0};
@@ -65,6 +67,29 @@ static void check(const char *path,const char *md5,unsigned sector)
     }
     assert(steps<200 && called==sizeof calls/sizeof calls[0] &&
         cpu.sp==0xff && !memcmp(bus.mpr,mpr,8));
+    /* Both flags independently select the source calls. Return from each
+     * external callee using its real JSR frame. */
+    memcpy(bus.mpr,mpr,8);
+    for (unsigned mask=0;mask<4;mask++) {
+        ram[0x51]=(mask&1u)!=0; ram[0x50]=(mask&2u)!=0;
+        ram[0x1fe]=0xcb; ram[0x1ff]=0x49;
+        cpu=(TheronV1ColdCpu){.pc=0x49fa,.sp=0xfd,.p=4};
+        ram[0x1fe]^=1u;
+        assert(!theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles));
+        ram[0x1fe]^=1u;
+        unsigned calls_seen=0;
+        for (unsigned i=0;i<30 && cpu.pc!=0x49cc;i++) {
+            if (cpu.pc==0x4a09 || cpu.pc==0x4a84) {
+                uint16_t rawret=cpu.pc==0x4a09 ? 0x4a00 : 0x4a07;
+                assert((mask&(cpu.pc==0x4a09 ? 1u : 2u)) &&
+                    ram[0x100u+(uint8_t)(cpu.sp+1u)]==(uint8_t)rawret &&
+                    ram[0x100u+(uint8_t)(cpu.sp+2u)]==(uint8_t)(rawret>>8));
+                cpu.sp+=2; cpu.pc=(uint16_t)(rawret+1u); ++calls_seen;
+            } else assert(theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles) && cycles);
+        }
+        assert(cpu.pc==0x49cc && cpu.sp==0xff &&
+            calls_seen==(unsigned)((mask&1u)!=0)+(unsigned)((mask&2u)!=0));
+    }
     free(cd); free(raw);
 }
 int main(void)

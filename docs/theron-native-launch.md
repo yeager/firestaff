@@ -518,3 +518,13 @@ The $5D1C countdown and sprite initialization now reach the $5DDB call on both R
 The $5DDB sprite counter loop returns to $5D4F on both Run paths.
 The $5D4F sprite tick loop reaches the live $5D93 subcall on both Run paths.
 The $5D93 sprite expansion and $5DF5 VCE transfer now return to $5D68 on both Run paths.
+
+The native CD_PAUSE recovery routes REQUEST SENSE through the live drive
+handshake and status owners. Other callers retain explicit boundaries.
+Incremental scanout publishes the VCE backdrop for lines with both VDC
+layers disabled and retains the unknown-VRAM guard for enabled layers.
+The $4984 caller executes the self-modifying $4BB0 scroll update and reaches
+the banked $4629 handoff. The sprite tick also accepts the popped loop-count
+stack state at $5D82.
+The IRQ graphics dispatcher executes the $49FA/$4A01 flag checks and preserves
+both JSR frames. The $4A09 and $4A84 callees remain explicit handoffs.

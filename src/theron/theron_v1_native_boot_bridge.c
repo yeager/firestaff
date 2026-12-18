@@ -502,7 +502,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         uint8_t p=h->cpu.p;
         unsigned cycles=0;
         if (b->ram_graphics && h->cpu.pc!=0x3b47u) {
-            if (h->cpu.pc>=0x4943u && h->cpu.pc<=0x49f9u) {
+            if (h->cpu.pc>=0x4943u && h->cpu.pc<=0x4a08u) {
                 if (!theron_v1_native_irq_graphics_step(&h->bus,&h->cpu,&cycles))
                     return boundary(b,0);
             } else {
@@ -619,11 +619,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
                 if (h->cpu.pc==0xefd2u || h->cpu.pc==0xefb2u) b->pause_phase=3;
+            } else if (b->pause_phase==6) {
+                TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
+                if (h->cpu.pc==0xf066u) b->pause_phase=5;
             } else if (b->pause_phase==5) {
                 TheronV1CddaPauseContinueResult r=theron_v1_syscard_cdda_pause_continue_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
+                if (h->cpu.pc==0xe900u) b->pause_phase=6;
             } else if (b->pause_phase==4) {
                 TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
                     &h->bus,&h->cpu,&cycles);
@@ -636,7 +642,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_DONE) b->pause_phase=0;
-                else if (h->cpu.pc==0xe900u) b->pause_phase=step_pc==0xf063u ? 5 : 4;
+                else if (h->cpu.pc==0xe900u) b->pause_phase=step_pc==0xf063u ? 6 : 4;
                 else if (h->cpu.pc==0xef94u || h->cpu.pc==0xefc2u) b->pause_phase=1;
             }
             if (!cycles) return fail(b);

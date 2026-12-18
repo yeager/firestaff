@@ -14499,3 +14499,12 @@ The $5D1C countdown and sprite initialization now reach the $5DDB call on both R
 The $5DDB sprite counter loop returns to $5D4F on both Run paths.
 The $5D4F sprite tick loop reaches the live $5D93 subcall on both Run paths.
 The $5D93 sprite expansion and $5DF5 VCE transfer now return to $5D68 on both Run paths.
+
+The CD_PAUSE error path continues through the timed REQUEST SENSE response
+and status exchange. Both disabled VDC layers now publish the VCE backdrop,
+including mixed enabled/disabled scanlines, while unknown enabled-layer VRAM
+remains guarded.
+The $4984 scroll caller and $4BB0 counter update now reach the banked $4629
+handoff on original JP and US media.
+The IRQ scene dispatcher now selects its two source callees independently
+from the live flags, preserving their source return frames.

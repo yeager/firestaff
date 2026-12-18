@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cd_handshake.h"
@@ -19,6 +20,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_sense_frame(b,sp,off,0xf065)) return true;
     if (theron_v1_syscard_cdda_play_context(b,sp,off)) return true;
     if (frame(b,sp,off,0xd1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) return true;
     if (frame(b,sp,off,0xb1,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) return true;

@@ -41,12 +41,21 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
      * The same owner handles the $E9C5 reset and $F318 retry restore. */
     if ((pc>=0xe20bu && pc<=0xe266u) || (pc>=0xe8e3u && pc<=0xe8ffu) ||
         (pc>=0xe9cau && pc<=0xe9d2u) || (pc>=0xf318u && pc<=0xf326u) ||
-        (pc>=0xf053u && pc<=0xf063u) || (pc>=0xf0f9u && pc<=0xf103u) ||
+        (pc>=0xf053u && pc<=0xf090u) || (pc>=0xf0f9u && pc<=0xf103u) ||
         (pc>=0xf0eeu && pc<=0xf0f8u &&
          frame(b,cpu->sp,(pc==0xf0eeu || pc==0xf0f8u) ? 0u : 1u,0xf058u)) || pc==0xe900u) {
         TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,cpu,cycles);
         if (r==THERON_CD_RECOVERY_BOUNDARY) return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
         return r==THERON_CD_RECOVERY_STEP ? THERON_CDDA_PAUSE_CONTINUE_STEP :
+            THERON_CDDA_PAUSE_CONTINUE_INVALID;
+    }
+    /* $EA75 tail-calls the excess-data drain with the $F07A
+     * return frame still on the stack. */
+    if (pc>=0xeb5eu && pc<=0xeb8eu &&
+        theron_v1_syscard_cd_sense_frame(b,cpu->sp,0,0xf07a)) {
+        TheronV1CdFinishResult f=theron_v1_syscard_cd_finish_step(b,cpu,cycles);
+        return f==THERON_CD_FINISH_STEP ? THERON_CDDA_PAUSE_CONTINUE_STEP :
+            f==THERON_CD_FINISH_BOUNDARY ? THERON_CDDA_PAUSE_CONTINUE_BOUNDARY :
             THERON_CDDA_PAUSE_CONTINUE_INVALID;
     }
     /* $EFDF calls $E9C5. Reuse the live status/message handshake with
@@ -65,7 +74,15 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
         unsigned off=(pc==0xf0eeu || pc==0xf0f8u) ? 0u : 1u;
         valid=frame(b,cpu->sp,off,0xefa9u) &&
             theron_v1_syscard_cdda_pause_caller(b,cpu->sp,off+2u);
-    } else if (pc>=0xea35u && pc<=0xea3au)
+    } else if (pc>=0xea35u && pc<=0xea3au &&
+        frame(b,cpu->sp,0,0xea28u) && frame(b,cpu->sp,2,0xea53u) &&
+        theron_v1_syscard_cd_sense_frame(b,cpu->sp,4,0xf07a)) valid=true;
+    else if (pc>=0xea27u && pc<=0xea34u &&
+        frame(b,cpu->sp,0,0xea53u) &&
+        theron_v1_syscard_cd_sense_frame(b,cpu->sp,2,0xf07a)) valid=true;
+    else if (pc>=0xea3bu && pc<=0xea78u &&
+        theron_v1_syscard_cd_sense_frame(b,cpu->sp,0,0xf07a)) valid=true;
+    else if (pc>=0xea35u && pc<=0xea3au)
         valid=frame(b,cpu->sp,0,0xea28u) && frame(b,cpu->sp,2,0xea53u) &&
             frame(b,cpu->sp,4,0xefdeu) && theron_v1_syscard_cdda_pause_context(b,cpu->sp,6);
     else if (pc>=0xea27u && pc<=0xea34u)
@@ -155,8 +172,7 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
     case 0xefbc: c.pc=(c.p&1u) ? 0xefbe : 0xef94; n=(c.p&1u) ? 2 : 4; break;
     case 0xefe9: c.pc=(c.p&1u) ? 0xeff0 : 0xefeb; n=(c.p&1u) ? 4 : 2; break;
     case 0xefee: c.pc=0xefc2; n=4; break;
-    case 0xea75:
-        *cycles=0; return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
+    case 0xea75: c.pc=0xeb5e; n=4; break;
     case 0xea3b: case 0xea67:
         if (!read8(b,0x1800,&c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
         nz(&c,c.a); c.pc+=3; n=5; break;

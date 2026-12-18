@@ -3439,14 +3439,14 @@ media and keyboard and mouse. Implement CD_PAUSE error recovery at $EFB9/$EFE6.
 
 ## Current native boundaries
 
-Connect the $E213 REQUEST SENSE response to the timed BIOS handshake and verify
-the remaining CD error paths against the reference.
+Verify the remaining REQUEST SENSE callers and CD error paths against the reference.
+The CD_PAUSE recovery path now routes the timed response and status exchange.
 
 Verify original JP/US ZIP launches through playable native gameplay with
 keyboard and mouse input. Japanese physical subchannel data remains unavailable.
 The native drive derives protocol Q from the pinned CUE.
 
-Continue native startup after the sprite palette returns to $5D68.
+Continue native startup after the banked $4629 handoff.
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.

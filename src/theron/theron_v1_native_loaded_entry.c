@@ -5129,7 +5129,7 @@ static TheronV1LoadedEntryResult loaded_sprite_tick(
     G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
         b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x82 && b->mpr[7]==0);
     unsigned depth=cpu->pc==0x5d4f || cpu->pc==0x5d51 ||
-        (cpu->pc>=0x5d85 && cpu->pc<=0x5d92) ? 0u : 1u;
+        (cpu->pc>=0x5d82 && cpu->pc<=0x5d92) ? 0u : 1u;
     /* $5D51 is PHA, before its write. */
     G(dir_frame(b,cpu->sp,depth,0x4983));
     for(unsigned i=0;i<sizeof code;i++) G(R((uint16_t)(0x5d4fu+i),&v) && v==code[i]);
@@ -5304,7 +5304,7 @@ static TheronV1LoadedEntryResult loaded_sprite_palette(
     case 0x5e02: case 0x5e03: case 0x5e04: case 0x5e05:
         c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
         nz(&c,c.a); ++c.pc; n=2; break;
-    case 0x5e09: c.x=0; ++c.pc; n=2; break;
+    case 0x5e09: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags */
     case 0x5e0a: {
         uint8_t carry=c.p&1u;
         c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a=(uint8_t)((c.a<<1)|carry);
@@ -5334,9 +5334,112 @@ static TheronV1LoadedEntryResult loaded_sprite_palette(
     return THERON_LOADED_ENTRY_STEP;
 }
 
+/* Update the scrolling counters through the source's self-modifying
+ * ADC/SBC instructions, then configure the live display registers. */
+static TheronV1LoadedEntryResult loaded_sprite_scroll(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t scroll[]={0xad,0x11,0x4c,0xf0,0x57,0xad,0x10,0x4c,0x3a,0x8d,0x10,0x4c,0xd0,0x4e,0xad,0x0f,0x4c,0x8d,0x10,0x4c,0xa0,0x69,0xad,0x0d,0x4c,0xf0,0x1c,0x49,0xff,0x1a,0x8d,0x0d,0x4c,0x10,0x02,0xa0,0xe9,0x8c,0xe2,0x4b,0x18,0x6d,0x0c,0x22,0x8d,0x0c,0x22,0xad,0x0d,0x22,0x69,0x00,0x8d,0x0d,0x22,0xa0,0x69,0xf0,0x1f,0xad,0x0e,0x4c,0x49,0xff,0x1a,0x8d,0x0e,0x4c,0x10,0x02,0xa0,0xe9,0x8c,0x05,0x4c,0x18,0x6d,0x10,0x22,0x8d,0x10,0x22,0xad,0x11,0x22,0x69,0x00,0x8d,0x11,0x22,0xa9,0x01,0x60};
+    static const uint8_t caller[]={0x20,0xb0,0x4b,0x09,0x00,0xd0,0x06,0xad,0xc3,0x47,0x0a,0x90,0x29,0x03,0x08,0xad,0x10,0x22,0x8d,0x02,0x00,0xad,0x11,0x22,0x8d,0x03,0x00,0xad,0x78,0x3b,0xd0,0x10,0x03,0x07,0xad,0x0c,0x22,0x8d,0x02,0x00,0xad,0x0d,0x22,0x8d,0x03,0x00,0x80,0x06,0x03,0x07,0x13,0x00,0x23,0x00,0x20,0xde,0x56,0x20};
+    uint8_t v;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+        b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x82 && b->mpr[7]==0);
+    bool sub=cpu->pc>=0x4bb0 && cpu->pc<=0x4c0c;
+    if (sub) {
+        G(dir_frame(b,cpu->sp,0,0x4986));
+        for(unsigned i=0;i<3;i++) G(R((uint16_t)(0x4984u+i),&v) && v==caller[i]);
+        for(unsigned i=0;i<sizeof scroll;i++) {
+            G(R((uint16_t)(0x4bb0u+i),&v));
+            if (i==0x32u || i==0x55u) G(v==0x69 || v==0xe9);
+            else G(v==scroll[i]);
+        }
+    } else {
+        G(cpu->pc>=0x4984 && cpu->pc<=0x49ba);
+        { static const uint8_t prior[]={0x20,0xe4,0x5c};
+          for(unsigned i=0;i<sizeof prior;i++) G(R((uint16_t)(0x4981u+i),&v) && v==prior[i]); }
+        for(unsigned i=0;i<sizeof caller;i++) G(R((uint16_t)(0x4984u+i),&v) && v==caller[i]);
+    }
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x4984: G(push(b,&c,0x49) && push(b,&c,0x86)); c.pc=0x4bb0; n=7; break;
+    case 0x4987: c.a|=0; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4989: if (!(c.p&2u)) {c.pc=0x4991;n=4;} else {c.pc+=2;n=2;} break;
+    case 0x498b: G(R(0x47c3,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x498e: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x498f: if (!(c.p&1u)) {c.pc=0x49ba;n=4;} else {c.pc+=2;n=2;} break;
+    case 0x4991: case 0x49a4: case 0x49b4:
+        G(W(0,c.pc==0x4991 ? 8 : 7)); c.pc+=2; n=4; break;
+    case 0x4993: case 0x4999: case 0x49a6: case 0x49ac:
+        G(R(c.pc==0x4993 ? 0x2210 : c.pc==0x4999 ? 0x2211 :
+            c.pc==0x49a6 ? 0x220c : 0x220d,&c.a));
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x4996: case 0x499c: case 0x49a9: case 0x49af:
+        G(W(c.pc==0x4996 || c.pc==0x49a9 ? 2 : 3,c.a));
+        c.pc+=3; n=6; break;
+    case 0x499f: G(R(0x3b78,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x49a2: if (!(c.p&2u)) {c.pc=0x49b4;n=4;} else {c.pc+=2;n=2;} break;
+    case 0x49b2: c.pc=0x49ba; n=4; break;
+    case 0x49b6: G(W(2,0)); c.pc+=2; n=4; break;
+    case 0x49b8: G(W(3,0)); c.pc+=2; n=4; break;
+    case 0x49ba: G(push(b,&c,0x49) && push(b,&c,0xbc)); c.pc=0x56de; n=7; break;
+    case 0x4bb0: case 0x4bb5: case 0x4bbe: case 0x4bc6: case 0x4bdf:
+    case 0x4beb: case 0x4c02:
+        G(R(c.pc==0x4bb0 ? 0x4c11 : c.pc==0x4bb5 || c.pc==0x4bc1 ? 0x4c10 :
+            c.pc==0x4bbe ? 0x4c0f : c.pc==0x4bc6 ? 0x4c0d :
+            c.pc==0x4bdf ? 0x220d : c.pc==0x4beb ? 0x4c0e : 0x2211,&c.a));
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x4bb3: case 0x4bbc: case 0x4bc9: case 0x4bd1:
+    case 0x4be9: case 0x4bf4: {
+        uint8_t op=scroll[c.pc-0x4bb0];
+        bool take=op==0xf0 ? (c.p&2u)!=0 : op==0xd0 ? !(c.p&2u) : !(c.p&0x80u);
+        uint8_t rel=scroll[c.pc-0x4bb0+1u]; c.pc+=2;
+        if(take) {c.pc=(uint16_t)(c.pc+(int8_t)rel);n=4;} else n=2;
+        break;
+    }
+    case 0x4bb8: case 0x4bcd: case 0x4bf0: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x4bb9: case 0x4bc1: case 0x4bce: case 0x4bdc:
+    case 0x4be4: case 0x4bf1: case 0x4bff: case 0x4c07: {
+        uint16_t a=(uint16_t)(scroll[c.pc-0x4bb0+1u]|((uint16_t)scroll[c.pc-0x4bb0+2u]<<8));
+        G(W(a,c.a)); c.pc+=3; n=5; break;
+    }
+    case 0x4bc4: case 0x4bd3: case 0x4be7: case 0x4bf6:
+        c.y=scroll[c.pc-0x4bb0+1u]; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0x4bcb: case 0x4bee: c.a^=0xffu; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4bd5: case 0x4bf8:
+        G(W(c.pc==0x4bd5 ? 0x4be2 : 0x4c05,c.y)); c.pc+=3; n=5; break;
+    case 0x4bd8: case 0x4bfb: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x4bd9: case 0x4bfc:
+        G(R(c.pc==0x4bd9 ? 0x220c : 0x2210,&v)); adc(&c,v); c.pc+=3; n=5; break;
+    case 0x4be2: case 0x4c05:
+        G(R(c.pc,&v)); adc(&c,v==0xe9 ? 0xffu : 0u); c.pc+=2; n=2; break;
+    case 0x4c0a: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4c0c:
+        G(R((uint16_t)(0x2100u|++c.sp),&v));
+        {uint8_t hi; G(R((uint16_t)(0x2100u|++c.sp),&hi));
+         c.pc=(uint16_t)((v|((uint16_t)hi<<8))+1u);}
+        n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef W
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && b && b->mpr[2]==0x82 &&
+        ((cpu->pc>=0x4984u && cpu->pc<=0x49bau) ||
+         (cpu->pc>=0x4bb0u && cpu->pc<=0x4c0cu && dir_frame(b,cpu->sp,0,0x4986))))
+        return loaded_sprite_scroll(b,cpu,cycles);
+
     if (cpu && b && b->mpr[2]==0x82 && cpu->pc>=0x5df5u && cpu->pc<=0x5e15u &&
         dir_frame(b,cpu->sp,0,0x5d67) && dir_frame(b,cpu->sp,3,0x4983))
         return loaded_sprite_palette(b,cpu,cycles);
