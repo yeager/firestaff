@@ -15146,3 +15146,7 @@ branches and the $C23F/$5332/$5337 calls in bounded tests.
 The world-choice caller resumes after the graphics lookup and writes the
 two source fields before the copy call. Regional live checks cover the
 nested caller frames through $5B70/$5AEE.
+
+The world-choice caller now enters the next item service with its live nested
+return frames. The regional replay checks 33 milestones through the service
+prefix.

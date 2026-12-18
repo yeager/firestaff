@@ -3694,5 +3694,5 @@ cold start against the original game.
 
 ## 2026-12-18 — continue the world graphics call
 
-Continue after the world-choice field-copy call and verify the native
+Continue after the world-choice item-service prefix and verify the native
 dungeon view and movement from keyboard and mouse.
