@@ -15179,3 +15179,13 @@ The bounded $C761 sentinel path scans the original slot table through $C7D4.
 JP/US world replay reaches 51 ordered milestones through the nested toggle entry.
 The production build and six targeted original-data tests passed on trv2.
 Cold dungeon entry and interactive movement remain unverified.
+
+The outline prefix and $5981/$5983 helper now execute through the reader
+at $BA56/$BAD9, reaching the $B8C3/$B946 surface call or the $FF tail. The $C761 visibility prefix covers both sentinel branches,
+slot search and sample-preparation routing. Four targeted production tests
+passed on trv2. Dispatch beyond the bounded paths remains unverified.
+
+The outline reader and $B8C3/$B946 stride helper now reach the next
+record boundary. The terminator copies the outline block and jumps to
+$59A3/$59A5. The $C7A6 direction scan and nested wrapper calls also
+execute in bounded original-media tests. Six targeted tests passed on trv2.

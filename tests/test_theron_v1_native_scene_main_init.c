@@ -185,6 +185,71 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
     }
     assert(cpu.pc==0xc7d4 && ram[0xad]==0xfe);
     for (unsigned i=0;i<4;i++) assert(ram[0xae + i]==0);
+    /* Operand bytes cannot be entered as instructions. */
+    cpu.pc=0xc766;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    /* The second byte of STX is an operand. */
+    cpu.pc=jp ? 0x5b42 : 0x5b44;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    /* Both routes through $C7D4 use live byte arithmetic. */
+    for (unsigned test=0;test<3;test++) {
+        cpu.pc=0xc7d4; ram[0xb6]=test==2 ? 0x80 : 0;
+        ram[0xb7]=0; ram[0xba]=test==1 ? 2 : 0; ram[0xb8]=1;
+        TheronV1NativeMainInitResult r=THERON_MAIN_INIT_STEP;
+        for (unsigned i=0;i<32 && r==THERON_MAIN_INIT_STEP && cpu.pc!=0xc7f4;i++)
+            r=theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles);
+        assert(r==(test==0 ? THERON_MAIN_INIT_STEP : THERON_MAIN_INIT_FAR_CHILD));
+        assert(cpu.pc==(test==0 ? 0xc7f4 : 0xc852));
+    }
+    /* Non-sentinel $C79F calls the regional $5136/$513B wrapper.
+     * Its BSR pushes the raw return, not the following address. */
+    cpu.pc=0xc79f; cpu.sp=0xed;
+    for (unsigned i=0;i<3;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==(jp ? 0x5136 : 0x513b));
+    cd[(jp ? 0x1136u : 0x113bu)]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_INVALID);
+    cd[(jp ? 0x1136u : 0x113bu)]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+        ==THERON_MAIN_INIT_FAR_CHILD);
+    assert(cpu.pc==(jp ? 0x5142 : 0x5147) && cycles==8);
+    assert(ram[0x1ea]==(jp ? 0x37 : 0x3c) && ram[0x1eb]==0x51);
+    /* Supply the builder's return state and verify the source wrapper. */
+    cpu.pc=(uint16_t)(jp ? 0x5138 : 0x513d); cpu.sp=0xeb; cpu.a=0x5a;
+    ram[0x3a]=0x12; ram[0x3b]=0x34;
+    for (unsigned i=0;i<3;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+            !=THERON_MAIN_INIT_INVALID);
+    assert(cpu.pc==0xc7a6 && cpu.sp==0xed && ram[0x5f]==0x5a &&
+        ram[0x5d]==0x12 && ram[0x5e]==0x34);
+    /* Both visibility far calls preserve the outer wrapper's bank.
+     * Return from the target is supplied explicitly for this wrapper test. */
+    for (unsigned route=0;route<2;route++) {
+        cpu=(TheronV1ColdCpu){.pc=route ? 0xc7f4 : 0xc7a6,.sp=0xed};
+        state=(TheronV1NativeMainInit){.active=true,.saved_mpr=0x6b};
+        bus.mpr[6]=0x6e; ram[0]=0x69; ram[0x5d]=0; ram[0x5e]=0x22;
+        bool target=false;
+        for (unsigned i=0;i<100;i++) {
+            TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
+                &source,&state,&bus,&cpu,&cycles);
+            assert(r!=THERON_MAIN_INIT_INVALID);
+            if (r==THERON_MAIN_INIT_FAR_CHILD && cpu.pc==(route ? 0xcc2b : 0xcaed)) {
+                target=true; break;
+            }
+        }
+        assert(target && state.inner && bus.mpr[6]==(route ? 0x6d : 0x70));
+        cpu.sp=(uint8_t)(cpu.sp+2u);
+        cpu.pc=(uint16_t)(source.wrapper_pc+0x45u);
+        for (unsigned i=0;i<5 && state.inner;i++)
+            assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)
+                !=THERON_MAIN_INIT_INVALID);
+        assert(!state.inner && state.active && bus.mpr[6]==0x6e &&
+            cpu.pc==(route ? 0xc804 : 0xc7bf));
+    }
     free(cd); free(ram);
 }
 

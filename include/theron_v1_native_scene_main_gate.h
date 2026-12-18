@@ -6,7 +6,7 @@
 /* Authenticated game-owned main-loop and display entry instructions. */
 typedef struct {
     uint8_t main[42], wait[12], display[8], mapper[10];
-    uint8_t present[28], present_next[15];
+    uint8_t present[28], present_next[15], outline_prefix[12], outline_helper[34], outline_reader[30], outline_end[11], surface_helper[28];
     uint16_t wait_pc, display_pc, mapper_pc;
     uint32_t tag;
 } TheronV1NativeSceneMainSource;

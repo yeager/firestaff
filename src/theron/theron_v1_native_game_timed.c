@@ -1096,7 +1096,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         g->scene_main_active=true;
     if (g->scene_init_active) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        unsigned limit=(cpu->pc>=0xc761u && cpu->pc<0xc79fu) ? 53u :
+        unsigned limit=((cpu->pc>=0xc761u && cpu->pc<0xc802u) ||
+            (cpu->pc>=0x5136u && cpu->pc<=0x5146u)) ? 53u :
             g->scene_init_subphase==8u ? 209u :
             (g->scene_init_subphase==2u || g->scene_init_subphase==6u ||
              g->scene_init_subphase==7u) ? 53u : 29u;
@@ -1185,7 +1186,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 cpu->pc==g->scene_tile_helper.trampoline_pc) {
                 g->scene_init_subphase=6;
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
-                (cpu->pc==g->scene_tile_helper.pointer_pc ||
+                (cpu->pc==g->scene_tile_helper.builder_pc ||
+                 cpu->pc==g->scene_tile_helper.pointer_pc ||
                  cpu->pc==g->scene_tile_helper.type_pc ||
                  cpu->pc==g->scene_tile_helper.facing_pc ||
                  cpu->pc==g->scene_tile_helper.direction_pc ||
@@ -1194,6 +1196,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                  * The helper owns nested calls until the caller resumes. */
                 g->scene_init_subphase=5;
                 g->scene_init_nested_sp=sp;
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==g->scene_init_source.wrapper_pc &&
+                g->scene_init.inner) {
+                /* Nested source wrapper remains under main init. */
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==0xc761u) {
                 /* The live $C761 callee is owned by main init. */
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==
@@ -1235,7 +1240,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     }
     if (g->scene_main_active) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        unsigned limit=(cpu->pc==0x4210u || cpu->pc==0x4213u) ? 29u : 7u;
+        unsigned limit=(cpu->pc==0xba4au || cpu->pc==0xbacdu ||
+            cpu->pc==0xbab4u || cpu->pc==0xbb37u) ? 143u :
+            (cpu->pc==0x4210u || cpu->pc==0x4213u) ? 29u : 7u;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,limit*ratio,budget))
             goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
@@ -1266,11 +1273,23 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             g->scene_init_outer_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_CALL) {
             g->scene_main_waiting=true;
-            /* $BA4A/$BACD consumes the four-byte record and $FF terminator. */
-            unsigned skip=(pc==0x4dd0u || pc==0x4dcfu) ? 8u :
-                (pc==0x5d85u || pc==0x5d87u) ? 5u : 3u;
+            unsigned skip=(pc==0x5d85u || pc==0x5d87u) ? 5u : 3u;
             g->scene_main_resume_pc=(uint16_t)(pc+skip);
             g->scene_main_resume_sp=sp;
+        } else if (r==THERON_NATIVE_MAIN_STEP &&
+                   ((pc==0xb8deu && cpu->pc==0xba74u) ||
+                    (pc==0xb961u && cpu->pc==0xbaf7u))) {
+            /* The surface helper returned to the outline reader. */
+            g->scene_main_waiting=true;
+            g->scene_main_resume_pc=cpu->pc;
+            g->scene_main_resume_sp=cpu->sp;
+        } else if (r==THERON_NATIVE_MAIN_STEP &&
+                   ((pc==0xbabcu && cpu->pc==0x59a3u) ||
+                    (pc==0xbb3fu && cpu->pc==0x59a5u))) {
+            /* The outline tail jumps to the next source helper. */
+            g->scene_main_waiting=true;
+            g->scene_main_resume_pc=cpu->pc;
+            g->scene_main_resume_sp=cpu->sp;
         } else if (r==THERON_NATIVE_MAIN_STEP && cpu->pc==0x4089u && pc==0x4082u) {
             /* The optional second wrapper was skipped. */
             g->scene_main_waiting=true;

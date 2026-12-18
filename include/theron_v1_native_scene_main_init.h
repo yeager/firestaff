@@ -3,15 +3,15 @@
 #include "theron_v1_scene_cold_host.h"
 
 typedef struct {
-    uint8_t main[32], wrapper[0x4d], first[15], palette[0x44], mapper[10], upload[0x4b], writer[0x35], draw[0x56], route[6], route_inner[42], sprite[61], nested[0x9e], visibility[0x3e], find_slot[0x20];
+    uint8_t main[32], wrapper[0x4d], first[15], palette[0x44], mapper[10], upload[0x4b], writer[0x35], draw[0x56], route[6], route_inner[42], sprite[61], nested[0x9e], visibility[0x45], find_slot[0x20], visibility_next[0x20], sample_prepare[0x0c], visibility_scan[0x17], visibility_adj[0x10];
     uint16_t wrapper_pc, palette_pc, mapper_pc, upload_pc, writer_pc, draw_pc, route_pc, route_inner_pc, sprite_pc;
     uint32_t tag;
 } TheronV1NativeMainInitSource;
 
 typedef struct {
     uint16_t target, next_pc, external_resume_pc, sprite_resume_pc;
-    uint8_t saved_mpr, sprite_resume_sp;
-    bool active;
+    uint8_t saved_mpr, sprite_resume_sp, inner_saved_mpr;
+    bool active, inner;
 } TheronV1NativeMainInit;
 
 typedef enum {

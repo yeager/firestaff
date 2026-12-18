@@ -1128,16 +1128,28 @@ unreachability.
 
 The main initializer owns the nested $C141 helper, its TII transfers and
 the bounded $C761 visibility prefix. The sentinel branch scans the source
-slot table through the $C7D4 boundary. Original-media tests exercise constructed
-entry frames. The non-sentinel continuation and scene dispatch remain incomplete.
+slot table and executes the $C7D4 arithmetic prefix. The non-sentinel
+path reaches the regional $5136/$513B sample-preparation call and routes
+its builder to the tile helper. Original-media tests exercise constructed
+entry frames. The $C7F4/$C852 dispatch and post-builder continuation remain incomplete.
 
 The main presentation gate covers the live $4077 call to $4DBD/$4DBC.
 The zero-flag branch returns to $407A. The gate owns the optional
 $45DD/$45E3 initializer calls at $407A and $4084 and the intervening
-flag test through $4089. The outline call at $BA4A/$BACD remains an
-external boundary. These branch tests use constructed registers and original code.
+flag test through $4089. The outline prefix at $BA4A/$BACD copies its source block and calls
+$5981/$5983. The helper restores the source pointer and tail-jumps to
+$BA56/$BAD9. The reader loads the four-byte record and calls $B8C3/$B946.
+The $FF terminator exits to $BAB4/$BB37, which copies the source block
+and jumps to $59A3/$59A5. The $B8C3/$B946 surface helper computes the
+stride and returns to $BA74/$BAF7. These branch tests use constructed
+registers and original code. The subsequent reader and indirect dispatch
+remain external boundaries.
 
 The world-choice replay can additionally set
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_TOGGLE=1` to check 51 ordered
 milestones through the nested list-toggle entry at $5D0E/$5C8C. The
 source-qualified caller frame is preserved. Dungeon movement remains unverified.
+
+The visibility continuation executes the $C7A6 direction scan and nested
+wrapper calls through $C7BF/$C804. The far targets and later branches
+remain unverified in a live cold start.
