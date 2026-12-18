@@ -1,10 +1,10 @@
-## CSB A31M consistent original-media integration
+## CSB Amiga original-media coverage
 
-A clean target-limited M11 build on trv2 recognized the original A31M
-media and reached the startup handoff. Its full test reported 277 passes
-and 41 failures, beginning at the live C127 mirror handoff. Investigate
-that first failure before interpreting the later inventory and viewport
-assertions. These results do not establish A31M parity.
+The focused, consistently linked Amiga handoff tests now pass for A31M,
+A33, A35M and A35E. A31E also passed with verified graphics from a
+modified disk. Obtain an unmodified A31E disk for a complete original
+comparison. The scroll-to-food transition is skipped when the selected
+dungeon has no native scroll. Full interactive visual parity remains open.
 
 ## CSB Atari rest-view verification
 

@@ -2773,6 +2773,7 @@ static void expect_amiga_f0412_potion_dispatch(M11_GameViewState *view)
 static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
                                                 const char *label)
 {
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     CSB_V1_AmigaGraphicsItem item;
     const uint8_t *graphics;
     const uint8_t *layout;
@@ -2813,13 +2814,14 @@ static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
                         view, 10, 10, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                         M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
                 "Amiga native champion panel opens before C070 mouth input");
-    expect_true(view && M11_GameView_HandlePointerButton(
-                             view, 64, 54,
-                             DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                         M11_GAME_INPUT_REDRAW &&
-                    view->v1FoodWaterPanelActive &&
-                    !view->v1FoodCommandPending,
-                label);
+    /* F0347 already displays food/water for an empty action hand. F0349
+     * returns immediately when that panel is current (PANEL.C:1788-1791). */
+    expect_true(view && view->v1FoodWaterPanelActive &&
+                    M11_GameView_HandlePointerButton(
+                        view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_IGNORED &&
+                    view->v1FoodWaterPanelActive && !view->v1FoodCommandPending,
+                "Amiga C545 preserves the already displayed food/water panel");
     expect_true(view && M11_GameView_HandlePointerButton(
                              view, 10, 10,
                              DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
@@ -2827,6 +2829,45 @@ static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
                     !view->inventoryPanelActive &&
                     !view->v1FoodWaterPanelActive,
                 "Amiga closes C017 and clears the transient F0349 empty-hand page");
+    if (profile && profile->runtime.party_state_valid &&
+        profile->runtime.dungeon_handle && view && !view->inventoryPanelActive) {
+        CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        const int owner = profile->runtime.leader_index;
+        int scroll = THING_NONE;
+        for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_SCROLL]; ++i) {
+            const uint16_t candidate = (uint16_t)((THING_TYPE_SCROLL << 10) | i);
+            int kind = -1;
+            if (csb_v1_dungeon_get_thing_record(dungeon, candidate, &kind, NULL, NULL) &&
+                kind == THING_TYPE_SCROLL) {
+                scroll = candidate;
+                break;
+            }
+        }
+        if (scroll != THING_NONE && owner >= 0 &&
+            owner < profile->runtime.party_state.ChampionCount) {
+            uint16_t *slot = &profile->runtime.party_state.Champions[owner]
+                                  .Slots[CSB_V1_SLOT_ACTION_HAND];
+            const uint16_t saved_slot = *slot;
+            /* F0347 selects the scroll panel for a real C07 in the action
+             * hand. With the leader hand empty, C070 then selects F0345. */
+            *slot = (uint16_t)scroll;
+            expect_true(M11_GameView_ToggleInventoryPanel(view) == 1 &&
+                            !view->v1FoodWaterPanelActive,
+                        "Amiga C017 selects the original scroll panel before C545");
+            expect_true(view->inventoryPanelActive &&
+                            M11_GameView_HandlePointerButton(
+                                view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                                M11_GAME_INPUT_REDRAW &&
+                            view->v1FoodWaterPanelActive && !view->v1FoodCommandPending,
+                        label);
+            if (view->inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(view);
+            *slot = saved_slot;
+        } else {
+            printf("SKIP: Amiga C545 transition requires a native scroll and leader\n");
+        }
+    } else {
+        expect_true(0, "Amiga C545 transition requires a live native party");
+    }
 }
 
 /* ReDMCSB's Atari C232 carries independent mouth bounds. Exercise the exact
@@ -3356,6 +3397,153 @@ static void expect_amiga_language_statistics(M11_GameViewState *view)
     free(graphics);
 }
 
+/* F0648 uses the bottom-left (type 4) or bottom-right (type 3)
+ * anchor. The source font is six pixels wide per character and six
+ * pixels high (TEXT.C F0645, COORD.C G2083/G2087). */
+typedef struct AmigaC017TextRect {
+    int left, right, top, bottom;
+} AmigaC017TextRect;
+
+static int amiga_c017_text_rect(const uint8_t *layout, size_t size,
+                                unsigned zone, size_t length, AmigaC017TextRect *rect)
+{
+    uint16_t type, parent;
+    int16_t x, y;
+    int left, right;
+    if (!length || length > 40u ||
+        !amiga_layout_record(layout, size, zone, &type, &parent, &x, &y) ||
+        parent != 4u || (type != 3u && type != 4u)) return -1;
+    if (type == 3u) {
+        right = x;
+        left = right - (int)(6u * length - 1u) + 1;
+    } else {
+        left = x;
+        right = left + (int)(6u * length - 1u) - 1;
+    }
+    rect->left = left;
+    rect->right = right;
+    rect->top = y - 5;
+    rect->bottom = y;
+    return 1;
+}
+
+/* F0347/F0345 and F0291/F0292 draw over C017. Resolve the native
+ * C101 panel and C507..C536 slot rectangles from C696 independently of
+ * the renderer. Compare the remaining C017 pixels without discarding the
+ * entire viewport or relying on a host-generated image. */
+static int amiga_c017_background_matches(const M11_GameViewState *view,
+                                         const unsigned char *frame,
+                                         const M11_AssetSlot *c017)
+{
+    CSB_V1_AmigaGraphicsItem item;
+    const uint8_t *graphics, *layout;
+    size_t graphics_size, layout_size;
+    uint16_t type, parent;
+    int16_t x, y, panel_cx, panel_cy, panel_w, panel_h;
+    int slot_x[30], slot_y[30], panel_x, panel_y, compared = 0;
+    const CSB_V1_BootProfile *profile;
+    size_t text_lengths[9];
+    AmigaC017TextRect text_rects[9];
+    static const unsigned text_zones[9] = {547, 548, 549, 550, 551, 552, 553, 554, 555};
+    if (!view || !frame || !c017 || !c017->loaded || !c017->pixels ||
+        c017->width != 224u || c017->height != 136u ||
+        !(graphics = view->assetLoader.csbAmigaData) ||
+        view->assetLoader.csbAmigaDataSize <= 0) return 0;
+    graphics_size = (size_t)view->assetLoader.csbAmigaDataSize;
+    if (!csb_v1_amiga_graphics_item(graphics, graphics_size, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > graphics_size ||
+        (size_t)item.decompressedByteCount > graphics_size - item.dataOffset)
+        return 0;
+    layout = graphics + item.dataOffset;
+    layout_size = item.decompressedByteCount;
+    profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    if (!profile || !profile->runtime.party_state_valid ||
+        view->dm1InventoryChampionOrdinal <= 0 ||
+        view->dm1InventoryChampionOrdinal > profile->runtime.party_state.ChampionCount)
+        return 0;
+    {
+        const CSB_V1_Champion *champ =
+            &profile->runtime.party_state.Champions[view->dm1InventoryChampionOrdinal - 1];
+        const int english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
+        static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
+        for (unsigned i = 0; i < 3; ++i) {
+            const char *label = english ? labels[i] :
+                csb_v1_runtime_language_text_c700(&profile->runtime, 48u + i);
+            if (!label || !*label) return 0;
+            text_lengths[i] = strlen(label);
+            text_lengths[3u + i] = 7u; /* F0289: three digits, slash, three digits */
+        }
+        text_lengths[6] = strlen(champ->Name) + strlen(champ->Title) +
+            (champ->Title[0] != ',' && champ->Title[0] != ';' &&
+             champ->Title[0] != '-' ? 1u : 0u);
+        {
+            const char *load = english ? "LOAD " :
+                csb_v1_runtime_language_text_c700(&profile->runtime, 36u);
+            if (!load || !*load) return 0;
+            text_lengths[7] = strlen(load);
+        }
+        /* CHAMDRAW.C F0292 formats load, decimal separator, maximum
+         * and unit here. Allow at most 16 characters for the localized
+         * numeric field, leaving the rest of the backdrop checked. */
+        text_lengths[8] = 16u;
+    }
+    if (!amiga_layout_record(layout, layout_size, 3u, &type, &parent, &x, &y) ||
+        type != 9u || parent != 0u || x != 224 || y != 136 ||
+        !amiga_layout_record(layout, layout_size, 4u, &type, &parent, &x, &y) ||
+        type != 1u || parent != 3u || x != 0 || y != 0 ||
+        !amiga_layout_record(layout, layout_size, 100u, &type, &parent,
+                             &panel_w, &panel_h) ||
+        type != 9u || parent != 4u || panel_w != 144 || panel_h != 73 ||
+        !amiga_layout_record(layout, layout_size, 101u, &type, &parent,
+                             &panel_cx, &panel_cy) || type != 0u || parent != 100u ||
+        !amiga_layout_record(layout, layout_size, 105u, &type, &parent, &x, &y) ||
+        type != 9u || parent != 4u || x != 16 || y != 16) return 0;
+    panel_x = panel_cx - ((panel_w + 1) >> 1);
+    panel_y = panel_cy - ((panel_h + 1) >> 1);
+    if (panel_x < 0 || panel_y < 0 || panel_x + panel_w > 224 ||
+        panel_y + panel_h > 136) return 0;
+    for (int i = 0; i < 30; ++i) {
+        if (!amiga_layout_record(layout, layout_size, 507u + (unsigned)i,
+                                 &type, &parent, &x, &y) ||
+            type != 1u || parent != 105u || x < 0 || y < 0 ||
+            x + 16 > 224 || y + 16 > 136) return 0;
+        slot_x[i] = x;
+        slot_y[i] = y;
+    }
+    /* Resolve text zones once, then use their source anchors for masking. */
+    for (unsigned i = 0; i < 9; ++i) {
+        if (amiga_c017_text_rect(layout, layout_size, text_zones[i],
+                                text_lengths[i], &text_rects[i]) != 1) return 0;
+    }
+    for (int row = 0; row < 136; ++row) {
+        for (int col = 0; col < 224; ++col) {
+            int covered = col >= panel_x && col < panel_x + panel_w &&
+                          row >= panel_y && row < panel_y + panel_h;
+            for (int i = 0; i < 30 && !covered; ++i) {
+                /* F0291's first six slot borders extend one pixel. */
+                const int margin = i < 6 ? 1 : 0;
+                covered = col >= slot_x[i] - margin &&
+                          col < slot_x[i] + 16 + margin &&
+                          row >= slot_y[i] - margin &&
+                          row < slot_y[i] + 16 + margin;
+            }
+            for (unsigned i = 0; i < 9 && !covered; ++i) {
+                /* Text is drawn over the backdrop by F0347/F0292. */
+                covered = col >= text_rects[i].left && col <= text_rects[i].right &&
+                          row >= text_rects[i].top && row <= text_rects[i].bottom;
+            }
+            if (covered) continue;
+            ++compared;
+            if ((frame[(row + 33) * 320 + col] & 15u) !=
+                c017->pixels[row * 224 + col]) return 0;
+        }
+    }
+    /* Reject a corrupt layout that masks nearly the whole source image. */
+    return compared >= 8000;
+}
+
 static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
                                                       const char *label)
 {
@@ -3369,11 +3557,7 @@ static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
     c017 = M11_AssetLoader_Load(&view->assetLoader, 17u);
     expect_true(c017 && c017->loaded && c017->pixels &&
                     c017->width == 224u && c017->height == 136u &&
-                    frame_region_matches_bitmap(framebuffer, 320, 0, 33,
-                                                c017->pixels, c017->width,
-                                                c017->height) &&
-                    frame_rect_is_color(framebuffer, 224, 33, 96, 136, 0u) &&
-                    frame_rect_is_color(framebuffer, 0, 0, 320, 33, 0u),
+                    amiga_c017_background_matches(view, framebuffer, c017),
                 label);
     expect_true(M11_GameView_ToggleInventoryPanel(view) == 0,
                 "Amiga inventory command restores C013 source surface");

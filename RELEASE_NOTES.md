@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga original-media tests for sprite coordinates, credits fades, inventory composition and recruitment order.
+
 - Preserve the CSB FM Towns switch page during its language wait.
 - Correct CSB F31J inventory ASCII baselines and F31E/J armour attributes.
 

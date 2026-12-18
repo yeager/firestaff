@@ -3997,3 +3997,20 @@ A focused original-media probe covered the wait and both language pages.
 F31J inventory ASCII uses the source Y-minus-four baseline. F31E/J armour
 uses the DEFS.H broken bit. Focused red/green tests passed. Full linked
 FM Towns original-media integration remains open.
+
+
+## CSB Amiga original-media handoff verification
+
+A consistent target-limited M11 build on trv2 passed the focused handoff
+suite for A31M and A33 (434 checks each), A35M (402), and A35E (283).
+A31E passed 164 checks using verified graphics from a modified disk.
+These totals exclude reported skips. The suite required the configured
+Swedish catalog path. The earlier mixed-library run is not evidence.
+
+The F0115 test now uses screen coordinates once. C005 checks the
+source fade before accepting further input. C017 is checked outside
+independently resolved native panel, slot and text rectangles, with
+separate overlay checks. Inventory checks run after recruitment, as F0355
+requires a living champion. C545 verifies the no-op for an already active
+food panel and checks a transition from a native scroll when available.
+These checks do not establish complete visual parity.
