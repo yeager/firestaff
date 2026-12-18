@@ -7,6 +7,28 @@
 #include "theron_v1_host_pointer_pad.h"
 
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
+/* Read-only architectural snapshot. Phase names describe the current owner,
+ * including an IRQ borrowing that owner's CPU. Validity is explicit so a
+ * failed handoff never exposes an obsolete CPU. */
+typedef enum {
+    THERON_NATIVE_PHASE_UNKNOWN=0, THERON_NATIVE_PHASE_POWER,
+    THERON_NATIVE_PHASE_GAME, THERON_NATIVE_PHASE_STARTUP,
+    THERON_NATIVE_PHASE_COLORS, THERON_NATIVE_PHASE_BM,
+    THERON_NATIVE_PHASE_BM_WAIT, THERON_NATIVE_PHASE_CD,
+    THERON_NATIVE_PHASE_LOADED, THERON_NATIVE_PHASE_LOADED_DRAIN,
+    THERON_NATIVE_PHASE_RAM_IRQ
+} TheronV1NativePhase;
+typedef struct {
+    TheronV1ColdCpu cpu;
+    uint8_t mpr[8];
+    TheronV1NativePhase phase;
+    uint16_t vector;
+    bool cpu_valid,phase_valid,irq_active,boundary,failed;
+} TheronV1NativeSnapshot;
+
+/* Inspect live registers and ownership without reading the emulated bus. */
+bool theron_v1_native_boot_bridge_snapshot(const TheronV1NativeBootBridge *,
+    TheronV1NativeSnapshot *);
 typedef enum {
     THERON_BOOT_BRIDGE_ERROR=-1,
     THERON_BOOT_BRIDGE_STEP=0,

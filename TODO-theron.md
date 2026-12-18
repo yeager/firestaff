@@ -3450,3 +3450,6 @@ Continue native startup at the $42F2 stage-parameter call. Verify the remaining 
 
 Verify native JP/US gameplay after the CD and startup handoffs. The Japanese
 drive Q model has no physical SUB or SBI data to validate against.
+
+Continue the live $42F8 handoff after the regional palette upload. Verify dungeon rendering and keyboard and mouse play on original JP
+and US media. Use the native debug snapshot to inspect remaining stops.

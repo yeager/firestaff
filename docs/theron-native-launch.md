@@ -555,3 +555,18 @@ physical click if the source cursor disappears. Release the button to begin
 a new press.
 The $532B flag handlers and regional bank-clear wrapper now return to the
 $42D3 stage parameter reader, which reaches $42F2 on JP and US.
+
+The $42F2 stage-parameter call now executes the live $4BD2/$4EF4 service
+and the $3879 indexed path with their original caller frames. The paired
+held-Run and Button I tests reach $42F8 on JP and US after the regional
+work-area clear and VCE palette upload. Further scene execution
+and playable dungeon verification remain open.
+
+The PSG uses the PCE Fast balance scale and attenuation table. Noise clocks
+continue independently of channel output selection, and LFO modulation uses
+the source depth and divider rules. Focused tests cover the full combination
+of channel and stereo balance values, noise continuity and LFO timing.
+
+With `--debug`, a native stop reports the live phase, CPU registers and MPRs
+when available. The snapshot reads architectural state without advancing
+the bus or device clocks.

@@ -14535,3 +14535,13 @@ VDC burst mode now latches before the first active line and publishes VCE
 $100 throughout the latched frame.
 The $532B flag handlers, regional $74F2/$74F4 bank clear and $42D3 stage
 parameter reader now reach $42F2 on original JP and US media.
+
+## 2026-12-18 — continue the stage parameter service
+
+- Execute the $42F2 call through the $4BD2/$4EF4 service and $3879 indexed
+  path with live caller frames on JP and US.
+- Execute the regional stage palette work-area clear and VCE upload through
+  $42F8 on JP and US.
+- Match the PSG balance scale, noise clocking and LFO divider to the PCE Fast
+  reference. Add focused regression coverage.
+- Expose read-only native CPU and MPR snapshots in debug stop diagnostics.

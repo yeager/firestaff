@@ -17,53 +17,50 @@
 #include "theron_v1_psg.h"
 #include <string.h>
 
-/* Each step attenuates by 1.5 dB. The DAC silences at 60 dB. */
-static const double attenuation[40]={
+/* PCE Fast psg.cpp:165-216, PCEFast_PSG::GetVL maps each 4-bit balance through
+ * scale_tab before combining it with the 5-bit channel volume.
+ * Its dbtable uses 2^(-reduction/4), with reduction 31 silent. */
+static const uint8_t balance_scale[16]={
+    0,3,5,7,9,11,13,15,16,19,21,23,25,27,29,31
+};
+static const double attenuation[32]={
     1,
-    0.841395141645,
-    0.707945784384,
-    0.595662143529,
-    0.501187233627,
-    0.421696503429,
-    0.354813389234,
-    0.298538261892,
-    0.251188643151,
-    0.211348903984,
-    0.177827941004,
-    0.149623565609,
-    0.125892541179,
-    0.105925372518,
-    0.0891250938134,
-    0.0749894209332,
-    0.063095734448,
-    0.0530884444231,
-    0.0446683592151,
-    0.0375837404288,
-    0.0316227766017,
-    0.026607250598,
-    0.0223872113857,
-    0.0188364908949,
-    0.0158489319246,
-    0.0133352143216,
-    0.011220184543,
-    0.00944060876286,
-    0.00794328234724,
-    0.00668343917569,
-    0.0056234132519,
-    0.00473151258961,
-    0.00398107170553,
-    0.00334965439158,
-    0.00281838293126,
-    0.00237137370566,
-    0.00199526231497,
-    0.00167880401812,
-    0.00141253754462,
-    0.00118850222744,
+    0.840896415253715,
+    0.707106781186548,
+    0.594603557501361,
+    0.5,
+    0.420448207626857,
+    0.353553390593274,
+    0.29730177875068,
+    0.25,
+    0.210224103813429,
+    0.176776695296637,
+    0.14865088937534,
+    0.125,
+    0.105112051906714,
+    0.0883883476483184,
+    0.0743254446876701,
+    0.0625,
+    0.0525560259533572,
+    0.0441941738241592,
+    0.037162722343835,
+    0.03125,
+    0.0262780129766786,
+    0.0220970869120796,
+    0.0185813611719175,
+    0.015625,
+    0.0131390064883393,
+    0.0110485434560398,
+    0.00929068058595876,
+    0.0078125,
+    0.00656950324416964,
+    0.0055242717280199,
+    0,
 };
 static int sample_channel(const TheronV1PsgChannel *c)
 {
-    if (c->control&0x40u) return (int)c->dda_sample-16;
     if (c->noise_control&0x80u) return c->noise_out ? 15 : -16;
+    if (c->control&0x40u) return (int)c->dda_sample-16;
     return (int)c->wave[c->phase]-16;
 }
 void theron_v1_psg_init(TheronV1Psg *p)
@@ -73,6 +70,7 @@ void theron_v1_psg_init(TheronV1Psg *p)
     for (unsigned i=0;i<6;i++) {
         p->channel[i].lfsr=1;
         p->channel[i].noise_timer=1;
+        p->channel[i].noise_out=1;
     }
 }
 bool theron_v1_psg_write(TheronV1Psg *p,uint16_t offset,uint8_t v)
@@ -104,54 +102,75 @@ bool theron_v1_psg_write(TheronV1Psg *p,uint16_t offset,uint8_t v)
         break;
     case 7: if (c && p->selected>=4u) c->noise_control=v&0x9fu; break;
     case 8: p->lfo_frequency=v; break;
-    case 9: p->lfo_control=v; break;
+    case 9:
+        if (v&0x80u) {
+            TheronV1PsgChannel *b=&p->channel[1];
+            b->phase=0;
+            uint32_t divider=b->period ? b->period : 4096u;
+            if (p->lfo_control&3u) divider*=p->lfo_frequency ? p->lfo_frequency : 256u;
+            b->timer=divider-1u;
+        }
+        p->lfo_control=v;
+        break;
     default: break; /* Unconnected register addresses. */
     }
     return true;
 }
-static void advance_channel(TheronV1PsgChannel *c,uint32_t clocks,uint16_t period)
+static void advance_channel(TheronV1PsgChannel *c,uint32_t clocks,uint32_t period)
 {
     if (!(c->control&0x80u) || (c->control&0x40u) || !clocks) return;
-    if (c->noise_control&0x80u) {
-        unsigned n=31u-(c->noise_control&31u);
-        uint32_t divider=n ? n*64u : 32u;
-        while (clocks>=c->noise_timer) {
-            clocks-=c->noise_timer;
-            uint32_t x=c->lfsr;
-            uint32_t bit=(x^(x>>1)^(x>>11)^(x>>12)^(x>>17))&1u;
-            c->lfsr=(x>>1)|(bit<<17);
-            c->noise_out=c->lfsr&1u;
-            c->noise_timer=divider;
-        }
-        c->noise_timer-=clocks;
-        return;
-    }
     if (clocks<=c->timer) { c->timer-=clocks; return; }
     uint32_t divider=period ? period : 4096u;
     uint32_t rest=clocks-((uint32_t)c->timer+1u);
     c->phase=(c->phase+1u+rest/divider)&31u;
-    c->timer=(uint16_t)(divider-1u-rest%divider);
+    c->timer=divider-1u-rest%divider;
+}
+/* PCE Fast RunChannel clocks the noise generators on channels 4 and 5
+ * regardless of channel enable, DDA, or noise output selection. Waveform
+ * counters continue independently when noise overrides the output. */
+static void advance_noise(TheronV1PsgChannel *c,uint32_t clocks)
+{
+    unsigned n=31u-(c->noise_control&31u);
+    uint32_t divider=n ? n*64u : 32u;
+    while (clocks>=c->noise_timer) {
+        clocks-=c->noise_timer;
+        uint32_t x=c->lfsr;
+        uint32_t bit=(x^(x>>1)^(x>>11)^(x>>12)^(x>>17))&1u;
+        c->lfsr=(x>>1)|(bit<<17);
+        c->noise_out=c->lfsr&1u;
+        c->noise_timer=divider;
+    }
+    c->noise_timer-=clocks;
 }
 void theron_v1_psg_advance(TheronV1Psg *p,uint32_t clocks)
 {
     if (!p) return;
-    bool lfo=!(p->lfo_control&0x80u) && (p->lfo_control&3u);
+    advance_noise(&p->channel[4],clocks);
+    advance_noise(&p->channel[5],clocks);
+    bool lfo=(p->lfo_control&3u)!=0;
+    bool hold=(p->lfo_control&0x80u)!=0;
     if (!lfo) {
-        for (unsigned i=0;i<6;i++) advance_channel(&p->channel[i],clocks,p->channel[i].period);
+        for (unsigned i=0;i<6;i++)
+            if (i!=1u || !hold) advance_channel(&p->channel[i],clocks,p->channel[i].period);
         return;
     }
-    /* Channel 2 changes the effective divider of channel 1. Split at
-     * channel 2 waveform transitions so each interval uses its live sample. */
-    static const unsigned shift[4]={0,0,4,8};
+    /* PCE Fast RecalcFreqCache: depth shifts 0, 2, 4, with
+     * the modulator divider multiplied by LFO frequency (0 means 256).
+     * Trigger holds the modulator; its last sample still sets channel 0. */
+    static const unsigned shift[4]={0,0,2,4};
     while (clocks) {
         TheronV1PsgChannel *a=&p->channel[0],*b=&p->channel[1];
         uint32_t part=clocks;
-        if ((b->control&0xc0u)==0x80u && part>(uint32_t)b->timer+1u)
-            part=(uint32_t)b->timer+1u;
+        bool moving=!hold && (b->control&0xc0u)==0x80u;
+        if (moving && part>b->timer+1u) part=b->timer+1u;
         uint16_t period=(uint16_t)((a->period+
             (uint32_t)(sample_channel(b)*(1<<shift[p->lfo_control&3u])))&0xfffu);
         advance_channel(a,part,period);
-        advance_channel(b,part,p->lfo_frequency);
+        if (!hold) {
+            uint32_t divider=b->period ? b->period : 4096u;
+            divider*=p->lfo_frequency ? p->lfo_frequency : 256u;
+            advance_channel(b,part,divider);
+        }
         for (unsigned i=2;i<6;i++) advance_channel(&p->channel[i],part,p->channel[i].period);
         clocks-=part;
     }
@@ -162,13 +181,15 @@ void theron_v1_psg_sample(const TheronV1Psg *p,int16_t *left,int16_t *right)
     double l=0,r=0;
     if (p) for (unsigned i=0;i<6;i++) {
         const TheronV1PsgChannel *c=&p->channel[i];
-        if (!(c->control&0x80u) || (i==1u && !(p->lfo_control&0x80u) && (p->lfo_control&3u))) continue;
+        if (!(c->control&0x80u)) continue;
         unsigned vol=31u-(c->control&31u);
-        unsigned al=vol+15u-(c->balance>>4)+15u-(p->balance>>4);
-        unsigned ar=vol+15u-(c->balance&15u)+15u-(p->balance&15u);
+        unsigned al=vol+31u-balance_scale[c->balance>>4]+31u-balance_scale[p->balance>>4];
+        unsigned ar=vol+31u-balance_scale[c->balance&15u]+31u-balance_scale[p->balance&15u];
+        if (al>31u) al=31u;
+        if (ar>31u) ar=31u;
         int sample=sample_channel(c);
-        if (al<40u) l+=sample*attenuation[al];
-        if (ar<40u) r+=sample*attenuation[ar];
+        l+=sample*attenuation[al];
+        r+=sample*attenuation[ar];
     }
     *left=(int16_t)(l*(32767.0/96.0));
     *right=(int16_t)(r*(32767.0/96.0));

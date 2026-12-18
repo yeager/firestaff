@@ -279,6 +279,42 @@ static void m11_theron_native_audio(M11_TheronNativeOwner *o)
         }
     } while (n);
 }
+static const char *m11_theron_native_phase_name(TheronV1NativePhase phase)
+{
+    switch (phase) {
+    case THERON_NATIVE_PHASE_POWER: return "power";
+    case THERON_NATIVE_PHASE_GAME: return "game";
+    case THERON_NATIVE_PHASE_STARTUP: return "startup";
+    case THERON_NATIVE_PHASE_COLORS: return "colors";
+    case THERON_NATIVE_PHASE_BM: return "backup";
+    case THERON_NATIVE_PHASE_BM_WAIT: return "backup-wait";
+    case THERON_NATIVE_PHASE_CD: return "cd";
+    case THERON_NATIVE_PHASE_LOADED: return "loaded";
+    case THERON_NATIVE_PHASE_LOADED_DRAIN: return "loaded-drain";
+    case THERON_NATIVE_PHASE_RAM_IRQ: return "ram-irq";
+    default: return "unknown";
+    }
+}
+
+static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
+{
+    TheronV1NativeSnapshot s;
+    if (!theron_v1_native_frontend_snapshot(session,&s)) {
+        fprintf(stderr,"firestaff: theron-native-stop snapshot=unavailable\n");
+        return;
+    }
+    fprintf(stderr,"firestaff: theron-native-stop phase=%s irq=%u boundary=%u failed=%u vector=%04x",
+        s.phase_valid ? m11_theron_native_phase_name(s.phase) : "unknown",
+        (unsigned)s.irq_active,(unsigned)s.boundary,(unsigned)s.failed,(unsigned)s.vector);
+    if (s.cpu_valid) {
+        fprintf(stderr," PC=%04x A=%02x X=%02x Y=%02x P=%02x SP=%02x MPR=",
+            (unsigned)s.cpu.pc,(unsigned)s.cpu.a,(unsigned)s.cpu.x,(unsigned)s.cpu.y,
+            (unsigned)s.cpu.p,(unsigned)s.cpu.sp);
+        for (unsigned i=0;i<8;i++) fprintf(stderr,"%s%02x",i ? "," : "",(unsigned)s.mpr[i]);
+    } else fprintf(stderr," CPU=unavailable");
+    fputc('\n',stderr);
+}
+
 bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
 {
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
@@ -313,6 +349,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
             return true;
         }
         o->stopped=true;
+        if (v->debugMovementTraceEnabled) m11_theron_native_debug_stop(o->session);
         fprintf(stderr,"Theron: native session stopped (%d, PC %04x, vector %04x)\n",
             (int)r,theron_v1_native_frontend_pc(o->session),
             theron_v1_native_frontend_vector(o->session));

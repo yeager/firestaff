@@ -361,6 +361,32 @@ uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *s)
 
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *s)
 { return s ? s->vector : 0; }
+bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
+    TheronV1NativeSnapshot *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeSnapshot){0};
+    if (!s) return false;
+    bool available=false;
+    if (s->bridge) {
+        available=theron_v1_native_boot_bridge_snapshot(s->bridge,out);
+    } else {
+        if (s->machine.bound) {
+            out->phase=THERON_NATIVE_PHASE_POWER; out->phase_valid=true;
+        }
+        if (s->power.bound && s->power.bus.bound && !s->power.handed_off) {
+            out->cpu=s->power.cpu; memcpy(out->mpr,s->power.bus.mpr,sizeof out->mpr);
+            out->cpu_valid=true;
+        }
+        out->irq_active=s->machine.irq_depth!=0;
+        available=out->cpu_valid || out->phase_valid;
+    }
+    out->boundary=out->boundary || s->boundary;
+    out->failed=out->failed || s->failed;
+    if (s->boundary) out->vector=s->vector;
+    return available;
+}
+
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *s)
 {
     if (!s) return 0;

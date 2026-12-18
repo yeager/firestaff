@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Advance native Theron stage parameters and improve PSG balance, noise and LFO timing.
+
+- Report live native Theron CPU and bank state when a debug session stops.
+
 - Advance Theron sprite flags and stage parameters through their live banked source paths.
 
 - Correct native Theron VDC burst-mode timing and backdrop selection.

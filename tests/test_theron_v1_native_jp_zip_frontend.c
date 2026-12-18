@@ -156,8 +156,34 @@ static void check_pointer_button_latch(void)
     assert(sample_pointer_pad_at(&s,0,valid)==0);
 }
 
+static void check_debug_snapshot(void)
+{
+    TheronV1NativeSnapshot snap;
+    memset(&snap,0xa5,sizeof snap);
+    assert(!theron_v1_native_frontend_snapshot(NULL,&snap));
+    assert(!snap.cpu_valid && !snap.phase_valid && !snap.boundary && !snap.failed);
+    assert(!theron_v1_native_frontend_snapshot(NULL,NULL));
+    assert(!theron_v1_native_boot_bridge_snapshot(NULL,&snap));
+    TheronV1NativeFrontend s={0};
+    assert(!theron_v1_native_frontend_snapshot(&s,&snap));
+    s.machine.bound=true; s.power.bound=true; s.power.bus.bound=true;
+    s.power.cpu=(TheronV1ColdCpu){.pc=0x4567,.a=1,.x=2,.y=3,.p=4,.sp=5};
+    for (unsigned i=0;i<8;i++) s.power.bus.mpr[i]=(uint8_t)(0x80u+i);
+    s.boundary=true; s.vector=0x1234; s.machine.irq_depth=1;
+    assert(theron_v1_native_frontend_snapshot(&s,&snap));
+    assert(snap.cpu_valid && snap.phase_valid && snap.phase==THERON_NATIVE_PHASE_POWER);
+    assert(snap.cpu.pc==0x4567 && snap.cpu.a==1 && snap.cpu.x==2 &&
+        snap.cpu.y==3 && snap.cpu.p==4 && snap.cpu.sp==5);
+    assert(snap.irq_active && snap.boundary && snap.vector==0x1234);
+    for (unsigned i=0;i<8;i++) assert(snap.mpr[i]==0x80u+i);
+    s.power.handed_off=true;
+    assert(theron_v1_native_frontend_snapshot(&s,&snap) && !snap.cpu_valid);
+    assert(s.power.cpu.pc==0x4567 && s.power.bus.mpr[7]==0x87);
+}
+
 int main(int argc,char **argv)
 {
+    check_debug_snapshot();
     check_pointer_without_cursor();
     check_pointer_button_latch();
     if (argc==2 && !strcmp(argv[1],"--pointer-only")) return 0;

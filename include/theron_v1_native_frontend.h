@@ -77,6 +77,11 @@ size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t f
 /* Number of live guest PSG writes observed since power-on. */
 uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *);
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
+/* Read-only live CPU and phase snapshot, also available after a stop.
+ * False means no valid owner is available. The output is always initialized
+ * when non-null. No bus reads or clock advances are performed. */
+bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
+    TheronV1NativeSnapshot *);
 /* Live logical CPU address, including after a boundary or failed step. */
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *);
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *);

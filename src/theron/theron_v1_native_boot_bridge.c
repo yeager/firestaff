@@ -746,6 +746,34 @@ bool theron_v1_native_boot_bridge_next_frame(TheronV1NativeBootBridge *b)
 }
 TheronV1NativeColdStage2 *theron_v1_native_boot_bridge_stage(TheronV1NativeBootBridge *b)
 { return b ? &b->stage : NULL; }
+bool theron_v1_native_boot_bridge_snapshot(const TheronV1NativeBootBridge *b,
+    TheronV1NativeSnapshot *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeSnapshot){0};
+    if (!b) return false;
+    static const TheronV1NativePhase phases[]={
+        [BOOT_GAME]=THERON_NATIVE_PHASE_GAME, [BOOT_STARTUP]=THERON_NATIVE_PHASE_STARTUP,
+        [BOOT_COLORS]=THERON_NATIVE_PHASE_COLORS, [BOOT_BM]=THERON_NATIVE_PHASE_BM,
+        [BOOT_BM_WAIT]=THERON_NATIVE_PHASE_BM_WAIT, [BOOT_CD]=THERON_NATIVE_PHASE_CD,
+        [BOOT_LOADED]=THERON_NATIVE_PHASE_LOADED,
+        [BOOT_LOADED_DRAIN]=THERON_NATIVE_PHASE_LOADED_DRAIN,
+        [BOOT_RAM_IRQ]=THERON_NATIVE_PHASE_RAM_IRQ
+    };
+    if (b->phase<sizeof phases/sizeof phases[0] &&
+        phases[b->phase]!=THERON_NATIVE_PHASE_UNKNOWN) {
+        out->phase=phases[b->phase]; out->phase_valid=true;
+    }
+    const TheronV1SceneColdHost *h=&b->stage.runtime.host;
+    if (h->bound && h->bus.bound) {
+        out->cpu=h->cpu; memcpy(out->mpr,h->bus.mpr,sizeof out->mpr);
+        out->cpu_valid=true;
+    }
+    out->irq_active=b->irq_active || b->phase==BOOT_RAM_IRQ;
+    out->boundary=b->boundary; out->failed=b->failed; out->vector=b->vector;
+    return out->cpu_valid || out->phase_valid;
+}
+
 TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1NativeBootBridge *b)
 {
     if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME ||

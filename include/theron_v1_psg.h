@@ -6,7 +6,8 @@
 /* HuC6280 PSG state. Advance in PSG clocks (master clock / 6).
  * Register writes take effect at the caller's current clock boundary. */
 typedef struct {
-    uint16_t period, timer;
+    uint16_t period;
+    uint32_t timer;
     uint8_t phase, wave[32], write_index, control, balance, dda_sample;
     uint8_t noise_control, noise_out;
     uint32_t noise_timer, lfsr;
