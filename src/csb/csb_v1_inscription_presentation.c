@@ -2016,8 +2016,8 @@ int csb_v1_unreadable_inscription_shift(
     int view_wall_index, int line_count, int raster_width,
     int *out_shift_x, int *out_shift_y)
 {
-    static const unsigned char increment[15] = {
-        0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4
+    static const unsigned char increment[14] = {
+        0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4
     };
     static const unsigned char g0204[15] = {
         5, 8, 13, 7, 13, 20, 5, 12, 19, 10, 17, 27, 11, 22, 33
@@ -2026,7 +2026,9 @@ int csb_v1_unreadable_inscription_shift(
     if (!out_shift_x || !out_shift_y) return 0;
     *out_shift_x = 0;
     *out_shift_y = 0;
-    if (view_wall_index < 0 || view_wall_index > 14 ||
+    /* ReDMCSB DUNVIEW.C G0190 has 14 entries. M587 D1C front
+     * uses its separate readable inscription path before the plaque pass. */
+    if (view_wall_index < 0 || view_wall_index >= 14 ||
         line_count < 1 || line_count > 3 || raster_width <= 0) return 0;
     index = (int)increment[view_wall_index] * 3 + line_count - 1;
     if (index < 0 || index >= 15) return 0;
@@ -2099,7 +2101,9 @@ int csb_v1_wall_aspect_inscription_receipt(
     out->map_y = map_y;
     out->selected_text_thing = selected;
     out->line_count = lines;
-    if (lines < 4) {
+    /* F0107 handles M587 D1C front with M648 and a wall patch.
+     * It never indexes G0190 or sets the unreadable-plaque shift. */
+    if (lines < 4 && view_wall_index != DM1_V1_VIEW_WALL_D1C_FRONT_PC34) {
         int shift_x, shift_y;
         if (!csb_v1_unreadable_inscription_shift(
                 view_wall_index, lines, 1, &shift_x, &shift_y)) {

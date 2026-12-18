@@ -1003,6 +1003,16 @@ int main(void)
     check(csb_v1_unreadable_inscription_shift(12, 2, 61, &shift_x, &shift_y) &&
           shift_x == 61 && shift_y == 22,
           "D1 side/front row uses G0190 increment four");
+    check(!csb_v1_unreadable_inscription_shift(
+              DM1_V1_VIEW_WALL_D1C_FRONT_PC34, 1, 53, &shift_x, &shift_y) &&
+          shift_x == 0 && shift_y == 0,
+          "M587 D1C front has no G0190 unreadable plaque entry");
+    make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+    check(csb_v1_wall_aspect_inscription_receipt(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt) &&
+          receipt.line_count == 1 && !receipt.unreadable_shift_x_is_raster_width &&
+          receipt.unreadable_shift_y == 0,
+          "M587 D1C front retains readable text without plaque shift");
     check(!csb_v1_unreadable_inscription_shift(7, 4, 53, &shift_x, &shift_y) &&
           shift_x == 0 && shift_y == 0,
           "four-line plaque does not set MASK0x4000 shifts");
