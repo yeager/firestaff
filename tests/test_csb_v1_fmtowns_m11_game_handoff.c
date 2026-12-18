@@ -4025,14 +4025,12 @@ int main(void)
               "F31 last strip waits three source ticks");
         CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
                   csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  final_frame == 1,
-              "F31 publishes the unobstructed final page");
-        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
                   csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 2 &&
-                  final_frame == 2,
-              "F31 final page waits three source ticks before handoff");
+                  final_frame == 1,
+              "F31 presents the final page and immediately enters the sound wait");
+        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 2 &&
+                  final_frame == 1,
+              "F31 retains the final page while sound drains");
     }
 
     if (language_name && strcmp(language_name, "ja") == 0) {

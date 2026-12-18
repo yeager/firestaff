@@ -22,22 +22,28 @@ int main(void)
         s->csbState.startup_entrance_dismissed = 0;
         s->csbFmtownsTimerAAccumulatorUs = 0;
         s->csbFmtownsFrameTimerARemaining = 0;
+        s->csbFmtownsEntranceFinalFrame = 0;
         if (M11_GameView_IdleTickIntervalMs(s, 100) != 16u) ++failures;
-        int final_frame_seen = 0;
-        for (unsigned int host = 1; host <= 118; ++host) {
+        int finished = 0;
+        for (unsigned int host = 1; host <= 125; ++host) {
+            /* F0438 waits three G0317 ticks after each composite,
+             * including the unobstructed final page, before F0710. */
             unsigned int source = host * 16000u / 16632u;
-            int expected = source < 20u ? 0 : 1 + (int)((source - 20u) / 3u);
+            int expected = source < 20u ? 0 :
+                source >= 110u ? 31 : 1 + (int)((source - 20u) / 3u);
             (void)M11_GameView_AdvanceIdleTick(s);
-            if (final_frame_seen) {
+            if (source >= 113u) {
                 if (s->csbState.startup_entrance_opening_active ||
                     s->csbState.startup_entrance_active) ++failures;
+                finished = 1;
                 break;
             }
             if (!s->csbState.startup_entrance_opening_active ||
-                s->csbState.startup_entrance_opening_step != expected) ++failures;
-            if (expected == 31) final_frame_seen = 1;
+                s->csbState.startup_entrance_opening_step != expected ||
+                s->csbFmtownsEntranceFinalFrame != 0)
+                ++failures;
         }
-        if (!final_frame_seen) ++failures;
+        if (!finished) ++failures;
     }
     fprintf(stderr, "F31 entrance clock failures: %d\n", failures);
     free(p); free(s);
