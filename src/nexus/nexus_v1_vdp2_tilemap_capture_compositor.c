@@ -1285,10 +1285,6 @@ static int compose_verified_priority_stack(
                 ++receipt.shadow_cases_unsupported;
                 goto cleanup;
             }
-            if (priority == 5U) {
-                ++receipt.color_calculation_cases_unsupported;
-                goto cleanup;
-            }
             ymir_stack_consider(plane, below, pixel, priority, 0U,
                 NEXUS_V1_VDP2_STACK_LAYER_VDP1,
                 ymir_rgb555_shift(read_vram16_ordered(
@@ -1315,6 +1311,18 @@ static int compose_verified_priority_stack(
                 STACK_REG(0x32U), nbg1_maps.cell_shift,
                 ((STACK_REG(0x28U) >> 12U) & 3U) ? 8U : 4U).attr;
             if (meta & 0x1000U) {
+                uint32_t lower = below->top_layer_buffer[pixel] == NEXUS_V1_VDP2_STACK_LAYER_EMPTY
+                    ? ymir_back_pixel(vdp2_vram, vdp2_registers, register_byte_order, pixel)
+                    : below->rgba_buffer[pixel];
+                plane->rgba_buffer[pixel] = ymir_add_rgb(plane->rgba_buffer[pixel], lower);
+            }
+        } else if (current == NEXUS_V1_VDP2_STACK_LAYER_VDP1) {
+            unsigned x = (unsigned)(pixel % NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+            unsigned y = (unsigned)(pixel / NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH);
+            unsigned sprite = read_be16(vdp1_framebuffer + ((size_t)y * 512U + x) * 2U);
+            /* SPCTL=0x1536 selects priority equality against 5. */
+            if (!(sprite & 0x8000U) && ymir_sprite_priority(vdp2_registers,
+                    (sprite >> 12U) & 7U) == 5U) {
                 uint32_t lower = below->top_layer_buffer[pixel] == NEXUS_V1_VDP2_STACK_LAYER_EMPTY
                     ? ymir_back_pixel(vdp2_vram, vdp2_registers, register_byte_order, pixel)
                     : below->rgba_buffer[pixel];

@@ -79,8 +79,9 @@ when extended character mode is disabled.
 NBG1 and NBG2 apply their respective CRAOFA offsets before wrapping CRAM
 addresses to the active word mode.
 The observed gameplay profile supports NBG1 per-character additive color
-calculation. The compositor retains the next visible layer for the addition
-and uses the back screen when no other layer is present.
+calculation and sprite palette pixels with priority 5. The compositor retains
+the next visible layer for the addition and uses the back screen when no other
+layer is present.
 The real-data regression also perturbs the scroll and map registers over
 authentic VRAM to exercise NBG0 fractional zoom, all four bitmap sizes, eight base selections, palette and CRAM
 offset combinations, all four map selectors, all supported plane sizes, both character sizes and both

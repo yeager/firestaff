@@ -105,6 +105,53 @@ done:
     return ok;
 }
 
+static int check_sprite_addition(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2CapturePlane *p0 = malloc(sizeof(*p0)), *p1 = malloc(sizeof(*p1)),
+                             *p2 = malloc(sizeof(*p2));
+    Nexus_V1_SceneVdp1WordSurface *sprites = malloc(sizeof(*sprites));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2Nbg0CapturePlaneReceipt r0;
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt r1;
+    Nexus_V1_Vdp2Nbg2CapturePlaneReceipt r2;
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint8_t selected[NEXUS_FB_W * NEXUS_FB_H] = {0};
+    unsigned i, checked = 0;
+    int ok = 0;
+    if (!p0 || !p1 || !p2 || !sprites || !frame) goto done;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = registers; input.registers_size = 512;
+    input.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_decode_nbg0(p0, &input, &r0) ||
+        !nexus_v1_vdp2_scene_decode_nbg1(p1, &input, &r1) ||
+        !nexus_v1_vdp2_scene_decode_nbg2(p2, &input, &r2)) goto done;
+    *sprites = *display;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        unsigned code = display->words[i] & 0x3ffU;
+        if (p0->index_buffer[i] && !p1->index_buffer[i] && !p2->index_buffer[i] && code != 0x3feU) {
+            /* Retag authentic sprite color codes with the observed priority-5 index. */
+            sprites->words[i] = (uint16_t)(0x5000U | code);
+            selected[i] = 1;
+        }
+    }
+    input.display = sprites;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (selected[i]) {
+        unsigned code = sprites->words[i] & 0x3ffU;
+        uint32_t top = shifted_rgb555(word_at(cram + code * 2U));
+        uint32_t lower = shifted_rgb555(word_at(cram + p0->index_buffer[i] * 2U));
+        if (frame->rgba[i] != saturated_rgb(top, lower)) goto done;
+        ++checked;
+    }
+    ok = checked > 0;
+done:
+    free(frame); free(sprites); free(p2); free(p1); free(p0);
+    return ok;
+}
+
 /* Independent two-word pattern-name address calculation for 1x1, 2x1
  * and 2x2 planes. Each page covers 512x512 output-space dots. */
 static unsigned expected_name_address(const uint8_t *regs, unsigned mapreg,
@@ -604,7 +651,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || (check_nbg1_addition(vram, cram, registers, display) &&
+        (capture_only || (check_sprite_addition(vram, cram, registers, display) &&
+                          check_nbg1_addition(vram, cram, registers, display) &&
                           check_one_word_patterns(vram, cram, registers, display) &&
                           check_nbg0_scroll(vram, cram, registers, display) &&
                           check_nbg1_scroll(vram, cram, registers, display) &&
