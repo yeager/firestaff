@@ -1948,7 +1948,9 @@ typedef struct M11_GameViewState {
      * before an independently admitted original game-save medium is read. */
     int csbFmtownsUtilityGameSourceDialogActive;
     int csbFmtownsUtilityGameSaveMediumDialogActive;
-    int csbFmtownsUtilityMissingCsbDialogActive;
+    /* Japanese C06 source selection: 0 chooser, 1 missing, 2 loading,
+     * 3 damaged. The loading state is serviced on the next idle tick. */
+    int csbFmtownsUtilityCsbDialogStage;
     /* CEDT001.C F7001's GAME / PORTRAIT / CANCEL dialog. */
     int csbFmtownsUtilitySaveDialogActive;
     /* CEDT001.C F7004's distinct GAME / PORTRAIT / CANCEL dialog. */

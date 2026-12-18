@@ -374,6 +374,15 @@ typedef struct {
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityMissingCsbReceipt;
 
+/* F7051's wait and damaged-save messages, owned by UTILJ. */
+typedef struct {
+    int valid;
+    uint8_t loading[44];
+    uint8_t damaged[25];
+    uint8_t ok[5];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityLoadStatusReceipt;
+
 typedef struct CSB_V1_FmtownsUtilityGameSourceReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;
@@ -601,6 +610,10 @@ int csb_v1_fmtowns_utility_menu_open(
     const CSB_V1_BootProfile *profile,
     CSB_V1_FmtownsSwitchLanguage language,
     CSB_V1_FmtownsUtilityMenuReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_load_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 
 int csb_v1_fmtowns_utility_missing_csb_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,

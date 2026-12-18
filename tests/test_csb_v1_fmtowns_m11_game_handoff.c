@@ -5018,6 +5018,33 @@ int main(void)
                   "F31J missing CSB retry dialog renders through TBIOS");
             free(pixels);
         }
+        {
+            CSB_V1_FmtownsUtilityLoadStatusReceipt status;
+            CHECK(csb_v1_fmtowns_utility_load_status_open(&utility_handoff, &status) &&
+                      status.valid && status.source_fnv1a ==
+                          (0xacf284c3u ^ 0xdd681d54u ^ 0x7405f6dbu),
+                  "F31J C06 loading and damaged messages bind verified UTILJ spans");
+            if (status.valid && fmtowns_bios_host_current_pc34()) {
+                uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+                CSB_V1_FmtownsUtilityRenderReceipt drawn;
+                uint32_t loading_hash = 0u;
+                if (pixels && csb_v1_fmtowns_utility_render_japanese_load_status(
+                        &utility_handoff, &status, 0, pixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn))
+                    loading_hash = drawn.pixel_fnv1a;
+                CHECK(loading_hash && csb_v1_fmtowns_utility_render_japanese_load_status(
+                          &utility_handoff, &status, 1, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                          drawn.valid && drawn.pixel_fnv1a != loading_hash &&
+                          pixels[252u * 640u + 160u] == 2u,
+                      "F31J loading and damaged dialogs render distinct native C06 surfaces");
+                free(pixels);
+            }
+            status.valid = 0;
+            CHECK(!csb_v1_fmtowns_utility_render_japanese_load_status(
+                      &utility_handoff, &status, 1, NULL, 0u, NULL),
+                  "F31J load status rejects unbound output");
+        }
         missing.valid = 0;
         CHECK(!csb_v1_fmtowns_utility_render_japanese_missing_csb(
                   &utility_handoff, &missing, NULL, 0u, NULL),

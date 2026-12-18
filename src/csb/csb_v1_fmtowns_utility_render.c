@@ -319,6 +319,42 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     return 1;
 }
 
+int csb_v1_fmtowns_utility_render_japanese_load_status(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int damaged,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
+{
+    CSB_V1_FmtownsUtilityRenderReceipt receipt;
+    memset(&receipt, 0, sizeof(receipt));
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !status || !status->valid || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
+                     C01_DARK_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_dialog_title(damaged ? status->damaged : status->loading,
+            damaged ? sizeof(status->damaged) : sizeof(status->loading),
+            damaged ? 8u : C15_WHITE, pixels)) return 0;
+    if (damaged &&
+        !c06_japanese_button((C06_Box){160, 475, 252, 287},
+                             status->ok, sizeof(status->ok) - 1u, pixels))
+        return 0;
+    receipt.valid = 1;
+    receipt.language = CSB_FMTOWNS_SWITCH_JAPANESE;
+    receipt.source_fnv1a = handoff->executable_fnv1a ^ status->source_fnv1a;
+    receipt.pixel_fnv1a = fnv1a(pixels,
+        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    receipt.source_evidence =
+        "ReDMCSB CEDTINCD.C F7051 and CEDTINC4.C F7072/F7074; "
+        "UTILJ.EXP G7071/G7082/G7060";
+    if (out_receipt) *out_receipt = receipt;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,

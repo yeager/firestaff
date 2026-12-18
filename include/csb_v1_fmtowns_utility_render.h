@@ -126,6 +126,13 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7051 draws G7071 while reading, then G7082 with OK on invalid data. */
+int csb_v1_fmtowns_utility_render_japanese_load_status(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int damaged,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+
 /* F7243 file-not-found retry/cancel dialog, rendered with F31J TBIOS glyphs. */
 int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
