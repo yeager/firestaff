@@ -15142,3 +15142,7 @@ nested return frames.
 The world-choice replay can also check the graphics pointer lookup after
 $54B3/$5439. The source-qualified command tail covers the $CD8F–$CDAB
 branches and the $C23F/$5332/$5337 calls in bounded tests.
+
+The world-choice caller resumes after the graphics lookup and writes the
+two source fields before the copy call. Regional live checks cover the
+nested caller frames through $5B70/$5AEE.

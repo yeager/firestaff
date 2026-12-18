@@ -1092,7 +1092,10 @@ service check to follow the live item return and stream caller through the
 JP $54B3 / US $5439 graphics call. The replay checks 18 ordered milestones
 and the physical pad reads. Add
 `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_GRAPHICS=1` to check 22 milestones
-through the graphics pointer lookup. Native movement remains unverified.
+through the graphics pointer lookup. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_FIELDS=1` to check 28 milestones
+through the returned graphics call and the field-copy call. Native movement
+remains unverified.
 
 The mapped-input probe can press Button I after the first zero poll using
 `FIRESTAFF_THERON_VERIFY_MAPPED_INPUT=1` with the mapped-stream probe.

@@ -12763,10 +12763,14 @@ static TheronV1LoadedEntryResult loaded_loop_list_copy_fields(
     uint8_t code[]={0xa0,0x04,0x82,0xbd,(uint8_t)field,(uint8_t)(field>>8),
         0x9d,0x8b,0x4f,0xe8,0x88,0xd0,0xf6,0x9c,0xd1,0x4f,0x60};
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
-        !dir_frame(b,cpu->sp,0,jp ? 0x5c53 : 0x5bd1) ||
-        !dir_frame(b,cpu->sp,3,jp ? 0x59e2 : 0x5960) ||
-        !dir_frame(b,cpu->sp,5,jp ? 0x578a : 0x5710) ||
-        !loaded_loop_outer(b,cpu->sp,11,jp ? 0x5729 : 0x56af) ||
+        !((dir_frame(b,cpu->sp,0,jp ? 0x5c53 : 0x5bd1) &&
+           dir_frame(b,cpu->sp,3,jp ? 0x59e2 : 0x5960) &&
+           dir_frame(b,cpu->sp,5,jp ? 0x578a : 0x5710) &&
+           loaded_loop_outer(b,cpu->sp,11,jp ? 0x5729 : 0x56af)) ||
+          (dir_frame(b,cpu->sp,0,jp ? 0x5b6f : 0x5aed) &&
+           dir_frame(b,cpu->sp,2,jp ? 0x5b46 : 0x5ac4) &&
+           dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) &&
+           loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af))) ||
         !loaded_cd_code_matches(b,base,code,sizeof code))
         return THERON_LOADED_ENTRY_INVALID;
 #define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
@@ -13665,8 +13669,12 @@ static TheronV1LoadedEntryResult loaded_loop_list_choice_output_prefix(
     uint16_t base=jp ? 0x5b53 : 0x5ad1;
     uint16_t caller=jp ? 0x5b46 : 0x5ac4;
     uint16_t target=jp ? 0x5ca7 : 0x5c25;
+    uint16_t field=jp ? 0x5ca2 : 0x5c20, copy=jp ? 0x5c77 : 0x5bf5;
     uint8_t code[]={0xa0,0x0e,0xb1,0x18,0xa8,0xb2,0x1a,0x91,0x0c,
-        0x20,(uint8_t)target,(uint8_t)(target>>8)};
+        0x20,(uint8_t)target,(uint8_t)(target>>8),
+        0xa0,0x02,0xb1,0x18,0x8d,(uint8_t)field,(uint8_t)(field>>8),
+        0xa0,0x01,0xb1,0x1a,0x8d,(uint8_t)(field+1u),(uint8_t)((field+1u)>>8),
+        0x20,(uint8_t)copy,(uint8_t)(copy>>8)};
     unsigned off=cpu ? (uint16_t)(cpu->pc-base) : 0xffffu;
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         !dir_frame(b,cpu->sp,0,caller) ||
@@ -13703,6 +13711,26 @@ static TheronV1LoadedEntryResult loaded_loop_list_choice_output_prefix(
         if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
             return THERON_LOADED_ENTRY_INVALID;
         c.pc=target; n=7; break;
+    }
+    case 12: case 19:
+        c.y=(off==12u) ? 2 : 1; nz(&c,c.y); c.pc+=2; n=2; break;
+    case 14: case 21: {
+        uint16_t zp=(off==14u) ? 0x2018 : 0x201a;
+        if (!theron_v1_scene_cold_bus_read(b,zp,&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(zp+1u),&hi) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 16: case 23:
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(field+(off==23u)),c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 26: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=copy; n=7; break;
     }
     default: return THERON_LOADED_ENTRY_INVALID;
     }
@@ -15559,8 +15587,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             dir_frame(b,cpu->sp,1,jp ? 0x578a : 0x5710) ||
             dir_frame(b,cpu->sp,0,jp ? 0x578a : 0x5710)))
             return loaded_loop_list_choice_output(b,cpu,cycles,jp);
-        jp=cpu->pc>=0x5b53u && cpu->pc<=0x5b5cu;
-        us=cpu->pc>=0x5ad1u && cpu->pc<=0x5adau;
+        jp=cpu->pc>=0x5b53u && cpu->pc<=0x5b6du;
+        us=cpu->pc>=0x5ad1u && cpu->pc<=0x5aebu;
         if ((jp || us) && dir_frame(b,cpu->sp,0,jp ? 0x5b46 : 0x5ac4))
             return loaded_loop_list_choice_output_prefix(b,cpu,cycles,jp);
     }
@@ -15715,7 +15743,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x5c77u && cpu->pc<=0x5c87u;
         bool us=cpu->pc>=0x5bf5u && cpu->pc<=0x5c05u;
-        if ((jp || us) && dir_frame(b,cpu->sp,0,jp ? 0x5c53 : 0x5bd1))
+        if ((jp || us) && (dir_frame(b,cpu->sp,0,jp ? 0x5c53 : 0x5bd1) ||
+            dir_frame(b,cpu->sp,0,jp ? 0x5b6f : 0x5aed)))
             return loaded_loop_list_copy_fields(b,cpu,cycles,jp);
     }
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
