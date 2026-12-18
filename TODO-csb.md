@@ -8,13 +8,10 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 ## CSB Atari rest-view verification
 
-Run the complete CSBWin HUD test with a clean build. The original-media test
-passes with current CSB, startup, input and M11 objects linked against older
-libraries. The mixed-library probe does not replace a clean build.
-
 Compare the complete Atari rest screen, including the overlapping HUD,
 against a matching original capture. The focused original-media check covers
-the unobscured viewport only.
+the unobscured viewport and verifies the source cache and wake glyphs. The
+consistent trv2 M11 handoff run passed 21,570 checks with one skip.
 
 ## CSB Amiga interactive presentation verification
 

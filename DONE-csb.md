@@ -4023,3 +4023,15 @@ eight VBlanks, and the entrance fade-in before sending input. The
 consistent trv2 test reached 21,557 passes with 12 failures and one
 skip after this correction. The remaining F0438 and HUD/rest checks
 are still under investigation.
+
+## CSB Atari ST native HUD and door assertions
+
+The consistent trv2 original-media handoff run passed 21,570 checks with
+one skip. The assertions now account for the source door pre-shift, HUD
+palette bank, Atari rank color and rest-screen overlays. The rest check
+separately verifies the retained viewport cache and WAKE UP glyphs. The
+source food-panel no-op and scroll-to-food transition are distinguished.
+
+The Atari statistics renderer now uses the shared source rank formatter,
+including the padded rank field. The formatter test covers all 60 rank and
+skill combinations. Full interactive visual parity remains unverified.

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve source rank spacing in CSB Atari statistics.
+- Correct CSB Atari original-media assertions for door crops, HUD colors, resting and food panels.
+
 - Check both CSB Atari startup fades at their source VBlank boundaries.
 
 - Correct CSB Amiga original-media tests for sprite coordinates, credits fades, inventory composition and recruitment order.
