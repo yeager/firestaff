@@ -99,3 +99,25 @@ $40F1 calls $447C. The source writes VCE entries $0CC=$000,
 $0CF=$1FF, $0DC=$007 and $0DF=$1FF through $0402–$0405,
 then returns to $40F4. The next $4438 call remains unsupported.
 Each LDA/STA is projected separately through the live video bus.
+
+## Stage initializer record scan and descriptor
+
+The $4C27 call selects index $0A in the $313F dispatcher and enters
+$34E1. The source loads $3001 into $37CC, calls $3A2C at $34E7,
+and retains the stage initializer and IRQ return frames. $3A2C uses
+the $3A1A helper to reset the zero-page pointer to $300B. The
+$3A2E scan then returns to $34EA with its carry result.
+
+The original JP and US Track 02 payloads supply the RAM instruction
+bytes for the focused test. With the unmodified empty list in that
+payload, the scan returns C set and $34EA branches to $3516. The
+clear-carry fallthrough is $34EC. The test enters $3518 separately
+with a controlled source-defined caller frame, executes $3315 and
+its nested helper through $352B, and checks both BCC outcomes using
+CPU flag inputs. The original empty input produces C set at $352B
+and continues to $352D. Execution beyond $352D is outside this test.
+
+Stack words and initial carry are controlled CPU inputs, not a
+captured gameplay state. The test checks altered source bytes, bank
+mappings and fixed return frames. The native caller retains ownership
+of instruction timing and interrupt arbitration.

@@ -859,3 +859,8 @@ $4C17 initializer, the $4F48 pointer lookup and the conditional $4EF4
 restoration. The $4F5E call dispatches through the live RAM table to $34E1.
 The bounded instruction verifier is `tools/theron/verify_huc6280_stage.py`.
 The stage dispatcher boundary remains open for gameplay and dungeon scanout.
+
+The $34E1 initializer now follows the $3A2C record scan and its return.
+The original empty list takes the $34EA carry branch. The separately tested
+$3518 path reaches $352D after the $3315 helper. The stage instruction
+verifier checks these paths with controlled CPU frames and original code bytes.

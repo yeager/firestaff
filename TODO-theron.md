@@ -3627,8 +3627,9 @@ The paired native stage-record probe returns to $3142 after AD_READ.
 Continue through the remaining source caller and verify dungeon scanout and
 keyboard and mouse movement against the original media. Other AD_READ
 destinations remain unsupported.
-# 2026-12-18 — continue after the stage dispatcher
+# 2026-12-18 — continue after the stage initializer
 
-Follow the $34E1 stage entry selected by the $4F5E caller. Verify the
-subsequent source calls and live dungeon scanout, then establish keyboard
-and mouse movement against the original editions.
+Continue the $352D call into $329B and the subsequent $3530 source call.
+The original empty-list path branches from $34EA to $3516. Verify the
+remaining initializer paths, live dungeon scanout, and keyboard and mouse
+movement against the original editions.

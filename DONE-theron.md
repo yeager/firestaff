@@ -14870,3 +14870,11 @@ The conditional restoration follows $4EF4 and its nested $3879 call before
 returning to $4A19. The $4F5E dispatcher checks the live $0A table entry.
 Original-track tests and the independent instruction checker cover the
 bounded paths and reject corrupted frames and bank mappings.
+
+## 2026-12-18 — follow the stage initializer and record scan
+
+The $34E1 initializer calls the shared $3A2C scan with its own saved-bank
+and return frames. The original empty list sets carry at $34EA. The native
+owners also cover the separately entered $3518 path through $3315 and the
+$352B branch to $352D. The instruction checker compares both branch inputs
+and rejects corrupted fixed frames and saved bank mappings.
