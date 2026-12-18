@@ -62524,6 +62524,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_switch.c")
         target_compile_options(test_csb_v1_fmtowns_switch PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME csb_v1_fmtowns_switch COMMAND test_csb_v1_fmtowns_switch)
+    add_test(NAME csb_v1_fmtowns_switch_input
+             COMMAND test_csb_v1_fmtowns_switch --input-only)
+    set_tests_properties(csb_v1_fmtowns_switch_input PROPERTIES
+        LABELS "csb;fmtowns;input;synthetic")
     set_tests_properties(csb_v1_fmtowns_switch PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;real_data;in-memory"
         ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
