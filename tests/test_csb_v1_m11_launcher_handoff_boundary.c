@@ -1789,7 +1789,8 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
                 anchor_x = placement->sprite_x + placement->sprite_w / 2;
                 anchor_y = placement->sprite_y + placement->sprite_h;
                 expected_left[index] = 48 + anchor_x - (int)sprite->width / 2;
-                expected_top[index] = 33 + anchor_y - (int)sprite->height;
+                /* sprite_y is already in screen coordinates. */
+                expected_top[index] = anchor_y - (int)sprite->height;
                 expected_right[index] = expected_left[index] +
                                         (int)sprite->width - 1;
                 expected_bottom[index] = expected_top[index] +
