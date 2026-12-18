@@ -4235,3 +4235,13 @@ Quit. The focused original-layout probe passes nine checks per language.
 The Amiga door rattle repeats at source steps 1, 21, 41 and 61. The timing
 test fails on the prior implementation and passes with the correction.
 Full interactive entrance verification remains open.
+
+## CSB FM Towns entrance presentation
+
+The native entrance command now passes through the boot runtime bridge so
+that opening and handoff receive the staged source plan. The last F0438
+composite enters the F0710 sound wait without an additional three-tick delay.
+F0442 credits use the original C005 image and C27 palette, with native click
+bounds and a 1,800-tick timeout. Original English and Japanese media checks
+cover the credits page and palette. Interactive timing still needs comparison
+with original hardware.
