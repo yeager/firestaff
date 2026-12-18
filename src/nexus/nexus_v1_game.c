@@ -212,7 +212,22 @@ int nexus_v1_game_apply_dungeon_start(
     state->party_y = receipt->party_y;
     state->party_dir = receipt->party_dir & 3;
     state->dungeon_start = *receipt;
+    state->saturn_start_cell_departed = 0;
     return 1;
+}
+
+void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
+                            int x, int y, int direction)
+{
+    if (!state) return;
+    if (state->dungeon_start.saturn_initial_placement_bound &&
+        (level != state->dungeon_start.level ||
+         x != state->dungeon_start.party_x || y != state->dungeon_start.party_y))
+        state->saturn_start_cell_departed = 1;
+    state->current_level = level;
+    state->party_x = x;
+    state->party_y = y;
+    state->party_dir = direction;
 }
 
 const char *nexus_v1_dungeon_start_status_name(

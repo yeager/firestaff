@@ -9521,6 +9521,9 @@ int nexus_v1_launcher_resume_from_save_path(
     engine->game.party_x = world.party_x;
     engine->game.party_y = world.party_y;
     engine->game.party_dir = world.party_dir;
+    /* FNXS stores a grid pose, so a prior New Game placement cannot
+     * establish the resumed party's subcell position. */
+    engine->game.saturn_start_cell_departed = 1;
     engine->game.game_started = 1;
 
     if (nexus_v1_launcher_load_level(level) != 0) {

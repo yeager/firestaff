@@ -1468,10 +1468,7 @@ void nexus_v1_sync_dgn_runtime_pose(Nexus_V1_Engine *engine,
         engine->game.party_dir != party_dir) {
         nexus_v1_invalidate_dgn_material_plan(engine);
     }
-    engine->game.current_level = level;
-    engine->game.party_x = party_x;
-    engine->game.party_y = party_y;
-    engine->game.party_dir = party_dir;
+    nexus_v1_game_sync_pose(&engine->game, level, party_x, party_y, party_dir);
 }
 
 void nexus_v1_engine_clear_external_prs3_placement_receipt(

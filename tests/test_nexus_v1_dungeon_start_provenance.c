@@ -161,6 +161,37 @@ static int verify_retail_start_scene(const char *level_path,
             if (!matches) goto done;
         }
     }
+    {
+        Nexus_V1_GameState moved = game;
+        uint16_t turned[3] = {angles[0], 0, angles[2]};
+        moved.tick_count = 100;
+        if (!nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0xe666,
+                angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                &b, &wb, actual, 128, &nb) || nb != na ||
+            memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa))) goto done;
+        nexus_v1_game_sync_pose(&moved, 1, game.party_x, game.party_y, NEXUS_DIR_EAST);
+        if (moved.saturn_start_cell_departed ||
+            !nexus_v1_saturn_direction_heading(NEXUS_DIR_EAST, &turned[1]) ||
+            !nexus_v1_scene_live_transforms(level, size, 5, &previous, position,
+                turned, 0, 0, dm_bin, dm_bin_size, parent, parent, &b, &wb,
+                expected, 128, &nb) ||
+            !nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0xe666,
+                turned, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                &a, &wa, actual, 128, &na) || na != nb ||
+            memcmp(&a, &b, sizeof(a)) || memcmp(actual, expected, na * sizeof(*actual)))
+            goto done;
+        nexus_v1_game_sync_pose(&moved, 1, game.party_x + 1, game.party_y, NEXUS_DIR_EAST);
+        nexus_v1_game_sync_pose(&moved, 1, game.party_x, game.party_y, game.party_dir);
+        if (!moved.saturn_start_cell_departed ||
+            !nexus_v1_scene_grid_transforms(level, size, (uint32_t)game.party_x,
+                (uint32_t)game.party_y, 5, 0xe666, angles, &previous, 0, 0,
+                dm_bin, dm_bin_size, parent, parent, &b, &wb, expected, 128, &nb) ||
+            !nexus_v1_game_scene_transforms(&moved, 1, level, size, 5, 0xe666,
+                angles, &previous, 0, 0, dm_bin, dm_bin_size, parent, parent,
+                &a, &wa, actual, 128, &na) || na != nb ||
+            memcmp(&a, &b, sizeof(a)) || memcmp(actual, expected, na * sizeof(*actual)))
+            goto done;
+    }
     /* A corrupted bound record must not silently select another scene. */
     game.dungeon_start.saturn_initial_placement[1] ^= 1U;
     if (nexus_v1_game_scene_transforms(&game, 1, level, size, 5, 0xe666, angles,

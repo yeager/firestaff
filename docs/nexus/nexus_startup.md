@@ -2960,10 +2960,12 @@ verifying DM.BIN and LEV01. The grid comes from the retail start table.
 The control words and zero offsets follow the observed New Game initialization
 at SH-2 `0x0601896a..0x06018990`. This receipt records the initial pose only.
 It does not track subsequent movement.
-The first scene transform consumes this placement when the receipt and
-current pose agree. The launcher resets the game tick on a successful
-New Game handoff. Subsequent poses use the existing grid or continuous
-movement routes.
+Scene transforms retain this placement while the party remains in the initial
+cell, including idle ticks and turns. The runtime pose synchronizer marks it
+departed when the party changes cells or levels, so returning to that cell does
+not revive the initial offsets. FNXS resumes use their saved grid pose without
+inheriting a previous New Game placement. Continuous movement remains a
+separate pose owner.
 The first transform uses the vertical offset `0xe666` stored by the
 retail initialization at `0x06021088..0x06021090`. The source copies it
 through the placement setup at `0x0601f5d0`. The cell height remains

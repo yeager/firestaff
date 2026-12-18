@@ -20,12 +20,12 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
         return 0;
     angles[0] = tilt[0];
     angles[2] = tilt[2];
-    if (game->tick_count == 0 && game->dungeon_start.saturn_initial_placement_bound &&
+    if (!game->saturn_start_cell_departed &&
+        game->dungeon_start.saturn_initial_placement_bound &&
         game->dungeon_start.status == NEXUS_V1_DUNGEON_START_READY &&
         game->dungeon_start.level == dgn_level &&
         game->dungeon_start.party_x == game->party_x &&
-        game->dungeon_start.party_y == game->party_y &&
-        game->dungeon_start.party_dir == game->party_dir) {
+        game->dungeon_start.party_y == game->party_y) {
         const uint8_t *placement = game->dungeon_start.saturn_initial_placement;
         int32_t center[3], position[3];
         if (((unsigned)placement[0] << 8 | placement[1]) != (unsigned)game->party_x ||

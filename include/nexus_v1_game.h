@@ -67,6 +67,9 @@ typedef struct {
     const char *data_dir;
     char level_path[512];
     Nexus_V1_DungeonStartReceipt dungeon_start;
+    /* Once the party leaves the initial cell, its initial subcell pose no
+     * longer describes the live party, even if it later returns there. */
+    int saturn_start_cell_departed;
     Nexus_V1_SaturnEventQueue saturn_events;
 } Nexus_V1_GameState;
 
@@ -97,6 +100,10 @@ int nexus_v1_game_resolve_dungeon_start(
 int nexus_v1_game_apply_dungeon_start(
     Nexus_V1_GameState *state,
     const Nexus_V1_DungeonStartReceipt *receipt);
+/* Synchronize the authoritative grid pose without reviving the initial
+ * subcell placement after a departure. Turning preserves that placement. */
+void nexus_v1_game_sync_pose(Nexus_V1_GameState *state, int level,
+                            int x, int y, int direction);
 const char *nexus_v1_dungeon_start_status_name(
     Nexus_V1_DungeonStartStatus status);
 
