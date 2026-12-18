@@ -3857,3 +3857,11 @@ fragments. Atari F0292 draws the F0290 statistics before the F0345 food
 panel. A focused composition probe passed after the previous order failed.
 The new original-media integration assertion still requires a full linked
 M11 test run.
+
+## CSB D2 field and D1 side-door ceiling checks
+
+The focused viewport regression also checks that a D2 teleporter field
+precedes nearer D1 composition and advances the field random state once.
+F0124 returns for a side door before F0112, so the D1C side-door path
+no longer draws a ceiling pit. The source-shaped tests passed 6,315 checks
+on trv2. Matching original-frame comparisons remain open.

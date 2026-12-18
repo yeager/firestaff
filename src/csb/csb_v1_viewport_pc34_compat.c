@@ -4974,7 +4974,9 @@ static void csb_v1_viewport_draw_square_ceiling_pit(
                 if (!side && type == 4) return;
             } else if (forward == 1) {
                 if (type == 3 && (side || orientation == (runtime->party_dir & 1))) return;
-                if (type == 4 && orientation != (runtime->party_dir & 1)) return;
+                /* F0124 has no side-door branch. Its front-door branch
+                 * jumps directly to F0115, bypassing F0112. */
+                if (type == 4 && (!side || orientation != (runtime->party_dir & 1))) return;
             } else if (side) {
                 if (type == 3 || (type == 4 && orientation != (runtime->party_dir & 1))) return;
             }

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Skip the D1C ceiling pit for CSB side doors and cover D2 field occlusion.
+
 - Reuse the CSB viewport Thing plan and correct empty D2 ceiling ordering.
 - Correct CSB Atari food-panel layering and Japanese text control handling.
 
