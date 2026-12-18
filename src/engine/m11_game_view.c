@@ -94937,7 +94937,7 @@ static void m11_csb_f31j_draw_message(
 /* TEXT.C F0046:1637-1640 and TEXT2.C F0644:128-151 use
  * six-pixel M653 cells for F31E. The generic bitmap font API advances
  * eight pixels. Keep its glyph presentation while using the source stride. */
-int m11_csb_draw_f31e_message_row(
+int m11_csb_draw_message_row(
     const M11_FontState *font, unsigned char *fb, int width, int height,
     int x, int y, const char *text, unsigned char color)
 {
@@ -94965,13 +94965,13 @@ static void m11_draw_csb_message_presentation(
     const CSB_V1_BootProfile *profile, unsigned char *fb, int width,
     int height, int x, int y, const char *text, unsigned char color)
 {
-    if (profile && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
-        (void)m11_csb_draw_f31e_message_row(
-            g_activeOriginalFont, fb, width, height, x, y, text, color);
-    } else {
-        (void)m11_draw_original_font_utf8_presentation(
-            g_activeOriginalFont, fb, width, height, x, y, text, color);
-    }
+    /* TEXT.C F0046/F0644 advances by G2087 (six pixels) for
+     * CSB's Latin message cells. The general M653 presenter advances
+     * by the eight-pixel atlas cell width, so draw each glyph at its
+     * source text position. Japanese F31J has its own raster owner. */
+    (void)profile;
+    (void)m11_csb_draw_message_row(
+        g_activeOriginalFont, fb, width, height, x, y, text, color);
 }
 
 static void m11_clear_csb_v1_message_area_source_owned(
