@@ -1037,6 +1037,88 @@ static void test_guidraw_2405_014a_no_flags(void) {
     assert(res == 0x18);
 }
 
+typedef struct {
+    int32_t dbspec;
+    int32_t tick;
+    int16_t direction;
+    int16_t charge;
+    int16_t max_charge;
+    int16_t random_value;
+    int16_t random_range;
+    int random_calls;
+} ItemIconAnimationFixture;
+
+static int32_t item_icon_animation_dbspec(void *ctx, int32_t record,
+                                          int32_t field) {
+    ItemIconAnimationFixture *f = ctx;
+    (void)record;
+    assert(field == 6);
+    return f->dbspec;
+}
+
+static int32_t item_icon_animation_tick(void *ctx) {
+    return ((ItemIconAnimationFixture *)ctx)->tick;
+}
+
+static int16_t item_icon_animation_direction(void *ctx) {
+    return ((ItemIconAnimationFixture *)ctx)->direction;
+}
+
+static int16_t item_icon_animation_random(void *ctx, int16_t range) {
+    ItemIconAnimationFixture *f = ctx;
+    ++f->random_calls;
+    f->random_range = range;
+    return f->random_value;
+}
+
+static int16_t item_icon_animation_charge(void *ctx, int32_t record,
+                                          int32_t delta) {
+    (void)record;
+    assert(delta == 0);
+    return ((ItemIconAnimationFixture *)ctx)->charge;
+}
+
+static int16_t item_icon_animation_max_charge(void *ctx, int32_t record) {
+    (void)record;
+    return ((ItemIconAnimationFixture *)ctx)->max_charge;
+}
+
+static int8_t item_icon_animation_frame(int32_t record, int mode,
+                                        int anim_bits, int phase,
+                                        ItemIconAnimationFixture *fixture) {
+    DM2_V1_GuiDrawCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.query_gdat_dbspec_word = item_icon_animation_dbspec;
+    cb.get_gametick = item_icon_animation_tick;
+    cb.get_v1e0258 = item_icon_animation_direction;
+    cb.rand16 = item_icon_animation_random;
+    cb.add_item_charge = item_icon_animation_charge;
+    cb.get_max_charge = item_icon_animation_max_charge;
+    fixture->dbspec = (int32_t)(mode << 8) | (phase << 5) | anim_bits;
+    return dm2_v1_guidraw_2405_014a(record, 0x26, 1, &cb, fixture);
+}
+
+static void test_guidraw_2405_014a_source_modes(void) {
+    ItemIconAnimationFixture f;
+    memset(&f, 0, sizeof(f));
+    f.tick = 6;
+    f.direction = 3;
+    f.charge = 5;
+    f.max_charge = 9;
+    f.random_value = 2;
+
+    assert(item_icon_animation_frame(0x1000, 0, 4, 0, &f) == 0x1a);
+    assert(item_icon_animation_frame(0x1235, 5, 4, 0, &f) == 0x1b);
+    assert(item_icon_animation_frame(0x1000, 1, 4, 0, &f) == 0x1a);
+    assert(f.random_calls == 1 && f.random_range == 4);
+    assert(item_icon_animation_frame(0x1000, 2, 4, 0, &f) == 0x1b);
+    assert(item_icon_animation_frame(0x1000, 3, 4, 0, &f) == 0x1b);
+    assert(item_icon_animation_frame(0x1000, 4, 4, 4, &f) == 0x19);
+    assert(item_icon_animation_frame(0x1005, 6, 4, 4, &f) == 0x1a);
+    f.charge = 0;
+    assert(item_icon_animation_frame(0x1005, 6, 4, 4, &f) == 0x18);
+}
+
 int main(void) {
     printf("test_dm2_v1_gui_draw_pc34_compat\n");
 
@@ -1063,6 +1145,7 @@ int main(void) {
     RUN(test_draw_spell_to_be_cast_null_cb);
     RUN(test_draw_player_attack_dir_null_cb);
     RUN(test_draw_spell_panel_null_cb);
+    RUN(test_guidraw_2405_014a_source_modes);
     RUN(test_show_attack_result_null_cb);
     RUN(test_draw_squad_spell_null_cb);
     RUN(test_draw_food_water_poison_null_cb);

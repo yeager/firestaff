@@ -962,6 +962,105 @@ static int dos_item_survey_string_pixels_check(
     return checked > 0 && mismatches == 0;
 }
 
+static int dos_item_survey_image_pixels_match(
+    const uint8_t *framebuffer, const DM2_V1_AssetLoader *loader,
+    uint8_t category, uint8_t index, uint8_t field)
+{
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *pixels;
+    int width = 0, height = 0, checked = 0, mismatches = 0;
+    memset(&summary, 0, sizeof(summary));
+    memset(&placement, 0, sizeof(placement));
+    if (!framebuffer || !loader ||
+        !dm2_v1_query_gdat_summary_image_receipt(
+            loader, category, index, field, &summary) || !summary.accepted ||
+        summary.colors != 16u ||
+        (summary.metadata.bits_per_pixel != 4u &&
+         summary.metadata.bits_per_pixel != 8u)) return 0;
+    pixels = dm2_v1_asset_load_image_field(
+        loader, category, index, field, &width, &height, &format);
+    if (!pixels) return 0;
+    if (width <= 0 || height <= 0 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x1f9u, width, height, &placement) ||
+        placement.source_x < 0 || placement.source_y < 0 ||
+        placement.destination.x < 0 || placement.destination.y < 0 ||
+        placement.destination.w <= 0 || placement.destination.h <= 0 ||
+        placement.source_x + placement.destination.w > width ||
+        placement.source_y + placement.destination.h > height ||
+        placement.destination.x + placement.destination.w > M11_FB_WIDTH ||
+        placement.destination.y + placement.destination.h > M11_FB_HEIGHT) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < placement.destination.h; ++y) {
+        for (int x = 0; x < placement.destination.w; ++x) {
+            uint8_t index_pixel = pixels[(size_t)(placement.source_y + y) *
+                (size_t)width + (size_t)(placement.source_x + x)];
+            uint8_t expected;
+            if (index_pixel == 0x0cu) continue;
+            ++checked;
+            if (summary.metadata.bits_per_pixel == 4u && index_pixel >= 16u) {
+                ++mismatches;
+                continue;
+            }
+            expected = summary.metadata.bits_per_pixel == 8u
+                ? index_pixel : summary.palette16[index_pixel];
+            mismatches += framebuffer[
+                (size_t)(placement.destination.y + y) * M11_FB_WIDTH +
+                (size_t)(placement.destination.x + x)] != expected;
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+    return checked > 0 && mismatches == 0;
+}
+
+static int dos_item_survey_icon_pixels_check(
+    const uint8_t *framebuffer, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_RuntimeItemSurveySource *source,
+    uint8_t *out_rendered_field)
+{
+    uint16_t dbspec = 0u;
+    unsigned frame_count;
+    if (out_rendered_field) *out_rendered_field = 0xffu;
+    if (!framebuffer || !loader || !source || !source->valid) return 0;
+    if (source->image_field == 0xffu) return 0;
+    if (!dm2_v1_query_gdat_entry_data_index(
+            loader, source->category, source->item_type,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 6, &dbspec)) {
+        int matched = dos_item_survey_image_pixels_match(
+            framebuffer, loader, source->category, source->item_type,
+            source->image_field);
+        if (matched && out_rendered_field)
+            *out_rendered_field = source->image_field;
+        return matched;
+    }
+    frame_count = (dbspec & 0x001fu) + 1u;
+    if (frame_count == 1u || ((dbspec >> 8) & 0x1fu) != 1u) {
+        int matched = dos_item_survey_image_pixels_match(
+            framebuffer, loader, source->category, source->item_type,
+            source->image_field);
+        if (matched && out_rendered_field)
+            *out_rendered_field = source->image_field;
+        return matched;
+    }
+    for (unsigned frame = 0u; frame <= frame_count + 1u; ++frame) {
+        unsigned field = 0x18u + frame;
+        if (field > 0xffu) break;
+        if (dos_item_survey_image_pixels_match(
+                framebuffer, loader, source->category, source->item_type,
+                (uint8_t)field)) {
+            if (out_rendered_field) *out_rendered_field = (uint8_t)field;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int dos_inventory_item_survey_check(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
@@ -977,6 +1076,7 @@ static int dos_inventory_item_survey_check(
     uint8_t *eye_pixels = NULL;
     uint32_t font_hash = 0u;
     char expected_weight[DM2_V1_CMDSTR_TEXT_CAP];
+    uint8_t rendered_image_field = 0xffu;
     int name_checked = 0, name_mismatches = 0;
     int weight_checked = 0, weight_mismatches = 0;
     int eye_width = 0, eye_height = 0;
@@ -1031,11 +1131,16 @@ static int dos_inventory_item_survey_check(
     memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (dm2_v1_runtime_get_leader_hand_object() != expected_item ||
+        !dos_item_survey_icon_pixels_check(
+            framebuffer, loader, &source, &rendered_image_field) ||
         !dos_item_survey_string_pixels_check(
             framebuffer, font, palette.palette16,
             name_anchor.destination.x, name_anchor.destination.y + 4,
             source.name, 13, &name_checked, &name_mismatches)) {
-        fprintf(stderr, "DM2 item survey name pixels: checked=%d mismatches=%d\n",
+        fprintf(stderr,
+                "DM2 item survey icon/name pixels: icon matched=%d name checked=%d mismatches=%d\n",
+                dos_item_survey_icon_pixels_check(
+                    framebuffer, loader, &source, &rendered_image_field),
                 name_checked, name_mismatches);
         goto done;
     }
@@ -1081,7 +1186,8 @@ static int dos_inventory_item_survey_check(
             M11_GAME_INPUT_REDRAW || view->dm2State.inventoryEyeHeld ||
         dm2_v1_runtime_get_leader_hand_object() != expected_item) goto done;
     pressed = 0;
-    puts("PASS: authentic DM2 DOS item survey shows source name/weight and preserves held item");
+    printf("PASS: authentic DM2 DOS item survey matches GDAT frame 0x%02x (selected 0x%02x), name/weight, and preserves held item\n",
+           rendered_image_field, source.image_field);
     return 1;
 
 done:

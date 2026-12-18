@@ -1306,14 +1306,19 @@ int8_t dm2_v1_guidraw_2405_014a(
 
     if (anim_bits == 0) return base;
 
-    /* Compute animation frame from gametick or direction (simplified) */
+    /* SKW_2405_014a (SKWINDOS/dm2byh.cpp:550-630) selects an icon frame
+     * from the source tick, record index, charge, or charge phase. */
     int32_t mode = (dbspec & 0x1f00) >> 8;
     int32_t gametick = cb->get_gametick ? cb->get_gametick(ctx) : 0;
+    int32_t record_index = record & 0x03ff;
 
     switch (mode) {
     case 0:
-        base = (int8_t)(base + (gametick % anim_bits));
+    case 5: {
+        int32_t phase = gametick + (mode == 5 ? record_index : 0);
+        base = (int8_t)(base + (phase % anim_bits));
         break;
+    }
     case 1: {
         int16_t rnd = cb->rand16 ? cb->rand16(ctx, anim_bits) : 0;
         base = (int8_t)(base + rnd);
@@ -1327,16 +1332,36 @@ int8_t dm2_v1_guidraw_2405_014a(
     case 3: {
         int16_t charge = cb->add_item_charge ?
             cb->add_item_charge(ctx, record, 0) : 0;
-        if (charge == 0) return base;
+        if (charge <= 0) return base;
         int16_t max_charge = cb->get_max_charge ?
-            cb->get_max_charge(ctx, record) : 1;
-        int32_t frac = ((int32_t)charge * (int32_t)anim_bits) / (max_charge + 1);
-        base = (int8_t)(base + frac + 1);
+            cb->get_max_charge(ctx, record) : 0;
+        if (max_charge < 0) return base;
+        base = (int8_t)(base +
+            ((int32_t)charge * (int32_t)anim_bits) /
+                ((int32_t)max_charge + 1) + 1);
+        break;
+    }
+    case 4:
+    case 6: {
+        int32_t charge_phase = (dbspec & 0x00e0) >> 5;
+        int16_t charge;
+        int16_t max_charge;
+        int32_t frame;
+        if (charge_phase == 0) return base;
+        charge = cb->add_item_charge
+            ? cb->add_item_charge(ctx, record, 0) : 0;
+        if (charge <= 0) return base;
+        max_charge = cb->get_max_charge
+            ? cb->get_max_charge(ctx, record) : 0;
+        if (max_charge < 0) return base;
+        frame = (mode == 6 ? record_index : 0) % charge_phase;
+        frame += (((int32_t)charge * (int32_t)anim_bits) /
+                  charge_phase) / ((int32_t)max_charge + 1) * charge_phase;
+        base = (int8_t)(base + frame + 1);
         break;
     }
     default:
-        base = (int8_t)(base + (gametick % anim_bits));
-        break;
+        return base;
     }
 
     return base;

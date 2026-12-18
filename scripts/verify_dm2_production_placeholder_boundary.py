@@ -180,16 +180,21 @@ def verify(repo: Path) -> list[str]:
     # call site that bypasses the authenticated companion boundary.
     if "dm2_v1_boot_dialogue_open_panel_host_command(" not in m11:
         errors.append("M11 DM2 dialogue owner no longer uses the boot text boundary")
-    # Keep the live-owner census explicit.  At this stage only the save
-    # dialogue panel has a source-owned M11 route; admitting a second text
-    # consumer without binding its c_dialog/c_gfx_str owner would reintroduce
-    # host-authored or caller-authored text by accident.
+    # Keep the separate text owners explicit. The save dialogue goes through
+    # the runtime text boundary; DOS item weight uses the bounded,
+    # cipher-decoded CHARSHEET GDAT receipt and expands only its two source
+    # SKSTR tokens. Legacy c_dialog/c_gfx_str wrappers remain excluded.
     dialogue_owner_calls = m11.count(
         "dm2_v1_boot_dialogue_open_panel_host_command(")
     if dialogue_owner_calls != 1:
         errors.append(
             "M11 DM2 dialogue owner census changed: expected one boot-panel "
             f"call, found {dialogue_owner_calls}")
+    item_text_calls = m11.count("dm2_v1_query_gdat_text_receipt(")
+    if item_text_calls != 1:
+        errors.append(
+            "M11 DM2 item-text owner census changed: expected one bounded "
+            f"GDAT receipt call, found {item_text_calls}")
     if "m11_draw_dm2_save_dialogue_panel(" not in m11:
         errors.append("M11 DM2 save-dialogue consumer is missing")
     # The source-owned panel is drawn during the startup save selector and
@@ -216,7 +221,7 @@ def verify(repo: Path) -> list[str]:
         errors.append(f"missing {boot_path}")
     legacy_text_call = re.compile(
         r"\bdm2_v1_(?:query_gdat_text|gfx_str_query_gdat_text|"
-        r"0aaf_|draw_dialogue_)\w*\s*\(")
+        r"0aaf_\w+|draw_dialogue_\w+)\s*\(")
     for source_path in sorted((repo / "src/engine").rglob("*.c")):
         if legacy_text_call.search(source_path.read_text(encoding="utf-8")):
             errors.append(
