@@ -10942,6 +10942,67 @@ static bool loaded_pad_matches(TheronV1SceneColdMappedBus *b,uint16_t address,
     }
     return !memcmp(b->storage.cd_ram+index,expected,size);
 }
+/* $4328 dispatches the live indirect pointer to the regional
+ * $7554/$7552 wait loop. Its saved stream pointer is data, not a return. */
+static bool loaded_direct_pad_caller(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off)
+{
+    return dir_frame(b,sp,off,0x432a) && dir_frame(b,sp,off+4u,0x42bc) &&
+        dir_frame(b,sp,off+6u,0x429c) &&
+        theron_v1_native_stage_root_frame(b,sp,off+4u);
+}
+static bool loaded_direct_pad_code(TheronV1SceneColdMappedBus *b,uint16_t *entry)
+{
+    static const uint8_t code[]={0x44,0xf5,0x20,0x63,0xe0,0xad,0x2d,0x22,0xf0,0xf6,0x60};
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,0x6e3f,&v) || (v!=0x49 && v!=0x4b))
+        return false;
+    *entry=(uint16_t)(0x7509u+v);
+    return loaded_pad_matches(b,*entry,code,sizeof code);
+}
+static bool loaded_direct_pad_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off,uint16_t ret)
+{
+    uint16_t entry;
+    return b && b->bound && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+        loaded_direct_pad_code(b,&entry) && ret==entry+4u &&
+        dir_frame(b,sp,off,ret) && loaded_direct_pad_caller(b,sp,off+2u);
+}
+static TheronV1LoadedEntryResult loaded_direct_pad(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    uint16_t entry;
+    uint8_t lo,hi;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !loaded_direct_pad_code(b,&entry) || !loaded_direct_pad_caller(b,cpu->sp,0))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+#define P(v) push(b,&c,(uint8_t)(v))
+    if (c.pc==entry || c.pc==entry+2u) {
+        uint16_t ret=(uint16_t)(c.pc+(c.pc==entry ? 1u : 2u));
+        if (!P(ret>>8) || !P(ret)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=c.pc==entry ? (uint16_t)(entry-9u) : 0xe063;
+        n=c.pc==0xe063 ? 7 : 8;
+    } else if (c.pc==entry+5u) {
+        if (!theron_v1_scene_cold_bus_read(b,0x222d,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5;
+    } else if (c.pc==entry+8u) {
+        if (c.p&2u) {c.pc=entry; n=4;} else {c.pc+=2; n=2;}
+    } else if (c.pc==entry+10u) {
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.sp+=2; c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+    } else return THERON_LOADED_ENTRY_INVALID;
+#undef P
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
 static TheronV1LoadedEntryResult loaded_pad_loop(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -10958,7 +11019,14 @@ static TheronV1LoadedEntryResult loaded_pad_loop(
     uint16_t wait_pc=(uint16_t)(0x7500u|v);
     bool sub=cpu->pc>=wait_pc && cpu->pc<=wait_pc+8u;
     unsigned off=sub ? 2u : 0u;
-    if (sub) G(dir_frame(b,cpu->sp,0,0x6e40));
+    if (sub) {
+        if (!dir_frame(b,cpu->sp,0,0x6e40)) {
+            uint16_t entry;
+            G(loaded_direct_pad_code(b,&entry) && entry==wait_pc+9u &&
+              dir_frame(b,cpu->sp,0,(uint16_t)(entry+1u)) &&
+              loaded_direct_pad_caller(b,cpu->sp,2u));
+        }
+    }
     G(dir_frame(b,cpu->sp,off,0x432a) &&
       theron_v1_native_stage_root_frame(b,cpu->sp,off+4u));
     /* $6E3F is the regional JSR operand already checked above. */
@@ -16087,6 +16155,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         cpu->pc>=0x6e80u && cpu->pc<=0x6e97u)
         return loaded_pad_far(b,cpu,cycles);
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        cpu->pc>=0x7552u && cpu->pc<=0x755eu &&
+        loaded_direct_pad_caller(b,cpu->sp,0))
+        return loaded_direct_pad(b,cpu,cycles);
+    if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
         ((cpu->pc>=0x6e3eu && cpu->pc<=0x6e7fu) ||
          (cpu->pc>=0x7549u && cpu->pc<=0x7553u)))
         return loaded_pad_loop(b,cpu,cycles);
@@ -16478,7 +16550,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     }
     if ((cpu->pc==0xe063u || (cpu->pc>=0xe49au && cpu->pc<=0xe503u)) &&
         (dir_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x40d1) ||
-         dir_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x6e43)))
+         dir_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x6e43) ||
+         loaded_direct_pad_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x7558) ||
+         loaded_direct_pad_frame(b,cpu->sp,(cpu->pc==0xe4abu || cpu->pc==0xe4c2u) ? 1u : 0u,0x7556)))
         return theron_v1_native_joy_call_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x80 &&

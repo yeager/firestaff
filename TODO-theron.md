@@ -3680,3 +3680,8 @@ interactive play with original media.
 Connect the $D3B0 callee and far trampoline to the source-qualified command
 instructions. Verify a native cold-start path and compare movement and
 no-input runs against the original game.
+
+## 2026-12-18 — continue after the direct-pad wait
+
+Continue the source-owned path after JP $755C / US $755A and verify
+native dungeon entry and interactive keyboard and mouse movement.

@@ -1068,3 +1068,10 @@ Set `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE=1` alongside the existing
 choice-output check to verify the ordered live path through the self-modified
 branch and the first item-service load at JP $53EB / US $5371. The check
 uses the original input replay and validates the nested return words.
+
+## Regional direct-pad wait
+
+The mapped native startup now follows $7554 in JP and $7552 in US through
+the wait, the $E063 joy service and the branch at $755C/$755A. The live
+ZIP probe checks the ordered caller frames and the resulting zero flag.
+The wait remains active until the source reads a nonzero $222D.

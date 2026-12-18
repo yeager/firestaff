@@ -15117,3 +15117,10 @@ native startup before movement can be verified.
 The ordered original JP/US input replay also reaches the world-choice
 self-modification and the first item-service load at $53EB / $5371.
 The optional live check verifies the nested stack and the loaded byte.
+
+## 2026-12-18 — continue the regional direct-pad wait
+
+The original JP and US ZIP runs reach the regional $7554/$7552 direct
+pad wait and return from the joy service with the live caller frames.
+The source verifier compares 19 additional instructions per region and
+rejects crossed frames, changed banks and corrupted code.

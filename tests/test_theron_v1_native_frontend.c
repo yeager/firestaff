@@ -1735,6 +1735,7 @@ panel_continue:
         unsigned mapped_phase=0;
         unsigned mapped_return_phase=0;
         unsigned mapped_signal_phase=0;
+        unsigned mapped_pad_phase=0;
         uint8_t mapped_counter=0,mapped_values[4]={0};
         uint8_t initializer_sp=0;
         unsigned stage_callback_index=0;
@@ -2589,7 +2590,40 @@ panel_continue:
                         if (mapped_signal_phase==2 || mapped_signal_phase==3)
                             assert(snap.cpu.a==1 && snap.cpu.y==1 && !(snap.cpu.p&2u));
                         ++mapped_signal_phase;
-                        if (mapped_signal_phase==sizeof signal/sizeof signal[0]) break;
+
+                    }
+                }
+            }
+            if (mapped_stream && mapped_signal_phase==6) {
+                const uint16_t entry=jp ? 0x7554 : 0x7552;
+                const uint16_t wait=entry-9u;
+                const uint16_t path[]={entry,wait,wait+8u,entry+2u,0xe063,entry+5u,entry+8u};
+                if (mapped_pad_phase<sizeof path/sizeof path[0] &&
+                    pc==path[mapped_pad_phase]) {
+                    TheronV1NativeSnapshot snap={0};
+                    assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                    if (snap.mpr[2]==0x80 && snap.mpr[3]==0x81) {
+                        static const unsigned offsets[]={0,2,2,0,2,0,0};
+                        static const unsigned nested[]={0,1,1,0,1,0,0};
+                        unsigned off=offsets[mapped_pad_phase];
+                        const uint16_t ret=nested[mapped_pad_phase] ?
+                            (uint16_t)(entry+(mapped_pad_phase==4 ? 4u : 1u)) : 0x432a;
+                        uint16_t raw=(uint16_t)(ram[0x100u|(uint8_t)(snap.cpu.sp+1u)] |
+                            ((uint16_t)ram[0x100u|(uint8_t)(snap.cpu.sp+2u)]<<8));
+                        if (raw==ret) {
+                            const uint8_t root[]={0xbc,0x42,0x9c,0x42};
+                            assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 &&
+                                snap.mpr[4]==0x69 && snap.mpr[5]==0x6a &&
+                                snap.mpr[6]==0x6b && snap.mpr[7]==0);
+                            assert(ram[0x100u|(uint8_t)(snap.cpu.sp+1u+off)]==0x2a &&
+                                ram[0x100u|(uint8_t)(snap.cpu.sp+2u+off)]==0x43);
+                            for (unsigned j=0;j<sizeof root;j++)
+                                assert(ram[0x100u|(uint8_t)(snap.cpu.sp+5u+off+j)]==root[j]);
+                            if (mapped_pad_phase==5u || mapped_pad_phase==6u)
+                                assert(snap.cpu.a==0 && (snap.cpu.p&2u));
+                            ++mapped_pad_phase;
+                            if (mapped_pad_phase==sizeof path/sizeof path[0]) break;
+                        }
                     }
                 }
             }
@@ -3030,7 +3064,8 @@ panel_continue:
             assert(record_index==RECORD_PATH_COUNT && result==THERON_FRONTEND_STEP &&
 #ifdef THERON_ZIP_STAGE_PROBE
                 (mapped_stream ? mapped_phase==20 && mapped_return_phase==6 &&
-                    mapped_signal_phase==6 && theron_v1_native_frontend_pc(s)==0x46c7u :
+                    mapped_signal_phase==6 && mapped_pad_phase==7 &&
+                    theron_v1_native_frontend_pc(s)==(jp ? 0x755cu : 0x755au) :
                     theron_v1_native_frontend_pc(s)==0x48aeu));
 #else
                 theron_v1_native_frontend_pc(s)==0x4328u);
