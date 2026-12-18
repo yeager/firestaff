@@ -4,13 +4,15 @@
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 
-/* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT
- * before putting Amiga keyboard events in the input buffer. */
-static inline int m11_csb_amiga_entrance_repeat_keydown(
-    const M11_GameViewState *view, int repeat)
+/* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
+ * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
+ * C200 to 0x4400, the main Return key. The keypad Enter is unbound.
+ * F0442 credits instead accept any fresh key. */
+static inline int m11_csb_amiga_entrance_ignored_keydown(
+    const M11_GameViewState *view, int repeat, int keypad_enter)
 {
     const CSB_V1_BootProfile *profile;
-    if (!repeat || !view || !view->active ||
+    if ((!repeat && !keypad_enter) || !view || !view->active ||
         view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         !view->csbState.startup_entrance_active ||
         !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
@@ -19,7 +21,8 @@ static inline int m11_csb_amiga_entrance_repeat_keydown(
     case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_AMIGA35_EN:
     case CSB_V1_VARIANT_AMIGA35_MULTI:
-        return 1;
+        return repeat || (keypad_enter &&
+            !view->csbState.startup_entrance_credits_active);
     default:
         return 0;
     }
