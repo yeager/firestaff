@@ -62734,6 +62734,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_cd.c")
     endif()
     add_test(NAME csb_v1_fmtowns_cd COMMAND test_csb_v1_fmtowns_cd)
     add_test(NAME csb_v1_fmtowns_cdda_file_range COMMAND test_csb_v1_fmtowns_cd --file-range-only)
+    add_test(NAME csb_v1_fmtowns_cd_sector_formats COMMAND test_csb_v1_fmtowns_cd --sector-formats-only)
     set_tests_properties(csb_v1_fmtowns_cdda_file_range PROPERTIES LABELS "csb;fmtowns;cdda" TIMEOUT 10)
     set_tests_properties(csb_v1_fmtowns_cd PROPERTIES
         SKIP_RETURN_CODE 77

@@ -4245,3 +4245,10 @@ F0442 credits use the original C005 image and C27 palette, with native click
 bounds and a 1,800-tick timeout. Original English and Japanese media checks
 cover the credits page and palette. Interactive timing still needs comparison
 with original hardware.
+
+## CSB FM Towns sector extraction
+
+Memory-backed CD extraction now identifies raw and cooked images from the
+volume descriptor, matching the directory parser. A synthetic two-sector
+fixture reproduces the previous cooked-image failure and passes for both
+formats after the correction.

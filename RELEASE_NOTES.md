@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns extraction from cooked CD images.
+
 - Correct CSB FM Towns entrance handoff and final-frame timing, and restore native credits presentation.
 
 - Use native F31 entrance click bounds and restore recurring CSB Amiga door sounds.
