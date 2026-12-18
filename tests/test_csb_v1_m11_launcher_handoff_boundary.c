@@ -9154,6 +9154,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             view->v1EyePressActive = 0;
             memset(frame, 0, 320u * 200u);
             M11_GameView_Draw(view, frame, 320, 200);
+            /* PANEL.C F0341 blits C023 at viewport (80,52).
+             * BASE.C places the Atari viewport at screen (0,33). */
             if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73) ++bad;
             else {
                 for (int row = 0; row < 4; ++row)
@@ -9161,7 +9163,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         unsigned char v = panel->pixels[row * 144 + col];
                         if (v == 8u) continue;
                         ++panel_samples;
-                        bad += frame[(85 + row) * 320 + 128 + col] != v;
+                        bad += frame[(85 + row) * 320 + 80 + col] != v;
                     }
             }
             for (int i = 0; i < len; ++i) {
@@ -9172,7 +9174,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char v = M11_Font_GetPixel(&view->originalFont,
                             ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
-                        int x = 48 + 162 - 3 * len + 6 * i + col;
+                        int x = 162 - 3 * len + 6 * i + col;
                         ++samples;
                         if (x >= 0 && x < 320 && y + row >= 0 && y + row < 200)
                             bad += frame[(y + row) * 320 + x] != v;
@@ -9185,7 +9187,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             "Atari F0341 draws original scroll panel and centered special alphabet");
     }
     {
-        /* Atari S20E/S21E do not compile PANEL.C F0805/F0802's
+        /* Atari F0340 centers each eight-character line at x=162-24.
+         * Atari S20E/S21E do not compile PANEL.C F0805/F0802's
          * substitutions. A controlled C07/C02 stream exercises both literals
          * with the original Atari panel and font. */
         CSB_V1_DungeonData *original_dungeon = profile->runtime.dungeon_handle;
@@ -9232,7 +9235,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             unsigned char v = M11_Font_GetPixel(&view->originalFont,
                                 ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
                             ++samples;
-                            bad += frame[(y + row) * 320 + 186 + i * 6 + col] != v;
+                            bad += frame[(y + row) * 320 + 138 + i * 6 + col] != v;
                         }
                 }
             }
