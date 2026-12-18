@@ -753,6 +753,13 @@ add_executable(test_nexus_v1_hud_leader_marker
     tests/test_nexus_v1_hud_leader_marker.c)
 target_link_libraries(test_nexus_v1_hud_leader_marker PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_hud_leader_marker COMMAND test_nexus_v1_hud_leader_marker)
+add_executable(test_nexus_v1_hud_marker_words_real
+    tests/test_nexus_v1_hud_marker_words_real.c)
+target_link_libraries(test_nexus_v1_hud_marker_words_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_hud_marker_words_real COMMAND test_nexus_v1_hud_marker_words_real)
+set_tests_properties(nexus_v1_hud_marker_words_real PROPERTIES
+    LABELS "nexus;saturn;ymir;vdp1;real-data;skip-safe"
+    SKIP_RETURN_CODE 77)
 set_tests_properties(nexus_v1_hud_leader_marker PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;hud;real-media")
 

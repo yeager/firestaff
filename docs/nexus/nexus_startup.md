@@ -3039,3 +3039,18 @@ Set `FIRESTAFF_NEXUS_VIEWPORT_SCREENSHOT_DIR` to the external directory
 `nexus_viewport_screenshots_20261218` and run
 `nexus_v1_vdp2_scene_viewport_real` with CTest. The test checks the
 screenshot and memory hashes before comparing the frames.
+
+### Source-bound leader marker in VDP1
+
+`nexus_v1_hud_leader_marker_draw_words` rasterizes the retail MENU.BPK
+marker as an 8bpp normal sprite using the observed frame-300 command
+profile. The caller supplies the current local coordinates, system clip
+and VDP2 sprite palette mapping. Every used palette entry is checked against
+CRAM before the VDP1 surface changes. Live command ordering and display
+state remain the caller's responsibility.
+
+The `nexus_v1_hud_marker_words_real` test compares the first position
+against the captured VDP1 framebuffer and checks all four slot positions.
+Set `FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE` and
+`FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR` to the Japanese retail member
+and the `nexus_face_vdp2_hud_join_20261030` evidence directory.
