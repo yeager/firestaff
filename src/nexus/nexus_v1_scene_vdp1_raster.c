@@ -230,6 +230,57 @@ int nexus_v1_scene_vdp1_rasterize_bank_batch(
     return 1;
 }
 
+/* Mode-0 polygon color at SH-2 0608f5a0..0608f5f6. */
+static uint16_t flat_colour(uint16_t material, uint16_t shade)
+{
+    uint32_t r = ((material & 31u) * shade) >> 5U;
+    uint32_t g = (((material >> 5U) & 31u) * shade) >> 5U;
+    uint32_t b = (((material >> 10U) & 31u) * shade) >> 5U;
+    return (uint16_t)(0x8000u + r + (g << 5U) + (b << 10U));
+}
+
+static void flat_write_word(uint8_t *p, uint16_t word)
+{
+    p[0] = (uint8_t)word; p[1] = (uint8_t)(word >> 8U);
+}
+
+static int rasterize_flat(Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_SceneQueuedFace *entry, const Nexus_V1_SceneShadeState *shading,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    Nexus_V1_Vdp1YmirCaptureInput input = {0};
+    Nexus_V1_Vdp1YmirCaptureReceipt raster;
+    uint8_t command[32] = {0};
+    uint16_t table, shade;
+    unsigned i;
+    if (!state->state_verified || !state->single_density || !shading ||
+        !nexus_v1_scene_shade_table(entry->visibility, entry->camera_depths,
+            shading, &table) || table < shading->table_base) return 0;
+    shade = (uint16_t)(table - shading->table_base);
+    if (shade > 31u) return 0;
+    flat_write_word(command, 0x1004U);
+    flat_write_word(command + 4, entry->texture.words.pmod);
+    flat_write_word(command + 6, flat_colour(entry->texture.words.colour, shade));
+    for (i = 0; i < 4; ++i) {
+        flat_write_word(command + 12U + i * 4U, (uint16_t)(entry->texture.corners[i] >> 16U));
+        flat_write_word(command + 14U + i * 4U, (uint16_t)entry->texture.corners[i]);
+    }
+    input.command = command; input.command_size = sizeof(command);
+    input.command_index = state->command_index;
+    input.local_origin_verified = input.system_clip_verified = 1;
+    input.local_origin_x = state->local_x; input.local_origin_y = state->local_y;
+    input.sys_clip_h = state->sys_clip_h; input.sys_clip_v = state->sys_clip_v;
+    input.user_clip_verified = state->user_clip_verified;
+    input.user_clip_x0 = state->user_clip_x0; input.user_clip_y0 = state->user_clip_y0;
+    input.user_clip_x1 = state->user_clip_x1; input.user_clip_y1 = state->user_clip_y1;
+    input.single_density_verified = state->single_density;
+    if (!nexus_v1_vdp1_ymir_rasterize_source_polygon_words(surface, &input, 1, &raster)) return 0;
+    receipt->valid = 1; receipt->pixels_written = raster.pixels_written;
+    receipt->transparent_texels = raster.transparent_texels;
+    receipt->clipped_pixels = raster.system_or_host_clipped_pixels + raster.user_clipped_pixels;
+    return 1;
+}
+
 int nexus_v1_scene_vdp1_rasterize_queue_insert(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified, const Nexus_V1_SceneVdp1Bank *bank,
@@ -268,14 +319,14 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             visited[(unsigned)index / 8u] |= (uint8_t)(1u << ((unsigned)index & 7u));
             entry = &q->faces[index];
             face = &entry->face;
-            if (entry->node_index == ground_node || entry->generated_grid) {
+            if (!entry->flat && (entry->node_index == ground_node || entry->generated_grid)) {
                 candidate.path = NEXUS_V1_FACE_TEXTURED;
                 candidate.texture = entry->texture;
                 if (!nexus_v1_scene_ground_texture_face(face, &candidate, ground_base,
                                                          &ground_face)) return 0;
                 face = &ground_face;
             }
-            if (shading && (entry->texture.words.pmod & 4u) &&
+            if (!entry->flat && shading && (entry->texture.words.pmod & 4u) &&
                 !nexus_v1_scene_shade_table(entry->visibility, entry->camera_depths,
                                             shading, &draw_packet.gouraud)) return 0;
             if (insert && !inserted && result.commands == before) {
@@ -283,7 +334,9 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
                 inserted = 1;
             }
             draw_state.command_index = (uint16_t)(state->command_index + result.commands + inserted);
-            if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
+            if (entry->flat) {
+                if (!rasterize_flat(scratch, entry, shading, &draw_state, &rr)) return 0;
+            } else if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
                     face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr))
                 return 0;
             ++result.commands;

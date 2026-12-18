@@ -18,6 +18,8 @@ typedef struct {
     const uint8_t *remap;
     size_t remap_size;
     Nexus_V1_SceneBankView bank;
+    /* Opt in to the source-bound mode-0 flat polygon path. */
+    int flat_enabled;
 } Nexus_V1_SceneBankCandidateState;
 
 /* Resolve projected faces against a source-loaded descriptor bank. The caller

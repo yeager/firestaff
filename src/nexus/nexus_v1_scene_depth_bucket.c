@@ -115,7 +115,8 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
     }
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < faces; ++i) {
-            if (candidates[i].path != NEXUS_V1_FACE_TEXTURED) continue;
+            if (candidates[i].path != NEXUS_V1_FACE_TEXTURED &&
+                candidates[i].path != NEXUS_V1_FACE_FLAT) continue;
             /* Four clip sentinel corners have zero raster area. */
             if (candidates[i].texture.corners[0] == UINT32_C(0xffffff80) &&
                 candidates[i].texture.corners[1] == UINT32_C(0xffffff80) &&
@@ -133,6 +134,7 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 Nexus_V1_SceneQueuedFace *entry = &q->faces[index];
                 entry->node_index = node_index; entry->face_index = (uint32_t)i;
                 entry->generated_grid = 0;
+                entry->flat = candidates[i].path == NEXUS_V1_FACE_FLAT;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];
                 for (j = 0; j < 4; ++j)

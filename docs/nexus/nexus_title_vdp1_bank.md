@@ -159,5 +159,13 @@ menu leaves the camera, window, frame and receipt unchanged.
 With the matching display VRAM supplied to the title scene regression, the
 source menu raises the retained scene comparison from 69,725 to 71,176
 matching RGBA pixels out of 71,680. All 1,451 menu-owned VDP1 words match.
-The remaining 504 display pixels are unresolved. This comparison uses the
-pinned scene and display fixtures and does not authorize runtime presentation.
+The remaining 504 display pixels were resolved by the source-bound mode-0
+flat polygon path. The path uses the source material color, the source shade
+table and the existing VDP1 polygon rasterizer. The SH-2 color calculation
+at 0608f5a0 through 0608f5f6 scales each five-bit channel by the shade and
+shifts right by five. The title regression checks 28 flat polygons, 132
+textured faces and all 71,680 RGBA pixels against the matching Ymir frame.
+
+The flat path is opt-in. The regression uses pinned scene and display
+fixtures and does not authorize runtime presentation. Other polygon modes
+and live state admission remain separate work.

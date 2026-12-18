@@ -2263,11 +2263,13 @@ int main(int argc, char **argv)
                                     menu.descriptor_size = 50; menu.descriptors_verified = 1;
                                     menu.title_bin = title; menu.title_size = (size_t)title_size;
                                     menu.raster = &menu_raster;
+                                    bank_state.flat_enabled = 1;
                                     memset(a.camera, 0, sizeof(a.camera)); memset(a.screen, 0, sizeof(a.screen));
                                     if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                             queue_tails, 512, queue_links, queued_faces, 8192) ||
                                         !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
                                             &work, &menu, &menu_receipt)) return 108;
+                                    bank_state.flat_enabled = 0;
                                     for (j = 0; j < NEXUS_FB_W * NEXUS_FB_H; ++j) {
                                         matching += pipeline_frame.rgba[j] == reference_frame.rgba[j];
                                         if (work.surface->command_owner[j] >= 50000 &&
@@ -2277,8 +2279,12 @@ int main(int argc, char **argv)
                                         }
                                     }
                                     printf("Title scene with menu: %zu display matches, %zu menu words\n", matching, owned);
-                                    /* The remaining 504 pixels are still unproven. */
-                                    if (owned != 1451 || matching < 71176 || matching < equal) return 110;
+                                    {
+                                        size_t flat_count = 0;
+                                        for (j = 0; j < queue.count; ++j) flat_count += queue.faces[j].flat != 0;
+                                        if (queue.count != 160 || flat_count != 28) return 111;
+                                    }
+                                    if (owned != 1451 || matching != NEXUS_FB_W * NEXUS_FB_H) return 110;
                                     free(title); free(video);
                                     pipeline_frame = saved;
                                 }

@@ -35,6 +35,15 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
     material.remap_size = state->remap_size;
     if (!nexus_v1_scene_face_material(&material, &result.material)) return 0;
     if (!result.material.continue_candidate) result.path = NEXUS_V1_FACE_SKIPPED;
+    else if (state->flat_enabled && !ground && !state->node_override &&
+             result.material.projection_mode == 0 && result.material.palette_mode != 8u) {
+        if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
+            !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control)) return 0;
+        result.texture.words.control = 0x1004U;
+        result.texture.words.pmod = (uint16_t)(result.material.state_pmod | state->bank.context_pmod);
+        result.texture.words.colour = (uint16_t)result.material.material_control;
+        result.path = NEXUS_V1_FACE_FLAT;
+    }
     else if (result.material.projection_mode != 1) result.path = NEXUS_V1_FACE_OTHER_PATH;
     else {
         if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
