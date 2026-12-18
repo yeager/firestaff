@@ -70975,6 +70975,23 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_stage2_prefix COMMAND test_theron_v1_cold_stage2_prefix)
     set_tests_properties(theron_v1_cold_stage2_prefix PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_cd_subchannel tests/test_theron_v1_cd_subchannel.c)
+    target_link_libraries(test_theron_v1_cd_subchannel PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_cd_subchannel PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_cd_subchannel PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_cd_subchannel COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_subchannel_test.py"
+        --mode device --test "$<TARGET_FILE:test_theron_v1_cd_subchannel>")
+    set_tests_properties(theron_v1_cd_subchannel PROPERTIES
+        LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_cd_subchannel_pause COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_subchannel_test.py"
+        --mode pause --test "$<TARGET_FILE:test_theron_v1_syscard_cdda_pause_continue>")
+    set_tests_properties(theron_v1_cd_subchannel_pause PROPERTIES
+        LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_cdda_pause_continue tests/test_theron_v1_syscard_cdda_pause_continue.c)
     target_link_libraries(test_theron_v1_syscard_cdda_pause_continue PRIVATE firestaff_theron)
     if(MSVC)

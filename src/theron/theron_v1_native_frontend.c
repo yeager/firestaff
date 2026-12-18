@@ -14,6 +14,7 @@ typedef struct { uint64_t tick; uint16_t offset; uint8_t value; } PsgEvent;
 struct TheronV1NativeFrontend {
     Theron_V1_BootProfile profile;
     TheronV1CdMedia *track02,*track19;
+    TheronV1CdSubchannel *subchannel;
     TheronV1CdDrive cd;
     Theron_V1_VdcDevice vdc;
     TheronV1VdcDisplayClock display;
@@ -87,7 +88,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         !c->toc || !c->viewport || !c->audio_rate ||
         !c->storage.main_ram || !c->storage.cd_ram || !c->storage.backup_ram ||
         !c->storage.read_other || !c->storage.write_other ||
-        ((c->ccd!=NULL)!=(c->img!=NULL)) || (c->cue && c->ccd)) return NULL;
+        ((c->ccd!=NULL)!=(c->img!=NULL)) || (c->cue && c->ccd) ||
+        ((c->subchannel!=NULL)!=(c->subchannel_size!=0))) return NULL;
     TheronV1NativeFrontend *s=calloc(1,sizeof *s);
     if (!s) return NULL;
     s->viewport=c->viewport; s->mouse=c->mouse;
@@ -109,6 +111,11 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
     s->profile.assets_verified=1;
     memcpy(s->profile.graphics_md5,c->md5_02,33);
     if (!theron_v1_cd_drive_bind_disc(&s->cd,s->track02,s->track19,c->toc)) goto fail;
+    if (c->subchannel) {
+        s->subchannel=theron_v1_cd_subchannel_open(c->subchannel,c->subchannel_size);
+        if (!s->subchannel || !theron_v1_cd_drive_bind_subchannel(&s->cd,s->subchannel))
+            goto fail;
+    }
     theron_v1_vdc_device_init(&s->vdc);
     theron_v1_vce_palette_init(&s->vce);
     theron_v1_huc_timer_init(&s->timer);
@@ -312,6 +319,7 @@ void theron_v1_native_frontend_close(TheronV1NativeFrontend *s)
     }
     theron_v1_cd_media_close(s->track19);
     theron_v1_cd_media_close(s->track02);
+    theron_v1_cd_subchannel_close(s->subchannel);
     free(s->psg_events);
     free(s->pixels);
     free(s);

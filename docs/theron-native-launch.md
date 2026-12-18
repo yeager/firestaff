@@ -458,3 +458,11 @@ and error paths remain open.
 The timed initializer routes the draw helper through the live tile owner and
 returns to $D5A1 with the saved stack. The next $CD73 far call still needs
 its inline trampoline and nested target.
+
+For US CloneCD media, the frontend reads the adjacent `.sub` file when
+available. The drive verifies the complete image and retains CRC-valid time Q
+records from sectors actually read. It serves the $DD request from that state.
+The loaded bridge routes CD_PAUSE through its data-in loop and stops at $EFDF.
+Japanese subchannel data remains unavailable in the examined original media.
+The optional test accepts `FIRESTAFF_THERON_US_SUB_RAW` or
+`FIRESTAFF_THERON_US_SUB_ZIP` and verifies the original image identity.

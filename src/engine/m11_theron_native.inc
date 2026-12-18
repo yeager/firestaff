@@ -162,15 +162,33 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     memcpy(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     memcpy(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     o->backup_ready=true;
+    uint8_t *subchannel=NULL;
+    size_t subchannel_size=0;
+    if (!jp) {
+        /* CloneCD stores subchannels beside the original descriptor. */
+        char subpath[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+        strcpy(subpath,o->ccd);
+        char *extension=strrchr(subpath,'.');
+        if (!extension || strcmp(extension,".ccd")) goto fail;
+        strcpy(extension,".sub");
+        FILE *subfile=fopen(subpath,"rb");
+        if (subfile) {
+            fclose(subfile);
+            subchannel=m11_theron_native_load(subpath,&subchannel_size);
+            if (!subchannel) goto fail;
+        }
+    }
     TheronV1NativeFrontendConfig c={
         .track02=o->track02,.track19=o->track19,.size02=o->size02,.size19=o->size19,
         .md5_02=md5,.md5_19=id19,.toc=&toc,.viewport=o->viewport,.audio_rate=44100,
         .storage={o->ram,8192,o->cd,262144,o->backup,2048,NULL,0,
             m11_theron_native_read,m11_theron_native_write,o},
         .direct_start=true,.mouse=false,
-        .cue=jp ? o->cue : NULL,.ccd=jp ? NULL : o->ccd,.img=jp ? NULL : o->img
+        .cue=jp ? o->cue : NULL,.ccd=jp ? NULL : o->ccd,.img=jp ? NULL : o->img,
+        .subchannel=subchannel,.subchannel_size=subchannel_size
     };
     o->session=theron_v1_native_frontend_open(&c);
+    free(subchannel);
     if (!o->session) goto fail;
     if (Firestaff_AudioDevice_PreparePlayback()) {
         SDL_AudioSpec spec={SDL_AUDIO_S16,2,44100};

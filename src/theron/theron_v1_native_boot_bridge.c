@@ -1,4 +1,6 @@
 #include "theron_v1_syscard_cdda_play_continue.h"
+#include "theron_v1_syscard_cdda_pause_prefix.h"
+#include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_native_game_timed.h"
@@ -33,7 +35,7 @@ struct TheronV1NativeBootBridge {
     uint64_t remaining;
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
-    unsigned phase,irq_return_phase;
+    unsigned phase,irq_return_phase,pause_phase;
     bool ram_graphics,ram_done;
     TheronV1CddaPlayContinuation play_continuation;
     bool irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
@@ -571,6 +573,34 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 &h->bus,&h->cpu,&cycles);
             if (r==THERON_CDDA_FADE_INVALID) return fail(b);
             b->fade_active=r!=THERON_CDDA_FADE_RETURN;
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && (b->pause_phase ||
+            (h->cpu.pc==0xe018u && h->bus.mpr[2]==0x68u))) {
+            unsigned cycles=0;
+            if (!b->pause_phase) {
+                if (!b->stage.runtime.cd->subchannel) return boundary(b,0);
+                b->pause_phase=1;
+            }
+            if (b->pause_phase==1) {
+                TheronV1CddaPausePrefixResult r=theron_v1_syscard_cdda_pause_prefix_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PAUSE_PREFIX_INVALID) return fail(b);
+                if (r==THERON_CDDA_PAUSE_PREFIX_SUBQ) b->pause_phase=2;
+            } else if (b->pause_phase==2) {
+                TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
+                if (h->cpu.pc==0xefd2u) b->pause_phase=3;
+            } else {
+                TheronV1CddaPauseContinueResult r=theron_v1_syscard_cdda_pause_continue_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
+                if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
+            }
+            if (!cycles) return fail(b);
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;

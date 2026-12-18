@@ -77,6 +77,21 @@ static bool dispatch(TheronV1CdDrive *d)
         if (completed) d->irq_flags|=0x20u;
         return true;
     }
+    if (d->command[0]==0xddu) {
+        if (!d->subchannel) goto unsupported;
+        uint8_t mode=3u;
+        if (d->cdda) {
+            switch (d->cdda->live.mode) {
+            case THERON_CDDA_SEEK_PLAY: case THERON_CDDA_PLAYING: mode=0; break;
+            case THERON_CDDA_SEEK_PAUSE: case THERON_CDDA_PAUSED: mode=2; break;
+            case THERON_CDDA_STOPPED: break;
+            }
+        }
+        theron_v1_cd_subchannel_reply(d->subchannel,mode,d->sector);
+        d->sector_len=10; d->sector_pos=0; d->sectors_left=0;
+        d->sector_pending=false; d->phase=THERON_CD_DATA_IN;
+        return settle(d);
+    }
     if (d->command[0]==0xdeu) {
         if (!directory(d)) goto unsupported;
         return true;
@@ -188,6 +203,13 @@ bool theron_v1_cd_drive_bind_disc(TheronV1CdDrive *d,const TheronV1CdMedia *m,
         return false;
     temp.track19=m19; *d=temp; return true;
 }
+bool theron_v1_cd_drive_bind_subchannel(TheronV1CdDrive *d,TheronV1CdSubchannel *s)
+{
+    if (!d || !d->bound || d->now || d->subchannel || !s ||
+        theron_v1_cd_media_region(d->media)!=2u || d->toc.leadout!=177709u)
+        return false;
+    d->subchannel=s; return true;
+}
 bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
 {
     uint64_t target;
@@ -214,6 +236,7 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
             if (!theron_v1_cd_media_read_sector(d->active_media,relative,d->sector)) {
                 d->unsupported=true; return false;
             }
+            theron_v1_cd_subchannel_observe(d->subchannel,d->next_lba,d->next_lba);
             theron_v1_native_cdda_data_head(d->cdda,d->next_lba+1u);
             ++d->next_lba; --d->sectors_left; d->sector_pos=0; d->sector_len=2048;
             d->sector_pending=d->sectors_left!=0;

@@ -22,6 +22,10 @@ typedef struct {
     bool direct_start, mouse;
     /* Optional original audio track descriptors, paired by region. */
     const char *cue, *ccd, *img;
+    /* Optional original US CloneCD subchannel image. Copied and verified
+     * during open, so the caller may release it after open returns. */
+    const uint8_t *subchannel;
+    size_t subchannel_size;
 } TheronV1NativeFrontendConfig;
 
 typedef enum {

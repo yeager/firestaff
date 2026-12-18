@@ -54,7 +54,19 @@ int main(int argc,char **argv)
     }
     TheronV1NativeFrontendConfig invalid=c; invalid.md5_02="invalid";
     assert(!theron_v1_native_frontend_open(&invalid));
+    uint8_t invalid_subchannel=0;
+    invalid=c; invalid.subchannel=&invalid_subchannel; invalid.subchannel_size=1;
+    assert(!theron_v1_native_frontend_open(&invalid));
+    invalid.subchannel_size=0;
+    assert(!theron_v1_native_frontend_open(&invalid));
+    uint8_t *subchannel=NULL;
+    const char *subpath=getenv("FIRESTAFF_THERON_US_SUB_RAW");
+    if (!jp && subpath) {
+        subchannel=load(subpath,&c.subchannel_size);
+        c.subchannel=subchannel;
+    }
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    free(subchannel);
     if (run_stage || idle_stage) {
         /* Follow the live source dispatch with Run held or released. */
         bool selected=false, cleared=false, trampoline=false, graphics=false, work=false, next_stage=false, flags_done=false, flags_advance=false;

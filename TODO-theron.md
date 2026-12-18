@@ -3430,3 +3430,6 @@ Bind authenticated subchannel data and device timing to CD_PAUSE, then
 continue its $EFDF status handling and error recovery. Verify native routing.
 
 Continue the initializer's $CD73 far call through its inline trampoline.
+
+Complete CD_PAUSE status handling after $EFDF and verify the full live command
+path. No authenticated Japanese subchannel image has been located.

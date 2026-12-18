@@ -14439,3 +14439,8 @@ and a test-only device handshake. Firmware window checks pass on trv2.
 
 The timed initializer now routes the regional draw helper and its nested
 calls through the live tile owner. JP/US tests verify the return at $D5A1.
+
+The native CD drive accepts the authenticated US CloneCD subchannel image,
+retains valid time Q records during real sector reads and audio playback, and
+serves $DD. The frontend binds the adjacent .sub when present. Original US
+subchannel and paired track tests pass on trv2.

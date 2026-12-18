@@ -268,11 +268,15 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
             if (e.mode==THERON_CDDA_PLAYING) {
                 uint64_t n=units_at(tick,SECTOR_DEN);
                 if (n>=e.sector && n-e.sector<e.end-e.start)
+                {
                     c->head_lba=e.start+(uint32_t)(n-e.sector)+1u;
+                    theron_v1_cd_subchannel_observe(c->drive ? c->drive->subchannel : NULL,e.start,c->head_lba-1u);
+                }
             }
             return true;
         }
         if (e.mode==THERON_CDDA_PLAYING) {
+            theron_v1_cd_subchannel_observe(c->drive ? c->drive->subchannel : NULL,e.start,e.end-1u);
             c->head_lba=e.end;
             if (c->play_mode==1u) {
                 if (!seek(c,at,e.start,e.end,THERON_CDDA_SEEK_PLAY)) return false;

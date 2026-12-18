@@ -1,6 +1,7 @@
 #ifndef THERON_V1_CD_DRIVE_H
 #define THERON_V1_CD_DRIVE_H
 #include "theron_v1_cd_transfer.h"
+#include "theron_v1_cd_subchannel.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -29,6 +30,7 @@ typedef struct {
     TheronV1CdPhase phase;
     bool req,ack,sector_pending,ack_pending,bound,unsupported;
     struct TheronV1NativeCdda *cdda;
+    TheronV1CdSubchannel *subchannel;
 } TheronV1CdDrive;
 
 /* The authenticated media must outlive the drive. TOC is copied. This bounded
@@ -40,6 +42,9 @@ bool theron_v1_cd_drive_bind(TheronV1CdDrive *,const TheronV1CdMedia *,
  * outlive the drive and belong to the same region. */
 bool theron_v1_cd_drive_bind_disc(TheronV1CdDrive *,const TheronV1CdMedia *track02,
     const TheronV1CdMedia *track19,const TheronV1CdToc *);
+/* Attach the original US subchannel before the first clock advance. The
+ * subchannel must outlive the drive. Other editions are rejected. */
+bool theron_v1_cd_drive_bind_subchannel(TheronV1CdDrive *,TheronV1CdSubchannel *);
 /* Advance master ticks. Timing follows the documented PCE CD reference model.
  * Returns false on overflow or unsupported commands. No wall clock is used. */
 bool theron_v1_cd_drive_advance(TheronV1CdDrive *,uint64_t master_ticks);
