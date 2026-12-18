@@ -14432,3 +14432,7 @@ The native held-Run path executes the $4497 word transfer, $45B1 product
 setup and $4552 dimension calculation through $4932 to $424B on JP and US. The timed
 initializer resumes the nested trampoline through its saved return frame.
 Paired full RAM captures verify the four trampoline scratch bytes at entry.
+
+CD_PAUSE now executes its data-in loop through $EFDF with a live ten-byte
+transfer. The focused test passes with the authenticated US track 13 Q record
+and a test-only device handshake. Firmware window checks pass on trv2.

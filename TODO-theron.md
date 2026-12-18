@@ -3425,3 +3425,6 @@ subchannel data and the source command timing. Verify regional availability.
 
 Continue the live startup from $424B and verify the full path to playable
 native gameplay with original JP and US media and keyboard and mouse input.
+
+Bind authenticated subchannel data and device timing to CD_PAUSE, then
+continue its $EFDF status handling and error recovery. Verify native routing.

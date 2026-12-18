@@ -70975,6 +70975,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_stage2_prefix COMMAND test_theron_v1_cold_stage2_prefix)
     set_tests_properties(theron_v1_cold_stage2_prefix PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_syscard_cdda_pause_continue tests/test_theron_v1_syscard_cdda_pause_continue.c)
+    target_link_libraries(test_theron_v1_syscard_cdda_pause_continue PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cdda_pause_continue PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cdda_pause_continue PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_cdda_pause_continue COMMAND test_theron_v1_syscard_cdda_pause_continue)
+    set_tests_properties(theron_v1_syscard_cdda_pause_continue PROPERTIES
+        LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_cdda_pause_prefix tests/test_theron_v1_syscard_cdda_pause_prefix.c)
     target_link_libraries(test_theron_v1_syscard_cdda_pause_prefix PRIVATE firestaff_theron)
     if(MSVC)
@@ -71754,6 +71764,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_native_frontend_cdda PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_test(NAME theron_v1_syscard_cdda_pause_continue_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cdda_pause_continue.py")
+    set_tests_properties(theron_v1_syscard_cdda_pause_continue_source PROPERTIES
+        LABELS "theron;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_cdda_pause_prefix_source COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cdda_pause_prefix.py")
     set_tests_properties(theron_v1_syscard_cdda_pause_prefix_source PROPERTIES

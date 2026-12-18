@@ -449,3 +449,8 @@ $45B1, $4552, $4932 and $45E9 routines. The timed scene initializer resumes the 
 trampoline using its saved stack frame. The four initially zero scratch bytes
 are supported by paired full entry RAM captures. These bounded paths do not yet
 establish a complete playable session.
+
+The CD_PAUSE continuation executes the $EA3B data-in loop and stops at $EFDF
+status handling. A focused test uses an authenticated US track 13 Q record
+with a test-only device handshake. Native subchannel delivery and the status
+and error paths remain open.
