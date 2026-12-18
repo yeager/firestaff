@@ -76,6 +76,10 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
     const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
 {
+    struct Scanlines {
+        Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
+        Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
+    } *lines = NULL;
     Nexus_V1_StabgNbg2Panels *panels = NULL;
     Nexus_V1_SceneVdp1WordSurface *display = NULL;
     Nexus_V1_Vdp2SceneFrame *frame = NULL;
@@ -95,7 +99,20 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     else if (!draw_marker(display, input, cram, &result.marker)) goto done;
     scene = *input->scene;
     scene.display = display; scene.vram = vram; scene.cram = cram;
-    if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
+    if (input->line_registers || input->line_register_stride ||
+        input->line_register_count || input->line_registers_verified) {
+        if (!input->line_registers_verified || input->nbg0_rows || input->nbg0_row_count ||
+            input->nbg0_rows_verified || input->nbg1_rows || input->nbg1_row_count ||
+            input->nbg2_lines || input->nbg2_line_count) goto done;
+        lines = malloc(sizeof(*lines));
+        if (!lines || !nexus_v1_vdp2_scene_build_gameplay_scanlines(
+                lines->nbg0, lines->nbg1, lines->nbg2, NEXUS_FB_H,
+                scene.registers, scene.registers_size, input->line_registers,
+                input->line_register_stride, input->line_register_count) ||
+            !nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &scene,
+                lines->nbg0, NEXUS_FB_H, lines->nbg1, NEXUS_FB_H,
+                lines->nbg2, NEXUS_FB_H, 1, &result.composition)) goto done;
+    } else if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
         if (!nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &scene,
                 input->nbg0_rows, input->nbg0_row_count, input->nbg1_rows,
                 input->nbg1_row_count, input->nbg2_lines, input->nbg2_line_count,
@@ -109,7 +126,7 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     *output = *frame; *receipt = result;
     ok = 1;
 done:
-    free(cram); free(vram); free(frame); free(display); free(panels);
+    free(lines); free(cram); free(vram); free(frame); free(display); free(panels);
     return ok;
 }
 

@@ -20,6 +20,52 @@ static unsigned word_at(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static int all_bytes_are(const void *data, size_t size, uint8_t value)
+{
+    const uint8_t *p = data;
+    size_t i;
+    for (i = 0; i < size; ++i) if (p[i] != value) return 0;
+    return 1;
+}
+
+static int check_scanline_binding(const uint8_t *registers)
+{
+    Nexus_V1_Vdp2YmirNbg0RowState rows0[NEXUS_FB_H], rows1[NEXUS_FB_H];
+    Nexus_V1_Vdp2Nbg2LineState lines2[NEXUS_FB_H];
+    uint8_t *snapshots = malloc(NEXUS_FB_H * 512U);
+    const unsigned fixed[] = {0x00U, 0x0eU, 0x28U, 0x44U, 0x98U, 0xe4U, 0x100U, 0x11eU};
+    size_t y, i;
+    int ok = 0;
+    if (!snapshots) return 0;
+    for (y = 0; y < NEXUS_FB_H; ++y) memcpy(snapshots + y * 512U, registers, 512U);
+    /* Each scroll lane may change independently on a later line. */
+    snapshots[(NEXUS_FB_H - 1U) * 512U + 0x71U] ^= 1U;
+    snapshots[(NEXUS_FB_H - 1U) * 512U + 0x81U] ^= 1U;
+    snapshots[(NEXUS_FB_H - 1U) * 512U + 0x91U] ^= 1U;
+    if (!nexus_v1_vdp2_scene_build_gameplay_scanlines(rows0, rows1, lines2,
+            NEXUS_FB_H, registers, 512U, snapshots, 512U, NEXUS_FB_H) ||
+        rows0[NEXUS_FB_H - 1U].scroll_h_11_8 == rows0[0].scroll_h_11_8 ||
+        rows1[NEXUS_FB_H - 1U].scroll_h_11_8 == rows1[0].scroll_h_11_8 ||
+        lines2[NEXUS_FB_H - 1U].scroll_x == lines2[0].scroll_x) goto done;
+    for (i = 0; i < sizeof(fixed) / sizeof(fixed[0]); ++i) {
+        uint8_t *changed = snapshots + (NEXUS_FB_H - 1U) * 512U + fixed[i] + 1U;
+        *changed ^= 1U;
+        memset(rows0, 0x55, sizeof(rows0));
+        memset(rows1, 0x55, sizeof(rows1));
+        memset(lines2, 0x55, sizeof(lines2));
+        if (nexus_v1_vdp2_scene_build_gameplay_scanlines(rows0, rows1, lines2,
+                NEXUS_FB_H, registers, 512U, snapshots, 512U, NEXUS_FB_H) ||
+            !all_bytes_are(rows0, sizeof(rows0), 0x55) ||
+            !all_bytes_are(rows1, sizeof(rows1), 0x55) ||
+            !all_bytes_are(lines2, sizeof(lines2), 0x55)) goto done;
+        *changed ^= 1U;
+    }
+    ok = 1;
+done:
+    free(snapshots);
+    return ok;
+}
+
 static uint32_t expanded_rgb555(unsigned word)
 {
     unsigned r = word & 31U, g = (word >> 5U) & 31U, b = (word >> 10U) & 31U;
@@ -97,7 +143,8 @@ static int check_gameplay_normal_scanlines(const uint8_t *vram, const uint8_t *c
     uint32_t h;
     size_t i = 0, changed = 0;
     int ok = 0, stage = 0;
-    if (!base || !shifted || !actual || !built || !snapshots) goto done;
+    if (!base || !shifted || !actual || !built || !snapshots ||
+        !check_scanline_binding(registers)) goto done;
     input.display = display; input.display_state_verified = 1;
     input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
     input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;

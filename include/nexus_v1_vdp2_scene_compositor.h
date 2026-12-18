@@ -113,6 +113,18 @@ int nexus_v1_vdp2_scene_build_nbg2_lines(Nexus_V1_Vdp2Nbg2LineState *lines,
     size_t capacity, const uint8_t *line_registers, size_t register_stride,
     size_t line_count);
 
+/* Build all gameplay scroll lanes from the same ordered bus-order snapshots.
+ * The compositor holds other rendering registers fixed. Reject snapshots
+ * whose fixed registers differ from the supplied frame state. Outputs remain
+ * unchanged on failure. Memory contents and snapshot timing remain the
+ * caller's responsibility. */
+int nexus_v1_vdp2_scene_build_gameplay_scanlines(
+    Nexus_V1_Vdp2YmirNbg0RowState *nbg0,
+    Nexus_V1_Vdp2YmirNbg0RowState *nbg1,
+    Nexus_V1_Vdp2Nbg2LineState *nbg2, size_t capacity,
+    const uint8_t *frame_registers, size_t frame_registers_size,
+    const uint8_t *line_registers, size_t register_stride, size_t line_count);
+
 /* Compose all three normal backgrounds with independently timed scroll state.
  * NBG2 requires exactly one register state per output line. */
 int nexus_v1_vdp2_scene_compose_gameplay_scanlines(

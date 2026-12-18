@@ -95,6 +95,49 @@ int nexus_v1_vdp2_scene_build_nbg2_lines(Nexus_V1_Vdp2Nbg2LineState *lines,
     return 1;
 }
 
+static int gameplay_fixed_registers_match(const uint8_t *frame, const uint8_t *line)
+{
+    unsigned offset;
+    /* Scroll registers 0x70..0x93 are represented by the three line lanes.
+     * Exclude counters and status registers before the rendering controls. */
+    if (bus_word(frame) != bus_word(line) ||
+        bus_word(frame + 0x0eU) != bus_word(line + 0x0eU)) return 0;
+    for (offset = 0x20U; offset < 0x70U; offset += 2U)
+        if (bus_word(frame + offset) != bus_word(line + offset)) return 0;
+    for (offset = 0x98U; offset < 0x120U; offset += 2U)
+        if (bus_word(frame + offset) != bus_word(line + offset)) return 0;
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_build_gameplay_scanlines(
+    Nexus_V1_Vdp2YmirNbg0RowState *nbg0,
+    Nexus_V1_Vdp2YmirNbg0RowState *nbg1,
+    Nexus_V1_Vdp2Nbg2LineState *nbg2, size_t capacity,
+    const uint8_t *frame_registers, size_t frame_registers_size,
+    const uint8_t *line_registers, size_t register_stride, size_t line_count)
+{
+    Nexus_V1_Vdp2YmirNbg0RowState pending0[NEXUS_FB_H], pending1[NEXUS_FB_H];
+    Nexus_V1_Vdp2Nbg2LineState pending2[NEXUS_FB_H];
+    size_t y;
+    if (!nbg0 || !nbg1 || !nbg2 || nbg0 == nbg1 || !frame_registers ||
+        !line_registers || capacity < NEXUS_FB_H || frame_registers_size < 0x120U ||
+        register_stride < 0x120U || line_count != NEXUS_FB_H ||
+        register_stride > SIZE_MAX / line_count) return 0;
+    for (y = 0; y < line_count; ++y)
+        if (!gameplay_fixed_registers_match(frame_registers,
+                line_registers + y * register_stride)) return 0;
+    if (!nexus_v1_vdp2_scene_build_normal_rows(pending0, NEXUS_FB_H,
+            line_registers, register_stride, line_count, 0U) ||
+        !nexus_v1_vdp2_scene_build_normal_rows(pending1, NEXUS_FB_H,
+            line_registers, register_stride, line_count, 1U) ||
+        !nexus_v1_vdp2_scene_build_nbg2_lines(pending2, NEXUS_FB_H,
+            line_registers, register_stride, line_count)) return 0;
+    memcpy(nbg0, pending0, sizeof(pending0));
+    memcpy(nbg1, pending1, sizeof(pending1));
+    memcpy(nbg2, pending2, sizeof(pending2));
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt)

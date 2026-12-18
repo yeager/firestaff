@@ -183,3 +183,16 @@ lines are supplied. Partial sets are rejected. The source scene HUD renderer
 passes this state through after submitting the VDP1 marker in command order.
 The retail HUD and source scene tests compare constant scanline composition
 with the corresponding static output. The caller still owns live timing.
+
+For complete line-start register snapshots, use
+`nexus_v1_vdp2_scene_build_gameplay_scanlines` to build the three scroll
+lanes together. It compares the fixed rendering registers of every line
+against the frame state and rejects changes that the compositor cannot
+represent. The scroll registers are supplied through the lanes. The caller
+still verifies snapshot timing and memory ownership. The retail-memory
+regression exercises independent scroll changes and rejects changes to
+fixed registers without modifying the output arrays.
+The HUD scene also accepts verified line-register snapshots directly.
+It builds the lanes against the scene's frame registers and rejects
+mixed prebuilt lanes and snapshots. A failed check leaves the composed
+frame and receipt unchanged.

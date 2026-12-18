@@ -178,6 +178,19 @@ int main(void)
         }
         for (i = 0; i < NEXUS_FB_H; ++i)
             memcpy(snapshots + i * sizeof(registers), registers, sizeof(registers));
+        hud.nbg0_rows = NULL; hud.nbg0_row_count = 0; hud.nbg0_rows_verified = 0;
+        hud.line_registers = snapshots; hud.line_register_stride = sizeof(registers);
+        hud.line_register_count = NEXUS_FB_H; hud.line_registers_verified = 1;
+        scanline_ok = nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
+            !memcmp(frame, baseline, sizeof(*frame));
+        memset(frame, 0x55, sizeof(*frame));
+        snapshots[(NEXUS_FB_H - 1U) * sizeof(registers) + 0xe5U] ^= 1U;
+        scanline_ok = scanline_ok && !nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
+            frame->rgba[0] == UINT32_C(0x55555555);
+        snapshots[(NEXUS_FB_H - 1U) * sizeof(registers) + 0xe5U] ^= 1U;
+        hud.line_registers = NULL; hud.line_register_stride = 0;
+        hud.line_register_count = 0; hud.line_registers_verified = 0;
+        hud.nbg0_rows = &row; hud.nbg0_row_count = 1; hud.nbg0_rows_verified = 1;
         if (nexus_v1_vdp2_scene_build_normal_rows(nbg1, NEXUS_FB_H, snapshots,
                 sizeof(registers), NEXUS_FB_H, 1U) &&
             nexus_v1_vdp2_scene_build_nbg2_lines(nbg2, NEXUS_FB_H, snapshots,
@@ -185,7 +198,7 @@ int main(void)
             hud.nbg0_rows_verified = 1;
             hud.nbg1_rows = nbg1; hud.nbg1_row_count = NEXUS_FB_H;
             hud.nbg2_lines = nbg2; hud.nbg2_line_count = NEXUS_FB_H;
-            scanline_ok = nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
+            scanline_ok = scanline_ok && nexus_v1_hud_scene_compose(frame, &hud, &receipt) &&
                 !memcmp(frame, baseline, sizeof(*frame));
             memset(frame, 0x55, sizeof(*frame));
             hud.nbg2_line_count--;

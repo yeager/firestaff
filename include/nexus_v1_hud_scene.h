@@ -29,6 +29,11 @@ typedef struct {
     size_t nbg1_row_count;
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_lines;
     size_t nbg2_line_count;
+    /* Alternative to prebuilt lanes. These are bus-order line-start
+     * snapshots from the same frame as scene->registers. */
+    const uint8_t *line_registers;
+    size_t line_register_stride, line_register_count;
+    int line_registers_verified;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {
