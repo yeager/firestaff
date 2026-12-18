@@ -126,6 +126,13 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* Draw only F7042's six Japanese editor buttons onto an existing C06
+ * surface. This does not initialize the editor or draw party data. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    uint8_t *pixels, size_t pixel_capacity);
+
 /* F7051 draws G7071 while reading, then G7082 with OK on invalid data.
  * damaged is 0 for loading, 1 for the error, or 2 for inverted OK. */
 int csb_v1_fmtowns_utility_render_japanese_load_status(

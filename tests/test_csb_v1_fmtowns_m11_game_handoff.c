@@ -5009,6 +5009,18 @@ int main(void)
         static const uint8_t undo[] = {0x8e, 0xe6, 0x8f, 0xc1, 0};
         static const uint8_t quit[] = {0x8f, 0x49, 0x97, 0xb9, 0};
         CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+        if (fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
+                      &utility_handoff, &utility_menu, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[358u * 640u + 4u] == 0u &&
+                      pixels[365u * 640u + 10u] == 2u &&
+                      pixels[300u * 640u + 10u] == 0xaau,
+                  "F31J F7042 buttons use native geometry and preserve other pixels");
+            free(pixels);
+        }
         CHECK(memcmp(utility_menu.label_offsets, expected_offsets,
                      sizeof(expected_offsets)) == 0 &&
                   memcmp(utility_menu.source_bytes + 40u, revert, sizeof(revert)) == 0 &&

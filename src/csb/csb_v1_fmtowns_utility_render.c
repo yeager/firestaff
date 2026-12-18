@@ -319,6 +319,58 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     return 1;
 }
 
+int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    /* CEDTDATA.C G2272 indices 10, 11, 12, 7, 8, 16 for F7042.
+     * Each inclusive logical rectangle expands to a 2x2 pixel grid. */
+    static const C06_Box boxes[] = {
+        {2,92,179,196}, {98,197,179,196}, {203,317,179,196},
+        {156,196,154,171}, {213,253,154,171}, {266,317,6,23}
+    };
+    unsigned int index;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !menu || !menu->valid || menu->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    /* Validate every label before touching the destination. */
+    for (index = 0u; index < 6u; ++index) {
+        size_t offset = menu->label_offsets[index], at;
+        if (offset >= menu->source_size || menu->source_size > sizeof(menu->source_bytes))
+            return 0;
+        for (at = offset; at < menu->source_size && menu->source_bytes[at]; ++at) {
+            uint8_t c = menu->source_bytes[at];
+            if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+                if (++at >= menu->source_size || !menu->source_bytes[at]) return 0;
+            }
+        }
+        if (at == offset || at == menu->source_size) return 0;
+    }
+    for (index = 0u; index < 6u; ++index) {
+        C06_Box b = {boxes[index].left * 2, boxes[index].right * 2 + 1,
+                     boxes[index].top * 2, boxes[index].bottom * 2 + 1};
+        size_t offset = menu->label_offsets[index], count = 0u;
+        int width = 0;
+        while (menu->source_bytes[offset + count]) {
+            uint8_t c = menu->source_bytes[offset + count++];
+            if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+                ++count;
+                width += 32;
+            } else width += 16;
+        }
+        c06_japanese_box(b, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+        /* F7034 centers F7342's measured text and prints at bottom-2. */
+        if (!c06_japanese_text((b.left + b.right - 1 - width) / 2,
+                (boxes[index].bottom - 2 - 14) * 2,
+                C15_WHITE, C00_BLACK, menu->source_bytes + offset, count, pixels))
+            return 0;
+    }
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_render_japanese_load_status(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int damaged,
