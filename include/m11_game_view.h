@@ -2274,6 +2274,7 @@ typedef struct M11_GameViewState {
     /* F0439 fades the ANIM title to black before drawing C004. */
     int csbAtariStTitleEntranceFadePhase;
     unsigned int csbAtariStTitleEntranceFadeStep;
+    int csbFmtownsSwitchPageVisible;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

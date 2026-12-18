@@ -3999,6 +3999,41 @@ int main(void)
     CHECK(view.csbFmtownsSwitchBound &&
               view.csbFmtownsSwitchVblanksRemaining == 0u,
           "TITLE.ANM returns into the original ready SWITCHTW page");
+    {
+        uint8_t *previous = malloc(CSB_FMTOWNS_SWITCH_PIXELS);
+        CHECK(previous != NULL, "allocate previous SWITCHTW page");
+        if (previous) {
+            memcpy(previous, view.csbFmtownsSwitchPixels,
+                   CSB_FMTOWNS_SWITCH_PIXELS);
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 52, 155, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsSwitchVblanksRemaining == 60u,
+                  "language button starts the source VBlank wait");
+            memset(framebuffer, 0, sizeof(framebuffer));
+            f31_draw_source_frame(&view, framebuffer, 320, 200);
+            CHECK(memcmp(framebuffer, previous, CSB_FMTOWNS_SWITCH_PIXELS) == 0,
+                  "SWITCHTW retains the previous page during the wait");
+            for (tick = 0u; tick < 64u &&
+                               view.csbFmtownsSwitchVblanksRemaining != 0u;
+                 ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(view.csbFmtownsSwitchVblanksRemaining == 0u &&
+                      memcmp(view.csbFmtownsSwitchPixels, previous,
+                             CSB_FMTOWNS_SWITCH_PIXELS) != 0,
+                  "SWITCHTW presents the other language after sixty VBlanks");
+            (void)M11_GameView_HandlePointerButton(
+                &view, 52, 155, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            for (tick = 0u; tick < 64u &&
+                               view.csbFmtownsSwitchVblanksRemaining != 0u;
+                 ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(memcmp(view.csbFmtownsSwitchPixels, previous,
+                         CSB_FMTOWNS_SWITCH_PIXELS) == 0,
+                  "SWITCHTW restores the original language page");
+            free(previous);
+        }
+    }
     memset(&switch_input, 0, sizeof(switch_input));
     CHECK(csb_v1_fmtowns_switch_route_click(
               &view.csbFmtownsSwitchReceipt, view.csbFmtownsSwitchLanguage,

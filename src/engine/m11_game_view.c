@@ -20304,6 +20304,7 @@ static void m11_csb_release_fmtowns_switch(M11_GameViewState *state)
     state->csbFmtownsSwitchVblanksRemaining = 0u;
     state->csbFmtownsSwitchVblankPhase = 0u;
     state->csbFmtownsSwitchBound = 0;
+    state->csbFmtownsSwitchPageVisible = 0;
 }
 
 static int m11_csb_bind_fmtowns_switch(
@@ -20921,7 +20922,9 @@ static int m11_csb_present_fmtowns_switch(M11_GameViewState *state,
 {
     uint8_t rgb8[256][3];
     if (!state || !framebuffer || !state->csbFmtownsSwitchBound) return 0;
-    if (state->csbFmtownsSwitchVblanksRemaining != 0u) {
+    if (!state->csbFmtownsSwitchPageVisible) {
+        uint8_t black[256][3] = {{0}};
+        (void)M11_Render_SetIndexedPaletteRgb8(black);
         memset(framebuffer, 0, (size_t)framebuffer_width * framebuffer_height);
         return 1;
     }
@@ -20988,6 +20991,8 @@ static void m11_csb_advance_fmtowns_switch(M11_GameViewState *state,
             state->csbFmtownsSwitchPixels,
             sizeof(state->csbFmtownsSwitchPixels))) {
         m11_csb_release_fmtowns_switch(state);
+    } else {
+        state->csbFmtownsSwitchPageVisible = 1;
     }
 }
 
@@ -21023,8 +21028,9 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
                 ? CSB_FMTOWNS_SWITCH_ENGLISH : CSB_FMTOWNS_SWITCH_JAPANESE;
         state->csbFmtownsSwitchVblanksRemaining = 60u;
         state->csbFmtownsSwitchVblankPhase = 0u;
-        memset(state->csbFmtownsSwitchPixels, 0,
-               sizeof(state->csbFmtownsSwitchPixels));
+        /* SWITCH.C redraws the clicked bitmap and waits before applying
+         * the curtain. The previous page stays visible during these
+         * sixty VBlanks. */
     } else if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_STORY) {
         /* AUTOEXEC.BAT invokes ANIMTW STORY.ANM and returns to the same
          * JAPANLOOP/USALOOP that selected this exit status. */
