@@ -156,6 +156,20 @@ int main(int argc,char **argv)
     assert(theron_v1_native_game_timed_enable_display(&game,&ds,&ss));
     assert(theron_v1_native_game_timed_enable_display_tail(&game,&ts));
     assert(theron_v1_native_game_timed_enable_irq_return(&game,&is));
+    /* A completed RTI publishes the restored P to the very next IRQ
+     * sample. The preceding ISR instruction still had I set. */
+    {
+        uint8_t saved_p=host->cpu.p, saved_previous=game.previous_p;
+        host->cpu.p=0x00; game.previous_p=0x04;
+        game.irq_return=(TheronV1NativeGameIrqReturn){
+            .host=host,.audio=timed->audio,.speed=THERON_CPU_CLOCK_HIGH,
+            .active=true,.returned=true};
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+            ==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(!game.irq_return.active && game.previous_p==0x00);
+        host->cpu.p=saved_p; game.previous_p=saved_previous;
+    }
     assert(theron_v1_native_game_timed_enable_pad(&game,&hs,&hts));
     unsigned steps=0, services=0;
     bool saw_irq=false, returned=false;
@@ -838,6 +852,24 @@ int main(int argc,char **argv)
         ((1u<<1)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<8)));
     assert(host->cpu.sp==0xf0 && host->bus.mpr[3]==0x70 && block_stack_checked);
     assert(timed->audio->line->master.elapsed_master>start && samples>100);
+    /* Exercise the alternate game RTI and the System Card RTI with
+     * an explicitly controlled interrupt frame. Both must expose the
+     * restored interrupt mask before the next instruction. */
+    for (unsigned system=0;system<2;system++) {
+        memset(&game,0,sizeof game);
+        game.bound=true; game.timed=timed; game.sample=count_irq;
+        game.context=&samples; game.previous_p=0x04;
+        game.irq.entered=true;
+        game.irq.dispatched=!system;
+        game.game_irq_base=system ? 0u : (jp ? 0x42bcu : 0x42bfu);
+        host->cpu.pc=system ? 0xe8e2u : (uint16_t)(game.game_irq_base+13u);
+        host->cpu.p=0x04; host->cpu.sp=0xf0;
+        ram[0x1f1]=0x00; ram[0x1f2]=0x78; ram[0x1f3]=0x56;
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector)
+            ==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x5678 && host->cpu.p==0 && game.previous_p==0);
+    }
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);

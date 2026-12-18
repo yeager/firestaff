@@ -3672,6 +3672,5 @@ The original live frontend still needs a verified dungeon handoff.
 Continue the source-owned stage path after $355E and verify dungeon scanout
 and interactive keyboard and mouse play with original media.
 
-Continue the stage body after $3BAD and the direction-render divide helper
-at regional $5A74/$5A76. Verify native dungeon scanout and interactive play
-with original media.
+Continue after the mapped return at $3142 and verify native dungeon scanout and
+interactive play with original media.

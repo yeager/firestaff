@@ -72043,6 +72043,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_record_path_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_RECORD_PATH=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_world_replay_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_world_replay_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_WORLD_PROBE=script;FIRESTAFF_THERON_WORLD_VERIFY_REPLAY=1;FIRESTAFF_THERON_WORLD_PROBE_FRAME=300;FIRESTAFF_THERON_WORLD_PROBE_SCRIPT=run@80:240,i@351:20"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_stage_initializer_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
@@ -72428,6 +72435,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
             COMMAND test_theron_v1_native_zip_stage ${region})
         set_tests_properties(theron_v1_native_zip_post4a1b_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_POST_4A1B=1"
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
+    endforeach()
+    # Continue the live mapped stage caller through cursor publication.
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_zip_mapped_stream_${region}
+            COMMAND test_theron_v1_native_zip_stage ${region})
+        set_tests_properties(theron_v1_native_zip_mapped_stream_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_MAPPED_STREAM=1"
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
     add_test(NAME theron_v1_native_pointer_fallback
@@ -72962,6 +72977,19 @@ if(BUILD_TESTING AND TARGET firestaff_theron)
     add_test(NAME theron_v1_native_joy_call COMMAND test_theron_v1_native_joy_call)
     set_tests_properties(theron_v1_native_joy_call PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_theron)
+    add_executable(test_theron_v1_native_loaded_tia tests/test_theron_v1_native_loaded_tia.c)
+    target_link_libraries(test_theron_v1_native_loaded_tia PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_loaded_tia PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_loaded_tia PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_loaded_tia COMMAND test_theron_v1_native_loaded_tia)
+    set_tests_properties(theron_v1_native_loaded_tia PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;timing")
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_theron)

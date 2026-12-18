@@ -539,6 +539,21 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             frame(b,cpu->sp,2,0x9c,0x42) &&
             theron_v1_native_stage_root_frame(b,cpu->sp,0));
     }
+    /* $3678 maps the published cursor under the $3656 caller. */
+    if (cpu->pc>=0x329bu && cpu->pc<=0x32dcu && frame(b,cpu->sp,0,0x7a,0x36)) {
+        uint8_t bank;
+        BREQ(b->mpr[2]==0x80 && frame(b,cpu->sp,2,0x41,0x31) &&
+            rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+5u)),&bank) && bank==0x80 &&
+            frame(b,cpu->sp,6,0x17,0x31) && frame(b,cpu->sp,8,0x64,0x4f) &&
+            frame(b,cpu->sp,10,0x38,0x4a) && frame(b,cpu->sp,12,0xbc,0x42) &&
+            frame(b,cpu->sp,14,0x9c,0x42) && theron_v1_native_stage_root_frame(b,cpu->sp,12));
+        static const uint16_t changed[]={0x32b2,0x32bf,0x32cc,0x32d9};
+        for (unsigned j=0;j<4;j++) {
+            if (cpu->pc<changed[j]) BREQ(rd(b,(uint16_t)(0x3b82u+j),&bank) && b->mpr[3+j]==bank);
+            else BREQ(b->mpr[3+j]>=0x68 && b->mpr[3+j]<=0x87 &&
+                b->mpr[3+j]==b->mpr[3]+j);
+        }
+    }
     /* Validate the $3629 frame before executing its nested mapper calls. */
     if (cpu->pc>=0x329bu && cpu->pc<=0x32dcu && frame(b,cpu->sp,0,0x2b,0x36)) {
         BREQ(stage_bank_swap_frame(b,cpu->sp,0));
@@ -622,7 +637,16 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
     }
     if (cpu->pc>=0x3142u && cpu->pc<=0x3155u) {
         unsigned off=cpu->pc==0x3142u ? 2u : cpu->pc<=0x314cu ? 1u : 0u;
-        if (frame(b,cpu->sp,off+4u,0x29,0x4c) || frame(b,cpu->sp,off+4u,0x10,0x4c) ||
+        if (frame(b,cpu->sp,off+4u,0x38,0x4a)) {
+            uint8_t bank;
+            BREQ(frame(b,cpu->sp,off,0x17,0x31) && frame(b,cpu->sp,off+2u,0x64,0x4f) &&
+                frame(b,cpu->sp,off+6u,0xbc,0x42) && frame(b,cpu->sp,off+8u,0x9c,0x42) &&
+                theron_v1_native_stage_root_frame(b,cpu->sp,off+6u));
+            for (unsigned j=0;j<4;j++)
+                BREQ(rd(b,(uint16_t)(0x3b7eu+j),&bank) &&
+                    (b->mpr[3+j]==bank || (b->mpr[3]>=0x68 && b->mpr[3]<=0x84 &&
+                     b->mpr[3+j]==b->mpr[3]+j)));
+        } else if (frame(b,cpu->sp,off+4u,0x29,0x4c) || frame(b,cpu->sp,off+4u,0x10,0x4c) ||
             cpu->pc==0x3151u || cpu->pc==0x3154u || cpu->pc==0x3155u) {
             uint8_t bank;
             bool alternate=frame(b,cpu->sp,off+4u,0x10,0x4c) &&
@@ -841,7 +865,7 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             BREQ(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&sl) &&
                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&sh));
             ret=(uint16_t)(sl|((uint16_t)sh<<8));
-            BREQ(ret==0x362b || ret==0x3141 || ret==0x32e8 || ret==0x352f || ret==0x354b || ret==0x3501);
+            BREQ(ret==0x362b || ret==0x3141 || ret==0x32e8 || ret==0x352f || ret==0x354b || ret==0x3501 || ret==0x367a);
             break;
         }
         case 0x36fb: ret=0x3141; break;

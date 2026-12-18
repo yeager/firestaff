@@ -356,6 +356,11 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
             (unsigned)s.cpu.p,(unsigned)s.cpu.sp);
         for (unsigned i=0;i<8;i++) fprintf(stderr,"%s%02x",i ? "," : "",(unsigned)s.mpr[i]);
     } else fprintf(stderr," CPU=unavailable");
+    uint8_t stack[16];
+    if (theron_v1_native_frontend_debug_stack(session,stack,sizeof stack)) {
+        fprintf(stderr," stack=");
+        for (size_t i=0;i<sizeof stack;i++) fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
+    }
     fputc('\n',stderr);
 }
 

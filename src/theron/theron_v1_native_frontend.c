@@ -543,6 +543,24 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     return available;
 }
 
+bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,
+    uint8_t *bytes,size_t count)
+{
+    if (!s || !s->bridge || !bytes || !count || count>16u) return false;
+    TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(s->bridge);
+    if (!stage) return false;
+    TheronV1SceneColdHost *host=&stage->runtime.host;
+    if (!host->bound || !host->bus.bound || host->bus.mpr[1]<0xf8u ||
+        host->bus.mpr[1]>0xfbu) return false;
+    uint8_t copy[16];
+    for (size_t i=0;i<count;i++) {
+        uint16_t address=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u+i));
+        if (!theron_v1_scene_cold_bus_read(&host->bus,address,&copy[i])) return false;
+    }
+    memcpy(bytes,copy,count);
+    return true;
+}
+
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *s)
 {
     if (!s) return 0;

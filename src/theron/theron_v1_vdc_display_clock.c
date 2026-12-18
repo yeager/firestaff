@@ -127,6 +127,23 @@ bool theron_v1_vdc_display_dma_advance(TheronV1VdcDisplayClock *clock,
     return true;
 }
 
+bool theron_v1_vdc_display_write(TheronV1VdcDisplayClock *clock,
+    uint8_t port,uint8_t value)
+{
+    if (!clock || !clock->device || clock->device->ports.selected>=32u) return false;
+    Theron_V1_VdcDevice *vdc=clock->device;
+    if (vdc->ports.selected==2u && (port&3u)==3u &&
+        vdc->ports.registers[0]<THERON_V1_VDC_VRAM_WORDS && vdc->dma.running) {
+        if (!theron_v1_vdc_device_finish_dma(vdc)) return false;
+        if (vdc->dma.irq_pending) {
+            clock->status|=0x10u;
+            clock->irq_asserted=true;
+        }
+    }
+    (void)theron_v1_vdc_device_write(vdc,port,value,NULL);
+    return true;
+}
+
 bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,uint8_t *status)
 {
     if (!clock || !clock->device || !status) return false;

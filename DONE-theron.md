@@ -15048,3 +15048,47 @@ The direction owner continues through the $CC8C table and $CC9E selector
 paths, including queue writes, wrap and return. The in-range special case
 reaches the regional $5A74/$5A76 divide helper with its saved frame intact.
 That helper remains an explicit boundary.
+
+## 2026-12-18 — continue direction division and stage decoding
+
+The direction owner executes the $5A74/$5A76 divide helper and returns to
+queue publication. Original-track differential tests compare 14,170 source
+instructions per edition across controlled inputs, including both selectors.
+The mapped stage decoder continues through $3BDE to $3BF5 in original ZIP tests.
+
+The native stop diagnostic under --debug can report up to 16 live stack bytes
+when the stack is mapped to known main RAM.
+
+The mapped stage caller continues through $3656 and $3C6E to $366F.
+The registered JP/US ZIP tests verify the ordered path and mapped stack.
+
+The direction caller executes its regional RTS and hands the restored frame
+to the native IRQ epilogue. Controlled tests cover the stack and bank guards,
+the 21 master ticks through the RTS, and the subsequent RTI.
+
+The mapped caller saves the transfer cursor and destination and clears the
+wait flag through $3716. Original JP/US ZIP tests reach $3719. The stage
+instruction verifier also checks the mapping, stack and transfer setup.
+
+The VBlank poll and VDC transfer are source-owned through $3738. The
+instruction verifier checks VDC wait cycles and memory-backed TIA transfers,
+including the $6000-byte case. The $3672 caller continues through the bank
+mapper and returns to $3142. Decoder frame tests cover both caller layouts.
+
+RTI now publishes the restored interrupt mask immediately in the native game
+and System Card IRQ paths. Controlled regression tests cover both paths.
+
+The native VDC TIA now advances the device clock between individual transfers.
+The instruction retains IRQ ownership across frame boundaries. Tests check
+the bus timestamps and the original $6000-byte transfer length.
+
+Mapped VWR commits drain pending VRAM DMA first, matching PCE Fast.
+An original US replay showed an overlap at frame 2972. Tests cover a partially
+read DMA word, destination overlap, IRQ acknowledgement and unavailable sources.
+
+The ordered original JP and US replays continue from $3142 through the
+mapper calls to $4101 with the expected live stack and bank mapping.
+
+VRR increments MARR on the high-byte read using the live increment setting.
+Tests cover partial writes, address wrap and unavailable VRAM. Strict input
+replay tests require each scheduled gameplay-port event to be sampled.

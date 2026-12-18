@@ -484,7 +484,8 @@ static int game_irq_step(TheronV1NativeGameTimed *g,
         c.p=p; c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
         g->game_irq_end=2;
     }
-    g->previous_p=cpu->p;
+    /* RTI updates the HuC6280 interrupt sample immediately. */
+    g->previous_p=g->game_irq_end==2 ? c.p : cpu->p;
     *cpu=c;
     g->game_irq_remaining=ticks;
     uint64_t used=0;
@@ -819,6 +820,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (r==THERON_GAME_IRQ_RETURN_ERROR) goto fault;
         if (r==THERON_GAME_IRQ_RETURN_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==THERON_GAME_IRQ_RETURN_DONE) {
+            /* HuC6280 RTI updates the interrupt mask sample immediately.
+             * PCE Fast huc6280_ops.inc case $40 sets HU_PI=HU_P. */
+            g->previous_p=cpu->p;
             g->irq_return.active=false;
             memset(&g->irq,0,sizeof g->irq);
             g->game_irq_base=0; g->game_irq_end=0;
@@ -848,6 +852,17 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (instruction && (r==THERON_GAME_DIRECTION_STEP ||
             r==THERON_GAME_DIRECTION_FRAME)) g->previous_p=p;
         if (r==THERON_GAME_DIRECTION_ERROR) goto fault;
+        if (r==THERON_GAME_DIRECTION_IRQ_RETURN) {
+            if (!g->irq_return_enabled ||
+                !theron_v1_native_game_irq_return_begin(&g->irq_return,
+                    &g->irq_return_source,t->host,t->audio,speed)) goto fault;
+            g->direction.active=false;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==THERON_GAME_DIRECTION_CALLER_RETURN) {
+            if (!theron_v1_native_game_direction_continue_irq_return(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         if (r==THERON_GAME_DIRECTION_RETURN) {
             if (!theron_v1_native_game_direction_continue_caller(&g->direction)) goto fault;
             return THERON_NATIVE_GAME_TIMED_STEP;
@@ -865,8 +880,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
         if (r==THERON_GAME_DIRECTION_RENDER_DIVIDE) {
-            g->direction.active=false;
-            return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+            if (!theron_v1_native_game_direction_continue_divide(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
         }
         if (r==THERON_GAME_DIRECTION_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r!=THERON_GAME_DIRECTION_STEP) {
@@ -1040,6 +1055,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         int r=theron_v1_native_irq1_step_live(&t->host->bus,cpu,t->audio,speed,&g->irq,budget);
         if (r<0) goto fault;
         if (instruction) g->previous_p=p;
+        /* The native System Card RTI has the same immediate PI update. */
+        if (g->irq.completed) g->previous_p=cpu->p;
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r==1) {
             if (g->irq.dispatched) return THERON_NATIVE_GAME_TIMED_STEP;

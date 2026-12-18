@@ -120,6 +120,10 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==58) r=loaded_stage_panel_nonempty(&b,cpu,cycles);
     if (owner==60) r=loaded_stage_record_bank_swap(&b,cpu,cycles);
     if (owner==61) r=loaded_stage_record_map_next(&b,cpu,cycles);
+    if (owner==62) r=loaded_stage_record_3656(&b,cpu,cycles);
+    if (owner==63) r=loaded_stage_record_36fc(&b,cpu,cycles);
+    if (owner==64) r=loaded_stage_record_3719(&b,cpu,cycles);
+    if (owner==65) r=loaded_stage_record_3672(&b,cpu,cycles);
     if (owner==44) {
         static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
         memcpy(cd+25u*8192u,mem+0x6000,8192);
@@ -139,6 +143,13 @@ __attribute__((visibility("default"))) int stage_run_padframe(uint8_t *mem,
     TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
     memcpy(b.mpr,mpr,8);
     return stage_far_pad_frame(&b,sp,off);
+}
+
+__attribute__((visibility("default"))) int stage_run_decode_frame(uint8_t *mem,
+    uint8_t sp,unsigned off)
+{
+    TheronV1SceneColdMappedBus b={0}; b.bound=true; b.storage.main_ram=mem;
+    return stage_record_decode_frame(&b,sp,off);
 }
 
 __attribute__((visibility("default"))) int stage_run_pause_guard(uint8_t *mem,
@@ -190,7 +201,7 @@ def compile_stage(source, loaded_source, ad_source, pause_source, joy_source, in
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_bank_swap","loaded_stage_record_map_next","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
+        ("compare","stage_record_saved_bank","stage_record_decode_frame","loaded_stage_record_3656","loaded_stage_record_36fc","stage_record_3719_valid","loaded_stage_record_3719","loaded_stage_record_3672","loaded_stage_record_35f6","loaded_stage_record_bank_swap","loaded_stage_record_map_next","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -224,6 +235,8 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
     dll.stage_run_boot.restype = C.c_int
     dll.stage_run_padframe.argtypes = [C.POINTER(C.c_uint8), C.c_uint8, C.c_uint, C.POINTER(C.c_uint8)]
     dll.stage_run_padframe.restype = C.c_int
+    dll.stage_run_decode_frame.argtypes = [C.POINTER(C.c_uint8), C.c_uint8, C.c_uint]
+    dll.stage_run_decode_frame.restype = C.c_int
     dll.stage_run_pause_guard.argtypes = [C.POINTER(C.c_uint8), C.c_uint8, C.c_uint,
                                            C.POINTER(C.c_uint8), C.c_int]
     dll.stage_run_pause_guard.restype = C.c_int
@@ -234,6 +247,22 @@ static bool dir_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 
 def step_ref(mem, cpu):
     op=mem[cpu.pc]
+    if op==0xe3:  # TIA saves Y/A/X and alternates the destination.
+        pc=cpu.pc
+        src=mem[pc+1]|(mem[pc+2]<<8)
+        dst=mem[pc+3]|(mem[pc+4]<<8)
+        length=(mem[pc+5]|(mem[pc+6]<<8)) or 65536
+        for value in (cpu.y,cpu.a,cpu.x):
+            mem[0x2100|cpu.sp]=value; cpu.sp=(cpu.sp-1)&255
+        for i in range(length):
+            mem[(dst+(i&1))&65535]=mem[(src+i)&65535]
+        for reg in ("x","a","y"):
+            cpu.sp=(cpu.sp+1)&255
+            setattr(cpu,reg,mem[0x2100|cpu.sp])
+        cpu.pc=(pc+7)&65535
+        # The controlled source is in CD RAM. Each VDC destination write
+        # incurs one extra HuC6280 cycle.
+        return 17+(7 if dst==2 else 6)*length
     if op==0xc0:  # CPY immediate
         v=mem[(cpu.pc+1)&65535]
         cpu.p=(cpu.p&~1)|int(cpu.y>=v)
@@ -860,11 +889,183 @@ def verify_mapped_record_transfer(dll, track, edition):
     print(f"{edition}: {count} mapped $354E/$3558/$355B comparisons and guard checks passed")
 
 
+def verify_live_mapped_caller(dll, track, edition):
+    """Compare the live caller layout against the original stage instructions.
+
+    The frame and device register values are controlled inputs. The ordered
+    frontend ZIP test separately verifies that this layout occurs at startup.
+    """
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    count=0
+    for counter in (0,1,0x80,0xff):
+        mem=image.copy()
+        sp=0xe0
+        stack(mem,sp,[(0,0x3141),(4,0x3117),(6,0x4f64),(8,0x4a38),
+                      (10,0x42bc),(12,0x429c),(14,0x2468),(16,0x401d)])
+        mem[0x2100|((sp+3)&255)]=0x80
+        mem[0x3b7e:0x3b86]=bytes.fromhex("68 69 6a 6b 70 71 72 73")
+        mem[0x3002:0x3004]=bytes((0x12,0x34))
+        mem[0x3006:0x3008]=bytes((0x56,0x78))
+        mem[0x205a]=counter
+        mem[0x3b33]=0xff
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)
+        cpu=cpu_model.CPU(0x3656,0x55,0x12,0x34,1,sp)
+        for _ in range(100):
+            if cpu.pc==0x3719: break
+            owner=63 if cpu.pc==0x366f or 0x36fc<=cpu.pc<=0x3716 else 62
+            compare_tail(dll,mem,cpu,mpr,owner)
+            count+=1
+        else: raise AssertionError(f"mapped caller did not reach $3719: {cpu.pc:04x}")
+        assert cpu.sp==(sp-2)&255
+        assert list(mpr)[3:7]==[0x70,0x71,0x72,0x73]
+        assert mem[0x372f:0x3731]==bytes((0x00,0x60))
+        assert mem[0x3733:0x3735]==bytes((0x56,0x78))
+        assert mem[0x205a]==(counter-1)&255 and mem[0x3b33]==0
+    # Reject altered code, saved frames and bank shadows before mutation.
+    for fault in ("code","frame","outer","saved","mapping"):
+        mem=image.copy(); sp=0xe0
+        stack(mem,sp,[(0,0x3141),(4,0x3117),(6,0x4f64),(8,0x4a38),
+                      (10,0x42bc),(12,0x429c),(14,0x2468),(16,0x401d)])
+        mem[0x2100|((sp+3)&255)]=0x80
+        mem[0x3b82:0x3b86]=bytes.fromhex("70 71 72 73")
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0)
+        if fault=="code": mem[0x3654]^=1
+        elif fault=="frame": mem[0x2100|((sp+1)&255)]^=1
+        elif fault=="outer": mem[0x2100|((sp+17)&255)]^=1
+        elif fault=="saved": mem[0x2100|((sp+3)&255)]^=1
+        else: mpr[3]^=1
+        cpu=cpu_model.CPU(0x3656,0x55,0x12,0x34,1,sp)
+        before=mem.copy(); state=cpu_model.state(cpu); banks=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,62)
+        assert not ok and mem==before and cpu_model.state(cpu)==state
+        assert list(mpr)==banks and n.value==999
+    print(f"{edition}: {count} live mapped caller and transfer setup comparisons passed")
+
+
+def verify_decode_frame_layouts(dll, edition):
+    """Keep the two authentic caller chains distinct at every saved word."""
+    for sp in (0xd0,0xe0):
+        for mapped in (False,True):
+            mem=bytearray(65536)
+            frames=[(0,0x3655 if mapped else 0x3548),(2,0x3141),
+                    (6,0x3117),(8,0x4f64)]
+            frames+=([(10,0x4a38),(12,0x42bc),(14,0x429c),(16,0x2468),(18,0x401d)]
+                     if mapped else
+                     [(10,0x4c29),(12,0x4a18),(14,0x42bc),(16,0x429c),
+                      (18,0x2468),(20,0x401d)])
+            stack(mem,sp,frames)
+            mem[0x2100|((sp+5)&255)]=0x80
+            def valid(buf):
+                return bool(dll.stage_run_decode_frame((C.c_uint8*65536).from_buffer(buf),sp,0))
+            assert valid(mem), (edition,hex(sp),mapped)
+            for off,value in frames:
+                if value==0x2468:  # Stream pointer below the root is data.
+                    continue
+                for byte in (1,2):
+                    bad=mem.copy()
+                    bad[0x2100|((sp+off+byte)&255)]^=1
+                    assert not valid(bad), (edition,mapped,off,byte)
+            bad=mem.copy()
+            bad[0x2100|((sp+5)&255)]^=1
+            assert not valid(bad)
+            bad=mem.copy()
+            bad[0x2100|((sp+11)&255)]=0x29 if mapped else 0x38
+            bad[0x2100|((sp+12)&255)]=0x4c if mapped else 0x4a
+            assert not valid(bad)
+    print(f"{edition}: canonical and mapped decoder frame guards passed")
+
+
+def verify_live_vdc_transfer(dll, track, edition):
+    """Compare the VBlank poll and VDC transfer using original stage bytes.
+
+    The interrupt flag and transfer operands are controlled inputs. Device
+    effects are represented by the flat bus used by the instruction verifier.
+    """
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    start=((224 if edition=="jp" else 225)+0x3e7)*2048
+    image[0x4000:0x4400]=bytes(track[(a//2048)*2352+16+a%2048]
+                                 for a in range(start,start+0x400))
+    image[0x6000:0xc000]=bytes(track[(a//2048)*2352+16+a%2048]
+                                 for a in range(start,start+0x6000))
+    count=0
+    for source,length in ((0x4000,1),(0x4000,2),(0x4000,7),(0x4000,32),
+                          (0x4000,256),(0x6000,0x6000)):
+        mem=image.copy(); sp=0xe0
+        stack(mem,sp,[(0,0x3671),(2,0x3141),(6,0x3117),(8,0x4f64),
+                      (10,0x4a38),(12,0x42bc),(14,0x429c),(16,0x2468),(18,0x401d)])
+        mem[0x2100|((sp+5)&255)]=0x80
+        mem[0x3b82:0x3b86]=bytes.fromhex("70 71 72 73")
+        mem[0x372f:0x3731]=bytes((source&255,source>>8))
+        mem[0x3733:0x3735]=bytes((length&255,length>>8))
+        mem[0x3b33]=0
+        cpu=cpu_model.CPU(0x3719,0x55,0x12,0x34,1,sp)
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x70,0x71,0x72,0x73,0)
+        polls=0
+        for _ in range(50):
+            if cpu.pc==0x3672: break
+            if cpu.pc==0x3719:
+                polls+=1
+                if polls==4: mem[0x3b33]=1
+            compare_tail(dll,mem,cpu,mpr,64); count+=1
+        else: raise AssertionError(f"VDC transfer did not return: {cpu.pc:04x}")
+        assert polls==4 and cpu.sp==(sp+2)&255 and mem[0x205a]==0
+    # Device-backed source reads require a separate timing/side-effect owner.
+    # Reject them before saving registers or writing any VDC data.
+    mem[0x372f:0x3731]=bytes.fromhex("02 00")
+    mem[0x3733:0x3735]=bytes.fromhex("01 00")
+    cpu=cpu_model.CPU(0x372e,0x55,0x12,0x34,1,sp)
+    before=mem.copy(); state=cpu_model.state(cpu); banks=list(mpr); n=C.c_uint(999)
+    ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,64)
+    assert not ok and mem==before and cpu_model.state(cpu)==state
+    assert list(mpr)==banks and n.value==999
+    print(f"{edition}: {count} VBlank poll and VDC transfer instruction comparisons passed")
+
+
+def verify_live_stage_remap(dll, track, edition):
+    """Compare the live $3672 caller and its nested bank mapper."""
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    count=0
+    for index in (0x68,):
+        mem=image.copy(); sp=0xe0
+        stack(mem,sp,[(0,0x3141),(4,0x3117),(6,0x4f64),(8,0x4a38),
+                      (10,0x42bc),(12,0x429c),(14,0x2468),(16,0x401d)])
+        mem[0x2100|((sp+3)&255)]=0x80
+        mem[0x3b7e:0x3b82]=bytes.fromhex("68 69 6a 6b")
+        mem[0x3b82:0x3b86]=bytes.fromhex("7c 7d 7e 7f")
+        mem[0x307a]=index; mem[0x3008]=0x54; mem[0x307b]=1
+        mem[0x30a3:0x30a8]=bytes((index-0x54,index-0x53,index-0x52,index-0x51,0xff))
+        cpu=cpu_model.CPU(0x3672,0x55,0x12,0x34,1,sp)
+        mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+        for _ in range(250):
+            if cpu.pc==0x3142: break
+            owner=65 if cpu.pc in (0x3672,0x3675,0x3678,0x367b,0x367c) else 22
+            compare_tail(dll,mem,cpu,mpr,owner); count+=1
+        else: raise AssertionError(f"stage remap did not return: {cpu.pc:04x}")
+        assert cpu.sp==(sp+2)&255
+        assert list(mpr)[3:7]==[0x7c,0x7d,0x7e,0x7f]
+        assert mem[0x3000]==index
+    print(f"{edition}: {count} live stage remap instruction and bank comparisons passed")
+
+
 def compare_tail(dll, mem, cpu, mpr, owner):
     expected=mem.copy(); ref=cpu_model.CPU.from_buffer_copy(cpu)
     ref_mpr=list(mpr); oldpc=cpu.pc
     op=expected[ref.pc]
-    if op==0x53:  # TAM changes the selected mapping, not flags.
+    if op==0x43:  # TMA returns the live mapping without changing flags.
+        mask=expected[(ref.pc+1)&65535]
+        assert mask in (8,16,32,64)
+        ref.a=ref_mpr[mask.bit_length()-1]
+        ref.pc=(ref.pc+2)&65535; wanted=4
+    elif op==0x53:  # TAM changes the selected mapping, not flags.
         mask=expected[(ref.pc+1)&65535]
         assert mask in (8,16,32,64)
         ref_mpr[mask.bit_length()-1]=ref.a
@@ -2928,5 +3129,9 @@ def main():
         verify_panel_nonempty(dll,track,a.edition)
         verify_bank_swap(dll,track,a.edition)
         verify_mapped_record_transfer(dll,track,a.edition)
+        verify_live_mapped_caller(dll,track,a.edition)
+        verify_decode_frame_layouts(dll,a.edition)
+        verify_live_vdc_transfer(dll,track,a.edition)
+        verify_live_stage_remap(dll,track,a.edition)
 if __name__=="__main__":
     main()

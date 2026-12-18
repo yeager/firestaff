@@ -324,6 +324,51 @@ int main(void)
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
     }
     assert(theron_v1_vdc_display_dma_advance(&clock,4,2) && vdc->dma.started);
+    /* PCE Fast VDC_Write drains an active DMA before a mapped CPU
+     * VWR high-byte commit. Exercise an already-read DMA word and a
+     * destination that aliases the CPU write. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[0x0f]=2;
+    vdc->ports.registers[0x10]=0;
+    vdc->ports.registers[0x11]=2;
+    vdc->vram[0]=0x34; vdc->vram[1]=0x12;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    (void)theron_v1_vdc_device_write(vdc,0,0x12,NULL);
+    (void)theron_v1_vdc_device_write(vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(vdc,3,0,NULL);
+    assert(theron_v1_vdc_device_dma_cycle(vdc)==THERON_V1_DMA_READ);
+    assert(theron_v1_vdc_display_write(&clock,0,0));
+    assert(theron_v1_vdc_display_write(&clock,2,2));
+    assert(theron_v1_vdc_display_write(&clock,3,0));
+    assert(theron_v1_vdc_display_write(&clock,0,2));
+    assert(theron_v1_vdc_display_write(&clock,2,0x78));
+    assert(theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(!vdc->dma.running && vdc->ports.registers[0x12]==0xffff);
+    assert(vdc->ports.registers[0x10]==1 && vdc->ports.registers[0x11]==3);
+    assert(vdc->vram[4]==0x78 && vdc->vram[5]==0x56);
+    assert(clock.irq_asserted && clock.status==0x10);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==0x10);
+    assert(!clock.irq_asserted && !vdc->dma.irq_pending);
+
+    /* A missing DMA source is never treated as zero. The CPU high byte
+     * is rejected, and an unmapped CPU destination does not drain DMA. */
+    theron_v1_vdc_device_init(vdc);
+    assert(theron_v1_vdc_device_mark_unavailable(vdc,0,1));
+    vdc->ports.registers[0x10]=0;
+    vdc->ports.registers[0x11]=2;
+    (void)theron_v1_vdc_device_write(vdc,0,0x12,NULL);
+    (void)theron_v1_vdc_device_write(vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(vdc,3,0,NULL);
+    vdc->ports.registers[0]=0x8000;
+    assert(theron_v1_vdc_display_write(&clock,0,2));
+    assert(theron_v1_vdc_display_write(&clock,2,0x78));
+    assert(theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(vdc->dma.running && vdc->ports.registers[0]==0x8001);
+    vdc->ports.registers[0]=2;
+    assert(!theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(vdc->dma.running && vdc->ports.registers[0]==2);
+    assert(!clock.irq_asserted && !clock.status);
     free(other);free(vdc);
     puts("PASS: VDC scan status timing");
     return 0;

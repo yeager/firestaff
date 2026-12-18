@@ -36,6 +36,7 @@ struct TheronV1NativeBootBridge {
     TheronV1NativeResetIrqEntry irq;
     TheronV1GameRamIrqSource ram_irq_source;
     TheronV1GameRamIrq ram_irq;
+    TheronV1NativeLoadedTia tia;
     TheronV1ColdCpu interrupted;
     uint8_t mpr[8],previous;
     uint64_t remaining;
@@ -373,6 +374,32 @@ bool theron_v1_native_boot_bridge_bind_cdda_clonecd(TheronV1NativeBootBridge *b,
         &b->power->adpcm_bus,ccd,img);
 }
 
+/* No IRQ arbitration occurs while a TIA is in flight, including across
+ * frame boundaries. Device clocks and scanout continue on every bus cycle. */
+static TheronV1BootBridgeResult step_loaded_tia(TheronV1NativeBootBridge *b,
+    uint64_t budget)
+{
+    TheronV1SceneColdHost *h=b->stage.stage2.host;
+    TheronV1NativeTiaResult r;
+    /* No guest instruction can run between TIA bus phases. Keep the
+     * transfer here until it completes or the next host frame is ready. */
+    do {
+        r=theron_v1_native_loaded_tia_step(
+            &b->tia,&h->bus,&h->cpu,b->stage.stage2.audio,budget);
+    } while (r==THERON_NATIVE_TIA_STEP);
+    if (r==THERON_NATIVE_TIA_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+    if (r==THERON_NATIVE_TIA_ERROR) return fail(b);
+    if (r==THERON_NATIVE_TIA_DONE) b->previous=h->cpu.p;
+    return THERON_BOOT_BRIDGE_STEP;
+}
+
+static bool begin_loaded_tia(TheronV1NativeBootBridge *b)
+{
+    TheronV1SceneColdHost *h=b->stage.stage2.host;
+    return theron_v1_native_loaded_tia_begin(&b->tia,&h->bus,&h->cpu,
+        b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+}
+
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
 {
     if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
@@ -496,13 +523,28 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     if (b->phase==BOOT_RAM_IRQ) {
         if (b->remaining) {
             uint64_t used=0;
-            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
-                t->audio,b->remaining,budget,&used);
+            /* A block instruction can exceed the audio queue capacity.
+             * Drain its clock debt in at most one scanline at a time.
+             * No IRQ is sampled until all debt has drained. */
+            uint64_t ticks=b->remaining<THERON_MASTER_TICKS_PER_LINE ?
+                b->remaining : THERON_MASTER_TICKS_PER_LINE;
+            TheronV1HostAudioClockResult z;
+            do {
+                z=theron_v1_host_audio_clock_advance(t->audio,ticks,budget,&used);
+                if (z!=THERON_V1_CLOCK_BRIDGE_BACKPRESSURE || ticks==1u) break;
+                ticks=(ticks+1u)/2u;
+            } while (true);
+
             if (used>b->remaining) return fail(b);
             b->remaining-=used;
             if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->tia.active) return step_loaded_tia(b,budget);
+        if (b->ram_graphics && h->cpu.pc==0x372eu) {
+            if (!begin_loaded_tia(b)) return boundary(b,0);
+            return step_loaded_tia(b,budget);
         }
         if (b->ram_done) {
             if (b->irq_return_phase==BOOT_CD) {
@@ -553,14 +595,22 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         }
         if (b->remaining) {
             uint64_t used=0;
-            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
-                t->audio,b->remaining,budget,&used);
+            /* Large source instructions may exceed the scanline budget. */
+            uint64_t ticks=b->remaining<THERON_MASTER_TICKS_PER_LINE ?
+                b->remaining : THERON_MASTER_TICKS_PER_LINE;
+            TheronV1HostAudioClockResult z;
+            do {
+                z=theron_v1_host_audio_clock_advance(t->audio,ticks,budget,&used);
+                if (z!=THERON_V1_CLOCK_BRIDGE_BACKPRESSURE || ticks==1u) break;
+                ticks=(ticks+1u)/2u;
+            } while (true);
             if (used>b->remaining) return fail(b);
             b->remaining-=used;
             if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->tia.active) return step_loaded_tia(b,budget);
         if (b->play_done) {
             /* The $440F caller resumes at its original $4412 JMP after
              * CD_PLAY. Other callers retain their explicit boundary. */
@@ -778,6 +828,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x372eu) {
+            if (!begin_loaded_tia(b)) return boundary(b,0);
+            return step_loaded_tia(b,budget);
         }
         unsigned cycles=0;
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);

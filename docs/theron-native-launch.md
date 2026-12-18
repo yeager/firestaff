@@ -994,6 +994,50 @@ separate from the ordered ZIP test of the live transfer.
 
 The stage path reaches $3BAD after $3B86/$3B90. Original JP/US ZIP tests
 check the nested caller and bank shadows. The native direction owner handles
-the $CC8C and $CC9E paths through queue updates and return. The in-range
-special case yields at the regional $5A74/$5A76 divide helper, whose body
-remains open.
+the $CC8C and $CC9E paths through queue updates and return, including the
+regional $5A74/$5A76 divide helper.
+
+The direction divide helper at regional $5A74/$5A76 now returns to the
+rendering caller. The original-track verifier checks the source instructions,
+CPU, memory, mapped banks and master ticks under controlled inputs.
+The mapped stage decoder continues to $3BF5 in the ordered ZIP test.
+
+On a native stop, --debug prints the live CPU and bank registers. When the
+stack is mapped to known main RAM, it also prints the next 16 stack bytes.
+
+The mapped stage caller continues through $3656 and $3C6E to $366F.
+The registered `theron_v1_native_zip_mapped_stream_jp` and `_us` tests
+exercise the live ordered path and its distinct stack and bank shadows.
+
+The direction caller's regional RTS hands the restored stack to the native
+IRQ epilogue. Tests check the frame and bank guards, RTS timing, and RTI.
+
+The live mapped caller continues through $36FC and $3716 to $3719.
+The JP/US ZIP probes check the saved cursor, destination and wait flag.
+The instruction verifier compares the source instructions using controlled
+register and stack inputs.
+
+The VBlank poll at $3719 proceeds through the VDC transfer and returns at
+$3672. The transfer supports memory-backed sources and rejects hardware-backed
+sources before writing. Its instruction verifier checks VDC wait cycles and
+the $6000-byte transfer length. The mapped caller then continues to $3142.
+
+The native game and System Card IRQ paths publish the restored interrupt mask
+at RTI. The stage verifier checks canonical and mapped decoder frames.
+
+During the $372E TIA, device clocks advance between source reads and VDC
+writes. A frame can finish while the instruction remains active. IRQ
+arbitration resumes after the register restore. The native timing test checks
+bus timestamps for short transfers and the original $6000-byte length.
+
+Mapped CPU VWR commits complete pending VRAM DMA before writing. An unavailable
+DMA source fails the physical bus write. The original US replay confirms a
+DMA/VWR overlap at frame 2972.
+
+The ordered JP and US ZIP checks continue from $3142 to $4101 and verify the
+live stack and bank mapping at the return handoffs.
+
+VRR samples the address increment on the high-byte read. Initial MARR values
+outside mapped VRAM remain unsupported because their reference behavior is
+undefined. The `theron_v1_native_world_replay_jp` and `_us` tests check actual
+physical-pad reads for scheduled input. They do not establish dungeon movement.

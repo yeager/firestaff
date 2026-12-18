@@ -107,21 +107,49 @@ int main(void)
         device.vram[0] = 0x34; device.vram[1] = 0x12;
         device.vram[2] = 0x78; device.vram[3] = 0x56;
         reg(1, 0);
-        assert(device.ports.registers[1] == 1);
+        assert(device.ports.registers[1] == 0);
         theron_v1_vdc_device_write(&device, 0, 2, NULL);
         assert(theron_v1_vdc_device_read_vrr(&device, 2, &value) && value == 0x34);
         assert(theron_v1_vdc_device_read_vrr(&device, 3, &value) && value == 0x12);
-        assert(device.ports.registers[1] == 2);
+        assert(device.ports.registers[1] == 1);
         assert(theron_v1_vdc_device_read_vrr(&device, 2, &value) && value == 0x78);
-        /* A partial MARR write preserves the already advanced high byte. */
-        reg(5, 0x0800);
+        /* A partial MARR write preserves the loaded high byte.
+         * The increment is sampled when the high VRR byte is read. */
+        reg(5, 0);
         reg(1, 0x00ff);
+        assert(device.ports.registers[1] == 0x00ff);
+        theron_v1_vdc_device_write(&device,0,1,NULL);
+        theron_v1_vdc_device_write(&device,2,0x10,NULL);
+        assert(device.ports.registers[1] == 0x0010);
+        theron_v1_vdc_device_write(&device,3,0,NULL);
+        assert(device.ports.registers[1] == 0x0010);
+        reg(5, 0x0800);
+        theron_v1_vdc_device_write(&device,0,2,NULL);
+        assert(theron_v1_vdc_device_read_vrr(&device,3,&value));
+        assert(device.ports.registers[1] == 0x0030);
+        reg(1,0x00ff);
+        assert(device.ports.registers[1] == 0x00ff);
+        theron_v1_vdc_device_write(&device,0,2,NULL);
+        assert(theron_v1_vdc_device_read_vrr(&device,3,&value));
         assert(device.ports.registers[1] == 0x011f);
         theron_v1_vdc_device_write(&device,0,1,NULL);
         theron_v1_vdc_device_write(&device,2,0x10,NULL);
         assert(device.ports.registers[1] == 0x0110);
         theron_v1_vdc_device_write(&device,3,0,NULL);
-        assert(device.ports.registers[1] == 0x0030);
+        assert(device.ports.registers[1] == 0x0010);
+        /* Prefetch wraps the VRAM address while MARR remains 16-bit. */
+        reg(5,0);
+        reg(1,0x7fff);
+        assert(device.ports.registers[1]==0x7fff);
+        theron_v1_vdc_device_write(&device,0,2,NULL);
+        assert(theron_v1_vdc_device_read_vrr(&device,3,&value));
+        assert(device.ports.registers[1]==0x8000);
+        assert(theron_v1_vdc_device_read_vrr(&device,2,&value) && value==0x34);
+        assert(theron_v1_vdc_device_mark_unavailable(&device,0,1));
+        reg(1,0x7fff);
+        theron_v1_vdc_device_write(&device,0,2,NULL);
+        assert(theron_v1_vdc_device_read_vrr(&device,3,&value));
+        assert(!theron_v1_vdc_device_read_vrr(&device,2,&value));
         reg(5, 0);
         reg(1, 0x8000);
         assert(!theron_v1_vdc_device_read_vrr(&device, 2, &value));

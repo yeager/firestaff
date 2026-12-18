@@ -101,6 +101,10 @@ uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
  * when non-null. No bus reads or clock advances are performed. */
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
     TheronV1NativeSnapshot *);
+/* Copy up to 16 live stack bytes after SP for debugger diagnostics. Only
+ * mapped main RAM is read. Failure leaves the output unchanged. */
+bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
+    uint8_t *bytes,size_t count);
 /* Live logical CPU address, including after a boundary or failed step. */
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *);
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *);

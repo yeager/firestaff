@@ -37,6 +37,11 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,
  * VCE control bits 0–1. Returns false for an unsupported VRAM source. */
 bool theron_v1_vdc_display_dma_advance(TheronV1VdcDisplayClock *clock,
     uint64_t master_ticks, uint8_t vce_control);
+/* Write a VDC port with display-owned DMA completion IRQ delivery.
+ * False reports an unsupported DMA source before the CPU VWR commit. */
+bool theron_v1_vdc_display_write(TheronV1VdcDisplayClock *clock,
+    uint8_t port,uint8_t value);
+
 /* Acknowledge the modeled status bits and IRQ line. The caller routes
  * the IRQ to the CPU and supplies other VDC status sources independently. */
 bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,

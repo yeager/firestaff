@@ -36,7 +36,7 @@ static void write_byte(void *context,uint16_t address,uint8_t value)
 {
     TheronV1HostVdcBus *b=context;
     if (mapped(b,address) && (address==0u || address==2u || address==3u)) {
-        (void)theron_v1_vdc_device_write(b->video->device,(uint8_t)address,value,NULL);
+        (void)theron_v1_vdc_display_write(b->video,(uint8_t)address,value);
         return;
     }
     b->memory->write(b->memory->context,address,value);
