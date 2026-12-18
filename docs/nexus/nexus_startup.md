@@ -3307,3 +3307,5 @@ zero reads in that range. Both traces completed without dropped rows.
 This comparison covers that click and device timing only. The cursor
 position and mouse packet consumption remain unbound. The receipts are
 kept outside Git in `nexus_mouse_movement_aligned_20261218`.
+Run `scripts/verify_nexus_ymir_mouse_movement.py <capture-directory>` to
+check the paired trace receipts and read counts.
