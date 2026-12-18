@@ -109,7 +109,8 @@ void nexus_mechanics_init(Nexus_MechanicsState *st,
 }
 
 int nexus_mechanics_push_command(Nexus_MechanicsState *st, int command) {
-    if (!st || st->input_count >= 8) return -1;
+    if (!st || command <= NEXUS_CMD_NONE || command >= NEXUS_CMD_COUNT ||
+        st->input_count >= 8) return -1;
     st->input_queue[st->input_tail] = command;
     st->input_tail = (st->input_tail + 1) % 8;
     st->input_count++;
@@ -907,7 +908,8 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
                                     NULL, st->party_x, st->party_y, st->party_dir);
                 needs_redraw = 1;
             }
-        } else {
+        } else if (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
+                   cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT) {
             /* Step movement */
             int forward = (cmd == NEXUS_CMD_FORWARD) ? 1 : 0;
             int strafe = (cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT) ? 1 : 0;

@@ -470,6 +470,26 @@ static void test_unregistered_door_fails_closed(void) {
           "square-event route blocks an unregistered door");
 }
 
+static void test_command_dispatch_does_not_move_for_nonmovement(void) {
+    Nexus_V1_Engine engine;
+    Nexus_MechanicsState st;
+    reset_engine_for_square_tests(&engine, &st, 10, 10, NEXUS_DIR_NORTH, 1);
+    CHECK(nexus_mechanics_push_command(&st, NEXUS_CMD_NONE) < 0 &&
+              nexus_mechanics_push_command(&st, -1) < 0 &&
+              nexus_mechanics_push_command(&st, NEXUS_CMD_COUNT) < 0 &&
+              st.input_count == 0, "invalid commands do not enter the queue");
+    CHECK(nexus_mechanics_push_command(&st, NEXUS_CMD_TOGGLE_MAP) == 0,
+          "map command can enter the queue");
+    (void)nexus_mechanics_tick(&st, &engine);
+    CHECK(st.party_x == 10 && st.party_y == 10 && st.party_dir == NEXUS_DIR_NORTH,
+          "unhandled map command cannot move the party backward");
+    CHECK(nexus_mechanics_push_command(&st, NEXUS_CMD_BACKWARD) == 0,
+          "backward command enters the queue");
+    (void)nexus_mechanics_tick(&st, &engine);
+    CHECK(st.party_x == 10 && st.party_y == 11,
+          "explicit backward command still moves the party");
+}
+
 int main(void) {
     printf("Nexus V1 pit/chute, teleporter, stairs, exit, water and fire runtime test\n");
 
@@ -497,6 +517,7 @@ int main(void) {
     test_square_event_fire_returns_cross_fire();
     test_mechanics_init_remains_unplaced();
     test_unregistered_door_fails_closed();
+    test_command_dispatch_does_not_move_for_nonmovement();
 
     printf("Results: %d PASS, %d FAIL\n", g_pass, g_fail);
     return g_fail > 0 ? 1 : 0;
