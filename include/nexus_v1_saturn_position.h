@@ -41,13 +41,18 @@ int32_t nexus_v1_saturn_bounds_entry(const Nexus_V1_SaturnPoint path[2],
     const Nexus_V1_SaturnCellBounds *bounds);
 
 /* The bounded-cell branch at SH-2 0x06019686..0x0601973c.
- * The two 16-byte placements use Saturn byte order. The proposed position
- * is rebased to the previous cell before the reverse path is tested.
+ * The two 16-byte placements use Saturn byte order. The first is the
+ * normalized destination. The second is the origin, rebased to the
+ * destination cell before the reverse path is tested.
  * Return the edge angle, 1 for the source's circular-bound hit, or -1
  * for no hit or invalid input. Cell lookup and other branches are separate. */
 int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
     size_t previous_size, const uint8_t *proposed, size_t proposed_size,
     const Nexus_V1_SaturnCellBounds *bounds);
+
+/* Collect the five source probe results into the SH-2 0601922c hit mask.
+ * A result of -1 means no hit. Zero is a valid hit angle. */
+int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count);
 
 /*
  * Convert the signed grid words and signed offset longs consumed by the

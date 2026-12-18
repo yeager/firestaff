@@ -175,6 +175,18 @@ int32_t nexus_v1_saturn_cell_motion_collision(const uint8_t *previous,
     return nexus_v1_saturn_bounds_entry(path, bounds);
 }
 
+int nexus_v1_saturn_collision_probe_mask(const int32_t *results, size_t count)
+{
+    unsigned mask = 0;
+    size_t i;
+    if (!results || count != 5) return -1;
+    /* SH-2 0601922c..0601923a sets one bit per result other than -1.
+     * The bit setter at 06041da4 rotates the value by the probe index. */
+    for (i = 0; i < count; ++i)
+        if (results[i] != -1) mask |= 1U << i;
+    return (int)mask;
+}
+
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3])
 {
@@ -383,9 +395,9 @@ int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *lev
 {
     Nexus_V1_SaturnCellBounds bounds;
     if (!previous || previous_size < 16 || !proposed || proposed_size < 16 ||
-        nexus_v1_level_saturn_cell_bounds(level, placement_word(previous),
-            placement_word(previous + 2), &bounds) != 0)
+        nexus_v1_level_saturn_cell_bounds(level, placement_word(proposed),
+            placement_word(proposed + 2), &bounds) != 0)
         return -1;
-    return nexus_v1_saturn_cell_motion_collision(previous, previous_size,
-        proposed, proposed_size, &bounds);
+    return nexus_v1_saturn_cell_motion_collision(proposed, proposed_size,
+        previous, previous_size, &bounds);
 }

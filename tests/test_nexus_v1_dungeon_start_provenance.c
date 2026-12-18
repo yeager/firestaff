@@ -311,7 +311,20 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
                 proposed[9] = 100;
                 if (nexus_v1_level_saturn_bounded_motion_collision(&engine->current_level,
                         previous, 16, proposed, 16) !=
-                    nexus_v1_saturn_cell_motion_collision(previous, 16, proposed, 16, &bounds))
+                    nexus_v1_saturn_cell_motion_collision(proposed, 16, previous, 16, &bounds))
+                    goto done;
+            }
+            if (level == 1 && x == 30 && y == 47) {
+                /* Ymir SH-2 06019740, frame 1377, heading 3543.
+                 * The origin cell has no bounds. The destination owns the hit. */
+                static const uint8_t origin[16] = {
+                    0,29, 0,47, 0,0,0,0, 0,0x19,0x16,0x80, 0,0x06,0xc7,0x80
+                };
+                static const uint8_t destination[16] = {
+                    0,30, 0,47, 0,0,0,0, 0xff,0xec,0xce,0x80, 0,0x10,0x6d,0x40
+                };
+                if (nexus_v1_level_saturn_bounded_motion_collision(&engine->current_level,
+                        origin, 16, destination, 16) != 0)
                     goto done;
             }
             /* These two records were read by SH-2 0x0601b224..0x0601b230

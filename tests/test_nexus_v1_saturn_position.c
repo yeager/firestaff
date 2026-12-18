@@ -12,6 +12,14 @@
 int main(void)
 {
     {
+        const int32_t probes[5] = {-1, -1, 0, 0x8000, -1};
+        const int32_t clear[5] = {-1, -1, -1, -1, -1};
+        CHECK(nexus_v1_saturn_collision_probe_mask(probes, 5) == 12);
+        CHECK(nexus_v1_saturn_collision_probe_mask(clear, 5) == 0);
+        CHECK(nexus_v1_saturn_collision_probe_mask(probes, 4) == -1);
+        CHECK(nexus_v1_saturn_collision_probe_mask(NULL, 5) == -1);
+    }
+    {
         const Nexus_V1_SaturnPoint a[2] = {{0, 0}, {10, 10}};
         const Nexus_V1_SaturnPoint b[2] = {{0, 10}, {10, 0}};
         const Nexus_V1_SaturnPoint touch[2] = {{10, 10}, {20, 0}};

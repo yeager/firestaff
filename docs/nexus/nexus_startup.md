@@ -2958,8 +2958,8 @@ checked against the retained register snapshots with
 
 ### Bounded-cell motion
 
-The branch at `0x06019686..0x0601973c` selects bounds for the previous
-cell, rebases the proposed offset into that cell, and checks the reverse
+The branch at `0x06019686..0x0601973c` selects bounds for the normalized
+destination cell, rebases the origin into that cell, and checks the reverse
 path. The native `nexus_v1_level_saturn_bounded_motion_collision`
 combines the loaded-level selector and this calculation. The caller still
 owns the other collision branches and the response to the returned angle.
@@ -2972,6 +2972,36 @@ the placements and matches all 15 native results. With `--level`, it
 also checks the selected bounds against hash-verified LEV01. Supply
 `--motion-trace`, `--library` and `--level` together to reproduce that
 check. The retained trace exposes the high words used by this branch.
+
+A separate Ymir capture around frames 1376–1380 verifies 25 returns against
+the native calculation, including eight zero-angle hits and 17 no-hit
+returns. A paired read trace at `0x0601947c` identifies the selected cell.
+The verifier checks its address and bytes against the high-WRAM snapshot
+and authenticated Japanese LEV01. This covers the rectangular bounds in
+those cells. It does not establish the circular branch or the response
+after a hit.
+
+Run `scripts/verify_nexus_ymir_collision.py <capture> <cell-capture>
+--level <LEV01.DGN> --library <native-library>` with the write, return
+and cell-lookup traces and the first capture's high-WRAM snapshot.
+The write trace SHA-256 is
+`d91061e8e403173b9efcd3810f2862cbc41a9535ee1b811d191d5db29c3ff7e1`.
+The return and lookup snapshot SHA-256 values are
+`6cb628b56b799f0706901ed4130db64cec5bdc6984713473852633e54d096cea`
+and `6ca954a99da433da768594e2d13a0c18de25f1d23558089d1c12c83ad78b0fd3`.
+The raw captures remain outside Git.
+
+The paired player-write capture can be supplied with `--player-writes`.
+In this sample, frame 1376 commits four placement words at
+`0x0601942c..0x06019438`. Frames 1377–1380 report hits and contain no
+player placement writes. The verifier checks the committed spatial words
+against the next origin. Other collision responses remain unverified.
+The evidence is stored outside Git in `nexus_collision_20261218`.
+The optional `--masks` capture checks the five-probe hit mask against
+SH-2 `0x06019400`. Four captured frames produce `0x0c`, with probe
+indices 2 and 3 reporting the zero-angle hit. The native mask preserves
+zero as a hit. The mask snapshot SHA-256 is
+`9b2bdd28c48cdf20033855ab7bc27df375abe7799f7ac7fb3758fa32d3b2b314`.
 
 ### Retail New Game placement
 
