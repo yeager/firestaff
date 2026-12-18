@@ -5027,10 +5027,17 @@ int main(void)
                           pixels[300u * 640u + 10u] == 0xaau,
                       "F31J F7032/F7033 draw ASCII name and native top portrait");
                 roster_party.Champions[0].Name[0] = (char)0x82;
+                roster_party.Champions[0].Name[1] = (char)0xa0;
+                roster_party.Champions[0].Name[2] = 0;
+                CHECK(csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                      "F31J F0952 roster accepts a complete native Shift-JIS glyph");
+                roster_party.Champions[0].Name[1] = 0;
                 CHECK(!csb_v1_fmtowns_utility_draw_japanese_editor_roster(
                           &utility_handoff, &utility_font, &roster_party, &mini_portraits,
                           0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
-                      "F31J roster rejects unsupported multibyte names");
+                      "F31J roster rejects incomplete multibyte names");
             }
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],

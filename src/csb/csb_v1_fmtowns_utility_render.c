@@ -329,6 +329,8 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
     static const int name_x[4] = {4,71,138,205};
     static const int portrait_x[4] = {11,78,145,211};
     uint8_t decoded[CSB_V1_MAX_CHAMPIONS][CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+    size_t name_sizes[CSB_V1_MAX_CHAMPIONS] = {0};
+    int japanese[CSB_V1_MAX_CHAMPIONS] = {0};
     unsigned int i, x, y;
     if (!handoff || !handoff->valid || !handoff->static_art_verified ||
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
@@ -341,10 +343,23 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
     for (i = 0u; i < (unsigned int)party->ChampionCount; ++i) {
         const uint8_t *name = (const uint8_t *)party->Champions[i].Name;
         size_t at;
-        for (at = 0u; at < 8u && name[at]; ++at)
-            if (name[at] < 0x20u || name[at] >= 0x20u + C06_FONT_GLYPHS)
-                return 0;
-        if (at == 8u || !csb_v1_fmtowns_portrait_decode_planar(
+        /* F0818 selects the Japanese path for a high bit or ESC.
+         * Validate complete Shift-JIS pairs before drawing any row. */
+        for (at = 0u; at < 8u && name[at]; ++at) {
+            uint8_t c = name[at];
+            if (c & 0x80u) japanese[i] = 1;
+            if (c == 0x1bu || c == 0x7cu || c < 0x20u) return 0;
+            if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+                if (++at >= 8u || name[at] < 0x40u || name[at] == 0x7fu ||
+                    name[at] > 0xfcu) return 0;
+            }
+        }
+        name_sizes[i] = at;
+        if (japanese[i] && !fmtowns_bios_host_current_pc34()) return 0;
+        if (!japanese[i])
+            for (at = 0u; at < name_sizes[i]; ++at)
+                if (name[at] >= 0x20u + C06_FONT_GLYPHS) return 0;
+        if (name_sizes[i] == 8u || !csb_v1_fmtowns_portrait_decode_planar(
                 portraits->source_bytes[i], CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                 decoded[i], sizeof(decoded[i]))) return 0;
     }
@@ -355,7 +370,11 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
                           C01_DARK_GRAY, pixels);
         /* F7338 uses the C06 5x6 font, six logical pixels per
          * character, with the baseline at logical y=9. */
-        for (x = 0u; x < 8u && name[x]; ++x) {
+        if (japanese[i]) {
+            if (!c06_japanese_text((left+2)*2, (9-14)*2,
+                    i == selected_index ? C09_GOLD : C15_WHITE,
+                    C01_DARK_GRAY, name, name_sizes[i], pixels)) return 0;
+        } else for (x = 0u; x < name_sizes[i]; ++x) {
             unsigned int row, col;
             for (row = 0u; row < 6u; ++row) {
                 uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + name[x]-0x20u];
