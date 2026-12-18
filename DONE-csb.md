@@ -3,12 +3,15 @@
 F31 F0352 waits eight video VBlanks after sampling the eye button. The
 presentation now defers the eye panel until that wait completes and queues
 an early release for the continuation. F0441 arms the source CDDA fade after
-the switch sound without resetting its current volume.
+the switch sound without resetting its current volume. The entrance's
+initial delay now uses video VBlank before the Timer-A animation steps.
+F31J name raster placement follows the clipped C155/C222 source baselines.
 
 The focused original-media handoff runs on trv2 reported no eye-timing
 failures. The Atari handoff reported 5,472 checks passed, 11 failed and
-4 skipped. F31 English and Japanese still reported 12 and 11 failures
-respectively. These results do not establish complete interactive parity.
+4 skipped. F31 English and Japanese still reported 12 and 5 failures
+respectively. The focused entrance clock test passed. These results do not
+establish complete interactive parity.
 
 ## CSB Atari native viewport origin and FM Towns editor (2026-12-19)
 

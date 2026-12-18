@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.
+- Separate CSB FM Towns entrance video and Timer-A timing, and correct
+  Japanese name raster baselines.
 - Refresh localization references after integrating current main.
 
 - Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
