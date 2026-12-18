@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns credits timing and show native Japanese utility file-error dialogs.
+
 - Preserve CSB FM Towns gameplay timer fractions and source CDDA fades across animation handoffs.
 - Honor CSB FM Towns STORY break markers and native switch input bounds.
 

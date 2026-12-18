@@ -1,3 +1,13 @@
+## CSB FM Towns video clock and Japanese utility dialogs (2026-12-18)
+
+F31 credits use a separate nominal 60 Hz video clock and sample dismissal
+after a vertical blank. Deterministic boot probes advance the source CDDA
+fade clock while startup is active.
+
+The Japanese utility now presents source-bound file-not-found, loading and
+invalid-save dialogs. Native save validation is read-only. A valid save
+still returns to the chooser until the Japanese editor handoff is recovered.
+
 ## CSB FM Towns startup and Timer A (2026-12-18)
 
 The F31 STORY input path respects the source BR1 marker and returns to the
