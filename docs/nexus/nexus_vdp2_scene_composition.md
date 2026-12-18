@@ -53,8 +53,13 @@ matching WorkRAM snapshot. Other palette banks remain independently owned.
 
 `nexus_v1_vdp2_scene_compose_gameplay` accepts a native VDP1 word
 surface and independently verified, same-state VDP2 memory and registers.
-It uses the bounded zero-scroll NBG0/NBG1/NBG2 profile verified at gameplay
-frame 300. Unsupported color calculation and shadow cases are rejected.
+It uses the bounded NBG0/NBG1/NBG2 profile verified at gameplay frame 300.
+NBG0 and NBG1 retain their zero-scroll restrictions. NBG2 supports integer
+scroll and selects the corresponding A/B/C/D map before fetching the pattern
+name and its priority metadata. The real-data regression also perturbs the
+scroll registers over authentic VRAM to exercise all four map selectors.
+These perturbed states are diagnostic cases, not captured frames.
+Unsupported color calculation and shadow cases are rejected.
 The scene API does not assert that its inputs were captured by Ymir and does
 not authorize presentation. Source ownership and live state construction remain
 the caller's responsibility.

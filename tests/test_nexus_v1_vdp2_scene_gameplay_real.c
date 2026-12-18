@@ -15,6 +15,54 @@ static int read_exact(const char *path, uint8_t *out, size_t size)
     return ok;
 }
 
+static unsigned word_at(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8U) | p[1];
+}
+
+/* Exercise scroll and all four map selectors using the authentic VRAM.
+ * Register perturbations are diagnostic and carry no capture receipt. */
+static int check_nbg2_scroll(const uint8_t *vram, const uint8_t *cram,
+                            const uint8_t *registers)
+{
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    Nexus_V1_Vdp2Nbg2CapturePlaneReceipt receipt;
+    Nexus_V1_Vdp2SceneInput input = {0};
+    uint8_t regs[512];
+    unsigned x, y, visible = 0;
+    int ok = 0;
+    if (!plane) return 0;
+    memcpy(regs, registers, sizeof(regs));
+    regs[0x90] = 1; regs[0x91] = 0x90; /* 400 */
+    regs[0x92] = 1; regs[0x93] = 0x90;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    input.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_decode_nbg2(plane, &input, &receipt) ||
+        receipt.original_ymir_capture_verified) goto done;
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        unsigned sx = x + 400U, sy = y + 400U;
+        unsigned plane_index = ((sx / 512U) & 1U) + 2U * ((sy / 512U) & 1U);
+        unsigned map = word_at(regs + 0x48U + 2U * (plane_index / 2U));
+        unsigned base, pnd, attr, character, px = sx & 7U, py = sy & 7U;
+        map = (map >> (8U * (plane_index & 1U))) & 63U;
+        base = ((((word_at(regs + 0x3cU) >> 8U) & 7U) * 64U + map) * 16384U) & 0x7ffffU;
+        pnd = (base + (((sy >> 3U) & 63U) * 64U + ((sx >> 3U) & 63U)) * 4U) & 0x7ffffU;
+        attr = word_at(vram + pnd);
+        character = word_at(vram + pnd + 2U) & 0x7fffU;
+        if (attr & 0x4000U) px = 7U - px;
+        if (attr & 0x8000U) py = 7U - py;
+        if (plane->index_buffer[y * NEXUS_FB_W + x] !=
+            vram[((character * 32U) + py * 8U + px) & 0x7ffffU]) goto done;
+        if (plane->index_buffer[y * NEXUS_FB_W + x]) ++visible;
+    }
+    ok = receipt.valid && visible > 0 && receipt.written_pixels == visible;
+done:
+    free(plane);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     Nexus_V1_SceneVdp1WordSurface *display = malloc(sizeof(*display));
@@ -136,7 +184,8 @@ int main(int argc, char **argv)
         }
         if (changed != 13031U) goto done;
     }
-    if (matches == NEXUS_FB_W * NEXUS_FB_H) result = 0;
+    if (matches == NEXUS_FB_W * NEXUS_FB_H &&
+        (capture_only || check_nbg2_scroll(vram, cram, registers))) result = 0;
 done:
     free(reference); free(cram); free(vram); free(fbs); free(composed); free(frame); free(display);
     return result;

@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_vdp2_capture_compositor.h"
+#include "nexus_v1_vdp2_tilemap_capture_compositor.h"
 
 typedef struct {
     uint32_t rgba[NEXUS_FB_W * NEXUS_FB_H];
@@ -57,7 +58,13 @@ typedef struct {
     int back_pixels;
 } Nexus_V1_Vdp2SceneGameplayReceipt;
 
-/* Compose the bounded zero-scroll NBG0/NBG1/NBG2 gameplay register profile.
+/* Decode the NBG2 layer of a verified display state without asserting that
+ * the state originated in an emulator capture. */
+int nexus_v1_vdp2_scene_decode_nbg2(Nexus_V1_Vdp2CapturePlane *plane,
+    const Nexus_V1_Vdp2SceneInput *input, Nexus_V1_Vdp2Nbg2CapturePlaneReceipt *receipt);
+
+/* Compose the bounded NBG0/NBG1/NBG2 gameplay register profile. NBG2
+ * supports integer scrolling across its four 1x1-page map planes.
  * The caller supplies a source-rendered VDP1 word surface and independently
  * verified, same-state VDP2 memory and registers. Unsupported profiles,
  * shadows and color-calculation cases are rejected without changing output.
