@@ -117,9 +117,9 @@ static int check_atari_st_champion_status_name(
     format_hud_name(champion->name, name);
     memcpy(expected, framebuffer, sizeof(expected));
     for (row = 0; row < 7; ++row)
-        memset(expected + (size_t)row * 320u + (size_t)x, 1, 43u);
+        memset(expected + (size_t)row * 320u + (size_t)x, 17, 43u);
     draw_atari_f0040_text(&view->originalFont, expected,
-                          x + 1, 1, name, color, 1);
+                          x + 1, 1, name, (uint8_t)(color + 16u), 17);
     for (row = 0; row < 9; ++row) {
         if (memcmp(expected + (size_t)row * 320u + (size_t)x,
                    framebuffer + (size_t)row * 320u + (size_t)x,
@@ -260,14 +260,18 @@ static int check_atari_st_dead_status(const char *graphics_path,
         return 0;
     }
     memcpy(expected, framebuffer, sizeof(expected));
+    /* F0292 is above the Atari palette switch, so its indices use the
+     * top-palette bank in the presented framebuffer. */
     for (int row = 0; row < 29; ++row)
-        memcpy(expected + row * 320 + index * 69, graphic + row * width, 67);
+        for (int col = 0; col < 67; ++col)
+            expected[row * 320 + index * 69 + col] =
+                (unsigned char)(graphic[row * width + col] + 16u);
     free(graphic);
     format_hud_name(view->world.party.champions[index].name, name);
     /* S20/S21 F0292 blits C008 and calls F0053 directly; the unused
      * portion of the name strip remains the original C008 pixels. */
     draw_atari_f0040_text(&view->originalFont, expected,
-                          index * 69 + 1, 1, name, 13, 1);
+                          index * 69 + 1, 1, name, 29, 17);
     for (int row = 0; row < 29; ++row)
         for (int col = 0; col < 67; ++col) {
             int offset = row * 320 + index * 69 + col;
@@ -421,7 +425,11 @@ static int check_atari_st_runtime_palette(
         }
     }
     for (color = 0; color < 256; ++color) {
-        const uint16_t source = layout.viewport_palettes[palette_index][color & 15];
+        /* The top 16-colour bank remains the initial palette while the
+         * dungeon uses the current light palette. */
+        const unsigned int source_palette = color >= 16 && color < 32
+                                                ? 0u : palette_index;
+        const uint16_t source = layout.viewport_palettes[source_palette][color & 15];
         if ((source & 0xf888u) != 0u) return 0;
         expected[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
         expected[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
