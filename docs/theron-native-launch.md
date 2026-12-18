@@ -967,10 +967,33 @@ entry and interactive play remain unverified.
 The stage bank mapper continues to $354E with its live JSR frame. The
 optional ZIP regression checks the bank shadows and return words. The native
 direction owner also continues the post-RTS caller and $CC4D pending-input
-routine, yielding at $CC80 when queue processing is required. These direction
-checks use controlled CPU and stack inputs and do not establish live dungeon
-reachability.
+routine and the $CC80 queue paths. These direction checks use controlled CPU
+and stack inputs and do not establish live dungeon reachability.
 
 The stage bank verifier also compares 622 instruction steps per region using
 original track bytes and constructed CPU, stack and bank states. The ordered
 ZIP test independently checks the live source path.
+
+The $CC80 pending-queue comparison and $CCEE return are source owned.
+The unequal-queue paths continue through $CC8C or $CC9E.
+
+The stage mapper resumes after $354E and reaches $355B with the source bank
+restoration and caller frame intact.
+
+`tools/theron/verify_huc6280_direction_caller.py` compares the caller and
+$CC4D/$CC80 and render instructions against original Track 02 bytes. Its CPU and stack states
+are controlled vectors and its device clock is stubbed for cycle accounting.
+
+The mapped stage path continues through the $385F system-card transfer to
+$355E. Original JP/US ZIP tests check the live return frame and bank shadows.
+The subsequent stage body remains open.
+
+The stage verifier also checks the mapped $3655 caller and distinct bank
+shadows against original Track 02 bytes. Its controlled service return is
+separate from the ordered ZIP test of the live transfer.
+
+The stage path reaches $3BAD after $3B86/$3B90. Original JP/US ZIP tests
+check the nested caller and bank shadows. The native direction owner handles
+the $CC8C and $CC9E paths through queue updates and return. The in-range
+special case yields at the regional $5A74/$5A76 divide helper, whose body
+remains open.

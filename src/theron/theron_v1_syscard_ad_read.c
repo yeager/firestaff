@@ -31,6 +31,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     uint8_t op,lo,hi;
     bool record=theron_v1_syscard_ad_frame(b,sp,off+2,0x3510);
     bool alternate=record || theron_v1_syscard_ad_frame(b,sp,off+2,0x355d);
+    bool mapped=!record && alternate && theron_v1_syscard_ad_frame(b,sp,off+4,0x3655);
     bool banks=b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
         b->mpr[5]==0x6a && b->mpr[6]==0x6b;
     unsigned base=off+2;
@@ -38,7 +39,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         banks=true;
         for (unsigned j=0;j<4;j++) if (b->mpr[3+j]!=(uint8_t)(0x68u+j)) banks=false;
     } else if (alternate) {
-        banks=theron_v1_syscard_ad_frame(b,sp,off+4,0x3548);
+        banks=theron_v1_syscard_ad_frame(b,sp,off+4,mapped ? 0x3655 : 0x3548);
         for (unsigned j=0;j<4;j++) {
             uint8_t v;
             if (!rd(b,(uint16_t)(0x3b7eu+j),&v) || b->mpr[3+j]!=v) banks=false;
@@ -53,7 +54,11 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         theron_v1_syscard_ad_frame(b,sp,base+4,0x0080) &&
         theron_v1_syscard_ad_frame(b,sp,base+6,0x3117) &&
         theron_v1_syscard_ad_frame(b,sp,base+8,0x4f64) &&
-        (record ?
+        (mapped ?
+         (theron_v1_syscard_ad_frame(b,sp,base+10,0x4a38) &&
+          theron_v1_syscard_ad_frame(b,sp,base+12,0x42bc) &&
+          theron_v1_syscard_ad_frame(b,sp,base+14,0x429c) &&
+          theron_v1_native_stage_root_frame(b,sp,base+12)) : record ?
          (theron_v1_syscard_ad_frame(b,sp,base+10,0x4c10) &&
           theron_v1_syscard_ad_frame(b,sp,base+12,0x49b8) &&
           theron_v1_syscard_ad_frame(b,sp,base+14,0x42bc) &&

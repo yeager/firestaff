@@ -3660,6 +3660,18 @@ interactive movement with original media.
 
 ## 2026-12-18 — continue stage and input queue ownership
 
-Continue the stage caller after $354E and the pending-input queue at $CC80.
+Continue the stage caller after $355B and the pending-input queue at $CC80.
 Verify live dungeon entry, scanout and interactive keyboard and mouse play
+with original media.
+
+Continue the pending-input queue bodies at $CC8C and $CC9E when selected.
+The original live frontend still needs a verified dungeon handoff.
+
+## 2026-12-18 — continue the mapped stage transfer
+
+Continue the source-owned stage path after $355E and verify dungeon scanout
+and interactive keyboard and mouse play with original media.
+
+Continue the stage body after $3BAD and the direction-render divide helper
+at regional $5A74/$5A76. Verify native dungeon scanout and interactive play
 with original media.

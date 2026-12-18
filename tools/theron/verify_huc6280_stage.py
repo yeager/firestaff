@@ -770,6 +770,96 @@ def verify_record(dll, track, edition):
     print(f"{edition}: {count} stage record/reset/scan comparisons and frame rejection passed")
 
 
+
+def verify_mapped_record_transfer(dll, track, edition):
+    """Exercise the $3653 caller of $354E through the $355B service boundary.
+
+    The code comes from original Track 02. The stack and saved bank shadows
+    are controlled inputs. The $3836 and $E036 service returns are supplied
+    explicitly, so this test does not claim to emulate either device.
+    """
+    base=0x25e800 if edition=="jp" else 0x25f000
+    mem=bytearray(65536)
+    mem[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                            for a in range(0x3000,0x4000))
+    start=((224 if edition=="jp" else 225)+0x3e7)*2048
+    mem[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                            for a in range(start,start+8192))
+    assert mem[0x3653:0x3656]==bytes.fromhex("20 4e 35")
+    assert mem[0x354e:0x355b]==bytes.fromhex("64 2d a9 00 85 28 a9 60 85 29 20 59 3c")
+    # $3653 saved the incoming banks separately from the banks restored
+    # by $3558. Keep them distinct to detect a swapped shadow.
+    mem[0x3b7e:0x3b86]=bytes.fromhex("68 69 6a 6b 7c 7d 7e 7f")
+    frames=[(0,0x3655),(2,0x3141),(4,0x0080),(6,0x3117),
+            (8,0x4f64),(10,0x4a38),(12,0x42bc),(14,0x429c),
+            (16,0x4d60),(18,0x401d)]
+    stack(mem,0xe0,frames)
+    cpu=cpu_model.CPU(0x354e,0x55,0x12,0x34,0,0xe0)
+    mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    initial=mem.copy()
+    initial_mpr=list(mpr)
+    # Reject crossed caller frames, changed saved bank and mismatched
+    # mapping before any instruction has committed.
+    for fault in ("frame","outer","saved","mapping","code"):
+        bad=initial.copy()
+        bad_mpr=(C.c_uint8*8)(*initial_mpr)
+        if fault=="frame": bad[0x2100|0xe1]^=1
+        elif fault=="outer": bad[0x2100|0xeb]^=1
+        elif fault=="saved": bad[0x2100|0xe5]^=1
+        elif fault=="mapping": bad_mpr[3]^=1
+        else: bad[0x354e]^=1
+        bad_before=bad.copy()
+        test=cpu_model.CPU(0x354e,0x55,0x12,0x34,0,0xe0)
+        state=cpu_model.state(test); banks=list(bad_mpr); cycles=C.c_uint(999)
+        ok=dll.stage_run_map((C.c_uint8*65536).from_buffer(bad),C.byref(test),
+                             C.byref(cycles),bad_mpr)
+        assert not ok and bad==bad_before and list(bad_mpr)==banks
+        assert cpu_model.state(test)==state and cycles.value==999
+    count=0
+    def map_step():
+        nonlocal count
+        expected=mem.copy()
+        ref=cpu_model.CPU.from_buffer_copy(cpu)
+        banks=list(mpr)
+        if expected[ref.pc]==0x53:
+            mask=expected[(ref.pc+1)&65535]
+            assert mask in (8,16,32,64)
+            banks[mask.bit_length()-1]=ref.a
+            ref.pc=(ref.pc+2)&65535
+            wanted=5
+        else:
+            wanted=step_ref(expected,ref)
+        cycles=C.c_uint(999)
+        ok=dll.stage_run_map((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),
+                             C.byref(cycles),mpr)
+        assert ok and cpu_model.state(cpu)==cpu_model.state(ref)
+        assert cycles.value==wanted and mem==expected and list(mpr)==banks
+        count+=1
+    while cpu.pc!=0x355b and count<30:
+        map_step()
+    assert cpu.pc==0x355b and list(mpr)[3:7]==[0x68,0x69,0x6a,0x6b]
+    assert mem[0x2028:0x202a]==bytes.fromhex("00 60") and mem[0x202d]==0
+    while cpu.pc!=0x3836 and count<45:
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0x3836 and mem[0x3837:0x3839]==bytes.fromhex("26 20")
+    # Resume at the BSR return and then at the AD_READ return.
+    cpu.sp=(cpu.sp+2)&255
+    cpu.pc=0x3875
+    for _ in range(2):
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0xe036
+    cpu.sp=(cpu.sp+2)&255
+    cpu.pc=0x3864
+    cpu.a=0
+    while cpu.pc!=0x355e and count<60:
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0x355e
+    print(f"{edition}: {count} mapped $354E/$3558/$355B comparisons and guard checks passed")
+
+
 def compare_tail(dll, mem, cpu, mpr, owner):
     expected=mem.copy(); ref=cpu_model.CPU.from_buffer_copy(cpu)
     ref_mpr=list(mpr); oldpc=cpu.pc
@@ -2837,5 +2927,6 @@ def main():
         verify_panel_write(dll,track,a.edition)
         verify_panel_nonempty(dll,track,a.edition)
         verify_bank_swap(dll,track,a.edition)
+        verify_mapped_record_transfer(dll,track,a.edition)
 if __name__=="__main__":
     main()
