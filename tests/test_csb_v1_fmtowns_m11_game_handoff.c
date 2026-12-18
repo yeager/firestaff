@@ -1107,18 +1107,42 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
  * ASCII on both F31 editions. Exercise the real final HUD draw. */
 static int f31_check_leader_hand_name(M11_GameViewState *view)
 {
-    static const char name[] = "TORCH";
-    unsigned char frame[320 * 200], old_name[sizeof(view->leaderHandObjectName)];
-    unsigned short old_thing;
-    int old_present, wrong = 0, top;
+    static const char name[] = "APPLE";
+    unsigned char frame[320 * 200];
+    CSB_V1_BootProfile *profile;
+    CSB_V1_RuntimeProfile *runtime;
+    uint16_t thing, old_thing;
+    char old_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1];
+    int icon, old_eye, wrong = 0, top;
     if (!view || !view->originalFontAvailable || !view->csbBootProfile) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    runtime = &profile->runtime;
+    thing = f31_find_original_food_thing(runtime, &icon);
+    if (thing == THING_NONE || !runtime->party_state_valid ||
+        !runtime->object_name_table_valid || icon < 0 ||
+        icon >= CSB_V1_OBJECT_NAME_COUNT) {
+        fprintf(stderr, "F31 held-name fixture unavailable: thing=%u party=%d table=%d icon=%d\n",
+                (unsigned)thing, runtime->party_state_valid,
+                runtime->object_name_table_valid, icon);
+        return 0;
+    }
     top = 33;
-    memcpy(old_name, view->leaderHandObjectName, sizeof(old_name));
-    old_thing = view->leaderHandThing;
-    old_present = view->leaderHandObjectPresent;
-    view->leaderHandObjectPresent = 1;
-    view->leaderHandThing = 0x1400u;
-    strcpy(view->leaderHandObjectName, name);
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        CSB_V1_F31HandNameGeometry geometry;
+        if (!csb_v1_media720_f31_hand_name_geometry(
+                profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, &geometry)) return 0;
+        top = geometry.clear_y;
+    }
+    /* The HUD rebuilds its mirror from the CSB runtime receipt. Inject the
+     * label into its source table and select a real dungeon Thing, then
+     * restore both. This is a synthetic label, not a natural item name. */
+    memcpy(old_name, runtime->object_names[icon], sizeof(old_name));
+    old_thing = runtime->party_state.LeaderHandThing;
+    old_eye = view->v1EyePressActive;
+    runtime->party_state.LeaderHandThing = thing;
+    view->v1EyePressActive = 0;
+    strcpy(runtime->object_names[icon], name);
     memset(frame, 0x5a, sizeof(frame));
     f31_draw_source_frame(view, frame, 320, 200);
     for (int i = 0; i < (int)sizeof(name) - 1; ++i)
@@ -1126,19 +1150,25 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
             for (int x = 0; x < 6; ++x) {
                 int bit = M11_Font_GetPixel(&view->originalFont,
                     (unsigned char)name[i] * 8 + 3 + x, y);
-                if (frame[(top + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u))
+                if (frame[(top + y) * 320 + 233 + 6 * i + x] != (bit ? 4u : 0u)) {
+                    if (!wrong) fprintf(stderr, "F31 held-name pixel %d,%d expected=%d actual=%u\n",
+                        233 + 6 * i + x, top + y, bit ? 4 : 0,
+                        (unsigned)frame[(top + y) * 320 + 233 + 6 * i + x]);
                     ++wrong;
+                }
             }
-    /* F0035 clears the original 87x6 C017 on both F31 editions. */
+    /* F0035 clears the entire 87x6 C017 on both editions. F31E then
+     * pads to 14 cells; F31J leaves the remaining cleared pixels intact. */
     for (int y = top; y < top + 6; ++y)
-        if (frame[y * 320 + 319] != 0u) ++wrong;
+        for (int x = 233 + ((int)sizeof(name) - 1) * 6; x < 320; ++x)
+            if (frame[y * 320 + x] != 0u) ++wrong;
     if (((const CSB_V1_BootProfile *)view->csbBootProfile)->variant_id ==
             CSB_V1_VARIANT_FMTOWNS_JA && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
         uint8_t glyph[32], glyph_width, glyph_height;
         size_t glyph_size;
         /* Inject one SJIS glyph to check the F0635-clipped F0644 baseline.
          * This is a presentation probe, not a naturally held object. */
-        strcpy(view->leaderHandObjectName, "\x82\xc7");
+        strcpy(runtime->object_names[icon], "\x82\xc7");
         memset(frame, 0x5a, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
         if (fmtowns_bios_host_fetch_sjis_glyph_pc34(0x82, 0xc7, glyph,
@@ -1148,13 +1178,18 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
         else for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
                 int ink = glyph[y * 2 + x / 8] & (0x80u >> (x & 7));
-                if (frame[(23 + y) * 320 + 233 + x] != (ink ? 4u : 0u))
+                if (frame[(top + 6 - 16 + y) * 320 + 233 + x] != (ink ? 4u : 0u))
                     ++wrong;
             }
+        /* The Japanese glyph extends above C017, but the rest of the
+         * cleared field must remain black. */
+        for (int y = top; y < top + 6; ++y)
+            for (int x = 249; x < 320; ++x)
+                if (frame[y * 320 + x] != 0u) ++wrong;
     }
-    memcpy(view->leaderHandObjectName, old_name, sizeof(old_name));
-    view->leaderHandThing = old_thing;
-    view->leaderHandObjectPresent = old_present;
+    memcpy(runtime->object_names[icon], old_name, sizeof(old_name));
+    runtime->party_state.LeaderHandThing = old_thing;
+    view->v1EyePressActive = old_eye;
     return wrong == 0;
 }
 

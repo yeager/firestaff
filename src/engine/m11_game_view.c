@@ -11631,6 +11631,10 @@ static void m11_draw_csb_v1_runtime_hud_with_mirror(const M11_GameViewState *sta
                                    framebufferWidth, framebufferHeight);
         m11_draw_party_panel(party_state, framebuffer,
                              framebufferWidth, framebufferHeight);
+        /* F0034/F0035 update the independent C017 leader-hand label on
+         * the F31 HUD as well as on the other CSB presentations. */
+        m11_draw_v1_leader_hand_object_name(party_state, framebuffer,
+                                           framebufferWidth, framebufferHeight);
         m11_clear_csb_v1_message_area_source_owned(
             party_state, framebuffer, framebufferWidth, framebufferHeight);
         return;
@@ -84610,14 +84614,22 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
                 (const unsigned char *)nativeName, 0, 4, 0);
             return;
         }
-        if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return;
+        /* The CSB HUD uses a receipt-backed presentation copy. Its font is
+         * copied with the state, so the DM1 helper's pointer-identity check
+         * against the original view rejects this valid F31 font. */
+        if (!state->originalFontAvailable ||
+            !M11_Font_IsLoaded(&state->originalFont) ||
+            (M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+                 M11_FONT_GRAPHIC_INDEX_PC34 &&
+             M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+                 M11_FONT_GRAPHIC_INDEX_LEGACY)) return;
         /* F0768 pads F31E to C014 (14) characters. F31J does not
          * pad; F0035 already cleared the entire field. */
         for (size_t i = 0u; i < (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
                                length < 14u ? 14u : length); ++i) {
             unsigned char ch = i < length ? (unsigned char)nativeName[i] : ' ';
             (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
-                g_activeOriginalFont, framebuffer, framebufferWidth,
+                &state->originalFont, framebuffer, framebufferWidth,
                 framebufferHeight, nameX + (int)i * 6, nameY + 4, ch, 4, 0,
                 nameX, nameY, nameRect.w, nameRect.h);
         }
