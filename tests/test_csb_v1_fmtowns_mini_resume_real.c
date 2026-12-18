@@ -736,7 +736,18 @@ int main(void)
      * direct dungeon start: drive the exact F31 program sequence and the
      * visible C004 Prison command before asking the boot probe for the live
      * F0435 state. */
-    for (tick = 0u; tick < 630u; ++tick) {
+    /* ANIMTW.EXP owns SWSH before TITLE.ANM. The deterministic probe
+     * advances its F0710 PCM wait on source VBlanks without requiring the
+     * host audio device to drain during this tight test loop. */
+    M11_GameView_SetBootProbeMode(&view, 1);
+    check(view.csbFmtownsSwooshActive && !view.csbFmtownsTitleBound,
+          "F31 startup begins with the source-owned SWSH");
+    for (tick = 0u; tick < 250u && view.csbFmtownsSwooshActive; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    check(!view.csbFmtownsSwooshActive && view.csbFmtownsTitleBound,
+          "F31 SWSH reaches TITLE.ANM");
+    for (tick = 0u; tick < 630u && view.csbFmtownsTitleBound; ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
     }
     for (tick = 0u; tick < 80u &&
@@ -746,6 +757,7 @@ int main(void)
     check(view.csbFmtownsSwitchBound &&
               view.csbFmtownsSwitchVblanksRemaining == 0u,
           "TITLE.ANM reaches the ready source-owned SWITCHTW page");
+    M11_GameView_SetBootProbeMode(&view, 0);
     check(M11_GameView_HandlePointerButton(&view, 52, 110,
                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW &&
