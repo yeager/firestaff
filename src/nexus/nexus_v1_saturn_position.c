@@ -5,6 +5,40 @@
 #include <stddef.h>
 #include <string.h>
 
+static int16_t saturn_signed_byte(uint8_t value)
+{
+    return value < 128U ? (int16_t)value : (int16_t)((int)value - 256);
+}
+
+int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
+    const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds)
+{
+    Nexus_V1_SaturnCellBounds result;
+    unsigned ref;
+    const uint8_t *record;
+    if (!cell || cell_size < 8 || !bounds) return -1;
+    /* SH-2 0x0601b1d6..0x0601b1ee skips cells with byte 4 bit 3
+     * set, or a zero low-12-bit reference. */
+    if (cell[4] & 8U) return 1;
+    ref = ((unsigned)cell[6] & 15U) << 8 | cell[7];
+    if (!ref) return 1;
+    if (ref == 0xfffU) {
+        /* 0x0601b200..0x0601b210 stores the full-cell bounds. */
+        result.x1 = result.z1 = -40;
+        result.x2 = result.z2 = 40;
+    } else {
+        /* 0x0601b212..0x0601b232 reads four signed bytes at ref * 4. */
+        if (!table || ref >= table_size / 4U) return -1;
+        record = table + ref * 4U;
+        result.x1 = saturn_signed_byte(record[0]);
+        result.z1 = saturn_signed_byte(record[1]);
+        result.x2 = saturn_signed_byte(record[2]);
+        result.z2 = saturn_signed_byte(record[3]);
+    }
+    *bounds = result;
+    return 0;
+}
+
 static int32_t position_axis(int16_t grid, int32_t offset)
 {
     /* SH-2 0x0601abd4..0x0601ac02 multiplies the signed grid

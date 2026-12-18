@@ -4,6 +4,18 @@
 #include <stdint.h>
 #include <stddef.h>
 
+typedef struct {
+    int16_t x1, z1, x2, z2;
+} Nexus_V1_SaturnCellBounds;
+
+/* Decode the bounds selected by SH-2 0x0601b1d2 from an eight-byte
+ * Structure1B cell and the bounded Structure1C table. Return 0 for bounds,
+ * 1 for the source's no-bounds path, or -1 for invalid input. The output
+ * remains unchanged unless bounds are returned. This does not test motion
+ * against the bounds. */
+int nexus_v1_saturn_cell_bounds(const uint8_t *cell, size_t cell_size,
+    const uint8_t *table, size_t table_size, Nexus_V1_SaturnCellBounds *bounds);
+
 /*
  * Convert the signed grid words and signed offset longs consumed by the
  * Japanese retail SH-2 routine at 0x0601abc0 into world X/Z words.

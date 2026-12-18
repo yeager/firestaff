@@ -2857,3 +2857,28 @@ and Saturn input timing require separate evidence.
 A third argument supplies the directory containing `LEV01.DGN` through
 `LEV15.DGN`. The test checks each file against the retail identity registry
 and repeats the movement comparison across all fifteen playable levels.
+
+### Saturn cell bounds
+
+The SH-2 routine at `0x0601b1d2` tests Structure1B byte 4 bit 3 and the
+low 12 bits of bytes 6–7. The bit or a zero reference selects the
+no-bounds return. Reference `0xfff` produces bounds of −40 to 40 on
+both axes. Other references select four signed bytes from Structure1C
+at `reference * 4`. `nexus_v1_saturn_cell_bounds` reproduces this
+selection with bounded input and leaves the output unchanged on failure
+or the no-bounds path.
+
+A Ymir `--debug` backward-movement capture from the retail LEV01 state
+records 595 visits across records 3 and 5. The first three signed
+values match the captured registers, and the complete 52-byte table matches
+the retained WRAM and retail DGN. The source routine copies the fourth byte
+as well. The native helper is exercised against all cells in the fifteen
+retail levels. The collision intersection and movement timing remain open.
+
+```sh
+python3 scripts/verify_nexus_saturn_cell_bounds.py \
+  /path/to/nexus_cell_bounds_20261218 /path/to/LEV01.DGN
+```
+
+The capture directory contains the trace, register snapshots, bundle
+metadata and WRAM dump. The verifier checks their SHA-256 identities.

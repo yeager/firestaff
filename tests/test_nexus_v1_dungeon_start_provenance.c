@@ -3,6 +3,7 @@
 #include "nexus_v1_movement.h"
 #include "nexus_v1_mechanics.h"
 #include "asset_find_by_hash.h"
+#include "nexus_v1_saturn_position.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,15 +75,43 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
     size_t size = 0;
     uint8_t *bytes = read_file(path, &size);
     Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
-    int x, y, dir, step, passed = 0, blocked = 0, ok = 0;
+    Nexus_V1_DgnStructure1Layout layout;
+    int x, y, dir, step, passed = 0, blocked = 0, ok = 0, observed = 0;
     if (!bytes || !engine || size > 0x7fffffffU ||
         !asset_memory_matches_md5(bytes, size, md5) ||
-        nexus_v1_level_load(&engine->current_level, bytes, (int)size, level))
+        nexus_v1_level_load(&engine->current_level, bytes, (int)size, level) ||
+        nexus_v1_dgn_structure1_layout(&layout, bytes, (int)size) ||
+        !layout.structure1c.valid)
         goto done;
     engine->source = NEXUS_SRC_ISO;
     engine->level_loaded = 1;
     for (y = 0; y < engine->current_level.height; ++y) {
         for (x = 0; x < engine->current_level.width; ++x) {
+            const uint8_t *cell = bytes + layout.structure1_offset +
+                layout.structure1b_relative_offset + (y * 64 + x) * 8;
+            const uint8_t *table = bytes + layout.structure1_offset +
+                layout.structure1c.relative_offset;
+            Nexus_V1_SaturnCellBounds bounds;
+            unsigned ref = ((unsigned)cell[6] & 15U) << 8 | cell[7];
+            int kind = nexus_v1_saturn_cell_bounds(cell, 8, table,
+                (size_t)layout.structure1c.size, &bounds);
+            if (kind < 0 || kind != ((cell[4] & 8U) || ref == 0U ? 1 : 0))
+                goto done;
+            /* These two records were read by SH-2 0x0601b224..0x0601b230
+             * during the retained LEV01 backward-movement capture. */
+            if (level == 1 && kind == 0 && ref == 3U &&
+                (bounds.x1 != -40 || bounds.z1 != -20 || bounds.x2 != 20 || bounds.z2 != 39))
+                goto done;
+            if (level == 1 && kind == 0 && ref == 5U &&
+                (bounds.x1 != -40 || bounds.z1 != -40 || bounds.x2 != 20 || bounds.z2 != 39))
+                goto done;
+            if (level == 1 && kind == 0 && (ref == 3U || ref == 5U)) {
+                Nexus_V1_SaturnCellBounds sentinel = {1, 2, 3, 4};
+                if (nexus_v1_saturn_cell_bounds(cell, 8, NULL, 0, &sentinel) != -1 ||
+                    sentinel.x1 != 1 || sentinel.z1 != 2 || sentinel.x2 != 3 || sentinel.z2 != 4)
+                    goto done;
+                observed |= ref == 3U ? 1 : 2;
+            }
             if (nexus_v1_level_get_square(&engine->current_level, x, y) != 1)
                 continue;
             for (dir = 0; dir < 4; ++dir) {
@@ -111,7 +140,7 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
             }
         }
     }
-    ok = passed > 0;
+    ok = passed > 0 && (level != 1 || observed == 3);
     if (ok) printf("Nexus authentic LEV%02d movement: %d allowed, %d blocked\n", level, passed, blocked);
 done:
     free(engine);

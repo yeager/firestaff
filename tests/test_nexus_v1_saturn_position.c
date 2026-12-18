@@ -12,6 +12,9 @@
 int main(void)
 {
     int32_t position[2];
+    Nexus_V1_SaturnCellBounds bounds = {1, 2, 3, 4};
+    CHECK(nexus_v1_saturn_cell_bounds(NULL, 0, NULL, 0, &bounds) == -1);
+    CHECK(bounds.x1 == 1 && bounds.z1 == 2 && bounds.x2 == 3 && bounds.z2 == 4);
     /* Japanese retail save, control and 30 frames of Up. */
     CHECK(nexus_v1_saturn_position(29, 47, 0, 0, position));
     CHECK(position[0] == 0x24e000 && position[1] == 0x3b6000);
