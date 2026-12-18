@@ -311,7 +311,8 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
                 proposed[9] = 100;
                 if (nexus_v1_level_saturn_bounded_motion_collision(&engine->current_level,
                         previous, 16, proposed, 16) !=
-                    nexus_v1_saturn_cell_motion_collision(proposed, 16, previous, 16, &bounds))
+                    ((cell[1] & 1U) && (cell[2] & 0xf0U) == 0x10U ? -1 :
+                     nexus_v1_saturn_cell_motion_collision(proposed, 16, previous, 16, &bounds)))
                     goto done;
                 /* Both early returns precede the bounded-cell calculation. */
                 if (cell[1] & 1U) previous[5] = 1;
@@ -384,6 +385,96 @@ done:
     return ok;
 }
 
+/* Compare the composed level query with the individual source primitives on
+ * authentic LEV01 cells. The first origin comes from the paired Ymir trace. */
+static int verify_retail_probes(const char *path, const uint8_t *dm, size_t dm_size)
+{
+    static const uint8_t origins[][16] = {
+        {0,29, 0,47, 0,0,0,0, 0,0x19,0x16,0x80, 0,0x06,0xc7,0x80},
+        {0,30, 0,47, 0,0,0,0, 0xff,0xec,0xce,0x80, 0,0x10,0x6d,0x40}
+    };
+    size_t size = 0, j;
+    uint8_t *bytes = read_file(path, &size);
+    Nexus_V1_Level *level = calloc(1, sizeof(*level));
+    int ok = 0, checked = 0;
+    unsigned a;
+    if (!bytes || !level || size > 0x7fffffffU ||
+        !asset_memory_matches_md5(bytes, size, "751e1442bf7dccbd41bf146b5be144ab") ||
+        nexus_v1_level_load(level, bytes, (int)size, 1)) goto done;
+    for (j = 0; j < sizeof(origins) / sizeof(origins[0]); ++j) {
+        for (a = 0; a < 64; ++a) {
+            Nexus_V1_SaturnLevelProbes actual, untouched;
+            unsigned i;
+            uint8_t initial[16];
+            int initial_status = nexus_v1_saturn_move_scaled_placement(origins[j], 16,
+                64, 64, dm, dm_size, (uint16_t)(a * 1024U), 0x400, initial, 16);
+            if (initial_status < 0) goto done;
+            memset(&actual, 0x5a, sizeof(actual));
+            memcpy(&untouched, &actual, sizeof(actual));
+            if (nexus_v1_level_saturn_collision_probes(level, origins[j], 16,
+                    dm, 0, (uint16_t)(a * 1024U), 0x400, 0x9000, &actual) ||
+                memcmp(&actual, &untouched, sizeof(actual))) goto done;
+            if (!nexus_v1_level_saturn_collision_probes(level, origins[j], 16,
+                    dm, dm_size, (uint16_t)(a * 1024U), 0x400, 0x9000, &actual)) goto done;
+            for (i = 0; i < 5; ++i) {
+                uint8_t destination[16], cell[8];
+                Nexus_V1_SaturnCellBounds bounds;
+                int status = nexus_v1_saturn_collision_probe_placement(initial, 16,
+                    64, 64, dm, dm_size, (uint16_t)(a * 1024U), 0x9000, i,
+                    destination, sizeof(destination));
+                int x, z, kind, rejected;
+                int32_t expected = -1;
+                if (status < 0) goto done;
+                x = (destination[0] << 8) | destination[1];
+                z = (destination[2] << 8) | destination[3];
+                if (nexus_v1_level_saturn_source_cell(level, x, z, cell)) goto done;
+                kind = nexus_v1_level_saturn_cell_bounds(level, x, z, &bounds);
+                rejected = nexus_v1_saturn_collision_cell_rejected(cell, 8,
+                    destination, 16, origins[j], 16);
+                if (kind < 0 || rejected < 0) goto done;
+                if (!kind && !rejected &&
+                    !((cell[1] & 1U) && (cell[2] & 0xf0U) == 0x10U))
+                    expected = nexus_v1_saturn_cell_motion_collision(destination, 16,
+                        origins[j], 16, &bounds);
+                if (actual.hits[i] != expected) goto done;
+                if (actual.secondary[i] != (expected != -1 && (cell[1] & 1U) ?
+                        (cell[3] & 0x7fU) : 0xffffU)) goto done;
+            }
+            if (actual.initial_status != initial_status) goto done;
+            ++checked;
+        }
+    }
+    {
+        /* A directed probe against the authentic cell exercises the source
+         * lookup's secondary word, including its valid zero value. */
+        const uint8_t origin[16] = {0,29, 0,47, 0,0,0,0, 0,0,0,0, 0,0x26,0,0};
+        const uint16_t retained[5] = {0x11, 0x22, 0x33, 0x44, 0x55};
+        uint16_t secondary[5];
+        Nexus_V1_SaturnLevelProbes actual;
+        uint32_t expected_response, response = 0x12345678U;
+        if (!nexus_v1_level_saturn_collision_probes(level, origin, sizeof(origin),
+                dm, dm_size, 0, 0, 0x9000, &actual)) goto done;
+        for (a = 1; a <= 3; ++a)
+            if (actual.hits[a] != 0xc000 || actual.secondary[a] != 0) goto done;
+        for (a = 0; a < 5; ++a)
+            secondary[a] = actual.hits[a] == -1 ? retained[a] : actual.secondary[a];
+        if (!nexus_v1_saturn_collision_response(actual.hits, 5, secondary, 0,
+                0xffff, actual.initial_status, &expected_response) ||
+            !nexus_v1_level_saturn_collision_response(level, origin, sizeof(origin),
+                dm, dm_size, 0, 0, 0x9000, retained, 0xffff, &response) ||
+            response != expected_response) goto done;
+        response = 0x12345678U;
+        if (nexus_v1_level_saturn_collision_response(level, origin, sizeof(origin),
+                dm, 0, 0, 0, 0x9000, retained, 0xffff, &response) ||
+            response != 0x12345678U) goto done;
+    }
+    ok = checked == 128;
+done:
+    free(level);
+    free(bytes);
+    return ok;
+}
+
 static int verify_retail_levels(const char *directory)
 {
     /* Identities from the Nexus retail level registry in nexus_v1_game.c. */
@@ -407,6 +498,106 @@ static int verify_retail_levels(const char *directory)
     return 1;
 }
 
+/* Consume paired Ymir vectors from the verifier without storing game data. */
+static int verify_probe_stream(const char *dm_path, const char *level_path)
+{
+    size_t dm_size = 0, level_size = 0;
+    uint8_t *dm = read_file(dm_path, &dm_size);
+    uint8_t *bytes = read_file(level_path, &level_size);
+    Nexus_V1_Level *level = calloc(1, sizeof(*level));
+    char line[256];
+    int ok = 0, count = 0;
+    if (!dm || !bytes || !level || level_size > 0x7fffffffU ||
+        !asset_memory_matches_md5(dm, dm_size, "e88d60859f65f08fa622e1992b02280f") ||
+        !asset_memory_matches_md5(bytes, level_size, "751e1442bf7dccbd41bf146b5be144ab") ||
+        nexus_v1_level_load(level, bytes, (int)level_size, 1)) goto done;
+    while (fgets(line, sizeof(line), stdin)) {
+        unsigned words[4], angle;
+        int initial_scale, probe_scale, initial_status, hits[5], secondary[5], i;
+        uint8_t origin[16];
+        Nexus_V1_SaturnLevelProbes actual;
+        if (sscanf(line, "%x %x %x %x %x %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                &words[0], &words[1], &words[2], &words[3], &angle, &initial_scale, &probe_scale,
+                &initial_status, &hits[0], &hits[1], &hits[2], &hits[3], &hits[4],
+                &secondary[0], &secondary[1], &secondary[2], &secondary[3], &secondary[4]) != 18 ||
+            angle > 0xffffU) goto done;
+        for (i = 0; i < 16; ++i)
+            origin[i] = (uint8_t)(words[i / 4] >> (24 - 8 * (i % 4)));
+        if (!nexus_v1_level_saturn_collision_probes(level, origin, sizeof(origin),
+                dm, dm_size, (uint16_t)angle, initial_scale, probe_scale, &actual)) {
+            fprintf(stderr, "Probe query unavailable at vector %d\n", count);
+            goto done;
+        }
+        if (actual.initial_status != initial_status) {
+            fprintf(stderr, "Initial status at vector %d is %d, expected %d\n",
+                    count, actual.initial_status, initial_status);
+            goto done;
+        }
+        for (i = 0; i < 5; ++i)
+            if (actual.hits[i] != hits[i] || actual.secondary[i] != secondary[i]) {
+                fprintf(stderr, "Probe %d at vector %d differs in hit or secondary word\n", i, count);
+                goto done;
+            }
+        ++count;
+    }
+    ok = !ferror(stdin) && count > 0;
+done:
+    if (!ok) fprintf(stderr, "FAIL: paired probe stream at vector %d\n", count);
+    else printf("Verified %d paired Nexus level probes\n", count);
+    free(level);
+    free(bytes);
+    free(dm);
+    return ok ? 0 : 1;
+}
+
+static int verify_response_stream(const char *dm_path, const char *level_path)
+{
+    size_t dm_size = 0, level_size = 0;
+    uint8_t *dm = read_file(dm_path, &dm_size);
+    uint8_t *bytes = read_file(level_path, &level_size);
+    Nexus_V1_Level *level = calloc(1, sizeof(*level));
+    char line[256];
+    int ok = 0, count = 0;
+    if (!dm || !bytes || !level || level_size > 0x7fffffffU ||
+        !asset_memory_matches_md5(dm, dm_size, "e88d60859f65f08fa622e1992b02280f") ||
+        !asset_memory_matches_md5(bytes, level_size, "751e1442bf7dccbd41bf146b5be144ab") ||
+        nexus_v1_level_load(level, bytes, (int)level_size, 1)) goto done;
+    while (fgets(line, sizeof(line), stdin)) {
+        unsigned words[4], angle, retained_words[5], scratch, expected;
+        int initial_scale, probe_scale, i;
+        uint8_t origin[16];
+        uint16_t retained[5];
+        uint32_t response;
+        if (sscanf(line, "%x %x %x %x %x %d %d %x %x %x %x %x %x %x",
+                &words[0], &words[1], &words[2], &words[3], &angle,
+                &initial_scale, &probe_scale, &retained_words[0], &retained_words[1],
+                &retained_words[2], &retained_words[3], &retained_words[4],
+                &scratch, &expected) != 14 || angle > 0xffffU || scratch > 0xffffU)
+            goto done;
+        for (i = 0; i < 16; ++i)
+            origin[i] = (uint8_t)(words[i / 4] >> (24 - 8 * (i % 4)));
+        for (i = 0; i < 5; ++i) {
+            if (retained_words[i] > 0xffffU) goto done;
+            retained[i] = (uint16_t)retained_words[i];
+        }
+        if (!nexus_v1_level_saturn_collision_response(level, origin, sizeof(origin),
+                dm, dm_size, (uint16_t)angle, initial_scale, probe_scale,
+                retained, (uint16_t)scratch, &response) || response != expected) {
+            fprintf(stderr, "Collision response differs at vector %d\n", count);
+            goto done;
+        }
+        ++count;
+    }
+    ok = !ferror(stdin) && count > 0;
+done:
+    if (!ok) fprintf(stderr, "FAIL: paired response stream at vector %d\n", count);
+    else printf("Verified %d paired Nexus collision responses\n", count);
+    free(level);
+    free(bytes);
+    free(dm);
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     Nexus_V1_DungeonStartReceipt receipt;
@@ -414,6 +605,10 @@ int main(int argc, char **argv)
     Nexus_V1_Engine engine;
     Nexus_V1_Level level;
 
+    if (argc == 4 && !strcmp(argv[1], "--probe-stream"))
+        return verify_probe_stream(argv[2], argv[3]);
+    if (argc == 4 && !strcmp(argv[1], "--response-stream"))
+        return verify_response_stream(argv[2], argv[3]);
     if (argc > 4) {
         fprintf(stderr, "usage: %s [authentic-DM.BIN [authentic-LEV01.DGN [level-directory]]]\n", argv[0]);
         return 2;
@@ -429,6 +624,7 @@ int main(int argc, char **argv)
             return 1;
         }
         if (!verify_retail_headings(retail_dm_bin, retail_size) ||
+            (argc >= 3 && !verify_retail_probes(argv[2], retail_dm_bin, retail_size)) ||
             (argc == 4 && !verify_retail_launcher_start(argv[3], argv[2], retail_dm_bin, retail_size))) {
             fprintf(stderr, "FAIL: retail start placement or launcher handoff\n");
             free(retail_dm_bin);

@@ -3296,6 +3296,42 @@ The level's bounded-motion query now applies that initial source rejection
 before testing the bounded path. A retail-data regression covers both
 early-return conditions across the bounded cells of all 16 levels.
 
+The level probe query builds the initial placement and then applies each of
+the five source-order probes to that placement. It combines them with the
+retained Structure1B cells and their bounds. It returns the five collision
+angles, the source's secondary words for hits, and the initial placement's
+normalization status. The initial and probe scales are separate inputs.
+Negative scales, an unavailable cell,
+invalid input or a map-boundary crossing leave the output unchanged.
+The response owner updates secondary words only for hits and retains the
+source's earlier words for other entries. A hit can also have a `0xffff`
+secondary word. The query does not mutate
+the live cell grid.
+The authentic LEV01 regression compares the composed query with the
+individual source primitives over two captured origins and 64 headings.
+The paired Ymir write and return traces can also be checked against the
+native provenance test executable. The receipts and traces are retained
+outside Git in `nexus_probe_paired_20261218` and `nexus_probe_turn_20261218`.
+The latter checks 75 calls and 375 probe returns, including collision hits.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_level_probes.py \
+  <capture-directory> <test_nexus_v1_dungeon_start_provenance> <DM.BIN> <LEV01.DGN>
+```
+
+`nexus_v1_level_saturn_collision_response` combines the level probes with
+the retained secondary words and the dispatch scratch word. It updates
+secondary words for hits and passes the resulting state to the source
+response branches. The caller supplies the source scratch state.
+The paired response capture in `nexus_probe_response_20261218` verifies
+75 complete responses for masks 8 and 16. The other response branches have
+separate source and Ymir checks above.
+
+```sh
+python3 -B scripts/verify_nexus_ymir_level_responses.py \
+  <capture-directory> <test_nexus_v1_dungeon_start_provenance> <DM.BIN> <LEV01.DGN>
+```
+
 ## Mouse movement comparison
 
 A paired Japanese retail Ymir run used the same saved state and initial

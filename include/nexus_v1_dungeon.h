@@ -2335,6 +2335,26 @@ int nexus_v1_level_saturn_cell_bounds(const Nexus_V1_Level *level, int x, int y,
 int32_t nexus_v1_level_saturn_bounded_motion_collision(const Nexus_V1_Level *level,
     const uint8_t *previous, size_t previous_size,
     const uint8_t *proposed, size_t proposed_size);
+/* Five source-order probes from one placement. The initial status is the
+ * normalizer result before the five probes. A result of -1 denotes no collision.
+ * Secondary words are written for hits, with 0xffff for unwritten entries.
+ * The response owner retains the original stack words for unwritten entries.
+ * Return 0 when a probe cannot be evaluated; output then remains unchanged. */
+typedef struct {
+    int32_t hits[5];
+    uint16_t secondary[5];
+    int initial_status;
+} Nexus_V1_SaturnLevelProbes;
+int nexus_v1_level_saturn_collision_probes(const Nexus_V1_Level *level,
+    const uint8_t *origin, size_t origin_size, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t initial_scale, int32_t probe_scale,
+    Nexus_V1_SaturnLevelProbes *output);
+/* Resolve the probes using the retained source words for entries without
+ * hits and the source scratch word at dispatch. Output is unchanged on failure. */
+int nexus_v1_level_saturn_collision_response(const Nexus_V1_Level *level,
+    const uint8_t *origin, size_t origin_size, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t initial_scale, int32_t probe_scale,
+    const uint16_t retained_secondary[5], uint16_t scratch, uint32_t *response);
 int nexus_v1_level_structure1f_spatial_receipt(
     const Nexus_V1_Level *level,
     Nexus_V1_DgnStructure1FSpatialReceipt *out_receipt);
