@@ -14452,3 +14452,5 @@ normal $DA command for active playback, using the live device handshake.
 The $CD73 body and $453A trampoline now execute with live stack and mapped
 memory. Focused JP/US tests verify the writes. The scene fixture takes a
 different branch, so the complete nested return remains unverified.
+
+The $4250 startup path and $43A1 helper now execute through $4267 on JP and US.

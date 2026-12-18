@@ -457,3 +457,6 @@ The optional test accepts `FIRESTAFF_THERON_US_SUB_RAW` or
 The timed initializer also executes the $CD73 body and its $453A trampoline
 with guarded return frames. Focused JP/US tests verify its writes; the scene
 fixture takes the other branch. The $5D91/$5DA9 targets remain boundaries.
+
+The held-Run path continues through $4250 and the $43A1 helper to $4267 on
+both regions. The helper uses live indirect reads and returns via the stack.

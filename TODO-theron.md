@@ -3438,3 +3438,5 @@ Continue native startup from $4250 and verify playable gameplay with original
 media and keyboard and mouse. Implement CD_PAUSE error recovery at $EFB9/$EFE6.
 
 Continue the $CD73 nested $5D91/$5DA9 targets and verify their live return.
+
+Continue the held-Run native startup from $4267.
