@@ -5490,6 +5490,32 @@ int main(void)
                       &japanese_utility_height) && japanese_utility_frame &&
                   japanese_utility_width == 640 && japanese_utility_height == 400,
               "F31J Utility opens its ROM-bound native 640x400 C06 chooser");
+        {
+            /* White ink in the first and cancel labels, measured in the
+             * original F31J Tsugaru C06 capture after removing its 40-line
+             * letterbox. The cursor is outside both rectangles. */
+            static const struct {
+                int x, y, width;
+                uint32_t hash;
+            } labels[] = {
+                {220, 158, 192, UINT32_C(0x1b28a321)},
+                {276, 254,  80, UINT32_C(0x309937ad)}
+            };
+            for (size_t label = 0u; label < sizeof(labels) / sizeof(labels[0]);
+                 ++label) {
+                uint32_t hash = UINT32_C(2166136261);
+                for (int row = 0; row < 32; ++row)
+                    for (int col = 0; col < labels[label].width; ++col) {
+                        uint8_t pixel = japanese_utility_frame[
+                            (labels[label].y + row) * japanese_utility_width +
+                            labels[label].x + col];
+                        hash ^= pixel == 15u;
+                        hash *= UINT32_C(16777619);
+                    }
+                CHECK(hash == labels[label].hash,
+                      "F31J C06 ANK label matches original captured pixels");
+            }
+        }
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
@@ -5506,13 +5532,13 @@ int main(void)
         CHECK(tick == sizeof(framebuffer),
               "F31J C06 presentation maps the ROM-bound 640x400 chooser to M11");
         result = M11_GameView_HandlePointerButton(
-            &view, 320, 225, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityGameSourceDialogActive &&
                   strcmp(view.lastOutcome, "CSB SAVE MEDIA REQUIRED") == 0,
               "F31J C06 rejects a CSB choice until an authentic saved-game medium is admitted");
         result = M11_GameView_HandlePointerButton(
-            &view, 320, 265, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            &view, 320, 252, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
                   !view.csbFmtownsUtilityBound &&
                   view.csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE,

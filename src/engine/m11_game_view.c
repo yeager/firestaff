@@ -21065,15 +21065,18 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
          * yet admitted by this CSB-only installation, so retain the modal
          * and fail closed rather than accepting the label as a fake source. */
         if (state->csbFmtownsUtilityJapaneseActive) {
-            if (x >= 160 && x <= 474 && y >= 176 && y <= 194) {
+            /* ReDMCSB CEDTDATA.C G2260 (F31J), source coordinates
+             * expanded to the 640x400 C06 surface. The decorative border
+             * extends beyond these input rectangles. */
+            if (x >= 160 && x <= 475 && y >= 156 && y <= 191) {
                 m11_set_status(state, "CSB FM TOWNS", "DUNGEON MASTER MEDIA REQUIRED");
                 return M11_GAME_INPUT_REDRAW;
             }
-            if (x >= 160 && x <= 474 && y >= 216 && y <= 234) {
+            if (x >= 160 && x <= 475 && y >= 204 && y <= 239) {
                 m11_set_status(state, "CSB FM TOWNS", "CSB SAVE MEDIA REQUIRED");
                 return M11_GAME_INPUT_REDRAW;
             }
-            if (x >= 160 && x <= 474 && y >= 256 && y <= 274) {
+            if (x >= 160 && x <= 475 && y >= 252 && y <= 287) {
                 state->csbFmtownsUtilityGameSourceDialogActive = 0;
                 state->csbFmtownsUtilityBound = 0;
                 state->csbFmtownsUtilityJapaneseActive = 0;

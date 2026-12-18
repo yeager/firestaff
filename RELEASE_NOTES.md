@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns Japanese Utility chooser text widths and input regions.
+
 - Hold the final CSB FM Towns entrance frame and correct Atari movement click routing.
 
 - Preserve source spacing in CSB English statistics panels.

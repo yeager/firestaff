@@ -3,6 +3,7 @@
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_fmtowns_portrait.h"
 #include "fmtowns_bios_host.h"
+#include "fmtowns_tbios_shim.h"
 
 #include <string.h>
 
@@ -160,34 +161,46 @@ static void c06_japanese_box(C06_Box box, int width, uint8_t fill_color,
     c06_japanese_fill(inner, fill_color, pixels);
 }
 
+/* F7342/F0952 use 8x16 ANK for single bytes and 16x16 for SJIS pairs.
+ * The F31J C06 capture presents each logical pixel as a 2x2 block. */
 static int c06_japanese_text(int x, int y, uint8_t foreground,
                              uint8_t background, const uint8_t *sjis,
                              size_t byte_count, uint8_t *pixels)
 {
     size_t at;
-    if (!sjis || (byte_count & 1u) != 0u) return 0;
-    for (at = 0u; at < byte_count; at += 2u) {
+    if (!sjis) return 0;
+    for (at = 0u; at < byte_count;) {
         uint8_t glyph[32];
         size_t glyph_size = 0u;
         uint8_t glyph_width = 0u;
         uint8_t glyph_height = 0u;
-        int row, column;
-        if (fmtowns_bios_host_fetch_sjis_glyph_pc34(
-                sjis[at], sjis[at + 1u], glyph, sizeof(glyph), &glyph_size,
-                &glyph_width, &glyph_height) != FMTOWNS_BIOS_HOST_OK ||
-            glyph_size != sizeof(glyph) || glyph_width != 16u ||
-            glyph_height != 16u) return 0;
+        int row, column, width;
+        uint8_t lead = sjis[at++];
+        if ((lead >= 0x81u && lead <= 0x9fu) ||
+            (lead >= 0xe0u && lead <= 0xfcu)) {
+            if (at >= byte_count ||
+                fmtowns_bios_host_fetch_sjis_glyph_pc34(
+                    lead, sjis[at++], glyph, sizeof(glyph), &glyph_size,
+                    &glyph_width, &glyph_height) != FMTOWNS_BIOS_HOST_OK ||
+                glyph_size != sizeof(glyph) || glyph_width != 16u ||
+                glyph_height != 16u) return 0;
+            width = 16;
+        } else {
+            if (fmtowns_bios_host_current_pc34() != fmtowns_tbios_shim_host_pc34() ||
+                !fmtowns_tbios_shim_fetch_ank_glyph_pc34(lead, glyph)) return 0;
+            width = 8;
+        }
         for (row = 0; row < 16; ++row) {
-            for (column = 0; column < 16; ++column) {
+            for (column = 0; column < width; ++column) {
                 const uint8_t bits = glyph[(size_t)row * 2u + (unsigned)column / 8u];
-                c06_japanese_fill((C06_Box){x + column, x + column,
-                                             y + row, y + row},
+                c06_japanese_fill((C06_Box){x + column * 2, x + column * 2 + 1,
+                                             y + row * 2, y + row * 2 + 1},
                                   (bits & (uint8_t)(0x80u >> (column & 7)))
                                       ? foreground : background,
                                   pixels);
             }
         }
-        x += 16;
+        x += width * 2;
     }
     return 1;
 }
@@ -195,11 +208,21 @@ static int c06_japanese_text(int x, int y, uint8_t foreground,
 static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
                                size_t byte_count, uint8_t *pixels)
 {
-    int text_x;
-    if (!sjis || (byte_count & 1u) != 0u) return 0;
-    c06_japanese_box(box, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    text_x = (box.left + box.right + 1 - (int)(byte_count / 2u) * 16) / 2;
-    return c06_japanese_text(text_x, box.top + 1, C15_WHITE, C00_BLACK,
+    size_t at;
+    int width = 0;
+    if (!sjis) return 0;
+    for (at = 0u; at < byte_count;) {
+        uint8_t lead = sjis[at++];
+        if ((lead >= 0x81u && lead <= 0x9fu) ||
+            (lead >= 0xe0u && lead <= 0xfcu)) {
+            if (at >= byte_count) return 0;
+            ++at;
+            width += 32;
+        } else width += 16;
+    }
+    c06_japanese_box(box, 4, C00_BLACK, C02_LIGHT_GRAY, pixels);
+    return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
+                             box.top + 6, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);
 }
 
@@ -208,23 +231,21 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
-    /* Original C06 capture, F31J: 「どのゲームを読み込みますか」,
-     * 「ダンジョンマスター」, 「カオスの逆襲」, 「キャンセル」. */
+    /* UTILJ P3 0x11990 and 0x116b4, G7085/G7065. ReDMCSB
+     * CEDTINC4.C F7070/F7072 and CEDT030.C F7342 center mixed-width
+     * text. Geometry follows the F31J C06 Tsugaru capture. */
     static const uint8_t title[] = {
-        0x82,0xc7,0x82,0xcc,0x83,0x51,0x81,0x5b,0x83,0x80,0x82,0xf0,
-        0x93,0xc7,0x82,0xdd,0x8d,0x9e,0x82,0xdd,0x82,0xdc,0x82,0xb7,
-        0x82,0xa9
+        0x82,0xc7,0x82,0xcc,0xb9,0xde,0xb0,0xd1,0x82,0xf0,
+        0x93,0xc7,0x8d,0x9e,0x82,0xb5,0x82,0xdc,0x82,0xb7,0x82,0xa9
     };
     static const uint8_t dungeon_master[] = {
-        0x83,0x5f,0x83,0x93,0x83,0x57,0x83,0x87,0x83,0x93,
-        0x83,0x7d,0x83,0x58,0x83,0x5e,0x81,0x5b
+        0xc0,0xde,0xdd,0xbc,0xde,0xae,0xdd,0xa5,0xcf,0xbd,0xc0,0xb0
     };
     static const uint8_t chaos_strikes_back[] = {
-        0x83,0x4a,0x83,0x49,0x83,0x58,0x82,0xcc,
-        0x8b,0x74,0x8f,0x50
+        0xb6,0xb5,0xbd,0x82,0xcc,0x8b,0x74,0x8f,0x50
     };
     static const uint8_t cancel[] = {
-        0x83,0x4c,0x83,0x83,0x83,0x93,0x83,0x5a,0x83,0x8b
+        0xb7,0xac,0xdd,0xbe,0xd9
     };
     CSB_V1_FmtownsUtilityRenderReceipt receipt;
     uint32_t source_hash = 2166136261u;
@@ -241,15 +262,15 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
         !fmtowns_bios_host_current_pc34()) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
-    c06_japanese_box((C06_Box){124, 510, 96, 298}, 4,
-                     C01_DARK_GRAY, C00_BLACK, pixels);
-    if (!c06_japanese_text(216, 132, C15_WHITE, C01_DARK_GRAY,
+    c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
+                     C01_DARK_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_text(142, 110, C15_WHITE, C01_DARK_GRAY,
                            title, sizeof(title), pixels) ||
-        !c06_japanese_button((C06_Box){160, 474, 176, 194}, dungeon_master,
+        !c06_japanese_button((C06_Box){156, 479, 152, 195}, dungeon_master,
                               sizeof(dungeon_master), pixels) ||
-        !c06_japanese_button((C06_Box){160, 474, 216, 234}, chaos_strikes_back,
+        !c06_japanese_button((C06_Box){156, 479, 200, 243}, chaos_strikes_back,
                               sizeof(chaos_strikes_back), pixels) ||
-        !c06_japanese_button((C06_Box){160, 474, 256, 274}, cancel,
+        !c06_japanese_button((C06_Box){156, 479, 248, 291}, cancel,
                               sizeof(cancel), pixels)) return 0;
     for (part = 0u; part < sizeof(parts) / sizeof(parts[0]); ++part)
         source_hash = fnv1a(parts[part], sizes[part]) ^ (source_hash * 16777619u);

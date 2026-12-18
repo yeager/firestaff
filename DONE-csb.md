@@ -3942,3 +3942,12 @@ no longer fall through to generic movement when inventory owns input.
 A targeted M11 probe passed for both variants using current M11 and
 older libraries with unrelated stop stubs. A clean full-runtime test
 remains necessary.
+
+## CSB F31J Utility chooser presentation
+
+The chooser uses the mixed-width strings from ReDMCSB CEDTDATA.C and
+native ANK/SJIS widths on the 640x400 surface. Button hit regions follow
+G2260. A focused original-ROM probe matches the first and cancel labels
+against the Tsugaru C06 capture. Some full-width glyph shapes still differ
+from that capture and need further investigation. The Japanese source
+selection does not open a save medium.
