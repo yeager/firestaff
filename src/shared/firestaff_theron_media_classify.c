@@ -740,16 +740,30 @@ int FirestaffTheronMedia_ClassifyZip(const char* zip_path,
         }
         free(ccd_text);
         free(ccd);
+        /* The original US package has a known, large image. Keep its
+         * classification in a bounded anonymous mapping as in native launch. */
+        char member_name[512];
+        int original = firestaff_zip_resolve_sibling_name(zip_path,
+            "Dungeon Master - Theron's Quest (USA).ccd",
+            "Dungeon Master - Theron's Quest (USA).img",
+            member_name, sizeof member_name);
+        int image_rc = original == 1
+            ? firestaff_zip_extract_by_name_mapped_exact_size(zip_path,
+                "Dungeon Master - Theron's Quest (USA).img", 417971568u,
+                &image, &image_size)
+            : firestaff_zip_extract_by_suffix(zip_path, ".img", &image, &image_size);
         if (track02_lba == 0UL || track03_lba <= track02_lba ||
             track03_lba - track02_lba > SIZE_MAX / THERON_RAW_SECTOR_BYTES ||
-            firestaff_zip_extract_by_suffix(zip_path, ".img", &image, &image_size) != 0 ||
-            !image || track02_lba > image_size / THERON_RAW_SECTOR_BYTES ||
+            image_rc != 0 || !image ||
+            track02_lba > image_size / THERON_RAW_SECTOR_BYTES ||
             track03_lba - track02_lba >
                 image_size / THERON_RAW_SECTOR_BYTES - track02_lba) {
-            free(image);
+            if (original == 1) firestaff_zip_free_mapped(image, image_size);
+            else free(image);
             return -1;
         }
-        free(image);
+        if (original == 1) firestaff_zip_free_mapped(image, image_size);
+        else free(image);
         FirestaffTheronMedia_Init(status);
         status->layout = FIRESTAFF_THERON_MEDIA_LAYOUT_BIN_CUE;
         status->has_cue = 1;

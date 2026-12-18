@@ -4735,6 +4735,26 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_463b_owns(cpu->pc))
+        return theron_v1_native_stage_463b_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_466b_owns(cpu->pc))
+        return theron_v1_native_stage_466b_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_4621_owns(cpu->pc))
+        return theron_v1_native_stage_4621_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_4293_owns(cpu->pc))
+        return theron_v1_native_stage_4293_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
+    if (b && b->mpr[2]==0x82 && theron_v1_native_stage_427b_owns(cpu->pc))
+        return theron_v1_native_stage_427b_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+
     if (b && b->mpr[2]==0x82 && theron_v1_native_stage_4278_owns(cpu->pc))
         return theron_v1_native_stage_4278_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;

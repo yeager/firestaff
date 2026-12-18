@@ -14461,3 +14461,21 @@ CD_PAUSE now executes the carry-clear retry path after a failed status check.
 The source $E20B carry result is corrected and tested with injected failures.
 
 The $4278 startup path executes the live countdown through $427B on JP and US.
+
+CD_PAUSE request-sense now saves the command and executes the $F053 setup through $E900.
+
+Original US CloneCD and Japanese Rev 1 multi-bin ZIP support now uses
+in-memory members and authenticated data and CD-DA tracks.
+
+The $427B/$4293 startup path now reaches $4621 on both regions.
+
+The $4621 startup pointer setup now reaches $466B on JP and US.
+
+Japanese Rev 1 CUE-backed drive Q now follows the reference model. Boundary
+vectors were compared with the reference implementation and original TOC.
+
+The $466B VDC setup and $463B row loop now execute on the live startup path
+through $4253 on original JP and US media. The conditional TIA path is modeled.
+
+Original US and Japanese ZIPs can be discovered in the data directory or its
+theron subdirectory through their authenticated Track 02 payloads.

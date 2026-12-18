@@ -10,4 +10,5 @@ bool theron_v1_cd_toc_resolve(const char *cue,const char *root,
 /* Parse the authenticated US CloneCD descriptor. The IMG is authenticated
  * separately by the native CD-DA owner before it is used. */
 bool theron_v1_cd_toc_resolve_us_clonecd(const char *ccd,TheronV1CdToc *out);
+bool theron_v1_cd_toc_resolve_us_clonecd_bytes(const uint8_t *,size_t,TheronV1CdToc *);
 #endif

@@ -34,6 +34,17 @@ int firestaff_zip_extract_by_name(const char *zip_path,
                                   uint8_t **out_data,
                                   size_t *out_size);
 
+/* Verify unique case-insensitive basenames and exact uncompressed sizes from
+ * a bounded ZIP32 central directory without extracting members. Returns
+ * 0 on success and -1 for missing, duplicate, unsupported or invalid entries.
+ * This verifies metadata only, never the contents of a member. */
+typedef struct {
+    const char *name;
+    uint64_t size;
+} FirestaffZipExpectedMember;
+int firestaff_zip_verify_members(const char *zip_path,
+    const FirestaffZipExpectedMember *expected,size_t count);
+
 /* Resolve a sibling ZIP member by basename without extracting it.  The
  * returned member path preserves the spelling and directory from the ZIP's
  * central directory.  The requested member must share the reference
@@ -53,6 +64,10 @@ int firestaff_zip_extract_by_name_mapped(const char *zip_path,
                                          const char *filename,
                                          uint8_t **out_data,
                                          size_t *out_size);
+/* Reject the central-directory size before allocating unless it equals
+ * exact_size. Release successful output with firestaff_zip_free_mapped(). */
+int firestaff_zip_extract_by_name_mapped_exact_size(const char *zip_path,
+    const char *filename,size_t exact_size,uint8_t **out_data,size_t *out_size);
 /* Mapped variant of _with_progress. A callback return of zero stops the
  * extraction and returns -2; the output mapping is released on cancellation. */
 int firestaff_zip_extract_by_name_mapped_with_progress(

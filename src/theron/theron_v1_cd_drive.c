@@ -205,8 +205,11 @@ bool theron_v1_cd_drive_bind_disc(TheronV1CdDrive *d,const TheronV1CdMedia *m,
 }
 bool theron_v1_cd_drive_bind_subchannel(TheronV1CdDrive *d,TheronV1CdSubchannel *s)
 {
-    if (!d || !d->bound || d->now || d->subchannel || !s ||
-        theron_v1_cd_media_region(d->media)!=2u || d->toc.leadout!=177709u)
+    if (!d || !d->bound || d->now || d->subchannel || !s) return false;
+    unsigned region=theron_v1_cd_media_region(d->media);
+    if (!((region==2u && d->toc.leadout==177709u &&
+           theron_v1_cd_subchannel_is_us_original(s)) ||
+          (region==1u && theron_v1_cd_subchannel_matches_jp_original(s,&d->toc))))
         return false;
     d->subchannel=s; return true;
 }

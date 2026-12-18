@@ -13243,10 +13243,11 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     }
     unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON) {
-        /* Pointer steering yields to held directions. Preserve the physical
-         * right-button modifier for keyboard/gamepad turn chords as well. */
+        /* Pointer steering yields to held directions. Keep mouse buttons
+         * available as physical buttons alongside keyboard/gamepad motion. */
         held=theron_v1_host_native_direction_chord(held,
-            (mouse&SDL_BUTTON_RMASK)!=0,SDL_GetMouseFocus()!=NULL);
+            (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
+            SDL_GetMouseFocus()!=NULL);
         return theron_v1_host_physical_pad_publish(port,held,true);
     }
     if (view->theronNativeFrontend) {

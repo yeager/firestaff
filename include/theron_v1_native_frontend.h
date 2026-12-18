@@ -26,6 +26,14 @@ typedef struct {
      * during open, so the caller may release it after open returns. */
     const uint8_t *subchannel;
     size_t subchannel_size;
+    /* Optional immutable in-memory CloneCD descriptor and image. Borrowed
+     * until close. Mutually exclusive with cue/ccd/img paths. */
+    const uint8_t *ccd_bytes,*img_bytes;
+    size_t ccd_size,img_size;
+    /* Borrowed original Japanese Rev 1 PCM until close. Mutually exclusive
+     * with the path-based CUE and CloneCD descriptors. */
+    const uint8_t *jp_audio13,*jp_audio17;
+    size_t jp_size13,jp_size17;
 } TheronV1NativeFrontendConfig;
 
 typedef enum {

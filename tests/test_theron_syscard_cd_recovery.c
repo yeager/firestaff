@@ -43,9 +43,9 @@ int main(void)
     assert(r==THERON_CD_RECOVERY_BOUNDARY && c.pc==0xec0b && c.x==0x44);
     assert(!memcmp(ram+0xf8,ram+0x260,8));
     c=(TheronV1ColdCpu){.pc=0xec66,.sp=0xf9,.a=2}; r=THERON_CD_RECOVERY_STEP;
-    for (unsigned i=0;i<16 && r==THERON_CD_RECOVERY_STEP;i++)
+    for (unsigned i=0;i<16 && c.pc!=0xe213 && r==THERON_CD_RECOVERY_STEP;i++)
         r=theron_v1_syscard_cd_recovery_step(&b,&c,&n);
-    assert(r==THERON_CD_RECOVERY_BOUNDARY && c.pc==0xe213);
+    assert(r==THERON_CD_RECOVERY_STEP && c.pc==0xe213);
     /* $E20B compares $06 and $02. $06 and other non-$02 values
      * branch to $E263 CLC. $02 enters the sense command. */
     const uint8_t frames[]={0x42,0x38,0xf7,0x36,0x41,0x31};

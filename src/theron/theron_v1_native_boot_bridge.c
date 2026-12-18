@@ -13,6 +13,7 @@
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_syscard_cdda_play_handshake.h"
+#include "theron_v1_jp_original_disc.h"
 #include "theron_v1_track02.h"
 #include <stdlib.h>
 #include <string.h>
@@ -322,6 +323,15 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     b->ram_irq_source=ram_irq_source;
     return true;
 }
+bool theron_v1_native_boot_bridge_bind_cdda_jp_original(TheronV1NativeBootBridge *b,
+    const uint8_t *a,size_t na,const uint8_t *c,size_t nc)
+{
+    if (!b || b->started || b->failed || b->boundary ||
+        (strcmp(b->track_md5,THERON_TRACK02_MD5_JP_BIN) &&
+         strcmp(b->track_md5,THERON_TRACK02_MD5_JP_ISO))) return false;
+    return theron_v1_native_cdda_bind_jp_original(&b->cdda,b->stage.runtime.cd,
+        &b->power->adpcm_bus,a,na,c,nc);
+}
 bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *b,const char *cue)
 {
     if (!b || b->started || b->failed || b->boundary || !cue ||
@@ -329,6 +339,15 @@ bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *b,cons
          strcmp(b->track_md5,THERON_TRACK02_MD5_JP_ISO))) return false;
     return theron_v1_native_cdda_bind(&b->cdda,b->stage.runtime.cd,
         &b->power->adpcm_bus,cue,THERON_TRACK02_MD5_JP_ISO);
+}
+bool theron_v1_native_boot_bridge_bind_cdda_clonecd_bytes(TheronV1NativeBootBridge *b,
+    const uint8_t *ccd,size_t ccd_size,const uint8_t *img,size_t img_size)
+{
+    if (!b || b->started || b->failed || b->boundary ||
+        (strcmp(b->track_md5,THERON_TRACK02_MD5_US_BIN) &&
+         strcmp(b->track_md5,THERON_TRACK02_MD5_US_ISO))) return false;
+    return theron_v1_native_cdda_bind_us_clonecd_bytes(&b->cdda,b->stage.runtime.cd,
+        &b->power->adpcm_bus,ccd,ccd_size,img,img_size);
 }
 bool theron_v1_native_boot_bridge_bind_cdda_clonecd(TheronV1NativeBootBridge *b,
     const char *ccd,const char *img)
@@ -594,18 +613,24 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
                 if (h->cpu.pc==0xefd2u || h->cpu.pc==0xefb2u) b->pause_phase=3;
+            } else if (b->pause_phase==5) {
+                TheronV1CddaPauseContinueResult r=theron_v1_syscard_cdda_pause_continue_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
+                if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
             } else if (b->pause_phase==4) {
                 TheronV1CddaPlayHandshakeResult r=theron_v1_syscard_cdda_play_handshake_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PLAY_HANDSHAKE_INVALID) return fail(b);
                 if (h->cpu.pc==0xefb2u) b->pause_phase=3;
             } else {
+                uint16_t step_pc=h->cpu.pc;
                 TheronV1CddaPauseContinueResult r=theron_v1_syscard_cdda_pause_continue_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_INVALID) return fail(b);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY) return boundary(b,0);
                 if (r==THERON_CDDA_PAUSE_CONTINUE_DONE) b->pause_phase=0;
-                else if (h->cpu.pc==0xe900u) b->pause_phase=4;
+                else if (h->cpu.pc==0xe900u) b->pause_phase=step_pc==0xf063u ? 5 : 4;
                 else if (h->cpu.pc==0xef94u || h->cpu.pc==0xefc2u) b->pause_phase=1;
             }
             if (!cycles) return fail(b);

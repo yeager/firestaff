@@ -1,0 +1,218 @@
+/* Test-only access to the live frontend bus and mixer without a public debug API.
+ * No firmware, save state or injected CPU/RAM state is used. */
+#include "../src/theron/theron_v1_native_frontend.c"
+#include "theron_v1_native_cdda.h"
+#include "theron_v1_cd_toc.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int16_t probe_clip(int64_t n)
+{ return n>32767?32767:n< -32768?-32768:(int16_t)n; }
+static bool rd(void *ctx,uint32_t a,uint8_t *v)
+{ (void)ctx; if(a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+static bool wr(void *ctx,uint32_t a,uint8_t v)
+{ (void)ctx; (void)v; return a>=0x1fe000u && a<=0x1fffffu; }
+#include "theron_v1_native_jp_zip.h"
+#include "theron_v1_cd_subchannel.h"
+/* Outputs of Mednafen CDAccess_Image::MakeSubPQ for the original JP
+ * Rev 1 CUE layout, at every track boundary and stored INDEX 00 boundary.
+ * Only Q[1..5], Q[7..9] are returned by PC Engine READ SUBCHANNEL Q.
+ * These are protocol test vectors, not a physical subchannel dump. */
+static void check_jp_q(const TheronV1CdToc *toc)
+{
+    static const struct { uint32_t lba; uint8_t q[8]; } vectors[]={
+        {0u,{0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00}},
+        {1u,{0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x01}},
+        {74u,{0x01, 0x01, 0x00, 0x00, 0x74, 0x00, 0x02, 0x74}},
+        {75u,{0x01, 0x01, 0x00, 0x01, 0x00, 0x00, 0x03, 0x00}},
+        {3365u,{0x01, 0x01, 0x00, 0x44, 0x65, 0x00, 0x46, 0x65}},
+        {3366u,{0x02, 0x00, 0x00, 0x02, 0x73, 0x00, 0x46, 0x66}},
+        {3589u,{0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x49, 0x64}},
+        {3590u,{0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x49, 0x65}},
+        {3591u,{0x02, 0x01, 0x00, 0x00, 0x01, 0x00, 0x49, 0x66}},
+        {6810u,{0x02, 0x01, 0x00, 0x42, 0x70, 0x01, 0x32, 0x60}},
+        {6811u,{0x03, 0x00, 0x00, 0x01, 0x74, 0x01, 0x32, 0x61}},
+        {6960u,{0x03, 0x00, 0x00, 0x00, 0x00, 0x01, 0x34, 0x60}},
+        {6961u,{0x03, 0x01, 0x00, 0x00, 0x00, 0x01, 0x34, 0x61}},
+        {6962u,{0x03, 0x01, 0x00, 0x00, 0x01, 0x01, 0x34, 0x62}},
+        {19611u,{0x03, 0x01, 0x02, 0x48, 0x50, 0x04, 0x23, 0x36}},
+        {19612u,{0x04, 0x01, 0x00, 0x00, 0x00, 0x04, 0x23, 0x37}},
+        {19613u,{0x04, 0x01, 0x00, 0x00, 0x01, 0x04, 0x23, 0x38}},
+        {26341u,{0x04, 0x01, 0x01, 0x29, 0x54, 0x05, 0x53, 0x16}},
+        {26342u,{0x05, 0x01, 0x00, 0x00, 0x00, 0x05, 0x53, 0x17}},
+        {26343u,{0x05, 0x01, 0x00, 0x00, 0x01, 0x05, 0x53, 0x18}},
+        {31831u,{0x05, 0x01, 0x01, 0x13, 0x14, 0x07, 0x06, 0x31}},
+        {31832u,{0x06, 0x01, 0x00, 0x00, 0x00, 0x07, 0x06, 0x32}},
+        {31833u,{0x06, 0x01, 0x00, 0x00, 0x01, 0x07, 0x06, 0x33}},
+        {34506u,{0x06, 0x01, 0x00, 0x35, 0x49, 0x07, 0x42, 0x06}},
+        {34507u,{0x07, 0x01, 0x00, 0x00, 0x00, 0x07, 0x42, 0x07}},
+        {34508u,{0x07, 0x01, 0x00, 0x00, 0x01, 0x07, 0x42, 0x08}},
+        {48223u,{0x07, 0x01, 0x03, 0x02, 0x66, 0x10, 0x44, 0x73}},
+        {48224u,{0x08, 0x01, 0x00, 0x00, 0x00, 0x10, 0x44, 0x74}},
+        {48225u,{0x08, 0x01, 0x00, 0x00, 0x01, 0x10, 0x45, 0x00}},
+        {61062u,{0x08, 0x01, 0x02, 0x51, 0x13, 0x13, 0x36, 0x12}},
+        {61063u,{0x09, 0x01, 0x00, 0x00, 0x00, 0x13, 0x36, 0x13}},
+        {61064u,{0x09, 0x01, 0x00, 0x00, 0x01, 0x13, 0x36, 0x14}},
+        {67994u,{0x09, 0x01, 0x01, 0x32, 0x31, 0x15, 0x08, 0x44}},
+        {67995u,{0x10, 0x01, 0x00, 0x00, 0x00, 0x15, 0x08, 0x45}},
+        {67996u,{0x10, 0x01, 0x00, 0x00, 0x01, 0x15, 0x08, 0x46}},
+        {76591u,{0x10, 0x01, 0x01, 0x54, 0x46, 0x17, 0x03, 0x16}},
+        {76592u,{0x11, 0x01, 0x00, 0x00, 0x00, 0x17, 0x03, 0x17}},
+        {76593u,{0x11, 0x01, 0x00, 0x00, 0x01, 0x17, 0x03, 0x18}},
+        {87828u,{0x11, 0x01, 0x02, 0x29, 0x61, 0x19, 0x33, 0x03}},
+        {87829u,{0x12, 0x01, 0x00, 0x00, 0x00, 0x19, 0x33, 0x04}},
+        {87830u,{0x12, 0x01, 0x00, 0x00, 0x01, 0x19, 0x33, 0x05}},
+        {101621u,{0x12, 0x01, 0x03, 0x03, 0x67, 0x22, 0x36, 0x71}},
+        {101622u,{0x13, 0x01, 0x00, 0x00, 0x00, 0x22, 0x36, 0x72}},
+        {101623u,{0x13, 0x01, 0x00, 0x00, 0x01, 0x22, 0x36, 0x73}},
+        {109305u,{0x13, 0x01, 0x01, 0x42, 0x33, 0x24, 0x19, 0x30}},
+        {109306u,{0x14, 0x01, 0x00, 0x00, 0x00, 0x24, 0x19, 0x31}},
+        {109307u,{0x14, 0x01, 0x00, 0x00, 0x01, 0x24, 0x19, 0x32}},
+        {111806u,{0x14, 0x01, 0x00, 0x33, 0x25, 0x24, 0x52, 0x56}},
+        {111807u,{0x15, 0x01, 0x00, 0x00, 0x00, 0x24, 0x52, 0x57}},
+        {111808u,{0x15, 0x01, 0x00, 0x00, 0x01, 0x24, 0x52, 0x58}},
+        {125787u,{0x15, 0x01, 0x03, 0x06, 0x30, 0x27, 0x59, 0x12}},
+        {125788u,{0x16, 0x01, 0x00, 0x00, 0x00, 0x27, 0x59, 0x13}},
+        {125789u,{0x16, 0x01, 0x00, 0x00, 0x01, 0x27, 0x59, 0x14}},
+        {136257u,{0x16, 0x01, 0x02, 0x19, 0x44, 0x30, 0x18, 0x57}},
+        {136258u,{0x17, 0x01, 0x00, 0x00, 0x00, 0x30, 0x18, 0x58}},
+        {136259u,{0x17, 0x01, 0x00, 0x00, 0x01, 0x30, 0x18, 0x59}},
+        {169163u,{0x17, 0x01, 0x07, 0x18, 0x55, 0x37, 0x37, 0x38}},
+        {169164u,{0x18, 0x01, 0x00, 0x00, 0x00, 0x37, 0x37, 0x39}},
+        {169165u,{0x18, 0x01, 0x00, 0x00, 0x01, 0x37, 0x37, 0x40}},
+        {174974u,{0x18, 0x01, 0x01, 0x17, 0x35, 0x38, 0x54, 0x74}},
+        {174975u,{0x19, 0x00, 0x00, 0x02, 0x73, 0x38, 0x55, 0x00}},
+        {175198u,{0x19, 0x00, 0x00, 0x00, 0x00, 0x38, 0x57, 0x73}},
+        {175199u,{0x19, 0x01, 0x00, 0x00, 0x00, 0x38, 0x57, 0x74}},
+        {175200u,{0x19, 0x01, 0x00, 0x00, 0x01, 0x38, 0x58, 0x00}},
+        {178270u,{0x19, 0x01, 0x00, 0x40, 0x71, 0x39, 0x38, 0x70}},
+    };
+    TheronV1CdToc bad=*toc;
+    bad.tracks[1].start_lba++;
+    assert(!theron_v1_cd_subchannel_open_jp_original(&bad));
+    TheronV1CdSubchannel *sub=theron_v1_cd_subchannel_open_jp_original(toc);
+    assert(sub);
+    uint8_t reply[10]={0};
+    theron_v1_cd_subchannel_reply(sub,3,reply);
+    assert(reply[0]==3);
+    for(unsigned i=1;i<10;i++) assert(!reply[i]);
+    for(size_t i=0;i<sizeof vectors/sizeof vectors[0];i++) {
+        theron_v1_cd_subchannel_observe(sub,0,vectors[i].lba);
+        theron_v1_cd_subchannel_reply(sub,2,reply);
+        assert(reply[0]==2 && !reply[1] && !memcmp(reply+2,vectors[i].q,8));
+    }
+    theron_v1_cd_subchannel_close(sub);
+}
+
+#include "firestaff_theron_media_classify.h"
+int main(int argc,char **argv)
+{
+    const char *zip=argc==2 ? argv[1] : getenv("FIRESTAFF_THERON_JP_ZIP");
+    if (!zip || !zip[0]) return 77;
+    FirestaffTheronMediaStatus status;
+    assert(!FirestaffTheronMedia_ClassifyZip(zip,&status));
+    assert(status.launch_candidate && strstr(status.track02_path,"(Track 02).bin"));
+    TheronV1NativeJpZip z={0};
+    assert(theron_v1_native_jp_zip_open(zip,&z));
+    check_jp_q(&z.toc);
+    assert(z.toc.count==19 && z.toc.leadout==178271u);
+    TheronV1CdMedia *m2=theron_v1_cd_media_open(z.track02,z.size02,THERON_TRACK02_MD5_JP_BIN);
+    TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(z.track19,z.size19,
+        "27d54f58154662885bb67d5967e5111e");
+    assert(m2 && m19);
+    uint8_t bad_cue[2363]; memcpy(bad_cue,z.cue,sizeof bad_cue); bad_cue[0]^=1;
+    TheronV1CdToc unchanged=z.toc;
+    assert(!theron_v1_jp_original_toc(bad_cue,sizeof bad_cue,m2,m19,&unchanged));
+    assert(unchanged.leadout==z.toc.leadout);
+    theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    Theron_V1_Viewport vp={0}; vp.initialized=1; vp.fb.data=malloc(1);
+    assert(vp.fb.data); vp.fb.w=vp.fb.h=vp.fb.stride=1;
+    TheronV1NativeFrontendConfig c={
+        .track02=z.track02,.track19=z.track19,.size02=z.size02,.size19=z.size19,
+        .md5_02=THERON_TRACK02_MD5_JP_BIN,.md5_19="27d54f58154662885bb67d5967e5111e",
+        .toc=&z.toc,.storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,rd,wr,NULL},
+        .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=false,
+        .jp_audio13=z.audio13,.jp_size13=z.size13,.jp_audio17=z.audio17,.jp_size17=z.size17
+    };
+    TheronV1NativeFrontendConfig invalid=c; invalid.cue="invalid.cue";
+    assert(!theron_v1_native_frontend_open(&invalid));
+    TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    unsigned step=0;
+    TheronV1NativeFrontendResult r=THERON_FRONTEND_STEP;
+    while(!s->bridge && step++<20000000u && r==THERON_FRONTEND_STEP) {
+        r=theron_v1_native_frontend_step(s,200);
+        if(r==THERON_FRONTEND_AUDIO || r==THERON_FRONTEND_FRAME) {
+            int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+            do {
+                memset(samples,0,sizeof samples);
+            } while(theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX));
+            if(r==THERON_FRONTEND_FRAME) {
+                assert(theron_v1_native_frontend_pad(s,0,true));
+                assert(theron_v1_native_frontend_next_frame(s));
+            }
+            r=THERON_FRONTEND_STEP;
+        }
+    }
+    assert(s->bridge && r==THERON_FRONTEND_STEP && s->cd.cdda);
+    /* Controlled device-level commands on the real frontend after its genuine
+     * cold handoff. This tests routing, not retail game command selection. */
+    for(unsigned track_index=0;track_index<2;track_index++) {
+        unsigned track=track_index?17u:13u;
+        uint8_t cmd[10]={0xd8,0,(uint8_t)(track==17?0x17:0x13),0,0,0,0,0,0,0x80};
+        for(unsigned pass=0;pass<2;pass++) {
+            if(pass) { cmd[0]=0xd9; cmd[1]=3; cmd[2]=track==17?0x18:0x14; }
+            assert(theron_v1_cd_drive_write(&s->cd,0x1ff800u,0));
+            for(unsigned i=0;i<10;i++) {
+                uint8_t v;
+                assert(theron_v1_cd_drive_read(&s->cd,0x1ff800u,&v) && v==0xd0);
+                assert(theron_v1_cd_drive_write(&s->cd,0x1ff801u,cmd[i]));
+                assert(theron_v1_cd_drive_write(&s->cd,0x1ff802u,0xe0));
+                assert(theron_v1_cd_drive_write(&s->cd,0x1ff802u,0x60));
+            }
+            uint8_t v;
+            assert(theron_v1_cd_drive_read(&s->cd,0x1ff801u,&v) && v==0);
+            for(unsigned i=0;i<2;i++) {
+                assert(theron_v1_cd_drive_write(&s->cd,0x1ff802u,0xe0));
+                assert(theron_v1_cd_drive_write(&s->cd,0x1ff802u,0x60));
+            }
+        }
+        TheronV1NativeCdda *cd=s->cd.cdda;
+        assert(cd->live.mode==THERON_CDDA_SEEK_PLAY);
+        unsigned checked=0,nonzero=0;
+        for(unsigned chunk=0;chunk<2000;chunk++) {
+            const uint64_t ticks=50000u;
+            assert(theron_v1_cd_drive_advance(&s->cd,ticks));
+            assert(theron_v1_adpcm_schedule_advance(&s->audio,ticks)==THERON_V1_ADPCM_ADVANCE_OK);
+            int16_t out[2];
+            while((out[0]=0,out[1]=0,theron_v1_native_frontend_mix(s,out,1))) {
+                TheronV1AdpcmDma *dma=s->audio.clocked;
+                assert(dma && dma->mix_sample==0);
+                if(cd->mix.mode!=THERON_CDDA_PLAYING) continue;
+                uint64_t tick=dma->mix_tick;
+                uint64_t sample=tick*16093u/(UINT64_C(37500)*209u);
+                assert(sample>=cd->mix.sector*588u);
+                uint64_t offset=(sample-cd->mix.sector*588u)*4u;
+                assert(offset+4u<=cd->bytes[track_index]);
+                const uint8_t *p=cd->audio[track_index]+offset;
+                int16_t l=(int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));
+                int16_t rr=(int16_t)((uint16_t)p[2]|((uint16_t)p[3]<<8));
+                int16_t pl,pr; theron_v1_psg_sample(&s->psg,&pl,&pr);
+                unsigned gain=(dma->fade_mix.control&0x0au)==0x08u ?
+                    theron_v1_adpcm_fade_gain(dma,tick,true) : 30000u;
+                int16_t cl=probe_clip((int64_t)l*gain/30000);
+                int16_t cr=probe_clip((int64_t)rr*gain/30000);
+                assert(out[0]==mix_sample(cl,pl) && out[1]==mix_sample(cr,pr));
+                checked++; if(l || rr) nonzero++;
+            }
+        }
+        fprintf(stderr,"track %u checked=%u nonzero=%u\n",track,checked,nonzero);
+        assert(checked>1000 && nonzero>0);
+    }
+    theron_v1_native_frontend_close(s);
+    free(vp.fb.data); free(ram); free(cd); theron_v1_native_jp_zip_close(&z);
+    return 0;
+}

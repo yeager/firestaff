@@ -37,10 +37,13 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
         b->mpr[1]!=0xf8u || b->mpr[7]!=0 || (cpu->p&0x28u)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
     uint16_t pc=cpu->pc;
     /* The shared classifier clears carry for $06 and other non-$02
-     * statuses. $02 enters the sense command at $E213, still a boundary.
+     * statuses. $02 enters the sense command at $E213.
      * The same owner handles the $E9C5 reset and $F318 retry restore. */
     if ((pc>=0xe20bu && pc<=0xe266u) || (pc>=0xe8e3u && pc<=0xe8ffu) ||
-        (pc>=0xe9cau && pc<=0xe9d2u) || (pc>=0xf318u && pc<=0xf326u)) {
+        (pc>=0xe9cau && pc<=0xe9d2u) || (pc>=0xf318u && pc<=0xf326u) ||
+        (pc>=0xf053u && pc<=0xf063u) || (pc>=0xf0f9u && pc<=0xf103u) ||
+        (pc>=0xf0eeu && pc<=0xf0f8u &&
+         frame(b,cpu->sp,(pc==0xf0eeu || pc==0xf0f8u) ? 0u : 1u,0xf058u)) || pc==0xe900u) {
         TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,cpu,cycles);
         if (r==THERON_CD_RECOVERY_BOUNDARY) return THERON_CDDA_PAUSE_CONTINUE_BOUNDARY;
         return r==THERON_CD_RECOVERY_STEP ? THERON_CDDA_PAUSE_CONTINUE_STEP :

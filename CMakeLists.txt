@@ -29325,6 +29325,14 @@ endif()
         LABELS "dm1;fmtowns;startup;presentation"
     )
 
+    add_executable(test_firestaff_zip_metadata tests/test_firestaff_zip_metadata.c)
+    target_link_libraries(test_firestaff_zip_metadata PRIVATE firestaff_zip_extract)
+    if(MSVC)
+        target_compile_options(test_firestaff_zip_metadata PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_firestaff_zip_metadata PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME firestaff_zip_metadata COMMAND test_firestaff_zip_metadata)
     add_executable(test_firestaff_zip_extract
         tests/test_firestaff_zip_extract.c
     )
@@ -72105,6 +72113,31 @@ if(BUILD_TESTING AND THERON_SOURCES)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     set_tests_properties(theron_v1_native_reset PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    # Original CloneCD archives are optional local media and never checked in.
+    foreach(zip_test IN ITEMS zip zip_frontend jp_zip_frontend)
+        add_executable(test_theron_v1_native_${zip_test}
+            tests/test_theron_v1_native_${zip_test}.c)
+        target_link_libraries(test_theron_v1_native_${zip_test} PRIVATE
+            firestaff_theron firestaff_zip_extract)
+        if(MSVC)
+            target_compile_options(test_theron_v1_native_${zip_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(test_theron_v1_native_${zip_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        endif()
+        add_test(NAME theron_v1_native_${zip_test} COMMAND test_theron_v1_native_${zip_test})
+        set_tests_properties(theron_v1_native_${zip_test} PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native")
+    endforeach()
+    add_executable(test_theron_v1_native_zip_scan tests/test_theron_v1_native_zip_scan.c)
+    target_link_libraries(test_theron_v1_native_zip_scan PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_zip_scan PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_zip_scan PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_zip_scan COMMAND test_theron_v1_native_zip_scan)
+    set_tests_properties(theron_v1_native_zip_scan PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real-media;native")
     add_executable(test_theron_v1_native_cdda_us tests/test_theron_v1_native_cdda_us.c)
     target_link_libraries(test_theron_v1_native_cdda_us PRIVATE firestaff_theron)
     if(MSVC)

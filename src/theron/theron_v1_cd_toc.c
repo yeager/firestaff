@@ -267,19 +267,14 @@ done:
     free(text); fclose(f); return valid!=0;
 }
 
-bool theron_v1_cd_toc_resolve_us_clonecd(const char *path,TheronV1CdToc *out)
+bool theron_v1_cd_toc_resolve_us_clonecd_bytes(const uint8_t *bytes,size_t n,
+    TheronV1CdToc *out)
 {
-    if (!path || !out) return false;
-    FILE *f=fopen(path,"rb");
-    if (!f) return false;
+    if (!bytes || !out || !n || n>65536u ||
+        !theron_v1_track02_raw_bytes_match_md5(bytes,n,"e0f4423bae78518365e0760057ad4640"))
+        return false;
     char text[65537];
-    size_t n=fread(text,1,sizeof text-1,f);
-    bool ok=!ferror(f) && fgetc(f)==EOF &&
-        theron_v1_track02_raw_bytes_match_md5((const uint8_t *)text,n,
-            "e0f4423bae78518365e0760057ad4640");
-    fclose(f);
-    if (!ok) return false;
-    text[n]=0;
+    memcpy(text,bytes,n); text[n]=0;
     TheronV1CdToc result={0};
     unsigned point=0,control=0,seen=0;
     bool entry=false,have_point=false,have_control=false,have_lba=false;
@@ -325,4 +320,16 @@ bool theron_v1_cd_toc_resolve_us_clonecd(const char *path,TheronV1CdToc *out)
         if (result.tracks[i].start_lba<=result.tracks[i-1].start_lba) return false;
     *out=result;
     return true;
+}
+
+bool theron_v1_cd_toc_resolve_us_clonecd(const char *path,TheronV1CdToc *out)
+{
+    if (!path || !out) return false;
+    FILE *f=fopen(path,"rb");
+    if (!f) return false;
+    uint8_t text[65536];
+    size_t n=fread(text,1,sizeof text,f);
+    bool ok=!ferror(f) && fgetc(f)==EOF;
+    fclose(f);
+    return ok && theron_v1_cd_toc_resolve_us_clonecd_bytes(text,n,out);
 }

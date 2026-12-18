@@ -9075,6 +9075,40 @@ static void m12_publish_theron_campaign_media(
     m12_refresh_theron_track02_loader_receipt(status);
 }
 
+/* A CloneCD ZIP has no standalone Track 02 member for the generic
+ * hash finder. Resolve original packages through their CUE/CCD owner first,
+ * then publish the same hash-verified virtual payload as a direct request. */
+static int m12_scan_theron_original_zip(M12_AssetStatus *status,
+    const char *root,const char *configured)
+{
+    static const char *const names[]={
+        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip",
+        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip"
+    };
+    static const char *const hashes[]={
+        THERON_TRACK02_MD5_US_CLONECD_BIN,THERON_TRACK02_MD5_JP_BIN
+    };
+    char nested[M12_ASSET_DATA_DIR_CAPACITY],archive[M12_ASSET_DATA_DIR_CAPACITY];
+    if (!status || !root || !FSP_DirExists(root)) return 0;
+    const char *dirs[2]={root,NULL};
+    if (FSP_JoinPath(nested,sizeof nested,root,"theron")) dirs[1]=nested;
+    for (unsigned d=0;d<2;d++) for (unsigned r=0;r<2;r++) {
+        FirestaffTheronMediaStatus media;
+        char md5[M12_ASSET_MD5_CAPACITY];
+        if (!dirs[d] || !FSP_JoinPath(archive,sizeof archive,dirs[d],names[r]) ||
+            !FSP_FileExists(archive) || FirestaffTheronMedia_ClassifyZip(archive,&media)!=0 ||
+            !media.track02_path[0] || !m12_file_md5_hex(media.track02_path,md5) ||
+            strcmp(md5,hashes[r])!=0) continue;
+        int version=m12_theron_version_index_for_md5(md5);
+        if (version>=0 && m12_publish_direct_theron_match(status,media.track02_path,
+                md5,dirs[d],version,configured)) {
+            status->theronMedia=media;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int m12_scan_direct_theron_request(M12_AssetStatus* status,
                                           const char* requestedDataDir,
                                           const char* configuredDataDir) {
@@ -9082,6 +9116,8 @@ static int m12_scan_direct_theron_request(M12_AssetStatus* status,
     char matchedMd5[M12_ASSET_MD5_CAPACITY];
     char runtimeRoot[M12_ASSET_DATA_DIR_CAPACITY];
     int versionIndex = -1;
+    if (m12_scan_theron_original_zip(status,requestedDataDir,configuredDataDir))
+        return 1;
     if (!status ||
         !m12_try_match_direct_theron_request(requestedDataDir,
                                              matchedPath,

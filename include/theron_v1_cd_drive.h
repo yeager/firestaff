@@ -9,7 +9,7 @@
 typedef struct { uint8_t number,control; uint32_t start_lba; } TheronV1CdTocTrack;
 /* Actual CUE/TOC INDEX 01 addresses, including the audio tracks and leadout.
  * The caller resolves the complete disc layout from the user's real media. */
-typedef struct {
+typedef struct TheronV1CdToc {
     unsigned count;
     TheronV1CdTocTrack tracks[THERON_CD_DRIVE_TRACKS];
     uint32_t leadout;
@@ -42,8 +42,8 @@ bool theron_v1_cd_drive_bind(TheronV1CdDrive *,const TheronV1CdMedia *,
  * outlive the drive and belong to the same region. */
 bool theron_v1_cd_drive_bind_disc(TheronV1CdDrive *,const TheronV1CdMedia *track02,
     const TheronV1CdMedia *track19,const TheronV1CdToc *);
-/* Attach the original US subchannel before the first clock advance. The
- * subchannel must outlive the drive. Other editions are rejected. */
+/* Attach an authenticated US subchannel or the original JP CUE-derived
+ * protocol owner before the first clock advance. It must outlive the drive. */
 bool theron_v1_cd_drive_bind_subchannel(TheronV1CdDrive *,TheronV1CdSubchannel *);
 /* Advance master ticks. Timing follows the documented PCE CD reference model.
  * Returns false on overflow or unsupported commands. No wall clock is used. */

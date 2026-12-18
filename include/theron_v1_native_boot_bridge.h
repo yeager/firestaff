@@ -45,6 +45,10 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
  * referenced PCM files. US requires the original CloneCD CCD and IMG.
  * Missing or unverified audio is rejected. */
 bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *,const char *cue);
+bool theron_v1_native_boot_bridge_bind_cdda_jp_original(TheronV1NativeBootBridge *,
+    const uint8_t *,size_t,const uint8_t *,size_t);
+bool theron_v1_native_boot_bridge_bind_cdda_clonecd_bytes(TheronV1NativeBootBridge *,
+    const uint8_t *,size_t,const uint8_t *,size_t);
 bool theron_v1_native_boot_bridge_bind_cdda_clonecd(TheronV1NativeBootBridge *,
     const char *ccd,const char *img);
 /* Budget must be at least 32 scanlines to accommodate grouped source

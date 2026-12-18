@@ -346,9 +346,10 @@ $37D8 transfer with its alternate bank mapping, and the $3300/$32DD
 address calculation through the return to $32F8. Subsequent execution
 remains under development.
 
-When a direction is held, the right mouse button supplies Button II for
-the native pad's turn chord. Without a held direction, pointer steering
-retains its normal mouse behavior.
+When a direction is held, the left and right mouse buttons supply Button I
+and Button II alongside the movement. This allows the native pad's turn
+chord and actions during movement. Without a held direction, pointer
+steering retains its normal mouse behavior.
 
 The held-Run path also completes the $32F8 CD call and returns to
 $32FB in both regions. The native CLI debug test checks session activation
@@ -399,7 +400,7 @@ The observed startup still stops in bank $82 before reaching that handoff.
 The $406D banked record setup now reaches the $45CA call on both regions.
 
 The loaded native bridge now executes the guarded $E02D/$F379 fade service
-with instruction timing. Play, pause and subchannel CPU services remain open.
+with instruction timing. Normal play and pause now have live command paths. Error recovery is still bounded.
 
 The $411F main initialization helper executes the first far call and exposes
 actual palette and nested-service boundaries. The focused test supplies
@@ -470,3 +471,27 @@ The $E213 request-sense branch remains an explicit boundary.
 The held-Run path executes the $42BF countdown through $427B. The rollover
 branch is supported with a guarded $43D6 call, but the paired startup run does
 not take that branch.
+
+The $E213 request-sense path now saves the live command and prepares $03 through
+$E900. The device exchange remains an explicit boundary.
+
+The native launcher reads the original US CloneCD and Japanese Rev 1 multi-bin
+ZIP archives into bounded memory. The Japanese CUE, data tracks and the two
+used CD-DA tracks are authenticated before use. The original Japanese archive
+contains no subchannel image. Its native drive protocol uses the pinned CUE TOC.
+
+The held-Run path executes both $43A1 calls and the $42BF countdown through $4621 on JP and US.
+
+The held-Run path reaches the live $466B VDC transfer after the $4621 pointer setup.
+
+For the pinned original Japanese CUE, the native drive derives READ SUBCHANNEL
+Q protocol fields from the authenticated TOC, following Mednafen's
+CDAccess_Image::MakeSubPQ model. This is a drive response, not a physical
+Japanese subchannel dump. Original US SUB records take precedence for US.
+
+The Japanese archive's central directory is checked for all expected original
+tracks and the CUE before the selected payloads are read. The live held-Run
+path executes the $466B VDC setup and $463B row loop through $4253 on both
+regions. The conditional self-modifying TIA path is modeled. Original ZIPs with their canonical names
+are discovered directly under the data directory or its `theron` subdirectory.
+An explicit `--theron-native us|jp` selects a region.

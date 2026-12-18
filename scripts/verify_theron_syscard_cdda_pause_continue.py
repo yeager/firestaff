@@ -13,6 +13,8 @@ if len(rom) != 262656 or hashlib.sha256(rom).hexdigest() != (
 ):
     raise SystemExit("Unexpected System Card 3 identity")
 for start, end, expected in (
+    (0xf053, 0xf066, "2e92cec5abca33fb2dfd625568608c3abec72881dc757e201c27fe516649e50b"),
+    (0xf0ee, 0xf104, "b8fc7afaf38d9daa9c94236bcae1adb02d0854d5f250fdcf25f941843316b40f"),
     (0xe20b, 0xe267, "4ca77bdb5d16c47ababe8fe75379c1c6076135a51fa13e05c84dd34d18d7a8be"),
     (0xefa7, 0xefbe, "2a4f40dac4d2c337a53fd5d3a12277c285e74038e95b1b71b69d065cb58552e7"),
     (0xefdf, 0xeff1, "1425f0b81275f68aab2fb7b7e46e7b935cbe977330cad474d87c0865e719382d"),

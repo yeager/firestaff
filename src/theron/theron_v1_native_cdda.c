@@ -191,6 +191,56 @@ bool theron_v1_native_cdda_bind_us_clonecd(TheronV1NativeCdda *c,
 fail:
     fclose(f); free(tmp.audio[0]); free(tmp.audio[1]); return false;
 }
+bool theron_v1_native_cdda_bind_us_clonecd_bytes(TheronV1NativeCdda *c,
+    TheronV1CdDrive *d,TheronV1AdpcmDma *dma,const uint8_t *ccd,size_t ccd_size,
+    const uint8_t *img,size_t img_size)
+{
+    static const uint32_t lba[19]={0,3234,6605,19416,26174,31664,34339,
+        48056,60895,67827,76424,87661,101454,109138,111639,125620,
+        136090,168602,174637};
+    static const char *hashes[2]={
+        "6e9a05c80a62e57b31262dfadaa2aa02","ab9e3d95b9913de6390af91f78732ca7"};
+    if (!c || !d || !d->bound || d->cdda || !dma || !dma->bound || dma->cdda ||
+        !ccd || !img || theron_v1_cd_media_region(d->media)!=2u ||
+        d->toc.count!=19u || d->toc.leadout!=177709u ||
+        theron_v1_cd_media_sector_count(d->media)!=3221u) return false;
+    for (unsigned i=0;i<19u;i++) {
+        unsigned control=(i==1u || i==18u) ? 4u : 0u;
+        if (d->toc.tracks[i].number!=i+1u || d->toc.tracks[i].start_lba!=lba[i] ||
+            d->toc.tracks[i].control!=control) return false;
+    }
+    if (!img || img_size!=417971568u ||
+        !theron_v1_track02_raw_bytes_match_md5(img,img_size,"45d0593e3574ac92bd5a2d0170eb5383") ||
+        !ccd || ccd_size>65536u ||
+        !theron_v1_track02_raw_bytes_match_md5(ccd,ccd_size,"e0f4423bae78518365e0760057ad4640"))
+        return false;
+    TheronV1NativeCdda tmp={.play_mode=1u};
+    const uint8_t *data=img+3234u*2352u;
+    if (!theron_v1_track02_raw_bytes_match_md5(data,3371u*2352u,
+            "168bd6a63784e91885df8c47be62ab5a")) goto fail;
+    uint8_t sector[2048];
+    for (size_t i=0;i<3221u;i++) {
+        if (!theron_v1_cd_media_read_sector(d->media,i,sector) ||
+            memcmp(sector,data+i*2352u+16u,2048u)) {
+            goto fail;
+        }
+    }
+    for (unsigned i=0;i<2u;i++) {
+        unsigned track=i ? 17u : 13u;
+        tmp.start[i]=lba[track-1u]; tmp.end[i]=lba[track];
+        tmp.bytes[i]=(size_t)(tmp.end[i]-tmp.start[i])*2352u;
+        size_t off=(size_t)tmp.start[i]*2352u;
+        if (off>img_size || tmp.bytes[i]>img_size-off ||
+            !theron_v1_track02_raw_bytes_match_md5(img+off,tmp.bytes[i],hashes[i])) goto fail;
+        tmp.audio[i]=malloc(tmp.bytes[i]);
+        if (!tmp.audio[i]) goto fail;
+        memcpy(tmp.audio[i],img+off,tmp.bytes[i]);
+    }
+    tmp.bound=true; tmp.drive=d; tmp.dma=dma;
+    *c=tmp; d->cdda=c; dma->cdda=c; return true;
+fail:
+    free(tmp.audio[0]); free(tmp.audio[1]); return false;
+}
 void theron_v1_native_cdda_close(TheronV1NativeCdda *c)
 {
     if (!c) return;

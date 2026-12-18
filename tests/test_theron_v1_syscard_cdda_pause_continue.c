@@ -161,9 +161,30 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
     assert(handshake && cpu.pc==0xefd2);
     bool nested=false,prefix=false;
     unsigned status_calls=0;
+    uint8_t saved_command[10]={0};
     for (unsigned i=0;i<500000;i++) {
-        if (cpu.pc==0xe9c5u && ++status_calls==fault && fault) {
+        if (cpu.pc==0xe9c5u && ++status_calls==(fault==3u ? 1u : fault) && fault) {
             assert(theron_v1_scene_cold_bus_write(&bus,0x229b,1));
+        }
+        /* Exercise the source's $02 classifier branch after a real status
+         * reset. The injected status is not a fabricated sense response. */
+        if (fault==3u && cpu.pc==0xefe6u) cpu.a=2;
+        if (fault==3u && cpu.pc==0xe213u) memcpy(saved_command,main+0x24c,10);
+        if (fault==3u && cpu.pc==0xe900u) {
+            TheronV1CddaPauseContinueResult r=
+                theron_v1_syscard_cdda_pause_continue_step(&bus,&cpu,&cycles);
+            assert(r==THERON_CDDA_PAUSE_CONTINUE_BOUNDARY && cycles==0);
+            assert(!memcmp(main+0x291,saved_command,10));
+            assert(main[0x24c]==3 && main[0x250]==10);
+            for (unsigned j=0;j<10;j++) {
+                if (j!=0 && j!=4) assert(main[0x24c+j]==0);
+                assert(main[0x256+j]==0);
+            }
+            assert(main[0x100u+(uint8_t)(cpu.sp+1u)]==0x65);
+            assert(main[0x100u+(uint8_t)(cpu.sp+2u)]==0xf0);
+            assert(main[0x100u+(uint8_t)(cpu.sp+3u)]==0x20);
+            assert(main[0x100u+(uint8_t)(cpu.sp+4u)]==0xe2);
+            done=true; break;
         }
         if (cpu.pc==0xef94u || cpu.pc==0xefc2u) prefix=true;
         if (prefix) {
@@ -191,6 +212,10 @@ static void run_device(const char *path,const char *md5,size_t base,uint16_t jsr
         assert(theron_v1_cd_drive_advance(&drive,(uint64_t)cycles*3u));
     }
     assert(done);
+    if (fault==3u) {
+        assert(cpu.pc==0xe900u && status_calls==1u);
+        theron_v1_cd_subchannel_close(sub); free(raw); free(main); free(cd); return;
+    }
     assert(cpu.pc==(uint16_t)(ret+1u) && cpu.sp==0xff);
     if (playing) assert(audio.live.mode==THERON_CDDA_PAUSED);
     if (fault) assert(status_calls>=fault+1u);
@@ -214,7 +239,8 @@ int main(void)
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true,0);
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,1);
         run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,true,2);
-        free(sub); puts("PASS: authentic US CD_PAUSE through live $DD and RTS"); return 0;
+        run_device(us,THERON_TRACK02_MD5_US_BIN,0x82000u,0x4456u,sub,size,false,3);
+        free(sub); puts("PASS: authentic US CD_PAUSE through live $DD, RTS and REQUEST SENSE boundary"); return 0;
     }
     uint8_t q[10]; const uint8_t *payload=NULL;
     if (getenv("FIRESTAFF_THERON_SUB_STDIN")) {

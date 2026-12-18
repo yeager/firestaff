@@ -17,6 +17,7 @@
 #include "firestaff_nexus_mednafen.h"
 #include "theron_v1_track02.h"
 #include "firestaff_theron_media_classify.h"
+#include "theron_v1_native_zip.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -261,6 +262,22 @@ static int theron_path_has_rar_extension(const char *path) {
            (extension[3] == 'r' || extension[3] == 'R');
 }
 
+static int theron_native_zip_matches(const char *archive,const char *region)
+{
+    if (!archive || !region) return 0;
+    if (strcmp(region,"us")==0) {
+        TheronV1NativeZip zip={0};
+        int valid=theron_v1_native_zip_open_us(archive,&zip);
+        theron_v1_native_zip_close(&zip);
+        return valid;
+    }
+    FirestaffTheronMediaStatus media;
+    char md5[33];
+    return strcmp(region,"jp")==0 && FirestaffTheronMedia_ClassifyZip(archive,&media)==0 &&
+        media.track02_path[0] && m12_file_md5_hex(media.track02_path,md5) &&
+        strcmp(md5,THERON_TRACK02_MD5_JP_BIN)==0;
+}
+
 static int resolve_theron_native_track02(
     const char* requestedDataDir,
     const char* region,
@@ -279,6 +296,35 @@ static int resolve_theron_native_track02(
         ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN;
     expected_archive_md5 = strcmp(region, "jp") == 0
         ? THERON_TRACK02_MD5_JP_ISO : THERON_TRACK02_MD5_US_ISO;
+    /* Keep an explicitly selected original ZIP as the package owner. The
+     * native US layout has a CloneCD slice identity distinct from the loose
+     * BIN, while the Japanese archive contains the original per-track BIN. */
+    {
+        char archive[FSP_PATH_MAX];
+        if (requestedDataDir && FSP_FileExists(requestedDataDir) &&
+            theron_v1_native_zip_path(requestedDataDir, archive, sizeof archive) &&
+            strcmp(archive, requestedDataDir) == 0) {
+            if (!theron_native_zip_matches(archive,region) ||
+                snprintf(outPath, FSP_PATH_MAX, "%s", archive) >= FSP_PATH_MAX)
+                return 0;
+            return 1;
+        }
+    }
+    /* A complete original package takes precedence over an unpaired loose
+     * Track 02 in the same data directory. */
+    if (FSP_DirExists(root)) {
+        const char *name=strcmp(region,"us")==0
+            ? "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip"
+            : "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip";
+        char theron_root[FSP_PATH_MAX],candidate[FSP_PATH_MAX];
+        const char *dirs[2]={root,NULL};
+        if (FSP_JoinPath(theron_root,sizeof theron_root,root,"theron")) dirs[1]=theron_root;
+        for (unsigned i=0;i<2;i++) {
+            if (dirs[i] && FSP_JoinPath(candidate,sizeof candidate,dirs[i],name) &&
+                FSP_FileExists(candidate) && theron_native_zip_matches(candidate,region) &&
+                snprintf(outPath,FSP_PATH_MAX,"%s",candidate)<FSP_PATH_MAX) return 1;
+        }
+    }
     if (FSP_FileExists(requestedDataDir) &&
         theron_path_has_rar_extension(requestedDataDir)) {
         FirestaffTheronMediaStatus media;

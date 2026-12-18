@@ -34,6 +34,10 @@ bool theron_v1_native_cdda_bind(TheronV1NativeCdda *,TheronV1CdDrive *,
  * Track 02 must match the live authenticated drive sector by sector. */
 bool theron_v1_native_cdda_bind_us_clonecd(TheronV1NativeCdda *,TheronV1CdDrive *,
     struct TheronV1AdpcmDma *,const char *ccd,const char *img);
+/* Memory-backed CloneCD owner. Inputs are authenticated before audio is copied. */
+bool theron_v1_native_cdda_bind_us_clonecd_bytes(TheronV1NativeCdda *,
+    TheronV1CdDrive *,struct TheronV1AdpcmDma *,const uint8_t *,size_t,
+    const uint8_t *,size_t);
 /* Close after all clock/mixer activity and before destroying the bus or DMA. */
 void theron_v1_native_cdda_close(TheronV1NativeCdda *);
 bool theron_v1_native_cdda_command(TheronV1NativeCdda *,const TheronV1CdToc *,

@@ -71,6 +71,18 @@ static bool pause_error(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
     return (frame(b,sp,off,0xbb,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
         (frame(b,sp,off,0xe8,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u));
 }
+/* $E213 saves the live command before calling $F053 for REQUEST SENSE.
+ * Preserve the original recovery caller beneath the $E220 frame. */
+static bool sense_caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return pause_error(b,sp,off) ||
+        ((frame(b,sp,off,0x68,0xec) || frame(b,sp,off,0xed,0xec)) &&
+         outer(b,sp,off+2u));
+}
+static bool sense_command(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return frame(b,sp,off,0x20,0xe2) && sense_caller(b,sp,off+2u);
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
@@ -83,7 +95,15 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
         return THERON_CD_RECOVERY_INVALID;
     uint16_t pc=cpu->pc;
     bool valid;
-    if (pc>=0xe8e3u && pc<=0xe8ffu)
+    if (pc==0xe900u)
+        valid=frame(b,cpu->sp,0,0x65,0xf0) && sense_command(b,cpu->sp,2);
+    else if (pc>=0xf053u && pc<=0xf063u)
+        valid=sense_command(b,cpu->sp,0);
+    else if (pc>=0xf0eeu && pc<=0xf103u) {
+        unsigned off=(pc==0xf0eeu || pc==0xf0f8u || pc==0xf0f9u || pc==0xf103u) ? 0u : 1u;
+        uint8_t lo=pc<0xf0f9u ? 0x58u : 0x55u;
+        valid=frame(b,cpu->sp,off,lo,0xf0) && sense_command(b,cpu->sp,off+2u);
+    } else if (pc>=0xe8e3u && pc<=0xe8ffu)
         valid=frame(b,cpu->sp,0,0xcf,0xe9) && status(b,cpu->sp,2);
     else if (pc>=0xe9cau && pc<=0xe9d2u) valid=status(b,cpu->sp,0);
     else if (pc>=0xe20bu && pc<=0xe266u)
@@ -99,13 +119,52 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
     if (pc==0xec62u || pc==0xec6bu || pc==0xeceeu) {
         *cycles=0; return THERON_CD_RECOVERY_RESUME;
     }
-    if (pc==0xe213u || pc==0xec0bu) {
+    if (pc==0xe900u || pc==0xec0bu) {
         *cycles=0; return THERON_CD_RECOVERY_BOUNDARY;
     }
     TheronV1ColdCpu c=*cpu;
     uint8_t v;
     unsigned n;
     switch(c.pc) {
+    /* $E213..$E220: copy all ten command bytes in descending order. */
+    case 0xe213: c.y=9; nz(&c,c.y); c.pc=0xe215; n=2; break;
+    case 0xe215:
+        if (!rd(b,(uint16_t)(0x224cu+c.y),&c.a)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.a); c.pc=0xe218; n=5; break;
+    case 0xe218:
+        if (!wr(b,(uint16_t)(0x2291u+c.y),c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc=0xe21b; n=5; break;
+    case 0xe21b: --c.y; nz(&c,c.y); c.pc=0xe21c; n=2; break;
+    case 0xe21c: c.pc=(c.p&0x80u) ? 0xe21e : 0xe215; n=(c.p&0x80u) ? 2 : 4; break;
+    case 0xe21e: if (!call(b,&c,0xf053,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    /* $F053 prepares the real $03 command. The device owns its response;
+     * stop at $E900 until REQUEST SENSE is supported by the drive. */
+    case 0xf053: case 0xf056:
+        if (!call(b,&c,pc==0xf053u ? 0xf0f9u : 0xf0eeu,3))
+            return THERON_CD_RECOVERY_INVALID;
+        n=7; break;
+    case 0xf059: case 0xf05e:
+        c.a=pc==0xf059u ? 3u : 10u; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf05b: case 0xf060:
+        if (!wr(b,pc==0xf05bu ? 0x224cu : 0x2250u,c.a)) return THERON_CD_RECOVERY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0xf063: if (!call(b,&c,0xe900,3)) return THERON_CD_RECOVERY_INVALID; n=7; break;
+    case 0xf0ee: case 0xf0f9:
+        if (!push(b,&c,c.x)) return THERON_CD_RECOVERY_INVALID;
+        ++c.pc; n=3; break;
+    case 0xf0ef: case 0xf0fa: c.x=9; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0xf0f1: case 0xf0fc:
+        if (!wr(b,(uint16_t)((pc==0xf0f1u ? 0x224cu : 0x2256u)+c.x),0))
+            return THERON_CD_RECOVERY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0xf0f4: case 0xf0ff: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xf0f5: case 0xf100:
+        c.pc=(c.p&0x80u) ? (uint16_t)(pc+2u) : (uint16_t)(pc-4u);
+        n=(c.p&0x80u) ? 2 : 4; break;
+    case 0xf0f7: case 0xf102:
+        if (!pull(b,&c,&c.x)) return THERON_CD_RECOVERY_INVALID;
+        nz(&c,c.x); ++c.pc; n=4; break;
+    case 0xf0f8: case 0xf103: if (!rts(b,&c)) return THERON_CD_RECOVERY_INVALID; n=7; break;
     case 0xe9ca:
         if (!wr(b,0x229b,0)) return THERON_CD_RECOVERY_INVALID;
         c.pc=0xe9cd; n=5; break;

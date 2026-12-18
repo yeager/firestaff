@@ -1,10 +1,20 @@
 #include "theron_v1_native_scene_main_init.h"
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+typedef struct { unsigned writes; uint8_t values[256]; uint32_t ports[256]; } VdcWrites;
+static bool record_vdc_write(void *ctx,uint32_t port,uint8_t value)
+{
+    VdcWrites *w=ctx;
+    if (w->writes>=256u) return false;
+    w->ports[w->writes]=port; w->values[w->writes++]=value;
+    return true;
+}
 
 static void test(const char *path,const char *md5,bool jp)
 {
@@ -23,6 +33,9 @@ static void test(const char *path,const char *md5,bool jp)
     assert(scene_media_copy_user(media,(size_t)len,md5,base+5u*8192u,cd+5u*8192u,8192u));
     assert(scene_media_copy_user(media,(size_t)len,md5,base,cd,8192u));
     assert(scene_media_copy_user(media,(size_t)len,md5,base+7u*8192u,cd+7u*8192u,8192u));
+    /* Bank $82 is loaded from a later CD extent in each regional image. */
+    assert(scene_media_copy_user(media,(size_t)len,md5,jp?0x267800u:0x268000u,
+        cd+26u*8192u,8192u));
     free(media);
     memcpy(cd+0x11f,s.main,sizeof s.main);
     memcpy(cd+(s.palette_pc&8191u),s.palette,sizeof s.palette);
@@ -71,6 +84,58 @@ static void test(const char *path,const char *md5,bool jp)
         }
     }
     assert(nested);
+    /* Execute the VDC setup with the original zero-length transfer. */
+    uint8_t saved_mpr[8]; memcpy(saved_mpr,bus.mpr,sizeof saved_mpr);
+    TheronV1SceneColdBusStorage saved_storage=bus.storage;
+    VdcWrites writes={0};
+    storage.write_other=record_vdc_write; storage.other_context=&writes;
+    bus.storage=storage; bus.mpr[0]=0xff; bus.mpr[1]=0xf8;
+    bus.mpr[2]=0x82; bus.mpr[7]=0;
+    memset(ram+0x1e1,0,14);
+    ram[0x1e1]=0x3a; ram[0x1e2]=0x46;
+    ram[0x1e4]=0xd4; ram[0x1e5]=0x3a;
+    ram[0x1eb]=0xb9; ram[0x1ec]=0x44;
+    ram[0x1ed]=0x1d; ram[0x1ee]=0x40;
+    ram[0]=0xe0; ram[1]=0x47; ram[2]=0x20; ram[3]=0x00;
+    ram[6]=0x20; ram[7]=0x00;
+    cpu=(TheronV1ColdCpu){.pc=0x466b,.sp=0xe0,.p=4};
+    for(unsigned i=0;i<32 && cpu.pc!=0x463b;++i) {
+        bool ok=theron_v1_native_stage_466b_step(&bus,&cpu,&cycles);
+        if (!ok) fprintf(stderr,"VDC stage failed pc=%04x sp=%02x step=%u\n",cpu.pc,cpu.sp,i);
+        assert(ok);
+        assert(cycles>0);
+    }
+    assert(cpu.pc==0x463b && cpu.sp==0xe2 && writes.writes==4);
+    assert(writes.ports[0]==0x1fe000u && writes.values[0]==0);
+    assert(writes.ports[1]==0x1fe002u && writes.values[1]==0x20);
+    assert(writes.ports[2]==0x1fe003u && writes.values[2]==0);
+    assert(writes.ports[3]==0x1fe000u && writes.values[3]==2);
+    assert(ram[0x5a]==0);
+    memcpy(bus.mpr,saved_mpr,sizeof saved_mpr); bus.storage=saved_storage;
+    /* Exercise the two immediate CMP and following carry branches in the
+     * authenticated $CD73 sprite body, independently of the caller path. */
+    memcpy(cd+7u*8192u+(s.sprite_pc&8191u),s.sprite,sizeof s.sprite);
+    bus.mpr[6]=0x6f;
+    const unsigned offsets[]={25u,29u};
+    for(unsigned i=0;i<2;++i) {
+        unsigned off=offsets[i];
+        assert(s.sprite[off]==0xc9u);
+        uint8_t imm=s.sprite[off+1],op=s.sprite[off+2];
+        assert(op==0x90u || op==0xb0u);
+        assert(imm>0 && imm<255);
+        for(unsigned j=0;j<3;++j) {
+            uint8_t a=(uint8_t)(imm+j-1u);
+            cpu=(TheronV1ColdCpu){.pc=(uint16_t)(s.sprite_pc+off),.sp=0xe0,.a=a,.p=4};
+            state=(TheronV1NativeMainInit){.active=true};
+            assert(theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+            assert(cycles==2 && cpu.pc==s.sprite_pc+off+2u);
+            assert(!!(cpu.p&1u)==(a>=imm) && !!(cpu.p&2u)==(a==imm));
+            bool take=op==0x90u ? a<imm : a>=imm;
+            uint16_t expected=(uint16_t)(cpu.pc+2u+(take?(int8_t)s.sprite[off+3]:0));
+            assert(theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+            assert(cpu.pc==expected && cycles==(take?4u:2u));
+        }
+    }
     cd[0x11f]^=1; cpu.pc=0x411f; state=(TheronV1NativeMainInit){0};
     assert(theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_INVALID);
     free(ram); free(cd); printf("PASS %s main init\n",jp?"JP":"US");

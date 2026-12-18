@@ -85,7 +85,7 @@ static int zip_extract_impl(const char *zip_path,
                             size_t *out_size,
                             FirestaffZipExtractProgressFn progressFn,
                             void *progressUserData,
-                            int mapOutput)
+                            int mapOutput, size_t exactSize)
 {
     FILE *fp;
     long fileSize;
@@ -192,6 +192,7 @@ static int zip_extract_impl(const char *zip_path,
             localExtraLen = zr_u16le(local + 28);
             dataOffset = localOffset + 30U + localNameLen + localExtraLen;
 
+            if (exactSize && uncompressedSize != exactSize) { fclose(fp); return -1; }
             buf = mapOutput
                 ? zip_mapped_allocate((size_t)uncompressedSize)
                 : (uint8_t *)malloc((size_t)uncompressedSize);
@@ -448,7 +449,7 @@ int firestaff_zip_extract_by_suffix(const char *zip_path,
                                     size_t *out_size)
 {
     return zip_extract_impl(zip_path, suffix, ZIP_MATCH_SUFFIX,
-                            out_data, out_size, NULL, NULL, 0);
+                            out_data, out_size, NULL, NULL, 0, 0);
 }
 
 int firestaff_zip_extract_by_name(const char *zip_path,
@@ -457,7 +458,80 @@ int firestaff_zip_extract_by_name(const char *zip_path,
                                   size_t *out_size)
 {
     return zip_extract_impl(zip_path, filename, ZIP_MATCH_BASENAME,
-                            out_data, out_size, NULL, NULL, 0);
+                            out_data, out_size, NULL, NULL, 0, 0);
+}
+
+/* Strict metadata-only ZIP32 reader. No payload allocation or decompression. */
+static int zip_verify_members_file(FILE *fp,const FirestaffZipExpectedMember *expected,
+    size_t count)
+{
+    unsigned char tail[65557],hdr[46];
+    unsigned char seen[128]={0};
+    long file_size,tail_start;
+    size_t tail_size;
+    uint32_t cd_offset=0,cd_size=0;
+    uint16_t entries=0;
+    long eocd=-1;
+    if (!fp || !expected || !count || count>sizeof seen ||
+        fseek(fp,0,SEEK_END) || (file_size=ftell(fp))<22) return -1;
+    for (size_t i=0;i<count;i++) {
+        const char *name=expected[i].name;
+        if (!name || !*name || strchr(name,'/') || strchr(name,'\\') ||
+            expected[i].size>UINT32_MAX) return -1;
+        for (size_t j=0;j<i;j++)
+            if (!strcasecmp(name,expected[j].name)) return -1;
+    }
+    tail_size=(size_t)(file_size<65557L ? file_size : 65557L);
+    tail_start=file_size-(long)tail_size;
+    if (fseek(fp,tail_start,SEEK_SET) || fread(tail,1,tail_size,fp)!=tail_size)
+        return -1;
+    for (long i=(long)tail_size-22;i>=0;i--) {
+        if (zr_u32le(tail+i)==0x06054b50u &&
+            (size_t)i+22u+zr_u16le(tail+i+20)==tail_size) {
+            if (zr_u16le(tail+i+4) || zr_u16le(tail+i+6) ||
+                zr_u16le(tail+i+8)!=zr_u16le(tail+i+10)) return -1;
+            entries=zr_u16le(tail+i+10);
+            cd_size=zr_u32le(tail+i+12); cd_offset=zr_u32le(tail+i+16);
+            eocd=tail_start+i; break;
+        }
+    }
+    if (eocd<0 || entries>4096u || cd_size>64u*1024u*1024u ||
+        (uint64_t)cd_offset+cd_size>(uint64_t)eocd) return -1;
+    uint64_t pos=cd_offset,end=(uint64_t)cd_offset+cd_size;
+    for (unsigned i=0;i<entries;i++) {
+        char name[512];
+        if (pos+sizeof hdr>end || pos>LONG_MAX || fseek(fp,(long)pos,SEEK_SET) ||
+            fread(hdr,1,sizeof hdr,fp)!=sizeof hdr || zr_u32le(hdr)!=0x02014b50u)
+            return -1;
+        uint16_t flags=zr_u16le(hdr+8),method=zr_u16le(hdr+10);
+        uint16_t name_len=zr_u16le(hdr+28),extra=zr_u16le(hdr+30),comment=zr_u16le(hdr+32);
+        uint32_t compressed=zr_u32le(hdr+20),size=zr_u32le(hdr+24),local=zr_u32le(hdr+42);
+        uint64_t next=pos+sizeof hdr+name_len+extra+comment;
+        if (!name_len || name_len>=sizeof name || next>end ||
+            fread(name,1,name_len,fp)!=name_len || memchr(name,0,name_len)) return -1;
+        name[name_len]=0; pos=next;
+        if (name[name_len-1]=='/') continue;
+        for (size_t j=0;j<count;j++) {
+            if (strcasecmp(basename_of(name),expected[j].name)) continue;
+            if (seen[j] || (flags&1u) || (method!=0u && method!=8u) ||
+                (method==0u && compressed!=size) || size!=expected[j].size ||
+                local>=cd_offset || (uint64_t)local+30u+compressed>cd_offset)
+                return -1;
+            seen[j]=1;
+        }
+    }
+    if (pos!=end) return -1;
+    for (size_t i=0;i<count;i++) if (!seen[i]) return -1;
+    return 0;
+}
+int firestaff_zip_verify_members(const char *path,const FirestaffZipExpectedMember *expected,
+    size_t count)
+{
+    if (!path) return -1;
+    FILE *fp=fopen(path,"rb");
+    if (!fp) return -1;
+    int result=zip_verify_members_file(fp,expected,count);
+    fclose(fp); return result;
 }
 
 int firestaff_zip_resolve_sibling_name(const char *zip_path,
@@ -577,7 +651,15 @@ int firestaff_zip_extract_by_name_mapped(const char *zip_path,
                                          uint8_t **out_data,
                                          size_t *out_size) {
     return zip_extract_impl(zip_path, filename, ZIP_MATCH_BASENAME,
-                            out_data, out_size, NULL, NULL, 1);
+                            out_data, out_size, NULL, NULL, 1, 0);
+}
+
+int firestaff_zip_extract_by_name_mapped_exact_size(const char *zip_path,
+    const char *filename,size_t exact_size,uint8_t **out_data,size_t *out_size)
+{
+    if (!exact_size) return -1;
+    return zip_extract_impl(zip_path,filename,ZIP_MATCH_BASENAME,
+                            out_data,out_size,NULL,NULL,1,exact_size);
 }
 
 int firestaff_zip_extract_by_name_mapped_with_progress(
@@ -587,7 +669,7 @@ int firestaff_zip_extract_by_name_mapped_with_progress(
     if (!progressFn) return firestaff_zip_extract_by_name_mapped(
         zip_path, filename, out_data, out_size);
     return zip_extract_impl(zip_path, filename, ZIP_MATCH_BASENAME,
-                            out_data, out_size, progressFn, userData, 1);
+                            out_data, out_size, progressFn, userData, 1, 0);
 }
 
 int firestaff_zip_extract_by_name_with_progress(
@@ -597,7 +679,7 @@ int firestaff_zip_extract_by_name_with_progress(
     if (!progressFn) return firestaff_zip_extract_by_name(
         zip_path, filename, out_data, out_size);
     return zip_extract_impl(zip_path, filename, ZIP_MATCH_BASENAME,
-                            out_data, out_size, progressFn, userData, 0);
+                            out_data, out_size, progressFn, userData, 0, 0);
 }
 
 int firestaff_zip_extract_memory_by_suffix(const uint8_t *zip_data,

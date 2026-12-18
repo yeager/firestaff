@@ -2,6 +2,8 @@
  * m11_game_view.c after the palette helper. */
 #include "m11_theron_native.h"
 #include "theron_v1_cd_toc.h"
+#include "theron_v1_native_zip.h"
+#include "theron_v1_native_jp_zip.h"
 #include "theron_v1_cd_transfer.h"
 #include "theron_v1_track19_inventory.h"
 #include "theron_v1_native_bram_file.h"
@@ -16,6 +18,8 @@ typedef struct {
     Theron_V1_Viewport *viewport;
     uint8_t *track02,*track19,*ram,*cd,*backup;
     size_t size02,size19;
+    TheronV1NativeZip zip;
+    TheronV1NativeJpZip jpzip;
     char cue[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
     char ccd[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
     char img[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
@@ -86,7 +90,10 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
     if (o->stream) SDL_DestroyAudioStream(o->stream);
     theron_v1_native_frontend_close(o->session);
     if (o->viewport) { theron_vp_free(o->viewport); free(o->viewport); }
-    free(o->track02); free(o->track19); free(o->ram); free(o->cd); free(o->backup);
+    if (o->jpzip.cue) theron_v1_native_jp_zip_close(&o->jpzip);
+    else if (o->zip.img) theron_v1_native_zip_close(&o->zip);
+    else { free(o->track02); free(o->track19); }
+    free(o->ram); free(o->cd); free(o->backup);
     free(o);
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
@@ -107,8 +114,48 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     if (cue && !FSP_ParentDir(cue_root,sizeof cue_root,cue)) return NULL;
     M11_TheronNativeOwner *o=calloc(1,sizeof *o);
     if (!o) return NULL;
-    o->track02=m11_theron_native_load(path,&o->size02);
+    char archive[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    bool packed_us=!strcmp(md5,THERON_TRACK02_MD5_US_CLONECD_BIN) &&
+        theron_v1_native_zip_path(path,archive,sizeof archive);
+    bool packed_jp=jp && !strcmp(md5,THERON_TRACK02_MD5_JP_BIN) &&
+        theron_v1_native_zip_path(path,archive,sizeof archive);
+    bool zip_opened=false;
+    if (!packed_us && !packed_jp && !strstr(path,"::")) {
+        /* A loose Track 02 may have been selected from a directory that also
+         * contains the complete original archive. Bind the verified package
+         * before falling back to loose CUE/CloneCD companions. */
+        char nested[sizeof root];
+        const char *dirs[3]={root,data_dir,NULL};
+        if (FSP_JoinPath(nested,sizeof nested,data_dir,"theron")) dirs[2]=nested;
+        const char *leaf=jp ? "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip"
+                            : "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip";
+        for (unsigned i=0;i<3 && !zip_opened;i++) {
+            if (!dirs[i] || !FSP_JoinPath(archive,sizeof archive,dirs[i],leaf) ||
+                !FSP_FileExists(archive)) continue;
+            zip_opened=jp ? theron_v1_native_jp_zip_open(archive,&o->jpzip)
+                          : theron_v1_native_zip_open_us(archive,&o->zip);
+        }
+        if (zip_opened) { packed_jp=jp; packed_us=!jp; }
+    }
+    bool packed=packed_us || packed_jp;
     const char *id19=NULL;
+    TheronV1CdToc toc={0};
+    if (packed_jp) {
+        if (!zip_opened && !theron_v1_native_jp_zip_open(archive,&o->jpzip)) goto fail;
+        o->track02=o->jpzip.track02; o->size02=o->jpzip.size02;
+        o->track19=o->jpzip.track19; o->size19=o->jpzip.size19;
+        md5=THERON_TRACK02_MD5_JP_BIN;
+        id19=THERON_V1_TRACK19_JP_REV1_RAW_MD5;
+        toc=o->jpzip.toc;
+    } else if (packed_us) {
+        if (!zip_opened && !theron_v1_native_zip_open_us(archive,&o->zip)) goto fail;
+        o->track02=o->zip.track02; o->size02=o->zip.size02;
+        o->track19=o->zip.track19; o->size19=o->zip.size19;
+        id19="51b40a17b92a30339957ba564aa0015c";
+        md5=THERON_TRACK02_MD5_US_ISO;
+        toc=o->zip.toc;
+    } else {
+    o->track02=m11_theron_native_load(path,&o->size02);
     const char *roots[]={root,cue_root,data_dir};
     for (unsigned r=0;r<3 && !o->track19;r++) for (unsigned i=0;i<2 && !o->track19;i++) {
         if (!roots[r][0] || !FSP_JoinPath(candidate,sizeof candidate,roots[r],names[i])) continue;
@@ -121,7 +168,6 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         o->track19=bytes; o->size19=n; id19=ids[i];
     }
     if (!o->track02 || !o->track19) goto fail;
-    TheronV1CdToc toc={0};
     TheronV1CdMedia *m2=theron_v1_cd_media_open(o->track02,o->size02,md5);
     TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(o->track19,o->size19,id19);
     bool toc_ok=false;
@@ -146,6 +192,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     }
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     if (!toc_ok) goto fail;
+    }
     o->ram=calloc(1,8192); o->cd=calloc(1,262144); o->backup=calloc(1,THERON_NATIVE_BRAM_BYTES);
     o->viewport=calloc(1,sizeof *o->viewport);
     if (!o->ram || !o->cd || !o->backup || !o->viewport ||
@@ -164,7 +211,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     o->backup_ready=true;
     uint8_t *subchannel=NULL;
     size_t subchannel_size=0;
-    if (!jp) {
+    if (!jp && !packed) {
         /* CloneCD stores subchannels beside the original descriptor. */
         char subpath[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
         strcpy(subpath,o->ccd);
@@ -184,8 +231,14 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         .storage={o->ram,8192,o->cd,262144,o->backup,2048,NULL,0,
             m11_theron_native_read,m11_theron_native_write,o},
         .direct_start=true,.mouse=false,
-        .cue=jp ? o->cue : NULL,.ccd=jp ? NULL : o->ccd,.img=jp ? NULL : o->img,
-        .subchannel=subchannel,.subchannel_size=subchannel_size
+        .cue=(jp && !packed) ? o->cue : NULL,.ccd=(jp || packed) ? NULL : o->ccd,
+        .img=(jp || packed) ? NULL : o->img,
+        .subchannel=packed_us ? o->zip.sub : subchannel,
+        .subchannel_size=packed_us ? o->zip.sub_size : subchannel_size,
+        .ccd_bytes=packed_us ? o->zip.ccd : NULL,.ccd_size=packed_us ? o->zip.ccd_size : 0,
+        .img_bytes=packed_us ? o->zip.img : NULL,.img_size=packed_us ? o->zip.img_size : 0,
+        .jp_audio13=o->jpzip.audio13,.jp_size13=o->jpzip.size13,
+        .jp_audio17=o->jpzip.audio17,.jp_size17=o->jpzip.size17
     };
     o->session=theron_v1_native_frontend_open(&c);
     free(subchannel);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Native Theron launch now accepts the original US and Japanese ZIP layouts in memory.
+
 - Correct CSB F31 wall composition, native input and source-ordered monster and melee decisions.
 
 - Correct CSB FM Towns wall inscriptions and portraits, and restore source-owned monster reaction state and random draws.

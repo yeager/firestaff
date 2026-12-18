@@ -9,7 +9,7 @@ typedef enum {
 } TheronV1CdRecoveryResult;
 /* Continue $E9CA reset, $EC66 error dispatch and $EC73 restart.
  * RESUME stops before $EC62/$EC69/$EC6B for the finish owner.
- * BOUNDARY stops before $E213 (complex error dispatch) or $EC0B
+ * BOUNDARY stops before $E900 (REQUEST SENSE device exchange) or $EC0B
  * (restarted BIOS command initialization). Caller owns clock and IRQs. */
 TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
