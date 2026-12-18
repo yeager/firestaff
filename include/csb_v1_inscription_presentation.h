@@ -230,6 +230,9 @@ int csb_v1_media720_f0635_object_origin(
     int *out_x, int *out_y);
 /* F31 F0377/F0664. Returns 1 for the wooden thud and 2 for
  * pressing a closed imaginary wall. Zero means no knock. */
+int csb_v1_media720_f0664_wall_knock_kind(
+    const uint8_t *layout, size_t size, int big_endian, int square,
+    int wall_ordinal, int x, int y);
 int csb_v1_fmtowns_f0664_wall_knock_kind(
     const uint8_t *layout, size_t size, int square, int wall_ordinal,
     int x, int y);

@@ -440,8 +440,34 @@ static void test_f31_door_button(void)
           "F31 F0377 rejects a different parent");
 }
 
+static void test_amiga_wall_knock(void)
+{
+    unsigned char layout[32] = {0};
+    static const unsigned short words[] = {
+        0xfc0d, 1, 744, 746, 9, 4, 80, 56, 2, 744, 111, 14, 1, 744, 112, 14
+    };
+    for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); ++i) {
+        layout[2*i] = (unsigned char)(words[i] >> 8);
+        layout[2*i+1] = (unsigned char)words[i];
+    }
+    check(csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 1,
+              0xc1, 0, 32, 14) == 2 &&
+          csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 1,
+              0xc0, 0, 191, 69) == 1 &&
+          csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 1,
+              0, 0, 112, 14) == 1 &&
+          !csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 1,
+              0xc4, 0, 112, 14) &&
+          !csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 1,
+              0xc1, 0, 192, 69) &&
+          !csb_v1_media720_f0664_wall_knock_kind(layout, sizeof(layout), 0,
+              0xc1, 0, 32, 14),
+          "Amiga F0664 native big-endian wall and imaginary-wall zones");
+}
+
 static void test_f31_wall_knock(void)
 {
+    test_amiga_wall_knock();
     unsigned char layout[32] = {0};
     put16(layout, 0xfc0d); put16(layout + 2, 1);
     put16(layout + 4, 744); put16(layout + 6, 746);

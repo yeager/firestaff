@@ -60874,9 +60874,14 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     /* F0377 tests C745/C746 after its C05 and object lanes. Restrict
      * this handoff to an undecorated front wall so the ornament lane keeps
      * ownership of all visible switches. */
-    if (m11_csb_is_fmtowns_profile(profile) &&
+    if ((m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile)) &&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
         const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        const int amiga = m11_csb_is_amiga_profile(profile);
+        const uint8_t *layout = amiga ? state->csbAmigaLayout696
+                                      : profile->fmtowns_layout696_bytes;
+        size_t layout_size = amiga ? state->csbAmigaLayout696Size
+                                   : profile->fmtowns_layout696_size;
         int map_x, map_y, lines = 0;
         int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
             runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
@@ -60888,9 +60893,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             int ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
                 (void *)runtime, map_x, map_y,
                 DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &lines);
-            int kind = csb_v1_fmtowns_f0664_wall_knock_kind(
-                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-                square, ordinal, localX, localY);
+            int kind = csb_v1_media720_f0664_wall_knock_kind(
+                layout, layout_size, amiga, square, ordinal, localX, localY);
             if (kind) {
                 if (kind == 2) {
                     if (state->dm1PressingClosedWall) return M11_GAME_INPUT_IGNORED;
