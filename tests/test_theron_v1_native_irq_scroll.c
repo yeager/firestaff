@@ -938,12 +938,93 @@ static void check_stage_3516(FILE *f,bool jp)
     free(cd);
 }
 
+/* Exercise the source-owned $3D1D TII with explicit test-only mappings.
+ * Code bytes are the pinned $3D02..$3D2A instructions. Copy data comes
+ * from the original Track 02; these cases do not assert gameplay reachability. */
+static void check_stage_3d02(FILE *f,unsigned sector)
+{
+    uint8_t input[0x201],ram[8192]={0},backup[2048]={0};
+    assert(!fseek(f,(long)sector*2352+16,SEEK_SET));
+    assert(fread(input,1,sizeof input,f)==sizeof input);
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES);
+    uint8_t *before=malloc(THERON_COLD_BUS_CD_BYTES);
+    assert(cd && before);
+    TheronV1ColdMemoryValidity validity;
+    memset(&validity,0xff,sizeof validity);
+    static const uint8_t head[]={0xa6,0x05,0xf0,0x24,0xa5,0x36,0x8d,0x1e,0x3d,
+        0xa5,0x37,0x8d,0x1f,0x3d,0xa5,0x30,0x8d,0x20,0x3d,0xa5,0x31,0x8d,
+        0x21,0x3d,0x8e,0x23,0x3d,0x73};
+    static const uint8_t tail[]={0x18,0x8a,0x65,0x31,0x85,0x31,0x60};
+    static const uint8_t stack[]={0x0a,0x3c,0x91,0x3b,0x60,0x35,0x48,0x35,
+        0x41,0x31,0x80,0x00,0x17,0x31,0x64,0x4f,0x29,0x4c,0x18,0x4a,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d};
+    memcpy(ram+0x1d02,head,sizeof head);
+    memcpy(ram+0x1d24,tail,sizeof tail);
+    memcpy(ram+0x1e6,stack,sizeof stack);
+    uint8_t mpr[]={0xff,0xf8,0x80,0x70,0x70,0x72,0x73,0};
+    memcpy(ram+0x1b82,mpr+3,4);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    bus.validity=&validity;
+    unsigned base=(0x70u-0x68u)*8192u;
+    for (unsigned mode=0;mode<4;mode++) {
+        memset(&validity,0xff,sizeof validity);
+        if (mode==3) {
+            assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0xff));
+            ram[0x1b84]=0xff; /* $9F80 crosses into non-CD page $A000. */
+        }
+        memcpy(cd+base+0x100,input,sizeof input);
+        /* $6100 and $8100 alias the same physical bank. */
+        uint16_t src=mode==1 ? 0x8101 : 0x6100;
+        uint16_t dst=mode==1 ? 0x6100 : mode==2 ? 0x8300 : mode==3 ? 0x9f80 : 0x8101;
+        ram[0x1d1e]=(uint8_t)src; ram[0x1d1f]=(uint8_t)(src>>8);
+        ram[0x1d20]=(uint8_t)dst; ram[0x1d21]=(uint8_t)(dst>>8);
+        ram[0x1d22]=0; ram[0x1d23]=1;
+        if (mode==0) {
+            /* The forward copy establishes each later source byte. */
+            for (unsigned j=0x101;j<=0x200;j++) {
+                unsigned n=base+j;
+                validity.cd_known[n>>3]&=(uint8_t)~(1u<<(n&7u));
+            }
+        } else if (mode==2) {
+            /* A late unknown source must not cause earlier destination writes. */
+            unsigned n=base+0x1ff;
+            validity.cd_known[n>>3]&=(uint8_t)~(1u<<(n&7u));
+        }
+        memcpy(before,cd,THERON_COLD_BUS_CD_BYTES);
+        TheronV1ColdMemoryValidity old_validity=validity;
+        TheronV1ColdCpu cpu={.pc=0x3d1d,.sp=0xe5,.x=1},original=cpu;
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult result=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (mode>=2) {
+            assert(result==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&cpu,&original,sizeof cpu));
+            assert(!memcmp(cd,before,THERON_COLD_BUS_CD_BYTES));
+            assert(!memcmp(&validity,&old_validity,sizeof validity));
+        } else {
+            assert(result==THERON_LOADED_ENTRY_STEP && cpu.pc==0x3d24 && cycles==1553);
+            unsigned s=base+(mode==1 ? 0x101u : 0x100u);
+            unsigned d=base+(mode==1 ? 0x100u : 0x101u);
+            for (unsigned j=0;j<256;j++) before[d+j]=before[s+j];
+            assert(!memcmp(cd,before,THERON_COLD_BUS_CD_BYTES));
+            for (unsigned j=0;j<256;j++) {
+                unsigned n=d+j;
+                assert(validity.cd_known[n>>3]&(1u<<(n&7u)));
+            }
+        }
+    }
+    free(before); free(cd);
+}
+
 static void check(const char *path,unsigned sector)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);
     check_stage_3516(f,sector==0x4d0);
+    check_stage_3d02(f,sector);
     check_stage_3530_3545_3558(f,sector==0x4d0);
     check_sprite(f,sector);
     check_alt(f,sector);

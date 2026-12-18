@@ -879,3 +879,14 @@ The zero-mode AD_READ path writes to mapped RAM and advances the destination
 and byte count. The stage replay follows the resulting header and bit-reader
 calls through $3C96. The instruction checks use original code bytes with
 bounded test-only CPU and stack states. The replay stops before dungeon entry.
+
+The back-reference path restores the stage mapping, selects the destination
+banks and advances both pointers during the copy. The ordered live replay
+reaches $3D02 on both editions. Differential checks cover overlap, bank
+changes and the saved caller frames.
+
+The [pcrecomp differential tester](https://github.com/yeager/pcrecomp/blob/main/tools/lift/difftest16.py)
+provides a reference for comparing lifted code against original instructions.
+Its lifters target x86. Theron's Quest uses HuC6280, so the stage verifier
+compares the native owners with the project’s HuC6280 instruction model and
+original bytes.

@@ -1636,7 +1636,7 @@ panel_continue:
             if (record_path) {
                 static const uint16_t path[]={0x3518,0x352b,0x352d,0x3530,
                     0x3545,0x3558,0x3c59,0x355b,0x385f,0x3836,0x3861,0xe036,
-                    0x355e,0x3bad,0x3bde,0x3c2a,0x3bf5,0x3c83,0x3c0b,0x3c0f,0x3c23,0x3c83,0x3c25,0x3bde,0x3c96};
+                    0x355e,0x3bad,0x3bde,0x3c2a,0x3bf5,0x3c83,0x3c0b,0x3c0f,0x3c23,0x3c83,0x3c25,0x3bde,0x3c96,0x3c59,0x3cbc,0x3cdf,0x3ce1,0x3d02};
                 for (unsigned j=0;j<sizeof path/sizeof path[0];j++) {
                     if (pc!=path[j] || record_mask!=((1u<<j)-1u)) continue;
                     TheronV1NativeSnapshot snap={0};
@@ -1697,7 +1697,7 @@ panel_continue:
                             assert(raw==frames[j-12][k]);
                         }
                     }
-                    if (j>=20) {
+                    if (j>=20 && j<=24) {
                         assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 && snap.mpr[7]==0);
                         for (unsigned k=0;k<4;k++)
                             assert(snap.mpr[3+k]==ram[(j==22 ? 0x1b82u : 0x1b7eu)+k]);
@@ -1717,10 +1717,30 @@ panel_continue:
                         if (j==24) assert(snap.cpu.a==1 && snap.cpu.x==8 &&
                             snap.cpu.y==0 && snap.cpu.p==0 && snap.cpu.sp==0xe5);
                     }
+                    if (j>=25) {
+                        assert(snap.mpr[0]==0xff && snap.mpr[1]==0xf8 && snap.mpr[7]==0);
+                        for (unsigned k=0;k<4;k++)
+                            assert(snap.mpr[3+k]==ram[(j>=27 ? 0x1b82u : 0x1b7eu)+k]);
+                        static const uint16_t frames[]={0x3c0a,0x3b91,0x3560,0x3548,0x3141,0x0080};
+                        for (unsigned k=0;k<6;k++) {
+                            unsigned off=(uint8_t)(snap.cpu.sp+1u+2u*k);
+                            uint16_t raw=(uint16_t)(ram[0x100u+off] |
+                                ((uint16_t)ram[0x100u+(uint8_t)(off+1u)]<<8));
+                            if (j==25) {
+                                if (k==0) { assert(raw==0x3cbb); continue; }
+                                if (k==1) { assert(raw==0x3c0a || raw==0x3c24); continue; }
+                                assert(raw==frames[k-1]); continue;
+                            }
+                            if (k==0 && raw==0x3c24) continue;
+                            assert(raw==frames[k]);
+                        }
+                        if (j==29) assert(snap.cpu.a==0x0c && snap.cpu.x==0 &&
+                            snap.cpu.y==2 && snap.cpu.p==0 && snap.cpu.sp==0xe5);
+                    }
                     record_mask|=1u<<j;
-                    if (j==24) break; /* Stop before the next output operation. */
+                    if (j==29) break; /* Stop at the next source boundary. */
                 }
-                if (record_mask==0x1ffffffu) break;
+                if (record_mask==0x3fffffffu) break;
             }
             if (initializer_probe && !record_path &&
                 ((initializer_phase==0 && pc==0x34e1u) ||
@@ -2156,8 +2176,8 @@ panel_continue:
         if (record_path) {
             fprintf(stderr,"Record path mask=%07x pc=%04x frames=%u result=%d\n",
                 record_mask,theron_v1_native_frontend_pc(s),frames,result);
-            assert(record_mask==0x1ffffffu && result==THERON_FRONTEND_STEP &&
-                theron_v1_native_frontend_pc(s)==0x3c96u);
+            assert(record_mask==0x3fffffffu && result==THERON_FRONTEND_STEP &&
+                theron_v1_native_frontend_pc(s)==0x3d02u);
             theron_v1_native_frontend_close(s);
             free(font_card);
             free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);

@@ -3629,7 +3629,7 @@ keyboard and mouse movement against the original media. Other AD_READ
 destinations remain unsupported.
 # 2026-12-18 — continue after the stage initializer
 
-Continue the live stage path after $3C96 and verify the remaining bit-reader
-and destination-bank handoffs. The empty-list path branches from $34EA to
+Continue the live stage path after $3D02 and verify the remaining copy and
+caller handoffs. The empty-list path branches from $34EA to
 $3516. Verify the remaining initializer paths, live dungeon scanout, and keyboard and mouse
 movement against the original editions.

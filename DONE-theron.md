@@ -14902,3 +14902,11 @@ The native AD_READ owner now handles the zero-mode RAM transfer, including
 pointer rollover and the 16-bit count. The stage owners continue through
 $355E, $3BAD, $3BDE, $3C2A, $3BF5, $3C83, $3C0B and $3C0F. The live
 replay checks the ordered path and its saved mappings through $3C96 on both editions.
+
+## 2026-12-18 — follow the stage data copy
+
+The stage back-reference path restores the saved banks before reading the
+header, selects the destination banks and follows the overlapping copy through
+$3D02. The instruction verifier checks both caller frames, bank changes and
+transfer results against original bytes. The paired live replay stops at
+$3D02 with the source and destination mappings checked.
