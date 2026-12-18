@@ -3084,3 +3084,8 @@ before composing the caller's HUD state. The retail LEV01 integration test
 compares both routes against separate scene and HUD composition and checks
 that rejected HUD state preserves the published outputs. Its display state
 is an independent fixture. Live VDP state ownership remains open.
+
+`nexus_v1_hud_scene_bind_party` binds the HUD slot count and leader slot
+from a validated native champion pool. Call it for each frame after party
+or leader changes. Invalid party membership leaves the HUD input unchanged.
+The display resources and VRAM reservations remain caller-owned.

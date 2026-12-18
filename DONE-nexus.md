@@ -992,3 +992,7 @@ Reviewed 2026-08-26. Completed work only.
 source HUD composition. The retail LEV01 integration test verifies both
 routes against separate composition and checks failure output preservation.
 Live VDP state ownership remains open.
+
+2026-12-18: The source HUD can bind its party count and leader slot from the
+validated native champion pool. Tests cover leader changes, duplicate slots
+and invalid champion indices.

@@ -2,6 +2,7 @@
 #define NEXUS_V1_HUD_SCENE_H
 
 #include "nexus_v1_hud_leader_marker.h"
+#include "nexus_v1_champions.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
 
@@ -21,6 +22,12 @@ typedef struct {
     Nexus_V1_Vdp1YmirCaptureReceipt marker;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;
 } Nexus_V1_HudSceneReceipt;
+
+/* Bind the current native party and leader to a HUD input. The remaining
+ * display resources stay as supplied. Invalid or duplicate party entries
+ * leave the input unchanged. The pool may change between frames. */
+int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_ChampionPool *pool);
 
 /* Upload source panels and draw the source marker before composing the
  * supplied gameplay state. The bounded profile requires an unscrolled

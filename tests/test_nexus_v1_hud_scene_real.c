@@ -30,6 +30,33 @@ static uint64_t fingerprint(const uint8_t *bytes, size_t size)
     return hash;
 }
 
+static int test_party_binding(void)
+{
+    Nexus_V1_ChampionPool pool = {0};
+    Nexus_V1_HudSceneInput hud = {0}, saved;
+    pool.champion_count = 3;
+    pool.party_count = 2;
+    pool.party[0] = 2;
+    pool.party[1] = 0;
+    pool.champions[2].alive = 1;
+    pool.champions[0].alive = 1;
+    pool.leader_index = 1;
+    hud.character_base = 0x20000;
+    if (!nexus_v1_hud_scene_bind_party(&hud, &pool) || hud.party_count != 2 ||
+        hud.leader_slot != 1 || hud.character_base != 0x20000) return 0;
+    pool.leader_index = 0;
+    if (!nexus_v1_hud_scene_bind_party(&hud, &pool) || hud.leader_slot != 0) return 0;
+    saved = hud;
+    pool.party[1] = 2;
+    if (nexus_v1_hud_scene_bind_party(&hud, &pool) ||
+        memcmp(&hud, &saved, sizeof(hud))) return 0;
+    pool.party[1] = 3;
+    if (nexus_v1_hud_scene_bind_party(&hud, &pool) ||
+        memcmp(&hud, &saved, sizeof(hud))) return 0;
+    return !nexus_v1_hud_scene_bind_party(NULL, &pool) &&
+        !nexus_v1_hud_scene_bind_party(&hud, NULL);
+}
+
 int main(void)
 {
     const char *menu_path = getenv("FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE");
@@ -47,6 +74,7 @@ int main(void)
     Nexus_V1_HudSceneReceipt receipt;
     size_t i;
     int result = 1, initialized = 0;
+    if (!test_party_binding()) return 1;
     if (!menu_path || !stabg_path || !capture) {
         puts("SKIP: retail HUD media and frame 300 required"); return 77;
     }
@@ -99,6 +127,27 @@ int main(void)
         fprintf(stderr, "HUD composition mismatch at %zu,%zu\n", i % NEXUS_FB_W, i / NEXUS_FB_W);
         goto done;
     }
+    {
+        Nexus_V1_ChampionPool pool = {0};
+        size_t count, leader;
+        pool.champion_count = 4;
+        for (i = 0; i < 4; ++i) {
+            pool.party[i] = (int)i;
+            pool.champions[i].alive = 1;
+        }
+        for (count = 1; count <= 4; ++count) {
+            pool.party_count = (int)count;
+            for (leader = 0; leader < count; ++leader) {
+                pool.leader_index = (int)leader;
+                if (!nexus_v1_hud_scene_bind_party(&hud, &pool) ||
+                    !nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+                    !receipt.marker.valid || receipt.marker.pixels_written <= 0 ||
+                    !receipt.composition.valid || hud.leader_slot != (int)leader ||
+                    hud.party_count != count) goto done;
+            }
+        }
+    }
+    puts("PASS: native party selection composes every supported HUD slot");
     puts("PASS: source STABG and leader marker reconstruct the retail HUD in the composed frame");
     result = 0;
 done:

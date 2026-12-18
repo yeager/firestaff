@@ -9,6 +9,15 @@ static unsigned register_word(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_ChampionPool *pool)
+{
+    if (!input || !nexus_v1_champion_party_renderable(pool)) return 0;
+    input->party_count = (size_t)pool->party_count;
+    input->leader_slot = pool->leader_index;
+    return 1;
+}
+
 int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt)
 {
