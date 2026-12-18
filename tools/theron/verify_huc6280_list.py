@@ -46,7 +46,9 @@ OPS = {0xc2: ("CLY", 1, 2), 0xd1: ("CMP (zp),Y", 2, 7),
        0xb1: ("LDA (zp),Y", 2, 7), 0x91: ("STA (zp),Y", 2, 7),
        0x0d: ("ORA abs", 3, 5), 0x2d: ("AND abs", 3, 5),
        0x3a: ("DEC A", 1, 2), 0x68: ("PLA", 1, 4), 0x48: ("PHA", 1, 3),
-       0xce: ("DEC abs", 3, 7), 0xa8: ("TAY", 1, 2)}
+       0xce: ("DEC abs", 3, 7), 0xa8: ("TAY", 1, 2), 0x49: ("EOR #", 2, 2),
+       0x29: ("AND #", 2, 2), 0x4c: ("JMP abs", 3, 4),
+       0x69: ("ADC #", 2, 2), 0x7d: ("ADC abs,X", 3, 5), 0xac: ("LDY abs", 3, 5)}
 
 class CPU(C.Structure):
     _fields_ = [("pc", C.c_uint16), ("a", C.c_uint8), ("x", C.c_uint8),
@@ -101,8 +103,10 @@ def reference(mem, c):
         nz(c, c.a)
     elif op == 0x18:
         c.p &= ~1
-    elif op in (0x65, 0x6d):
-        v, a = mem[zp(arg) if op == 0x65 else arg], c.a
+    elif op in (0x65, 0x6d, 0x69, 0x7d):
+        v = (mem[zp(arg)] if op == 0x65 else mem[arg] if op == 0x6d
+             else arg if op == 0x69 else mem[(arg+c.x) & 65535])
+        a = c.a
         total = a + v + (c.p & 1)
         result = total & 255
         c.p = ((c.p & ~0x41) | int(total > 255) |
@@ -145,6 +149,14 @@ def reference(mem, c):
     elif op == 0x5a:
         mem[0x2100 | c.sp] = c.y
         c.sp = (c.sp - 1) & 255
+    elif op == 0x29:
+        c.a &= arg
+        nz(c, c.a)
+    elif op == 0x4c:
+        c.pc = arg
+    elif op == 0x49:
+        c.a ^= arg
+        nz(c, c.a)
     elif op == 0xce:
         mem[arg] = (mem[arg] - 1) & 255
         nz(c, mem[arg])
@@ -198,6 +210,9 @@ def reference(mem, c):
         c.sp = (c.sp - 1) & 255
     elif op == 0x64:
         mem[zp(arg)] = 0
+    elif op == 0xac:
+        c.y = mem[arg]
+        nz(c, c.y)
     elif op == 0xae:
         c.x = mem[arg]
         nz(c, c.x)
@@ -253,6 +268,7 @@ unsigned last_write(uint16_t *address,uint8_t *value) {
 static bool theron_v1_scene_cold_bus_write(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v) {
 ++write_count; write_address=a; write_value=v; b->mem[a]=v; return true;
 }
+static bool loaded_item_graphics_frame(TheronV1SceneColdMappedBus *,uint8_t,unsigned,bool);
 static bool loaded_loop_mapping(TheronV1SceneColdMappedBus *b) { return b!=0; }
 static bool loaded_cd_code_matches(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,unsigned n) { return !memcmp(b->mem+a,p,n); }
 static bool dir_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t ret) {
@@ -286,6 +302,8 @@ def compile_owner(source, work, cc):
              "loaded_item_list_frame", "loaded_item_service_prefix", "loaded_item_service_loop",
              "loaded_item_return", "loaded_loop_list_stream_call", "loaded_loop_list_stream",
              )
+    if "static bool loaded_loop_list_parent(" in source:
+        names += ("loaded_loop_list_parent",)
     if "static TheronV1LoadedEntryResult loaded_loop_list_graphics_call(" in source:
         names += ("loaded_loop_list_graphics_call",)
     else:
@@ -298,6 +316,12 @@ def compile_owner(source, work, cc):
         names += ("loaded_loop_list_graphics_upload",)
     if "static TheronV1LoadedEntryResult loaded_loop_list_graphics_row(" in source:
         names += ("loaded_loop_list_graphics_row", "loaded_loop_list_graphics_row_call")
+    if "static TheronV1LoadedEntryResult loaded_loop_list_toggle_call(" in source:
+        names += ("loaded_loop_list_toggle_call", "loaded_loop_list_toggle")
+    if "static TheronV1LoadedEntryResult loaded_loop_list_toggle_result(" in source:
+        names += ("loaded_loop_list_toggle_result", "loaded_loop_list_toggle_wait")
+    if "static TheronV1LoadedEntryResult loaded_loop_toggle_service(" in source:
+        names += ("loaded_loop_toggle_service", "loaded_loop_list_dispatch_tail", "loaded_loop_list_service_resume")
     code = SHIM + "\n".join(extract(source, n) for n in names)
     code += """
 int step(uint8_t *mem,TheronV1ColdCpu *cpu,unsigned *cycles,int jp,int owner) {
@@ -308,7 +332,14 @@ uint8_t mpr[8]={0xff,0xf8,0x80,0x68,0x84,0x85,0x86,0};
 memcpy(bus.mpr,mpr,8);
 TheronV1SceneColdMappedBus *b=&bus;
 int result;
-if (owner == 13) result=GRAPHICS_UPLOAD;
+if (owner == 18) result=TOGGLE_SERVICE;
+else if (owner == 19) result=DISPATCH_TAIL;
+else if (owner == 20 || owner == 21) result=SERVICE_RESUME;
+else if (owner == 14) result=TOGGLE_CALL;
+else if (owner == 15) result=TOGGLE;
+else if (owner == 16) result=TOGGLE_RESULT;
+else if (owner == 17) result=TOGGLE_WAIT;
+else if (owner == 13) result=GRAPHICS_UPLOAD;
 else if (owner == 11) result=GRAPHICS_ROW;
 else if (owner == 12) result=GRAPHICS_ROW_CALL;
 else if (owner == 9) result=GRAPHICS_RECORD;
@@ -327,6 +358,16 @@ return result;
 
 }
 """
+    for key, name, args in (
+            ("TOGGLE_SERVICE", "loaded_loop_toggle_service", "b,cpu,cycles,jp!=0"),
+            ("DISPATCH_TAIL", "loaded_loop_list_dispatch_tail", "b,cpu,cycles,jp!=0"),
+            ("SERVICE_RESUME", "loaded_loop_list_service_resume", "b,cpu,cycles,jp!=0")):
+        code = code.replace(key, f"{name}({args})" if name in names else "-1")
+    for key, name in (("TOGGLE_CALL", "loaded_loop_list_toggle_call"),
+                      ("TOGGLE_RESULT", "loaded_loop_list_toggle_result"),
+                      ("TOGGLE_WAIT", "loaded_loop_list_toggle_wait"),
+                      ("TOGGLE", "loaded_loop_list_toggle")):
+        code = code.replace(key, f"{name}(b,cpu,cycles,jp!=0)" if name in names else "-1")
     code = code.replace("GRAPHICS_UPLOAD", "loaded_loop_list_graphics_upload(b,cpu,cycles,jp!=0)"
                         if "loaded_loop_list_graphics_upload" in names else "-1")
     code = code.replace("GRAPHICS_ROW_CALL", "loaded_loop_list_graphics_row_call(b,cpu,cycles,jp!=0)"
@@ -362,6 +403,23 @@ def frame(mem, sp, off, value):
     mem[0x2100 | ((sp + off + 1) & 255)] = value & 255
     mem[0x2100 | ((sp + off + 2) & 255)] = value >> 8
 
+def ef_frames(owner, jp, depth=0, f0=False):
+    """The EF branch has a distinct saved return from the F0 branch."""
+    if owner == "graphics-call":
+        return [(depth, (0x5c9a if jp else 0x5c18) if f0 else (0x5c9f if jp else 0x5c1d)),
+                (depth+2, 0x5d10 if jp else 0x5c8e),
+                (depth+4, 0x59e5 if jp else 0x5963),
+                (depth+6, 0x578a if jp else 0x5710), (depth+12, 0x7777)]
+    if owner == "service-call":
+        return [(0, 0x5c9f if jp else 0x5c1d), (2, 0x5d10 if jp else 0x5c8e),
+                (4, 0x59e5 if jp else 0x5963), (6, 0x578a if jp else 0x5710), (12, 0x7777)]
+    if owner == "service-resume":
+        return ef_frames("service-call", jp)
+    if owner in ("item-prefix", "item-loop", "item-return"):
+        return [(depth, 0x5cb5 if jp else 0x5c33)] + [
+            (depth+2+off, value) for off, value in ef_frames("service-call", jp)]
+    raise ValueError(f"unsupported EF owner {owner}")
+
 def verify(dll, track, edition, owners, steps):
     jp = edition == "jp"
     # This bank is read directly from the authenticated raw sectors into RAM.
@@ -372,6 +430,11 @@ def verify(dll, track, edition, owners, steps):
     image[0x4000:0x6000] = bank
     rng = random.Random(0x6280)
     for owner in owners:
+        label = owner
+        f0 = owner.endswith("-f0")
+        ef = owner.endswith("-ef") or f0
+        if ef:
+            owner = owner[:-3]
         if owner == "scan":
             base = 0x5df3 if jp else 0x5d71
             spans = [(base - 12, base + 14)]
@@ -402,6 +465,27 @@ def verify(dll, track, edition, owners, steps):
         elif owner == "graphics-row-call":
             base = 0x54fc if jp else 0x5482
             spans = [(base, base + 10)]
+        elif owner == "toggle-service":
+            base = 0x5ca7 if jp else 0x5c25
+            spans = [(base, base + 15)]
+        elif owner == "dispatch-tail":
+            base = 0x59e6 if jp else 0x5964
+            spans = [(base, base + 45)]
+        elif owner in ("service-resume", "service-resume-toggle"):
+            base = 0x5cb6 if jp else 0x5c34
+            spans = [(base, base + 27)]
+        elif owner == "toggle-call":
+            base = 0x5d0e if jp else 0x5c8c
+            spans = [(base, base + 3)]
+        elif owner == "toggle":
+            base = 0x5c88 if jp else 0x5c06
+            spans = [(base, base + 26)]
+        elif owner == "toggle-result":
+            base = 0x5d0e if jp else 0x5c8c
+            spans = [(base + 3, base + 19)]
+        elif owner == "toggle-wait":
+            base = 0x5d21 if jp else 0x5c9f
+            spans = [(base, base + 17)]
         elif owner == "graphics-upload":
             base = 0x53d8 if jp else 0x535e
             spans = [(base, base + 16)]
@@ -418,7 +502,10 @@ def verify(dll, track, edition, owners, steps):
                     "item-prefix": 3, "item-loop": 4, "item-return": 5,
                     "stream-call": 6, "stream": 7, "graphics-call": 8,
                     "graphics-record": 9, "graphics-delay": 10,
-                    "graphics-row": 11, "graphics-row-call": 12, "graphics-upload": 13}[owner]
+                    "graphics-row": 11, "graphics-row-call": 12, "graphics-upload": 13,
+                    "toggle-call": 14, "toggle": 15, "toggle-result": 16, "toggle-wait": 17,
+                    "toggle-service": 18, "dispatch-tail": 19, "service-resume": 20,
+                    "service-resume-toggle": 21}[owner]
         pcs = []
         for begin, end in spans:
             pc = begin
@@ -427,8 +514,13 @@ def verify(dll, track, edition, owners, steps):
                 if (target is not None and not (op == 0x44 and
                         ((owner == "stream-call" and target == base + 26) or
                          (owner == "graphics-record" and target == base - 12) or
-                         (owner == "graphics-row" and target == base + 8))) and not
+                         (owner == "graphics-row" and target == base + 8) or
+                         (owner == "graphics-row-call" and target == base + 16))) and not
                     (owner == "graphics-row" and op == 0xd0 and target == base - 5) and
+                    not (owner == "toggle-result" and op == 0xf0 and target == base) and
+                    not (owner == "dispatch-tail" and
+                         ((op == 0xf0 and target in (base-3, base+132)) or
+                          (op == 0xd0 and target == base+45))) and
                     not any(a <= target < b for a,b in spans)):
                     raise ValueError(f"branch outside checked region: {target:04x}")
                 if op != 0:
@@ -457,6 +549,51 @@ def verify(dll, track, edition, owners, steps):
                 frame(mem, sp, 7, 0x578a if jp else 0x5710)
                 frame(mem, sp, 13, 0x7777)
                 mem[0x2004], mem[0x2005] = rng.randrange(256), rng.randrange(256)
+            elif owner in ("toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
+                if owner == "toggle-service":
+                    frames = [(0, 0x5c9a if jp else 0x5c18), (2, 0x5d10 if jp else 0x5c8e),
+                              (4, 0x59e5 if jp else 0x5963), (6, 0x578a if jp else 0x5710), (12, 0x7777)]
+                elif owner == "dispatch-tail":
+                    frames = [(0, 0x578a if jp else 0x5710), (6, 0x7777)]
+                    ptr = 0x60f0 if i % 2 else 0x7000
+                    mem[0x2018], mem[0x2019] = ptr & 255, ptr >> 8
+                    for addr in range(ptr, ptr+256):
+                        mem[addr] = rng.randrange(256)
+                    mem[0x2008] = rng.randrange(256)
+                elif owner == "service-resume-toggle":
+                    frames = [(0, 0x5c9a if jp else 0x5c18), (2, 0x5d10 if jp else 0x5c8e),
+                              (4, 0x59e5 if jp else 0x5963), (6, 0x578a if jp else 0x5710), (12, 0x7777)]
+                else:
+                    frames = [(0, 0x5c56 if jp else 0x5bd4), (3, 0x59e2 if jp else 0x5960),
+                              (5, 0x578a if jp else 0x5710), (11, 0x7777)]
+                for off_frame, value in frames:
+                    frame(mem, sp, off_frame, value)
+                for addr in (0x2004, 0x2005, 0x4fb8, 0x4fd5, 0x4fd6, 0x4f8d, 0x4f8e):
+                    mem[addr] = rng.randrange(256)
+                for addr in range(0x4fb9, 0x50b9):
+                    mem[addr] = rng.randrange(256)
+            elif owner in ("toggle-call", "toggle", "toggle-result", "toggle-wait"):
+                off = pc-base
+                if owner == "toggle":
+                    frame(mem, sp, 0, 0x5d10 if jp else 0x5c8e)
+                    frame(mem, sp, 2, 0x59e5 if jp else 0x5963)
+                    frame(mem, sp, 4, 0x578a if jp else 0x5710)
+                    frame(mem, sp, 10, 0x7777)
+                    mem[0x4fd1], mem[0x4fd2] = rng.randrange(256), rng.randrange(256)
+                elif owner == "toggle-wait":
+                    depth = 1 if 4 <= off <= 12 else 0
+                    frame(mem, sp, depth, 0x5d15 if jp else 0x5c93)
+                    frame(mem, sp, depth+2, 0x59e5 if jp else 0x5963)
+                    frame(mem, sp, depth+4, 0x578a if jp else 0x5710)
+                    frame(mem, sp, depth+10, 0x7777)
+                    if depth:
+                        mem[0x2100 | ((sp+1) & 255)] = rng.randrange(256)
+                    mem[0x4fd4] = rng.randrange(256)
+                else:
+                    frame(mem, sp, 0, 0x59e5 if jp else 0x5963)
+                    frame(mem, sp, 2, 0x578a if jp else 0x5710)
+                    frame(mem, sp, 8, 0x7777)
+                    mem[0x222d] = rng.randrange(256)
             elif owner == "graphics-upload":
                 frame(mem, sp, 0, 0x5505 if jp else 0x548b)
                 frame(mem, sp, 3, 0x54f5 if jp else 0x547b)
@@ -477,7 +614,7 @@ def verify(dll, track, edition, owners, steps):
                     frame(mem, sp, depth, 0x5ce5 if jp else 0x5c63)
                     start_depth = depth+3
                 else:
-                    depth = 0 if off == 0 else 1
+                    depth = 0 if off == 0 or off >= 13 else 1
                     frame(mem, sp, depth, 0x54f5 if jp else 0x547b)
                     frame(mem, sp, depth+4, 0x5ce5 if jp else 0x5c63)
                     start_depth = depth+7
@@ -558,6 +695,26 @@ def verify(dll, track, edition, owners, steps):
                 frame(mem, sp, 3, 0x59e2 if jp else 0x5960)
                 frame(mem, sp, 5, 0x578a if jp else 0x5710)
                 frame(mem, sp, 11, 0x7777)
+            if ef:
+                mem = image.copy()
+                depth = (1 if pc >= base+22 else 0) if owner == "item-prefix" else (1 if owner == "item-loop" else 0)
+                if owner == "graphics-call":
+                    depth = 1 if 4 <= pc-base <= 12 else 0
+                for off, value in ef_frames(owner, jp, depth, f0):
+                    frame(mem, sp, off, value)
+                if owner in ("item-prefix", "item-loop", "graphics-call"):
+                    if depth:
+                        mem[0x2100 | ((sp+1) & 255)] = rng.randrange(256)
+                    if owner == "graphics-call":
+                        mem[0x4fd4] = rng.randrange(256)
+                    else:
+                        for addr in range(0x4fb8, 0x50b9):
+                            mem[addr] = rng.randrange(256)
+                    for addr in (0x200e, 0x200f):
+                        mem[addr] = rng.randrange(256)
+                if owner == "service-resume":
+                    for addr in range(0x4fb8, 0x50b9):
+                        mem[addr] = rng.randrange(256)
             expected = mem.copy()
             a = (image[(base - 12 + i % 26) & 65535]
                  if owner == "scan" and i % 2 == 0 else rng.randrange(256))
@@ -591,6 +748,24 @@ def verify(dll, track, edition, owners, steps):
         elif owner == "item-return":
             frames = [(0, 0x5cb5 if jp else 0x5c33), (2, 0x5c56 if jp else 0x5bd4),
                       (5, 0x59e2 if jp else 0x5960), (7, 0x578a if jp else 0x5710), (13, 0x7777)]
+        elif owner in ("toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
+            if owner == "dispatch-tail":
+                frames = [(0, 0x578a if jp else 0x5710), (6, 0x7777)]
+            elif owner == "service-resume":
+                frames = [(0, 0x5c56 if jp else 0x5bd4), (3, 0x59e2 if jp else 0x5960),
+                          (5, 0x578a if jp else 0x5710), (11, 0x7777)]
+            else:
+                frames = [(0, 0x5c9a if jp else 0x5c18), (2, 0x5d10 if jp else 0x5c8e),
+                          (4, 0x59e5 if jp else 0x5963), (6, 0x578a if jp else 0x5710), (12, 0x7777)]
+        elif owner in ("toggle-call", "toggle", "toggle-result", "toggle-wait"):
+            if owner == "toggle":
+                frames = [(0, 0x5d10 if jp else 0x5c8e), (2, 0x59e5 if jp else 0x5963),
+                          (4, 0x578a if jp else 0x5710), (10, 0x7777)]
+            elif owner == "toggle-wait":
+                frames = [(0, 0x5d15 if jp else 0x5c93), (2, 0x59e5 if jp else 0x5963),
+                          (4, 0x578a if jp else 0x5710), (10, 0x7777)]
+            else:
+                frames = [(0, 0x59e5 if jp else 0x5963), (2, 0x578a if jp else 0x5710), (8, 0x7777)]
         elif owner == "graphics-upload":
             frames = [(0, 0x5505 if jp else 0x548b), (3, 0x54f5 if jp else 0x547b),
                       (7, 0x5ce5 if jp else 0x5c63), (10, 0x5c56 if jp else 0x5bd4),
@@ -628,6 +803,8 @@ def verify(dll, track, edition, owners, steps):
                        else (0x5c53 if jp else 0x5bd1)),
                       (3, 0x59e2 if jp else 0x5960),
                       (5, 0x578a if jp else 0x5710), (11, 0x7777)]
+        if ef:
+            frames = ef_frames(owner, jp, 1 if owner == "item-loop" else 0, f0)
         for off, value in frames:
             frame(guarded, sp, off, value)
         addresses = [a for begin, end in spans for a in range(begin, end)]
@@ -655,7 +832,7 @@ def verify(dll, track, edition, owners, steps):
                 raise AssertionError(f"{edition}/{owner}: failed to reject P={flag:02x}")
         # Check the changing saved-register depth on every unwind instruction.
         unwind_checks = 0
-        if owner in ("stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload"):
+        if owner in ("stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
             for pc in pcs:
                 off = pc - base
                 if owner == "stream-call":
@@ -663,6 +840,25 @@ def verify(dll, track, edition, owners, steps):
                     chain = [(depth, 0x5c56 if jp else 0x5bd4),
                              (depth+3, 0x59e2 if jp else 0x5960),
                              (depth+5, 0x578a if jp else 0x5710), (depth+11, 0x7777)]
+                elif owner in ("toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle"):
+                    if owner == "dispatch-tail":
+                        chain = [(0, 0x578a if jp else 0x5710), (6, 0x7777)]
+                    elif owner == "service-resume":
+                        chain = [(0, 0x5c56 if jp else 0x5bd4), (3, 0x59e2 if jp else 0x5960),
+                                 (5, 0x578a if jp else 0x5710), (11, 0x7777)]
+                    else:
+                        chain = [(0, 0x5c9a if jp else 0x5c18), (2, 0x5d10 if jp else 0x5c8e),
+                                 (4, 0x59e5 if jp else 0x5963), (6, 0x578a if jp else 0x5710), (12, 0x7777)]
+                elif owner in ("toggle-call", "toggle", "toggle-result", "toggle-wait"):
+                    if owner == "toggle":
+                        chain = [(0, 0x5d10 if jp else 0x5c8e), (2, 0x59e5 if jp else 0x5963),
+                                 (4, 0x578a if jp else 0x5710), (10, 0x7777)]
+                    elif owner == "toggle-wait":
+                        d = 1 if 4 <= off <= 12 else 0
+                        chain = [(d, 0x5d15 if jp else 0x5c93), (d+2, 0x59e5 if jp else 0x5963),
+                                 (d+4, 0x578a if jp else 0x5710), (d+10, 0x7777)]
+                    else:
+                        chain = [(0, 0x59e5 if jp else 0x5963), (2, 0x578a if jp else 0x5710), (8, 0x7777)]
                 elif owner == "graphics-upload":
                     chain = [(0, 0x5505 if jp else 0x548b), (3, 0x54f5 if jp else 0x547b),
                              (7, 0x5ce5 if jp else 0x5c63), (10, 0x5c56 if jp else 0x5bd4),
@@ -673,7 +869,7 @@ def verify(dll, track, edition, owners, steps):
                         chain = [(depth, 0x5ce5 if jp else 0x5c63)]
                         d = depth+3
                     else:
-                        depth = 0 if off == 0 else 1
+                        depth = 0 if off == 0 or off >= 13 else 1
                         chain = [(depth, 0x54f5 if jp else 0x547b),
                                  (depth+4, 0x5ce5 if jp else 0x5c63)]
                         d = depth+7
@@ -739,7 +935,28 @@ def verify(dll, track, edition, owners, steps):
             wanted_writes = [(2 + (i & 1), image[0x4000+i]) for i in range(4)]
             if writes != wanted_writes or cpu.pc != (0x5506 if jp else 0x548c):
                 raise AssertionError(f"{edition}/{owner}: incorrect ordered VDC stream")
-        print(f"{edition}/{owner}: {steps} instruction comparisons and "
+        if ef:
+            for pc in pcs:
+                off = pc-base
+                depth = ((1 if off >= 22 else 0) if owner == "item-prefix" else
+                         (1 if 4 <= off <= 12 else 0) if owner == "graphics-call" else
+                         (1 if owner == "item-loop" else 0))
+                chain = ef_frames(owner, jp, depth, f0)
+                for corrupt, _ in chain:
+                    mem = image.copy()
+                    for off_frame, value in chain:
+                        frame(mem, sp, off_frame, value)
+                    mem[0x2100 | ((sp+corrupt+1) & 255)] ^= 1
+                    before = mem.copy()
+                    cpu = CPU(pc, 1, 2, 3, 0, sp)
+                    original = state(cpu)
+                    cycles = C.c_uint(999)
+                    result = dll.step((C.c_uint8 * 65536).from_buffer(mem), C.byref(cpu),
+                                      C.byref(cycles), jp, owner_id)
+                    if result != -1 or state(cpu) != original or cycles.value != 999 or mem != before:
+                        raise AssertionError(f"{edition}/{label}: failed to reject frame at {pc:04x}")
+                    unwind_checks += 1
+        print(f"{edition}/{label}: {steps} instruction comparisons and "
               f"{len(addresses) + 2 + unwind_checks} rejection checks passed")
 
 def main():
@@ -748,7 +965,7 @@ def main():
     parser.add_argument("--edition", choices=TRACK_MD5, required=True)
     parser.add_argument("--source", type=Path,
                         default=Path(__file__).resolve().parents[2] / "src/theron/theron_v1_native_loaded_entry.c")
-    parser.add_argument("--owner", choices=("all", "scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload"), default="all")
+    parser.add_argument("--owner", choices=("all", "scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef"), default="all")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--build-root", type=Path, help="existing parent for a private temporary directory")
     parser.add_argument("--steps", type=int, default=20000)
@@ -764,7 +981,7 @@ def main():
     if hashlib.md5(track).hexdigest() != TRACK_MD5[args.edition]:
         parser.error("Track 02 does not match the pinned original edition")
     source = args.source.read_text()
-    owners = ("scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload") if args.owner == "all" else (args.owner,)
+    owners = ("scan", "copy-fields", "service-call", "item-prefix", "item-loop", "item-return", "stream-call", "stream", "graphics-call", "graphics-record", "graphics-delay", "graphics-row", "graphics-row-call", "graphics-upload", "toggle-call", "toggle", "toggle-result", "toggle-wait", "toggle-service", "dispatch-tail", "service-resume", "service-resume-toggle", "service-call-ef", "item-prefix-ef", "item-loop-ef", "item-return-ef", "service-resume-ef", "graphics-call-f0", "graphics-call-ef") if args.owner == "all" else (args.owner,)
     with tempfile.TemporaryDirectory(prefix="theron-huc6280-", dir=args.build_root or Path.cwd()) as work:
         dll = compile_owner(source, work, args.cc)
         verify(dll, track, args.edition, owners, args.steps)

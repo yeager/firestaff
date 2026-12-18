@@ -26,6 +26,25 @@ static bool io_write(void *ctx,uint32_t a,uint8_t v)
     }
     return a>=0x1fe000u && a<=0x1fffffu;
 }
+static void step_list_probe(TheronV1NativeFrontend *s,unsigned *game_frames)
+{
+    TheronV1NativeFrontendResult result=theron_v1_native_frontend_step(s,200);
+    if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
+        int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+        while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+        if (result==THERON_FRONTEND_FRAME) {
+            if (theron_v1_native_frontend_game_started(s)) ++*game_frames;
+            uint8_t held=*game_frames && *game_frames<=240u ? THERON_PAD_RUN :
+                *game_frames>270u && (*game_frames-271u)%60u<20u ? THERON_PAD_I : 0;
+            assert(theron_v1_native_frontend_pad(s,held,true));
+            assert(theron_v1_native_frontend_next_frame(s));
+        }
+        return;
+    }
+    if (result!=THERON_FRONTEND_STEP)
+        fprintf(stderr,"List probe stopped result=%d pc=%04x\n",result,theron_v1_native_frontend_pc(s));
+    assert(result==THERON_FRONTEND_STEP);
+}
 static uint8_t *load(const char *path,size_t *size)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -529,6 +548,65 @@ int main(int argc,char **argv)
             assert(theron_v1_native_frontend_step(s,200)==THERON_FRONTEND_STEP);
         }
         assert(uploaded);
+        bool toggle_result=false;
+        for (steps=0;steps<5000000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5ca7u : 0x5964u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==(jp ? 0xebu : 0xf1u) &&
+                    snap.cpu.p==(jp ? 0x41u : 0x01u) && snap.cpu.a==1u &&
+                    snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==5u);
+                const uint8_t expected_jp[]={0x9a,0x5c,0x10,0x5d,0xe5,0x59,0x8a,0x57,0x60,0x12};
+                const uint8_t expected_us[]={0x10,0x57,0x60,0x12,0x27,0x8a,0x15,0x43};
+                const uint8_t *expected=jp ? expected_jp : expected_us;
+                unsigned length=jp ? sizeof expected_jp : sizeof expected_us;
+                for (unsigned i=0;i<length;i++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]==expected[i]);
+                toggle_result=true; break;
+            }
+            step_list_probe(s,&game_frames);
+        }
+        if (!toggle_result) fprintf(stderr,"Toggle probe exhausted pc=%04x frames=%u\n",
+            theron_v1_native_frontend_pc(s),game_frames);
+        assert(toggle_result);
+        bool dispatch_reached=false;
+        for (steps=0;steps<5000000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5cd1u : 0x5a56u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==(jp ? 0xebu : 0xf1u) &&
+                    snap.cpu.p==(jp ? 0x00u : 0x03u) && snap.cpu.a==(jp ? 0x67u : 0x00u) &&
+                    snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==(jp ? 0x02u : 0x01u));
+                const uint8_t expected_jp[]={0x9a,0x5c,0x10,0x5d,0xe5,0x59,0x8a,0x57,0x60,0x12};
+                const uint8_t expected_us[]={0x10,0x57,0x60,0x12};
+                const uint8_t *expected=jp ? expected_jp : expected_us;
+                unsigned length=jp ? sizeof expected_jp : sizeof expected_us;
+                for (unsigned i=0;i<length;i++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]==expected[i]);
+                dispatch_reached=true; break;
+            }
+            step_list_probe(s,&game_frames);
+        }
+        if (!dispatch_reached) fprintf(stderr,"Dispatch probe exhausted pc=%04x frames=%u\n",
+            theron_v1_native_frontend_pc(s),game_frames);
+        assert(dispatch_reached);
+        bool next_dispatch=false;
+        for (steps=0;steps<5000000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5ad8u : 0x5a56u)) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xf1u && snap.cpu.p==(jp ? 0x43u : 0x03u) &&
+                    snap.cpu.a==0u && snap.cpu.x==(jp ? 0x0cu : 0x06u) && snap.cpu.y==1u);
+                const uint8_t expected_jp[]={0x8a,0x57,0x60,0x12,0x27,0x8a,0x15,0x43};
+                const uint8_t expected_us[]={0x10,0x57,0x60,0x12,0x27,0x8a,0x15,0x43};
+                const uint8_t *expected=jp ? expected_jp : expected_us;
+                for (unsigned i=0;i<sizeof expected_jp;i++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]==expected[i]);
+                next_dispatch=true; break;
+            }
+            step_list_probe(s,&game_frames);
+        }
+        assert(next_dispatch);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1296,7 +1374,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x548cu));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5a56u));
         }
         if (idle_stage) {
 

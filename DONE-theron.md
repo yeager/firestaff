@@ -14783,3 +14783,12 @@ source delay and transfers its words to the VDC. Paired tests probe the
 upload owner with the live source bus, compare its data writes with source
 bytes and check the frontend's return registers.
 The row and record owners also have offline instruction comparisons.
+
+## 2026-12-18 — resume the list toggle and dispatch
+
+The graphics row returns through the source address helper. The list toggle
+retains its delay and joy-call frames, and the alternate service caller
+continues into the regional record dispatch. Paired live tests check the
+resulting JP and US register and stack checkpoints.
+Both toggle branches retain their source caller frames through graphics,
+stream and item-service continuations. The offline checker covers both.

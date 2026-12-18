@@ -772,6 +772,7 @@ the main bitmap asset alongside it. Both files are verified at launch.
 The offline checker compares the bounded scan, field-copy, service-call,
 item-prefix, item-loop, item-return, stream and graphics-record owners with independent HuC6280 instruction
 semantics using authenticated Track 02 bytes.
+The checker also covers both list-toggle caller paths and their return frames.
 It requires Python 3 and a C compiler on Linux or macOS.
 
 ```sh
