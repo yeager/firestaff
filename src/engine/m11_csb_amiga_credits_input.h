@@ -44,10 +44,10 @@ static inline int m11_csb_startup_credits_keydown(
     *out_input = M12_MENU_INPUT_ACCEPT;
     return 1;
 }
-/* COMMAND.C:559 maps A35M's normalized 0x1091 (Ctrl+Q) to C216.
- * INPUT.C:540-548 sets the command qualifier for Control. The
- * original A31 and A35E entrance tables have no keyboard quit. */
-static inline int m11_csb_amiga_entrance_quit_keydown(
+/* COMMAND.C:559 and 575 maps A35M's 0x1091 and F31's 0x1011
+ * to C216. INPUT.C:540-548 sets the Control qualifier. A31 and
+ * A35E have no keyboard quit in their entrance tables. */
+static inline int m11_csb_entrance_quit_keydown(
     const M11_GameViewState *view, int is_q, int control, int repeat,
     M12_MenuInput *out_input)
 {
@@ -58,8 +58,10 @@ static inline int m11_csb_amiga_entrance_quit_keydown(
         view->csbState.startup_entrance_credits_active ||
         view->csbState.startup_entrance_opening_active ||
         !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile) ||
-        profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
-    *out_input = repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_CSB_AMIGA_ENTRANCE_QUIT;
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
+    *out_input = repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT;
     return 1;
 }
 #endif

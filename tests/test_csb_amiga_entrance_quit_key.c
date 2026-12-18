@@ -40,24 +40,34 @@ int main(void) {
     view.csbBootProfile = &profile;
     view.csbState.startup_entrance_active = 1;
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
-    CHECK(m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
-    CHECK(input == M12_MENU_INPUT_CSB_AMIGA_ENTRANCE_QUIT);
-    CHECK(m11_csb_amiga_entrance_quit_keydown(&view,1,1,1,&input) && input == M12_MENU_INPUT_NONE);
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,0,0,&input));
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,0,1,0,&input));
+    CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT);
+    CHECK(m11_csb_entrance_quit_keydown(&view,1,1,1,&input) && input == M12_MENU_INPUT_NONE);
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,0,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,0,1,0,&input));
     view.csbState.startup_entrance_credits_active = 1;
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     view.csbState.startup_entrance_credits_active = 0;
     view.csbState.startup_entrance_opening_active = 1;
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     view.csbState.startup_entrance_opening_active = 0;
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     profile.variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
+    /* COMMAND.C:575 binds F31E and F31J Ctrl+Q to C216. */
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input) &&
+          input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT);
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+    CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input) &&
+          input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT);
+    CHECK(m11_csb_entrance_quit_keydown(&view,1,1,1,&input) &&
+          input == M12_MENU_INPUT_NONE);
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,0,0,&input));
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
     view.csbState.startup_entrance_active = 0;
-    CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    CHECK(!m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     {
         int phase = M11_CSB_ST_FADE_OUT, credits = 0, remaining = 0;
         unsigned step = 0;

@@ -14616,7 +14616,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
-                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                if (m11_csb_entrance_quit_keydown(gameView,
                         ev.key.key == SDLK_Q, (ev.key.mod & SDL_KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }
@@ -15429,7 +15429,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
-                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                if (m11_csb_entrance_quit_keydown(gameView,
                         ev.key.keysym.sym == SDLK_q, (ev.key.keysym.mod & KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }

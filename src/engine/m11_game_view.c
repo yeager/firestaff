@@ -51298,12 +51298,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             }
             return M11_GAME_INPUT_IGNORED;
         }
-        if (m11_csb_is_amiga_a35m_profile(csb_profile) &&
+        if ((m11_csb_is_amiga_a35m_profile(csb_profile) ||
+             m11_csb_is_fmtowns_profile(csb_profile)) &&
             state->csbState.startup_entrance_active &&
             !state->csbState.startup_entrance_credits_active &&
             !state->csbState.startup_entrance_opening_active &&
-            input == M12_MENU_INPUT_CSB_AMIGA_ENTRANCE_QUIT) {
-            /* COMMAND.C:559 / 2468 calls F0666 for A35M C216. */
+            input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) {
+            /* COMMAND.C:559,575,2468 calls F0666 for A35M/F31 C216. */
             return M11_GAME_INPUT_RETURN_TO_MENU;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
