@@ -476,7 +476,7 @@ static uint32_t ymir_rgb555_shift(uint16_t value);
 
 /* Normal backgrounds with 8x8 characters, two-word PNDs and 1x1 pages per plane.
  * Match Ymir's plane selection before reducing coordinates to a page. */
-typedef struct { uint32_t base[4]; } NormalMapBases;
+typedef struct { uint32_t base[4]; unsigned cell_shift; } NormalMapBases;
 typedef struct { unsigned x, y, dx, dy; } NormalScroll;
 
 static NormalScroll normal_scroll(const uint8_t *registers,
@@ -496,16 +496,18 @@ static NormalScroll normal_scroll(const uint8_t *registers,
 
 static NormalMapBases normal_map_bases(const uint8_t *registers,
     Nexus_V1_SaturnVdp2RegisterByteOrder order, unsigned map_register,
-    unsigned offset_shift)
+    unsigned offset_shift, unsigned cell_shift)
 {
     NormalMapBases maps;
     uint16_t offset = read_register16_ordered(registers, 0x3cU, order);
     unsigned plane;
+    maps.cell_shift = cell_shift;
     for (plane = 0; plane < 4U; ++plane) {
         uint16_t pair = read_register16_ordered(registers, map_register + (plane & 2U), order);
         unsigned map = (pair >> ((plane & 1U) ? 8U : 0U)) & 0x3fU;
-        maps.base[plane] = (((((uint32_t)(offset >> offset_shift) & 7U) << 6U) | map)
-                            << 14U) & UINT32_C(0x7ffff);
+        uint32_t index = ((((uint32_t)(offset >> offset_shift) & 7U) << 6U) | map);
+        maps.base[plane] = cell_shift ? ((index & 0xffU) << 12U) :
+            ((index << 14U) & UINT32_C(0x7ffff));
     }
     return maps;
 }
@@ -513,8 +515,29 @@ static NormalMapBases normal_map_bases(const uint8_t *registers,
 static uint32_t normal_name_address(const NormalMapBases *maps, unsigned x, unsigned y)
 {
     unsigned plane = ((x >> 9U) & 1U) | (((y >> 9U) & 1U) << 1U);
-    unsigned tile = (((y >> 3U) & 63U) * 64U) + ((x >> 3U) & 63U);
+    unsigned bits = 6U - maps->cell_shift;
+    unsigned mask = (1U << bits) - 1U;
+    unsigned tile = (((y >> (3U + maps->cell_shift)) & mask) << bits) |
+                    ((x >> (3U + maps->cell_shift)) & mask);
     return (maps->base[plane] + tile * 4U) & UINT32_C(0x7ffff);
+}
+
+/* Two-word character names address 32-byte cells. A 16x16 pattern has
+ * four cells, and 8bpp cells occupy two consecutive address units. */
+static uint8_t normal_character_pixel(const uint8_t *vram, unsigned charno,
+    unsigned attr, unsigned x, unsigned y, unsigned cell_shift, unsigned bpp)
+{
+    unsigned size = 8U << cell_shift;
+    unsigned px = x & (size - 1U), py = y & (size - 1U);
+    unsigned cell, address, value;
+    if (attr & 0x4000U) px = size - 1U - px;
+    if (attr & 0x8000U) py = size - 1U - py;
+    cell = (px >> 3U) + 2U * (py >> 3U);
+    address = (((charno + (cell << (bpp == 8U ? 1U : 0U))) << 5U) +
+        (py & 7U) * (bpp == 8U ? 8U : 4U) +
+        ((px & 7U) >> (bpp == 8U ? 0U : 1U))) & 0x7ffffU;
+    value = vram[address];
+    return (uint8_t)(bpp == 8U ? value : ((px & 1U) ? value & 15U : value >> 4U));
 }
 
 static int decode_verified_nbg2_tilemap_plane(
@@ -558,14 +581,14 @@ static int decode_verified_nbg2_tilemap_plane(
     ramctl = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET);
     cram_mode = (ramctl >> 12U) & 3U;
     if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U || (NBG2_REG(0x22U) & 4U) ||
-        chctlb != 0x0002U || pncnc != 0x0000U || cram_mode >= 2U ||
+        (chctlb & ~1U) != 0x0002U || pncnc != 0x0000U || cram_mode >= 2U ||
         (plsz & 0x0030U) != 0U ||
         (NBG2_REG(0xfaU) & 7U) != 4U) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
     /* The map base returned in the receipt is the unscrolled plane A base. */
-    maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U);
+    maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U, chctlb & 1U);
     map_base = maps.base[0];
     scroll_x = NBG2_REG(0x90U) & 0x7ffU;
     scroll_y = NBG2_REG(0x92U) & 0x7ffU;
@@ -576,10 +599,9 @@ static int decode_verified_nbg2_tilemap_plane(
     receipt.pnd_size_two_words = 1;
     receipt.colour_code_256 = 1;
     receipt.name_table_vram_offset = (int)map_base;
-    receipt.map_page_columns = 64;
-    receipt.map_page_rows = 64;
-    receipt.visible_columns = (int)((NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + (scroll_x & 7U) + 7U) / 8U);
-    receipt.visible_rows = (int)((NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT + (scroll_y & 7U) + 7U) / 8U);
+    receipt.map_page_columns = receipt.map_page_rows = 64 >> maps.cell_shift;
+    receipt.visible_columns = (int)((NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + (scroll_x & ((8U << maps.cell_shift) - 1U)) + (8U << maps.cell_shift) - 1U) / (8U << maps.cell_shift));
+    receipt.visible_rows = (int)((NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT + (scroll_y & ((8U << maps.cell_shift) - 1U)) + (8U << maps.cell_shift) - 1U) / (8U << maps.cell_shift));
     for (y = 0U; y < NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT; ++y) {
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
             unsigned int sx = x + scroll_x, sy = y + scroll_y;
@@ -588,19 +610,12 @@ static int decode_verified_nbg2_tilemap_plane(
                 vdp2_vram + map_offset, register_byte_order);
             uint16_t charno = read_vram16_ordered(
                 vdp2_vram + map_offset + 2U, register_byte_order);
-            uint32_t char_base = ((uint32_t)(charno & 0x7fffU) << 5U) &
-                UINT32_C(0x7ffff);
-            unsigned int px = sx & 7U;
-            unsigned int py = sy & 7U;
-            uint32_t pixel_offset;
             uint32_t cram_index;
             uint8_t index;
             size_t destination = (size_t)y *
                 NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH + x;
-            if ((attr & 0x4000U) != 0U) px = 7U - px;
-            if ((attr & 0x8000U) != 0U) py = 7U - py;
-            pixel_offset = (char_base + py * 8U + px) & UINT32_C(0x7ffff);
-            index = vdp2_vram[pixel_offset];
+            index = normal_character_pixel(vdp2_vram, charno & 0x7fffU, attr,
+                                          sx, sy, maps.cell_shift, 8U);
             plane->index_buffer[destination] = index;
             if (index == 0U) {
                 ++receipt.transparent_pixels;
@@ -690,7 +705,7 @@ static int decode_verified_nbg0_bitmap_plane(
     cram_mode = (NBG0_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET) >> 12U) & 3U;
     if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
         (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
-        (chctla & ~0x000cU) != 0x1013U || (bmpna & 0x30U) != 0U || (mpofn & ~0x0777U) != 0U ||
+        (chctla & ~0x310cU) != 0x0013U || (bmpna & 0x30U) != 0U || (mpofn & ~0x0777U) != 0U ||
         cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
         (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x72U) & 0xffU) ||
         (NBG0_REG(0x74U) & 0xf800U) || (NBG0_REG(0x76U) & 0xffU) ||
@@ -808,7 +823,7 @@ static int decode_verified_nbg1_tilemap_plane(
     if (NBG1_REG(0x00U) != 0x8000U || (NBG1_REG(0x22U) & 2U) || (bgon & 0x0002U) == 0U ||
         (bgon & 0x0200U) != 0U || (bgon & ~0x1f3fU) != 0U || (chctla & 0x0200U) != 0U ||
         (bgon & 0x0030U) == 0x0030U || (scrctl & 0x0f00U) != 0U ||
-        (chctla & 0x0100U) != 0U || bpp == 0 || cram_mode >= 2 ||
+        bpp == 0 || cram_mode >= 2 ||
         pncn1 != 0U || (plsz & 0x000cU) != 0U ||
         (NBG1_REG(0xf8U) & 0x0700U) != 0x0400U ||
         (NBG1_REG(0x80U) & 0xf800U) || (NBG1_REG(0x82U) & 0xffU) ||
@@ -818,7 +833,8 @@ static int decode_verified_nbg1_tilemap_plane(
         (NBG1_REG(0x8eU) & 0xffU) || (!NBG1_REG(0x88U) && !NBG1_REG(0x8aU)) ||
         (!NBG1_REG(0x8cU) && !NBG1_REG(0x8eU)))
         return 0;
-    maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U);
+    maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U,
+                            (chctla >> 8U) & 1U);
     scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
     memset(plane, 0, sizeof(*plane));
     receipt.registers_verified = 1;
@@ -828,31 +844,25 @@ static int decode_verified_nbg1_tilemap_plane(
     receipt.nbg1_enabled = (bgon & 0x0002U) != 0U;
     receipt.bits_per_pixel = bpp;
     receipt.name_table_vram_offset = (int)maps.base[0];
-    receipt.map_page_columns = receipt.map_page_rows = 64;
-    receipt.visible_columns = (int)(((scroll.x + 319U * scroll.dx) >> 11U) -
-                                    (scroll.x >> 11U) + 1U);
-    receipt.visible_rows = (int)(((scroll.y + 223U * scroll.dy) >> 11U) -
-                                 (scroll.y >> 11U) + 1U);
+    receipt.map_page_columns = receipt.map_page_rows = 64 >> maps.cell_shift;
+    receipt.visible_columns = (int)(((scroll.x + 319U * scroll.dx) >> (11U + maps.cell_shift)) -
+                                    (scroll.x >> (11U + maps.cell_shift)) + 1U);
+    receipt.visible_rows = (int)(((scroll.y + 223U * scroll.dy) >> (11U + maps.cell_shift)) -
+                                 (scroll.y >> (11U + maps.cell_shift)) + 1U);
     for (y = 0; y < 224; ++y) for (x = 0; x < 320; ++x) {
         unsigned sx = (scroll.x + x * scroll.dx) >> 8U;
         unsigned sy = (scroll.y + y * scroll.dy) >> 8U;
-        unsigned tile = ((sy >> 3U) & 127U) * 128U + ((sx >> 3U) & 127U);
+        unsigned tile_mask = (128U >> maps.cell_shift) - 1U;
+        unsigned tile = ((sy >> (3U + maps.cell_shift)) & tile_mask) * 128U +
+                        ((sx >> (3U + maps.cell_shift)) & tile_mask);
         uint32_t ma = normal_name_address(&maps, sx, sy);
         uint16_t attr = read_vram16_ordered(vdp2_vram + ma, register_byte_order);
         uint16_t charno = read_vram16_ordered(vdp2_vram + ma + 2U, register_byte_order);
-        unsigned int px = sx & 7U, py = sy & 7U;
-        uint32_t ca = ((uint32_t)(charno & 0x7fffU) << 5U) & 0x7ffffU;
         uint8_t index;
         size_t dst = (size_t)y * 320U + x;
         if (!visited[tile]) { visited[tile] = 1U; ++receipt.tiles_decoded; }
-        if (attr & 0x4000U) px = 7U - px;
-        if (attr & 0x8000U) py = 7U - py;
-        if (bpp == 4) {
-            uint8_t packed = vdp2_vram[(ca + py * 4U + (px >> 1U)) & 0x7ffffU];
-            index = (uint8_t)((px & 1U) == 0U ? packed >> 4U : packed & 0x0fU);
-        } else {
-            index = vdp2_vram[(ca + py * 8U + px) & 0x7ffffU];
-        }
+        index = normal_character_pixel(vdp2_vram, charno & 0x7fffU, attr,
+                                      sx, sy, maps.cell_shift, (unsigned)bpp);
         {
             uint32_t cram_index = bpp == 4
                 ? ((uint32_t)(attr & 0x7fU) * 16U + index)
@@ -1086,7 +1096,7 @@ static int compose_verified_priority_stack(
     cram_mode = (ramctl >> 12U) & 3U;
     if (cram_mode >= 2U ||
         STACK_REG(0x00U) != 0x8000U || STACK_REG(0x20U) != 0x0007U ||
-        (STACK_REG(0x28U) & ~0x000cU) != 0x1013U || STACK_REG(0x2aU) != 0x0002U ||
+        (STACK_REG(0x28U) & ~0x310cU) != 0x0013U || (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
         (STACK_REG(0x2cU) & ~7U) != 0U || STACK_REG(0x32U) != 0U ||
         STACK_REG(0x34U) != 0U || STACK_REG(0x3aU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
@@ -1125,9 +1135,11 @@ static int compose_verified_priority_stack(
     receipt.registers_verified = receipt.vdp1_framebuffer_verified = 1;
     receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.pixel_priority_stack_verified = 1;
-    nbg1_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U);
+    nbg1_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x44U, 4U,
+                                 (STACK_REG(0x28U) >> 8U) & 1U);
     nbg1_scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
-    nbg2_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U);
+    nbg2_maps = normal_map_bases(vdp2_registers, register_byte_order, 0x48U, 8U,
+                                 STACK_REG(0x2aU) & 1U);
     nbg2_scroll_x = STACK_REG(0x90U) & 0x7ffU;
     nbg2_scroll_y = STACK_REG(0x92U) & 0x7ffU;
 
@@ -1307,8 +1319,9 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     if (!compose_verified_priority_stack(plane, fbs,
             NEXUS_V1_SATURN_VDP1_VRAM_BYTES, input->vram, input->vram_size,
             input->cram, input->cram_size, input->registers, input->registers_size,
-            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1, &stack_receipt))
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1, &stack_receipt)) {
         goto done;
+    }
     memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
     result.valid = 1;
     result.vdp1_rgb_pixels = stack_receipt.vdp1_rgb_pixels;
