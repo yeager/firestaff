@@ -79,6 +79,50 @@ static void check_live_snapshot(const TheronV1NativeFrontend *s)
     assert(theron_v1_native_frontend_pc(s)==pc);
     assert(theron_v1_native_frontend_master(s)==master);
 }
+/* Exercise both flag branches against copies of the live source state.
+ * The original session remains untouched. */
+static void check_list_choice_paths(const TheronV1NativeSnapshot *snap,
+    const TheronV1SceneColdBusStorage *storage,bool jp)
+{
+    uint8_t *main=malloc(storage->main_size), *cd=malloc(storage->cd_size);
+    assert(main && cd);
+    for (unsigned flags=0;flags<4;flags++) {
+        memcpy(main,storage->main_ram,storage->main_size);
+        memcpy(cd,storage->cd_ram,storage->cd_size);
+        TheronV1SceneColdBusStorage copy=*storage;
+        copy.main_ram=main; copy.cd_ram=cd;
+        TheronV1SceneColdMappedBus bus;
+        assert(theron_v1_scene_cold_bus_bind(&bus,&copy,snap->mpr,false));
+        main[8]=(uint8_t)((main[8]&~0x50u) | ((flags&1u) ? 0x10u : 0u) |
+            ((flags&2u) ? 0x40u : 0u));
+        TheronV1ColdCpu cpu=snap->cpu;
+        bool returned=false, read=false;
+        unsigned i;
+        for (i=0;i<32u;i++) {
+            if (cpu.pc==(jp ? 0x5adbu : 0x5a59u)) {
+                assert(cpu.a==((flags&2u) ? 1u : (flags&1u) ? 0u : 0xffu));
+                returned=true;
+            }
+            if (cpu.pc==(jp ? 0x59fau : 0x5978u) ||
+                cpu.pc==(jp ? 0x5b86u : 0x5b04u)) break;
+            if (cpu.pc==(jp ? 0x5b74u : 0x5af2u)) read=true;
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        }
+        assert(i<32u && returned);
+        assert(read==((flags&3u)!=0u));
+        assert(cpu.pc==(read ? (jp ? 0x5b86u : 0x5b04u) : (jp ? 0x59fau : 0x5978u)));
+        if (read) {
+            uint8_t sp=cpu.sp;
+            assert(main[0x100u+(uint8_t)(sp+1u)]==(jp ? 0xedu : 0x6bu));
+            assert(main[0x100u+(uint8_t)(sp+2u)]==(jp ? 0x5au : 0x5au));
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cpu.pc==(jp ? 0x5b87u : 0x5b05u) && cycles==2u);
+        }
+    }
+    free(main); free(cd);
+}
 /* Probe both outcomes using the live source bytes and stack. Only the
  * condition flag is varied, so the game data remains unchanged. */
 static void check_list_branch(const TheronV1NativeSnapshot *snap,
@@ -607,6 +651,62 @@ int main(int argc,char **argv)
             step_list_probe(s,&game_frames);
         }
         assert(next_dispatch);
+        bool flag_test=false, flag_return=false, skipped=false;
+        for (steps=0;steps<5000000u;steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==(jp ? 0x5b9du : 0x5b1bu) && !flag_test) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.sp==0xefu && (ram[8]&0x50u)==0u);
+                assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==(jp ? 0xdau : 0x58u));
+                assert(ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x5au);
+                check_list_choice_paths(&snap,&c.storage,jp);
+                flag_test=true;
+            }
+            if (pc==(jp ? 0x5adbu : 0x5a59u) && !flag_return) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                assert(snap.cpu.a==0xffu && snap.cpu.sp==0xf1u);
+                flag_return=true;
+            }
+            if (pc==(jp ? 0x59fau : 0x5978u)) { skipped=true; break; }
+            step_list_probe(s,&game_frames);
+        }
+        assert(flag_test && flag_return && skipped);
+        const uint16_t selected_path[]={jp ? 0x5a6du : 0x59ebu,
+            jp ? 0x5a95u : 0x5a13u, jp ? 0x5aaeu : 0x5a2cu,
+            jp ? 0x5b86u : 0x5b04u, jp ? 0x5ab5u : 0x5a33u,
+            jp ? 0x5a7au : 0x59f8u};
+        unsigned selected_index=0;
+        for (steps=0;steps<5000000u && selected_index<sizeof selected_path/sizeof selected_path[0];steps++) {
+            uint16_t pc=theron_v1_native_frontend_pc(s);
+            if (pc==selected_path[selected_index]) {
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                const uint8_t expected_sp[]={0xf1,0xef,0xeb,0xe9,0xed,0xf1};
+                const uint8_t expected_p_jp[]={0x40,0x43,0x41,0x41,0x80,0x81};
+                const uint8_t expected_p_us[]={0x00,0x03,0x01,0x01,0x80,0x81};
+                const uint8_t expected_a[]={0x30,0x00,0x60,0x60,0x00,0xff};
+                const uint8_t expected_y[]={0x00,0x01,0x01,0x01,0xa5,0xa5};
+                const uint8_t stack_jp[][6]={{0x8a,0x57},{0x79,0x5a},
+                    {0x9d,0x5a,0x60,0xa5},{0xb0,0x5a,0x9d,0x5a,0x60,0xa5},
+                    {0xac,0x5a,0x79,0x5a},{0x8a,0x57}};
+                const uint8_t stack_us[][6]={{0x10,0x57},{0xf7,0x59},
+                    {0x1b,0x5a,0x60,0xa5},{0x2e,0x5a,0x1b,0x5a,0x60,0xa5},
+                    {0x2a,0x5a,0xf7,0x59},{0x10,0x57}};
+                const unsigned stack_size[]={2,2,4,6,4,2};
+                assert(snap.mpr[2]==0x80u && snap.mpr[3]==0x68u &&
+                    snap.cpu.sp==expected_sp[selected_index] &&
+                    snap.cpu.p==(jp ? expected_p_jp[selected_index] : expected_p_us[selected_index]) &&
+                    snap.cpu.a==expected_a[selected_index] &&
+                    snap.cpu.x==(selected_index>=4u ? 0x60u : jp ? 0x0cu : 0x06u) &&
+                    snap.cpu.y==expected_y[selected_index]);
+                for (unsigned j=0;j<stack_size[selected_index];j++)
+                    assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+j)]==
+                        (jp ? stack_jp : stack_us)[selected_index][j]);
+                ++selected_index;
+                if (selected_index==sizeof selected_path/sizeof selected_path[0]) break;
+            }
+            step_list_probe(s,&game_frames);
+        }
+        assert(selected_index==sizeof selected_path/sizeof selected_path[0]);
         theron_v1_native_frontend_close(s);
         free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;
@@ -1374,7 +1474,7 @@ int main(int argc,char **argv)
                     rejected_mpr2,rejected_mpr3);
             assert(idle_long_index==idle_long_count);
             assert(result==THERON_FRONTEND_BOUNDARY &&
-                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5a56u));
+                theron_v1_native_frontend_pc(s)==(jp ? 0xf1bau : 0x5711u));
         }
         if (idle_stage) {
 

@@ -14792,3 +14792,10 @@ continues into the regional record dispatch. Paired live tests check the
 resulting JP and US register and stack checkpoints.
 Both toggle branches retain their source caller frames through graphics,
 stream and item-service continuations. The offline checker covers both.
+
+## 2026-12-18 — return the selected list result
+
+The regional flag test selects the list operation from live source data.
+The selected record path preserves the list pointer across the read and
+result helper, then restores it to the caller. Paired frontend tests exercise
+the live selection and all four flag combinations on isolated state copies.

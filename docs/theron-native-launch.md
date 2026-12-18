@@ -773,6 +773,9 @@ The offline checker compares the bounded scan, field-copy, service-call,
 item-prefix, item-loop, item-return, stream and graphics-record owners with independent HuC6280 instruction
 semantics using authenticated Track 02 bytes.
 The checker also covers both list-toggle caller paths and their return frames.
+The regional selection and flag-test owners retain their source caller frames.
+The selected-record path reads its source fields and restores the list pointer
+before returning its result to the outer caller.
 It requires Python 3 and a C compiler on Linux or macOS.
 
 ```sh
