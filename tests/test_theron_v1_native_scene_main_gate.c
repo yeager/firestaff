@@ -28,6 +28,18 @@ static void test(const char *path,const char *md5,bool jp)
     assert(!theron_v1_native_scene_main_read(media,(size_t)len,"00000000000000000000000000000000",&source));
     media[0]^=1;
     assert(!theron_v1_native_scene_main_read(media,(size_t)len,md5,&source));
+    media[0]^=1;
+    unsigned prefix=jp ? 0x4210u : 0x4213u, refresh=jp ? 0x5d7bu : 0x5d7du;
+    bool iso=!strcmp(md5,THERON_TRACK02_MD5_JP_ISO) || !strcmp(md5,THERON_TRACK02_MD5_US_ISO);
+    uint8_t prefix_code[13], refresh_code[16];
+    for (unsigned j=0;j<sizeof prefix_code+sizeof refresh_code;j++) {
+        unsigned pc=j<sizeof prefix_code ? prefix+j : refresh+j-sizeof prefix_code;
+        size_t user=(jp?0x81800u:0x82000u)+(pc&8191u);
+        size_t raw=iso ? user-(jp?224u:225u)*2048u : user/2048u*2352u+16u+user%2048u;
+        assert(raw<(size_t)len);
+        if (j<sizeof prefix_code) prefix_code[j]=media[raw];
+        else refresh_code[j-sizeof prefix_code]=media[raw];
+    }
     free(media);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
@@ -35,6 +47,8 @@ static void test(const char *path,const char *md5,bool jp)
     memcpy(cd+(source.wait_pc&8191u),source.wait,sizeof source.wait);
     memcpy(cd+(source.display_pc&8191u),source.display,sizeof source.display);
     memcpy(cd+(source.mapper_pc&8191u),source.mapper,sizeof source.mapper);
+    memcpy(cd+(prefix&8191u),prefix_code,sizeof prefix_code);
+    memcpy(cd+(refresh&8191u),refresh_code,sizeof refresh_code);
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
         .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x84,0};
@@ -53,9 +67,13 @@ static void test(const char *path,const char *md5,bool jp)
         if (r==THERON_NATIVE_MAIN_CALL) {
             ++calls;
             if (calls==1) assert(cpu.pc==0x411f);
-            if (calls==2) assert(cpu.pc==(jp ? 0x4210 : 0x4213));
+            if (calls==2) {
+                assert(cpu.pc==(jp ? 0x45dd : 0x45e3));
+                assert(ram[0x36]==0xff && ram[0x37]==0xff);
+            }
             if (calls==3) { assert(cpu.pc==(jp ? 0x47d3 : 0x47d9)); assert(ram[0x44]==0xff); }
             service_return(&bus,&cpu);
+            if (calls==2) cpu.pc+=2; /* Wrapper skips the inline $C141 descriptor. */
         }
         if (r==THERON_NATIVE_MAIN_CALL_A097) {
             assert(cpu.pc==0xa097 && bus.mpr[5]==0x70 && cpu.sp==0xfb);

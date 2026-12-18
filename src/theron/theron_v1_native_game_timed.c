@@ -1219,17 +1219,18 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     }
     if (g->scene_main_active) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
-        if (!theron_v1_host_line_clock_can_advance(t->audio->line,7u*ratio,budget))
+        unsigned limit=(cpu->pc==0x4210u || cpu->pc==0x4213u) ? 29u : 7u;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,limit*ratio,budget))
             goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
-        if (theron_v1_adpcm_schedule_advance(&probe,7u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+        if (theron_v1_adpcm_schedule_advance(&probe,limit*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
             goto fault;
         uint8_t p=cpu->p,sp=cpu->sp;
         uint16_t pc=cpu->pc;
         unsigned cycles=0;
         TheronV1NativeSceneMainResult r=theron_v1_native_scene_main_step(
             &g->scene_main_source,&t->host->bus,cpu,&cycles);
-        if (r==THERON_NATIVE_MAIN_INVALID || !cycles || cycles>7u) goto fault;
+        if (r==THERON_NATIVE_MAIN_INVALID || !cycles || cycles>limit) goto fault;
         if (r==THERON_NATIVE_MAIN_CALL && cpu->pc==0x411fu && g->scene_init_enabled) {
             g->scene_main_active=false;
             g->scene_init_active=true;
@@ -1237,9 +1238,18 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             g->scene_init=(TheronV1NativeMainInit){0};
             g->scene_init_outer_pc=(uint16_t)(pc+3u);
             g->scene_init_outer_sp=sp;
+        } else if (r==THERON_NATIVE_MAIN_CALL &&
+            (pc==0x5d85u || pc==0x5d87u) && cpu->pc==g->scene_init_source.wrapper_pc &&
+            g->scene_init_enabled) {
+            g->scene_main_active=false;
+            g->scene_init_active=true;
+            g->scene_init_subphase=0;
+            g->scene_init=(TheronV1NativeMainInit){.active=true,.saved_mpr=t->host->bus.mpr[6]};
+            g->scene_init_outer_pc=(uint16_t)(pc+5u);
+            g->scene_init_outer_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_CALL) {
             g->scene_main_waiting=true;
-            g->scene_main_resume_pc=(uint16_t)(pc+3u);
+            g->scene_main_resume_pc=(uint16_t)(pc+((pc==0x5d85u || pc==0x5d87u) ? 5u : 3u));
             g->scene_main_resume_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_CALL_A097) g->scene_main_active=false;
         g->previous_p=p;

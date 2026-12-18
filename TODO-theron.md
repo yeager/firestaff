@@ -3696,3 +3696,8 @@ cold start against the original game.
 
 Continue after the world-choice item-service prefix and verify the native
 dungeon view and movement from keyboard and mouse.
+
+## 2026-12-18 — continue the cold main initializer
+
+Trace the remaining main-gate calls and far-call continuations from a native
+cold start through dungeon scanout and interactive movement.

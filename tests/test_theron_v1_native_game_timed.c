@@ -654,6 +654,8 @@ int main(int argc,char **argv)
      * JSR operands. External service bodies are owned by the caller. */
     TheronV1NativeSceneMainSource main_gate={0};
     assert(theron_v1_native_scene_main_read(t2,n2,argv[2],&main_gate));
+    project(&host->bus,t2,n2,jp,iso,0x68,jp?0x4210u:0x4213u,13,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,jp?0x5d7bu:0x5d7du,16,2);
     for (unsigned i=0;i<sizeof main_gate.main;i++)
         assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x4050u+i),main_gate.main[i]));
     for (unsigned i=0;i<sizeof main_gate.wait;i++)
@@ -700,7 +702,7 @@ int main(int argc,char **argv)
         if (mr==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
             ++main_calls;
             if (main_calls==1) assert(host->cpu.pc==0x411f);
-            if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
+            if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x45dd : 0x45e3));
             if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
             assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
             uint64_t paused=timed->audio->line->master.elapsed_master;
@@ -714,6 +716,7 @@ int main(int argc,char **argv)
             ++host->cpu.sp;
             assert(theron_v1_scene_cold_bus_read(&host->bus,0x2100u|host->cpu.sp,&hi));
             host->cpu.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u);
+            if (main_calls==2) host->cpu.pc+=2; /* Inline far-call descriptor. */
             assert(theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
         } else if (mr==THERON_NATIVE_GAME_TIMED_FRAME)
             assert(theron_v1_cold_stage2_timed_next_frame(timed));

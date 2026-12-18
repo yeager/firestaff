@@ -15150,3 +15150,8 @@ nested caller frames through $5B70/$5AEE.
 The world-choice caller now enters the next item service with its live nested
 return frames. The regional replay checks 33 milestones through the service
 prefix.
+
+The main gate owns the source-qualified $4210/$4213 cold prefix and
+$5D7B/$5D7D refresh. It routes the inline far-call descriptor to the
+existing initializer with the caller frame preserved. Bounded gate and
+timed tests cover original media.

@@ -31,6 +31,20 @@ bool theron_v1_native_scene_main_read(const uint8_t *track,size_t size,
         s.display[1]!=8 || s.display[2]!=0x20 || s.display[3]!=(uint8_t)s.mapper_pc ||
         s.display[4]!=(uint8_t)(s.mapper_pc>>8) || s.display[5]!=0x20 ||
         s.display[6]!=0x97 || s.display[7]!=0xa0) return false;
+    /* The main-loop initializer calls a different bank-$68 routine from
+     * the similarly addressed cold loader. Authenticate both spans. */
+    unsigned prefix=jp ? 0x4210u : 0x4213u;
+    unsigned refresh=jp ? 0x5d7bu : 0x5d7du;
+    unsigned wrapper=jp ? 0x45ddu : 0x45e3u;
+    const uint8_t prefix_code[]={0x73,0x40,0x20,0x45,0x20,0x02,0x00,
+        0xa2,0xff,0xc2,0x4c,(uint8_t)refresh,(uint8_t)(refresh>>8)};
+    const uint8_t refresh_code[]={0xa9,0xff,0x8d,0x36,0x20,0xa9,0xff,0x8d,0x37,0x20,
+        0x20,(uint8_t)wrapper,(uint8_t)(wrapper>>8),0x41,0xc1,0x60};
+    uint8_t actual[sizeof refresh_code];
+    if (!scene_media_copy_user(track,size,md5,base+(prefix&8191u),actual,sizeof prefix_code) ||
+        memcmp(actual,prefix_code,sizeof prefix_code) ||
+        !scene_media_copy_user(track,size,md5,base+(refresh&8191u),actual,sizeof refresh_code) ||
+        memcmp(actual,refresh_code,sizeof refresh_code)) return false;
     s.tag=TAG; *out=s; return true;
 }
 
@@ -72,6 +86,11 @@ bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *s,
 {
     if (!s || s->tag!=TAG || !b || !b->bound || b->mpr[2]!=0x68u ||
         b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[7]!=0) return false;
+    unsigned prefix=s->display_pc==0x4222u ? 0x4210u : 0x4213u;
+    unsigned refresh=s->display_pc==0x4222u ? 0x5d7bu : 0x5d7du;
+    if (pc==prefix || pc==prefix+7u || pc==prefix+9u || pc==prefix+10u ||
+        pc==refresh || pc==refresh+2u || pc==refresh+5u ||
+        pc==refresh+7u || pc==refresh+10u || pc==refresh+15u) return true;
     switch (pc) {
     case 0x4050: case 0x4053: case 0x4056: case 0x4058: case 0x405a:
     case 0x405d: case 0x4060: case 0x4062: case 0x4064: case 0x4067:
@@ -106,7 +125,45 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
     uint8_t v,lo,hi;
     TheronV1NativeSceneMainResult result=THERON_NATIVE_MAIN_STEP;
 #define NEED(x) do { if (!(x)) return THERON_NATIVE_MAIN_INVALID; } while (0)
-    if (c.pc>=s->wait_pc && c.pc<=s->wait_pc+11u) {
+    unsigned prefix=s->display_pc==0x4222u ? 0x4210u : 0x4213u;
+    unsigned refresh=s->display_pc==0x4222u ? 0x5d7bu : 0x5d7du;
+    if (c.pc>=prefix && c.pc<=prefix+10u) {
+        const uint8_t code[]={0x73,0x40,0x20,0x45,0x20,0x02,0x00,
+            0xa2,0xff,0xc2,0x4c,(uint8_t)refresh,(uint8_t)(refresh>>8)};
+        NEED(matches(b,(uint16_t)prefix,code,sizeof code));
+        switch (c.pc-prefix) {
+        case 0: {
+            /* TII preserves registers through the hardware stack. */
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            for (unsigned j=0;j<2u;j++) {
+                NEED(rd(b,(uint16_t)(0x2040u+j),&v));
+                NEED(wr(b,(uint16_t)(0x2045u+j),v));
+            }
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            c.pc+=7; n=29; break;
+        }
+        case 7: c.x=0xff; nz(&c,c.x); c.pc+=2; n=2; break;
+        case 9: c.y=0; ++c.pc; n=2; break; /* CLY does not affect P */
+        case 10: c.pc=(uint16_t)refresh; n=4; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=refresh && c.pc<=refresh+15u) {
+        unsigned wrapper=s->display_pc==0x4222u ? 0x45ddu : 0x45e3u;
+        const uint8_t code[]={0xa9,0xff,0x8d,0x36,0x20,0xa9,0xff,0x8d,0x37,0x20,
+            0x20,(uint8_t)wrapper,(uint8_t)(wrapper>>8),0x41,0xc1,0x60};
+        NEED(matches(b,(uint16_t)refresh,code,sizeof code));
+        switch (c.pc-refresh) {
+        case 0: case 5: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 2: case 7:
+            NEED(wr(b,c.pc-refresh==2u ? 0x2036 : 0x2037,c.a));
+            c.pc+=3; n=5; break;
+        case 10: NEED(call(b,&c,(uint16_t)wrapper)); n=7;
+            result=THERON_NATIVE_MAIN_CALL; break;
+        case 15: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=s->wait_pc && c.pc<=s->wait_pc+11u) {
         NEED(matches(b,s->wait_pc,s->wait,sizeof s->wait));
         switch (c.pc-s->wait_pc) {
         case 0: NEED(push(b,&c,(uint8_t)(c.p|0x10u))); ++c.pc; n=3; break;
@@ -156,7 +213,8 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
     case 0x4056: NEED(rd(b,0x2044,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
     case 0x4058: c.pc=(c.p&0x80u) ? 0x4064 : 0x405a; n=(c.p&0x80u) ? 4 : 2; break;
     case 0x405a: NEED(call(b,&c,main_target(s,0x405a))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
-    case 0x405d: NEED(call(b,&c,main_target(s,0x405d))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
+    case 0x405d: NEED(main_target(s,0x405d)==prefix);
+        NEED(call(b,&c,(uint16_t)prefix)); n=7; break;
     case 0x4060: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0x4062: NEED(wr(b,0x2044,c.a)); c.pc+=2; n=4; break;
     case 0x4064: NEED(call(b,&c,main_target(s,0x4064))); n=7; result=THERON_NATIVE_MAIN_CALL; break;

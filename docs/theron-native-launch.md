@@ -1106,3 +1106,10 @@ The bounded command tail also covers the source-qualified $CD8F–$CDAB
 branches and $C23F/$5332/$5337 calls. Its original-media tests exercise
 constructed entry states. The called routines still require integration
 with the cold-start path.
+
+## Main-loop cold prefix
+
+The main gate authenticates and executes the JP $4210 / US $4213 transfer,
+the $5D7B/$5D7D refresh, and its $45DD/$45E3 initializer call. The timed
+owner preserves the inline $C141 descriptor and resumes at the source return.
+The bounded tests do not establish cold reachability to dungeon movement.
