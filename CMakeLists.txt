@@ -44072,6 +44072,15 @@ add_executable(test_nexus_v1_dgn_material_raster
         COMMAND test_nexus_v1_stabg_capture_compositor
     )
 
+    add_executable(test_nexus_v1_stabg_nbg2 tests/test_nexus_v1_stabg_nbg2.c)
+    target_include_directories(test_nexus_v1_stabg_nbg2 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_nexus_v1_stabg_nbg2 PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_stabg_nbg2_real COMMAND test_nexus_v1_stabg_nbg2)
+    set_tests_properties(nexus_v1_stabg_nbg2_real PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp2;real-data;skip-safe"
+        SKIP_RETURN_CODE 77)
+
     add_executable(test_nexus_v1_stabg_cue_source_consumer_real
         tests/test_nexus_v1_stabg_cue_source_consumer_real.c
     )

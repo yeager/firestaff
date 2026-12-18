@@ -2608,6 +2608,18 @@ test checks the four-panel selection against source palette values and checks
 that invalid selections leave the destination untouched. The four observed
 leader-to-panel combinations are checked against the native capture results.
 
+`nexus_v1_stabg_nbg2_build` converts the cached retail panels into
+8bpp character tiles, two-word pattern names and Saturn-order CRAM bytes.
+The caller supplies the character VRAM address and owns the map placement,
+palette reservation and display registers. The builder does not establish
+live slot selection or upload timing.
+
+The `nexus_v1_stabg_nbg2_real` test checks all four generated panels and
+compares the first two with the authentic frame-300 NBG2 pixels using
+independently allocated character data. Set `FIRESTAFF_NEXUS_STABG_FILE`
+and `FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR` to the retail member and
+`nexus_face_vdp2_hud_join_20261030` evidence directory respectively.
+
 For additional captures, run
 `python3 scripts/inspect_nexus_stabg_nbg2_panels.py <STABG.BIN> <dumps>`.
 This searches the captured 64x64 NBG2 name table for exact panel tile and
