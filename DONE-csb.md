@@ -1,3 +1,10 @@
+## CSB FM Towns inventory preview timing
+
+The F31 inventory preview preserves the source G0349 random seed around
+the host's background render. GAMELOOP.C skips F0128 while inventory is
+open. Original CUE/BIN comparisons passed the F0029 stable-icon check
+in both languages. Normal dungeon frame timing remains a separate gap.
+
 ## CSB FM Towns source-bound panel checks
 
 The F31 food, ordinary-item and compass tests now use the native F0342

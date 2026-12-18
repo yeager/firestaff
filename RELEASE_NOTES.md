@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB FM Towns source random seed while previewing the inventory.
+
 - Align CSB FM Towns food, item, compass and formation pixel checks with native source state.
 
 - Correct CSB FM Towns load-text and Atari HUD palette test expectations using native source layouts.
