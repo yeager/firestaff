@@ -1673,10 +1673,10 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
         } else if (!boot_return(b,&c,0x464b)) return false;
         n=7; break;
     case 0x3ad2:
-        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=34) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
+        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=32 && c.x!=34) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
             !rd(b,(uint16_t)(0x3ae6u+c.x),&hi)) return false;
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
-        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : 0x5732)) return false;
+        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : c.x==32 ? 0x48af : 0x5732)) return false;
         n=7; break;
     default: return false;
     }

@@ -1,3 +1,9 @@
+## 2026-12-18 — continue after the idle far transfer
+
+Continue beyond $48FC and the resumed regional dispatch at JP $5895 /
+US $581B. Resolve the measured VDC and CPU phase difference, then
+verify dungeon scanout and interactive play.
+
 ## 2026-12-18 — continue callback reentry and verify scanout timing
 
 Continue after the resumed JP $5630 / US $55B6 callback. Verify live

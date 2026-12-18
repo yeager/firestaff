@@ -170,3 +170,76 @@ bool theron_v1_native_graphics_4860_step(TheronV1SceneColdMappedBus *b,
     }
     c.pc=next; *cpu=c; *cycles=ticks; return true;
 }
+
+/* $48AF writes the VDC ports after the interrupt-driven $48A6 wait.
+ * This entry uses the $44C4 far-call frame, with MPR2 set to $82. */
+bool theron_v1_native_graphics_48af_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0x9c,0x33,0x3b,0xad,0x33,0x3b,0xf0,0xfb,0x60,
+        0xc6,0x5a,0x44,0xf3,0x03,0x00,0x13,0x00,0x23,0x00,0x03,0x02,
+        0xa2,0x02,0xc2,0x13,0x00,0x23,0x01,0x13,0x00,0x23,0x01,
+        0x13,0x00,0x23,0x01,0x13,0x00,0x23,0x01,0x88,0xd0,0xed,
+        0xca,0xd0,0xe9,0x64,0x5a,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        cpu->pc<0x48a6 || cpu->pc>0x48d6) return false;
+    bool sub=cpu->pc<0x48af;
+    unsigned off=sub ? 2u : 0u;
+    if ((sub && (!stack(b,cpu->sp,0,0xb2) || !stack(b,cpu->sp,1,0x48))) ||
+        !stack(b,cpu->sp,off,0xd4) || !stack(b,cpu->sp,off+1,0x3a) ||
+        !stack(b,cpu->sp,off+2,0x6b) || !stack(b,cpu->sp,off+3,0x6a) ||
+        !stack(b,cpu->sp,off+4,0x69) || !stack(b,cpu->sp,off+5,0x81) ||
+        !stack(b,cpu->sp,off+6,0x80) || !stack(b,cpu->sp,off+7,0xc6) ||
+        !stack(b,cpu->sp,off+8,0x44) || !stack(b,cpu->sp,off+9,0xbc) ||
+        !stack(b,cpu->sp,off+10,0x42)) return false;
+    uint8_t v,lo,hi;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x48a6u+i),&v) || v!=code[i]) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x48a6: case 0x48d4:
+        if (!wr(b,c.pc==0x48a6 ? 0x3b33 : 0x205a,0)) return false;
+        c.pc+=c.pc==0x48a6 ? 3 : 2; n=c.pc==0x48a9 ? 5 : 4; break;
+    case 0x48a9:
+        if (!rd(b,0x3b33,&c.a)) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x48ac:
+        c.pc=(c.p&2u) ? 0x48a9 : 0x48ae; n=(c.p&2u) ? 4 : 2; break;
+    case 0x48af:
+        if (!rd(b,0x205a,&v) || !wr(b,0x205a,--v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0x48b1:
+        if (!push(b,&c,0x48) || !push(b,&c,0xb2)) return false;
+        c.pc=0x48a6; n=8; break;
+    case 0x48b3: case 0x48b5: case 0x48b7: case 0x48b9:
+    case 0x48be: case 0x48c0: case 0x48c2: case 0x48c4:
+    case 0x48c6: case 0x48c8: case 0x48ca: case 0x48cc: {
+        unsigned i=c.pc-0x48a6u;
+        uint8_t op=code[i],arg=code[i+1u];
+        if (!wr(b,op==0x03 ? 0 : op==0x13 ? 2 : 3,arg)) return false;
+        c.pc+=2; n=4; break;
+    }
+    case 0x48bb: c.x=2; nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0x48bd: c.y=0; ++c.pc; n=2; break;
+    case 0x48ce: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x48d1: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x48cf: case 0x48d2:
+        if (!(c.p&2u)) { c.pc=c.pc==0x48cf ? 0x48be : 0x48bd; n=4; }
+        else { c.pc+=2; n=2; } break;
+    case 0x48ae:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi) || lo!=0xb2 || hi!=0x48)
+            return false;
+        c.pc=0x48b3; n=7; break;
+    case 0x48d6:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi) || lo!=0xd4 || hi!=0x3a)
+            return false;
+        c.pc=0x3ad5; n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}

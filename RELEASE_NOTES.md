@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Advance Theron resumed row returns, nested dispatch and the idle VDC far transfer.
+- Verify native pointer holds and short clicks through the regional source path.
+
 - Correct CSB Amiga and Atari inventory arrow hatching and D1 side object ordering.
 - Advance resumed Theron callbacks and verify the alternate sprite source path.
 - Add private frame capture receipts and paired scanout diagnostics.

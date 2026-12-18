@@ -1,5 +1,13 @@
 # Theron native launch ownership
 
+## Regional return and idle far transfer
+
+The held-Run path reaches JP $5895 and US $581B after the resumed
+callback, row return and nested dispatch. The idle far-table entry $20 reaches $48FC
+through the VDC transfer. Original-byte tests cover the transfer and
+source corruption. Native pointer hold and short-click tests exercise
+the same regional source path as the keyboard tests.
+
 ## Resumed callbacks and frame diagnostics
 
 The held-Run path reaches JP $5630 and US $55B6 with the resumed

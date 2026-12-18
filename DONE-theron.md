@@ -1,3 +1,11 @@
+## 2026-12-18 — resume regional rows and extend the idle far call
+
+The held-Run path reaches JP $5895 / US $581B through the resumed
+callback, row return and nested dispatch. The idle far-table entry $20 reaches $48FC
+through the source-owned VDC transfer. Original-byte tests check the
+transfer and reject corrupted source. Native pointer holds and short
+clicks are covered by separate live frontend tests.
+
 ## 2026-12-18 — resume nested callbacks and verify alternate sprites
 
 The held-Run path reaches the repeated JP $5630 / US $55B6 callback

@@ -8,4 +8,7 @@ bool theron_v1_native_graphics_4875_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_native_graphics_4860_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* $48AF enters the live VDC write loop through the far trampoline. */
+bool theron_v1_native_graphics_48af_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif

@@ -20,6 +20,22 @@ static uint8_t *load(const char *path,size_t *size)
     uint8_t *p=malloc((size_t)n); assert(p && fread(p,1,(size_t)n,f)==(size_t)n);
     fclose(f); *size=(size_t)n; return p;
 }
+typedef struct {
+    TheronV1ScenePhysicalPad *port;
+    uint8_t (*sample)(void *,uint8_t);
+    void *context;
+    bool pressed, released;
+} PointerProbe;
+static uint8_t probe_pointer_sample(void *context,uint8_t held)
+{
+    PointerProbe *p=context;
+    uint8_t value=p->sample(p->context,held);
+    if (!(p->port->select&1u)) {
+        if (value&THERON_PAD_I) p->pressed=true;
+        else if (p->pressed) p->released=true;
+    }
+    return value;
+}
 /* Snapshot must reflect the live owner without advancing the machine. */
 static void check_live_snapshot(const TheronV1NativeFrontend *s)
 {
@@ -54,8 +70,11 @@ int main(int argc,char **argv)
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
         .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
     };
-    bool run_stage=getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
-    bool idle_stage=getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
+    bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
+    bool pointer_stage=pointer_short || getenv("FIRESTAFF_THERON_VERIFY_POINTER_STAGE")!=NULL;
+    bool run_stage=pointer_stage || getenv("FIRESTAFF_THERON_VERIFY_RUN_STAGE")!=NULL;
+    bool idle_extended=getenv("FIRESTAFF_THERON_VERIFY_IDLE_EXTENDED")!=NULL;
+    bool idle_stage=idle_extended || getenv("FIRESTAFF_THERON_VERIFY_IDLE_STAGE")!=NULL;
     const char *corrupt_pad=getenv("FIRESTAFF_THERON_VERIFY_PAD_CORRUPTION");
     const char *corrupt_stage=getenv("FIRESTAFF_THERON_VERIFY_STAGE_CORRUPTION");
     if (run_stage || idle_stage || corrupt_pad || corrupt_stage ||
@@ -280,7 +299,9 @@ int main(int argc,char **argv)
             jp ? 0x5670 : 0x55f6,jp ? 0x551a : 0x54a0,
             jp ? 0x5675 : 0x55fb,jp ? 0x560b : 0x5591,
             jp ? 0x5251 : 0x5213,jp ? 0x55d2 : 0x5558,
-            jp ? 0x5609 : 0x558f,jp ? 0x5630 : 0x55b6};
+            jp ? 0x5609 : 0x558f,jp ? 0x5630 : 0x55b6,
+            jp ? 0x559b : 0x5521,jp ? 0x58f2 : 0x5878,
+            jp ? 0x582c : 0x57b2,jp ? 0x5895 : 0x581b};
         bool idle_call=false, nested=false, scanned=false, descriptor=false, service=false, transfer=false, cd_call=false, cd_return=false, tail_clear=false, tail_return=false, caller_return=false;
         static const uint16_t idle_return_path[]={
             0x3142,0x314f,0x3150,0x3118,0x311a,0x4f65,0x40c4,0x40cc,
@@ -295,12 +316,17 @@ int main(int argc,char **argv)
         bool idle_next_index=false,idle_next_return=false,idle_dispatch_target=false;
         bool idle_far_call=false,idle_far_target=false;
         unsigned idle_wait_index=0;
-        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,0x5785,0x57a4,0x49d2};
+        const uint16_t idle_wait_path[]={0x5732,0x5747,0x5756,0x576c,0x5823,0x576f,
+            0x5785,0x57a4,0x49d2,0x574c,0x44e4,0x3ad2,0x48af,0x48fc};
+        unsigned idle_wait_limit=idle_extended ?
+            sizeof idle_wait_path/sizeof idle_wait_path[0] : 9u;
         unsigned idle_windows=0;
         uint8_t idle_count_before=0;
+        PointerProbe pointer_probe={0};
         unsigned frames=0,game_frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
-        while (steps++<50000000u && frames<450 && result==THERON_FRONTEND_STEP) {
+        while (steps++<50000000u && frames<(idle_extended ? 650u : 450u) &&
+            result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (idle_stage) {
                 if (pc==0x4291u) idle_call=true;
@@ -360,10 +386,10 @@ int main(int argc,char **argv)
                 if (idle_next_return && pc==0x44bdu) idle_dispatch_target=true;
                 if (idle_dispatch_target && pc==0x3ad2u) idle_far_call=true;
                 if (idle_far_call && pc==0x5732u) idle_far_target=true;
-                if (idle_far_target && idle_wait_index<sizeof idle_wait_path/sizeof idle_wait_path[0] &&
+                if (idle_far_target && idle_wait_index<idle_wait_limit &&
                     pc==idle_wait_path[idle_wait_index]) {
                     ++idle_wait_index;
-                    if (idle_wait_index==sizeof idle_wait_path/sizeof idle_wait_path[0]) break;
+                    if (idle_wait_index==idle_wait_limit) break;
                 }
             }
             if (pc==0x4910u) selected=true;
@@ -538,12 +564,36 @@ int main(int argc,char **argv)
                 check_live_snapshot(s);
                 ++frames;
                 uint8_t held=0;
+                bool pointer_click=false;
                 if (theron_v1_native_frontend_game_started(s)) {
                     ++game_frames;
+                    if (pointer_stage && !pointer_probe.port) {
+                        pointer_probe.port=theron_v1_native_frontend_port(s);
+                        assert(pointer_probe.port && pointer_probe.port->sample_held);
+                        pointer_probe.sample=pointer_probe.port->sample_held;
+                        pointer_probe.context=pointer_probe.port->sample_context;
+                        pointer_probe.port->sample_held=probe_pointer_sample;
+                        pointer_probe.port->sample_context=&pointer_probe;
+                    }
                     if (run_stage) {
                         if (game_frames<=240) held=THERON_PAD_RUN;
-                        else if (game_frames>270 && (game_frames-271)%60<20) held=THERON_PAD_I;
+                        else if (game_frames>270 && (game_frames-271)%60<20) {
+                            if (pointer_stage) pointer_click=!pointer_short || (game_frames-271)%60==0;
+                            else held=THERON_PAD_I;
+                        }
                     }
+                }
+                if (idle_extended && game_frames>460u) {
+                    static const uint8_t input[]={THERON_PAD_I,THERON_PAD_UP,
+                        THERON_PAD_RIGHT,THERON_PAD_I,THERON_PAD_DOWN,
+                        THERON_PAD_LEFT,THERON_PAD_RUN};
+                    unsigned tick=game_frames-461u;
+                    if (tick%12u<6u) held=input[(tick/12u)%sizeof input];
+                }
+                if (pointer_stage) {
+                    theron_v1_native_frontend_pointer(s,160,100,pointer_click,false,true);
+                    if (pointer_short && pointer_click)
+                        theron_v1_native_frontend_pointer(s,160,100,false,false,true);
                 }
                 assert(theron_v1_native_frontend_pad(s,held,true));
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -556,6 +606,11 @@ int main(int argc,char **argv)
             fprintf(stderr,"Callback milestone %u/%zu expected=%04x\n",
                 stage_callback_index,sizeof callback_path/sizeof callback_path[0],
                 callback_path[stage_callback_index]);
+        if (pointer_stage) {
+            assert(pointer_probe.pressed && pointer_probe.released);
+            pointer_probe.port->sample_held=pointer_probe.sample;
+            pointer_probe.port->sample_context=pointer_probe.context;
+        }
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
         if (run_stage && !stage_parameter_return)
@@ -570,9 +625,9 @@ int main(int argc,char **argv)
                 idle_repeat_transfer && idle_repeat_return && idle_repeat_cd &&
                 idle_repeat_cd_return && idle_repeat_done && idle_bank_call &&
                 idle_indexed && idle_next_cd && idle_dispatch && idle_indexed_transfer && idle_transfer_return && idle_ad_call && idle_ad_return && idle_later_stage &&
-                idle_next_index && idle_next_return && idle_dispatch_target && idle_far_call && idle_far_target && idle_wait_index==sizeof idle_wait_path/sizeof idle_wait_path[0]);
+                idle_next_index && idle_next_return && idle_dispatch_target && idle_far_call && idle_far_target && idle_wait_index==idle_wait_limit);
             assert((idle_windows&7u)==7u);
-            assert(ram[0x5a]==0);
+            if (!idle_extended) assert(ram[0x5a]==0);
             assert(idle_return_index==sizeof idle_return_path/sizeof idle_return_path[0]);
         }
         else assert(frames && selected && cleared && trampoline && graphics && work && next_stage &&
