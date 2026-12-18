@@ -284,95 +284,52 @@ static int check_atari_st_inventory_champion_portrait(
     const char *graphics_path, const M11_GameViewState *view,
     const unsigned char *framebuffer)
 {
-    unsigned char *portraits = NULL;
-    int width = 0, height = 0, champion_index, y, x;
-    const struct ChampionState_Compat *champion;
-    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
-
-    memset(&receipt, 0, sizeof(receipt));
-    if (!graphics_path || !view || !framebuffer ||
-        !view->inventoryPanelActive || !view->csbBootProfile) return 0;
-    champion_index = view->world.party.activeChampionIndex;
-    if (champion_index < 0 || champion_index >= view->world.party.championCount ||
-        champion_index >= CHAMPION_MAX_PARTY) return 0;
-    champion = &view->world.party.champions[champion_index];
-    if (!champion->present || champion->hp.current == 0u) return 0;
-    if (champion->portraitBitmapValid) {
-        /* F0354 copies the champion's 32x29 bitmap, including color zero. */
-        for (y = 0; y < 29; ++y) {
-            for (x = 0; x < 32; ++x) {
-                unsigned char pair = champion->portraitBitmap[y * 16 + x / 2];
-                unsigned char color = (unsigned char)((x & 1) ? pair & 15u : pair >> 4);
-                if (framebuffer[y * 320 + champion_index * 69 + 7 + x] != color)
-                    return 0;
-            }
-        }
-        return 1;
-    }
-    /* Legacy fallback for states without a retained portrait. */
-    if (champion->portraitIndex < 0 || champion->portraitIndex >= 24 ||
-        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
-            graphics_path, 26u, &portraits, &width, &height, &receipt) ||
-        !receipt.valid || width < 256 || height < 87) {
-        free(portraits);
-        return 0;
-    }
-    for (y = 0; y < 29; ++y) {
-        const unsigned char *expected = portraits +
-            (size_t)((champion->portraitIndex >> 3) * 29 + y) * (size_t)width +
-            (size_t)((champion->portraitIndex & 7) * 32);
-        const unsigned char *actual = framebuffer +
-            (size_t)y * 320u + (size_t)(champion_index * 69 + 7);
-        if (memcmp(expected, actual, 32u) != 0) {
-            free(portraits);
-            return 0;
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champion;
+    int index;
+    if (!graphics_path || !view || !framebuffer || !view->inventoryPanelActive ||
+        !view->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    index = view->world.party.activeChampionIndex;
+    if (!profile->runtime.party_state_valid || index < 0 ||
+        index >= profile->runtime.party_state.ChampionCount ||
+        index >= CHAMPION_MAX_PARTY) return 0;
+    champion = &profile->runtime.party_state.Champions[index];
+    if (!champion->CurrentHealth) return 0;
+    for (int y = 0; y < 29; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            unsigned char pair = champion->Portrait[y * 16 + x / 2];
+            unsigned char color = (unsigned char)((x & 1) ? pair & 15u : pair >> 4);
+            if (framebuffer[y * 320 + index * 69 + 7 + x] != color) return 0;
         }
     }
-    free(portraits);
     return 1;
 }
 
-/* Exercise F0354 with authentic C026 pixels from a different portrait than
- * the party slot. A loaded/custom portrait need not match the slot ordinal. */
+/* F0354 owns the live M516 portrait, including a completely black bitmap.
+ * Change the runtime only, leaving the M11 mirror deliberately stale. */
 static int check_atari_st_inventory_portrait_owner(
     const char *graphics_path, M11_GameViewState *view)
 {
-    unsigned char *portraits = NULL;
-    unsigned char frame[320 * 200];
-    struct ChampionState_Compat saved, *champion;
-    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
-    int width = 0, height = 0, index, different = 0, ok;
-    memset(&receipt, 0, sizeof(receipt));
-    if (!graphics_path || !view || !view->inventoryPanelActive) return 0;
+    unsigned char frame[320 * 200], saved[CHAMPION_PORTRAIT_BITMAP_BYTE_COUNT];
+    CSB_V1_BootProfile *profile;
+    CSB_V1_Champion *champion;
+    int index, ok;
+    if (!graphics_path || !view || !view->inventoryPanelActive ||
+        !view->csbBootProfile) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     index = view->world.party.activeChampionIndex;
-    if (index < 0 || index >= view->world.party.championCount ||
-        index >= CHAMPION_MAX_PARTY ||
-        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
-            graphics_path, 26u, &portraits, &width, &height, &receipt) ||
-        !receipt.valid || width < 256 || height < 87) {
-        free(portraits);
-        return 0;
-    }
-    champion = &view->world.party.champions[index];
-    saved = *champion;
-    champion->portraitIndex = 0;
-    champion->portraitBitmapValid = 1;
-    for (int y = 0; y < 29; ++y) {
-        for (int x = 0; x < 32; x += 2) {
-            unsigned char a = portraits[y * width + 32 + x] & 15u;
-            unsigned char b = portraits[y * width + 32 + x + 1] & 15u;
-            champion->portraitBitmap[y * 16 + x / 2] =
-                (unsigned char)((a << 4) | b);
-            if (a != portraits[y * width + x] ||
-                b != portraits[y * width + x + 1]) different = 1;
-        }
-    }
+    if (!profile->runtime.party_state_valid || index < 0 ||
+        index >= profile->runtime.party_state.ChampionCount ||
+        index >= CHAMPION_MAX_PARTY) return 0;
+    champion = &profile->runtime.party_state.Champions[index];
+    memcpy(saved, champion->Portrait, sizeof(saved));
+    memset(champion->Portrait, 0, sizeof(saved));
+    champion->Portrait[0] = 0x7eu;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(view, frame, 320, 200);
-    ok = different && check_atari_st_inventory_champion_portrait(
-        graphics_path, view, frame);
-    *champion = saved;
-    free(portraits);
+    ok = check_atari_st_inventory_champion_portrait(graphics_path, view, frame);
+    memcpy(champion->Portrait, saved, sizeof(saved));
     return ok;
 }
 

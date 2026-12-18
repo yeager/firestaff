@@ -6181,67 +6181,24 @@ static int m11_csb_draw_atari_st_inventory_champion_portrait(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *framebuffer)
 {
-    const struct ChampionState_Compat *champion;
-    int champion_index;
-    int left;
+    const CSB_V1_Champion *champion;
+    int index;
 
     if (!state || !profile || state->csbBootProfile != profile || !framebuffer ||
-        !state->inventoryPanelActive) {
+        !state->inventoryPanelActive || !profile->runtime.party_state_valid)
         return 0;
-    }
-    champion_index = m11_inventory_champion_index(state);
-    if (champion_index < 0 || champion_index >= state->world.party.championCount ||
-        champion_index >= CHAMPION_MAX_PARTY) {
-        return 0;
-    }
-    champion = &state->world.party.champions[champion_index];
-    if (!champion->present || champion->hp.current == 0u) return 0;
-    left = champion_index * 69 + 7;
-    if (champion->portraitBitmapValid) {
-        for (int y = 0; y < CHAMPION_PORTRAIT_BITMAP_HEIGHT; ++y) {
-            const unsigned char *src = champion->portraitBitmap +
-                y * (CHAMPION_PORTRAIT_BITMAP_WIDTH / 2);
-            unsigned char *dst = framebuffer + y * 320 + left;
-            for (int x = 0; x < CHAMPION_PORTRAIT_BITMAP_WIDTH; x += 2) {
-                unsigned char pair = src[x / 2];
-                dst[x] = (unsigned char)(pair >> 4);
-                dst[x + 1] = (unsigned char)(pair & 15u);
-            }
-        }
-    } else {
-        /* Legacy states without a retained bitmap have only the atlas
-         * fallback. Do not replace a retained native portrait with it. */
-        const M11_AssetSlot *portraits;
-        const uint8_t *portrait_pixels = NULL;
-        int portrait_width = 0, portrait_height = 0;
-        int portrait_index = champion->portraitIndex;
-        int src_x, src_y;
-        if (portrait_index < 0 || portrait_index >= 24 ||
-            !m11_csb_csbwin_hud_source_resolver(
-                state, 26u, &portrait_pixels, &portrait_width,
-                &portrait_height)) return 0;
-        portraits = M11_AssetLoader_Load(&state->assetLoader, 26u);
-        src_x = (portrait_index & 7) * 32;
-        src_y = (portrait_index >> 3) * 29;
-        if (!portraits || !portraits->loaded || !portraits->pixels ||
-            portraits->pixels != portrait_pixels || portrait_width < 256 ||
-            portrait_height < 87 || portraits->width < 256u ||
-            portraits->height < 87u || src_x + 32 > portrait_width ||
-            src_y + 29 > portrait_height) return 0;
-        M11_AssetLoader_BlitRegion(portraits, src_x, src_y, 32, 29,
-                                   framebuffer, 320, 200, left, 0, -1);
-    }
-    /* PANEL.C F0354 hatches C175 after the opaque portrait when
-     * Event71Count_Invisibility is nonzero. Atari GRF1.C F1032 uses
-     * G3209_ (AA AA / 55 55) anchored to the screen. */
-    if (profile->runtime.csbwin_character_tail_invisible) {
-        const int left = champion_index * 69 + 7;
-        for (int y = 0; y < 29; ++y)
-            for (int x = left; x < left + 32; ++x)
-                if (((x ^ y) & 1) == 0)
-                    framebuffer[y * 320 + x] = 12u;
-    }
-    return 1;
+    index = m11_inventory_champion_index(state);
+    if (index < 0 || index >= profile->runtime.party_state.ChampionCount ||
+        index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champion = &profile->runtime.party_state.Champions[index];
+    if (!champion->CurrentHealth) return 0;
+    /* PANEL.C F0354 (S20/S21) blits M516_CHAMPIONS[index].Portrait
+     * opaquely. The M11 mirror can lag the live CHARDESC, and an all-zero
+     * portrait is still a valid source. The later MEDIA720 hatch does not
+     * compile for these Atari versions. */
+    return CSB_ChampionPanel_BlitPackedPortraitAt(
+        champion->Portrait, sizeof(champion->Portrait), framebuffer,
+        320, 200, index * 69 + 7, 0, 0);
 }
 
 /* CSBWin Character.cpp::DisplayBackpackItem calls DrawItem for raw M516
