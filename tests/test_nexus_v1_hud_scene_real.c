@@ -1,0 +1,108 @@
+#include "nexus_v1_hud_scene.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int read_file(const char *path, uint8_t *data, size_t size)
+{
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fread(data, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    return ok;
+}
+
+static int read_dump(const char *root, const char *name, uint8_t *data, size_t size)
+{
+    char path[4096];
+    int n = snprintf(path, sizeof(path), "%s/capture-301/dumps/%s", root, name);
+    return n > 0 && (size_t)n < sizeof(path) && read_file(path, data, size);
+}
+
+static uint64_t fingerprint(const uint8_t *bytes, size_t size)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t i;
+    for (i = 0; i < size; ++i) {
+        hash ^= bytes[i]; hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+int main(void)
+{
+    const char *menu_path = getenv("FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE");
+    const char *stabg_path = getenv("FIRESTAFF_NEXUS_STABG_FILE");
+    const char *capture = getenv("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR");
+    uint8_t *menu = NULL, *stabg = NULL, *fb = NULL, *vram = NULL, *cram = NULL;
+    uint8_t registers[512];
+    Nexus_V1_SceneVdp1WordSurface *display = NULL;
+    Nexus_V1_Vdp2SceneFrame *baseline = NULL, *frame = NULL;
+    Nexus_V1_HudLeaderMarker marker;
+    Nexus_UI_Manager ui;
+    Nexus_V1_Vdp2SceneInput scene = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+    Nexus_V1_HudSceneInput hud = {0};
+    Nexus_V1_HudSceneReceipt receipt;
+    size_t i;
+    int result = 1, initialized = 0;
+    if (!menu_path || !stabg_path || !capture) {
+        puts("SKIP: retail HUD media and frame 300 required"); return 77;
+    }
+    menu = malloc(89060); stabg = malloc(53744); fb = malloc(0x80000U);
+    vram = malloc(0x80000U); cram = malloc(4096);
+    display = malloc(sizeof(*display)); baseline = malloc(sizeof(*baseline)); frame = malloc(sizeof(*frame));
+    if (!menu || !stabg || !fb || !vram || !cram || !display || !baseline || !frame ||
+        !read_file(menu_path, menu, 89060) || !read_file(stabg_path, stabg, 53744) ||
+        !read_dump(capture, "vdp1-fbs.bin", fb, 0x80000U) ||
+        !read_dump(capture, "vdp2-vram.bin", vram, 0x80000U) ||
+        !read_dump(capture, "vdp2-cram.bin", cram, 4096) ||
+        !read_dump(capture, "vdp2-registers.bin", registers, sizeof(registers)) ||
+        fingerprint(fb, 0x80000U) != UINT64_C(0xb0e5e19559e652b5) ||
+        fingerprint(vram, 0x80000U) != UINT64_C(0x1bca631b6500a9c6) ||
+        fingerprint(cram, 4096) != UINT64_C(0x54057c8d63f03f81) ||
+        fingerprint(registers, sizeof(registers)) != UINT64_C(0x4b23df9fb461fcfa) ||
+        !nexus_v1_hud_leader_marker_load(menu, 89060, 1, &marker)) goto done;
+    nexus_ui_manager_init(&ui); initialized = 1;
+    if (nexus_ui_load_stabg(&ui, stabg, 53744, NULL) <= 0) goto done;
+    memset(display, 0, sizeof(*display));
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        size_t off = 262144U + ((i / NEXUS_FB_W) * 512U + i % NEXUS_FB_W) * 2U;
+        display->words[i] = (uint16_t)(((uint16_t)fb[off] << 8U) | fb[off + 1U]);
+    }
+    scene.display = display; scene.vram = vram; scene.vram_size = 0x80000U;
+    scene.cram = cram; scene.cram_size = 4096;
+    scene.registers = registers; scene.registers_size = sizeof(registers);
+    scene.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(baseline, &scene, &composition)) goto done;
+    for (i = 0; i < sizeof(marker.pixels); ++i) if (marker.pixels[i]) {
+        size_t x = 64U + i % 16U, y = 4U + i / 16U;
+        display->words[y * NEXUS_FB_W + x] = 0;
+    }
+    hud.scene = &scene; hud.ui = &ui; hud.marker = &marker;
+    hud.party_count = 2; hud.leader_slot = 0;
+    hud.character_base = 0x20000U; hud.name_page_base = 0x60000U;
+    hud.marker_state.display_state_verified = 1;
+    hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
+    hud.marker_command_index = 80;
+    memset(frame, 0x55, sizeof(*frame));
+    hud.name_page_base = 0x40000U;
+    if (nexus_v1_hud_scene_compose(frame, &hud, &receipt) || frame->rgba[0] != UINT32_C(0x55555555))
+        goto done;
+    hud.name_page_base = 0x60000U;
+    if (!nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+        !receipt.marker.valid || !receipt.composition.valid) {
+        fprintf(stderr, "HUD composition rejected\n"); goto done;
+    }
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (frame->rgba[i] != baseline->rgba[i]) {
+        fprintf(stderr, "HUD composition mismatch at %zu,%zu\n", i % NEXUS_FB_W, i / NEXUS_FB_W);
+        goto done;
+    }
+    puts("PASS: source STABG and leader marker reconstruct the retail HUD in the composed frame");
+    result = 0;
+done:
+    if (initialized) nexus_ui_manager_free(&ui);
+    free(frame); free(baseline); free(display); free(cram); free(vram); free(fb); free(stabg); free(menu);
+    return result;
+}

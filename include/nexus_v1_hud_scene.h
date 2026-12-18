@@ -1,0 +1,36 @@
+#ifndef NEXUS_V1_HUD_SCENE_H
+#define NEXUS_V1_HUD_SCENE_H
+
+#include "nexus_v1_hud_leader_marker.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_ui_surfaces.h"
+
+typedef struct {
+    const Nexus_V1_Vdp2SceneInput *scene;
+    const Nexus_UI_Manager *ui;
+    const Nexus_V1_HudLeaderMarker *marker;
+    size_t party_count;
+    int leader_slot;
+    uint32_t character_base, name_page_base;
+    /* The caller owns these VRAM spans and the live VDP1 state. */
+    Nexus_V1_HudMarkerDisplayState marker_state;
+    uint16_t marker_command_index;
+} Nexus_V1_HudSceneInput;
+
+typedef struct {
+    Nexus_V1_Vdp1YmirCaptureReceipt marker;
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+} Nexus_V1_HudSceneReceipt;
+
+/* Upload source panels and draw the source marker before composing the
+ * supplied gameplay state. The bounded profile requires an unscrolled
+ * 64x64 NBG2 page at the supplied address and CRAM bank zero. The caller
+ * binds the live slot selection, display state and memory reservations.
+ * The base display must exclude the leader marker and the reserved panel
+ * slots must contain no stale panels. The marker state's CRAM pointer is
+ * replaced by the composed CRAM. Input memories are never modified.
+ * Output and receipt change on success. */
+int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt);
+
+#endif

@@ -3055,3 +3055,17 @@ against the captured VDP1 framebuffer and checks all four slot positions.
 Set `FIRESTAFF_NEXUS_JAPANESE_MENU_BPK_FILE` and
 `FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR` to the Japanese retail member
 and the `nexus_face_vdp2_hud_join_20261030` evidence directory.
+
+### Source HUD composition
+
+`nexus_v1_hud_scene_compose` combines the STABG NBG2 panel upload and
+the MENU.BPK VDP1 marker before composing the gameplay display. It checks
+the bounded NBG2 page and scroll profile and preserves the supplied
+memories. The caller owns the live party selection, command order, clip
+state and VRAM reservations. The base must exclude the previous marker
+and contain no stale panels in the reserved slots.
+
+The `nexus_v1_hud_scene_real` test reconstructs the frame-300 HUD from
+retail assets and compares every composed pixel with the captured display.
+It uses the same evidence variables as the marker and STABG tests.
+The live game still needs to supply the matching VDP state and reservations.
