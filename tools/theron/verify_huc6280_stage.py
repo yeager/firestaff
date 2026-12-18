@@ -118,6 +118,8 @@ __attribute__((visibility("default"))) int stage_run_tail(uint8_t *mem,
     if (owner==56) r=loaded_stage_panel_slots(&b,cpu,cycles);
     if (owner==57) r=loaded_stage_panel_write(&b,cpu,cycles);
     if (owner==58) r=loaded_stage_panel_nonempty(&b,cpu,cycles);
+    if (owner==60) r=loaded_stage_record_bank_swap(&b,cpu,cycles);
+    if (owner==61) r=loaded_stage_record_map_next(&b,cpu,cycles);
     if (owner==44) {
         static uint8_t cd[THERON_COLD_BUS_CD_BYTES];
         memcpy(cd+25u*8192u,mem+0x6000,8192);
@@ -188,7 +190,7 @@ def compile_stage(source, loaded_source, ad_source, pause_source, joy_source, in
     lib = Path(work) / ("stage" + ext)
     loaded = loaded_source.read_text()
     function = "\n".join(cpu_model.extract(loaded,name) for name in
-        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
+        ("compare","stage_record_saved_bank","loaded_stage_record_35f6","loaded_stage_record_bank_swap","loaded_stage_record_map_next","loaded_stage_record_34ea","loaded_stage_record_3518","loaded_stage_record_3530","loaded_stage_record_3545","loaded_stage_record_3547","loaded_stage_record_3558","loaded_stage_record_355b","loaded_stage_record_3bde","loaded_stage_record_3c2a","loaded_stage_record_3bf5","loaded_stage_record_3c83","loaded_stage_record_3c0b","loaded_stage_record_3c0f","loaded_stage_record_355e","loaded_stage_record_3bad","loaded_stage_record_3c96","loaded_stage_record_3cbc","loaded_stage_record_3d02","loaded_stage_record_3561","loaded_stage_record_3549","loaded_stage_record_34f4","loaded_stage_record_34ff","loaded_stage_record_3511","loaded_stage_record_447f","loaded_stage_record_448c","loaded_stage_record_45eb","loaded_panel_root","loaded_panel_directory_caller","loaded_stage_panel_slots","loaded_stage_panel_flags","loaded_stage_panel_directory","loaded_stage_panel_nonempty","loaded_stage_panel_write","loaded_stage_panel_scan","loaded_stage_panel_poll","loaded_stage_panel_render","loaded_stage_panel_scale","loaded_stage_panel_vdc","loaded_stage_slot_fade","loaded_stage_slot_lookup","loaded_stage_slot_wait","loaded_stage_slot_input","loaded_stage_slot_dispatch","loaded_pad_matches","loaded_pad_far_caller","loaded_pad_far"))
     helpers = r"""
 typedef int TheronV1LoadedEntryResult;
 enum { THERON_LOADED_ENTRY_INVALID=-1, THERON_LOADED_ENTRY_STEP=1 };
@@ -766,6 +768,96 @@ def verify_record(dll, track, edition):
         reject(dll,bad,cpu_model.CPU(pc,0,0,0,0,0xe0),owner)
     print(f"{edition}: {total} $3BDE/$3C2A bit-stream comparisons and guard rejection passed")
     print(f"{edition}: {count} stage record/reset/scan comparisons and frame rejection passed")
+
+
+
+def verify_mapped_record_transfer(dll, track, edition):
+    """Exercise the $3653 caller of $354E through the $355B service boundary.
+
+    The code comes from original Track 02. The stack and saved bank shadows
+    are controlled inputs. The $3836 and $E036 service returns are supplied
+    explicitly, so this test does not claim to emulate either device.
+    """
+    base=0x25e800 if edition=="jp" else 0x25f000
+    mem=bytearray(65536)
+    mem[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                            for a in range(0x3000,0x4000))
+    start=((224 if edition=="jp" else 225)+0x3e7)*2048
+    mem[0x4000:0x6000]=bytes(track[(a//2048)*2352+16+a%2048]
+                            for a in range(start,start+8192))
+    assert mem[0x3653:0x3656]==bytes.fromhex("20 4e 35")
+    assert mem[0x354e:0x355b]==bytes.fromhex("64 2d a9 00 85 28 a9 60 85 29 20 59 3c")
+    # $3653 saved the incoming banks separately from the banks restored
+    # by $3558. Keep them distinct to detect a swapped shadow.
+    mem[0x3b7e:0x3b86]=bytes.fromhex("68 69 6a 6b 7c 7d 7e 7f")
+    frames=[(0,0x3655),(2,0x3141),(4,0x0080),(6,0x3117),
+            (8,0x4f64),(10,0x4a38),(12,0x42bc),(14,0x429c),
+            (16,0x4d60),(18,0x401d)]
+    stack(mem,0xe0,frames)
+    cpu=cpu_model.CPU(0x354e,0x55,0x12,0x34,0,0xe0)
+    mpr=(C.c_uint8*8)(0xff,0xf8,0x80,0x7c,0x7d,0x7e,0x7f,0)
+    initial=mem.copy()
+    initial_mpr=list(mpr)
+    # Reject crossed caller frames, changed saved bank and mismatched
+    # mapping before any instruction has committed.
+    for fault in ("frame","outer","saved","mapping","code"):
+        bad=initial.copy()
+        bad_mpr=(C.c_uint8*8)(*initial_mpr)
+        if fault=="frame": bad[0x2100|0xe1]^=1
+        elif fault=="outer": bad[0x2100|0xeb]^=1
+        elif fault=="saved": bad[0x2100|0xe5]^=1
+        elif fault=="mapping": bad_mpr[3]^=1
+        else: bad[0x354e]^=1
+        bad_before=bad.copy()
+        test=cpu_model.CPU(0x354e,0x55,0x12,0x34,0,0xe0)
+        state=cpu_model.state(test); banks=list(bad_mpr); cycles=C.c_uint(999)
+        ok=dll.stage_run_map((C.c_uint8*65536).from_buffer(bad),C.byref(test),
+                             C.byref(cycles),bad_mpr)
+        assert not ok and bad==bad_before and list(bad_mpr)==banks
+        assert cpu_model.state(test)==state and cycles.value==999
+    count=0
+    def map_step():
+        nonlocal count
+        expected=mem.copy()
+        ref=cpu_model.CPU.from_buffer_copy(cpu)
+        banks=list(mpr)
+        if expected[ref.pc]==0x53:
+            mask=expected[(ref.pc+1)&65535]
+            assert mask in (8,16,32,64)
+            banks[mask.bit_length()-1]=ref.a
+            ref.pc=(ref.pc+2)&65535
+            wanted=5
+        else:
+            wanted=step_ref(expected,ref)
+        cycles=C.c_uint(999)
+        ok=dll.stage_run_map((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),
+                             C.byref(cycles),mpr)
+        assert ok and cpu_model.state(cpu)==cpu_model.state(ref)
+        assert cycles.value==wanted and mem==expected and list(mpr)==banks
+        count+=1
+    while cpu.pc!=0x355b and count<30:
+        map_step()
+    assert cpu.pc==0x355b and list(mpr)[3:7]==[0x68,0x69,0x6a,0x6b]
+    assert mem[0x2028:0x202a]==bytes.fromhex("00 60") and mem[0x202d]==0
+    while cpu.pc!=0x3836 and count<45:
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0x3836 and mem[0x3837:0x3839]==bytes.fromhex("26 20")
+    # Resume at the BSR return and then at the AD_READ return.
+    cpu.sp=(cpu.sp+2)&255
+    cpu.pc=0x3875
+    for _ in range(2):
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0xe036
+    cpu.sp=(cpu.sp+2)&255
+    cpu.pc=0x3864
+    cpu.a=0
+    while cpu.pc!=0x355e and count<60:
+        compare_tail(dll,mem,cpu,mpr,27)
+        count+=1
+    assert cpu.pc==0x355e
+    print(f"{edition}: {count} mapped $354E/$3558/$355B comparisons and guard checks passed")
 
 
 def compare_tail(dll, mem, cpu, mpr, owner):
@@ -2657,6 +2749,126 @@ def verify_panel_write(dll,track,edition):
     print(f"{edition}: {count} panel $7DE5/$7DE3 write comparisons and guard rejection passed")
 
 
+def verify_bank_swap(dll,track,edition):
+    """Compare authentic $3625/$3583 and nested $329B instructions.
+
+    RAM, caller frames and initial bank indices are controlled test inputs.
+    The code image is read from the pinned original Track 02.
+    """
+    base=0x25e800 if edition=="jp" else 0x25f000
+    image=bytearray(65536)
+    image[0x3000:0x4000]=bytes(track[((base+a)//2048)*2352+16+(base+a)%2048]
+                                 for a in range(0x3000,0x4000))
+    assert image[0x3625:0x3653]==bytes.fromhex(
+        "ad 7a 30 48 20 9b 32 68 8d 7a 30 43 08 8d 7e 3b 43 10 8d 7f 3b "
+        "43 20 8d 80 3b 43 40 8d 81 3b a9 00 85 2e 85 30 a9 60 85 2f 85 31 20 83 35")
+    assert image[0x3583:0x35a1]==bytes.fromhex(
+        "18 a9 14 6d 08 30 8d 82 3b 53 08 1a 8d 83 3b 53 10 1a 8d 84 3b "
+        "53 20 1a 8d 85 3b 53 40 60")
+    assert image[0x3653:0x3656]==bytes.fromhex("20 4e 35")
+    assert image[0x329b:0x32a4]==bytes.fromhex("ac 00 30 20 fd 31 b1 00 f0")
+    count=0
+    def mapping():
+        return (C.c_uint8*8)(0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0)
+    def setup(index,root):
+        mem=image.copy()
+        stack(mem,0xe0,[(0,0x3141),(4,0x3117),(6,0x4f64),
+            (8,0x4a38),(10,0x42bc),(12,0x429c),(14,0x2468),(16,root),(18,0x2468),(20,0x401d)])
+        mem[0x2100|0xe3]=0x80
+        mem[0x307a]=index
+        mem[0x3008]=0x54
+        mem[0x307b]=1
+        mem[0x30a3:0x30a8]=bytes((index-0x54,index-0x53,index-0x52,index-0x51,0xff))
+        return mem
+    def run(mem,cpu,mpr,owner):
+        nonlocal count
+        expected=mem.copy()
+        ref=cpu_model.CPU.from_buffer_copy(cpu)
+        ref_mpr=list(mpr)
+        op=expected[ref.pc]
+        if op==0x43:  # TMA returns the actual live mapping, without changing P.
+            mask=expected[(ref.pc+1)&65535]
+            assert mask in (8,16,32,64)
+            ref.a=ref_mpr[mask.bit_length()-1]
+            ref.pc=(ref.pc+2)&65535
+            wanted=4
+        elif op==0x53:
+            mask=expected[(ref.pc+1)&65535]
+            assert mask in (8,16,32,64)
+            ref_mpr[mask.bit_length()-1]=ref.a
+            ref.pc=(ref.pc+2)&65535
+            wanted=5
+        else:
+            wanted=step_ref(expected,ref)
+        cycles=C.c_uint(999)
+        fn=dll.stage_run_boot if owner==0 else dll.stage_run_tail
+        ok=fn((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(cycles),mpr,owner)
+        assert ok and cpu_model.state(cpu)==cpu_model.state(ref) and cycles.value==wanted and mem==expected and list(mpr)==ref_mpr, (
+            f"owner={owner} pc={cpu.pc:04x} stack={mem[0x21de:0x21f0].hex()} 3000={mem[0x3000:0x3010].hex()} 3b7e={mem[0x3b7e:0x3b86].hex()} ok={ok} state={cpu_model.state(cpu)} "
+            f"ref={cpu_model.state(ref)} cycles={cycles.value}/{wanted} mpr={list(mpr)}/{ref_mpr} "
+            f"diff={[(hex(i),mem[i],expected[i]) for i in range(65536) if mem[i]!=expected[i]][:8]}")
+        count+=1
+    # The source maps the descriptor-selected bank, then calls the mapper.
+    # Run the real nested $329B owner until its RTS, not a simulated return.
+    for index in (0x68,0x70,0x7c):
+      for root in (0x401d,0x42c9):
+        mem=setup(index,root); cpu=cpu_model.CPU(0x3625,0x55,0x12,0x34,0x01,0xe0); mpr=mapping()
+        for _ in range(250):
+            pc=cpu.pc
+            if pc==0x354e: break
+            if 0x3625<=pc<=0x3650 and pc not in range(0x329b,0x32dd): owner=60
+            elif 0x3583<=pc<=0x35a0 or pc==0x3653: owner=61
+            elif 0x329b<=pc<=0x32e6 or 0x31fd<=pc<=0x320e or 0x3300<=pc<=0x3342: owner=0
+            else: raise AssertionError(f"unexpected boundary {pc:04x}")
+            run(mem,cpu,mpr,owner)
+        else: raise AssertionError("bank swap did not reach nested mapper")
+        assert list(mpr[3:7])==list(range(0x68,0x6c)), list(mpr)
+        assert mem[0x3b7e:0x3b86]==bytes((index,index+1,index+2,index+3,0x68,0x69,0x6a,0x6b)), mem[0x3b7e:0x3b86].hex()
+        assert mem[0x307a]==index and mem[0x202e:0x2032]==bytes((0,0x60,0,0x60))
+        assert mem[0x2100|((cpu.sp+1)&255)]==0x55 and mem[0x2100|((cpu.sp+2)&255)]==0x36
+    # Exercise ADC carry, sign, and wrap with the original mapper bytes.
+    # These are scalar instruction inputs, not claims about reachable banks.
+    for offset in (0x00,0x54,0x6b,0x7f,0xeb,0xf0,0xff):
+        mem=setup(0x70,0x401d); mpr=mapping()
+        for j in range(4): mpr[3+j]=0x70+j
+        sp=0xde
+        stack(mem,sp,[(0,0x3652),(2,0x3141),(6,0x3117),(8,0x4f64),
+            (10,0x4a38),(12,0x42bc),(14,0x429c),(16,0x2468),(18,0x401d)])
+        mem[0x2100|((sp+5)&255)]=0x80
+        mem[0x3008]=offset
+        cpu=cpu_model.CPU(0x3583,0x55,0x12,0x34,0x01,sp)
+        for _ in range(32):
+            if cpu.pc==0x354e: break
+            run(mem,cpu,mpr,61)
+        else: raise AssertionError("mapper did not return to $354E")
+        first=(0x14+offset)&255
+        assert list(mpr[3:7])==[(first+j)&255 for j in range(4)]
+        assert mem[0x3b82:0x3b86]==bytes(mpr[3:7])
+    # Each entry validates the entire source and its live caller chain before
+    # mutating state. Corrupt source, mapping, saved-bank and outer frames.
+    for pc,owner in ((0x3625,60),(0x3583,61)):
+      for fault in ("code","operand","call","bank","frame","outer","saved"):
+        mem=setup(0x70,0x401d); mpr=mapping(); sp=0xe0
+        if pc==0x3583:
+            # At the mapper entry, $3650 has saved the raw $3652 JSR word.
+            sp=0xde
+            stack(mem,sp,[(0,0x3652),(2,0x3141),(6,0x3117),(8,0x4f64),
+                (10,0x4a38),(12,0x42bc),(14,0x429c),(16,0x2468),(18,0x401d)])
+            mem[0x2100|((sp+5)&255)]=0x80
+            for j in range(4): mpr[3+j]=0x70+j
+        if fault=="code": mem[pc]^=1
+        elif fault=="operand": mem[pc+2]^=1
+        elif fault=="call": mem[0x3655 if pc==0x3583 else 0x3652]^=1
+        elif fault=="bank": mpr[2]^=1
+        elif fault=="frame": mem[0x2100|((sp+1)&255)]^=1
+        elif fault=="outer": mem[0x2100|((sp+(19 if pc==0x3583 else 17))&255)]^=1
+        else: mem[0x2100|((sp+(5 if pc==0x3583 else 3))&255)]^=1
+        cpu=cpu_model.CPU(pc,0x55,0x12,0x34,0x01,sp)
+        before=mem.copy(); state=cpu_model.state(cpu); old_mpr=list(mpr); n=C.c_uint(999)
+        ok=dll.stage_run_tail((C.c_uint8*65536).from_buffer(mem),C.byref(cpu),C.byref(n),mpr,owner)
+        assert not ok and mem==before and cpu_model.state(cpu)==state and list(mpr)==old_mpr and n.value==999, (hex(pc),fault)
+    print(f"{edition}: {count} $3625/$329B/$3583 instruction, mapping and stack comparisons; mutation guards passed")
+
 def main():
     root=Path(__file__).resolve().parents[2]
     p=argparse.ArgumentParser(description=__doc__)
@@ -2714,5 +2926,7 @@ def main():
         verify_panel_directory_callers(dll,track,a.edition)
         verify_panel_write(dll,track,a.edition)
         verify_panel_nonempty(dll,track,a.edition)
+        verify_bank_swap(dll,track,a.edition)
+        verify_mapped_record_transfer(dll,track,a.edition)
 if __name__=="__main__":
     main()

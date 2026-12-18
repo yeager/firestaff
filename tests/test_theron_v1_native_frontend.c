@@ -1713,7 +1713,8 @@ panel_continue:
                  * $3607 branch. The stream and stack come from the game. */
                 static const uint16_t path[]={0x4a1b,0x49e1,0x49e7,0x4a1d,
                     0x4a36,0x4f5e,0x4f62,0x3114,0x313f,0x35f6,0x3607,0x3625,
-                    0x329b,0x362c,0x3630,0x3644,0x3650,0x3583};
+                    0x329b,0x362c,0x3630,0x3644,0x3650,0x3583,
+                    0x358c,0x3592,0x3598,0x359e,0x35a0,0x3653,0x354e,0x3558,0x3c59,0x3c6d,0x355b,0x385f,0x3861,0xe036,0x3864,0x3868,0x355e,0x3b86,0x3b90,0x3bad};
                 if (post_4a1b_index<sizeof path/sizeof path[0] &&
                     pc==path[post_4a1b_index]) {
                     TheronV1NativeSnapshot snap={0};
@@ -1769,6 +1770,36 @@ panel_continue:
                             assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==0x52 &&
                                 ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x36);
                         }
+                        if (pc==0x3653 || pc==0x354e) {
+                            for (unsigned n=0;n<4;n++) {
+                                uint8_t v;
+                                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x3b82u+n),&v)
+                                    && v==snap.mpr[3+n]);
+                            }
+                        }
+                        if (pc==0x354e || pc==0x3558 || pc==0x355b)
+                            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==0x55 &&
+                                ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x36);
+                        if (pc==0x3c6d) {
+                            for (unsigned n=0;n<4;n++) {
+                                uint8_t v;
+                                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x3b7eu+n),&v)
+                                    && v==snap.mpr[3+n]);
+                            }
+                        }
+                        if (pc==0xe036) {
+                            static const uint8_t stack[]={0x63,0x38,0x5d,0x35,0x55,0x36,0x41,0x31};
+                            for (unsigned n=0;n<sizeof stack;n++)
+                                assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==stack[n]);
+                        }
+                        if (pc==0x355e)
+                            assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u)]==0x55 &&
+                                ram[0x100u+(uint8_t)(snap.cpu.sp+2u)]==0x36);
+                        if (pc==0x3bad) {
+                            static const uint8_t stack[]={0x91,0x3b,0x60,0x35,0x55,0x36,0x41,0x31};
+                            for (unsigned n=0;n<sizeof stack;n++)
+                                assert(ram[0x100u+(uint8_t)(snap.cpu.sp+1u+n)]==stack[n]);
+                        }
                         if (++post_4a1b_index==sizeof path/sizeof path[0]) {
                             static const uint8_t code[]={0xad,0x7a,0x30,0x48,0x20,0x9b,0x32};
                             for (unsigned n=0;n<sizeof code;n++) {
@@ -1776,7 +1807,7 @@ panel_continue:
                                 assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x3625u+n),&v)
                                     && v==code[n]);
                             }
-                            fprintf(stderr,"Post-panel $4A1B bank swap reached $3583 at frame %u\n",frames);
+                            fprintf(stderr,"Post-panel $4A1B cursor decode reached $3BAD at frame %u\n",frames);
                             theron_v1_native_frontend_close(s);
                             free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
                             return 0;

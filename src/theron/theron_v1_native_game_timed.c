@@ -848,6 +848,26 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (instruction && (r==THERON_GAME_DIRECTION_STEP ||
             r==THERON_GAME_DIRECTION_FRAME)) g->previous_p=p;
         if (r==THERON_GAME_DIRECTION_ERROR) goto fault;
+        if (r==THERON_GAME_DIRECTION_RETURN) {
+            if (!theron_v1_native_game_direction_continue_caller(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==THERON_GAME_DIRECTION_CALLER_CALL) {
+            if (!theron_v1_native_game_direction_continue_pending(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==THERON_GAME_DIRECTION_PENDING_QUEUE) {
+            if (!theron_v1_native_game_direction_continue_queue(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==THERON_GAME_DIRECTION_QUEUE_DIRECTION || r==THERON_GAME_DIRECTION_QUEUE_STILL) {
+            if (!theron_v1_native_game_direction_continue_render(&g->direction)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (r==THERON_GAME_DIRECTION_RENDER_DIVIDE) {
+            g->direction.active=false;
+            return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+        }
         if (r==THERON_GAME_DIRECTION_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (r!=THERON_GAME_DIRECTION_STEP) {
             g->direction.active=false;

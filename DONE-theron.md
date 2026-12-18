@@ -15006,3 +15006,45 @@ $313F and the nonzero $3607 branch. The $3625 bank-save and mapper calls retain
 the live bank values and validate the nested return frames. Original JP and
 US ZIP tests reach $3583 after the bank swap. The optional test checks the
 stream writes, saved banks and JSR return word.
+
+## 2026-12-18 — continue the stage and direction callers
+
+The stage bank mapper restores the live banks and returns to $3653, then
+reaches $354E with the source JSR frame. The direction caller executes its
+post-RTS instructions and mapper call, then the native pending-input routine
+runs through its return or the $CC80 queue boundary. Original-track tests
+cover the controlled direction paths and reject changed source and frames.
+Original JP/US ZIP tests cover the stage handoff through $354E.
+
+The stage bank source verifier compares 622 additional instruction steps per
+region against original track bytes, including CPU flags, cycles, memory,
+stack and mapped banks. Mutation cases reject changed source and caller state.
+The constructed instruction vectors complement the ordered original ZIP tests.
+
+The native direction continuation now handles the $CC80 pending queue test
+and the equal-queue $CCEE return. Original JP/US track vectors cover all
+three paths and validate the live caller frame and master-clock timing.
+
+The stage bank mapper continues from $354E through the $355B handoff with
+source-checked bank restoration. Ordered original JP/US ZIP tests cover the
+live call frames and mapped-bank shadows.
+
+The direction caller verifier compares 792 source instructions per edition
+through the queue and render paths, using original Track 02 bytes and controlled CPU, stack and
+bank states. It checks memory, flags, mapped banks and master ticks, and
+rejects changed source, operands and frames.
+
+The mapped stage path continues from $355B through the $385F system-card
+transfer to $355E. The ordered original JP/US ZIP tests validate the live
+$E036 return frame and restored bank shadows.
+
+The stage verifier additionally compares 27 mapped-caller instructions per
+edition with distinct bank shadows and rejects corrupted source and frames.
+
+The mapped stage continues through $3B86/$3B90 to the $3BAD header boundary.
+Original JP/US ZIP tests exercise the nested caller and distinct bank shadows.
+
+The direction owner continues through the $CC8C table and $CC9E selector
+paths, including queue writes, wrap and return. The in-range special case
+reaches the regional $5A74/$5A76 divide helper with its saved frame intact.
+That helper remains an explicit boundary.
