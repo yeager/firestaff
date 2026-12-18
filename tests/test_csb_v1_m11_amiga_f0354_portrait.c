@@ -15,6 +15,10 @@ void m11_csb_draw_amiga_inventory_status_portrait(
 int m11_csb_blit_amiga_action_movement_arrows(
     const M11_AssetSlot *, unsigned char *, int, int);
 
+void m11_csb_draw_amiga_status_names(
+    const M11_GameViewState *, const CSB_V1_BootProfile *,
+    unsigned char *, int, int);
+
 void m11_csb_draw_amiga_champion_bars(
     const M11_GameViewState *, const CSB_V1_BootProfile *,
     unsigned char *, int, int);
@@ -194,6 +198,22 @@ int main(void)
         CHECK(frame[2 * 320 + 60] == 7 && frame[26 * 320 + 60] == 7);
         CHECK(frame[15 * 320 + 115] == 11 && frame[15 * 320 + 184] == 8);
         CHECK(frame[15 * 320 + 253] == 14 && frame[1 * 320 + 46] == 0xEE);
+    }
+    {
+        unsigned char font[M11_FONT_BITMAP_BYTES] = {0};
+        CHECK(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)));
+        view->originalFontAvailable = 1;
+        view->inventoryPanelActive = 0;
+        profile->runtime.party_state.ChampionCount = 2;
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        profile->runtime.party_state.Champions[1].CurrentHealth = 0;
+        strcpy(profile->runtime.party_state.Champions[0].Name, "A");
+        strcpy(profile->runtime.party_state.Champions[1].Name, "B");
+        memset(frame, 12, sizeof(frame));
+        m11_csb_draw_amiga_status_names(view, profile, frame, 320, 200);
+        CHECK(frame[0] == 1 && frame[6 * 320 + 42] == 1);
+        CHECK(frame[7 * 320 + 42] == 12 && frame[43] == 12);
+        CHECK(frame[6 * 320 + 69] == 12); /* dead box remains intact */
     }
     free(profile);
     free(view);

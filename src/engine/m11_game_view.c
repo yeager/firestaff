@@ -15031,7 +15031,7 @@ int m11_csb_paint_amiga_status_box(const M11_AssetSlot *dead,
 /* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
  * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
  * C151+n, a 43x7 name box, and an x=1 text origin. */
-static void m11_csb_draw_amiga_status_names(
+void m11_csb_draw_amiga_status_names(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *fb, int width, int height)
 {
@@ -15047,6 +15047,10 @@ static void m11_csb_draw_amiga_status_names(
         if (champ->CurrentHealth &&
             state->inventoryPanelActive && i == m11_inventory_champion_index(state))
             continue;
+        /* CHAMDRAW.C F0292: F0733 fills C159+n before F0650
+         * prints a living, non-inventory champion's name. */
+        if (champ->CurrentHealth)
+            m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
         color = champ->CurrentHealth && i == m11_csb_hud_leader_index(state) ? 9u : 13u;
         for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
