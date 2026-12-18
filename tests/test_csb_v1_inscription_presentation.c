@@ -1367,6 +1367,56 @@ int main(void)
         check(csb_v1_media720_f0648_text_origin(layout, sizeof(layout), 0, 555, 10, &x, &y)
               && x == 3 && y == 3, "F0648 load uses F0644 glyph top");
     }
+    {
+        /* PANEL.C F0342 sets the F0335 baseline to 87 after F0335's
+         * form feed resolves C556. Its bottom at y=59 is only used
+         * for the initial cursor, and must not position the text. */
+        unsigned char layout[52] = {0};
+        int x = -1, y = -1;
+        put16(layout, 0xfc0d); put16(layout + 2, 3);
+        put16(layout + 4, 3); put16(layout + 6, 4);
+        put16(layout + 8, 100); put16(layout + 10, 101);
+        put16(layout + 12, 556); put16(layout + 14, 556);
+        put16(layout + 16, 9); put16(layout + 20, 224); put16(layout + 22, 136);
+        put16(layout + 24, 1); put16(layout + 26, 3);
+        put16(layout + 32, 9); put16(layout + 34, 4);
+        put16(layout + 36, 144); put16(layout + 38, 73);
+        put16(layout + 40, 0); put16(layout + 42, 100);
+        put16(layout + 44, 152); put16(layout + 46, 89);
+        /* C556 follows the first four records. */
+        unsigned char full[56] = {0};
+        memcpy(full, layout, sizeof(layout));
+        put16(full + 48, 4); put16(full + 50, 101);
+        put16(full + 52, 28); put16(full + 54, 7);
+        check(csb_v1_fmtowns_f0342_english_text_origin(full, sizeof(full), &x, &y)
+              && x == 108 && y == 87, "F31E F0342 text baseline after name");
+    }
+    {
+        /* TEXT.C F0649 and TEXT2.C F0644: C615..C618 are top-left
+         * points. The five-row measurement precedes a six-row raster. */
+        unsigned char layout[80] = {0};
+        put16(layout, 0xfc0d); put16(layout + 2, 3);
+        put16(layout + 4, 3); put16(layout + 6, 4);
+        put16(layout + 8, 100); put16(layout + 10, 101);
+        put16(layout + 12, 615); put16(layout + 14, 618);
+        put16(layout + 16, 9); put16(layout + 20, 224); put16(layout + 22, 136);
+        put16(layout + 24, 1); put16(layout + 26, 3);
+        put16(layout + 32, 9); put16(layout + 34, 4);
+        put16(layout + 36, 144); put16(layout + 38, 73);
+        put16(layout + 40, 0); put16(layout + 42, 100);
+        put16(layout + 44, 152); put16(layout + 46, 89);
+        for (int j = 0; j < 4; ++j) {
+            unsigned off = 48u + 8u * (unsigned)j;
+            int x = -1, y = -1;
+            put16(layout + off, 1); put16(layout + off + 2, 101);
+            put16(layout + off + 4, 45 + (j & 1) * 70);
+            put16(layout + off + 6, 8 + (j >> 1) * 51);
+            check(csb_v1_media720_f0648_text_origin(layout, sizeof(layout), 0,
+                      615 + j, 1u, &x, &y) &&
+                  x == 125 + (j & 1) * 70 && y == 61 + (j >> 1) * 51,
+                  "F0649 map symbol uses F0644 glyph top");
+        }
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

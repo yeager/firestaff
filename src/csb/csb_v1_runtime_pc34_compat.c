@@ -714,6 +714,8 @@ static int csb_v1_runtime_dsa_is_carried(
     int32_t *out_result);
 static int csb_v1_runtime_dsa_get_level_multiplier(
     void *user, int32_t level, int32_t *out_multiplier);
+static int csb_v1_runtime_dsa_get_level_origin(
+    void *user, int32_t level, int32_t *out_x, int32_t *out_y);
 static int csb_v1_runtime_dsa_get_missile_info(
     void *user, uint16_t thing, uint32_t out_values[4]);
 static int csb_v1_runtime_dsa_set_missile_info(
@@ -36759,7 +36761,10 @@ static int csb_v1_runtime_dsa_inspect_cells(
                     if (!record || size < 2) return -1;
                     if (type == THING_TYPE_TELEPORTER && size >= 4) {
                         uint16_t word2 = csb_v1_runtime_read_u16(record + 2);
-                        int bit = 11 + (int)((word2 >> 10) & 0x03u);
+                        /* CSBWin DSA.cpp teleporterBit and what() select
+                         * DB1 bits 13..14, independently of rotation. */
+                        static const int teleporter_bits[4] = { 11, 15, 13, 17 };
+                        int bit = teleporter_bits[(word2 >> 13) & 0x03u];
                         if ((raw_square & 0x08) == 0) ++bit;
                         cell_bits |= 1u << bit;
                         found_teleporter = 1;
@@ -36935,7 +36940,9 @@ static int csb_v1_runtime_dsa_fetch_object(
     map_y = (int)(location & 0x1fu);
     thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
     if (thing < 0 || thing == 0xfffe || thing == 0xffff) return thing < 0;
-    if (position_mask == UINT32_MAX) position_mask = 1u << ((thing >> 14) & 3);
+    /* CSBWin DSA.cpp EX_FETCH expands -1 from LOCATIONREL.p, not
+     * the first Thing's position. */
+    if (position_mask == UINT32_MAX) position_mask = 1u << ((location >> 16) & 3u);
     for (guard = 0; guard < 128 && thing >= 0 && thing != 0xfffe &&
          thing != 0xffff; ++guard) {
         const uint8_t *record;
@@ -37029,6 +37036,20 @@ static int csb_v1_runtime_dsa_is_carried(
         }
     }
     *out_result = object_selector >= 0 ? -1 : count;
+    return 1;
+}
+
+static int csb_v1_runtime_dsa_get_level_origin(
+    void *user, int32_t level, int32_t *out_x, int32_t *out_y)
+{
+    const CSB_V1_RuntimeProfile *profile = user;
+    const CSB_V1_DungeonData *dungeon;
+    if (!profile || !profile->dungeon_handle || !out_x || !out_y) return 0;
+    dungeon = profile->dungeon_handle;
+    if (!dungeon->raw_data || dungeon->square_bytes != 1 ||
+        level < 0 || level >= dungeon->level_count) return 0;
+    *out_x = dungeon->map_offset_x[level];
+    *out_y = dungeon->map_offset_y[level];
     return 1;
 }
 
@@ -40532,6 +40553,11 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             (action == 1 || (timer->function == 9u &&
                              action == 0 && (*square & 0x08u)))) {
             if (action == 1) *square &= (uint8_t)~0x08u;
+            /* Clearing either surface or setting an already-open pit
+             * cannot wiggle Things. These DSA-free source handlers finish
+             * without SetTimer, even with listed Things or the party. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
             return 1;
         }
         thing = csb_v1_dungeon_get_first_thing(
@@ -40549,6 +40575,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             if (action == 2) action = (*square & 0x08u) ? 1 : 0;
             if (action == 0) *square |= 0x08u;
             else *square &= (uint8_t)~0x08u;
+            /* Both source handlers are one-shot. With an empty target,
+             * no DSA or wiggle can install another timer. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
             return 1;
         }
     }
@@ -41369,6 +41399,7 @@ int csb_v1_runtime_prepare_csbwin_dsa_filter_stack_runner(
     candidate.fetch_object = csb_v1_runtime_dsa_fetch_object;
     candidate.is_carried = csb_v1_runtime_dsa_is_carried;
     candidate.get_level_multiplier = csb_v1_runtime_dsa_get_level_multiplier;
+    candidate.get_level_origin = csb_v1_runtime_dsa_get_level_origin;
     candidate.get_missile_info = csb_v1_runtime_dsa_get_missile_info;
     candidate.set_missile_info = csb_v1_runtime_dsa_set_missile_info;
     candidate.commit_missile_info = csb_v1_runtime_dsa_commit_missile_info;
@@ -41623,6 +41654,7 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
     candidate.fetch_object = csb_v1_runtime_dsa_fetch_object;
     candidate.is_carried = csb_v1_runtime_dsa_is_carried;
     candidate.get_level_multiplier = csb_v1_runtime_dsa_get_level_multiplier;
+    candidate.get_level_origin = csb_v1_runtime_dsa_get_level_origin;
     candidate.get_missile_info = csb_v1_runtime_dsa_get_missile_info;
     candidate.set_missile_info = csb_v1_runtime_dsa_set_missile_info;
     candidate.commit_missile_info = csb_v1_runtime_dsa_commit_missile_info;

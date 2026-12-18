@@ -1137,6 +1137,121 @@ static void test_talents_store_runtime_receipt(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
+/* Exercise the runtime cell-inspection callback with a DB1 record.
+ * CSBWin DSA.cpp: teleporterBit = {11,15,13,17}; what() reads bits 13..14. */
+static void test_teleporter_cell_kind(void)
+{
+    static const unsigned expected_bits[4] = { 11u, 15u, 13u, 17u };
+    uint8_t raw[80] = { 0 };
+    uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_RuntimeDSAFilterBinding binding;
+    unsigned kind, rotation, active, bit;
+    int matches = 1;
+
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&binding, 0, sizeof(binding));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.csbwin_extended_features_valid = 1;
+    profile.dungeon_handle = &dungeon;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 66;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 70;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[1] = 72;
+    dungeon.thing_type_counts[1] = 1;
+    raw[70] = 0x00; raw[71] = 0x04; /* DB1 index zero */
+    raw[72] = 0xfe; raw[73] = 0xff; /* end of list */
+    make_imported_false_pit_tail(tail);
+    csb_v1_chaos_import_extended_save_dsas(
+        &profile.csbwin_extended_dsa_state, tail, sizeof(tail));
+    binding.dsa_id = 19u;
+    if (csb_v1_runtime_prepare_csbwin_dsa_filter_stack_runner(
+            &profile, &binding, 1u, 0, 0u, &runner) != 1) {
+        matches = 0;
+    } else {
+        for (kind = 0; kind < 4; ++kind)
+            for (rotation = 0; rotation < 4; ++rotation)
+                for (active = 0; active < 2; ++active) {
+                    unsigned word = (kind << 13) | (rotation << 10);
+                    raw[66] = (uint8_t)(0xb0u | (active ? 8u : 0u));
+                    raw[74] = (uint8_t)word;
+                    raw[75] = (uint8_t)(word >> 8);
+                    for (bit = 0; bit < 25; ++bit) {
+                        uint32_t result = 0;
+                        int ok = runner.inspect_cells(&profile, 0u,
+                            (1u << bit) | (1u << 31), 4u, 4u, &result);
+                        unsigned expected = expected_bits[kind] + (active ? 0u : 1u);
+                        if (ok != 1 || result != (uint32_t)(bit == expected))
+                            matches = 0;
+                    }
+                }
+    }
+    check(matches, "teleporter cell kind uses DB1 what, not rotation");
+    profile.dungeon_handle = NULL;
+    csb_v1_chaos_cleanup(&profile.csbwin_extended_dsa_state);
+    csb_v1_runtime_cleanup(&profile);
+}
+
+/* EX_FETCH uses the requested LOCATIONREL position for mask -1. */
+static void test_fetch_default_position(void)
+{
+    uint8_t raw[80] = { 0 };
+    uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_CSBWinDSAFilterStackRunnerContext runner;
+    CSB_V1_RuntimeDSAFilterBinding binding;
+    int32_t found = 0;
+    int ok = 0;
+
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&binding, 0, sizeof(binding));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.csbwin_extended_features_valid = 1;
+    profile.dungeon_handle = &dungeon;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_offsets[0] = 66;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 70;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[1] = 72;
+    dungeon.thing_type_counts[1] = 1;
+    raw[66] = 0xb0u;
+    raw[70] = 0x00; raw[71] = 0x44; /* DB1, position 1 */
+    raw[72] = 0xfe; raw[73] = 0xff;
+    make_imported_false_pit_tail(tail);
+    csb_v1_chaos_import_extended_save_dsas(
+        &profile.csbwin_extended_dsa_state, tail, sizeof(tail));
+    binding.dsa_id = 19u;
+    if (csb_v1_runtime_prepare_csbwin_dsa_filter_stack_runner(
+            &profile, &binding, 1u, 0, 0u, &runner) == 1) {
+        ok = runner.fetch_object(&profile, 0u, 2u << 16, UINT32_MAX, 2u, &found) == 1 &&
+             found == -1 &&
+             runner.fetch_object(&profile, 0u, 1u << 16, UINT32_MAX, 2u, &found) == 1 &&
+             found == 0x4400 &&
+             runner.fetch_object(&profile, 0u, 2u << 16, 1u << 1, 2u, &found) == 1 &&
+             found == 0x4400;
+    }
+    check(ok, "FETCH default position mask uses the requested location");
+    profile.dungeon_handle = NULL;
+    csb_v1_chaos_cleanup(&profile.csbwin_extended_dsa_state);
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_false_pit_runtime_receipt(void)
 {
     uint8_t tail[IMPORTED_TALENTS_TAIL_BYTES];
@@ -1558,6 +1673,8 @@ int main(void)
     profile.csbwin_timer_queue[0] = 0u;
     test_experience_plus_runtime_bridge();
     test_talents_store_runtime_receipt();
+    test_teleporter_cell_kind();
+    test_fetch_default_position();
     test_false_pit_runtime_receipt();
     test_cause_poison_runtime_save_transaction();
     test_cause_poison_dead_champion();

@@ -1261,11 +1261,52 @@ int csb_v1_media720_f0351_text_origins(
     return 1;
 }
 
+/* PANEL.C F0342 resets the F0335 cursor after printing the name.
+ * F0335's form feed supplies C556's X; F0342 then sets Y to 87 in
+ * F31E. This is the F0052 baseline, independent of C556's bottom. */
+int csb_v1_fmtowns_f0342_english_text_origin(
+    const uint8_t *layout, size_t size, int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView dimensions, panel, zone;
+    int x;
+    if (!out_x || !out_y ||
+        !layout_record(layout, size, 0, 100u, &dimensions) ||
+        dimensions.type != 9u || dimensions.parent != 4u ||
+        dimensions.data1 != 144 || dimensions.data2 != 73 ||
+        !layout_record(layout, size, 0, 101u, &panel) ||
+        panel.type != 0u || panel.parent != 100u ||
+        !layout_record(layout, size, 0, 556u, &zone) ||
+        zone.type != 4u || zone.parent != 101u) return 0;
+    x = panel.data1 - ((dimensions.data1 + 1) >> 1) + zone.data1;
+    if (x < 0 || x >= 224) return 0;
+    *out_x = x;
+    *out_y = 87;
+    return 1;
+}
+
 int csb_v1_media720_f0648_text_origin(
     const uint8_t *layout, size_t size, int be, int zone,
     size_t text_length, int *out_x, int *out_y)
 {
     int x, y;
+    /* F0801/F0649 use the same F0645/F0644 metrics for the one-character
+     * corner symbols. C615..C618 are top-left points in C101. */
+    if (zone >= 615 && zone <= 618) {
+        CSB_V1_LayoutRecordView dimensions, panel, point;
+        if (!out_x || !out_y || text_length != 1u ||
+            !layout_record(layout, size, be, 100u, &dimensions) ||
+            dimensions.type != 9u || dimensions.parent != 4u ||
+            dimensions.data1 != 144 || dimensions.data2 != 73 ||
+            !layout_record(layout, size, be, 101u, &panel) ||
+            panel.type != 0u || panel.parent != 100u ||
+            !layout_record(layout, size, be, (uint16_t)zone, &point) ||
+            point.type != 1u || point.parent != 101u) return 0;
+        x = panel.data1 - ((dimensions.data1 + 1) >> 1) + point.data1;
+        y = panel.data2 - ((dimensions.data2 + 1) >> 1) + point.data2 + 1;
+        if (x < 0 || y < 0 || x + 6 > 224 || y + 6 > 136) return 0;
+        *out_x = x; *out_y = y;
+        return 1;
+    }
     if (!out_x || !out_y || zone < 547 || zone > 555 ||
         !text_length || text_length > 28u ||
         !media720_f0635_bitmap_anchor(layout, size, be, zone,

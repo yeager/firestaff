@@ -3090,19 +3090,24 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
             !csb_v1_csbwin_dsa_stack_push(stack, depth, (uint32_t)info_b)) goto underflow;
         break;
     case 48u: /* STKOP_Loc2AbsCoord */
-        /* CSBWin DSA.cpp:3253-3268 constructs LOCATIONREL from the source
-         * packed integer, assigns it to LOCATIONABS, then pushes level, X,
-         * Y, and position in that order.  The packed layout is the same
-         * LOCATIONREL::Integer form already used by master_location. */
-        if (!csb_v1_csbwin_dsa_stack_pop(stack, depth, &v) ||
-            !csb_v1_csbwin_dsa_stack_push(stack, depth,
-                                            (v >> 10) & 0x3fu) ||
-            !csb_v1_csbwin_dsa_stack_push(stack, depth,
-                                            (v >> 5) & 0x1fu) ||
-            !csb_v1_csbwin_dsa_stack_push(stack, depth, v & 0x1fu) ||
-            !csb_v1_csbwin_dsa_stack_push(stack, depth,
-                                            (v >> 16) & 0x03u)) {
-            goto underflow;
+        /* LOCATIONABS adds the source level descriptor's map origin. */
+        if (!context->get_level_origin ||
+            !csb_v1_csbwin_dsa_stack_pop(stack, depth, &v)) {
+            return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+        }
+        {
+            int32_t origin_x, origin_y;
+            uint32_t level = (v >> 10) & 0x3fu;
+            if (context->get_level_origin(context->dungeon_user, (int32_t)level,
+                                           &origin_x, &origin_y) <= 0 ||
+                !csb_v1_csbwin_dsa_stack_push(stack, depth, level) ||
+                !csb_v1_csbwin_dsa_stack_push(stack, depth,
+                    ((v >> 5) & 0x1fu) + (uint32_t)origin_x) ||
+                !csb_v1_csbwin_dsa_stack_push(stack, depth,
+                    (v & 0x1fu) + (uint32_t)origin_y) ||
+                !csb_v1_csbwin_dsa_stack_push(stack, depth, (v >> 16) & 3u)) {
+                return CSB_V1_CSBWIN_DSA_STACK_UNSUPPORTED;
+            }
         }
         break;
     case 59u: /* STKOP_GlobalFetch */
@@ -3827,7 +3832,9 @@ csb_v1_csbwin_dsa_execute_stack_subcode(uint16_t subcode, uint32_t *stack,
         }
         w = 4u;
         for (sv = 0; sv < context->party_champion_count; ++sv) {
-            if (context->party_champion_fingerprints[sv] == (uint16_t)v) {
+            /* The party comparison uses the full popped i32; only the
+             * EXPOOL fallback masks the fingerprint to 16 bits. */
+            if ((uint32_t)context->party_champion_fingerprints[sv] == v) {
                 w = (uint32_t)sv;
             }
         }
@@ -5397,6 +5404,7 @@ int csb_v1_csbwin_dsa_run_authenticated_filter_stack_action(
     context.fetch_object = runner->fetch_object;
     context.is_carried = runner->is_carried;
     context.get_level_multiplier = runner->get_level_multiplier;
+    context.get_level_origin = runner->get_level_origin;
     context.get_missile_info = runner->get_missile_info;
     context.set_missile_info = runner->set_missile_info;
     context.commit_missile_info = runner->commit_missile_info;

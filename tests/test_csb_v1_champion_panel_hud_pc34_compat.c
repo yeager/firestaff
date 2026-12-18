@@ -423,15 +423,15 @@ static void test_statistic_text_run_model(void)
     printf("  statistic_text_run_model OK\n");
 }
 
-static void test_f0351_skill_padding(void)
+static void test_f0351_skill_spacing(void)
 {
     char line[40];
     assert(CSB_ChampionPanel_FormatF0351Skill(2, 0, line, sizeof(line)));
-    assert(!strcmp(line, "NEOPHYTE    FIGHTER"));
+    assert(!strcmp(line, "NEOPHYTE FIGHTER"));
     assert(CSB_ChampionPanel_FormatF0351Skill(3, 1, line, sizeof(line)));
-    assert(!strcmp(line, "NOVICE      NINJA"));
+    assert(!strcmp(line, "NOVICE NINJA"));
     assert(CSB_ChampionPanel_FormatF0351Skill(16, 3, line, sizeof(line)));
-    assert(!strcmp(line, "ARCHMASTER  WIZARD"));
+    assert(!strcmp(line, "ARCHMASTER WIZARD"));
     assert(!CSB_ChampionPanel_FormatF0351Skill(1, 0, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 4, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 0, line, 4));
@@ -656,7 +656,7 @@ int main(void)
     test_format_statistic_value();
     test_statistic_row_model();
     test_statistic_text_run_model();
-    test_f0351_skill_padding();
+    test_f0351_skill_spacing();
     test_load_color();
     test_format_load_value();
     test_food_water_poison_blit();

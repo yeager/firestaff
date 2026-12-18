@@ -345,7 +345,11 @@ static void m11_csb_map_symbol(void *ctx, int16_t zone, int16_t glyph,
 {
     M11_CsbMagicMap *r = ctx;
     int x, y;
-    if (!m11_csb_map_zone(r->layout, r->layout_size, zone, 5, 5, &x, &y)) {
+    /* F0649 measures the single Latin glyph with F0645, then F0644
+     * writes six rows at the measured top plus one. */
+    if (!r->layout || r->layout_size < 2u ||
+        !csb_v1_media720_f0648_text_origin(r->layout, r->layout_size,
+            r->layout[0] == 0xfcu, zone, 1u, &x, &y)) {
         r->failed = 1; return;
     }
     M11_Font_DrawChar(&r->view->originalFont, r->fb, r->width, r->height,

@@ -998,6 +998,13 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0xa8u &&
               profile.timeline_queue.eventCount == 0,
           "DSA-free empty teleporter applies its source-owned cell flag");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "empty TT_TELEPORTER releases its native TIMER");
+
+
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 8u;
 
     /* A type-47 owner may execute its authenticated pure-stack receipt, but
      * its unowned cell mutation must not fall into the generic M10 C08 path. */
@@ -1055,6 +1062,12 @@ int main(void)
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x48u &&
               profile.timeline_queue.eventCount == 0,
           "DSA-free empty pit applies its source-owned cell flag");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "empty TT_PITROOM releases its native TIMER");
+    restore_single_timer_fixture(&profile);
+    profile.csbwin_timers[0].function = 9u;
+
 
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,
@@ -1079,6 +1092,7 @@ int main(void)
         put_le16(raw, 62u, (uint16_t)(CSB_TEST_THING_TYPE_TEXTSTRING << 10));
         put_le16(raw, 104u, 0xfffeu);
         profile.party_x = profile.party_y = 0;
+        restore_single_timer_fixture(&profile);
         profile.csbwin_timers[0].function = (uint8_t)surface;
         profile.csbwin_timers[0].ubyte9 = 1u;
         profile.csbwin_timers[0].time = profile.game_time;
@@ -1086,10 +1100,14 @@ int main(void)
                   csb_v1_runtime_tick_v1(&profile) == 1 &&
                   raw[80] == (surface == 8 ? 0xa0u : 0x40u),
               "Clear surface with a listed text and party requires no wiggle");
+        check(profile.csbwin_num_timer == 0 &&
+                  profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+              "clearing a listed surface releases its native TIMER");
     }
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,
            sizeof(profile.csbwin_timeline_event_queue_slot));
+    restore_single_timer_fixture(&profile);
     raw[80] = 0x48u;
     profile.csbwin_timers[0].function = 9u;
     profile.csbwin_timers[0].ubyte9 = 0u;
@@ -1097,6 +1115,9 @@ int main(void)
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x48u,
           "Setting an already-open pit with a listed Thing needs no wiggle");
+    check(profile.csbwin_num_timer == 0 &&
+              profile.csbwin_timers[0].function == DM1_EVENT_NONE,
+          "already-open pit releases its native TIMER");
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,
            sizeof(profile.csbwin_timeline_event_queue_slot));
@@ -1105,6 +1126,7 @@ int main(void)
     profile.party_x = 0;
     profile.party_y = 0;
 
+    restore_single_timer_fixture(&profile);
     profile.csbwin_timers[0].function = 10u;
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].time = profile.game_time;

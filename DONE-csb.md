@@ -1,3 +1,15 @@
+## CSB coordinate, timer and map text parity (2026-12-18)
+
+DSA location conversion uses the source level origin, and fingerprint and
+teleporter queries retain their source field widths and bit selections.
+Empty and listed-target TT8/TT9 events release their native timer handles.
+FETCH uses the requested position and teleporter classification reads the
+source field. F31E description and map-symbol text use source-aligned
+baselines and skill labels preserve source spacing.
+
+Nine focused CSB regressions passed on trv2, and the engine translation unit
+compiled. Full original-media pixel parity remains unverified.
+
 ## CSB DSA, timer retirement and F31 panel parity (2026-12-18)
 
 DSA cell aliases, extended cell writes, room types and stack validation follow

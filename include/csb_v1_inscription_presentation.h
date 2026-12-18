@@ -158,7 +158,12 @@ int csb_v1_media720_f0351_text_origins(
     const uint8_t *layout, size_t size, int big_endian,
     int *skill_x, int *skill_y, int *stat_x, int *stat_y);
 
-/* F0648 resolves a Latin text bitmap against a native viewport zone. */
+/* F31E F0342 resets the F0335 text baseline after the name. */
+int csb_v1_fmtowns_f0342_english_text_origin(
+    const uint8_t *layout, size_t size, int *out_x, int *out_y);
+
+/* F0648 resolves a Latin text bitmap against a native viewport zone.
+ * Also supports F0649 magic-map symbols C615..C618. */
 int csb_v1_media720_f0648_text_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone,
     size_t text_length, int *out_x, int *out_y);

@@ -163,6 +163,15 @@ static int get_wing_talents(void *user, uint16_t fingerprint,
     return 0;
 }
 
+static int get_level_origin(void *user, int32_t level, int32_t *x, int32_t *y)
+{
+    (void)user;
+    if (level != 37 || !x || !y) return 0;
+    *x = 11;
+    *y = 23;
+    return 1;
+}
+
 static int has_wing_character(void *user, uint16_t fingerprint)
 {
     (void)user;
@@ -781,6 +790,7 @@ static CSB_V1_CSBWinDSAStackResult run_with_parameter_count(
     action->program_word_count = word_count;
     context.parameters = parameters;
     context.parameter_count = parameter_count;
+    context.get_level_origin = get_level_origin;
     context.party_location_valid = 1;
     context.party_level = 5;
     context.party_x = 10;
@@ -1383,6 +1393,9 @@ int main(void)
     uint16_t where_is_party_character[] = {
         0x0686u, 0x2020u, 0x1d0bu, 0x000du
     };
+    uint16_t where_is_wide_fingerprint[] = {
+        0x0786u, 0x2020u, 1u, 0x1d0bu, 0x000du
+    };
     uint16_t where_is_wing_character[] = {
         0x0686u, 1u, 0x1d0bu, 0x000du
     };
@@ -1526,10 +1539,10 @@ int main(void)
     check(run(&state, &action, loc2abscoord,
               (int)(sizeof(loc2abscoord) / sizeof(loc2abscoord[0])),
               parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
-              parameters[0] == 37u && parameters[1] == 17u &&
-              parameters[2] == 9u && parameters[3] == 2u &&
+              parameters[0] == 37u && parameters[1] == 28u &&
+              parameters[2] == 32u && parameters[3] == 2u &&
               execution.stack_depth == 0u,
-          "LOC2ABSCOORD decodes an original packed location in source order");
+          "LOC2ABSCOORD adds the source map origin to relative coordinates");
 
     parameters[0] = 77u;
     check(run(&state, &action, bitcount,
@@ -2666,6 +2679,13 @@ int main(void)
               parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
               parameters[0] == 0x5au && execution.stack_depth == 0u,
           "TALENTS@ reads a runtime-authenticated CSBWin wing record");
+    parameters[0] = 77u;
+    check(run(&state, &action, where_is_wide_fingerprint,
+              (int)(sizeof(where_is_wide_fingerprint) /
+                    sizeof(where_is_wide_fingerprint[0])),
+              parameters, &execution) == CSB_V1_CSBWIN_DSA_STACK_OK &&
+              parameters[0] == 4u,
+          "WHEREISCHAR compares the full source word against party fingerprints");
     parameters[0] = 77u;
     check(run(&state, &action, where_is_wing_character,
               (int)(sizeof(where_is_wing_character) /

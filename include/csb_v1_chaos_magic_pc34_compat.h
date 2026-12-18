@@ -340,6 +340,8 @@ typedef int (*CSB_V1_CSBWinDSAFetchObjectFn)(
 typedef int (*CSB_V1_CSBWinDSAIsCarriedFn)(
     void *user, int32_t character_selector, int32_t object_selector,
     int32_t *out_result);
+typedef int (*CSB_V1_CSBWinDSAGetLevelOriginFn)(
+    void *user, int32_t level, int32_t *out_x, int32_t *out_y);
 typedef int (*CSB_V1_CSBWinDSAGetLevelMultiplierFn)(
     void *user, int32_t level, int32_t *out_multiplier);
 /* DSA.cpp STKOP_MissileInfoFetch/Store access DB14 plus its TIMER word8. */
@@ -616,6 +618,7 @@ typedef struct {
     CSB_V1_CSBWinDSAFetchObjectFn fetch_object;
     CSB_V1_CSBWinDSAIsCarriedFn is_carried;
     CSB_V1_CSBWinDSAGetLevelMultiplierFn get_level_multiplier;
+    CSB_V1_CSBWinDSAGetLevelOriginFn get_level_origin;
     CSB_V1_CSBWinDSAGetMissileInfoFn get_missile_info;
     CSB_V1_CSBWinDSASetMissileInfoFn set_missile_info;
     CSB_V1_CSBWinDSACommitMissileInfoFn commit_missile_info;
@@ -1060,6 +1063,7 @@ typedef struct {
     CSB_V1_CSBWinDSAFetchObjectFn fetch_object;
     CSB_V1_CSBWinDSAIsCarriedFn is_carried;
     CSB_V1_CSBWinDSAGetLevelMultiplierFn get_level_multiplier;
+    CSB_V1_CSBWinDSAGetLevelOriginFn get_level_origin;
     CSB_V1_CSBWinDSAGetMissileInfoFn get_missile_info;
     CSB_V1_CSBWinDSASetMissileInfoFn set_missile_info;
     CSB_V1_CSBWinDSACommitMissileInfoFn commit_missile_info;

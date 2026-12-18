@@ -12522,8 +12522,8 @@ static void m11_draw_csb_fmtowns_english_item_description(
                           505u, 16, 16, &ix, &iy) ||
         !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                           506u, (int)len * 6 - 1, 6, &nx, &ny) ||
-        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                          556u, 1, 1, &tx, &ty) ||
+        !csb_v1_fmtowns_f0342_english_text_origin(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, &tx, &ty) ||
         !m11_csb_install_runtime_source_graphic(state, 20u) ||
         !m11_csb_install_runtime_source_graphic(state, 29u)) return;
     panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
@@ -12896,8 +12896,8 @@ static void m11_draw_csb_fmtowns_english_consumable_description(
                           505u, 16, 16, &ix, &iy) ||
         !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
                           506u, (int)name_length * 6 - 1, 6, &nx, &ny) ||
-        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                          556u, 1, 1, &tx, &ty) ||
+        !csb_v1_fmtowns_f0342_english_text_origin(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, &tx, &ty) ||
         !m11_csb_install_runtime_source_graphic(state, 20u) ||
         !m11_csb_install_runtime_source_graphic(state, 29u))
         return;
