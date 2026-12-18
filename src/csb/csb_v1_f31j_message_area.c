@@ -111,7 +111,7 @@ static int fragment(CSB_F31JMessageArea *a, const uint8_t *p, size_t n,
     int jp = japanese(p, n), x = a->column;
     /* F0046 direct F0053 uses baseline top+15; F0644 places
      * M653 at baseline+1-5 and F0952 at baseline-15. */
-    int y = pending ? (jp ? 0 : 10) : a->row * 17 + (jp ? 0 : 11);
+    int y = pending ? (jp ? 0 : 9) : a->row * 17 + (jp ? 0 : 10);
     uint32_t *dst = pending ? buffer : a->screen;
     int h = pending ? 17 : 33;
     for (size_t i = 0; i < n && p[i]; ) {

@@ -4504,6 +4504,27 @@ static int dm1_viewport_3d_media720_stairs_graphic(
     return state->media720_stairs_base + (down ? 7 : 0) + offsets[ordinal];
 }
 
+/* MEDIA720 F0128 swaps the opposite native side bitmap into G2107
+ * and F0105 mirrors it when the party parity is odd. */
+static int dm1_viewport_3d_amiga_opposite_wall(int zone, int graphic)
+{
+    switch (zone) {
+    case 702: return graphic == 104 ? 103 : -1;
+    case 703: return graphic == 103 ? 104 : -1;
+    case 705: return graphic == 106 ? 105 : -1;
+    case 706: return graphic == 105 ? 106 : -1;
+    case 707: return graphic == 99 ? 98 : -1;
+    case 708: return graphic == 98 ? 99 : -1;
+    case 710: return graphic == 101 ? 100 : -1;
+    case 711: return graphic == 100 ? 101 : -1;
+    case 713: return graphic == 96 ? 95 : -1;
+    case 714: return graphic == 95 ? 96 : -1;
+    case 716: return graphic == 94 ? 93 : -1;
+    case 717: return graphic == 93 ? 94 : -1;
+    default: return -1;
+    }
+}
+
 static int dm1_viewport_3d_draw_native_zone_graphic(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -4517,6 +4538,12 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
     int height = 0;
 
     int material_graphic = graphic_index;
+    int amiga_opposite = state && state->native_floor_ceiling_parity
+        ? dm1_viewport_3d_amiga_opposite_wall(zone_index, graphic_index) : -1;
+    if (amiga_opposite > 0 && state->parity_flip) {
+        material_graphic = amiga_opposite;
+        flipped = 1;
+    }
     /* F31 F0128:8408-8413 installs G3048's flipped opposite
      * wall in G2107. F0119/F0120/F0122/F0123/F0125/F0126
      * then call F0104 with that cached bitmap at the original zone. */
@@ -4556,7 +4583,8 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
     if ((state->floor_pit_geometry_callback &&
-        (((zone_index == 716 && graphic_index == 94) ||
+        ((amiga_opposite > 0) ||
+         ((zone_index == 716 && graphic_index == 94) ||
           (zone_index == 717 && graphic_index == 93) ||
           (zone_index == 702 && graphic_index == 104) ||
           (zone_index == 703 && graphic_index == 103) ||
@@ -4776,9 +4804,13 @@ static void dm1_viewport_3d_draw_d3_side_square(
          * G2107 bitmap before mirroring when G0076 is set. */
         const int swap = state->csb_native_wall_front_ornaments &&
                          state->parity_flip;
-        dm1_viewport_3d_draw_selected_wall(state, wall_base,
-            (right != swap) ? DM1_WALL_D3R : DM1_WALL_D3L,
-            frame, state->parity_flip);
+        if (!state->native_floor_ceiling_parity ||
+            !dm1_viewport_3d_draw_native_zone_graphic(
+                state, square, right ? 105 : 106, 0, right ? 706 : 705)) {
+            dm1_viewport_3d_draw_selected_wall(state, wall_base,
+                (right != swap) ? DM1_WALL_D3R : DM1_WALL_D3L,
+                frame, state->parity_flip);
+        }
         dm1_viewport_3d_draw_wall_ornament_f0107(state,
             right ? DM1_V1_VIEW_WALL_D3R_LEFT_PC34
                   : DM1_V1_VIEW_WALL_D3L_RIGHT_PC34,

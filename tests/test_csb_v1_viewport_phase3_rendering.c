@@ -9492,6 +9492,82 @@ static void test_native_side_wall_layout(void)
     }
 }
 
+static int test_amiga_side_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[4];
+    (void)user;
+    if (index < 93 || index > 106) return 0;
+    bitmap[0] = (uint8_t)(index - 80);
+    bitmap[1] = 10;
+    bitmap[2] = (uint8_t)(index - 79);
+    bitmap[3] = (uint8_t)(index - 78);
+    *pixels = bitmap;
+    *width = 4;
+    *height = 1;
+    return 1;
+}
+
+static int test_amiga_side_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    static const int graphics[16] = {
+        104, 103, 107, 106, 105, 99, 98, 102,
+        101, 100, 97, 96, 95, -1, 94, 93
+    };
+    (void)user;
+    if (zone < 702 || zone > 717 || graphics[zone - 702] != graphic ||
+        width != 4 || height != 1) return 0;
+    *x = (zone == 702 || zone == 705 || zone == 707 || zone == 710 ||
+          zone == 713 || zone == 716) ? 20 : 180;
+    *y = 60;
+    return 1;
+}
+
+static void test_native_amiga_side_wall_parity(void)
+{
+    static const int depth[] = {0, 1, 2, 2, 3, 3};
+    static const int side[] = {1, 1, 1, 2, 1, 2};
+    static const int left_graphic[] = {94, 96, 101, 99, 106, 104};
+    static const int right_graphic[] = {93, 95, 100, 98, 105, 103};
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[121], aspects[121], screen[320 * 200], background[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_amiga_side_graphic;
+    cfg.floor_pit_geometry_callback = test_amiga_side_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 11, 11);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int parity = 0; parity < 2; ++parity) {
+        int party_y = 5 + parity;
+        for (int n = 0; n < 6; ++n) for (int right = 0; right < 2; ++right) {
+            int x = right ? 180 : 20;
+            int material = (right != parity) ? right_graphic[n] : left_graphic[n];
+            memset(aspects, 1, sizeof(aspects));
+            memset(background, 0x55, sizeof(background));
+            cfg.viewport_pixels = background;
+            csb_v1_viewport_render_frame(&cfg, 0, 5, party_y);
+            memcpy(screen, background, sizeof(screen));
+            cfg.viewport_pixels = screen;
+            aspects[(party_y - depth[n]) * 11 + 5 +
+                    (right ? side[n] : -side[n])] = 0;
+            csb_v1_viewport_render_frame(&cfg, 0, 5, party_y);
+            check_int("amiga.side.first", screen[60 * 320 + x],
+                      material - (parity ? 78 : 80));
+            check_int("amiga.side.second", screen[60 * 320 + x + 1],
+                      parity ? material - 79 : background[60 * 320 + x + 1]);
+            check_int("amiga.side.last", screen[60 * 320 + x + 3],
+                      material - (parity ? 80 : 78));
+        }
+    }
+}
+
 static int test_back_layout_graphic(void *user, int index,
     const uint8_t **pixels, int *width, int *height)
 {
@@ -10590,6 +10666,7 @@ int main(void)
     test_native_d0_wall_layout();
     test_native_back_wall_layout();
     test_native_side_wall_layout();
+    test_native_amiga_side_wall_parity();
     test_native_center_wall_layout();
     test_native_amiga_center_wall_parity();
     test_native_center_wall_opaque();

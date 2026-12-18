@@ -2062,36 +2062,53 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
     expect_true(M11_GameView_HandlePointerButton(
                     view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
-                    view->csbState.startup_entrance_credits_active,
-                "Amiga C411 Credits click opens original C005 only in its source zone");
+                    !view->csbState.startup_entrance_credits_active,
+                "Amiga C411 starts the entrance fade");
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(view->csbState.startup_entrance_credits_active &&
+                    view->csbState.startup_entrance_credits_remaining_ticks == 1800,
+                "Amiga F0442 starts its wait after both fades");
     for (int tick = 0; tick < 1799; ++tick)
         (void)M11_GameView_AdvanceIdleTick(view);
     expect_true(view->csbState.startup_entrance_credits_active &&
                     view->csbState.startup_entrance_credits_remaining_ticks == 1,
                 "Amiga F0442 keeps C005 visible through VBlank 1799");
     (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(view->csbState.startup_entrance_credits_active &&
+                    view->csbState.startup_entrance_credits_remaining_ticks == 0,
+                "Amiga F0442 begins fading at VBlank 1800");
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
     expect_true(!view->csbState.startup_entrance_credits_active &&
                     !view->csbState.startup_entrance_opening_active &&
                     view->csbState.startup_entrance_active,
-                "Amiga F0442 returns to entrance at VBlank 1800");
+                "Amiga F0439 returns to the entrance after the fades");
     expect_true(M11_GameView_HandlePointerButton(
                     view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                    M11_GAME_INPUT_REDRAW &&
-                    view->csbState.startup_entrance_credits_active &&
+                    M11_GAME_INPUT_REDRAW,
+                "Amiga C411 reopens credits");
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(view->csbState.startup_entrance_credits_active &&
                     view->csbState.startup_entrance_credits_remaining_ticks == 1800,
                 "Amiga C411 reopens credits with a fresh timeout");
     expect_true(M11_GameView_HandlePointerButton(
                     view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
-                    M11_GAME_INPUT_REDRAW &&
-                    !view->csbState.startup_entrance_credits_active &&
+                    M11_GAME_INPUT_REDRAW,
+                "Amiga F0442 accepts right mouse input");
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(!view->csbState.startup_entrance_credits_active &&
                     view->csbState.startup_entrance_credits_remaining_ticks == 0 &&
                     !view->csbState.startup_entrance_opening_active,
-                "Amiga F0442 accepts right mouse input without entering Prison");
+                "Amiga right-button dismissal returns to entrance");
     expect_true(M11_GameView_HandlePointerButton(
                     view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                    M11_GAME_INPUT_REDRAW &&
-                    view->csbState.startup_entrance_credits_active,
+                    M11_GAME_INPUT_REDRAW,
                 "Amiga credits can reopen after right-button dismissal");
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
     {
         M12_MenuInput key_input = M12_MENU_INPUT_ACTION;
         expect_true(m11_csb_amiga_credits_keydown(view, 1, &key_input) &&
@@ -2101,12 +2118,14 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
         expect_true(m11_csb_amiga_credits_keydown(view, 0, &key_input) &&
                         key_input == M12_MENU_INPUT_ACCEPT &&
                         M11_GameView_HandleInput(view, key_input) ==
-                            M11_GAME_INPUT_REDRAW &&
-                        !view->csbState.startup_entrance_credits_active &&
+                            M11_GAME_INPUT_REDRAW,
+                    "Amiga C005 accepts an arbitrary unmapped key");
+        for (int tick = 0; tick < 30; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        expect_true(!view->csbState.startup_entrance_credits_active &&
                         !view->csbState.startup_entrance_opening_active &&
-                        view->csbState.startup_entrance_active,
-                    "Amiga C005 accepts an arbitrary unmapped key without entering Prison");
-        expect_true(!m11_csb_amiga_credits_keydown(view, 0, &key_input),
+                        view->csbState.startup_entrance_active &&
+                        !m11_csb_amiga_credits_keydown(view, 0, &key_input),
                     "Amiga entrance resumes normal key handling after C005");
     }
     /* The admitted archive owns GRAPHICS.DAT in memory. An entrance

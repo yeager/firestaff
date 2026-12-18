@@ -102,6 +102,7 @@ enum {
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
 #include "m11_csb_atari_st_fade.h"
+#include "m11_csb_amiga_credits_fade.h"
 #include "m11_csb_atari_entrance_viewport.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
@@ -10735,7 +10736,7 @@ static int m11_csb_present_atari_st_credits(
     }
     for (color = 0; color < 256; ++color) {
         unsigned int c = m11_csb_atari_st_fade_rgb3(palette[color & 15],
-            state->csbAtariStCreditsFadePhase, state->csbAtariStCreditsFadeStep);
+            state->csbEntranceCreditsFadePhase, state->csbEntranceCreditsFadeStep);
         rgb6[color][0] = (uint8_t)(((c >> 8) & 7u) * 9u);
         rgb6[color][1] = (uint8_t)(((c >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((c & 7u) * 9u);
@@ -10842,9 +10843,9 @@ static int m11_csb_present_atari_st_entrance(
         const uint16_t source = m11_csb_atari_st_fade_rgb3(
             atari_entrance_palette_rgb3[color & 15],
             state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN
-                ? M11_CSB_ST_FADE_IN : state->csbAtariStCreditsFadePhase,
+                ? M11_CSB_ST_FADE_IN : state->csbEntranceCreditsFadePhase,
             state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN
-                ? state->csbAtariStTitleEntranceFadeStep : state->csbAtariStCreditsFadeStep);
+                ? state->csbAtariStTitleEntranceFadeStep : state->csbEntranceCreditsFadeStep);
         rgb6[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
         rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
@@ -12667,6 +12668,17 @@ static void m11_draw_csb_fmtowns_japanese_champion_bones(
 /* PANEL.C F0342:1153-1211,1295-1320. F31J prints the M564
  * primary name, the optional secondary name (G2230), then the Japanese
  * direction and weight. F0031 sets G2230 only if every name has a suffix. */
+/* TEXT2.C F0644: F31J G2341_ is zero. Its six-row M653
+ * cell starts at source Y - 5; the shared PC34 helper starts at Y - 4. */
+int M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(
+    const M11_FontState *font, unsigned char *fb, int width, int height,
+    int x, int source_y, const char *text, unsigned char foreground,
+    unsigned char background)
+{
+    return m11_draw_dm1_pc34_interface_text(font, fb, width, height,
+        x, source_y - 1, text, foreground, background);
+}
+
 static void m11_draw_csb_fmtowns_japanese_compass(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
@@ -12725,8 +12737,8 @@ static void m11_draw_csb_fmtowns_japanese_compass(
         if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
                 vx + nx, vy + ny, name, 0, 13u, 12u)) return;
     } else {
-        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
-            vx + nx, vy + ny + 5, (const char *)name, 13u, 12u);
+        (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
+            vx + nx, vy + ny + 4, (const char *)name, 13u, 12u);
     }
     baseline = bp->runtime.f31j_object_names_have_suffix ? 87 : 98;
     if (bp->runtime.f31j_object_names_have_suffix) {
@@ -12735,7 +12747,7 @@ static void m11_draw_csb_fmtowns_japanese_compass(
             (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
                 vx + tx, vy + baseline - 15, suffix, 0, 13u, 12u);
         else if (n)
-            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+            (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
                 vx + tx, vy + baseline, (const char *)suffix, 13u, 12u);
         baseline += 17;
     }
@@ -12743,7 +12755,7 @@ static void m11_draw_csb_fmtowns_japanese_compass(
         vx + tx, vy + baseline - 15, directions[icon], 0, 13u, 12u);
     baseline += 17;
     (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
-    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+    (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
         vx + tx, vy + baseline, weight_text, 13u, 12u);
 }
 
@@ -12819,8 +12831,8 @@ static void m11_draw_csb_fmtowns_japanese_item_description(
         if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
                 vx + nx, vy + ny, name, 0, 13u, 12u)) return;
     } else {
-        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
-            vx + nx, vy + ny + 5, (const char *)name, 13u, 12u);
+        (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
+            vx + nx, vy + ny + 4, (const char *)name, 13u, 12u);
     }
     baseline = bp->runtime.f31j_object_names_have_suffix ? 87 : 98;
     if (bp->runtime.f31j_object_names_have_suffix) {
@@ -12831,7 +12843,7 @@ static void m11_draw_csb_fmtowns_japanese_item_description(
             (void)m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
                 vx + tx, vy + baseline - 15, suffix, 0, 13u, 12u);
         else if (n)
-            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+            (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
                 vx + tx, vy + baseline, (const char *)suffix, 13u, 12u);
         baseline += 17;
     }
@@ -12846,7 +12858,7 @@ static void m11_draw_csb_fmtowns_japanese_item_description(
         baseline += 17;
     }
     (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
-    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+    (void)M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(&state->originalFont, fb, width, height,
         vx + tx, vy + baseline, weight_text, 13u, 12u);
 }
 
@@ -14158,6 +14170,22 @@ static int m11_csb_amiga_floor_pit_geometry(
         (size_t)layout_item.decompressedByteCount >
             (size_t)loader->csbAmigaDataSize - (size_t)layout_item.dataOffset) {
         return 0;
+    }
+    /* F0104/F0105 use the same C696 layout for the native side
+     * wall faces. C715 is not a wall zone in the MEDIA720 route. */
+    {
+        static const int wall_graphic[16] = {
+            104, 103, 107, 106, 105, 99, 98, 102,
+            101, 100, 97, 96, 95, -1, 94, 93
+        };
+        if (zone_index >= 702 && zone_index <= 717 &&
+            wall_graphic[zone_index - 702] == graphic_index &&
+            graphic_index > 0) {
+            return csb_v1_media720_f0635_amiga_object_origin(
+                loader->csbAmigaData + layout_item.dataOffset,
+                layout_item.decompressedByteCount, zone_index,
+                bitmap_width, bitmap_height, 0, 0, out_x, out_y);
+        }
     }
     /* F0765 draws the Amiga center walls at C704/C709/C712 using
      * F0635, with the bitmap dimensions and no object shift. */
@@ -15890,7 +15918,9 @@ static int m11_csb_present_amiga_entrance_credits(
         return 0;
     }
     for (color = 0; color < 256; ++color) {
-        const unsigned int rgb12 = amiga_credits_palette_rgb4[color & 15];
+        const unsigned int rgb12 = m11_csb_amiga_credits_fade_rgb4(
+            amiga_credits_palette_rgb4[color & 15],
+            state->csbEntranceCreditsFadePhase, state->csbEntranceCreditsFadeStep);
         rgb4[color][0] = (uint8_t)((rgb12 >> 8) & 0x0fu);
         rgb4[color][1] = (uint8_t)((rgb12 >> 4) & 0x0fu);
         rgb4[color][2] = (uint8_t)(rgb12 & 0x0fu);
@@ -16003,7 +16033,9 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
             layout_item.decompressedByteCount, 431, right->width, right->height,
             &right_x, &right_y)) return 0;
     for (color = 0; color < 256; ++color) {
-        const unsigned int rgb12 = amiga_entrance_palette_rgb4[color & 15];
+        const unsigned int rgb12 = m11_csb_amiga_credits_fade_rgb4(
+            amiga_entrance_palette_rgb4[color & 15],
+            state->csbEntranceCreditsFadePhase, state->csbEntranceCreditsFadeStep);
         rgb4[color][0] = (uint8_t)((rgb12 >> 8) & 15u);
         rgb4[color][1] = (uint8_t)((rgb12 >> 4) & 15u);
         rgb4[color][2] = (uint8_t)(rgb12 & 15u);
@@ -44905,19 +44937,19 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 }
                 return M11_GAME_INPUT_REDRAW;
             }
-            if (state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE) {
-                if (++state->csbAtariStCreditsFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
-                    state->csbAtariStCreditsFadeStep = 0;
-                    if (state->csbAtariStCreditsFadePhase == M11_CSB_ST_FADE_OUT) {
+            if (state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE) {
+                if (++state->csbEntranceCreditsFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
+                    state->csbEntranceCreditsFadeStep = 0;
+                    if (state->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_OUT) {
                         /* The new C005/C004 page is drawn behind the black
                          * curtain, before F0436 fades to its palette. */
                         state->csbState.startup_entrance_credits_active =
                             !state->csbState.startup_entrance_credits_active;
                         state->csbState.startup_entrance_credits_remaining_ticks =
                             state->csbState.startup_entrance_credits_active ? 1800 : 0;
-                        state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_IN;
+                        state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_IN;
                     } else {
-                        state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+                        state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
                     }
                 }
                 return M11_GAME_INPUT_REDRAW;
@@ -44925,8 +44957,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             if (state->csbState.startup_entrance_credits_active) {
                 if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
                     --state->csbState.startup_entrance_credits_remaining_ticks == 0) {
-                    state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
-                    state->csbAtariStCreditsFadeStep = 0;
+                    state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                    state->csbEntranceCreditsFadeStep = 0;
                 }
                 return M11_GAME_INPUT_REDRAW;
             }
@@ -44977,13 +45009,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
-            state->csbState.startup_entrance_credits_active) {
-            /* ENTRANCE.C F0442 waits up to 1800 vertical blanks on C005.
-             * Returning from credits redraws the entrance, never starts it. */
-            if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
-                --state->csbState.startup_entrance_credits_remaining_ticks == 0) {
-                state->csbState.startup_entrance_credits_active = 0;
-            }
+            (state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
+             state->csbState.startup_entrance_credits_active)) {
+            m11_csb_amiga_credits_fade_tick(
+                &state->csbEntranceCreditsFadePhase,
+                &state->csbEntranceCreditsFadeStep,
+                &state->csbState.startup_entrance_credits_active,
+                &state->csbState.startup_entrance_credits_remaining_ticks);
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
@@ -50726,12 +50758,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
             if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
-                state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+                state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
                 return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
-                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
-                state->csbAtariStCreditsFadeStep = 0;
+                state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             /* ENTRANCE.C F0441 sets both keyboard input lists to NULL
@@ -50739,6 +50771,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              * command for Return or Space. Mouse C200 remains available. */
             return M11_GAME_INPUT_IGNORED;
         }
+        if (m11_csb_is_amiga_profile(csb_profile) &&
+            state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+            return M11_GAME_INPUT_IGNORED;
         /* ENTRANCE.C F0442 owns all input while its C005 page is visible.
          * The native Amiga route has no PC34 capture session, so consume the
          * dismissal here instead of allowing C080/C083 live commands behind
@@ -50746,8 +50781,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
             if (input != M12_MENU_INPUT_NONE) {
-                state->csbState.startup_entrance_credits_active = 0;
-                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -54805,14 +54840,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
             if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
-                state->csbAtariStCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+                state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
                 return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0)
                     return M11_GAME_INPUT_IGNORED;
-                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
-                state->csbAtariStCreditsFadeStep = 0;
+                state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             /* Atari GRAPHICS.DAT item 561 binds C202 to M567. */
@@ -54820,8 +54855,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
                 x >= 248 && x <= 293 && y >= 187 && y <= 199) {
                 /* F0442 first fades the entrance palette to black. */
-                state->csbAtariStCreditsFadePhase = M11_CSB_ST_FADE_OUT;
-                state->csbAtariStCreditsFadeStep = 0;
+                state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             if (!state->csbState.startup_entrance_opening_active &&
@@ -54841,13 +54876,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             return M11_GAME_INPUT_IGNORED;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
+            state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+            return M11_GAME_INPUT_IGNORED;
+        if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
             /* ENTRANCE.C F0442:1076-1090 waits on F0712, which
              * includes either mouse button regardless of position. */
             if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                DM1_V1_MOUSE_MASK_RIGHT_PC34)) != 0) {
-                state->csbState.startup_entrance_credits_active = 0;
-                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -54873,8 +54911,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return M11_GAME_INPUT_RETURN_TO_MENU;
                 }
                 if (entrance_zone.commandId == 203u) {
-                    state->csbState.startup_entrance_credits_active = 1;
-                    state->csbState.startup_entrance_credits_remaining_ticks = 1800;
+                    state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+                    state->csbEntranceCreditsFadeStep = 0;
                     return M11_GAME_INPUT_REDRAW;
                 }
                 if (entrance_zone.commandId == 200u) {

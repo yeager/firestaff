@@ -1,4 +1,5 @@
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_amiga_credits_fade.h"
 #include <stdio.h>
 #include <string.h>
 int main(void) {
@@ -30,6 +31,32 @@ int main(void) {
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
     view.csbState.startup_entrance_active = 0;
     CHECK(!m11_csb_amiga_entrance_quit_keydown(&view,1,1,0,&input));
+    {
+        int phase = M11_CSB_ST_FADE_OUT, credits = 0, remaining = 0;
+        unsigned step = 0;
+        CHECK(m11_csb_amiga_credits_fade_rgb4(0xf80, phase, 0) == 0xf80);
+        CHECK(m11_csb_amiga_credits_fade_rgb4(0xf80, phase, 1) == 0xe70);
+        CHECK(m11_csb_amiga_credits_fade_rgb4(0xf80, phase, 15) == 0);
+        CHECK(m11_csb_amiga_credits_fade_rgb4(0xf80, M11_CSB_ST_FADE_IN, 1) == 0x110);
+        CHECK(m11_csb_amiga_credits_fade_rgb4(0xf80, M11_CSB_ST_FADE_IN, 15) == 0xf80);
+        for (int i = 0; i < 14; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_OUT && step == 14 && !credits);
+        m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_IN && credits && remaining == 0);
+        for (int i = 0; i < 15; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_NONE && credits && remaining == 1800);
+        for (int i = 0; i < 1800; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_OUT && credits && remaining == 0);
+        for (int i = 0; i < 15; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_IN && !credits && step == 0);
+        for (int i = 0; i < 15; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        CHECK(phase == M11_CSB_ST_FADE_NONE && !credits && remaining == 0);
+    }
     printf("A35M entrance quit: %s\n", failures ? "FAIL" : "PASS");
     return failures != 0;
 }

@@ -32,7 +32,7 @@ int main(void)
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 10), "ASCII print");
     check(csb_f31j_message_print(&a, jp, sizeof(jp), 7, 11), "SJIS print");
     render(&a);
-    check(pixels[28*224] == 4 && pixels[17*224+15] == 7 &&
+    check(pixels[27*224] == 4 && pixels[17*224+15] == 7 &&
           a.column == 22, "deferred font identity and cursor");
     saved = a; reject = 1;
     check(!csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 0) &&
@@ -40,13 +40,13 @@ int main(void)
           "missing font does not alter source state");
     reject = 0;
     check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 81) &&
-          pixels[28*224] == 0 && !memcmp(&saved, &a, sizeof(a)),
+          pixels[27*224] == 0 && !memcmp(&saved, &a, sizeof(a)),
           "presentation hides expired rows without mutating runtime");
     render(&a);
-    check(pixels[28*224] == 4 && pixels[17*224+15] == 7,
+    check(pixels[27*224] == 4 && pixels[17*224+15] == 7,
           "font availability can change after printing");
     csb_f31j_message_expire(&a, 80); render(&a);
-    check(pixels[28*224] == 4 && a.column == 22, "latest fragment extends expiry");
+    check(pixels[27*224] == 4 && a.column == 22, "latest fragment extends expiry");
     csb_f31j_message_expire(&a, 81); render(&a);
     check(pixels[17*224+15] == 0 && a.column == 22 && a.row == 1,
           "expiry clears without moving cursor");
@@ -54,11 +54,11 @@ int main(void)
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 0) &&
           csb_f31j_message_print(&a, sa, sizeof(sa), 5, 1), "scroll ASCII");
     render(&a);
-    check(pixels[11*224] == 4 && pixels[27*224] == 5 && pixels[17*224] == 0 &&
+    check(pixels[10*224] == 4 && pixels[26*224] == 5 && pixels[17*224] == 0 &&
           a.column == 6, "F0696 ASCII baseline");
     check(csb_f31j_message_print(&a, sj, sizeof(sj), 9, 2), "scroll SJIS");
     render(&a);
-    check(pixels[10*224] == 5 && pixels[17*224+9] == 9 && a.column == 16,
+    check(pixels[9*224] == 5 && pixels[17*224+9] == 9 && a.column == 16,
           "F0696 Japanese baseline");
     csb_f31j_message_init(&a); csb_f31j_message_move(&a, 0, 0);
     check(csb_f31j_message_print(&a, mixed, sizeof(mixed), 3, 5), "mixed print");
@@ -72,7 +72,7 @@ int main(void)
     memset(word, 'A', sizeof(word)); word[38] = 0;
     check(csb_f31j_message_print(&a, word, sizeof(word), 6, 0), "long word");
     render(&a);
-    check(pixels[11*224] == 6 && pixels[27*224] == 6 && a.column == 6,
+    check(pixels[10*224] == 6 && pixels[26*224] == 6 && a.column == 6,
           "F0646 wraps before width 224");
     csb_f31j_message_move(&a, 2, 0);
     check(a.row == 0 && a.column == 12, "F0042 cursor");

@@ -13506,6 +13506,10 @@ if(BUILD_TESTING)
         )
     endif()
 
+    add_executable(test_m11_csb_f31j_ascii_baseline tests/test_m11_csb_f31j_ascii_baseline.c)
+    target_link_libraries(test_m11_csb_f31j_ascii_baseline PRIVATE firestaff_m12 firestaff_m11)
+    add_test(NAME m11_csb_f31j_ascii_baseline COMMAND test_m11_csb_f31j_ascii_baseline)
+
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_csb_leader_hand_no_dm1_fallback.c")
         add_executable(test_m11_csb_leader_hand_no_dm1_fallback
             tests/test_m11_csb_leader_hand_no_dm1_fallback.c)

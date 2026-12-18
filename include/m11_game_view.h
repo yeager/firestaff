@@ -2267,8 +2267,8 @@ typedef struct M11_GameViewState {
     uint32_t csbFmtownsEntranceSoundRemainingUs;
     unsigned int csbFmtownsEntranceRattleTicks;
     /* Atari ST F0436 credits/entrance palette transition, nonserialized. */
-    int csbAtariStCreditsFadePhase;
-    unsigned int csbAtariStCreditsFadeStep;
+    int csbEntranceCreditsFadePhase;
+    unsigned int csbEntranceCreditsFadeStep;
     /* F0439 fades the ANIM title to black before drawing C004. */
     int csbAtariStTitleEntranceFadePhase;
     unsigned int csbAtariStTitleEntranceFadeStep;
@@ -3792,6 +3792,12 @@ int M11_GameView_ProbeViewportFloorItemCounts(
     int* outElementType,
     int* outFloorItems,
     int* outSummaryItems);
+
+/* F31J F0644 ASCII path, also used by the live object description. */
+int M11_GameView_ProbeDrawCsbFmtownsJapaneseAsciiText(
+    const M11_FontState *font, unsigned char *fb, int width, int height,
+    int x, int source_y, const char *text, unsigned char foreground,
+    unsigned char background);
 
 /* Test probes for the actual F0115 item and projectile blitters. They do not
  * synthesize a receipt; callers must provide an M11 asset-loader cache slot. */
