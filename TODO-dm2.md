@@ -247,9 +247,9 @@ SKWIN `SkWinCore.cpp::_32cb_0f82_SHOP_GLASS` and `DME.h::Actuator::Xcoord`,
 2026-12-16 DM2 DOS food input: M11 resolves event 70's mouth rectangle from
 the PC inventory page before the shared DM1/CSB hit table. Dungeon-view event
 70 remains forward movement. The
-14-case `dm2_v1_input_pc34_compat` test passes. The real-media test found 55
-edible floor records across 44 maps, including `e80b` at map 0 `(4,4)`. The
-New Game party has no edible inventory object; the authentic Resume party
+14-case `dm2_v1_input_pc34_compat` test passes. The real-media square-chain
+census found 55 edible records across 44 maps, including `e80b` at map 0
+`(4,4)`. The New Game party has no edible inventory object; the authentic Resume party
 inventories exercise the path using retail GDAT objects. The transaction now
 uses the source `PROCESS_ITEM_BONUS` mode-2 weight refresh and skips authenticated
 non-item database roots outside DB5..DB10, matching the SKSAVE weight pass.
@@ -257,13 +257,14 @@ The retail real-media integration passes food consumption in three Resume
 sessions and verifies the signed GDAT food delta, `0x800` cap, hand clearing,
 record deallocation, and ownership-preserving test setup. A retail DOS
 floor-pickup test also passes for an accessible DB10 item on map 9 and returns
-it to the floor. The New Game food `e80b` at map 0 `(4,4)` has no
-renderer-published item target from `(4,5)` facing north, even though its tile
-is a floor square; the rendered target there is a wall panel. Thus the generic
-floor pickup works, but this food record is not verified as reachable. Keep
-this `PARTIAL`; food
-animation/sound, water/potion/scroll routes, FM Towns mouth-event binding, and
-food floor reachability remain open.
+it to the floor. A later original-media diagnostic established that the sole
+map-0 edible record `e80b` sits on a wall cell (raw tile `16`, passage false).
+All four adjacent cells are passable, but none publishes `e80b` as a viewport
+item target. The older assumption that `(4,4)` was a floor square was wrong.
+Thus generic floor pickup works, while natural pickup of this wall-owned food
+record is unsupported by the observed geometry. Keep this `PARTIAL`; food
+animation/sound, potion/scroll routes, water beyond the bounded DOS path,
+FM Towns mouth-event binding, and natural food pickup remain open.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
@@ -1455,6 +1456,20 @@ SKWINDOS
 `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+,4232+`; SPX v4 `skitem.cpp:420-423`,
 `skchamp.cpp:1359+`, `skuievnt.cpp:855`; SPX v5 `skgdtqdb.cpp:1040-1044`,
 `skhero.cpp:3064+`, `uiinput.cpp:407`.
+
+2026-12-19 DOS water mouth follow-up: the M11 event-70 path now supports the
+source charged-water branch. Original DOS English map 0 has a charged DB10
+record (`a8be`, class 21/1) on a non-passable wall cell (raw tile `16`)
+whose DBSPEC field 0 carries the drink flag.
+The original-media test cuts that source record from its original wall-square
+chain into the in-memory hand and checks that its square owner is gone. It proves
+water gain, three charges spent, retained hand ownership,
+and exhausted-charge rejection. It does not prove natural pickup from tile
+(0,0), saved-game water availability, source noise/HUD dirty flags, or other
+edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
+food consumption remains unproven there because no edible item has been
+verified as reachable through a natural pickup route.
+Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's

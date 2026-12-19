@@ -4390,6 +4390,18 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
         profile->csb_f31j_message_area.initialized)
         csb_f31j_message_expire(&profile->csb_f31j_message_area,
                                profile->game_time);
+    if (profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_expire(&profile->csb_party_text_rows_receipt.atari_area,
+                                 profile->game_time);
+    if (profile->csb_party_text_rows_receipt.amiga_bound) {
+        CSB_V1_RuntimePartyTextRowsReceipt *messages =
+            &profile->csb_party_text_rows_receipt;
+        unsigned waited = csb_amiga_message_expire(&messages->amiga_area,
+                                                    profile->game_time);
+        if (UINT32_MAX - messages->amiga_waited_vblanks < waited)
+            messages->amiga_waited_vblanks = UINT32_MAX;
+        else messages->amiga_waited_vblanks += waited;
+    }
 
     /* F0044 clears each C015 row in source memory at its own expiry.
      * The presentation receipt must not retain a row that can reappear
@@ -5575,6 +5587,90 @@ static void csb_v1_runtime_f31j_print_fragment(
                                    strlen(text) + 1u, color, profile->game_time);
 }
 
+int csb_v1_runtime_bind_atari_message_font(CSB_V1_RuntimeProfile *profile,
+    const uint8_t *font, size_t font_size)
+{
+    if (!profile || !font || font_size != sizeof(profile->csb_atari_message_font) ||
+        (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         profile->variant_id != CSB_V1_VARIANT_ST21_EN)) return 0;
+    memcpy(profile->csb_atari_message_font, font, font_size);
+    csb_atari_message_init(&profile->csb_party_text_rows_receipt.atari_area);
+    profile->csb_party_text_rows_receipt.atari_bound = 1;
+    return 1;
+}
+
+void csb_v1_runtime_atari_message_vblank(CSB_V1_RuntimeProfile *profile)
+{
+    if (profile && profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_vblank(&profile->csb_party_text_rows_receipt.atari_area);
+}
+
+int csb_v1_runtime_bind_amiga_message_font(CSB_V1_RuntimeProfile *profile,
+    const uint8_t *font, size_t font_size)
+{
+    if (!profile || !font || font_size != sizeof(profile->csb_amiga_message_font) ||
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI)) return 0;
+    memcpy(profile->csb_amiga_message_font, font, font_size);
+    csb_amiga_message_init(&profile->csb_party_text_rows_receipt.amiga_area);
+    profile->csb_party_text_rows_receipt.amiga_waited_vblanks = 0;
+    profile->csb_party_text_rows_receipt.amiga_bound = 1;
+    return 1;
+}
+
+void csb_v1_runtime_amiga_message_vblank(CSB_V1_RuntimeProfile *profile,
+    int updates_allowed, int viewport_blitting)
+{
+    if (profile && profile->csb_party_text_rows_receipt.amiga_bound)
+        csb_amiga_message_vblank(&profile->csb_party_text_rows_receipt.amiga_area,
+                                 updates_allowed, viewport_blitting);
+}
+
+/* F0168 and the current DSA text adapter supply a leading line feed.
+ * Receipts omit it, so restore it before passing text to F0047. */
+static void csb_v1_runtime_amiga_print_fragment(CSB_V1_RuntimeProfile *profile,
+    const char *text, uint8_t color, int prepend_line_feed)
+{
+    char source[512];
+    unsigned waited = 0;
+    size_t length;
+    if (!profile || !profile->csb_party_text_rows_receipt.amiga_bound || !text) return;
+    length = strlen(text);
+    if (length + (prepend_line_feed ? 2u : 1u) > sizeof(source)) {
+        profile->csb_party_text_rows_receipt.amiga_bound = 0;
+        return;
+    }
+    if (prepend_line_feed) source[0] = '\n';
+    memcpy(source + (prepend_line_feed ? 1u : 0u), text, length + 1u);
+    if (!csb_amiga_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
+            profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
+            source, color, profile->game_time, &waited)) {
+        /* Do not present stale native pixels when a source fragment cannot
+         * be represented. The existing receipt remains available. */
+        profile->csb_party_text_rows_receipt.amiga_bound = 0;
+        return;
+    }
+    if (UINT32_MAX - profile->csb_party_text_rows_receipt.amiga_waited_vblanks < waited)
+        profile->csb_party_text_rows_receipt.amiga_waited_vblanks = UINT32_MAX;
+    else profile->csb_party_text_rows_receipt.amiga_waited_vblanks += waited;
+}
+
+static void csb_v1_runtime_amiga_print_message(CSB_V1_RuntimeProfile *profile,
+    const char *text, uint8_t color)
+{
+    csb_v1_runtime_amiga_print_fragment(profile, text, color, 1);
+}
+
+/* Legacy row expiry must not reset the independent native C015 state. */
+static void csb_v1_runtime_clear_legacy_text_rows(CSB_V1_RuntimePartyTextRowsReceipt *rows)
+{
+    rows->valid = 0;
+    rows->source_game_time = 0;
+    memset(rows->rows, 0, sizeof(rows->rows));
+}
+
 static void csb_v1_runtime_publish_party_text_message(
     CSB_V1_RuntimeProfile *profile,
     const CSB_V1_RuntimeTextMessageReceipt *message_receipt)
@@ -5584,9 +5680,20 @@ static void csb_v1_runtime_publish_party_text_message(
         &profile->csb_party_text_rows_receipt;
     char formatted[4][128];
     int row, count;
+    csb_v1_runtime_amiga_print_message(profile, message_receipt->text,
+                                      message_receipt->source_color);
+    if (rows->atari_bound) {
+        char fragment[sizeof(message_receipt->text) + 1u];
+        fragment[0] = '\n';
+        memcpy(fragment + 1, message_receipt->text, strlen(message_receipt->text) + 1u);
+        if (!csb_atari_message_print(&rows->atari_area, profile->csb_atari_message_font,
+                sizeof(profile->csb_atari_message_font), fragment,
+                message_receipt->source_color, profile->game_time))
+            rows->atari_bound = 0;
+    }
     if (!rows->valid ||
         (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
-        memset(rows, 0, sizeof(*rows));
+        csb_v1_runtime_clear_legacy_text_rows(rows);
     }
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         /* F0168 MESSAGE prepends a line feed, removed from the receipt
@@ -5599,7 +5706,7 @@ static void csb_v1_runtime_publish_party_text_message(
             message_receipt->text, formatted);
         if (!count) {
             /* An invalid source row must not leave stale text. */
-            memset(rows, 0, sizeof(*rows));
+            csb_v1_runtime_clear_legacy_text_rows(rows);
             memset(profile->csb_party_text_row_colors, 0,
                    sizeof(profile->csb_party_text_row_colors));
         }
@@ -5814,9 +5921,12 @@ static int csb_v1_runtime_dsa_discard_text(void *user)
      * candidate, so these changes are committed only after success. */
     memset(&profile->csbwin_text_message_receipt, 0,
            sizeof(profile->csbwin_text_message_receipt));
-    memset(&profile->csb_party_text_rows_receipt, 0,
-           sizeof(profile->csb_party_text_rows_receipt));
+    csb_v1_runtime_clear_legacy_text_rows(&profile->csb_party_text_rows_receipt);
     memset(&profile->csb_f31j_message_area, 0, sizeof(profile->csb_f31j_message_area));
+    if (profile->csb_party_text_rows_receipt.amiga_bound)
+        csb_amiga_message_init(&profile->csb_party_text_rows_receipt.amiga_area);
+    if (profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_init(&profile->csb_party_text_rows_receipt.atari_area);
     memset(profile->csb_party_text_row_colors, 0,
            sizeof(profile->csb_party_text_row_colors));
     memset(profile->csb_party_text_row_game_times, 0,
@@ -22986,6 +23096,7 @@ static void csb_v1_runtime_level_message_pc34(
     const CSB_V1_Champion *champion;
     const char *prefix = "", *suffix = "";
     char line[128];
+    char english_suffix[64];
     int length, row;
     if (!profile || champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
         base_skill < 0 || base_skill >= 4) return;
@@ -23018,7 +23129,7 @@ static void csb_v1_runtime_level_message_pc34(
         rows = &profile->csb_party_text_rows_receipt;
         if (!rows->valid ||
             (uint32_t)(profile->game_time - rows->source_game_time) >= 70u)
-            memset(rows, 0, sizeof(*rows));
+            csb_v1_runtime_clear_legacy_text_rows(rows);
         for (int i = 0; i < count; ++i) {
             for (row = 0; row < 3; ++row) {
                 memcpy(rows->rows[row], rows->rows[row + 1], sizeof(rows->rows[row]));
@@ -23040,6 +23151,9 @@ static void csb_v1_runtime_level_message_pc34(
     case CSB_V1_VARIANT_FMTOWNS_EN:
     case CSB_V1_VARIANT_AMIGA31_EN:
     case CSB_V1_VARIANT_AMIGA35_EN:
+        snprintf(english_suffix, sizeof(english_suffix), " JUST GAINED A %s LEVEL!",
+                 names[base_skill]);
+        suffix = english_suffix;
         length = snprintf(line, sizeof(line), "%.*s JUST GAINED A %s LEVEL!",
             (int)sizeof(champion->Name), champion->Name, names[base_skill]);
         break;
@@ -23059,9 +23173,29 @@ static void csb_v1_runtime_level_message_pc34(
         return;
     }
     if (length <= 0 || (size_t)length >= sizeof(line)) return;
+    if (profile->csb_party_text_rows_receipt.atari_bound) {
+        char name[sizeof(champion->Name) + 1u];
+        snprintf(name, sizeof(name), "%.*s", (int)sizeof(champion->Name),
+                 champion->Name);
+        if (!csb_atari_message_level(&profile->csb_party_text_rows_receipt.atari_area,
+                profile->csb_atari_message_font, sizeof(profile->csb_atari_message_font),
+                name, names[base_skill], colors[champion_index], profile->game_time))
+            profile->csb_party_text_rows_receipt.atari_bound = 0;
+    }
+    if (profile->csb_party_text_rows_receipt.amiga_bound) {
+        char name[sizeof(champion->Name) + 1u];
+        snprintf(name, sizeof(name), "%.*s", (int)sizeof(champion->Name),
+                 champion->Name);
+        /* F0304 calls F0051, then F0047 separately for the prefix,
+         * champion name and suffix. Each call observes pending VBlanks. */
+        csb_v1_runtime_amiga_print_fragment(profile, "\n", 0, 0);
+        csb_v1_runtime_amiga_print_fragment(profile, prefix, colors[champion_index], 0);
+        csb_v1_runtime_amiga_print_fragment(profile, name, colors[champion_index], 0);
+        csb_v1_runtime_amiga_print_fragment(profile, suffix, colors[champion_index], 0);
+    }
     rows = &profile->csb_party_text_rows_receipt;
     if (!rows->valid || (uint32_t)(profile->game_time - rows->source_game_time) >= 70u)
-        memset(rows, 0, sizeof(*rows));
+        csb_v1_runtime_clear_legacy_text_rows(rows);
     for (row = 0; row < 3; ++row) {
         memcpy(rows->rows[row], rows->rows[row + 1], sizeof(rows->rows[row]));
         profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];

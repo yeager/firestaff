@@ -17451,7 +17451,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             const int csbEyeWaitBeforeVblank =
                 gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.dm1EyeDelayPending;
-            M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            const int csbMessageAdvanced =
+                M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            if (csbMessageAdvanced) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             if (csbEyeWaitBeforeVblank && !gameView.dm1EyeDelayPending) {
                 m11_draw_game_frame_for_loop(&gameView, o->debug,
                     &perfLoopDrawMs, &perfLoopDrawCount);
@@ -17582,13 +17588,15 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         }
         if (scriptWaitForRuntime == 2) {
-            /* ANIMATE.SCR advances on source VBlanks while script frame
-             * counts depend on host speed. Wait for the actual F0441 page
-             * before sending the next physical SDL pointer event. */
+            /* F0441 owns input only after the entrance and credits fades.
+             * The page may be active while F0436 still rejects clicks. */
             if (gameView.active && gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.csbState.startup_entrance_active &&
                 !gameView.csbState.startup_title_active &&
-                !gameView.csbState.startup_entrance_opening_active) {
+                !gameView.csbState.startup_entrance_opening_active &&
+                !gameView.csbState.startup_entrance_credits_active &&
+                gameView.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
+                gameView.csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE) {
                 scriptWaitForRuntime = 0;
                 if (o->debug) fprintf(stderr, "firestaff: autotest csb-entrance-ready\n");
             }

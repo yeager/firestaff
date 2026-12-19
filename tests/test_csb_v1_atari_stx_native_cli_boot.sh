@@ -412,15 +412,16 @@ PY
     # from authentic C04/C37 records rather than a controlled test pose.
     # F0231 can legitimately miss. Reopen champion 0's action menu after
     # each source cooldown and require at least one damaging PUNCH against
-    # the same authentic C04. These are ordinary pointer inputs.
+    # the same authentic C04. At 960x600, the 320x200 source icon
+    # C089 at (243,100) and action row C082 at (243,90) scale by 3.
     punch_retries=""
     for attempt in 1 2 3 4 5 6; do
-        punch_retries="$punch_retries,wait:32,click:486:206,wait:32,click:552:182"
+        punch_retries="$punch_retries,wait:32,click:729:300,wait:32,click:729:270"
     done
     campaign_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --width 960 --height 600 --game csb --platform atari-st \
         --data-dir "$archive_path" --boot-probe --boot-probe-frames 2 \
-        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,click:504:243,wait:64,up,wait:32,up,wait:32,strafe-right,click:486:206,wait:32,click:552:182,wait:32,wait:500$punch_retries" \
+        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,click:504:243,wait:64,up,wait:32,up,wait:32,strafe-right,click:729:300,wait:32,click:729:270,wait:32,wait:500$punch_retries" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$campaign_output" >&2
@@ -522,9 +523,11 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 
 for mode in v1 v21; do
     case "$mode" in v1) expected_mode=0;; v21) expected_mode=2;; esac
+    # Keep the same source click in both modes. FIT can center a 640x400
+    # target at 1x while the 320x200 target fills the window at 3x.
     mode_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" --script 'enter,click:813:156' \
-        --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
+        --scale-mode stretch --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$mode_output" >&2; exit 1;

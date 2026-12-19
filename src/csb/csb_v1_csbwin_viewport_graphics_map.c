@@ -1033,6 +1033,20 @@ int csb_v1_csbwin_atari_stair_material(
 /* F0173 copies the per-map door ornament TOC after creatures, wall and floor
  * ornaments. F0109 uses G0196/G0207; STARTUP2.C assigns reserved masks
  * C15/C16 to graphics 301/302 and coordinate set 1. */
+int csb_v1_csbwin_atari_door_window_plan(
+    int d1_center, unsigned eye_count, CSB_V1_AtariDoorOrnamentPlan *out_plan)
+{
+    if (!out_plan) return 0;
+    memset(out_plan, 0, sizeof(*out_plan));
+    /* DUNVIEW.C F0111:4291-4294 draws C16 on the D1C temporary
+     * door before its moving panels are cropped. DEFS.H M649 is 301. */
+    if (!d1_center || !eye_count) return 0;
+    out_plan->graphic_index = 302u;
+    out_plan->coordinate_set = 1u;
+    out_plan->depth = 0u;
+    return 1;
+}
+
 int csb_v1_csbwin_atari_door_ornament_plan(
     const CSB_V1_DungeonData *dungeon, int level, uint16_t door_word,
     uint8_t door_state, uint8_t depth, unsigned layer,

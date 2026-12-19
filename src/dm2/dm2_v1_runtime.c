@@ -26083,6 +26083,82 @@ rollback:
     return committed;
 }
 
+int dm2_v1_runtime_drink_water_from_leader_hand(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_SkprojectItemChargeReceipt charge_receipt;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint8_t *record, *raw_record;
+    uint16_t item, field = 0u, food = 0u, new_w2;
+    int hero_index, hand, db_type, water;
+
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->boot->source_game_load_session_ready ||
+        !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || !rt->record_pools.valid ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data) return 0;
+    hero_index = dm2_v1_runtime_get_active_champion_index();
+    hand = rt->source_party.curactmode;
+    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+        rt->source_party.hero[hero_index].curHP <= 0 ||
+        rt->leader_hand_object == 0u ||
+        rt->leader_hand_object == 0xffffu ||
+        rt->leader_hand_object > 0xffffu) return 0;
+    item = (uint16_t)rt->leader_hand_object;
+    db_type = dm2_v1_record_handle_pool((int16_t)item);
+    if ((db_type != 5 && db_type != 6 && db_type != 10) ||
+        (uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
+        !(record = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, (int16_t)item)) ||
+        !(raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+              dungeon, item, NULL, NULL, NULL)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &cls1, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &cls2_receipt) ||
+        !cls2_receipt.valid ||
+        !dm2_v1_query_gdat_entry_data_index(
+            loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0, &field) ||
+        (field & 1u) == 0u) return 0;
+    /* A missing food DBSPEC word is zero in DOS; it is the ordinary water
+     * branch, not an invalid item query. */
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 3, &food);
+    if (food != 0u) return 0;
+
+    new_w2 = dm2_runtime_record_rd16(rt, record + 2u);
+    if (dm2_v1_skproject_add_item_charge(item, &new_w2, 0,
+                                         &charge_receipt) == 0u ||
+        !charge_receipt.valid) return 0;
+    (void)dm2_v1_skproject_add_item_charge(item, &new_w2, -1,
+                                            &charge_receipt);
+    if (!charge_receipt.valid ||
+        charge_receipt.new_charge + 1u != charge_receipt.previous_charge)
+        return 0;
+
+    /* DOS dm2byb.cpp:935-948 and dm2byf.cpp:7198-7208 retain the item,
+     * lower its charge, and add 0x320 water with the 0x800 cap. Commit both
+     * record views only after every source query and owner check succeeds. */
+    dm2_runtime_record_wr16(rt, record + 2u, new_w2);
+    dm2_runtime_record_wr16(rt, raw_record + 2u, new_w2);
+    water = rt->source_party.hero[hero_index].water + 0x320;
+    if (water > 0x800) water = 0x800;
+    rt->source_party.hero[hero_index].water = (int16_t)water;
+    dm2_runtime_copy_source_hero_to_snapshot(
+        &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
+    return 1;
+}
+
 int dm2_v1_runtime_is_sleeping(void) {
     return g_dm2_runtime.source_sleeping != 0;
 }

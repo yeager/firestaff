@@ -1,7 +1,23 @@
 # Unreleased development notes
 
+- Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
 - Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
 - Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
+- Activate DM2 DOS wall creature generators through the live creature and timer state.
+- Draw each selected CSB FM Towns switch button before its source action.
+
+- Preserve the native F31 dead-champion status artwork outside the name text.
+
+- Preserve the CSB Amiga message raster after direct text and match source expiry comparisons.
+
+- Restore the CSB Atari native message raster and VBlank scrolling.
+- Correct CSB Atari handoff fixture coordinates and wait for entrance fades before scripted clicks.
+
+- Restore source-based CSB Amiga message raster scrolling, row expiry and PAL clock integration.
+- Apply the native CSB Atari D1C eye-window mask before door animation.
+- Correct CSB Amiga launch and inventory test fixtures and verify native message geometry.
+
+- Restore the native CSB Amiga frozen viewport and preserve its palette and inventory state.
 
 - Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
 - Match the CSB FM Towns Japanese food and water shadow offset to its source.

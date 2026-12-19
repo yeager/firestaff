@@ -494,7 +494,7 @@ static void check_amiga_food_water_pixels(void)
           frame[(33 + 83) * 320 + 112] == 5 &&
           frame[(33 + 102) * 320 + 112] == 6, "C030/C031/C032 native origins");
     check(frame[(33 + 69) * 320 + 113] == 5 &&
-          frame[(33 + 69) * 320 + 160] == 0 &&
+          frame[(33 + 71) * 320 + 160] == 0 &&
           frame[(33 + 92) * 320 + 113] == 8,
           "food and water proportional bars with native shadow");
     profile->runtime.party_state.Champions[0].PoisonEventCount = 0;
@@ -1166,10 +1166,106 @@ static void check_amiga_message_area(void)
           pixels[194 * 320 + 1] == 0 && pixels[187 * 320] == 0 &&
           pixels[172 * 320] == 7 && pixels[199 * 320 + 319] == 0,
           "Amiga F0046 baselines, independent expiration and C015 bounds");
+    runtime->csb_party_text_rows_receipt.amiga_bound = 1;
+    csb_amiga_message_init(&runtime->csb_party_text_rows_receipt.amiga_area);
+    runtime->csb_party_text_rows_receipt.amiga_area.screen[4][19] = 12;
+    memset(pixels, 7, sizeof(pixels));
+    check(m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200) &&
+          pixels[177 * 320 + 19] == 12 && pixels[172 * 320] == 7,
+          "Amiga C015 presents the native raster at its screen origin");
     font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
     check(!m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200),
           "Amiga C015 rejects non-native font");
     free(runtime);
+}
+
+/* F0304 calls F0051 and each F0047 fragment separately. Synthetic C700
+ * strings exercise a wrap near a fragment boundary without original data. */
+static void check_amiga_level_message_fragments(void)
+{
+    static const char prefix[] = "A A A A A A A A A A A A A A A A A A A A A A A ";
+    static const char suffix[] = " LEVEL!";
+    CSB_V1_RuntimeProfile *runtime = calloc(1, sizeof(*runtime));
+    CSB_AmigaMessageArea expected;
+    uint8_t font[768];
+    unsigned waited = 0, fragment_wait = 0;
+    CSB_V1_Champion *champion;
+    int ok;
+    check(runtime != NULL, "allocate Amiga level-message runtime");
+    if (!runtime) return;
+    for (size_t i = 0; i < sizeof(font); ++i) font[i] = (uint8_t)(i * 37u + 19u);
+    csb_v1_runtime_init(runtime, NULL);
+    runtime->variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    runtime->party_state_valid = 1;
+    runtime->champion_count = runtime->party_state.ChampionCount = 1;
+    runtime->game_time = 200;
+    runtime->csbwin_last_monster_attack_time = 190;
+    runtime->csbwin_random_seed_valid = 1;
+    runtime->csbwin_random_seed = 0x12345678u;
+    runtime->language_text_count = 65;
+    runtime->language_text_offsets[63] = 0;
+    runtime->language_text_offsets[64] = sizeof(prefix);
+    memcpy(runtime->language_text_bytes, prefix, sizeof(prefix));
+    memcpy(runtime->language_text_bytes + sizeof(prefix), suffix, sizeof(suffix));
+    champion = &runtime->party_state.Champions[0];
+    champion->SkillExperienceValid = 1;
+    strcpy(champion->Name, "A B C D");
+    champion->SkillExperience[1] = champion->SkillExperience[10] = 490;
+    champion->MaximumHealth = champion->MaximumStamina = 100;
+    champion->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 50;
+    champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] = 50;
+    ok = csb_v1_runtime_bind_amiga_message_font(runtime, font, sizeof(font));
+    check(ok, "bind Amiga level-message font");
+    csb_amiga_message_init(&expected);
+    const char *fragments[] = { "\n", prefix, "A B C D", suffix };
+    const uint8_t colors[] = { 0, 7, 7, 7 };
+    for (size_t i = 0; i < sizeof(fragments) / sizeof(fragments[0]); ++i) {
+        fragment_wait = 0;
+        ok = csb_amiga_message_print(&expected, font, sizeof(font), fragments[i],
+                                     colors[i], 200, &fragment_wait);
+        check(ok, "render source F0304 fragment");
+        waited += fragment_wait;
+    }
+    check(csb_v1_runtime_add_skill_experience_pc34(runtime, 0, 10, 8) == 1,
+          "trigger Amiga F0304 level announcement");
+    check(runtime->csb_party_text_rows_receipt.amiga_bound &&
+          runtime->csb_party_text_rows_receipt.amiga_waited_vblanks == waited &&
+          memcmp(&runtime->csb_party_text_rows_receipt.amiga_area,
+                 &expected, sizeof(expected)) == 0,
+          "Amiga F0304 preserves separate F0051 and F0047 fragments");
+    csb_v1_runtime_cleanup(runtime);
+    free(runtime);
+}
+
+static void check_amiga_message_clock(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        check(0, "allocate Amiga clock owners");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    CSB_V1_RuntimePartyTextRowsReceipt *messages =
+        &profile->runtime.csb_party_text_rows_receipt;
+    messages->amiga_bound = 1;
+    csb_amiga_message_init(&messages->amiga_area);
+    check(csb_amiga_message_new_row(&messages->amiga_area), "start native C015 scroll");
+    messages->amiga_area.new_row[1][0] = 9;
+    check(!M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 19) &&
+          messages->amiga_area.scrolling_lines == 6, "no early Amiga VBlank");
+    check(M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 1) &&
+          messages->amiga_area.scrolling_lines == 5, "one PAL edge advances C015");
+    messages->amiga_waited_vblanks = 2;
+    check(!M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 40) &&
+          messages->amiga_area.scrolling_lines == 5 && !messages->amiga_waited_vblanks,
+          "synchronous source waits are not counted twice");
+    check(M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 120) &&
+          messages->amiga_area.scrolling_lines == -1, "scroll completes on PAL edges");
+    free(profile); free(view);
 }
 
 extern int csb_v1_runtime_format_atari_message_rows_pc34(
@@ -1221,6 +1317,8 @@ int main(void)
     check_atari_message_wrap();
     check_atari_message_area();
     check_amiga_message_area();
+    check_amiga_message_clock();
+    check_amiga_level_message_fragments();
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
@@ -1917,7 +2015,7 @@ int main(void)
                   state.v1ObjectDescriptionThing == dagger,
               "CSB eye panel retains the F0141-admitted runtime Thing receipt");
         (void)M11_GameView_DismissDialogOverlay(&state);
-        (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+        (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, M11_DM1_MOUSE_MASK_LEFT);
         /* PANEL.C F0342 uses the native potion Power and F0303 skill of
          * G0423, not the unrelated DM1 world.things / skill mirror. */
         {
@@ -1941,14 +2039,14 @@ int main(void)
                   strcmp(state.v1ObjectDescriptionName, "a VEN POTION") == 0,
                   "CSB skilled priest sees native potion power symbol");
             (void)M11_GameView_DismissDialogOverlay(&state);
-            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, M11_DM1_MOUSE_MASK_LEFT);
             native->SkillExperience[2] = 0;
             check(M11_GameView_HandlePointerButton(&state, 20, 54,
                       M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
                   strcmp(state.v1ObjectDescriptionName, "VEN POTION") == 0,
                   "CSB unskilled priest sees no power symbol");
             (void)M11_GameView_DismissDialogOverlay(&state);
-            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, M11_DM1_MOUSE_MASK_LEFT);
             native->SkillExperience[2] = 1000;
             write_u16(raw + 14, (15u << 8) | 80u);
             check(M11_GameView_HandlePointerButton(&state, 20, 54,
@@ -1956,7 +2054,7 @@ int main(void)
                   strcmp(state.v1ObjectDescriptionName, "WATER FLASK") == 0,
                   "CSB water flask never shows a power symbol");
             (void)M11_GameView_DismissDialogOverlay(&state);
-            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, M11_DM1_MOUSE_MASK_LEFT);
             snprintf(profile.runtime.object_names[195],
                      sizeof(profile.runtime.object_names[195]), "%s", "EMPTY FLASK");
             write_u16(raw + 14, (20u << 8) | 160u);
@@ -1965,7 +2063,7 @@ int main(void)
                   strcmp(state.v1ObjectDescriptionName, "c EMPTY FLASK") == 0,
                   "CSB empty flask retains its previous power symbol");
             (void)M11_GameView_DismissDialogOverlay(&state);
-            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, M11_DM1_MOUSE_MASK_LEFT);
             write_u16(raw + 14, (3u << 8) | 80u);
             profile.runtime.party_state.Champions[0] = saved_champion;
             check(M11_GameView_SetV1LeaderHandObject(&state, dagger),

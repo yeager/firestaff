@@ -1717,3 +1717,19 @@ fixtures, wider M11 new-game test, and Macintosh new-game and floor-pickup
 original-media tests pass after the change. The surveyed DOS
 save's DB9 records did not expose a differing class value, so this is source
 parity with regression coverage, not an observed retail visual correction.
+
+## DM2 DOS water item mouth action (2026-12-19)
+
+DOS `SKW_IS_MISCITEM_DRINK_WATER` (`SKWINDOS/dm2byb.cpp:935-948`)
+checks DBSPEC field 0 bit 0 and positive item charge, spends one charge,
+and retains the object in the hand. `SKW_PLAYER_CONSUME_OBJECT`
+(`dm2byf.cpp:7198-7208`) then adds `0x320` water up to `0x800`.
+The PC M11 event-70 route now commits those source-owned record and hero
+updates for a charged DB5, DB6 or DB10 object, including New Game sessions.
+The DOS-English original-media M11 test cuts a charged map-0 DB10 record
+from its original wall-square chain into the in-memory hand and verifies the
+square no longer owns it. The test checks that the original food and water
+fixture cells are non-passable walls. It then verifies the retail mouth
+hitbox, water gain,
+hand retention, each charge decrement, and rejection after charge exhaustion.
+It does not prove a natural floor-pickup route or other editions.

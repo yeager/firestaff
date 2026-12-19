@@ -237,6 +237,35 @@ int main(int argc, char **argv)
                   "only the selected button changes before the next page");
         }
     }
+    /* F2280 draws each selected button before the exit or language branch.
+     * Verify the decoded source bitmap and preserve every outside pixel. */
+    for (unsigned language = 0u; language < 2u; ++language) {
+        for (index = 0u; index < CSB_FMTOWNS_SWITCH_BUTTON_COUNT; ++index) {
+            uint8_t original[CSB_FMTOWNS_SWITCH_PIXELS];
+            const CSB_V1_FmtownsSwitchButton *button = index == 3u
+                ? &receipt.language_buttons[language] : &receipt.buttons[index];
+            uint32_t hash = 2166136261u;
+            size_t x, y;
+            int outside_ok = 1;
+            CHECK(csb_v1_fmtowns_switch_compose_page(bytes, byte_count, &receipt,
+                      (CSB_V1_FmtownsSwitchLanguage)language, original, sizeof(original)),
+                  "composes the unselected page");
+            memcpy(pixels, original, sizeof(original));
+            CHECK(csb_v1_fmtowns_switch_draw_button(bytes, byte_count, &receipt,
+                      (CSB_V1_FmtownsSwitchLanguage)language, (unsigned)index,
+                      pixels, sizeof(pixels)), "draws each source button");
+            for (y = 0; y < CSB_FMTOWNS_SWITCH_HEIGHT; ++y)
+                for (x = 0; x < CSB_FMTOWNS_SWITCH_WIDTH; ++x) {
+                    size_t pos = y * CSB_FMTOWNS_SWITCH_WIDTH + x;
+                    if (x >= button->x && x < (size_t)button->x + button->width &&
+                        y >= button->y && y < (size_t)button->y + button->height)
+                        hash = (hash ^ pixels[pos]) * 16777619u;
+                    else if (pixels[pos] != original[pos]) outside_ok = 0;
+                }
+            CHECK(outside_ok && hash == button->image.pixel_fnv1a,
+                  "selected button matches its source and leaves the rest intact");
+        }
+    }
     CHECK(csb_v1_fmtowns_switch_route_click(&receipt, CSB_FMTOWNS_SWITCH_ENGLISH,
                                             52, 15, 1, &click) && click.valid &&
           click.button_index == 0u && click.source_exit_status == 4u &&
