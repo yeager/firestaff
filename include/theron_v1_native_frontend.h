@@ -124,6 +124,9 @@ enum { THERON_NATIVE_DEBUG_STACK_MAX = 64 };
  * RAM is read. Failure leaves the output unchanged. */
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
     uint8_t *bytes,size_t count);
+/* Inspect the CD interrupt mask and status without reading the device bus. */
+bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *,
+    uint8_t *mask,uint8_t *status);
 /* Borrow the last complete active raster before display projection.
  * The pixels remain valid until the next frame is advanced or the owner closes.
  * Returns false when the latest scanout was suppressed or unavailable. */

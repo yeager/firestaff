@@ -15438,3 +15438,10 @@ Primary mouse clicks on the firmware title now retain a Run switch press
 until the standard pad reads it. Clicks outside the image and unfocused
 clicks are ignored. The game handoff continues to use the selected pointer
 device.
+
+Loaded-stage dispatch now distinguishes the reset backup-return code from
+the helper that reuses its logical addresses. A regression exercises both
+the helper and the public dispatcher on original JP/US data. The live CD
+status register now performs one drive read per CPU read, preserving its
+alternating bit. The replay receipt also records the interrupt vector at
+a diagnostic boundary when available.

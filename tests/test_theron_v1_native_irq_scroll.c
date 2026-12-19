@@ -621,6 +621,21 @@ static void check_stage_tails(FILE *f,bool jp)
     }
     assert(pointer && pointer_return && helper && helper_sub &&
         helper_return && final_rts && routed_3887 && cpu.pc==0x4a19 && cpu.sp==0xe0);
+    /* The $4A19 BRA and $49D8 JMP return to the stage advance,
+     * which adds the returned A to the live stream cursor before
+     * reentering the dispatcher and calling the joy service. */
+    static const uint16_t continuation[]={0x49d8,0x40f5,0x40f7,0x40e4,
+        0x40e5,0x40e7,0x40e9,0x40ea,0x40ec,0x40ee,0x40cc,0x4af7,
+        0x4af8,0x4afb,0x4afd,0x4aff,0x40cf,0xe063};
+    static const unsigned clocks[]={4,4,2,4,2,4,4,2,4,4,4,7,2,5,2,5,7,7};
+    for (unsigned i=0;i<sizeof continuation/sizeof *continuation;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==
+            THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==continuation[i] && cycles==clocks[i]);
+    }
+    assert(cpu.sp==0xde && ram[0x1df]==0xd1 && ram[0x1e0]==0x40 &&
+        bus.mpr[3]==0x81);
+
     free(cd);
 }
 /* The stage initializer enters the same scan through a different caller.

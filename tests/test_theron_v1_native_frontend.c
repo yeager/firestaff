@@ -92,6 +92,12 @@ static void world_probe_code_window(const TheronV1NativeSnapshot *snap,
 static void check_live_snapshot(const TheronV1NativeFrontend *s,
     const TheronV1SceneColdBusStorage *storage)
 {
+    uint8_t mask,status,mask_again,status_again;
+    assert(!theron_v1_native_frontend_debug_cd_irq(NULL,&mask,&status));
+    assert(!theron_v1_native_frontend_debug_cd_irq(s,NULL,&status));
+    assert(theron_v1_native_frontend_debug_cd_irq(s,&mask,&status));
+    assert(theron_v1_native_frontend_debug_cd_irq(s,&mask_again,&status_again));
+    assert(mask==mask_again && status==status_again);
     TheronV1NativeSnapshot snap;
     uint16_t pc=theron_v1_native_frontend_pc(s);
     uint64_t master=theron_v1_native_frontend_master(s);
@@ -1815,6 +1821,10 @@ int main(int argc,char **argv)
                             for (unsigned i=0;i<sizeof stack;i++)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
                         fputc('\n',stderr);
+                        uint8_t irq_mask,irq_status;
+                        if (theron_v1_native_frontend_debug_cd_irq(s,&irq_mask,&irq_status))
+                            fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x\n",
+                                irq_mask,irq_status,ram[0xf2]);
                         world_probe_code_window(&stopped,ram,cd);
                         TheronV1NativeTraceEntry history[THERON_NATIVE_LOADED_TRACE_MAX];
                         size_t n=theron_v1_native_frontend_debug_trace(s,history,

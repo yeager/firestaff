@@ -825,6 +825,15 @@ uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *s)
 
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *s)
 { return s ? s->vector : 0; }
+bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *s,
+    uint8_t *mask,uint8_t *status)
+{
+    if (!s || !s->cd.bound || !mask || !status) return false;
+    *mask=s->cd.port2;
+    *status=(uint8_t)(((s->cd.irq_flags|s->cd.port3)&0x62u) |
+        (s->power.adpcm_bus.half ? 4u : 0u) | (s->power.adpcm_bus.end ? 8u : 0u));
+    return true;
+}
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     TheronV1NativeSnapshot *out)
 {
