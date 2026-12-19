@@ -76917,20 +76917,31 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:test_nexus_cold_game_launcher>)
     set_tests_properties(nexus_cold_game_movement PROPERTIES
         LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
-    foreach(direction left right)
+    foreach(direction left right backward)
+        if(direction STREQUAL "backward")
+            set(input_test nexus_cold_game_backward)
+        else()
+            set(input_test nexus_cold_game_turn_${direction})
+        endif()
         foreach(duration short long)
             if(duration STREQUAL "long")
                 set(mode "--${direction}-long")
             else()
                 set(mode "--${direction}")
             endif()
-            add_test(NAME nexus_cold_game_turn_${direction}_${duration}
+            add_test(NAME ${input_test}_${duration}
                 COMMAND ${Python3_EXECUTABLE}
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
                     $<TARGET_FILE:test_nexus_cold_game_launcher> ${mode})
-            set_tests_properties(nexus_cold_game_turn_${direction}_${duration} PROPERTIES
+            set_tests_properties(${input_test}_${duration} PROPERTIES
                 LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
         endforeach()
+        add_test(NAME ${input_test}_pixels
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
+                $<TARGET_FILE:test_nexus_cold_game_launcher> --${direction})
+        set_tests_properties(${input_test}_pixels PROPERTIES
+            LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     endforeach()
     add_test(NAME nexus_cold_game_movement_long
         COMMAND ${Python3_EXECUTABLE}
@@ -76938,14 +76949,6 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:test_nexus_cold_game_launcher> --long)
     set_tests_properties(nexus_cold_game_movement_long PROPERTIES
         LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
-    foreach(direction left right)
-        add_test(NAME nexus_cold_game_turn_${direction}_pixels
-            COMMAND ${Python3_EXECUTABLE}
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
-                $<TARGET_FILE:test_nexus_cold_game_launcher> --${direction})
-        set_tests_properties(nexus_cold_game_turn_${direction}_pixels PROPERTIES
-            LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
-    endforeach()
     add_test(NAME nexus_cold_game_movement_pixels
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py

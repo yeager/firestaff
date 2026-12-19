@@ -1,4 +1,4 @@
-"""Verify the first native forward tick against a pinned Ymir input capture."""
+"""Verify native movement and turning against pinned Ymir input captures."""
 import hashlib
 import json
 import os
@@ -8,7 +8,13 @@ import subprocess
 import sys
 import tempfile
 
-TURNS = {
+INPUTS = {
+    ("backward", False): (
+        "46f2da1d60f2aecd5edb15b104665567f9fd57302809fe28d49f25c3a0641e5c",
+        "d5d954f0367c10e6f86ec1e716048f895e3f887c2ac7571854966974f7a621c3"),
+    ("backward", True): (
+        "805a84f511f1b54a76690ef05c7c4c24e77634334c7a2c51bff7bf00e394499a",
+        "df94dc4c6ede43201153851f92a0fd445e3e5841d50e9ecdaf8849dc6b99108a"),
     ("left", False): (
         "24cd7e5e192388d419150447096962cc91f1191aefd9b360ffbbc6ff6e229a49",
         "32f8c4be49df39a871ff311775158cc8161a193ec183554b35d2b8e7de289bda"),
@@ -32,12 +38,14 @@ FILES = {
 def main():
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
     if len(sys.argv) not in (2, 3) or mode not in ("", "--long", "--left", "--left-long",
-                                                     "--right", "--right-long"):
+                                                     "--right", "--right-long",
+                                                     "--backward", "--backward-long"):
         return 2
     long_run = mode.endswith("long")
-    turn = "left" if mode.startswith("--left") else "right" if mode.startswith("--right") else None
-    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{turn.upper()}_{'LONG_' if long_run else ''}DUMP_DIR"
-                if turn else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
+    command = next((name for name in ("left", "right", "backward")
+                 if mode.startswith("--" + name)), None)
+    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{command.upper()}_{'LONG_' if long_run else ''}DUMP_DIR"
+                if command else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
                 "FIRESTAFF_NEXUS_COLD_GAME_UP_DUMP_DIR")
     directory = os.environ.get(variable)
     if (not directory or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
@@ -45,8 +53,8 @@ def main():
         print("SKIP: authenticated cold movement inputs unavailable")
         return 77
     root = Path(directory)
-    if turn:
-        files = dict(zip(("wram-hi.bin", "smpc-input-trace.csv"), TURNS[turn, long_run]))
+    if command:
+        files = dict(zip(("wram-hi.bin", "smpc-input-trace.csv"), INPUTS[command, long_run]))
     elif long_run:
         files = {
             "wram-hi.bin": "d7529f2e82451f1086a0ffbf601783cc589ce7154a3e6e01b96894ef5c3adceb",
@@ -70,7 +78,7 @@ def main():
         env = os.environ.copy()
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT"] = str(output)
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = "29" if long_run else "1"
-        env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = turn or "forward"
+        env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = command or "forward"
         env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
         process = subprocess.run([sys.argv[1]], env=env, capture_output=True)
         if process.returncode:
@@ -85,7 +93,7 @@ def main():
             or pose["angles"] != angles or pose["heading"] != angles[1]):
         print(f"FAIL: native pose {pose} differs from Ymir {placement}, {origin}, {angles}")
         return 1
-    print("PASS: native forward placement and camera match the Ymir input capture")
+    print("PASS: native placement and camera match the Ymir input capture")
     return 0
 
 
