@@ -4289,9 +4289,9 @@ The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory
 fixture. Complete panel composition, save/reload and non-DOS behavior remain
-open. The original DOS test confirms
-that the slot-0 icon changes on withdrawal and returns pixel-identically
-after replacement; exact empty-slot pixels remain unverified. Chest gameplay
+open. The original DOS and French-fixture tests compare the emptied slot-0
+pixels with an independent composite of GDAT background and overlay, then
+confirm the icon returns pixel-identically after replacement. Chest gameplay
 stays PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:

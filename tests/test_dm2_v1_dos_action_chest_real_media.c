@@ -9,6 +9,68 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int empty_chest_slot_matches(const DM2_V1_BootProfile *profile,
+                                    const DM2_V1_AssetLoader *loader,
+                                    const uint8_t *frame,
+                                    const DM2_V1_InterfaceRect *slot)
+{
+    uint8_t *bg = NULL, *overlay = NULL, bg_palette[16], overlay_palette[16];
+    DM2_V1_InterfaceRect bg_rect, overlay_rect;
+    DM2_ImageFormat bg_format, overlay_format;
+    uint32_t hash;
+    int bw, bh, ow, oh, bsx, bsy, osx, osy, checked = 0, ok = 0;
+    int16_t px, py;
+    bg = dm2_v1_asset_load_image_field(loader, 0x14, 3, 0x10,
+                                        &bw, &bh, &bg_format);
+    overlay = dm2_v1_asset_load_image_field(loader, 0x14, 3, 0x12,
+                                             &ow, &oh, &overlay_format);
+    if (!bg || !overlay || !slot || !frame ||
+        !dm2_v1_boot_query_blit_rect_details(profile, 0x5c, bw, bh,
+                                              &bg_rect, &px, &py)) goto done;
+    bsx = px; bsy = py;
+    if (!dm2_v1_boot_query_blit_rect_details(profile, 0xe3, ow, oh,
+                                              &overlay_rect, &px, &py)) goto done;
+    osx = px; osy = py;
+    if (!dm2_v1_asset_load_image_local_palette(loader, 0x14, 3, 0x10,
+                                                bg_palette, &hash)) {
+        if (bg_format != DM2_IMG_FMT_IMG9) goto done;
+        for (int i = 0; i < 16; ++i) bg_palette[i] = (uint8_t)i;
+    }
+    if (!dm2_v1_asset_load_image_local_palette(loader, 0x14, 3, 0x12,
+                                                overlay_palette, &hash)) {
+        if (overlay_format != DM2_IMG_FMT_IMG9) goto done;
+        for (int i = 0; i < 16; ++i) overlay_palette[i] = (uint8_t)i;
+    }
+    for (int y = slot->y; y < slot->y + slot->h; ++y)
+        for (int x = slot->x; x < slot->x + slot->w; ++x) {
+            int sx = bsx + x - bg_rect.x, sy = bsy + y - bg_rect.y;
+            uint8_t index, expected;
+            if (x < 0 || y < 0 || x >= 320 || y >= 200 ||
+                x < bg_rect.x || y < bg_rect.y ||
+                x >= bg_rect.x + bg_rect.w || y >= bg_rect.y + bg_rect.h ||
+                sx < 0 || sy < 0 || sx >= bw || sy >= bh) continue;
+            index = bg[(size_t)sy * (size_t)bw + sx];
+            expected = index >= 16u ? index : bg_palette[index];
+            sx = osx + x - overlay_rect.x;
+            sy = osy + y - overlay_rect.y;
+            if (x >= overlay_rect.x && y >= overlay_rect.y &&
+                x < overlay_rect.x + overlay_rect.w &&
+                y < overlay_rect.y + overlay_rect.h &&
+                sx >= 0 && sy >= 0 && sx < ow && sy < oh) {
+                index = overlay[(size_t)sy * (size_t)ow + sx];
+                if (index != 10u)
+                    expected = index >= 16u ? index : overlay_palette[index];
+            }
+            ++checked;
+            if (frame[(size_t)y * 320 + x] != expected) goto done;
+        }
+    ok = checked > 0;
+done:
+    dm2_v1_asset_free_pixels(bg);
+    dm2_v1_asset_free_pixels(overlay);
+    return ok;
+}
+
 static int overfull_in_memory(const char *archive, const char *save)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -250,6 +312,8 @@ int main(void)
                 if (frame[(rect.y + y) * 320 + rect.x + x] !=
                     icon_before[y * rect.w + x]) ++changed;
         if (!changed) goto done;
+        if (!empty_chest_slot_matches(launch.profile, loader, frame, &rect))
+            goto done;
         stage = 6;
         if (!dm2_v1_runtime_click_item_slot(38, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
