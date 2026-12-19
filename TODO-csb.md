@@ -141,6 +141,29 @@ missing. ReDMCSB source order is `TITLE.C:F0437` followed by
 `ENTRANCE.C:F0441/F0806`, then `F0438/F0807`; no startup, HUD, or viewport
 parity claim should use these captures until the states are matched.
 
+## Atari F0438 opening cadence comparison
+
+A paired private capture used the same English Atari ST 2.1 game and utility
+STX files. Hatari 2.6.1 ran in STE PAL mode with TOS 1.62SE, sound off and
+frame skipping disabled, under an isolated Xvfb display. Firestaff used the
+same files and a 640×400 window. Both were clicked at the Prison control.
+Lossless window recordings were reduced to 320×200 by nearest-neighbor
+sampling. No original media or captures are included in Git.
+
+The corridor aperture advanced in approximately eight-pixel steps in both
+recordings. At 50 captured frames per second, the first visible eight-pixel
+aperture to a near-full aperture took approximately 4.56 s in Hatari and
+0.52 s in Firestaff. Hatari's VBlank trace delivered 49–50 VBlanks per
+second during the recording. The image threshold and capture timestamps
+make these estimates approximate. This does not establish a universal
+hardware timing constant.
+
+ReDMCSB `ENTRANCE.C` F0438 performs the composite copy and door blits
+before its VBlank wait. The source does not assign a fixed duration to
+those CPU operations. Determine their emulated execution cost and check
+a second matched trace before changing the current one-VBlank-per-step
+model. Full opening cadence parity remains open.
+
 ## Atari F0349 held-food route
 
 The authentic F31J `CSBGAME-JP.DAT` corpus has a verified empty timeline
