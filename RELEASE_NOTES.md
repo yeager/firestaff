@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Clear the full CSB FM Towns caster-panel zone when closed.
+
 - Use native FM Towns ceiling-pit dimensions and anchors.
 - Match SKProject HUD number padding and report missing coin tables.
 

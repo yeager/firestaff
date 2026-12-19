@@ -88123,14 +88123,14 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
     if (!state->spellPanelOpen) {
         DM1_V1_SpellAreaRectPc34 sourceBox =
             dm1_v1_spell_area_source_box_rect_pc34();
-        /* CASTER.C F0394 clears C013 only. C696 places that zone at
-         * (233,50) or (233,58) on F31; C221 above it belongs to F0393.
-         * The PC34 physical clear box includes those eight control rows. */
+        /* CASTER.C F0394 clears all of C013. F31 C696 anchors its
+         * 87x33 zone at (233,42) or (233,50). The 87x25 C009
+         * bitmap occupies only the bottom of that zone. */
         if (csbTownsSpellPanel) {
             sourceBox.x = 233;
-            sourceBox.y = 50;
+            sourceBox.y = 42;
             sourceBox.w = 87;
-            sourceBox.h = 25;
+            sourceBox.h = 33;
         }
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       sourceBox.x, sourceBox.y + spellYOffset, sourceBox.w, sourceBox.h,

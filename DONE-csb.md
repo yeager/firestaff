@@ -4649,3 +4649,9 @@ wraparound. A focused test checks that the row remains visible.
 
 F31J printing and presentation now preserve the bitmap until the game loop
 explicitly invokes F0044. The focused test covers the intervening frame.
+
+## FM Towns closed caster panel, 2026-12-19
+
+F31 clears the full C013 zone when no caster is selected. Original CDATA
+and CJDATA C696 records give a 87x33 region at (233,42) or (233,50).
+The framebuffer handoff test checks all rows of the cleared region.

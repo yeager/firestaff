@@ -8878,11 +8878,11 @@ int main(void)
                           "F31 close clears both source caster selectors");
                     f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
-                    /* F0394 clears C013, not the C221 caster controls
-                     * above it. C696 C013 is 87x25, bottom 74/82. */
-                    for (int y = 0; y < 25; ++y)
+                    /* F0394 clears C013, including the eight rows above
+                     * C009. C696 C013 is 87x33, bottom 74/82. */
+                    for (int y = 0; y < 33; ++y)
                         for (int x = 0; x < 87; ++x)
-                            if (framebuffer[(50 + offsetY + y) * 320 + 233 + x] != 0)
+                            if (framebuffer[(42 + offsetY + y) * 320 + 233 + x] != 0)
                                 ++mismatch;
                     CHECK(mismatch == 0,
                           "F31 closed source spell area clears C013 in every mode");
