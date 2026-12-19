@@ -6663,18 +6663,8 @@ static void m11_csb_atari_st_draw_scroll(
         for (int col = 0; col < width; ++col)
             if (panel[row * width + col] != 8u)
                 pixels[(33 + 52 + row) * 320 + 80 + col] = panel[row * width + col];
-    /* F0341 counts the first line and each subsequent newline, ignoring
-     * the final empty line after a double newline. */
-    p = text;
-    while (*p && *p != '\n') ++p;
-    if (*p) {
-        char *tail = p + 1, *end = tail;
-        for (; *end; ++end) if (*end == '\n') ++lines;
-        if (end > tail) {
-            if (end[-1] != '\n') ++lines;
-            else if (end - tail >= 2 && end[-2] == '\n') --lines;
-        }
-    }
+    lines = csb_v1_f0341_scroll_center_lines(text);
+    if (!lines) return;
     y = 33 + 92 - (7 * lines) / 2 - 4;
     line = text;
     while (*line) {
@@ -12432,7 +12422,7 @@ static void m11_draw_csb_fmtowns_english_scroll(
     for (p = text; *p; ++p)
         if (*p != '\n' && csb_v1_f31e_scroll_glyph_pc34((unsigned char)*p) < 0)
             return;
-    int center_lines = csb_v1_f31e_scroll_center_lines_pc34(text);
+    int center_lines = csb_v1_f0341_scroll_center_lines(text);
     if (!center_lines) return;
     for (p = text; *p && count < 200; ) {
         lines[count++] = p;
@@ -15810,10 +15800,9 @@ int m11_csb_draw_amiga_scroll_panel(
     panel = M11_AssetLoader_Load(&state->assetLoader, 23u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
         return 0;
-    /* F0636 asks for a 1x1 zone. F0341 counts line feeds after the
-     * first line, ignoring the final empty line. */
-    for (p = text; *p; ++p) if (*p == '\n' && p[1]) ++line_count;
-    if (p - text >= 2 && p[-1] == '\n' && p[-2] == '\n') --line_count;
+    /* F0636 asks for a 1x1 zone. F0341 owns the shared line count. */
+    line_count = csb_v1_f0341_scroll_center_lines(text);
+    if (!line_count) return 0;
     for (p = text; *p && count < 200; ) {
         lines[count++] = p;
         while (*p && *p != '\n') ++p;
@@ -48066,6 +48055,8 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
     M11_GameViewState* state, int champion_index)
 {
     CSB_V1_BootProfile* profile;
+    CSB_V1_PartyState previous_party;
+    int previous_party_valid;
 
     if (!state || !m11_source_is_csb(state) || !state->csbBootProfile ||
         champion_index < 0 || champion_index >= CHAMPION_MAX_PARTY ||
@@ -48080,6 +48071,10 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
         profile->runtime.party_state.ChampionCount != champion_index) {
         return 0;
     }
+    previous_party_valid = csb_v1_runtime_get_party_state(
+        &profile->runtime, &previous_party) >= 0;
+    if (!previous_party_valid)
+        csb_v1_character_init_default(&previous_party);
     if (csb_v1_runtime_append_mirror_candidate_source_compat(
             &profile->runtime,
             &state->world.party.champions[champion_index]) != 0) {
@@ -48088,7 +48083,14 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
     /* F0280 sets G0299 when the candidate is appended, before F0355
      * opens that champion's inventory. F0331 must exclude this ordinal. */
     if (csb_v1_runtime_set_candidate_champion_ordinal(
-            &profile->runtime, champion_index + 1) != 0) return 0;
+            &profile->runtime, champion_index + 1) != 0 ||
+        !csb_v1_runtime_stage_mirror_nonweapon_objects(
+            &profile->runtime, champion_index)) {
+        (void)csb_v1_runtime_set_candidate_champion_ordinal(&profile->runtime, 0);
+        (void)csb_v1_runtime_set_party_state(&profile->runtime, &previous_party);
+        profile->runtime.party_state_valid = previous_party_valid;
+        return 0;
+    }
     m11_sync_csb_state_from_boot_profile(state, profile);
     return state->world.party.championCount == champion_index + 1 &&
            state->world.party.champions[champion_index].present;
@@ -50699,6 +50701,8 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
          * Do the native mutation before retiring the matching presentation
          * receipt, and fail closed if its live front square is stale. */
         if (!profile ||
+            !csb_v1_runtime_commit_mirror_nonweapon_objects(
+                &profile->runtime, championIndex) ||
             !csb_v1_runtime_disable_front_mirror_sensor_source_compat(
                 &profile->runtime)) {
             m11_set_status(state, "MIRROR", "CSB SOURCE SENSOR STALE");
@@ -57284,6 +57288,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (command >= 20 && command <= 27 &&
             zoneId >= 211 && zoneId <= 218) {
+            /* CLIKCHAM.C F0367 selects the inventory owner as leader
+             * before consulting G0455's hand boxes. G0423 and G0411
+             * are independent after F0355 opens another inventory. */
+            if (m11_source_is_csb(state) &&
+                state->dm1InventoryChampionOrdinal == (command - 20) / 2 + 1) {
+                if (state->candidateMirrorPanelActive)
+                    return M11_GAME_INPUT_IGNORED;
+                return m11_set_active_champion(state, (command - 20) / 2)
+                    ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            }
             int slotBoxIndex = command - 20;
             if (!m11_process_v1_status_hand_slot_box_click(state,
                                                            slotBoxIndex)) {
@@ -83462,7 +83476,9 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
         (m11_source_is_csb(state) &&
          (m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile) ||
           (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                       profile->variant_id == CSB_V1_VARIANT_ST21_EN))))) {
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                       profile->variant_id == CSB_V1_VARIANT_ST_F20J))))) {
         state->v1FoodWaterPanelActive =
             action_hand == THING_NONE || action_hand == THING_ENDOFLIST ||
             (THING_GET_TYPE(action_hand) != THING_TYPE_SCROLL &&
@@ -91429,7 +91445,9 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         if (m11_csb_is_fmtowns_profile(profile) ||
             (profile && (m11_csb_is_amiga_profile(profile) ||
                          profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                         profile->variant_id == CSB_V1_VARIANT_ST21_EN))) {
+                         profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                         profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                         profile->variant_id == CSB_V1_VARIANT_ST_F20J))) {
             unsigned short hand = state->world.party.champions[championIndex]
                 .inventory[CHAMPION_SLOT_ACTION_HAND];
             /* F0347 selects F0345 for an empty or ordinary action hand. */
@@ -91445,10 +91463,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * action-hand container before returning to F0380. The
      * previous chest was closed before assigning this inventory ordinal.
      * This narrow transaction does not replace candidate/scroll rendering. */
-    if ((m11_dm1_english_input_identity(state) ||
-         (m11_source_is_csb(state) &&
-          (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-           m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))) &&
+    if ((m11_dm1_english_input_identity(state) || m11_source_is_csb(state)) &&
         !state->candidateMirrorPanelActive &&
         THING_GET_TYPE(state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {

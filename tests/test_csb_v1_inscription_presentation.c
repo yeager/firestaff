@@ -1333,6 +1333,16 @@ int main(void)
               count == 3u && lines[0].baseline_y == 87,
               "F31J F0341 excludes the final blank line from centering");
         {
+            const uint8_t terminal[] = {'A','\n',0};
+            const uint8_t double_terminal[] = {'A','\n','\n',0};
+            check(csb_v1_f31j_scroll_lines(terminal, sizeof(terminal), 87, lines, 4u, &count) &&
+                  count == 1u && lines[0].baseline_y == 87,
+                  "F31J F0341 centers a sole trailing separator as two lines");
+            check(csb_v1_f31j_scroll_lines(double_terminal, sizeof(double_terminal), 87, lines, 4u, &count) &&
+                  count == 2u && lines[0].baseline_y == 87,
+                  "F31J F0341 counts a second terminal separator after clearing the first");
+        }
+        {
             const uint8_t one[] = {0x82,0xa0,'|',0x82,0xa2,0};
             const uint8_t three[] = {0x82,0xa0,'\n',0x82,0xa2,'\n','A',0};
             check(csb_v1_f31j_scroll_lines(one, sizeof(one), 87, lines, 4u, &count) &&
@@ -1539,11 +1549,11 @@ int main(void)
               csb_v1_f31e_scroll_glyph_pc34(0x80u) < 0 &&
               csb_v1_f31e_scroll_glyph_pc34(0x1bu) < 0,
               "F0340 maps the complete F0168 scroll glyph bank");
-        check(csb_v1_f31e_scroll_center_lines_pc34("ONE") == 1 &&
-              csb_v1_f31e_scroll_center_lines_pc34("ONE\n") == 1 &&
-              csb_v1_f31e_scroll_center_lines_pc34("ONE\n\n") == 1 &&
-              csb_v1_f31e_scroll_center_lines_pc34("ONE\nTWO\n\n") == 2 &&
-              csb_v1_f31e_scroll_center_lines_pc34("ONE\n\nTWO") == 3,
+        check(csb_v1_f0341_scroll_center_lines("ONE") == 1 &&
+              csb_v1_f0341_scroll_center_lines("ONE\n") == 2 &&
+              csb_v1_f0341_scroll_center_lines("ONE\n\n") == 2 &&
+              csb_v1_f0341_scroll_center_lines("ONE\nTWO\n\n") == 2 &&
+              csb_v1_f0341_scroll_center_lines("ONE\n\nTWO") == 3,
               "F31E F0341 counts trailing blank lines for centering");
     }
     {

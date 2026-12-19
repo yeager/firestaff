@@ -1,3 +1,35 @@
+## CSB inventory-owner leader selection (2026-12-19)
+
+F0367 selects the open inventory owner before resolving hand boxes. The
+real pointer-dispatch fixture passed on trv2 after failing on the previous
+path. It uses a synthetic two-champion party.
+
+## CSB Atari inventory panel selection (2026-12-19)
+
+F0355/F0347 now selects the food/water page and opens an action-hand
+container for Atari editions as well as Amiga and FM Towns. The Atari
+original-media test now enters through the inventory command. Syntax and
+16 synthetic guard cases passed on trv2. The updated original-media test
+has not yet been run.
+
+## CSB F0341 scroll centering (2026-12-19)
+
+Atari, Amiga and both F31 languages share the source line count after
+F0341 clears its first separator. Platform-specific baselines remain separate.
+The shared function passed 8,190 synthetic source comparisons on trv2,
+alongside the inscription presentation test. Original scroll raster parity
+remains unverified.
+
+## CSB mirror possession staging (2026-12-19)
+
+F0280 stages source-cell scrolls, potions, containers and junk in the
+candidate inventory. F0282 unlinks them on confirmation and leaves the
+source chain intact on cancellation. Other object families remain outside
+this implementation. Focused transfer, cancellation and invalid-chain tests
+passed on trv2. Original Amiga and FM Towns prison media and two local game saves
+contained no supported objects on the inspected mirror-facing cells.
+Non-empty transfers remain synthetic-test coverage only.
+
 ## CSB F31 dungeon music selection (2026-12-19)
 
 F0743 reads the loaded DungeonID rather than treating every F31 dungeon as

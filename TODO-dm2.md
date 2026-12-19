@@ -4719,9 +4719,16 @@ fixture now injects an action-zero timer into the original map-1 relay at
 the DB4/CAII creature. The chain previously failed because C integer
 promotion let W4's high bits leak into the tick generator's action and
 continuation fields; 16-bit source bit extraction fixes it. The floor
-party-move branch remains open for an authentic trigger or a source-shaped
-fixture; do not infer that the wall records exercise it. Other platform
-runtime bindings and source parity remain open.
+party-move branch now decodes DOS W4/W6 and moves and rotates the party on
+the timer map when a single floor actuator owns the tile. A source-shaped
+in-memory DB3 fixture on original DOS map 22 verifies a forced type-0x04
+timer, same-map position, facing and one hero's formation rotation; an
+out-of-bounds destination rejects without changing them. The original
+archive has no floor 0x2e record, so natural activation is unproven.
+Cross-map loading, mixed-actuator
+tile order, other editions, and remaining squad/record side effects still need
+source parity evidence; these cases remain closed rather than inferred from
+the wall-generator fixture.
 
 The original map-1 generator at (14,7), side 3, is targeted by the
 type-0x1e tick generator at (14,10), side 3. That tick generator starts with

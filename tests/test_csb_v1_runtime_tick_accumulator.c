@@ -22640,8 +22640,171 @@ static void test_csbwin_st_delayed_sound_boundary(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* F0280 stages the mirror-facing cell. F0282 C160/C161 unlinks
+ * possessions, while C162 leaves the square chain untouched. F0301's
+ * neck charge/light effects already occur while the candidate is shown. */
+typedef struct {
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t raw[512];
+    uint16_t scroll, potion, neck, other;
+} TestCsbMirrorTransfer;
+
+static void test_csb_mirror_transfer_init(TestCsbMirrorTransfer *fixture)
+{
+    CSB_V1_DungeonData *d;
+    CSB_V1_RuntimeProfile *p;
+
+    memset(fixture, 0, sizeof(*fixture));
+    d = &fixture->dungeon;
+    p = &fixture->runtime;
+    d->level_count = 1;
+    d->square_bytes = 1;
+    d->level_widths[0] = d->level_heights[0] = 7;
+    d->level_offsets[0] = 100;
+    d->raw_data = fixture->raw;
+    d->raw_size = sizeof(fixture->raw);
+    d->square_first_thing_base = 150;
+    d->square_first_thing_count = 1;
+    d->thing_data_bases[THING_TYPE_SENSOR] = 170;
+    d->thing_type_counts[THING_TYPE_SENSOR] = 1;
+    d->thing_data_bases[THING_TYPE_SCROLL] = 220;
+    d->thing_type_counts[THING_TYPE_SCROLL] = 1;
+    d->thing_data_bases[THING_TYPE_POTION] = 240;
+    d->thing_type_counts[THING_TYPE_POTION] = 1;
+    d->thing_data_bases[THING_TYPE_JUNK] = 300;
+    d->thing_type_counts[THING_TYPE_JUNK] = 2;
+
+    fixture->scroll = (uint16_t)((2u << 14) | (THING_TYPE_SCROLL << 10));
+    fixture->potion = (uint16_t)((2u << 14) | (THING_TYPE_POTION << 10));
+    fixture->neck = (uint16_t)((2u << 14) | (THING_TYPE_JUNK << 10));
+    fixture->other = (uint16_t)((1u << 14) | (THING_TYPE_JUNK << 10) | 1u);
+    fixture->raw[123] = 0x10;
+    test_put_le16(fixture->raw, 150, (uint16_t)(THING_TYPE_SENSOR << 10));
+    test_put_le16(fixture->raw, 170, fixture->scroll);
+    test_put_le16(fixture->raw, 172, (17u << 7) | 127u);
+    test_put_le16(fixture->raw, 220, fixture->potion);
+    test_put_le16(fixture->raw, 240, fixture->neck);
+    test_put_le16(fixture->raw, 300, fixture->other);
+    test_put_le16(fixture->raw, 302, 3); /* Illumulet */
+    test_put_le16(fixture->raw, 304, THING_ENDOFLIST);
+    test_put_le16(fixture->raw, 306, 29);
+
+    csb_v1_runtime_init(p, NULL);
+    p->dungeon_handle = d;
+    p->party_x = p->party_y = 3;
+    p->party_dir = 0;
+    p->party_state_valid = 1;
+    p->party_state.ChampionCount = 1;
+    p->party_state.MagicalLightAmount = 7;
+    csb_v1_champion_init(&p->party_state.Champions[0]);
+    p->candidate_champion_ordinal = 1;
+}
+
+static void test_csb_mirror_transfer_cleanup(TestCsbMirrorTransfer *fixture)
+{
+    fixture->runtime.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&fixture->runtime);
+}
+
+static void test_csb_mirror_transfer_confirmation(void)
+{
+    TestCsbMirrorTransfer fixture;
+    CSB_V1_RuntimeProfile *p = &fixture.runtime;
+    CSB_V1_Champion *champion = &p->party_state.Champions[0];
+
+    test_csb_mirror_transfer_init(&fixture);
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(p, 0),
+          "F0280 stages the front cell");
+    CHECK(champion->Slots[CSB_V1_SLOT_POUCH_1] == fixture.scroll &&
+          champion->Slots[CSB_V1_SLOT_POUCH_2] == fixture.potion,
+          "F0280 fills pouch 1 then pouch 2");
+    CHECK(champion->Slots[CSB_V1_SLOT_NECK] == fixture.neck &&
+          champion->Slots[13] == THING_NONE, "F0280 uses the neck slot");
+    CHECK(test_read_le16(fixture.raw, 170) == fixture.scroll &&
+          test_read_le16(fixture.raw, 300) == fixture.other,
+          "F0280 preserves the square chain");
+    CHECK(test_read_le16(fixture.raw, 302) == 0x4003 &&
+          p->party_state.MagicalLightAmount == 19,
+          "F0301 applies the neck charge and light during selection");
+    CHECK(csb_v1_runtime_commit_mirror_nonweapon_objects(p, 0),
+          "F0282 confirms the staged possessions");
+    CHECK(test_read_le16(fixture.raw, 170) == fixture.other &&
+          test_read_le16(fixture.raw, 300) == THING_ENDOFLIST,
+          "F0282 unlinks only the matching cell");
+    CHECK(!csb_v1_runtime_commit_mirror_nonweapon_objects(p, 0),
+          "F0282 rejects stale source ownership");
+    test_csb_mirror_transfer_cleanup(&fixture);
+}
+
+static void test_csb_mirror_transfer_cancel(void)
+{
+    TestCsbMirrorTransfer fixture;
+    CSB_V1_RuntimeProfile *p = &fixture.runtime;
+
+    test_csb_mirror_transfer_init(&fixture);
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(p, 0),
+          "F0280 stages before cancellation");
+    /* C162 removes the candidate without calling F0300 on the slots.
+     * The source's F0301 neck charge and light therefore remain. */
+    csb_v1_champion_init(&p->party_state.Champions[0]);
+    p->candidate_champion_ordinal = 0;
+    CHECK(test_read_le16(fixture.raw, 170) == fixture.scroll &&
+          test_read_le16(fixture.raw, 300) == fixture.other,
+          "C162 leaves the square chain intact");
+    CHECK(test_read_le16(fixture.raw, 302) == 0x4003 &&
+          p->party_state.MagicalLightAmount == 19,
+          "C162 retains the source F0301 neck effects");
+    test_csb_mirror_transfer_cleanup(&fixture);
+}
+
+static void test_csb_mirror_transfer_full_backpack(void)
+{
+    TestCsbMirrorTransfer fixture;
+    CSB_V1_RuntimeProfile *p = &fixture.runtime;
+    CSB_V1_Champion *champion = &p->party_state.Champions[0];
+    CSB_V1_Champion previous;
+
+    test_csb_mirror_transfer_init(&fixture);
+    champion->Slots[CSB_V1_SLOT_NECK] = fixture.other;
+    for (int slot = 13; slot < CSB_V1_SLOT_COUNT; ++slot)
+        champion->Slots[slot] = fixture.other;
+    memcpy(&previous, champion, sizeof(previous));
+    CHECK(!csb_v1_runtime_stage_mirror_nonweapon_objects(p, 0),
+          "F0280 rejects a full backpack before staging");
+    CHECK(memcmp(&previous, champion, sizeof(previous)) == 0 &&
+          test_read_le16(fixture.raw, 302) == 3 &&
+          p->party_state.MagicalLightAmount == 7 &&
+          test_read_le16(fixture.raw, 170) == fixture.scroll,
+          "Full backpack leaves candidate, light and square unchanged");
+    test_csb_mirror_transfer_cleanup(&fixture);
+}
+
+static void test_csb_mirror_transfer_invalid_chain(void)
+{
+    TestCsbMirrorTransfer fixture;
+    CSB_V1_RuntimeProfile *p = &fixture.runtime;
+    CSB_V1_Champion previous;
+
+    test_csb_mirror_transfer_init(&fixture);
+    /* A cycle after valid items must be rejected before F0301 runs. */
+    test_put_le16(fixture.raw, 300, fixture.scroll);
+    memcpy(&previous, &p->party_state.Champions[0], sizeof(previous));
+    CHECK(!csb_v1_runtime_stage_mirror_nonweapon_objects(p, 0),
+          "F0280 rejects a cyclic source chain");
+    CHECK(memcmp(&previous, &p->party_state.Champions[0], sizeof(previous)) == 0 &&
+          test_read_le16(fixture.raw, 302) == 3 &&
+          p->party_state.MagicalLightAmount == 7,
+          "Invalid chain leaves candidate and neck effects unchanged");
+    test_csb_mirror_transfer_cleanup(&fixture);
+}
+
 int main(void)
 {
+    test_csb_mirror_transfer_confirmation();
+    test_csb_mirror_transfer_cancel();
+    test_csb_mirror_transfer_full_backpack();
+    test_csb_mirror_transfer_invalid_chain();
     test_csbwin_st_delayed_sound_boundary();
     test_atari_level_rank_highlight();
     test_f31j_message_expiry_tick();

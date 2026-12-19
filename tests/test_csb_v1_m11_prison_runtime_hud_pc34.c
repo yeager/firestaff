@@ -1312,8 +1312,60 @@ done:
     free(view);
 }
 
+/* Exercise the real pointer dispatcher with independent G0411 and G0423.
+ * PANEL.C F0355 opens another champion's inventory without changing the
+ * leader. CLIKCHAM.C F0367 selects that inventory owner before G0455
+ * resolves a hand box. The two-champion party is a minimal runtime fixture. */
+static void check_csb_inventory_owner_status_hand_selects_leader(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CHECK(view && profile, "allocate CSB status dispatch fixture");
+    if (!view || !profile) goto done;
+    M11_GameView_Init(view);
+    csb_v1_runtime_init(&profile->runtime, NULL);
+    profile->variant_id = CSB_V1_VARIANT_REFERENCE_I34_EN;
+    profile->runtime.variant_id = profile->variant_id;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 2;
+    profile->runtime.champion_count = 2;
+    profile->runtime.leader_index = 0;
+    profile->runtime.party_state.LeaderIndex = 0;
+    profile->runtime.party_state.LeaderHandThing = THING_NONE;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    strcpy(view->sourceId, "csb");
+    view->world.party.championCount = 2;
+    view->world.party.activeChampionIndex = 0;
+    for (int i = 0; i < 2; ++i) {
+        profile->runtime.party_state.Champions[i].CurrentHealth = 100;
+        view->world.party.champions[i].present = 1;
+        view->world.party.champions[i].hp.current = 100;
+    }
+    CHECK(M11_GameView_HandlePointerButton(view, 120, 15, 2) ==
+              M11_GAME_INPUT_REDRAW &&
+          view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 2 &&
+          profile->runtime.leader_index == 0,
+          "opening champion 2 inventory preserves champion 1 as leader");
+    CHECK(M11_GameView_HandlePointerButton(view, 77, 15, 2) ==
+              M11_GAME_INPUT_REDRAW &&
+          profile->runtime.leader_index == 1 &&
+          profile->runtime.party_state.LeaderIndex == 1 &&
+          view->dm1InventoryChampionOrdinal == 2 &&
+          !view->v1InventoryDragActive,
+          "F0367 selects the open inventory owner before the hand slot");
+    view->csbBootProfile = NULL;
+    M11_GameView_Shutdown(view);
+    csb_v1_runtime_cleanup(&profile->runtime);
+done:
+    free(profile);
+    free(view);
+}
+
 int main(void)
 {
+    check_csb_inventory_owner_status_hand_selects_leader();
     char fallback[1024];
     const char *data_dir = csb_data_dir(fallback, sizeof(fallback));
     const char *csbwin_data_dir = getenv("FIRESTAFF_CSBWIN_DATA_DIR");
@@ -1778,7 +1830,7 @@ int main(void)
      * above; this route needs an operator-selected original Atari save. */
     if (!data_dir || !data_dir[0] || !atari_mini || !atari_mini[0]) {
         puts("SKIP: explicit Atari MINI.DAT resume corpus is required");
-        return 77;
+        return failures ? 1 : 77;
     }
     if (csbwin_graphics && csbwin_graphics[0]) {
         memset(&decode_receipt, 0, sizeof(decode_receipt));
@@ -1845,7 +1897,7 @@ int main(void)
     if (spec.presentationMode < M12_PRESENTATION_V1_ORIGINAL ||
         spec.presentationMode > M12_PRESENTATION_V22_MODERN) {
         fputs("SKIP: invalid CSB presentation mode\n", stderr);
-        return 77;
+        return failures ? 1 : 77;
     }
     spec.presentationWidth = 320;
     spec.presentationHeight = 200;
@@ -2179,12 +2231,36 @@ int main(void)
                             int count = csb_v1_runtime_read_container_slots(&profile->runtime, chest, residents);
                             if (count <= 0) continue;
                             unsigned char beforeChest[320 * 200];
+                            /* Normalize the panel before each original chest.
+                             * The preceding iteration leaves the inventory open. */
+                            if (view.inventoryPanelActive) {
+                                (void)M11_GameView_ToggleInventoryPanel(&view);
+                            }
+                            CHECK(!view.inventoryPanelActive, "Atari chest test starts with inventory closed");
+                            if (view.inventoryPanelActive) { M11_GameView_Shutdown(&view); return 1; }
+                            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW && view.inventoryPanelActive &&
+                                      view.dm1InventoryChampionOrdinal == 1,
+                                  "Atari chest test opens champion one inventory for baseline");
+                            if (!view.inventoryPanelActive || view.dm1InventoryChampionOrdinal != 1) {
+                                M11_GameView_Shutdown(&view); return 1;
+                            }
                             memset(beforeChest, 0, sizeof(beforeChest));
                             M11_GameView_Draw(&view, beforeChest, 320, 200);
+                            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
+                                  "Atari chest test closes inventory before installing the chest");
+                            if (view.inventoryPanelActive) { M11_GameView_Shutdown(&view); return 1; }
+                            /* F0355/F0347/F0342/F0333 opens the container
+                             * when the inventory opens, not via a test-only call. */
                             CHECK(csb_v1_runtime_write_inventory_slot_from_boot_profile_pc34(
                                       view.csbBootProfile, 0, 1, chest) &&
-                                      DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(&view),
-                                  "original Atari chest opens from the action hand");
+                                  M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW &&
+                                  view.inventoryPanelActive && view.dm1InventoryChampionOrdinal == 1 &&
+                                  view.v1OpenChestThing == chest && view.v1OpenChestSlotsValid,
+                                  "original Atari inventory toggle opens its action-hand chest");
+                            if (failures) { M11_GameView_Shutdown(&view); return 1; }
                             {
                                 unsigned char *panel = NULL;
                                 int pw = 0, ph = 0, checked = 0, transparent = 0;

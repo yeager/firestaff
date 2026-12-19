@@ -12454,6 +12454,7 @@ static int dm2_runtime_actuate_floor_mecha_timer(
     DM2_RuntimeFloorCreatureGeneratorContext generator_ctx;
     DM2_V1_CreatureGeneratorCallbacks generator_cb;
     DM2_V1_Party party_backup;
+    DM2_V1_MoveRecordToReceipt party_move_receipt;
     uint32_t inventory_backup[4][30];
     DM2_V1_DropRng rng_backup;
     DM2_V1_GameState *game;
@@ -12564,6 +12565,58 @@ static int dm2_runtime_actuate_floor_mecha_timer(
     if (!event.valid || event.fail_closed != 0 || generator_ctx.failed ||
         creature_killer_ctx.failed) {
         goto floor_mecha_reject;
+    }
+    if (event.floor_party_move_invoked) {
+        DM2_V1_DungeonData *dungeon =
+            (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+        int target_x = event.floor_party_move_x;
+        int target_y = event.floor_party_move_y;
+        int old_dir, target_dir, turns;
+
+        /* R_3BF83 uses the active timer map, then moves the party marker
+         * before rotating the squad. Cross-map loading needs its separate
+         * source owner and remains a closed transaction here. */
+        if (event.floor_party_move_invoked != 1 ||
+            event.actuators_dispatched != 1 || !game ||
+            !rt->source_party_valid ||
+            game->current_level != map || rt->dungeon_level != map ||
+            map < 0 || map >= dungeon->level_count ||
+            game->party_x < 0 || game->party_y < 0 ||
+            game->party_x >= dungeon->level_widths[map] ||
+            game->party_y >= dungeon->level_heights[map] ||
+            target_x < 0 || target_y < 0 ||
+            target_x >= dungeon->level_widths[map] ||
+            target_y >= dungeon->level_heights[map] ||
+            rt->source_party.heros_in_party < 0 ||
+            rt->source_party.heros_in_party > DM2_MAX_HEROES)
+            goto floor_mecha_reject;
+        old_dir = game->party_dir & 3;
+        target_dir = (event.floor_party_move_direction +
+            (event.floor_party_move_relative ? old_dir : 0)) & 3;
+        memset(&party_move_receipt, 0, sizeof(party_move_receipt));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)0xffff,
+                (int16_t)game->party_x, (int16_t)game->party_y,
+                (int16_t)target_x, (int16_t)target_y,
+                (int16_t)target_dir, map, rt->tick_count,
+                &party_move_receipt) || !party_move_receipt.valid ||
+            !party_move_receipt.is_party_move ||
+            party_move_receipt.fail_closed)
+            goto floor_mecha_reject;
+        turns = (target_dir - old_dir) & 3;
+        for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+            rt->source_party.hero[i].partypos = (int8_t)(
+                (rt->source_party.hero[i].partypos + turns) & 3);
+            rt->source_party.hero[i].absdir = (int8_t)(
+                (rt->source_party.hero[i].absdir + turns) & 3);
+        }
+        rt->source_party.absdir = (int16_t)target_dir;
+        game->party_x = target_x;
+        game->party_y = target_y;
+        game->party_dir = target_dir;
+        rt->view_dir = target_dir;
+        dm2_runtime_refresh_map_transition_context(rt);
+        dm2_runtime_refresh_source_weather_zone(rt);
     }
     if (event.ornate_light_check_requested && game &&
         map == game->current_level) {

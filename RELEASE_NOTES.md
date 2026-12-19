@@ -6,6 +6,14 @@
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
 
+- Select the CSB inventory owner when clicking their status hand.
+
+- Restore CSB Atari inventory food/water and action-hand container opening.
+
+- Correct CSB scroll centering across Atari, Amiga and FM Towns.
+
+- Stage supported CSB mirror possessions and transfer them on confirmation.
+
 - Correct F31 music selection for CSB Prison versus CSB Game.
 
 - Correct CSB stair transitions when a creature group occupies the destination stair.
