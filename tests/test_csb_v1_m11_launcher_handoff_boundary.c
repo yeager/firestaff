@@ -8924,11 +8924,11 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
                                 ? 13u : 12u;
                             ++samples;
-                            bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                            bad += frame[(97 + row) * 320 + 134 + col] != expected;
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                            bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         }
                 }
             }
@@ -8981,16 +8981,16 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (unsigned char)name_text[0] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                         ++samples;
-                        bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                        bad += frame[(97 + row) * 320 + 134 + col] != expected;
                         expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)(food ? '(' : 'W') * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         if (food) {
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                            bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                            bad += frame[(123 + row) * 320 + 108 + col] != expected;
                         }
                     }
             }
@@ -9043,14 +9043,14 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)labels[charge][i] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + i * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(123 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
@@ -9106,14 +9106,14 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)labels[dir][i] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + i * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(123 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
@@ -9176,14 +9176,14 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)expected_name[j] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(97 + row) * 320 + 182 + j * 6 + col] != expected;
+                            bad += frame[(97 + row) * 320 + 134 + j * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(116 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
