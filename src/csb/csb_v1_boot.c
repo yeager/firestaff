@@ -259,6 +259,46 @@ static int csb_v1_boot_path_is_virtual_asset_pc34(const char *path)
     return path && strstr(path, "::") != NULL;
 }
 
+/* ReDMCSB STARTUP2.C F1051 and SOUND.C F1051 preload A31E/A31M/A33M
+ * sound records before entrance. Keep the authenticated graphics container
+ * as their owner for loose media too. The existing native-media cleanup
+ * releases it, and virtual assets already have the same owner. */
+static int csb_v1_boot_retain_amiga31_graphics(CSB_V1_BootProfile *profile)
+{
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (profile->media_graphics_bytes)
+        return profile->media_graphics_size != 0u &&
+            asset_memory_matches_md5(profile->media_graphics_bytes,
+                profile->media_graphics_size, profile->graphics_md5);
+    file = fopen(profile->graphics_path, "rb");
+    if (!file) return 0;
+    if (fseek(file, 0L, SEEK_END) != 0 || (length = ftell(file)) < 0 ||
+        (unsigned long)length < CSB_AMIGA_GRAPHICS_MIN_SIZE ||
+        (unsigned long)length > CSB_AMIGA_GRAPHICS_MAX_SIZE ||
+        fseek(file, 0L, SEEK_SET) != 0) {
+        fclose(file);
+        return 0;
+    }
+    bytes = (uint8_t *)malloc((size_t)length);
+    if (!bytes) { fclose(file); return 0; }
+    if (fread(bytes, 1u, (size_t)length, file) != (size_t)length) {
+        fclose(file);
+        free(bytes);
+        return 0;
+    }
+    if (fclose(file) != 0 ||
+        !csb_v1_amiga_graphics_probe(bytes, (size_t)length) ||
+        !asset_memory_matches_md5(bytes, (size_t)length, profile->graphics_md5)) {
+        free(bytes);
+        return 0;
+    }
+    profile->media_graphics_bytes = bytes;
+    profile->media_graphics_size = (size_t)length;
+    return 1;
+}
+
 static int csb_v1_boot_load_native_runtime_pair_pc34(CSB_V1_BootProfile *profile)
 {
     int graphics_virtual;
@@ -270,7 +310,12 @@ static int csb_v1_boot_load_native_runtime_pair_pc34(CSB_V1_BootProfile *profile
         profile->graphics_path);
     dungeon_virtual = csb_v1_boot_path_is_virtual_asset_pc34(
         profile->dungeon_path);
-    if (!graphics_virtual && !dungeon_virtual) return 1;
+    if (!graphics_virtual && !dungeon_virtual) {
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI)
+            return csb_v1_boot_retain_amiga31_graphics(profile);
+        return 1;
+    }
     /* The scanner's matched paths are the ownership receipt.  Read virtual
      * members through the container reader into process-owned RAM; retain
      * their locators for the consumers that can read virtual paths directly.
@@ -287,6 +332,13 @@ static int csb_v1_boot_load_native_runtime_pair_pc34(CSB_V1_BootProfile *profile
                                         &profile->media_dungeon_size)) ||
         (graphics_virtual && profile->media_graphics_size == 0u) ||
         (dungeon_virtual && profile->media_dungeon_size == 0u)) {
+        csb_v1_boot_free_native_media(profile);
+        return 0;
+    }
+    if (!graphics_virtual &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI) &&
+        !csb_v1_boot_retain_amiga31_graphics(profile)) {
         csb_v1_boot_free_native_media(profile);
         return 0;
     }
