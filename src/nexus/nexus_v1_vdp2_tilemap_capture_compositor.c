@@ -616,7 +616,7 @@ static int decode_verified_nbg2_tilemap_plane(
     craofa = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
     ramctl = NBG2_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET);
     cram_mode = (ramctl >> 12U) & 3U;
-    if (NBG2_REG(0x00U) != 0x8000U || bgon != 0x0007U || (NBG2_REG(0x22U) & 4U) ||
+    if (NBG2_REG(0x00U) != 0x8000U || !(bgon & 4U) || (bgon & ~7U) || (NBG2_REG(0x22U) & 4U) ||
         (chctlb & ~1U) != 0x0002U || (pncnc && (!(pncnc & 0x8000U) || (pncnc & ~0xc3ffU))) || cram_mode >= 2U ||
         ((plsz >> 4U) & 3U) == 2U ||
         (NBG2_REG(0xfaU) & 7U) != 4U) {
@@ -739,7 +739,7 @@ static int decode_verified_nbg0_bitmap_plane(
     mpofn = NBG0_REG(0x3cU);
     craofa = NBG0_REG(NEXUS_V1_VDP2_TILEMAP_CRAOFA_OFFSET);
     cram_mode = (NBG0_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET) >> 12U) & 3U;
-    if (NBG0_REG(0x00U) != 0x8000U || bgon != 0x0007U ||
+    if (NBG0_REG(0x00U) != 0x8000U || !(bgon & 1U) || (bgon & ~7U) ||
         (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
         (chctla & ~0x310cU) != 0x0013U || (mpofn & ~0x0777U) != 0U ||
         cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
@@ -1338,7 +1338,7 @@ static int compose_verified_priority_stack(
     ramctl = STACK_REG(NEXUS_V1_VDP2_TILEMAP_RAMCTL_OFFSET);
     cram_mode = (ramctl >> 12U) & 3U;
     if (cram_mode >= 2U ||
-        STACK_REG(0x00U) != 0x8000U || STACK_REG(0x20U) != 0x0007U ||
+        STACK_REG(0x00U) != 0x8000U || (STACK_REG(0x20U) & ~7U) ||
         (STACK_REG(0x28U) & ~0x310cU) != 0x0013U || (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
         (STACK_REG(0x2cU) & ~0x37U) != 0U ||
         (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
@@ -1366,19 +1366,24 @@ static int compose_verified_priority_stack(
         nbg0 = malloc(sizeof(*nbg0)); nbg1 = malloc(sizeof(*nbg1));
         nbg2 = malloc(sizeof(*nbg2)); below = calloc(1U, sizeof(*below));
     }
-    if (!nbg0 || !nbg1 || !nbg2 || !below ||
-        !decode_verified_nbg0_bitmap_plane(
+    if (!nbg0 || !nbg1 || !nbg2 || !below) goto cleanup;
+    /* Disabled normal backgrounds contribute no pixels. Their register
+     * contents may describe a different mode while they are off. */
+    memset(nbg0, 0, sizeof(*nbg0));
+    memset(nbg1, 0, sizeof(*nbg1));
+    memset(nbg2, 0, sizeof(*nbg2));
+    if (((STACK_REG(0x20U) & 1U) && !decode_verified_nbg0_bitmap_plane(
             nbg0, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r0) ||
-        !decode_verified_nbg1_tilemap_plane(
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r0)) ||
+        ((STACK_REG(0x20U) & 2U) && !decode_verified_nbg1_tilemap_plane(
             nbg1, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r1) ||
-        !decode_verified_nbg2_tilemap_plane(
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r1)) ||
+        ((STACK_REG(0x20U) & 4U) && !decode_verified_nbg2_tilemap_plane(
             nbg2, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2)) {
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2)))
         goto cleanup;
-    }
-    if (rows && !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
+    if ((STACK_REG(0x20U) & 1U) && rows &&
+        !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
             rows, row_count)) goto cleanup;
     memset(plane->rgba_buffer, 0, sizeof(plane->rgba_buffer));
     memset(plane->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY,
@@ -1392,7 +1397,7 @@ static int compose_verified_priority_stack(
                                  (STACK_REG(0x28U) >> 8U) & 1U,
                                  (STACK_REG(0x3aU) >> 2U) & 3U, !(STACK_REG(0x32U) & 0x8000U));
     nbg1_scroll = normal_scroll(vdp2_registers, register_byte_order, 0x80U);
-    if (nbg1_rows) {
+    if (nbg1_rows && (STACK_REG(0x20U) & 2U)) {
         if (!normal_scroll_lines(nbg1_lines, nbg1_rows, nbg1_row_count)) goto cleanup;
         apply_normal_gameplay_rows(nbg1, vdp2_vram, vdp2_cram, vdp2_registers,
                                    &nbg1_maps, nbg1_lines, 1U);
@@ -1412,13 +1417,13 @@ static int compose_verified_priority_stack(
         for (y = 0; y < NEXUS_FB_H; ++y) {
             unsigned sx = nbg2_rows ? nbg2_rows[y].scroll_x : STACK_REG(0x90U) & 0x7ffU;
             unsigned sy = nbg2_rows ? nbg2_rows[y].scroll_y : STACK_REG(0x92U) & 0x7ffU;
-            if ((sx | sy) & ~0x7ffU) goto cleanup;
+            if ((STACK_REG(0x20U) & 4U) && ((sx | sy) & ~0x7ffU)) goto cleanup;
             nbg2_lines[y].x = sx << 8U;
             nbg2_lines[y].y = (sy + y) << 8U;
             nbg2_lines[y].dx = 0x100U;
             nbg2_lines[y].dy = 0x100U;
         }
-        if (nbg2_rows)
+        if (nbg2_rows && (STACK_REG(0x20U) & 4U))
             apply_normal_gameplay_rows(nbg2, vdp2_vram, vdp2_cram, vdp2_registers,
                                        &nbg2_maps, nbg2_lines, 2U);
     }

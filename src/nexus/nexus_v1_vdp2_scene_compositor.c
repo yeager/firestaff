@@ -178,12 +178,34 @@ int nexus_v1_vdp2_scene_build_gameplay_scanlines(
     for (y = 0; y < line_count; ++y)
         if (!gameplay_fixed_registers_match(frame_registers,
                 line_registers + y * register_stride)) return 0;
-    if (!nexus_v1_vdp2_scene_build_normal_rows(pending0, NEXUS_FB_H,
-            line_registers, register_stride, line_count, 0U) ||
-        !nexus_v1_vdp2_scene_build_normal_rows(pending1, NEXUS_FB_H,
-            line_registers, register_stride, line_count, 1U) ||
-        !nexus_v1_vdp2_scene_build_nbg2_lines(pending2, NEXUS_FB_H,
-            line_registers, register_stride, line_count)) return 0;
+    {
+        unsigned enabled = bus_word(frame_registers + 0x20U);
+        if (enabled & ~7U) return 0;
+        memset(pending0, 0, sizeof(pending0));
+        memset(pending1, 0, sizeof(pending1));
+        memset(pending2, 0, sizeof(pending2));
+        if ((enabled & 1U) && !nexus_v1_vdp2_scene_build_normal_rows(
+                pending0, NEXUS_FB_H, line_registers, register_stride, line_count, 0U))
+            return 0;
+        if ((enabled & 2U) && !nexus_v1_vdp2_scene_build_normal_rows(
+                pending1, NEXUS_FB_H, line_registers, register_stride, line_count, 1U))
+            return 0;
+        if ((enabled & 4U) && !nexus_v1_vdp2_scene_build_nbg2_lines(
+                pending2, NEXUS_FB_H, line_registers, register_stride, line_count))
+            return 0;
+        for (y = 0; y < line_count; ++y) {
+            if (!(enabled & 1U)) {
+                pending0[y].first_output_row = (unsigned)y;
+                pending0[y].row_count = 1U;
+                pending0[y].increment_h_8_8 = pending0[y].increment_v_8_8 = 0x100U;
+            }
+            if (!(enabled & 2U)) {
+                pending1[y].first_output_row = (unsigned)y;
+                pending1[y].row_count = 1U;
+                pending1[y].increment_h_8_8 = pending1[y].increment_v_8_8 = 0x100U;
+            }
+        }
+    }
     memcpy(nbg0, pending0, sizeof(pending0));
     memcpy(nbg1, pending1, sizeof(pending1));
     memcpy(nbg2, pending2, sizeof(pending2));
