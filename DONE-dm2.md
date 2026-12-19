@@ -1893,3 +1893,29 @@ then picks it from passable `(3,9)` facing east and checks the middle-chain
 cut. The DOS large-pile water fixture still passes from its admitted east
 pose. These tests do not establish the creature occupancy gate, every pile
 pixel overlap, natural navigation or all editions.
+
+## DM2 DOS floor-item creature admission (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` publishes an ordinary floor
+item click zone when its five-position creature search finds no creature,
+finds a floating creature, or finds AI W30 high-byte bit 0x20. Firestaff now
+runs the existing source spatial query against live dungeon records, CAII,
+AI definitions and GDAT when admitting source-cell-0 and -3 item targets.
+The 5x5 position lookup retains its source timer-word update; missing owners
+are distinguished from a completed empty search. The source-cell-3
+direction gate still runs before this creature test.
+
+The original DOS New Game map-7 `(14,11)` fixture retains DB9 `0x2402` in
+its original chain and confirms its GDAT draw trace, then sees no floor-item
+click target while grounded DB4 `0x1023` occupies the square. A temporary
+private-candidate query with the item's absolute direction found `0x1023`
+on its first step; AI type 84 had W10 `0x0002`, W30 `0x0000`, and CAII slot
+5 bytes 0x1a/0x1f both zero. The same test draws DB5 `0x1495` on map-26
+`(3,7)` and retains an opaque floor click target under DB4 `0x10dd`, whose
+AI W10 `0x6606` includes the floating bit. Its earlier map-9 same-square
+pickup and hand/chain postconditions still pass. The DOS, French DOS and
+Macintosh floor pickup fixtures and DOS large-pile fixture also pass.
+
+This verifies two test-selected original DOS poses and the cited source
+rule. It does not establish natural traversal, every AI exception or
+platform, or complete viewport interaction parity.

@@ -479,6 +479,11 @@ int dm2_v1_runtime_game_load_candidate_view(
 int dm2_v1_runtime_game_load_candidate_query_nearest_creature(
     int16_t *io_x, int16_t *io_y, uint16_t direction,
     uint32_t *out_handle, DM2_V1_GameLoadSpatialQueryReceipt *out_receipt);
+/* Source DRAW_STATIC_OBJECT floor-item gate over the committed live world.
+ * Returns 0 when a required world/AI owner is unavailable; a completed
+ * empty search returns 1 with out_blocked set to zero. */
+int dm2_v1_runtime_floor_item_creature_blocks_click(
+    int map, int x, int y, uint16_t direction, int *out_blocked);
 int dm2_v1_runtime_game_load_candidate_classify_move(
     uint8_t move_command, int16_t source_x, int16_t source_y,
     int16_t target_x, int16_t target_y,

@@ -1793,6 +1793,13 @@ static void dm2_v1_viewport_append_source_floor_item_target(
     if (item->source_static_object_cell == 3 &&
         (((item->direction - s->party_dir) & 3) <= 1))
         return;
+    {
+        int blocked = 0;
+        if (!dm2_v1_runtime_floor_item_creature_blocks_click(
+                s->dungeon_level, item->map_x, item->map_y,
+                (uint16_t)item->direction, &blocked) || blocked)
+            return;
+    }
     group = (view_slot == 3 ? 4 : 0) + (item->direction & 3);
 
     /* SKProject c_events.cpp:1404-1664 tests c_rwbb zones first, then

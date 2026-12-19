@@ -6,6 +6,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static int square_contains(const DM2_V1_DungeonData *dungeon,
+                           int map, int x, int y, uint16_t target)
+{
+    int link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    for (int count = 0; link >= 0 && link != 0xfffe && count < 256; ++count) {
+        if ((uint16_t)link == target) return 1;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return 0;
+}
+
+static int frame_draws_item(uint16_t target)
+{
+    int count = dm2_v1_runtime_last_item_material_trace_count();
+    for (int i = 0; i < count; ++i) {
+        DM2_V1_ViewportItemMaterialTrace trace;
+        if (dm2_v1_runtime_last_item_material_trace(i, &trace) &&
+            trace.object_id == target && trace.destination.w > 0 &&
+            trace.destination.h > 0) return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -72,8 +95,52 @@ int main(void)
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) == 0x2831 ||
         dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit))
         goto fail;
+    dm2_v1_runtime_set_position(7, 14, 11, 0);
+    view.dm2State.party_x = 14;
+    view.dm2State.party_y = 11;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int hits = 0;
+        int blocked = 0;
+        if (!square_contains(dungeon, 7, 14, 11, 0x2402u) ||
+            !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+            ownership.item_gdat_blits < 1 || !frame_draws_item(0x2402u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                7, 14, 11, 0u, &blocked) || !blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 14 && hit.map_y == 11) {
+                    ++hits;
+                }
+        if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
+    }
+    dm2_v1_runtime_set_position(26, 3, 7, 0);
+    view.dm2State.party_x = 3;
+    view.dm2State.party_y = 7;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int hits = 0;
+        int blocked = 1;
+        if (!square_contains(dungeon, 26, 3, 7, 0x1495u) ||
+            !frame_draws_item(0x1495u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                26, 3, 7, 0u, &blocked) || blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 3 && hit.map_y == 7) {
+                    ++hits;
+                }
+        if (hits == 0) goto fail;
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original DOS same-square DB10 pickup");
+    puts("PASS: original DOS same-square pickup and creature floor-item gate");
     return 0;
 fail:
     fprintf(stderr, "FAIL: DOS same-square DB10 pickup at %d,%d\n",
