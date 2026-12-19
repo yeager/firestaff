@@ -33,6 +33,14 @@ static void check_view(bool jp,const uint8_t tables[2][128])
     assert(theron_v1_host_inventory_read(&bus,jp,&view) && view.valid);
     assert(view.mode==0x0f && view.aux==2 && view.x==0x48 &&
         view.y==(jp?0x59:0x51) && !memcmp(view.table,tables[0],20));
+    main_ram[0x922]=1;
+    assert(theron_v1_host_inventory_read(&bus,jp,&view) && !view.valid);
+    main_ram[0x922]=0;
+    main_ram[0xeba+(jp?0:1)]=2;
+    assert(theron_v1_host_inventory_read(&bus,jp,&view) && !view.valid);
+    main_ram[0xeba+(jp?0:1)]=1;
+    assert(theron_v1_host_inventory_read(&bus,jp,&view) && !view.valid);
+    main_ram[0xeba+(jp?0:1)]=0;
     cd_ram[base+lut+2u*0x0fu]^=1;
     assert(theron_v1_host_inventory_read(&bus,jp,&view) && !view.valid);
     cd_ram[base+lut+2u*0x0fu]^=1;
@@ -97,6 +105,38 @@ int main(int argc, char **argv)
         0x0c,y1,0x0c,y1,false)==THERON_INVENTORY_WAIT);
     assert(theron_v1_host_inventory_steer(0x10,1,tables[1],128,
         0x28,y2,0,0,false)==THERON_INVENTORY_UNSUPPORTED);
+    /* Every point of the source SAT marker is addressable, including the
+     * far edges. Test both rows and both movement directions.
+     */
+    for (unsigned mode=0;mode<2;mode++) {
+        unsigned first=mode?0u:2u, last=mode?1u:4u;
+        uint8_t m=mode?0x10u:0x0fu;
+        for (unsigned i=first;i<=last;i++) {
+            TheronV1InventoryTarget t;
+            assert(theron_v1_host_inventory_target(m,(uint8_t)i,tables[mode],128,&t));
+            for (int dy=0;dy<16;dy++) for (int dx=0;dx<16;dx++) {
+                int x=t.sprite_x+dx,y=t.sprite_y+dy;
+                assert(theron_v1_host_inventory_steer(m,(uint8_t)i,tables[mode],128,
+                    t.sprite_x,t.sprite_y,x,y,false)==THERON_INVENTORY_ARRIVED);
+            }
+            assert(theron_v1_host_inventory_steer(m,(uint8_t)i,tables[mode],128,
+                t.sprite_x,t.sprite_y,t.sprite_x,t.sprite_y+16,false)==THERON_INVENTORY_UNSUPPORTED);
+            if (i<last) {
+                TheronV1InventoryTarget next;
+                assert(theron_v1_host_inventory_target(m,(uint8_t)(i+1),tables[mode],128,&next));
+                assert(theron_v1_host_inventory_steer(m,(uint8_t)i,tables[mode],128,
+                    t.sprite_x,t.sprite_y,next.sprite_x+8,next.sprite_y+8,false)==THERON_INVENTORY_RIGHT);
+                assert(theron_v1_host_inventory_steer(m,(uint8_t)(i+1),tables[mode],128,
+                    next.sprite_x,next.sprite_y,t.sprite_x+8,t.sprite_y+8,false)==THERON_INVENTORY_LEFT);
+            }
+        }
+    }
+    /* Reject ambiguous source-marker overlaps rather than choosing by order. */
+    uint8_t saved=tables[0][15];
+    tables[0][15]=tables[0][12];
+    assert(theron_v1_host_inventory_steer(0x0f,2,tables[0],128,
+        0x48,y0,0x48,y0,false)==THERON_INVENTORY_UNSUPPORTED);
+    tables[0][15]=saved;
     TheronV1InventorySample sample=theron_v1_host_inventory_sample(
         THERON_INVENTORY_RIGHT,0,1,1,true);
     assert(sample.pad==0x20 && !sample.consumed && !sample.block);

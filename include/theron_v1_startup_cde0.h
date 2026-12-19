@@ -23,4 +23,9 @@ bool theron_v1_startup_reference_tail_step(TheronV1SceneColdMappedBus *,
  * reference selector. Pointer instructions are owned by the tile helper. */
 bool theron_v1_startup_reference_pointer_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Reference project call, its bank mapper, and post-project dispatch. */
+bool theron_v1_startup_reference_project_frame(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp);
+bool theron_v1_startup_reference_project_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
 #endif

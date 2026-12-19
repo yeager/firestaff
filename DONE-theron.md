@@ -15547,3 +15547,12 @@ $CC95/$CCA8 low-type call through the $5179/$517E helper. Public
 reference-route tests check the builder, return and loop frames.
 The focused original-track suite passes 64 startup tests and 17
 input, BRAM and bridge tests. Strict JP/US replays reach $CC55/$CC68.
+
+## 2026-12-19 — projection and inventory marker steering
+
+The native bridge now executes the $CC55/$CC68 projection and mapper,
+selects the regional table entry and follows the indirect jump. Tests
+cover all 256 projection inputs per region. Inventory pointer steering
+uses the source marker's 16x16 rectangle and rejects hidden or overlapping
+markers. The focused suite passes 65 startup tests and 18 other tests.
+Strict original JP/US replays reach $CCB7/$CCCA.

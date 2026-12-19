@@ -1580,3 +1580,9 @@ runs the $5179/$517E helper and returns through the reference loop.
 The focused original-track suite passes 64 startup tests and 17 input,
 BRAM and bridge tests. Strict JP/US replays reach $CC55/$CC68.
 Interactive dungeon entry and game-driven save/reload remain unverified.
+
+The $CC55/$CC68 projection now executes through the mapper and regional
+table selection. Original JP/US cold replays reach $CCB7/$CCCA with
+bank $6B mapped in slot 3. The focused suite passes 65 startup tests
+and 18 input, BRAM and bridge tests. Native dungeon entry and game-driven
+save/reload remain unverified.

@@ -13,9 +13,9 @@ save and reload before declaring parity.
 Continue the source-owned selector and callback paths from the latest
 strict JP and US replay boundaries. Verify dungeon scanout, movement,
 keyboard and mouse controls, and save and restore through the native
-frontend on original media. Inventory pointer targets currently cover only
-small boxes around observed sprite origins. General world targeting and
-full SDL inventory interaction remain open.
+frontend on original media. Inventory pointer targets cover the source
+selection marker's 16x16 rectangle. General world targeting and full SDL
+inventory interaction remain open.
 
 ## 2026-12-18 — continue the regional service and idle return
 
@@ -3830,4 +3830,10 @@ and game-driven save/reload remain unverified.
 
 Strict JP/US original replays reach $CC55/$CC68. Continue the
 equal-type branch and subsequent scene startup. Verify dungeon entry,
+live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected scene entry
+
+Strict JP/US original replays reach $CCB7/$CCCA with bank $6B mapped
+in slot 3. Continue the selected entry and verify native dungeon entry,
 live keyboard and mouse movement, and game-driven save/reload.

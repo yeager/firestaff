@@ -346,3 +346,103 @@ bool theron_v1_startup_reference_pointer_step(TheronV1SceneColdMappedBus *b,
  } else return false;
  *cpu=c; *cycles=n; return true;
 }
+
+/* $CC55/$CC68 calls the projection helper. Its mapper also runs with
+ * PHP/PHA temporaries on the stack. The indirect jump remains a handoff. */
+bool theron_v1_startup_reference_project_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+ if (!b || !b->bound || !c || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+     b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || b->mpr[7]!=0) return false;
+ uint16_t base=jp?0xcc32u:0xcc45u, project=jp?0x5434u:0x5436u;
+ uint16_t mapper=jp?0x44e7u:0x44edu;
+ unsigned off=0;
+ if(c->pc>=project && c->pc<project+0x2bu) {
+  switch((unsigned)(c->pc-project)) {
+  case 0: case 1: case 3: case 6: case 9: case 11: case 13:
+  case 14: case 16: case 17: case 19: case 20: case 22: case 24:
+  case 25: case 27: case 29: case 31: case 32: case 34: case 36:
+  case 38: case 40: case 42: break;
+  default: return false;
+  }
+  if(c->sp!=0xf4u || !word(b,stack(c->sp,1),(uint16_t)(base+37u))) return false;
+  off=2;
+ } else if(c->pc>=mapper && c->pc<mapper+10u) {
+  unsigned k=(unsigned)(c->pc-mapper);
+  if(k!=0 && k!=1 && k!=2 && k!=3 && k!=5 && k!=7 && k!=8 && k!=9)
+   return false;
+  unsigned extra=k==0 || k==9?0u:k==1 || k==8?1u:2u;
+  if(c->sp==(uint8_t)(0xf2u-extra) &&
+     word(b,stack(c->sp,extra+1u),(uint16_t)(project+5u)) &&
+     word(b,stack(c->sp,extra+3u),(uint16_t)(base+37u))) off=extra+4u;
+  else if(c->sp==(uint8_t)(0xf4u-extra) &&
+          word(b,stack(c->sp,extra+1u),(uint16_t)(base+76u))) off=extra+2u;
+  else return false;
+ } else return false;
+ return reference_tail_frame(b,c->sp,off,jp);
+}
+bool theron_v1_startup_reference_project_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
+  return false;
+ uint16_t base=jp?0xcc32u:0xcc45u, project=jp?0x5434u:0x5436u;
+ uint16_t mapper=jp?0x44e7u:0x44edu, table=jp?0xccabu:0xccbeu;
+ const uint8_t code[]={0x20,(uint8_t)project,(uint8_t)(project>>8),
+  0xa0,3,0xb1,0x14,0x85,0xb3,0xc8,0xb1,0x14,0x85,0xb4,0xa5,0xb7,
+  0xc9,0x0b,0xb0,0x2c,0x38,0xe9,5,0x90,0x27,0x0a,0xa8,
+  0xb9,(uint8_t)table,(uint8_t)(table>>8),0x85,0x8a,
+  0xb9,(uint8_t)(table+1u),(uint8_t)(table>>8),0x85,0x8b,
+  0xa9,3,0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x6c,0x8a,0x20};
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!byte(b,(uint16_t)(base+35u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi,v;
+ if(c.sp!=0xf6u || !reference_tail_frame(b,c.sp,0,jp)) return false;
+ switch((unsigned)(uint16_t)(c.pc-(base+35u))) {
+ case 0: if(!jsr(b,&c,project)) return false; n=7; break;
+ case 3: c.y=3; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 5: case 10:
+  if(!rd(b,0x2014,&lo) || !rd(b,0x2015,&hi) ||
+   !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=7; break;
+ case 7: case 12:
+  if(!wr(b,(uint16_t)(0x20b3u+((uint16_t)(c.pc-base)==47u)),c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 9: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+ case 14: if(!rd(b,0x20b7,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 16: cmp(&c,0x0b); c.pc+=2; n=2; break;
+ case 18: case 23: {
+  bool take=(c.pc-(base+35u))==18 ? !!(c.p&1u) : !(c.p&1u);
+  unsigned off=(uint16_t)(c.pc-(base+35u));
+  c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+  n=take?4:2; break;
+ }
+ case 20: c.p|=1u; ++c.pc; n=2; break;
+ case 21: {
+  v=5; unsigned sum=(unsigned)c.a+(uint8_t)~v+(c.p&1u);
+  uint8_t out=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u)|
+     (((c.a^v)&(c.a^out)&0x80u)?0x40u:0u));
+  c.a=out; nz(&c,c.a); c.pc+=2; n=2; break;
+ }
+ case 25: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+  nz(&c,c.a); ++c.pc; n=2; break;
+ case 26: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+ case 27: case 32:
+  if(!rd(b,(uint16_t)(table+((c.pc-(base+35u))==32u?1u:0u)+c.y),&c.a))
+   return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 30: case 35:
+  if(!wr(b,(uint16_t)(0x208au+((c.pc-(base+35u))==35u)),c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 37: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+ case 39: if(!jsr(b,&c,mapper)) return false; n=7; break;
+ case 42:
+  if(!rd(b,0x208a,&lo) || !rd(b,0x208b,&hi)) return false;
+  c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}

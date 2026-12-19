@@ -1707,6 +1707,31 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_active=true;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The equal-type path projects its actor descriptor, then selects
+         * a table entry and remaps bank $03 before the indirect jump. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc, base=jp?0xcc32u:0xcc45u;
+            bool child=theron_v1_startup_reference_project_frame(&h->bus,&h->cpu,jp);
+            bool caller=h->cpu.sp==0xf6u && pc>=base+35u && pc<=base+77u;
+            if (child || caller) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                bool ok;
+                if (child) {
+                    TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                        &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
+                    ok=r==THERON_NATIVE_TILE_HELPER_STEP;
+                } else ok=theron_v1_startup_reference_project_step(&h->bus,&h->cpu,&cycles,jp);
+                if (!ok || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         /* The selected reference calls the shared pointer helper. Keep its
          * nested builder instructions under the tile owner until its RTS. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&

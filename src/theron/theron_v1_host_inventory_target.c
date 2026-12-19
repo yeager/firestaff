@@ -42,10 +42,13 @@ TheronV1InventorySteer theron_v1_host_inventory_steer(
         if (!theron_v1_host_inventory_target(mode,(uint8_t)i,table,size,&candidate))
             return THERON_INVENTORY_UNSUPPORTED;
         int dx=target_x-(int)candidate.sprite_x, dy=target_y-(int)candidate.sprite_y;
-        /* Bound the target to a two-pixel box around an observed origin.
-         * This deliberately leaves unverified artwork hotspots unsupported.
+        /* $D65F/$D6C1 emits the selection marker with SAT attributes
+         * $0080/$0082, both 16x16. $D55D/$D57B supply its origin.
+         * This is a host affordance bounded by the source marker's
+         * rectangle, not a claim about original mouse hit testing.
+         * Overlapping rectangles remain ambiguous.
          */
-        if (dx>=-2 && dx<=2 && dy>=-2 && dy<=2) {
+        if (dx>=0 && dx<16 && dy>=0 && dy<16) {
             if (selected>=0) return THERON_INVENTORY_UNSUPPORTED;
             selected=(int)i;
         }
@@ -109,10 +112,15 @@ bool theron_v1_host_inventory_read(TheronV1SceneColdMappedBus *bus,
         (mode==0x0fu?0x7926u:0x794du);
     if (ptr!=expected || ptr<0x6000u || ptr>0x7fecu) return true;
     uint16_t d=jp?0u:1u;
+    uint8_t hidden;
+    /* $D65F hides sprite zero when $2922 is nonzero. Sprite kind $02
+     * also replaces its Y with $FF before the SAT write.
+     */
+    if (!theron_v1_scene_cold_bus_read(bus,0x2922,&hidden) || hidden) return true;
     if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2e3au+d),&out->x) ||
         !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2e7au+d),&out->y) ||
         !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2ebau+d),&flags) ||
-        (flags&1u)) return true;
+        (flags&1u) || (flags&0xfeu)==2u || out->y==0xffu) return true;
     for (unsigned i=0;i<sizeof out->table;i++)
         if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(ptr+i),out->table+i))
             return true;

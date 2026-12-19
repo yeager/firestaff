@@ -107,6 +107,44 @@ static bool run(const char *path,bool jp)
      n==4 && cpu.pc==base+4u);
   }
  }
+ /* Equal-type continuation uses the source projection and mapper,
+  * then selects a table entry or branches to the next reference path. */
+ for(unsigned i=0;i<45;i++) {
+  unsigned a=2u*8192u+((base+35u)&8191u)+i; cd[a]^=1;
+  cpu=(TheronV1ColdCpu){.pc=base+35u,.sp=0xf6};
+  C(!theron_v1_startup_reference_project_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+ }
+ tile.map3_pc=jp?0x44e7:0x44ed;
+ memcpy(tile.map3,cd+(tile.map3_pc&8191u),sizeof tile.map3);
+ uint16_t project=jp?0x5434:0x5436;
+ memcpy(tile.actor_project,cd+(project&8191u),sizeof tile.actor_project);
+ for(unsigned mode=0;mode<4;mode++) {
+  bus.mpr[3]=0x75; ram[0]=0x70; ram[0xb7]=(uint8_t[]){4,5,10,11}[mode];
+  cpu=(TheronV1ColdCpu){.pc=base+35u,.sp=0xf6};
+  unsigned steps=0; bool projected=false,mapped=false,direct=false;
+  while(cpu.pc!=base+99u && cpu.pc!=(jp?0xcc7fu:0xcc92u) && steps++<100u) {
+   if(theron_v1_startup_reference_project_frame(&bus,&cpu,jp)) {
+    if(cpu.pc==project) {
+     projected=true;
+     ram[0x1f5]^=1; C(!theron_v1_startup_reference_project_frame(&bus,&cpu,jp)); ram[0x1f5]^=1;
+    }
+    if(cpu.pc==tile.map3_pc) {
+     mapped=true; if(cpu.sp==0xf4u) direct=true;
+     unsigned a=0x100u|(uint8_t)(cpu.sp+1u); ram[a]^=1;
+     C(!theron_v1_startup_reference_project_frame(&bus,&cpu,jp)); ram[a]^=1;
+    }
+    C(theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n)==
+      THERON_NATIVE_TILE_HELPER_STEP && n);
+   } else C(theron_v1_startup_reference_project_step(&bus,&cpu,&n,jp) && n);
+  }
+  C(steps<100 && projected && mapped);
+  if(mode==0 || mode==3) C(cpu.pc==base+99u && !direct);
+  else {
+   C(cpu.pc==(jp?0xcc7fu:0xcc92u) && direct);
+   C(theron_v1_startup_reference_project_step(&bus,&cpu,&n,jp) && n==7);
+   C(cpu.sp==0xf6 && cpu.pc==(uint16_t)(ram[0x8a]|((unsigned)ram[0x8b]<<8)));
+  }
+ }
  return true;
 }
 int main(void)

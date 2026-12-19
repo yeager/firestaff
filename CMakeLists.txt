@@ -50019,6 +50019,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_startup_reference_item PROPERTIES
         LABELS "theron;real_data" SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_reference_project tests/test_theron_v1_startup_reference_project.c)
+    target_link_libraries(test_theron_v1_startup_reference_project PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_project PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_project COMMAND test_theron_v1_startup_reference_project)
+    set_tests_properties(theron_v1_startup_reference_project PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_reference_route tests/test_theron_v1_startup_reference_route.c)
     target_link_libraries(test_theron_v1_startup_reference_route PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_reference_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

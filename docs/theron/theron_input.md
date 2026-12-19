@@ -3,9 +3,9 @@
 The current native M11 launch uses a standard PC Engine pad. Keyboard and
 gamepad input take priority. In the verified mode-zero cursor region, moving
 the pointer steers the source cursor through the pad. Left and right buttons
-publish I and II after the cursor reaches the target. Other modes release
-pointer control. End-to-end gameplay parity remains unverified. Older receipts
-below describe earlier runtime routes.
+publish I and II after the cursor reaches the target. Inventory steering uses
+the source selection marker in supported modes. End-to-end gameplay parity
+remains unverified. Older receipts below describe earlier runtime routes.
 
 The native physical-port adapter supports the standard pad and an opt-in PCE
 mouse. The SDL sampler forwards absolute pointer position and buttons through
@@ -157,11 +157,12 @@ do not establish behavior in the current native frontend.
   and
   [`theron-original-forward-command-capture-2026-08-21.md`](../source-lock/theron-original-forward-command-capture-2026-08-21.md).
   Do not substitute DM1 hit regions or guessed coordinates.
-- Inventory modes `$0F` and `$10` now read the live mapped selection table
-  and sprite shadow. A click near an observed sprite origin steers the
-  source selection before delivering the button. The target box is limited
-  to two active-raster pixels around each origin. Physical input takes
-  precedence, and a pending click is blocked if the inventory mode changes.
+- Inventory modes `$0F` and `$10` read the live mapped selection table
+  and sprite shadow. A click within the source selection marker's 16x16
+  rectangle steers the selection before delivering the button. Overlapping
+  or hidden markers are rejected. This host affordance uses the source
+  marker geometry and does not establish original mouse hitboxes. Physical
+  input takes precedence, and a pending click is blocked if the mode changes.
   The original-media tests cover JP and US table decoding and latch guards.
   Full SDL inventory interaction and artwork-sized hotspots remain unverified.
 - World mode retains ownership when the source hides the cursor or moves
