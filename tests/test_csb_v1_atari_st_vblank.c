@@ -33,6 +33,22 @@ int main(void)
     TestState state = { &vblank, 0u, 0u, 1 };
     uint16_t remainder = 0u;
 
+    {
+        /* ST channel values 0..7 become STE nibbles 0,2,..14 in
+         * Hatari screen.c Screen_SetupRGBTable, then replicate to RGB8. */
+        static const uint8_t expected[8] = {0, 34, 68, 102, 136, 170, 204, 238};
+        uint8_t rgb6[256][3] = {{0}}, rgb8[256][3] = {{0}};
+        for (int i = 0; i < 256; ++i)
+            for (int c = 0; c < 3; ++c)
+                rgb6[i][c] = (uint8_t)(((i + c) % 8) * 9);
+        if (!csb_v1_atari_st_palette_rgb6_to_rgb8(rgb6, rgb8)) return 1;
+        for (int i = 0; i < 256; ++i)
+            for (int c = 0; c < 3; ++c)
+                if (rgb8[i][c] != expected[(i + c) % 8]) return 1;
+        rgb6[0][0] = 8;
+        if (csb_v1_atari_st_palette_rgb6_to_rgb8(rgb6, rgb8)) return 1;
+    }
+
     csb_v1_atari_st_vblank_init(&vblank, palette_start, original_handler,
                                  &state);
     if (!csb_v1_atari_st_vblank_deliver(&vblank) ||

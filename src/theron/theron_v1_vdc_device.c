@@ -55,6 +55,10 @@ bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
     if (!device) return false;
     bool load_marr = device->ports.selected == 1u && (port & 3u) == 3u;
     bool vwr = device->ports.selected == 2u;
+    /* PCE Fast VDC_Write drains VRAM DMA before a mapped VWR high
+     * byte commits. An unknown source must never become a fabricated word. */
+    if (vwr && (port&3u)==3u && device->ports.registers[0]<THERON_V1_VDC_VRAM_WORDS &&
+        !theron_v1_vdc_device_finish_dma(device)) return false;
     if (vwr && (port&3u)==2u) device->vwr_low_unavailable=false;
     if (device->ports.selected == 0x13u && ((port & 3u) == 2u || (port & 3u) == 3u))
         theron_v1_vdc_satb_written(&device->sat_dma);
@@ -88,10 +92,9 @@ bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
                                     uint8_t port, uint8_t *value)
 {
     if (!device) return false;
-    unsigned prefetch=device->ports.registers[1]&0x7fffu;
     bool ok=theron_v1_vdc_vrr_read(&device->vrr, &device->ports, device->vram, port, value);
     if (ok && (port&3u)==3u && device->ports.selected==2u &&
-        unavailable(device,prefetch)) device->vrr.valid=false;
+        unavailable(device,device->ports.registers[1]&0x7fffu)) device->vrr.valid=false;
     return ok;
 }
 
@@ -106,6 +109,16 @@ Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device)
     if ((result==THERON_V1_DMA_WRITE || result==THERON_V1_DMA_COMPLETE) &&
         dest<THERON_V1_VDC_VRAM_WORDS) availability(device,dest,false);
     return result;
+}
+
+bool theron_v1_vdc_device_finish_dma(Theron_V1_VdcDevice *device)
+{
+    if (!device) return false;
+    /* LENR is 16 bits and decreases after each write. At most 65536
+     * read/write pairs can remain, including a partially completed pair. */
+    for (unsigned i=0;device->dma.running && i<131072u;i++)
+        if (theron_v1_vdc_device_dma_cycle(device)==THERON_V1_DMA_INVALID) return false;
+    return !device->dma.running;
 }
 
 Theron_V1_VdcSatResult theron_v1_vdc_device_vblank(Theron_V1_VdcDevice *device)

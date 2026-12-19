@@ -1,5 +1,6 @@
 #include "theron_v1_scene_physical_pad.h"
 #include <assert.h>
+#include <string.h>
 
 static uint8_t main_ram[8192],cd_ram[THERON_COLD_BUS_CD_BYTES],backup[2048];
 static bool read_other(void *ctx,uint32_t a,uint8_t *v)
@@ -86,5 +87,65 @@ int main(void)
     --time;
     assert(!theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
     assert(p.select==3 && p.mouse.clr);
+    /* A complete host click can occur between guest reads. Only the
+     * mouse button nibble consumes its make. Motion and other tap ports
+     * must leave it untouched. */
+    TheronV1ScenePhysicalPad mouse;
+    theron_v1_scene_physical_pad_bind(&mouse,0,NULL,NULL,NULL);
+    time=60002;
+    assert(theron_v1_scene_physical_pad_enable_mouse(&mouse,mouse_time,&time));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,false,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,true));
+    assert(theron_v1_scene_physical_pad_mouse_update(&mouse,8,-9,0));
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v));
+    assert(mouse.mouse_pending==3);
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
+    mouse.read_index=1;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(mouse.mouse_pending==3);
+    mouse.read_index=0;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    /* Held buttons remain asserted after the pending make is consumed. */
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3d);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3d);
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,true));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,false));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(!theron_v1_scene_physical_pad_mouse_button(&mouse,4,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    theron_v1_scene_physical_pad_disable_mouse(&mouse);
+    assert(!mouse.mouse_pending);
+    assert(!theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    /* The hardware writes payload bytes before updating its directory
+     * checksum. An interrupted open latch must not reach host storage. */
+    uint8_t committed[THERON_COLD_BUS_BACKUP_BYTES];
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0xf7));
+    assert(!theron_v1_scene_cold_bus_track_backup(&bus,backup,sizeof backup));
+    assert(!theron_v1_scene_cold_bus_track_backup(&bus,committed,sizeof committed-1));
+    assert(theron_v1_scene_cold_bus_track_backup(&bus,committed,sizeof committed));
+    assert(!theron_v1_scene_cold_bus_track_backup(&bus,committed,sizeof committed));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x8000,0x11));
+    assert(backup[0]==0 && committed[0]==0);
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,true));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x8020,0x41));
+    assert(backup[0x20]==0x41 && committed[0x20]==0 && bus.backup_dirty);
+    assert(theron_v1_scene_cold_bus_write(&bus,0x8012,0x7e));
+    assert(committed[0x12]==0);
+    /* Closing after checksum publishes the complete transaction. */
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,false));
+    assert(!bus.backup_dirty && !memcmp(committed,backup,sizeof committed));
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,true));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x8020,0x42));
+    /* A later interrupted transaction leaves the last complete image. */
+    assert(backup[0x20]==0x42 && committed[0x20]==0x41);
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,true));
+    assert(committed[0x20]==0x41);
     return 0;
 }

@@ -152,7 +152,8 @@ int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value);
 
 int dm2_v1_hero_use_luck_raw(
     DM2_V1_Hero *hero, int16_t input,
-    int randbit, int16_t rand16_ability, int16_t rand16_luck);
+    int randbit, int16_t rand16_100,
+    int16_t rand16_luck_aura, uint32_t rand24_luck_roll);
 
 int16_t dm2_v1_hero_2c1d_132c(int16_t a, int16_t b);
 
@@ -177,9 +178,15 @@ void dm2_v1_hero_adjust_hand_cooldown(
     DM2_V1_Hero *hero, int16_t hand_idx, int16_t base_delay,
     int savegames1_b04);
 
+/* c_party::get_player_weight for the live source hero representation. */
+int16_t dm2_v1_hero_get_player_weight_raw(
+    const DM2_V1_Hero *hero, int16_t carried_weight,
+    int is_event_hero, int16_t held_item_weight);
+
 int16_t dm2_v1_hero_use_dexterity_attribute_raw(
     DM2_V1_Hero *hero, int16_t carried_weight, int16_t max_load,
-    int sleep_flag, int16_t rand7_1, int16_t rand7_2, int16_t rand7_3);
+    int sleep_flag, int16_t rand16_ability,
+    int16_t rand7_1, int16_t rand7_2, int16_t rand7_3);
 
 #ifdef __cplusplus
 }

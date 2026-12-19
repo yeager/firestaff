@@ -2819,9 +2819,11 @@ static void test_native_d3_side_wall_front_faces(void)
 static int test_d0c_stairs_graphic(void *user, int index,
                                    const uint8_t **pixels, int *width, int *height)
 {
+    /* ReDMCSB DUNVIEW.C:2517-2520,8251-8270 and DEFS.H:2447-2454
+     * select C06/C13 from the native stair base (108 for wall set 0). */
     static uint8_t bitmap[32 * 2];
     (void)user;
-    if (index != 112 && index != 119) return 0;
+    if (index != 114 && index != 121) return 0;
     memset(bitmap, 10, sizeof(bitmap));
     bitmap[0] = 5;
     bitmap[31] = 6;
@@ -2836,11 +2838,11 @@ static int test_d0c_stairs_geometry(void *user, int graphic, int zone,
 {
     int *calls = user;
     if (width != 32 || height != 2 ||
-        !((graphic == 112 && (zone == 811 || zone == 812)) ||
-          (graphic == 119 && (zone == 824 || zone == 825)))) return 0;
+        !((graphic == 114 && (zone == 811 || zone == 812)) ||
+          (graphic == 121 && (zone == 824 || zone == 825)))) return 0;
     *calls |= (zone == 811 || zone == 824) ? 1 : 2;
     *x = (zone == 811 || zone == 824) ? 0 : 192;
-    *y = graphic == 112 ? 58 : 76;
+    *y = graphic == 114 ? 58 : 76;
     return 1;
 }
 

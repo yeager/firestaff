@@ -846,6 +846,8 @@ typedef struct M11_CSBRenderedFloorTarget {
 typedef struct M11_GameViewState {
     int active;
     int startedFromLauncher;
+    /* A --game session ends at the game boundary without reopening a launcher. */
+    int directCliLaunch;
     int dm1StartupIntroBypassed;
     int dm1StartupHandoffExecuted;
     /* The live PC34/Atari DM1 title loop records the admitted C001 source
@@ -1872,6 +1874,10 @@ typedef struct M11_GameViewState {
     int csbFmtownsCddaPlaying;
     int csbFmtownsCddaPaused;
     uint32_t csbFmtownsCddaSourceTicksRemaining;
+    /* F2262 is an interrupt owner independent of the current ANM. */
+    CSB_V1_FmtownsCddaFade csbFmtownsCddaFade;
+    uint32_t csbFmtownsCddaFadeAccumulatorUs;
+    int csbFmtownsCddaFadeInitialized;
     CSB_V1_FmtownsAnmPlayback csbFmtownsTitlePlayback;
     CSB_V1_FmtownsAnmFrameReceipt csbFmtownsTitleFrameReceipt;
     uint8_t csbFmtownsTitlePixels[CSB_FMTOWNS_ANM_FRAME_PIXELS];
@@ -1880,9 +1886,13 @@ typedef struct M11_GameViewState {
     int csbFmtownsSwooshActive;
     uint32_t csbFmtownsSwooshAccumulatorUs;
     uint32_t csbFmtownsTimerAAccumulatorUs;
+    /* F0442 credits waits on video VBlank, independently of Timer A. */
+    uint32_t csbFmtownsCreditsVblankPhase;
+    int csbFmtownsCreditsInputPending;
     uint16_t csbFmtownsFrameTimerARemaining;
     int csbFmtownsTitleBound;
     int csbFmtownsTitleFinished;
+    int csbFmtownsStoryActive;
     /* STARTUP2.C F0750 runs ENDING.ANM synchronously after a winning F31
      * game and terminates afterwards.  Keep that return mode distinct from
      * the standalone TITLE/STORY owner's SWITCHTW return. */
@@ -1932,6 +1942,10 @@ typedef struct M11_GameViewState {
     uint8_t csbFmtownsUtilityPortraitModified[CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT];
     int csbFmtownsUtilityUndoModified;
     int csbFmtownsUtilityUndoAvailable;
+    int csbFmtownsUtilityStrokeActive;
+    int csbFmtownsUtilityPaletteDragActive;
+    int csbFmtownsUtilityStrokeX;
+    int csbFmtownsUtilityStrokeY;
     uint16_t csbFmtownsUtilitySelectedChampion;
     uint8_t csbFmtownsUtilitySelectedColor;
     CSB_V1_FmtownsUtilityFilePicker csbFmtownsUtilityFilePicker;
@@ -1940,6 +1954,12 @@ typedef struct M11_GameViewState {
      * before an independently admitted original game-save medium is read. */
     int csbFmtownsUtilityGameSourceDialogActive;
     int csbFmtownsUtilityGameSaveMediumDialogActive;
+    /* Japanese C06 source selection: 0 chooser, 1 missing, 2 loading,
+     * 3 damaged, 4 acknowledged, 5 ready to restore the chooser. */
+    int csbFmtownsUtilityCsbDialogStage;
+    int csbFmtownsUtilityJapaneseEditorActive;
+    uint16_t csbFmtownsUtilityAckVblanksRemaining;
+    uint32_t csbFmtownsUtilityAckVblankPhase;
     /* CEDT001.C F7001's GAME / PORTRAIT / CANCEL dialog. */
     int csbFmtownsUtilitySaveDialogActive;
     /* CEDT001.C F7004's distinct GAME / PORTRAIT / CANCEL dialog. */
@@ -2292,6 +2312,8 @@ typedef struct M11_GameViewState {
     int csbFmtownsSourceFloorTargetCount;
     M11_CSBRenderedFloorTarget
         csbFmtownsSourceFloorTargets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
+    /* Atari F0442 retains keyboard input through its palette transition. */
+    int csbAtariStCreditsKeyPending;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for
@@ -2567,7 +2589,7 @@ int M11_GameView_RenderDm1FmtownsMenu(
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
 /* Advance the CSB Atari ST PAL interrupt clock from host elapsed time.
  * Gameplay input and simulation ticks do not own this clock. */
-void M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(
+void M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
     M11_GameViewState* state, uint32_t elapsed_ms);
 /* Actual current-frame host acknowledgement for authentic C006 or native
  * Restart/Quit Draw. Call only after successful present; starts that frame's
@@ -2672,8 +2694,11 @@ int M11_GameView_MapTheronPresentedControlPointToSource(
     int presentedY,
     int* outX,
     int* outY);
+int M11_GameView_CsbFmtownsUtilityFunctionKey(
+    M11_GameViewState* state, int number, M11_GameInputResult* result);
 int M11_GameView_CsbFmtownsUtilityTextInputActive(
     const M11_GameViewState* state);
+int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState* state);
 M11_GameInputResult M11_GameView_ConsumeCsbFmtownsUtilityTextInput(
     M11_GameViewState* state, const char* text);
 M11_GameInputResult M11_GameView_HandleCsbFmtownsUtilityTextKey(

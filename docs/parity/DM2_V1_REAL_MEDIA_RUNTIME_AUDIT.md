@@ -50,6 +50,45 @@ continuing to read the archive in memory and leaving its hash unchanged.
 | Cross-platform | admitted real-media catalogue and G1 world-model handoff | `dm2_v1_four_platform_catalog_real_media`, `dm2_v1_world_model_g1_handoff_real_data` |
 | DOS runtime | authentic pit transition, all available archive `SKSAVE` resumes, restored `GAME_LOAD` clock/RNG/serialized weather state, source WIELD miss fail-closed behaviour, and M11 spell cast after resume | `test_dm2_v1_dos_pit_runtime_real_media`, `test_dm2_v1_dos_sksave_archive_resume_real_media`, `dm2_v1_save_load_real_data`, `test_dm2_v1_dos_sksave1_wield_drop_real_media`, `test_dm2_v1_dos_m11_spell_cast_real_media` |
 
+### DM2 WIELD dexterity and luck gate (source review)
+
+The active runtime now preserves the source order for a failed dexterity check:
+it draws `RANDDIR`, admits immediately on zero, and otherwise runs
+`c_hero::use_luck` with its conditional `RANDBIT`, `RAND16(100)`, luck-aura,
+and adjusted-luck draws. A normal luck result updates current luck by two;
+the shortcut return does not. The damage receipt accepts this source-owned
+admission flag. Focused helper and receipt tests pass, but the available real
+DOS SKSave1 WIELD fixture still exercises only a miss. A successful attack,
+luck-stat mutation, resulting creature damage, and XP award are not yet
+verified against original media, so this change does not close the WIELD
+parity row.
+
+The next source comparison also corrected the admitted-attack pre-damage
+rolls: Firestaff now draws `RAND16(strength / 2 + 1)`, subtracts AI
+`ArmorClass + 2 * map_difficulty + (RAND() & 0x1f)`, then adds the next
+`RAND() & 0x1f`. A deterministic receipt vector and the authentic DOS miss
+fixture pass with this order. The source-owned combat bridge now applies the
+raw-damage fallback, final randomization and skill check in source order. The
+bounded random helper now applies `RAND16` to the truncated 16-bit source
+value before its modulus. The runtime now adjusts skill XP, then applies the
+source success/miss stamina cost before the CAII event. Focused helper, drops
+and real-media miss tests pass; the fixture does not exercise a successful-hit
+branch. The final AI `w24` bit 12 damage shift is now applied after stamina
+and only when CMDSTR field 16 is not 1. Successful original-media damage,
+stamina depletion wounds and resulting creature HP/XP changes still need
+runtime verification. The SKSave1 fixture now confirms that its authentic
+miss reaches a valid damage calculation. Runtime publishes that calculation
+receipt before handling the later CAII outcome; previously an unaccepted
+CAII event hid the already completed miss calculation. This improves the
+accuracy of the diagnostic gate and does not establish a successful hit.
+
+Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
+WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
+runtime now queries that variant field before drawing and shares the same
+eligibility predicate with the damage receipt. The helper regression and the
+real-media miss fixture pass; that fixture does not currently exercise either
+early rejection or prove the session RNG state afterward.
+
 ### DOS PC formation pointer actions (2026-11-02)
 
 The live DOS pointer route dispatches SKProject's source formation events

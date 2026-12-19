@@ -9750,7 +9750,8 @@ static int M12_AssetStatus_ScanWithOptionsImpl(
         m12_scan_publish_cancelled_status(status, requestedDataDir, NULL);
         return 0;
     }
-    if (m12_reuse_verified_theron_refresh(status, requestedDataDir)) {
+    if (!(options && options->scanAllGames) &&
+        m12_reuse_verified_theron_refresh(status, requestedDataDir)) {
         m12_scan_progress_finish(status, 1, 0);
         return 1;
     }
@@ -9762,7 +9763,8 @@ static int M12_AssetStatus_ScanWithOptionsImpl(
         m12_scan_publish_cancelled_status(status, requestedDataDir, NULL);
         return 0;
     }
-    if (m12_scan_direct_theron_request(status, requestedDataDir,
+    if (!(options && options->scanAllGames) &&
+        m12_scan_direct_theron_request(status, requestedDataDir,
                                         requestedDataDir)) {
         m12_scan_progress_finish(status, 1, 0);
         return 1;
@@ -9775,11 +9777,13 @@ static int M12_AssetStatus_ScanWithOptionsImpl(
         m12_scan_publish_cancelled_status(status, requestedDataDir, NULL);
         return 0;
     }
-    if (m12_scan_direct_nexus_request(status, requestedDataDir, NULL)) {
+    if (!(options && options->scanAllGames) &&
+        m12_scan_direct_nexus_request(status, requestedDataDir, NULL)) {
         m12_scan_progress_finish(status, 1, 0);
         return 1;
     }
-    if (m12_nexus_cue_has_game_tree(requestedDataDir)) {
+    if (!(options && options->scanAllGames) &&
+        m12_nexus_cue_has_game_tree(requestedDataDir)) {
         /* A structurally recognized but region-unverified Nexus CUE must not
          * fall through to a sibling full image or unrelated extracted tree. */
         m12_publish_rejected_direct_nexus_cue(status, requestedDataDir);
@@ -10283,7 +10287,8 @@ void M12_AssetStatus_ScanGameWithOptions(
         return;
     }
     status->dm1DungeonLanguage = m12_dm1_scan_language(options);
-    if (gameId && strcmp(gameId, "theron") == 0) {
+    if (!(options && options->scanAllGames) &&
+        gameId && strcmp(gameId, "theron") == 0) {
         if (m12_reuse_verified_theron_refresh(status, requestedDataDir)) {
             return;
         }
@@ -10291,7 +10296,8 @@ void M12_AssetStatus_ScanGameWithOptions(
             return;
         }
     }
-    if (gameId && strcmp(gameId, "nexus") == 0) {
+    if (!(options && options->scanAllGames) &&
+        gameId && strcmp(gameId, "nexus") == 0) {
         char nexusLeaf[M12_ASSET_DATA_DIR_CAPACITY];
         const char* nexusRequestedDir = requestedDataDir;
         /* The documented multi-game data root keeps each game below its ID.

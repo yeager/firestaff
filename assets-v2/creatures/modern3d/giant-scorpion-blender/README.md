@@ -1,6 +1,6 @@
 # Modern DM1 Giant Scorpion
 
-[Three-quarter render](giant-scorpion-three-quarter.png)
+[Original](giant-scorpion-three-quarter.png) · [Stalk pose](giant-scorpion-stalk.png) · [Strike pose](giant-scorpion-strike.png) · [Animated Blender scene](giant-scorpion-animated.blend) · [Animated GLB](giant-scorpion-animated.glb)
 
 Open [giant-scorpion.blend](giant-scorpion.blend) in Blender 5.0.1. The
 **Giant Scorpion | articulated study** collection holds the creature parts;
@@ -18,10 +18,16 @@ visual choices based on those references. This is a new Modern interpretation,
 not an extracted or reconstructed original-game model. No game archive data was
 used to build or render it.
 
-Run `blender -b -t 2 --python build_scorpion.py` to recreate the `.blend`,
-`.glb` and preview in this folder. The GLB contains the creature meshes and
-materials, without the render-only plinth or studio objects.
+Run `blender -b -t 2 --python build_scorpion.py` to recreate the static model,
+then run `blender -b -t 4 --python build_scorpion_animation.py` for the
+separate animated `.blend`, `.glb` and pose renders. The animated GLB contains
+the creature meshes, materials and keyed joint transforms, without the
+render-only plinth or studio objects.
 
-This is a static concept study: it has no rig, animation, distance variants,
-runtime integration or in-game verification. Dimensions and creature-count
-rules have not been inferred from the illustration.
+The animation uses the existing articulated pivots to key an alternating
+stalking gait, raised tail, sting and return to guard over 49 frames. The GLB
+packages all 36 animated pivot channels into one synchronized clip. The
+original static Blender scene and GLB remain unchanged. This is a pose and
+timing study, not an in-game animation: joint clipping, attack contact,
+distance variants, runtime integration and in-game verification remain open.
+Dimensions and creature-count rules have not been inferred from the illustration.

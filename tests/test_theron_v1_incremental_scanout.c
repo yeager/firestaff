@@ -1,4 +1,5 @@
 #include "theron_v1_incremental_scanout.h"
+#include "theron_v1_host_pointer_pad.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -250,9 +251,49 @@ static void grayscale_rows(void)
     }
     free(vp.fb.data);
 }
+static bool projection_callback(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{
+    (void)ctx; (void)event; (void)line; (void)flags;
+    return true;
+}
+static void projection(void)
+{
+    static uint32_t pixels[320u*200u];
+    viewport_init(&vp); init();
+    /* Geometry from the authenticated US frame 2951 receipt. */
+    vdc.ports.registers[0x0a]=0x0503; vdc.ports.registers[0x0b]=0x0327;
+    vdc.ports.registers[0x0c]=0x2302; vdc.ports.registers[0x0d]=0x00c7;
+    vdc.ports.registers[0x0e]=0x00e2; vdc.ports.registers[5]=0x80;
+    control=5; vce.colors[0]=7; vce.colors[0x100]=0x38;
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+    TheronV1HostScanout s={.viewport=&vp,.vce=&vce,.vce_control=&control,
+        .background_y=&bg_y,.staging_rgba=pixels,.stride=320,.capacity=320u*200u,
+        .width=320,.height=200,.project_display=true};
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,263u*1365u,263,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.fb.w==341 && vp.fb.h==232 && vp.native_projection.x==10 &&
+        vp.native_projection.y==19 && vp.native_projection.active_width==320);
+    unsigned border=vp.fb.data[0], active=vp.fb.data[19*341+10];
+    assert(vp.palette.entries[vp.host_palette_source_indices[border]].rgba==tqr_bgr333_to_rgba(0x38));
+    assert(vp.palette.entries[vp.host_palette_source_indices[active]].rgba==tqr_bgr333_to_rgba(7));
+    assert(vp.fb.data[18*341+10]==border && vp.fb.data[19*341+9]==border &&
+        vp.fb.data[219*341+10]==border && vp.fb.data[19*341+330]==border);
+    int x,y;
+    assert(!theron_v1_host_pointer_unproject(0,0,341,232,10,19,320,200,&x,&y));
+    assert(theron_v1_host_pointer_unproject(160,100,341,232,10,19,320,200,&x,&y));
+    assert(x==160 && y==97);
+    assert(!theron_v1_host_pointer_unproject(319,199,341,232,10,19,320,200,&x,&y));
+    free(vp.fb.data);
+}
 int main(void)
 {
-    success(); failure(false); failure(true); omitted_vram(); display_disabled();
+    projection(); success(); failure(false); failure(true); omitted_vram(); display_disabled();
     blank_unknown_vram(); grayscale_rows(); partial_vram();
     puts("Incremental scanout passed"); return 0;
 }

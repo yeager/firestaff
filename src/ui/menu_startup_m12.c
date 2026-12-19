@@ -4764,6 +4764,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
         }
         memset(&scanOptions, 0, sizeof(scanOptions));
         scanOptions.honorRequestedDataDir = 1;
+        scanOptions.scanAllGames = 1;
         scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
         scanOptions.progressFn = progressFn;
         scanOptions.progressUserData = progressUserData;
@@ -4798,6 +4799,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
             }
             memset(&scanOptions, 0, sizeof(scanOptions));
             scanOptions.honorRequestedDataDir = 1;
+            scanOptions.scanAllGames = 1;
             scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
             scanOptions.progressFn = progressFn;
             scanOptions.progressUserData = progressUserData;
@@ -4830,6 +4832,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
                                               sizeof(allGamesRoot));
                     memset(&scanOptions, 0, sizeof(scanOptions));
                     scanOptions.honorRequestedDataDir = 1;
+                    scanOptions.scanAllGames = 1;
                     scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
                     scanOptions.progressFn = progressFn;
                     scanOptions.progressUserData = progressUserData;
@@ -4849,6 +4852,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
             M12_AssetStatusScanOptions scanOptions;
             memset(&scanOptions, 0, sizeof(scanOptions));
             scanOptions.honorRequestedDataDir = 1;
+            scanOptions.scanAllGames = scanAllGames ? 1 : 0;
             scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
             scanOptions.progressFn = progressFn;
             scanOptions.progressUserData = progressUserData;
@@ -4870,6 +4874,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
          * generic scanner otherwise promotes a saved game leaf to its
          * parent before the fallback policy can inspect the result. */
         scanOptions.honorRequestedDataDir = 1;
+        scanOptions.scanAllGames = scanAllGames ? 1 : 0;
         scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
         scanOptions.progressFn = progressFn;
         scanOptions.progressUserData = progressUserData;
@@ -5500,7 +5505,23 @@ void M12_StartupMenu_RunDeferredScan(M12_StartupMenuState* state,
     {
         char canonicalDataDir[M12_ASSET_DATA_DIR_CAPACITY];
         const char* scannedDataDir = M12_AssetStatus_GetDataDir(&state->assetStatus);
-        if (config.dataDir[0] &&
+        /* In the all-games launcher a persisted archive is only a discovery
+         * hint. Once its neighboring collection is found, make that actual
+         * collection the durable selection so the menu does not keep showing
+         * a single-game archive as its data directory. Explicit --data-dir
+         * requests keep their caller-selected path. */
+        if (state->deferredScanAllGames &&
+            !state->deferredHasExplicitDataDir &&
+            config.dataDir[0] && FSP_FileExists(config.dataDir) &&
+            m12_asset_ready_game_count(&state->assetStatus) > 0 &&
+            m12_canonicalize_data_directory(scannedDataDir,
+                                             canonicalDataDir,
+                                             sizeof(canonicalDataDir))) {
+            snprintf(state->selectedDataDir, sizeof(state->selectedDataDir),
+                     "%s", canonicalDataDir);
+            snprintf(config.dataDir, sizeof(config.dataDir), "%s",
+                     canonicalDataDir);
+        } else if (config.dataDir[0] &&
             !m12_data_directory_dialog_token_is_placeholder(config.dataDir)) {
             snprintf(state->selectedDataDir, sizeof(state->selectedDataDir),
                      "%s", config.dataDir);

@@ -4,10 +4,99 @@
  */
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "dm2_v1_combat_damage_pc34_compat.h"
+#include "dm2_v1_skproject_core.h"
+
+static uint32_t source_rand(DM2_V1_DropRng *rng)
+{
+    rng->random = rng->random * 0xbb40e62du + 11u;
+    return rng->random >> 8;
+}
+
+static uint16_t source_rand16(DM2_V1_DropRng *rng, uint16_t n)
+{
+    return n == 0 ? 0 : (uint16_t)((uint16_t)source_rand(rng) % n);
+}
+
+static int16_t source_damage_after_raw(
+    int16_t raw, int16_t skill, DM2_V1_DropRng *rng, int *entered)
+{
+    int32_t damage = raw;
+    if (entered) *entered = 0;
+    if (raw <= 1) {
+        uint16_t direction = (uint16_t)(source_rand(rng) & 3u);
+        int32_t low_damage;
+        if (direction == 0) return 0;
+        damage = direction + 1;
+        low_damage = raw + (int32_t)(source_rand(rng) & 0x0fu);
+        if (low_damage <= 0 && (source_rand(rng) & 1u) == 0u)
+            goto damage_variance;
+        damage += (int32_t)(source_rand(rng) & 3u);
+        if ((source_rand(rng) & 3u) == 0u) {
+            int32_t extra = low_damage + (int32_t)(source_rand(rng) & 0x0fu);
+            if (extra > 0) damage += extra;
+        }
+    }
+damage_variance:
+    if (entered) *entered = 1;
+    damage = (uint16_t)damage >> 1;
+    damage += source_rand16(rng, (uint16_t)damage);
+    damage += (int32_t)(source_rand(rng) & 3u);
+    damage += source_rand16(rng, (uint16_t)damage);
+    damage = (uint16_t)damage >> 2;
+    damage += (int32_t)(source_rand(rng) & 3u) + 1;
+    if (skill > (int16_t)(source_rand(rng) & 0x3fu))
+        damage = 2 * damage + 10;
+    return (int16_t)(uint16_t)damage;
+}
+
+static void test_damage_after_raw_source_order(void)
+{
+    DM2_V1_DropRng actual, expected;
+    int actual_entered, expected_entered;
+
+    dm2_v1_drops_rng_init(&actual);
+    expected = actual;
+    assert(dm2_v1_combat_attack_damage_after_raw(1, 4, &actual,
+                                                  &actual_entered) == 0);
+    assert(source_damage_after_raw(1, 4, &expected, &expected_entered) == 0);
+    assert(actual_entered == 0 && expected_entered == 0);
+    assert(actual.random == expected.random);
+
+    actual.random = expected.random = 1u;
+    assert(dm2_v1_combat_attack_damage_after_raw(-1, 63, &actual,
+                                                  &actual_entered) ==
+           source_damage_after_raw(-1, 63, &expected, &expected_entered));
+    assert(actual_entered == expected_entered);
+    assert(actual.random == expected.random);
+
+    printf("  PASS: damage_after_raw_source_order\n");
+}
+
+static void test_creature_ai_damage_shift(void)
+{
+    DM2_V1_DropRng rng;
+    dm2_v1_drops_rng_init(&rng);
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 0, &rng) == 4);
+    assert(rng.random == 11u);
+    rng.random = 6u;
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 0, &rng) == 2);
+    assert(rng.random == 6u * 0xbb40e62du + 11u);
+    rng.random = 11u;
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 1, &rng) == 9);
+    assert(rng.random == 11u);
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0u, 0, &rng) == 9);
+    assert(rng.random == 11u);
+    printf("  PASS: creature_ai_damage_shift\n");
+}
 
 static void test_calc_damage_null_safety(void)
 {
@@ -71,7 +160,7 @@ static void test_calc_damage_valid(void)
     req.creature_armor = 5;
     req.rand_hit = 8;
     req.rand_defense = 0;
-    req.rand_armor = 0;
+    req.rand_damage = 0;
     req.party_power_level = 3;
     req.creature_skill_exp_factor = 4;
     int r = dm2_v1_calc_player_attack_damage_receipt(&req, &receipt);
@@ -82,6 +171,51 @@ static void test_calc_damage_valid(void)
     assert(receipt.final_damage > 0);
 
     printf("  PASS: calc_damage_valid\n");
+}
+
+static void test_calc_damage_source_strength_and_variance_order(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    DM2_V1_SkprojectComputePlayerAttackOrThrowStrengthReceipt strength_receipt;
+    int16_t strength = 0;
+    int32_t expected;
+
+    memset(&req, 0, sizeof(req));
+    req.hero_hp = 100;
+    req.hero_dexterity = 100;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.hero_skill_level = 5;
+    req.skill_type = 0;
+    req.stamina_adj = 60;
+    req.creature_record = 0x1000;
+    req.creature_armor = 5;
+    req.map_difficulty = 2;
+    req.power_base = 128;
+    req.rand_strength = 7;
+    req.rand_defense = 3;
+    req.rand_damage = 29;
+
+    assert(dm2_v1_skproject_compute_player_attack_or_throw_strength(
+        req.hero_ability, req.hero_max_load, req.item_weight,
+        (uint8_t)req.hero_skill_level, req.skill_type,
+        req.dbspec_word5, req.dbspec_word8, req.dbspec_word9,
+        req.bodyflag, (uint8_t)req.hand, req.stamina_adj,
+        &strength, &strength_receipt) == 1);
+    expected = ((int32_t)req.power_base *
+                (strength + (req.rand_strength % (strength / 2 + 1)))) >> 5;
+    expected -= req.creature_armor + 2 * req.map_difficulty +
+                (req.rand_defense & 0x1f);
+    expected += req.rand_damage & 0x1f;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.hit == 1);
+    assert(receipt.raw_damage == expected);
+    assert(receipt.final_damage == expected);
+
+    printf("  PASS: calc_damage_source_strength_and_variance_order\n");
 }
 
 static void test_calc_damage_miss_by_defense(void)
@@ -103,6 +237,62 @@ static void test_calc_damage_miss_by_defense(void)
     assert(receipt.hit == 0);
 
     printf("  PASS: calc_damage_miss_by_defense\n");
+}
+
+static void test_calc_damage_luck_gate_admits_low_dexterity(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    memset(&req, 0, sizeof(req));
+    req.hero_hp = 100;
+    req.hero_dexterity = 5;
+    req.creature_record = 0x1000;
+    req.creature_defense = 80;
+    req.power_base = 64;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.stamina_adj = 60;
+    req.party_power_level = 10;
+    req.luck_gate_passed = 1;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.hit == 1);
+    assert(receipt.final_damage > 0);
+
+    printf("  PASS: calc_damage_luck_gate_admits_low_dexterity\n");
+}
+
+static void test_calc_damage_nonmaterial_wield_gate(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    memset(&req, 0, sizeof(req));
+    assert(!dm2_v1_combat_attack_hit_roll_allowed(10, 0x0020u, 0u));
+    assert(dm2_v1_combat_attack_hit_roll_allowed(10, 0x0020u, 0x8000u));
+    assert(!dm2_v1_combat_attack_hit_roll_allowed(0xff, 0u, 0x8000u));
+    req.hero_hp = 100;
+    req.hero_dexterity = 50;
+    req.creature_record = 0x1000;
+    req.creature_ai_flags = 0x0020u;
+    req.power_base = 64;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.stamina_adj = 60;
+    req.rand_hit = 0;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.miss == 1 && !receipt.hit);
+
+    req.power_random = INT16_MIN; /* WIELD field 15 supplies argl1 bit 15. */
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.hit == 1 && !receipt.miss);
+
+    req.creature_ai_flags = 0;
+    req.creature_defense = 0xff;
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.miss == 1 && !receipt.hit);
 }
 
 static void test_calc_damage_source_hit_roll_uses_five_bits(void)
@@ -383,10 +573,13 @@ static void test_attack_party_source_minimum_wound(void)
 int main(void)
 {
     printf("test_dm2_v1_combat_damage_pc34_compat:\n");
+    test_damage_after_raw_source_order();
+    test_creature_ai_damage_shift();
     test_calc_damage_null_safety();
     test_calc_damage_dead_hero();
     test_calc_damage_no_creature();
     test_calc_damage_valid();
+    test_calc_damage_source_strength_and_variance_order();
     test_wound_null_safety();
     test_wound_zero_damage();
     test_wound_lethal();
@@ -398,6 +591,8 @@ int main(void)
     test_attack_party_valid();
     test_attack_party_source_minimum_wound();
     test_calc_damage_miss_by_defense();
+    test_calc_damage_luck_gate_admits_low_dexterity();
+    test_calc_damage_nonmaterial_wield_gate();
     test_calc_damage_source_hit_roll_uses_five_bits();
     test_calc_damage_poison();
     test_calc_damage_skill_exp();

@@ -2281,6 +2281,12 @@ int csb_v1_boot_graphics_dungeon_m11_entry_gate(const char *graphics_md5,
                                                 char *reason,
                                                 size_t reason_size);
 
+/* Execute an entrance command through the boot profile, including any
+ * required runtime plan and its profile state changes. */
+int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
+    const CSB_V1_StartupHostFacts_PC34 *facts, int command_id,
+    CSB_V1_StartupEntranceHostActionReceipt_PC34 *out_receipt);
+
 #ifdef __cplusplus
 }
 #endif

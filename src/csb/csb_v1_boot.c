@@ -189,10 +189,6 @@ static int csb_v1_boot_runtime_execute_startup_pointer_gate_from_snapshot_pc34(
     int y,
     unsigned int button_mask,
     CSB_V1_BootStartupInputGateReceipt_PC34 *out_receipt);
-static int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
-    const CSB_V1_StartupHostFacts_PC34 *facts,
-    int command_id,
-    CSB_V1_StartupEntranceHostActionReceipt_PC34 *out_receipt);
 static int csb_v1_boot_startup_host_decision_from_action_receipt_pc34(
     const CSB_V1_BootStartupActionReceipt_PC34 *receipt,
     CSB_V1_BootStartupHostDecisionReceipt_PC34 *out_decision);
@@ -2232,7 +2228,12 @@ void csb_v1_boot_viewport_origin_pc34(
     /* ReDMCSB COORD.C F0635 resolves retail F31 C696 C007 against
      * C003's 224x136 extent: EN(0,33), JP(0,31). Other source layouts
      * retain their existing origin; no claim of cross-edition identity. */
-    if (x) *x = towns ? 0 : 48;
+    /* Atari BASE.C:975-986 copies 224 pixels to screen + 5280
+     * bytes (0,33). F31 has its own source layout. */
+    const int atari = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+    if (x) *x = (towns || atari) ? 0 : 48;
     if (y) *y = towns && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
 }
 
@@ -8000,7 +8001,7 @@ static int csb_v1_boot_runtime_util_apply_firestaff_input_from_snapshot_pc34(
     return 1;
 }
 
-static int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
+int csb_v1_boot_runtime_execute_startup_entrance_command_from_facts_pc34(
     const CSB_V1_StartupHostFacts_PC34 *facts,
     int command_id,
     CSB_V1_StartupEntranceHostActionReceipt_PC34 *out_receipt)
@@ -10142,8 +10143,12 @@ int csb_v1_boot_scan_assets(CSB_V1_BootProfile *profile, const char *data_dir)
 int csb_v1_boot_probe_available(const char *data_dir)
 {
     CSB_V1_BootProfile profile;
+    int available;
     csb_v1_boot_profile_init(&profile);
-    return csb_v1_boot_scan_assets(&profile, data_dir) == 0 ? 1 : 0;
+    available = csb_v1_boot_scan_assets(&profile, data_dir) == 0;
+    /* A probe does not transfer ownership of the scanned native media. */
+    csb_v1_boot_cleanup(&profile);
+    return available;
 }
 
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)

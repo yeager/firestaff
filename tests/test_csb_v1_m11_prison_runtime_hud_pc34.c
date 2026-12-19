@@ -382,7 +382,7 @@ static int check_atari_st_runtime_palette(
     int champion_index;
     int color;
 
-    if (!graphics_path || !profile || !M11_Render_CopyIndexedPaletteRgb6(actual) ||
+    if (!graphics_path || !profile || !M11_Render_CopyIndexedPaletteRgb8(actual) ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(graphics_path, &layout) ||
         !layout.valid) return 0;
     runtime = &profile->runtime;
@@ -431,9 +431,9 @@ static int check_atari_st_runtime_palette(
                                                 ? 0u : palette_index;
         const uint16_t source = layout.viewport_palettes[source_palette][color & 15];
         if ((source & 0xf888u) != 0u) return 0;
-        expected[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
-        expected[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
-        expected[color][2] = (uint8_t)((source & 7u) * 9u);
+        expected[color][0] = (uint8_t)(((source >> 8) & 7u) * 34u);
+        expected[color][1] = (uint8_t)(((source >> 4) & 7u) * 34u);
+        expected[color][2] = (uint8_t)((source & 7u) * 34u);
     }
     return memcmp(expected, actual, sizeof(expected)) == 0;
 }

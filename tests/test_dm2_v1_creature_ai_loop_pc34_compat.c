@@ -111,11 +111,10 @@ static void build_loader(void)
                    0x05, 9);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURES, TYPE_DYN,
                    0x01, 0x0d);
-    /* table1d607e[4] = { 0xe8, 0x00, 0x00, 0x00 }: byte0 & 0x40 != 0, so
-     * this row selects the static-creature branch of
-     * dm2_v1_creature_strategy_select (c_ai.cpp:4772). */
+    /* table1d607e[31] = { 0x60, 0x00, 0x00, 0x00 }: merchant mode 31 has
+     * 0x40 set and enters L_fin through table1d6190[31] -> p1d4be8. */
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURES, TYPE_STA,
-                   0x01, 0x04);
+                   0x01, 0x1f);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 0, 0x00);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 4, 40);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 9, 0x05);
@@ -237,6 +236,18 @@ static int test_go_there_cb(void *ctx, uint8_t *slot,
     return 0;
 }
 
+static int test_go_there_admitted_cb(void *ctx, uint8_t *slot,
+                                     uint16_t creature_type,
+                                     int mode, int x, int y, int dir,
+                                     int16_t *parw00, int16_t *parw01)
+{
+    (void)ctx; (void)creature_type; (void)mode; (void)x; (void)y; (void)dir;
+    (void)parw00; (void)parw01;
+    slot[0x1a] = 0x01; /* source WALK_NOW selected and queued */
+    g_go_there_called++;
+    return 1;
+}
+
 static int g_xact_called = 0;
 static int test_xact_cb(void *ctx, uint8_t *slot,
                         uint16_t creature_type,
@@ -331,16 +342,24 @@ static void test_strategy_select_static_creature(void)
 
     build_loader();
     build_pools(&set, &caii, TYPE_STA, 0);
+    g_xact_called = 0;
     dm2_v1_creature_strategy_receipt_init(&rc);
 
     ret = dm2_v1_creature_strategy_select(
         &set, &caii, rec_handle(0), TYPE_STA,
-        5, 5, 100, NULL, NULL, NULL, NULL, &rc);
+        5, 5, 100, NULL, NULL, test_xact_cb, NULL, &rc);
 
-    CHECK(ret == 1, "strategy static: should succeed");
-    CHECK(rc.valid == 1, "strategy static: receipt valid");
+    CHECK(ret == 0, "strategy merchant mode 31: fail closed");
+    CHECK(rc.valid == 0, "strategy merchant mode 31: no false success");
     CHECK(rc.is_static == 1, "strategy static: should be static");
-    CHECK(rc.final_command == 0, "strategy static: command=0");
+    CHECK(rc.fail_closed_reason == 5,
+          "strategy merchant mode 31: action dispatch unbound");
+    CHECK(caii.slots[0x1a] == 0xff,
+          "strategy merchant mode 31: does not invent idle command");
+    CHECK(rc.xact_loop_entered == 0,
+          "strategy merchant mode 31: incomplete callback does not enter loop");
+    CHECK(g_xact_called == 0,
+          "strategy merchant mode 31: XACT callback not called without dispatch");
 
     free_pools(&set, &caii);
 }
@@ -372,6 +391,41 @@ static void test_strategy_select_dynamic_xact_loop(void)
     CHECK(rc.xact_loop_entered == 1, "strategy dynamic: xact entered");
     CHECK(g_xact_called == 3, "strategy dynamic: xact 3 calls");
     CHECK(rc.final_command == 0x02, "strategy dynamic: command=2");
+
+    free_pools(&set, &caii);
+}
+
+static void test_strategy_select_mobile_go_there_handoff(void)
+{
+    DM2_V1_RecordPoolSet set;
+    DM2_V1_CaiiArray caii;
+    DM2_V1_CreatureStrategyReceipt rc;
+    int ret;
+
+    build_loader();
+    build_pools(&set, &caii, TYPE_DYN, 0);
+    g_go_there_called = 0;
+    g_xact_called = 0;
+    dm2_v1_creature_strategy_receipt_init(&rc);
+
+    ret = dm2_v1_creature_strategy_select(
+        &set, &caii, rec_handle(0), TYPE_DYN,
+        5, 5, 100, test_go_there_admitted_cb, NULL,
+        test_xact_cb, NULL, &rc);
+
+    CHECK(ret == 1, "strategy mobile handoff: should succeed");
+    CHECK(rc.valid == 1, "strategy mobile handoff: receipt valid");
+    CHECK(rc.is_static == 0, "strategy mobile handoff: mobile branch");
+    CHECK(rc.go_there_result == 1,
+          "strategy mobile handoff: movement admitted");
+    CHECK(rc.final_command == 0x01,
+          "strategy mobile handoff: preserves WALK_NOW");
+    CHECK(rc.xact_loop_entered == 0,
+          "strategy mobile handoff: movement bypasses XACT loop");
+    CHECK(g_go_there_called == 1,
+          "strategy mobile handoff: movement callback called once");
+    CHECK(g_xact_called == 0,
+          "strategy mobile handoff: XACT not called after movement");
 
     free_pools(&set, &caii);
 }
@@ -518,6 +572,7 @@ int main(void)
     test_strategy_select_null_inputs();
     test_strategy_select_static_creature();
     test_strategy_select_dynamic_xact_loop();
+    test_strategy_select_mobile_go_there_handoff();
     test_strategy_select_no_go_there();
     test_ccm_dispatch_null_inputs();
     test_think_creature_main_no_creature();

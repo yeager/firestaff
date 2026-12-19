@@ -1,3 +1,40 @@
+2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
+without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
+as saved tile data, so pit and stair movement looked up tiles in an empty map
+and failed with `NO_TARGET_TILE`. Saved-map selection now requires a valid
+SKSAVE map owner; NEW GAME continues reading the mounted dungeon map. Verified
+with the authentic Amiga NEW GAME transition test (including open pit, stairs,
+creature movement and DB1 route), DOS pit runtime real-media test and DOS
+SKSAVE archive Resume real-media test. The shared pit/stairs/door/creature
+runtime also passes against Amiga, FM Towns and Macintosh media. These checks
+cover the reported owner selection regression across the tested editions;
+broader platform and gameplay parity remains open.
+
+2026-12-19 DM2 mobile creature goal handoff: the production
+`dm2_runtime_ccm_ai_goal` previously accepted only strategies marked static,
+discarding the source selector's successful mobile `CREATURE_GO_THERE`
+branch even though its callback had already queued the normal
+`MOVE_RECORD_TO` timer and written `WALK_NOW`. Runtime now preserves and
+admits that successful mobile handoff; unsuccessful mobile paths and missing
+XACT callbacks still fail closed. The focused strategy regression verifies
+that the admitted mobile branch keeps command `0x01` and bypasses XACT. The
+authentic Amiga new-game test reported 36 dynamic path admissions, 39 move
+timer queues, 39 timer consumptions and 28 successful moves. That full test
+still exits failing on its separate open-pit and stairs transition checks;
+this evidence closes only the mobile-goal handoff path, not complete Amiga
+movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
+`c_creature.cpp::MOVE_RECORD_TO`.
+
+2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
+requires a valid source damage-calculation receipt before it classifies the
+attack as a miss. Runtime had returned early on a declined CAII event before
+copying that receipt, so the real-media test could report a miss without
+proving that the calculator ran. The receipt is now copied before the CAII
+completion result is handled. The authentic SKSave1 path passes and confirms
+a valid miss; no original-media successful-hit, creature-HP, or XP proof is
+added. These gameplay branches remain open. Local verification used the
+original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
+
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
 fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test uses the same
@@ -102,6 +139,37 @@ neither a live merchant turn nor a completed sale. Binding the edition-owned
 record, CAII, item-mask, GDAT-price, and wallet callbacks to the authentic
 creature action path is still required before purchase, sale, change, or
 rejection can be called playable.
+
+Source correction for the merchant path: SKProject `c_ai.cpp::DM2_14cd_09e2`
+does not treat mode flag `0x40` as an idle/static creature. For mode index 31,
+the merchant's selected `p1d4be8` table is neither special pointer
+`u1d439d` nor `u1d4396`; with flag `0x40`, the source jumps to `L_fin`, runs
+`DM2_14cd_0684`, then enters the `DECIDE_NEXT_XACT`/`PROCEED_XACT` loop.
+Firestaff `dm2_v1_creature_strategy_select()` recognizes that flag as
+`is_static`. It previously wrote command zero without entering the loop; a
+focused correction now rejects merchant mode 31 with fail-closed reason 5
+before changing CAII byte `0x1a`. The existing XACT callback does not include
+the required preceding action-table selection, so it is intentionally not
+called. The remaining port must connect the selected
+mode's behavior table, action-table selection, path/target callbacks, and XACT
+loop against the live creature record and CAII slot; the selected XACT opcode
+still depends on that source state and has not been proved. References:
+SKProject `c_ai.cpp` (`DM2_14cd_09e2`, `DM2_14cd_0684`,
+`DM2_DECIDE_NEXT_XACT`), `mdata.c` (`table1d607e[31]`,
+`table1d6190[31]`, `p1d4be8`, `u1d439d`, `u1d4396`).
+
+2026-12-19 DM2 merchant source trace: a read-only GDB query of authentic retail
+DOS-English `graphics.dat` resolves merchant creature type 33's GDAT word 1
+to 31. SKProject `mdata.c::table1d607e[31]` begins with `0x60`; the source
+`DM2_14cd_09e2` checks its `0x40` bit when selecting creature action state.
+`table1d6190[31]` points at `p1d4be8`, whose branches reference
+`u1d437a`, `r1d4bb0`, and `r1d4334`. This narrows the source path, but does
+not identify which branch or XACT opcode a live merchant turn chooses. The
+runtime action-table dispatcher remains a fail-closed stub; do not bind XACT
+82 by merchant type alone. References: SKProject `SKULLWIN/c_ai.cpp`
+(`DM2_SELECT_CREATURE_37FC`, `DM2_14cd_09e2`) and `SKULLWIN/mdata.c`
+(`table1d607e`, `table1d6190`, `p1d4be8`). The retail archive was read in place;
+no original data was copied or changed.
 
 2026-12-17 DM2 DOS merchant fixture census: the opt-in authentic-data CAII
 owner test now also walks the admitted DOS EN map record chains and reports
@@ -977,8 +1045,11 @@ reads the source `w22` factor in its receipt. On 2026-12-03, the live WIELD
 route was corrected to read optional weapon DBSpec word 13 and apply the
 source poison-resistance adjustment from AI-spec word 0x18, with conditional
 RAND/RANDDIR draws in the source combat bridge. `--debug` now reports the
-poison adjustment and calculated skill-XP amount. The runtime still does not
-apply the receipt through `dm2_v1_adjust_skills`.
+poison adjustment and calculated skill-XP amount. At the time of this
+2026-11-01 review, the runtime did not apply the receipt through
+`dm2_v1_adjust_skills`; the live WIELD XP adjustment was subsequently
+implemented and is documented in the 2026-12-18 combat audit. Successful
+original-media XP and level-up behavior remain unverified.
 Skproject's `ddat.v1d26a4` starts at `0xffffff38`, is restored from save field
 `l_16`, and is advanced by creature AI paths; its combat-window halving and
 doubling affect skill IDs 4-11. Firestaff has no authoritative live owner for

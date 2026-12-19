@@ -16,6 +16,18 @@ int main(void)
                    page + (33 + row) * 320 + 48, 224);
         m11_csb_atari_st_blit_entrance_viewport(page, screen, stride);
         if (memcmp(screen, expected, sizeof(screen))) ++failures;
+        /* The working page is moved left before native HUD composition.
+         * Neither the remaining HUD strip nor row padding may be moved. */
+        memset(screen, 0xA5, sizeof(screen));
+        memset(expected, 0xA5, sizeof(expected));
+        for (int row = 33; row < 169; ++row) {
+            memcpy(screen + row * stride, page + row * 320, 320);
+            memcpy(expected + row * stride, page + row * 320 + 48, 224);
+            memset(expected + row * stride + 224, 0, 48);
+            memcpy(expected + row * stride + 272, page + row * 320 + 272, 48);
+        }
+        m11_csb_atari_st_present_viewport(screen, stride);
+        if (memcmp(screen, expected, sizeof(screen))) ++failures;
     }
     fprintf(stderr, "Atari entrance viewport failures %d\n", failures);
     return failures != 0;

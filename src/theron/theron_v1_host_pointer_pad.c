@@ -25,6 +25,22 @@ TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     return cursor;
 }
 
+bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
+    int active_x,int active_y,int active_width,int active_height,
+    int *out_x,int *out_y)
+{
+    if (!out_x || !out_y || x<0 || x>=320 || y<0 || y>=200 ||
+        width<=0 || width>1024 || height<=0 || height>1024 ||
+        active_width<=0 || active_width>1024 || active_height<=0 || active_height>1024 ||
+        active_x< -1024 || active_x>1024 || active_y< -1024 || active_y>1024)
+        return false;
+    int ax=x*width/320-active_x, ay=y*height/200-active_y;
+    if (ax<0 || ay<0 || ax>=active_width || ay>=active_height) return false;
+    *out_x=ax*320/active_width;
+    *out_y=ay*200/active_height;
+    return true;
+}
+
 void theron_v1_host_pointer_pad_release(TheronV1HostPointerPad *p)
 {
     if (p) *p=(TheronV1HostPointerPad){0};

@@ -18,9 +18,6 @@ void theron_v1_vdc_vrr_marr_loaded(Theron_V1_VdcVrr *vrr,
     address = ports->registers[1];
     vrr->valid = address < THERON_V1_VDC_VRAM_WORDS;
     if (vrr->valid) vrr->buffer = read_word(vram, address);
-    static const uint16_t increments[4] = {1, 32, 64, 128};
-    ports->registers[1] = (uint16_t)(address +
-        increments[(ports->registers[5] >> 11u) & 3u]);
 }
 
 bool theron_v1_vdc_vrr_read(Theron_V1_VdcVrr *vrr,
@@ -32,10 +29,11 @@ bool theron_v1_vdc_vrr_read(Theron_V1_VdcVrr *vrr,
         ((port & 3u) != 2u && (port & 3u) != 3u)) return false;
     *value = (uint8_t)(vrr->buffer >> (((port & 3u) == 3u) ? 8u : 0u));
     if ((port & 3u) == 3u && ports->selected == 2u) {
-        /* MARR already points at the next word after the initial prefetch. */
-        vrr->buffer = read_word(vram, ports->registers[1] & 0x7fffu);
+        /* The increment is sampled on the high-byte read, not on the
+         * MARR write. The next prefetch uses the incremented address. */
         ports->registers[1] = (uint16_t)(ports->registers[1] +
             increments[(ports->registers[5] >> 11u) & 3u]);
+        vrr->buffer = read_word(vram, ports->registers[1] & 0x7fffu);
     }
     return true;
 }

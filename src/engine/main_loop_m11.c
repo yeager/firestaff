@@ -85,6 +85,7 @@
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_fmtowns_game_clock.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_f0908_f0909_f0910_swsh_sound_pc34_compat.h"
 #include "dm2_v1_boot.h"
@@ -308,6 +309,13 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+            /* The loop retains the fractional part between ticks. */
+            M11_CsbFmtownsGameClock clock;
+            m11_csb_fmtowns_game_clock_reset(&clock, speedMultiplier);
+            return m11_csb_fmtowns_game_clock_peek(&clock);
+        }
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
             /* GAMELOOP.C sets the wait maximum to 10. BASE.C stops
@@ -4820,6 +4828,19 @@ static M12_MenuInput m11_map_script_token(const char* token, size_t len);
 static int m11_push_script_event_token(const char* token, size_t len);
 static int m11_script_event_token_is_valid(const char* token, size_t len);
 static int m11_game_view_is_dm1(const M11_GameViewState* gameView);
+static int m11_csb_fmtowns_utility_function_number(int key)
+{
+    switch (key) {
+        case SDLK_F1: return 1;
+        case SDLK_F2: return 2;
+        case SDLK_F3: return 3;
+        case SDLK_F4: return 4;
+        case SDLK_F5: return 5;
+        case SDLK_F6: return 6;
+        default: return 0;
+    }
+}
+
 static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
                                             const char* token,
                                             size_t len,
@@ -10980,6 +11001,8 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     if (!gameView || !menuState) {
         return 0;
     }
+    const int directCliLaunch = gameView->directCliLaunch;
+    int launched;
     /* ReDMCSB ENDGAME.C F0444 lines 568-590 observes
      * G0523_B_RestartGameRequested after queue processing and returns to
      * the top-level load/start path.  Firestaff mirrors that as a full
@@ -10988,11 +11011,13 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     M11_GameView_Shutdown(gameView);
     M11_GameView_Init(gameView);
     menuState->launchRequested = 1;
-    return m11_open_requested_launch(gameView,
+    launched = m11_open_requested_launch(gameView,
                                      menuState,
                                      idleAccumulatorMs,
                                      dataDir,
                                      0, rawKeyboard);
+    if (launched) gameView->directCliLaunch = directCliLaunch;
+    return launched;
 }
 
 int M11_PrepareDirectLaunchForGame(M12_StartupMenuState* menuState,
@@ -11211,6 +11236,20 @@ static void m11_phase_a_advance_boot_probe_frames(M11_GameViewState* gameView,
         return;
     }
     for (i = 0; i < frameCount; ++i) {
+        /* Interactive time is delivered through TickSessionTimerMs before
+         * each idle step. F31's F2262 CDDA interrupt also uses that clock.
+         * Advance the same scheduler quantum in deterministic boot probes,
+         * including while SWITCHTW owns the screen. */
+        if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            gameView->csbBootProfile) {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+            if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                (void)M11_GameView_TickSessionTimerMs(gameView,
+                    M11_GameView_IdleTickIntervalMs(gameView, 100));
+            }
+        }
         M11_GameInputResult result = m11_current_mouse_AdvanceIdleTick(gameView);
         m11_debug_game_events(gameView);
         if ((result == M11_GAME_INPUT_REDRAW &&
@@ -12893,6 +12932,13 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
     if (strncmp(buffer, "key:", 4) == 0) {
         int keycode = m11_script_keycode_from_name(buffer + 4);
         M12_MenuInput input = m11_boot_probe_key_input(gameView, keycode);
+        M11_GameInputResult utilityResult;
+        int functionNumber = m11_csb_fmtowns_utility_function_number(keycode);
+        if (functionNumber && M11_GameView_CsbFmtownsUtilityFunctionKey(
+                gameView, functionNumber, &utilityResult)) {
+            if (outResult) *outResult = utilityResult;
+            return 1;
+        }
         if (keycode == SDLK_F5) {
             if (outResult) {
                 *outResult = M11_GameView_QuickSave(gameView)
@@ -13305,9 +13351,11 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     }
     if (port->mouse_clock) {
         if (!SDL_GetMouseFocus() || (view->theronNativeFrontend &&
-            SDL_GetMouseFocus()!=M11_Render_GetWindow()))
+            SDL_GetMouseFocus()!=M11_Render_GetWindow())) {
+            (void)theron_v1_scene_physical_pad_mouse_button(port,1u,false,false);
             return theron_v1_scene_physical_pad_mouse_update(port,0,0,
                 theron_v1_host_mouse_buttons(held,false,false));
+        }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         float dx=0,dy=0;
         unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
@@ -13365,8 +13413,11 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
 
 /* Preserve SDL button edges in event order for the native standard-pad
  * pointer. SDL_GetMouseState reflects the final state after event pumping. */
+static bool m11_theron_native_pointer_available(const M11_GameViewState *view);
+
 static bool m11_theron_native_pointer_button(M11_GameViewState *view,
-    int window_x,int window_y,bool right,bool down)
+    int window_x,int window_y,bool right,bool down,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map)
 {
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
@@ -13377,8 +13428,17 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
         px=nx; py=ny;
     } else { px=-1; py=-1; }
     SDL_Window *window=M11_Render_GetWindow();
+    bool focused=window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+    /* A gamepad direction may have changed since the last host-motion
+     * sample. Capture it at mouse make, before SDL processes a release. */
+    if (down && focused && m11_theron_native_pointer_available(view)) {
+        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+        (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
+            M11_GameView_TheronNativePort(view));
+    }
     return theron_v1_native_frontend_pointer_button(native,px,py,right,down,
-        window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window);
+        focused);
 }
 
 static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
@@ -13390,7 +13450,7 @@ static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
 
 /* Record a physical key make before SDL's held-state snapshot can lose a
  * complete tap. The source port owns consumption; OS repeats add no presses. */
-static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode)
+static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,bool repeat)
 {
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
@@ -13402,7 +13462,10 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode)
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(scancode);
         if (!theron_v1_host_native_pad_add(mode,input,0,&bits)) return false;
     }
-    return theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
+    /* A mapped key belongs to the native session even before its standard
+     * pad attaches. Held state is sampled separately during startup. */
+    if (!repeat) (void)theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
+    return true;
 }
 
 /* Observe held host controls. Host loop iterations are not source IRQs.
@@ -14007,6 +14070,12 @@ static int m11_csb_fmtowns_utility_handle_keydown(
 {
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
+    int functionNumber = m11_csb_fmtowns_utility_function_number(key);
+    if (functionNumber &&
+        M11_GameView_CsbFmtownsUtilityFunctionKey(gameView, functionNumber, &result)) {
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (!M11_GameView_CsbFmtownsUtilityTextInputActive(gameView)) return 0;
     switch (key) {
         case SDLK_BACKSPACE: mapped = M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_BACKSPACE; break;
@@ -14149,8 +14218,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
             bool shortcut=(ev.key.mod & (SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI))!=0;
-            if (!ev.key.repeat && !shortcut && SDL_GetKeyboardFocus()==window &&
-                m11_theron_native_key_press(gameView,(int)ev.key.scancode)) continue;
+            if (!shortcut && SDL_GetKeyboardFocus()==window &&
+                m11_theron_native_key_press(gameView,(int)ev.key.scancode,ev.key.repeat)) continue;
         }
         bool native_button_down=ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN;
         bool native_button_up=ev.type==SDL_EVENT_MOUSE_BUTTON_UP;
@@ -14165,8 +14234,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
             bool shortcut=(ev.key.keysym.mod & (KMOD_CTRL|KMOD_ALT|KMOD_GUI))!=0;
-            if (!ev.key.repeat && !shortcut && SDL_GetKeyboardFocus()==window &&
-                m11_theron_native_key_press(gameView,(int)ev.key.keysym.scancode)) continue;
+            if (!shortcut && SDL_GetKeyboardFocus()==window &&
+                m11_theron_native_key_press(gameView,(int)ev.key.keysym.scancode,ev.key.repeat)) continue;
         }
         bool native_button_down=ev.type==SDL_MOUSEBUTTONDOWN;
         bool native_button_up=ev.type==SDL_MOUSEBUTTONUP;
@@ -14178,8 +14247,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             /* Events from another SDL window cannot target this game. */
             if (!window || ev.button.windowID!=SDL_GetWindowID(window)) continue;
+            bool focused=SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+            if (theron_v1_native_frontend_mouse_button(M11_GameView_TheronNative(gameView),
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,focused)) continue;
             if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,
-                ev.button.button==SDL_BUTTON_RIGHT,native_button_down)) continue;
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,gamepadStatus,
+                gamepadMap)) continue;
         }
         Uint32 rawWindow;
         unsigned rawUsb;
@@ -14687,9 +14760,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_EVENT_KEY_DOWN) {
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
+                return M12_MENU_INPUT_NONE;
+            if (m11_csb_amiga_entrance_ignored_keydown(gameView,
+                    ev.key.repeat, ev.key.key == SDLK_KP_ENTER))
+                return M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
-                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                if (m11_csb_entrance_quit_keydown(gameView,
                         ev.key.key == SDLK_Q, (ev.key.mod & SDL_KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }
@@ -15502,9 +15580,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_KEYDOWN) {
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
+                return M12_MENU_INPUT_NONE;
+            if (m11_csb_amiga_entrance_ignored_keydown(gameView,
+                    ev.key.repeat, ev.key.keysym.sym == SDLK_KP_ENTER))
+                return M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
-                if (m11_csb_amiga_entrance_quit_keydown(gameView,
+                if (m11_csb_entrance_quit_keydown(gameView,
                         ev.key.keysym.sym == SDLK_q, (ev.key.keysym.mod & KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }
@@ -16706,6 +16789,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         g_m11_dm1_direct_cli_launch = 0;
         if (menuState.shouldExit || g_m11_phase_duration_expired)
             goto cleanup;
+        gameView.directCliLaunch = 1;
         launchedEver = 1;
         /* Direct launches and bounded boot probes run before the interactive
          * loop sets this flag. Enable the same in-game event trace immediately
@@ -17080,6 +17164,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int gameFrameNeedsPresent = 0;
     uint32_t foodClockLastMs = (uint32_t)SDL_GetTicks();
     unsigned int observedLaunchSerial = 0;
+    M11_CsbFmtownsGameClock csbFmtownsGameClock = {0u, 0u};
+    unsigned int csbFmtownsClockLaunchSerial = 0u;
+    int csbFmtownsClockActive = 0;
+    int csbFmtownsClockSpeed = 0;
     Uint64 perfWindowStart = SDL_GetPerformanceCounter();
     Uint64 perfLastLoopEnd = perfWindowStart;
     Uint64 perfLoopCount = 0;
@@ -17162,6 +17250,31 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 memset(&nexusFrameClock, 0, sizeof(nexusFrameClock));
             }
             if (gameTickInterval < 1) gameTickInterval = 1;
+            {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)gameView.csbBootProfile;
+                const int clockActive = gameView.active &&
+                    gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    profile &&
+                    (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                     profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                    !gameView.csbState.startup_title_active &&
+                    !gameView.csbState.startup_entrance_active &&
+                    !gameView.csbFmtownsEndingActive;
+                if (clockActive) {
+                    if (!csbFmtownsClockActive ||
+                        csbFmtownsClockSpeed != speedMul ||
+                        csbFmtownsClockLaunchSerial != g_m11_sync_launch_serial) {
+                        m11_csb_fmtowns_game_clock_reset(
+                            &csbFmtownsGameClock, speedMul);
+                        csbFmtownsClockSpeed = speedMul;
+                        csbFmtownsClockLaunchSerial = g_m11_sync_launch_serial;
+                    }
+                    gameTickInterval = m11_csb_fmtowns_game_clock_peek(
+                        &csbFmtownsGameClock);
+                }
+                csbFmtownsClockActive = clockActive;
+            }
         }
         /* SDL updates window focus while pumping. Observe it before advancing
          * any source clocks, including when scripted input bypasses polling. */
@@ -17191,9 +17304,16 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int timerPauseBefore = gameView.sessionTimerForcedPauseDialogActive;
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
-            /* Atari ST's level-4 interrupt follows elapsed PAL time even
-             * when input closes a game-loop wait early. */
-            M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(&gameView, loopDeltaMs);
+            /* Native video edges continue while F0352 waits. */
+            const int csbEyeWaitBeforeVblank =
+                gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.dm1EyeDelayPending;
+            M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            if (csbEyeWaitBeforeVblank && !gameView.dm1EyeDelayPending) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             int foodCommandWasPending = gameView.v1FoodCommandPending;
             if (M11_GameView_PollDm1SourceHoldClock(&gameView) ==
                 M11_GAME_INPUT_REDRAW) {
@@ -17257,8 +17377,11 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
             /* Preserve subsecond frame time; ordinary frames are much shorter
              * than one second. The view resets the remainder per session. */
+            const int eyeWaitBeforeTimer = gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.dm1EyeDelayPending;
             (void)M11_GameView_TickSessionTimerMs(&gameView, loopDeltaMs);
-            if (timerReminderBefore != gameView.sessionTimerReminderOverlayActive ||
+            if ((eyeWaitBeforeTimer && !gameView.dm1EyeDelayPending) ||
+                timerReminderBefore != gameView.sessionTimerReminderOverlayActive ||
                 timerPauseBefore != gameView.sessionTimerForcedPauseDialogActive) {
                 if (gameView.sessionTimerForcedPauseDialogActive)
                     idleAccumulatorMs = 0;
@@ -17876,6 +17999,11 @@ native_end_return_to_menu:
                     }
                 }
                 idleAccumulatorMs -= (uint32_t)gameTickInterval;
+                if (csbFmtownsClockActive) {
+                    m11_csb_fmtowns_game_clock_consume(&csbFmtownsGameClock);
+                    gameTickInterval = m11_csb_fmtowns_game_clock_peek(
+                        &csbFmtownsGameClock);
+                }
                 if (gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
                     nexus_v1_frame_clock_consume(&nexusFrameClock);
                     gameTickInterval = nexus_v1_frame_clock_interval(&nexusFrameClock);

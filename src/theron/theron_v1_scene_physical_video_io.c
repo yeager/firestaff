@@ -62,8 +62,7 @@ bool theron_v1_scene_physical_video_io_write(void *context,uint32_t physical,
             if (s->display->device->ports.selected>=32u) return false;
             /* The return value reports a VRAM commit, not whether the
              * register write was accepted. */
-            (void)theron_v1_vdc_device_write(s->display->device,port,value,NULL);
-            return true;
+            return theron_v1_vdc_display_write(s->display,port,value);
         }
         /* HuC6260 is selected throughout $0400-$07FF. Its low three
          * address bits select the mirrored register (PCEdev CPU memory map). */

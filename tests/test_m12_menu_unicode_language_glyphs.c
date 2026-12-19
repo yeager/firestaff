@@ -15,14 +15,14 @@ static void expect_glyph(uint32_t codepoint, const char* label) {
     }
 }
 
-static void expect_glyph_top_row(uint32_t codepoint,
-                                 uint16_t expected,
-                                 const char* label) {
+static void expect_swedish_pixel_metrics(uint32_t codepoint,
+                                         uint16_t firstRow,
+                                         const char* label) {
     const M12_UnicodeGlyph* glyph = M12_FindUnicodeGlyph(codepoint);
-    if (!glyph || glyph->rows[0] != expected || glyph->rows[2] == 0x8100u) {
-        fprintf(stderr, "incorrect bitmap for U+%04X (%s)\n",
-                (unsigned int)codepoint,
-                label);
+    if (!glyph || glyph->width != 5 || glyph->height != 9 ||
+        glyph->rows[0] != firstRow) {
+        fprintf(stderr, "incorrect compact bitmap metrics for U+%04X (%s)\n",
+                (unsigned int)codepoint, label);
         ++g_failures;
     }
 }
@@ -75,12 +75,12 @@ int main(void) {
     for (i = 0; i < (unsigned int)(sizeof(required) / sizeof(required[0])); ++i) {
         expect_glyph(required[i].codepoint, required[i].label);
     }
-    expect_glyph_top_row(0x00C4u, 0x2200u, "A-diaeresis dots");
-    expect_glyph_top_row(0x00C5u, 0x1C00u, "A-ring");
-    expect_glyph_top_row(0x00D6u, 0x2200u, "O-diaeresis dots");
-    expect_glyph_top_row(0x00E4u, 0x2200u, "small A-diaeresis dots");
-    expect_glyph_top_row(0x00E5u, 0x1C00u, "small A-ring");
-    expect_glyph_top_row(0x00F6u, 0x2200u, "small O-diaeresis dots");
+    expect_swedish_pixel_metrics(0x00C4u, 0x8800u, "A-diaeresis");
+    expect_swedish_pixel_metrics(0x00C5u, 0x7000u, "A-ring");
+    expect_swedish_pixel_metrics(0x00D6u, 0x8800u, "O-diaeresis");
+    expect_swedish_pixel_metrics(0x00E4u, 0x8800u, "small A-diaeresis");
+    expect_swedish_pixel_metrics(0x00E5u, 0x7000u, "small A-ring");
+    expect_swedish_pixel_metrics(0x00F6u, 0x8800u, "small O-diaeresis");
     expect_text_covered("INSTÄLLNINGAR SPRÅK TILLÅT MAPPÅTKOMST ÖPPNA");
     {
         const char* languageNames[] = {

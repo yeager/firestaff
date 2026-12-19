@@ -36,6 +36,7 @@ bool theron_vp_publish_native_frame(Theron_V1_Viewport *vp,
     for (size_t i = 0; i < palette.count; ++i)
         vp->host_palette_source_indices[i] = palette.source_indices[i];
     /* Generic publication supersedes any previous cold-scene binding. */
+    vp->native_projection.width=0;
     vp->native_cold_pose_bound = 0;
     vp->native_cold_world = NULL;
     vp->native_vdc_frame_ready = 1;
@@ -123,6 +124,7 @@ bool theron_vp_publish_native_scanout(Theron_V1_Viewport *vp,
             vp->palette.entries[color].rgba=0xff000000u|(level<<16u)|(level<<8u)|level;
         }
     }
+    vp->native_projection.width=0;
     vp->native_cold_pose_bound=0; vp->native_cold_world=NULL;
     vp->native_vdc_frame_ready=1;
     vp->native_vdc_frame_current=1;

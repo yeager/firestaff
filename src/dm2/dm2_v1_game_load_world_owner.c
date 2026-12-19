@@ -10582,6 +10582,9 @@ int dm2_v1_game_load_runtime_session_candidate_init(
     if (!out) return 0;
     if (!out_was_initialized) memset(out, 0, sizeof(*out));
     memset(&candidate, 0, sizeof(candidate));
+    /* dm2data.cpp initializes longv1d26a4 to -200; creature party-attack
+     * owners advance it to the current tick later in the session. */
+    candidate.source_experience_window_tick = 0xffffff38u;
     candidate.lifecycle_tag =
         DM2_V1_GAME_LOAD_RUNTIME_CANDIDATE_LIFECYCLE_TAG;
     if (!dm2_v1_game_load_world_owner_is_prepared(source) ||
@@ -10702,10 +10705,6 @@ int dm2_v1_game_load_runtime_session_candidate_init(
         candidate.source_weather_chain = source->source_weather_chain;
         candidate.source_weather_chain_valid = 1;
         candidate.source_game_tick = (uint32_t)source->timer_queue.gametick;
-        /* DM2bye sets longv1d26a4 to longmallocx when the first champion is
-         * admitted; it is serialized independently at save offset 0x16. */
-        candidate.source_experience_window_tick =
-            (uint32_t)source->timer_queue.gametick;
         /* CAII may have consumed the same stream since weather bootstrap. */
         candidate.source_random_seed = source->caii_rng.random;
         candidate.source_weather_globalb0 = source->source_weather_globalb0;

@@ -1,3 +1,128 @@
+## CSB Atari pressed-eye indicator (2026-12-19)
+
+The native HUD now blits C203 while the eye is held, using the original
+C232 atlas. The focused original-media A/B test removed the eye mismatch
+(5,484 passes and 5 failures before, 5,485 passes and 4 failures after).
+Four existing object-description failures and four skips remain. The test
+used an older consistent build with the eye change applied.
+
+## CSB Amiga entrance audio (2026-12-19)
+
+Entrance cues C01/C03 now use the native stereo transport with source
+volume 64/64. A focused dispatch probe and the Paula cadence test pass.
+An isolated SDL dummy-driver probe also verifies stereo stream arbitration.
+Physical audio output remains unverified.
+
+## CSB Atari description icon position (2026-12-19)
+
+The native F0342 object icon now draws at screen x=111 inside C029.
+The old x=159 retained the private viewport offset after the HUD moved to
+native screen coordinates. The original-media water-panel test now passes,
+including independent C020, C029 and icon-atlas pixel checks.
+
+The wider Atari handoff reported 5,484 passes, 4 failures and 4 skips.
+The remaining failures are older generic object-description test cases.
+Complete interactive and dungeon-frame parity remains unverified.
+
+## CSB native inspection and dialog presentation (2026-12-19)
+
+Atari ST and Amiga eye inspection now waits eight native VBlanks and keeps
+the native inventory panel as the input owner after release. Early release is
+queued through the continuation. Amiga potion descriptions use the source
+skill glyph, attribute and weight, with C506 and F0335 text baselines
+corrected. The F31E consumable name uses the same source baseline rule.
+
+CSB dialogs now load C000 and select the version string for the admitted
+media profile. A synthetic raster test checks the native six-row cells,
+position and colors. Original-dialog image comparison remains open.
+
+The focused A31M handoff passed 439 checks with no failures. Atari passed
+5,476 checks, with 11 failures and 4 skips in the wider original-media run.
+The focused F0352 and Amiga potion checks passed. F31E reported 12 failures
+and F31J reported 2 in the original-media runs. Both new F31E food checks pass,
+and the remaining 12 failures match the earlier baseline. These checks do not
+establish complete interactive parity.
+
+## CSB Atari ST palette expansion (2026-12-19)
+
+The Atari ST presentation now expands native three-bit channels using the
+Hatari ST/STE conversion (0, 34, ..., 238). Focused conversion tests pass.
+A paired static Entrance capture matched 255,960 of 256,000 raw RGB pixels
+after the change. The 40 remaining differences are at the upper-right
+edge. Dungeon and HUD parity remain open.
+
+## CSB FM Towns eye timing and entrance audio (2026-12-19)
+
+F31 F0352 waits eight video VBlanks after sampling the eye button. The
+presentation now defers the eye panel until that wait completes and queues
+an early release for the continuation. F0441 arms the source CDDA fade after
+the switch sound without resetting its current volume. The entrance's
+initial delay now uses video VBlank before the Timer-A animation steps.
+F31J name raster placement follows the clipped C155/C222 source baselines.
+The utility snapshots Undo before a same-color fill and restores name focus
+after portrait Undo or Revert. Focused original-media checks cover these
+transitions without writing a save.
+Interactive Entrance Quit returns to the native SWITCHTW loop. Direct
+`--game` sessions exit instead, including after a restart.
+
+The focused original-media handoff runs on trv2 reported no eye-timing
+failures. The Atari handoff reported 5,472 checks passed, 11 failed and
+4 skipped. F31 English and Japanese still reported 12 and 2 failures
+respectively. The focused entrance clock test passed. These results do not establish
+complete interactive parity.
+
+## CSB Atari native viewport origin and FM Towns editor (2026-12-19)
+
+The Atari viewport is presented at the source screen origin (0,33), with
+inventory and pointer coordinates translated consistently. The internal
+working aperture remains separate. Focused geometry and input checks cover
+the new origin. Matching original-frame verification remains open.
+
+The F31J utility opens an admitted CSB save read-only and presents its
+source-bound editor with roster, portraits, fields, skills and vitals.
+F31 utility function keys select champions, quit and undo according to
+the source tables. Modal dialogs consume these keys before host shortcuts.
+The name field regains focus after champion selection or a read-only load.
+Held palette selection follows the source hit box.
+
+Portrait strokes retain a single undo snapshot while the pointer is held.
+Text insertion follows the source field limits and preserves complete
+Shift-JIS glyphs. Portrait and text input use the Japanese layout. Japanese file operations
+remain gated, and host Japanese IME input and original font-ROM raster
+comparison remain unverified.
+
+## CSB Atari rest HUD and credits (2026-12-18)
+
+The Atari credits retain a buffered key through the entrance-to-credits
+palette transition. Rest HUD hatch composition follows the native menu
+rectangles. Focused pixel tests cover the hatch bounds.
+A matching Hatari capture remains open.
+
+## CSB FM Towns video clock and Japanese utility dialogs (2026-12-18)
+
+F31 credits use a separate nominal 60 Hz video clock and sample dismissal
+after a vertical blank. Deterministic boot probes advance the source CDDA
+fade clock while startup is active.
+
+The Japanese utility now presents source-bound file-not-found, loading and
+invalid-save dialogs. Native save validation is read-only. The editor handoff is described above.
+
+The Japanese utility now waits five VBlanks after acknowledging a damaged
+save. Source-bound editor helpers draw the native buttons, initial panels,
+palette and portrait preview. The editor handoff is described above.
+
+## CSB FM Towns startup and Timer A (2026-12-18)
+
+The F31 STORY input path respects the source BR1 marker and returns to the
+selected SWITCH language. CDDA pauses at the animation handoff and source
+volume fades continue on the Timer-A clock independently of the animation.
+The source gain composes with the user's music volume. Gameplay retains the
+fractional 166.32 ms source tick across host updates.
+
+The original English and Japanese media passed focused startup, story handoff,
+and CDDA checks on trv2. Synthetic tests cover switch button boundaries and
+the fractional gameplay clock. Complete interactive parity remains unverified.
+
 ## CSB FM Towns inventory preview timing
 
 The F31 inventory preview preserves the source G0349 random seed around
@@ -4151,3 +4276,136 @@ the ISO. Full interactive parity remains unverified.
 The Amiga English statistics panel now uses the unpadded C700 rank
 strings and the source separator. The original A31E font test failed
 before the correction and passed all 165 checks afterward.
+
+## CSB FM Towns Japanese message expiry
+
+F31J now expires native C015 message rows on the source tick, even
+without a host repaint. The focused runtime test covers the exact
+expiry boundary, a paused clock and a subsequent clock restore.
+Original F31E/J ISO handoff checks retained their previous failure
+lists without new failures.
+
+## CSB FM Towns Japanese direct text baseline
+
+F31J direct ASCII message glyphs now use the F0046/F0053 baseline.
+The focused glyph test passed after five assertions failed on the
+previous placement. The original F31J ISO handoff retained the same
+nine pre-existing failures with no new failure lines.
+
+## CSB native message row expiry
+
+The shared CSB C015 receipt now clears each expired row on the source
+tick, following TEXT.C F0044. A cleared row cannot reappear after a
+clock restore. Focused runtime tests cover Atari, Amiga and FM Towns
+English variants, including paused ticks and independent row deadlines.
+
+## CSB Amiga scroll text baseline
+
+The active scroll panel now places text at the PANEL.C F0341 baseline
+and TEXT2.C F0644 glyph origin. Six focused raster assertions changed
+from failing to passing. The other 15 inventory fixture failures were
+unchanged. A matching original scroll capture remains unavailable.
+
+## CSB FM Towns entrance layout
+
+The entrance now composes the native C432 viewport on the closed page
+and beneath the moving doors. C427/C430/C431 origins come from the
+original layout, including the English and Japanese vertical offsets.
+The layout test passed against both original graphics files. The
+F31E/J ISO handoff introduced no new failures, and the A31E smoke test
+passed. Matching emulator captures remain necessary for full pixel parity.
+
+## CSB FM Towns startup floor ownership
+
+The F0797 entrance now uses the initial floor and ceiling set alongside
+its startup wall set. A focused original-media test varies the preloaded
+campaign set and checks that the unobstructed entrance remains unchanged.
+The F31E/J ISO handoff introduces no new failures against the prior baseline.
+The test establishes isolation from host campaign state, not a matching
+emulator capture of every entrance pixel.
+
+## CSB Amiga entrance background parity
+
+F0797 now uses the native Amiga floor and ceiling flip rule without a live
+campaign runtime. The original A33 and A31E handoff tests changed from one
+failure each to zero failures. The source reference selects the Amiga rule
+independently of the startup flag. Full matching capture comparison remains open.
+
+## CSB Atari entrance opening geometry
+
+F0438 now uses the native opening-door boxes after the first step, while
+retaining the separate closed-door boxes for the initial page. The original
+STX/MINI test changed from four first-frame crop failures to zero. Two
+unused CSB inventory text helpers were removed after confirming that the
+active presentation routes already use their own implementations.
+
+## CSB FM Towns entrance keyboard exit
+
+F31E and F31J now accept the source C216 Control-Q shortcut at the idle
+entrance. Repeated keys and modal credits or opening animations do not
+trigger it. The focused input test and M11/main-loop objects compiled on trv2.
+The separate mouse exit path remains to be verified.
+
+## CSB temporary media scan ownership
+
+Temporary CSB probes and startup receipts now release their scanned native
+media after copying the metadata. Receipt creation rejects paths and hashes
+that cannot fit without truncation. The boundary test fails on the previous
+implementation and passes with the fix. Original-media checks remain separate.
+
+## CSB native entrance input and sound
+
+The F31 entrance reads the English or Japanese C696 bounds for Enter and
+Quit. The focused original-layout probe passes nine checks per language.
+The Amiga door rattle repeats at source steps 1, 21, 41 and 61. The timing
+test fails on the prior implementation and passes with the correction.
+Full interactive entrance verification remains open.
+
+## CSB FM Towns entrance presentation
+
+The native entrance command now passes through the boot runtime bridge so
+that opening and handoff receive the staged source plan. The last F0438
+composite enters the F0710 sound wait without an additional three-tick delay.
+F0442 credits use the original C005 image and C27 palette, with native click
+bounds and a 1,800-tick timeout. Original English and Japanese media checks
+cover the credits page and palette. Interactive timing still needs comparison
+with original hardware.
+
+## CSB FM Towns sector extraction
+
+Memory-backed CD extraction now identifies raw and cooked images from the
+volume descriptor, matching the directory parser. A synthetic two-sector
+fixture reproduces the previous cooked-image failure and passes for both
+formats after the correction.
+
+## CSB FM Towns verification fixtures
+
+The F31 credits accept unmapped key events before normal menu translation.
+The focused input test reproduces the previous missing-key behavior. The
+original English and Japanese MINI tests now compare pile sprites in the
+source's per-cell order and invalidate cached previews after fixture-only
+raw-data changes. Both original-media runs report zero failures.
+
+## CSB Amiga entrance keyboard
+
+The source entrance accepts the unqualified Return key. Repeated key events,
+keypad Enter and Control-Return no longer start the Amiga entrance. Credits
+still accept a fresh key. The focused input tests pass. The original FM Towns
+startup/CDDA checks pass in English and Japanese on trv2.
+
+## CSB F31 utility source palette
+
+The English and Japanese F31 editors now share the G2274 swatch mapping.
+ReDMCSB CEDT006.C F7036, F7044 and F7046 use the selected palette entry
+for the swatch border, pixel painting and flood fill. Full English redraws
+also restore swatch zero when another color is selected. The focused palette
+test and original MINI.DAT raster/input fixture cover these paths.
+
+## CSB FM Towns English file picker (2026-12-19)
+
+The English file picker restores its native frame and centered two-line
+title. A source-font raster probe failed before the change and passed
+afterward. The original-media F31E run reached the new title assertion
+without failure. The wider F31E/F31J handoffs still report 13 and 3 failures
+respectively, including CDDA without CUE/IMG media. Full interactive parity
+remains unverified.

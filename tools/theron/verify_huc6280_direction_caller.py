@@ -26,13 +26,22 @@ def configure(path):
     P=C.POINTER
     lib.init_test.argtypes=[P(U8),P(U8),P(U8),C.c_int]
     lib.init_test.restype=C.c_int
-    lib.step_test.restype=lib.pending_test.restype=lib.queue_test.restype=lib.render_test.restype=C.c_int
+    lib.step_test.restype=lib.pending_test.restype=lib.queue_test.restype=lib.render_test.restype=lib.divide_test.restype=C.c_int
     lib.cpu_test.restype=P(stage.cpu_model.CPU)
     lib.mpr_test.restype=P(U8)
     lib.ticks_test.restype=C.c_uint64
 
 def reference(mem,c,mpr):
     pc=c.pc; op=mem[pc]
+    if op==0x25:  # AND direct page
+        c.a &= mem[0x2000|mem[(pc+1)&65535]]
+        stage.cpu_model.nz(c,c.a); c.pc=(pc+2)&65535
+        return 4
+    if op==0x2a:  # ROL A
+        carry=c.p&1
+        c.p=(c.p&~1)|(c.a>>7); c.a=((c.a<<1)|carry)&255
+        stage.cpu_model.nz(c,c.a); c.pc=(pc+1)&65535
+        return 2
     if op==0xb9:  # LDA absolute,Y
         addr=mem[(pc+1)&65535]|(mem[(pc+2)&65535]<<8)
         c.a=mem[(addr+c.y)&65535]; stage.cpu_model.nz(c,c.a)
@@ -86,7 +95,9 @@ def check(track,edition):
       (1,1,0,0,0,0,0),(1,0,0,0,1,0,0),(1,0,0,1,0,0,0),
       (1,0,0,0,0,1,0),(1,0,0,0,0,0,1),
       (0xff,0xff,0,0,0,1,1),(0x80,0,0,0,0,0,0),
-    ] + [(1,0,0,0,cb,0,0) for cb in (0,1,2,4,8,4,8)]
+    ] + [(1,0,0,0,cb,0,0) for cb in (0,1,2,4,8,4,8)] + [
+        (1,0,0,0,cb,0,0) for dividend in range(36) for cb in (4,8)
+    ]
     for scenario,(inp,last,timer,shadowval,cb,pa,pb) in enumerate(scenarios):
         ram=bytearray(8192); cd=bytearray(original); backup=bytearray(2048)
         cr=(U8*8192).from_buffer(ram); cc=(U8*len(cd)).from_buffer(cd)
@@ -121,7 +132,7 @@ def check(track,edition):
                 elif 0xf8<=bank<=0xfb: mem[a:a+8192]=ram
                 else: pass  # Unmapped pages are never accessed by these bounded paths.
             return mem
-        for _ in range(400):
+        for _ in range(700):
             before=logical(); mem=before.copy(); old_mpr=mpr.copy()
             old_pc=ref.pc; old_ticks=lib.ticks_test()
             result=lib.step_test()
@@ -176,7 +187,8 @@ def check(track,edition):
                         # Controlled selector/coordinate vectors, not captured
                         # gameplay. Cover both in-range and rejected selectors.
                         ram[0xcb]=scenarios[scenario][4]
-                        ram[0xc7]=0x90 if scenario==15 else 0x10
+                        ram[0xc7]=((scenario-16)//2)*4 if scenario>=16 else (
+                            0x90 if scenario==15 else (0x8c if scenario==13 else 0x10))
                         ram[0xc9]=0x20 if scenario==14 else 0x12
                         ram[0x911]=0x6a
                     pos=5*8192+0xc8c
@@ -188,7 +200,11 @@ def check(track,edition):
                 if result==8:
                     assert render and ref.pc==(0x5a74 if jp else 0x5a76)
                     assert ref.a==9 and ref.x<36 and ref.y==0 and ref.sp==0xec
-                    break
+                    pos=(0x5a74 if jp else 0x5a76)&8191
+                    cd[pos]^=1; assert not lib.divide_test(); cd[pos]^=1
+                    ram[0x1ed]^=1; assert not lib.divide_test(); ram[0x1ed]^=1
+                    assert lib.divide_test() and not lib.divide_test()
+                    continue
                 assert result==4 and ref.pc==(0x477d if jp else 0x4783)
                 break
             assert result==0, f"{edition} unexpected result={result} pc={old_pc:04x}"
@@ -209,8 +225,8 @@ def check(track,edition):
             assert bytes(cr)==ram and bytes(cc)==cd, f"memory mismatch at {old_pc:04x}"
             count+=1
         else: raise AssertionError("instruction budget exceeded")
-    assert {3,4,5,6,7,8}<=set(outcomes) and outcomes[8]>=2, outcomes
-    print(f"{edition}: {count} caller/queue/render instruction comparisons; boundaries {outcomes}")
+    assert {3,4,5,6,7,8}<=set(outcomes) and outcomes[8]>=74, outcomes
+    print(f"{edition}: {count} caller/queue/render/divide instruction comparisons; boundaries {outcomes}")
 
 def cpu_state():
     return stage.cpu_model.state(lib.cpu_test().contents)
@@ -257,6 +273,7 @@ int step_test(void) { return theron_v1_native_game_direction_step(&owner,10000);
 int pending_test(void) { return theron_v1_native_game_direction_continue_pending(&owner); }
 int queue_test(void) { return theron_v1_native_game_direction_continue_queue(&owner); }
 int render_test(void) { return theron_v1_native_game_direction_continue_render(&owner); }
+int divide_test(void) { return theron_v1_native_game_direction_continue_divide(&owner); }
 TheronV1ColdCpu *cpu_test(void) { return &host.cpu; }
 uint8_t *mpr_test(void) { return host.bus.mpr; }
 uint64_t ticks_test(void) { return ticks; }

@@ -7,9 +7,10 @@
  * Ports DM2_CALC_PLAYER_ATTACK_DAMAGE, DM2_WOUND_PLAYER, and
  * DM2_ATTACK_PARTY from skproject/SKULLWIN/c_hero.cpp.
  *
- * CALC_PLAYER_ATTACK_DAMAGE: hit/miss check (dexterity vs creature
- * defense + random), then strength-based damage roll, armor reduction,
- * poison application, and skill experience award.
+ * CALC_PLAYER_ATTACK_DAMAGE: hit/luck gate, source strength and damage
+ * rolls, low-damage fallback, final randomization, skill bonus, poison and
+ * skill experience. Source stamina and creature-flag adjustments are still
+ * bound by the caller.
  *
  * WOUND_PLAYER: applies damage to a hero, distributing across armor
  * slots based on damage type, reducing HP, potentially killing.
@@ -23,6 +24,7 @@
 #include <stdint.h>
 
 #include "dm2_v1_caii_alloc_pc34_compat.h"
+#include "dm2_v1_drops.h"
 #include "dm2_v1_dungeon_loader.h"
 
 #ifdef __cplusplus
@@ -54,6 +56,7 @@ typedef struct {
     int16_t creature_record;
     int16_t creature_defense;
     int16_t creature_armor;
+    uint16_t creature_ai_flags; /* AIDefinition w0; bit 0x20 is nonmaterial */
     int16_t creature_poison_resist; /* raw AI-spec word 0x18 */
     int16_t target_x;
     int16_t target_y;
@@ -62,8 +65,11 @@ typedef struct {
     int16_t power_base;
     int16_t power_random;
     uint16_t rand_hit;
-    uint16_t rand_defense;
-    uint16_t rand_armor;
+    /* Source RANDDIR/use_luck admission when dexterity misses the threshold. */
+    int luck_gate_passed;
+    uint16_t rand_strength; /* RAND16(source strength / 2 + 1) */
+    uint16_t rand_defense; /* RAND() & 0x1f, subtracted with AI ArmorClass */
+    uint16_t rand_damage; /* RAND() & 0x1f, added to attack power */
     uint16_t rand_poison; /* c_hero.cpp:413: DM2_RAND() & 0x1f */
     uint16_t rand_poison_resist_dir; /* c_creature.cpp:50: DM2_RANDDIR() */
     uint8_t hero_ability;
@@ -84,6 +90,9 @@ typedef struct {
      * index and must be supplied by the source-state owner. */
     int16_t map_difficulty;
     int16_t party_power_level;
+    /* Set by the source RNG bridge after c_hero.cpp's raw-damage branch. */
+    int16_t finalized_attack_damage;
+    uint8_t attack_damage_finalized;
 } DM2_V1_CalcAttackDamageRequest;
 
 /* CALC_PLAYER_ATTACK_DAMAGE receipt */
@@ -98,7 +107,12 @@ typedef struct {
     int16_t poison_adjustment;
     int16_t poison_applied;
     int16_t skill_exp_awarded;
+    int attack_damage_branch_entered;
 } DM2_V1_CalcAttackDamageReceipt;
+
+typedef int (*DM2_V1_AttackDamageEpilogueFn)(
+    void *context, const DM2_V1_CalcAttackDamageRequest *request,
+    const DM2_V1_CalcAttackDamageReceipt *receipt, DM2_V1_DropRng *rng);
 
 /* WOUND_PLAYER request */
 typedef struct {
@@ -147,6 +161,19 @@ int dm2_v1_calc_player_attack_damage_receipt(
     const DM2_V1_CalcAttackDamageRequest *request,
     DM2_V1_CalcAttackDamageReceipt *receipt);
 
+/* SKULLWIN/c_hero.cpp early rejection before hit/dexterity RNG. */
+int dm2_v1_combat_attack_hit_roll_allowed(
+    int16_t creature_defense, uint16_t creature_ai_flags,
+    uint16_t argl1);
+
+/* c_hero.cpp:323-390 low-damage fallback, final randomization and skill bonus. */
+int16_t dm2_v1_combat_attack_damage_after_raw(
+    int16_t raw_damage, int16_t skill_level, DM2_V1_DropRng *rng,
+    int *damage_path_entered);
+int16_t dm2_v1_combat_attack_apply_ai_damage_shift(
+    int16_t damage, uint16_t ai_w24, int16_t argw4,
+    DM2_V1_DropRng *rng);
+
 /* Source-owned bridge for the live party→creature route.  Keeping the
  * caller-authored damage receipt and the CAII mutation in this module lets
  * the runtime bind only the authenticated request, not the fixture seam. */
@@ -162,7 +189,9 @@ int dm2_v1_combat_attack_creature_source(
     int x, int y,
     int target_x, int target_y,
     DM2_V1_CalcAttackDamageReceipt *out_damage,
-    DM2_V1_CaiiAttackReceipt *receipt);
+    DM2_V1_CaiiAttackReceipt *receipt,
+    DM2_V1_AttackDamageEpilogueFn epilogue,
+    void *epilogue_context);
 
 int dm2_v1_wound_player_receipt(
     const DM2_V1_WoundPlayerRequest *request,

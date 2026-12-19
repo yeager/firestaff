@@ -15,6 +15,39 @@ static int begin_line(TheronV1VdcDisplayClock *clock)
     }
     return event;
 }
+/* Constructed SAT vectors exercise the PCE Fast DrawSprites unit limit.
+ * No game data is represented by these hardware boundary cases. */
+static void overflow_case(Theron_V1_VdcDevice *vdc, unsigned count,
+    bool wide, uint16_t cr, unsigned sy, bool expected)
+{
+    TheronV1VdcDisplayClock clock={0};
+    uint8_t status=0xff;
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[12]=0x0302;
+    vdc->ports.registers[13]=4;
+    vdc->ports.registers[14]=8;
+    vdc->ports.registers[5]=cr;
+    for (unsigned i=0;i<count;++i) {
+        uint8_t *sat=vdc->sat+i*8u;
+        sat[0]=(uint8_t)sy;
+        sat[1]=(uint8_t)(sy>>8);
+        sat[2]=0xff; sat[3]=3; /* Offscreen X still counts. */
+        sat[7]=wide ? 1u : 0u;
+    }
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    for (unsigned line=0;line<5;++line) {
+        assert(begin_line(&clock)==0);
+        assert(!clock.irq_asserted && !clock.status);
+        assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+    }
+    assert(begin_line(&clock)==0);
+    assert(((clock.status&2u)!=0)==expected);
+    assert(clock.irq_asserted==expected);
+    assert(theron_v1_vdc_display_status_read(&clock,&status));
+    assert(status==(expected?2u:0u) && !clock.irq_asserted);
+    assert(theron_v1_vdc_display_line_end(&clock,0)==0);
+}
+
 int main(void)
 {
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc),*other=calloc(1,sizeof *other);
@@ -324,6 +357,58 @@ int main(void)
         assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
     }
     assert(theron_v1_vdc_display_dma_advance(&clock,4,2) && vdc->dma.started);
+    /* PCE Fast VDC_Write drains an active DMA before a mapped CPU
+     * VWR high-byte commit. Exercise an already-read DMA word and a
+     * destination that aliases the CPU write. */
+    clock=(TheronV1VdcDisplayClock){0};
+    theron_v1_vdc_device_init(vdc);
+    vdc->ports.registers[0x0f]=2;
+    vdc->ports.registers[0x10]=0;
+    vdc->ports.registers[0x11]=2;
+    vdc->vram[0]=0x34; vdc->vram[1]=0x12;
+    assert(theron_v1_vdc_display_frame_begin(&clock,vdc));
+    (void)theron_v1_vdc_device_write(vdc,0,0x12,NULL);
+    (void)theron_v1_vdc_device_write(vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(vdc,3,0,NULL);
+    assert(theron_v1_vdc_device_dma_cycle(vdc)==THERON_V1_DMA_READ);
+    assert(theron_v1_vdc_display_write(&clock,0,0));
+    assert(theron_v1_vdc_display_write(&clock,2,2));
+    assert(theron_v1_vdc_display_write(&clock,3,0));
+    assert(theron_v1_vdc_display_write(&clock,0,2));
+    assert(theron_v1_vdc_display_write(&clock,2,0x78));
+    assert(theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(!vdc->dma.running && vdc->ports.registers[0x12]==0xffff);
+    assert(vdc->ports.registers[0x10]==1 && vdc->ports.registers[0x11]==3);
+    assert(vdc->vram[4]==0x78 && vdc->vram[5]==0x56);
+    assert(clock.irq_asserted && clock.status==0x10);
+    assert(theron_v1_vdc_display_status_read(&clock,&status) && status==0x10);
+    assert(!clock.irq_asserted && !vdc->dma.irq_pending);
+
+    /* A missing DMA source is never treated as zero. The CPU high byte
+     * is rejected, and an unmapped CPU destination does not drain DMA. */
+    theron_v1_vdc_device_init(vdc);
+    assert(theron_v1_vdc_device_mark_unavailable(vdc,0,1));
+    vdc->ports.registers[0x10]=0;
+    vdc->ports.registers[0x11]=2;
+    (void)theron_v1_vdc_device_write(vdc,0,0x12,NULL);
+    (void)theron_v1_vdc_device_write(vdc,2,0,NULL);
+    (void)theron_v1_vdc_device_write(vdc,3,0,NULL);
+    vdc->ports.registers[0]=0x8000;
+    assert(theron_v1_vdc_display_write(&clock,0,2));
+    assert(theron_v1_vdc_display_write(&clock,2,0x78));
+    assert(theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(vdc->dma.running && vdc->ports.registers[0]==0x8001);
+    vdc->ports.registers[0]=2;
+    assert(!theron_v1_vdc_display_write(&clock,3,0x56));
+    assert(vdc->dma.running && vdc->ports.registers[0]==2);
+    assert(!clock.irq_asserted && !clock.status);
+    overflow_case(vdc,16,false,0x42,0x40,false);
+    overflow_case(vdc,17,false,0x42,0x40,true);
+    overflow_case(vdc,8,true,0x42,0x40,false);
+    overflow_case(vdc,9,true,0x42,0x40,true);
+    overflow_case(vdc,17,false,0x40,0x40,false); /* IRQ disabled */
+    overflow_case(vdc,17,false,0x02,0x40,false); /* Sprites disabled */
+    overflow_case(vdc,17,false,0x42,0x41,false); /* Next row */
     free(other);free(vdc);
     puts("PASS: VDC scan status timing");
     return 0;

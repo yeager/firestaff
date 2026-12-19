@@ -113,6 +113,10 @@ typedef struct CSB_V1_FmtownsGameHandoffReceipt {
     int entrance_palette_verified;
     uint32_t entrance_palette_source_offset;
     uint8_t entrance_palette_rgb6[16][3];
+    /* F31 credits palette 27 immediately precedes C28_ENTRANCE_CSB in
+     * the authenticated CHTW executable's COLOR_DEF table. */
+    int credits_palette_verified;
+    uint8_t credits_palette_rgb6[16][3];
     /* PALETTE.C F0390 selects one of C00_LIGHT0..C05_LIGHT5 after Entrance.
      * F31 stores their G8151..G8156 COLOR_DEF rows contiguously. */
     int dungeon_palettes_verified;
@@ -362,6 +366,37 @@ typedef struct CSB_V1_FmtownsUtilityMenuReceipt {
 /* C06's pre-editor source chooser is a separate UTILE string group.  Keep
  * it apart from the six bottom-row action labels: the strings carry both the
  * initial C0_GAME_SOURCE choice and the later A: medium prompt. */
+/* F7243's file-not-found retry dialog for the CSB source. */
+typedef struct {
+    int valid;
+    uint8_t message[41];
+    uint8_t choices[13];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityMissingCsbReceipt;
+
+/* F7040's four base-skill and fifteen level labels in UTILJ. */
+typedef struct {
+    int valid;
+    uint8_t labels[212];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilitySkillLabelsReceipt;
+
+/* F7039's three labels are ASCII even in UTILJ. */
+typedef struct {
+    int valid;
+    uint8_t labels[36];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityVitalsReceipt;
+
+/* F7051's wait and damaged-save messages, owned by UTILJ. */
+typedef struct {
+    int valid;
+    uint8_t loading[44];
+    uint8_t damaged[25];
+    uint8_t ok[5];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityLoadStatusReceipt;
+
 typedef struct CSB_V1_FmtownsUtilityGameSourceReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;
@@ -589,6 +624,22 @@ int csb_v1_fmtowns_utility_menu_open(
     const CSB_V1_BootProfile *profile,
     CSB_V1_FmtownsSwitchLanguage language,
     CSB_V1_FmtownsUtilityMenuReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_skill_labels_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilitySkillLabelsReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_vitals_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityVitalsReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_load_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_missing_csb_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt);
 
 int csb_v1_fmtowns_utility_game_source_open(
     const CSB_V1_BootProfile *profile,

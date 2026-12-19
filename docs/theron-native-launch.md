@@ -1,5 +1,26 @@
 # Theron native launch ownership
 
+## Stage dispatch and current play status
+
+The native stage dispatcher executes the original $4D3F object flag path
+for index $12 in both regions. Original-media tests cover both flag
+branches and reject invalid source or caller state. The cold input replay
+reaches this dispatch. Dungeon scanout and interactive movement still
+require end-to-end verification.
+
+The $4653 handler preserves the stream byte through $4B00 and $4F48
+before calling the regional callback. Paired original-media tests exercise
+the nested returns and reject corrupted source or stack data. Cold JP and
+US replays reach the callback.
+
+The US foreground $58CC path copies its source fields and returns to
+$590A. The original-media test checks the field values, nested returns
+and rejection of damaged source or caller state.
+
+The $4D3F test also compares each native instruction with an independent
+HuC6280 reference step, including registers, flags, cycles and memory.
+This follows the differential-testing approach described by pcrecomp.
+
 ## Regional record work return
 
 The source advances the record pointer and restores the saved work fields
@@ -323,12 +344,18 @@ release pointer control. The optional physical mouse API remains available.
 End-to-end dungeon interaction and other pointer modes remain unverified.
 
 Physical backup RAM is persisted as a 2048-byte raw image under the user
-data directory in `saves/theron`, with separate JP and US files. Native
-resume from `--save` is currently rejected without modifying the supplied
-file. Malformed files and externally changed images are left untouched.
-An exclusive lock prevents concurrent native sessions for the same region.
+data directory in `saves/theron`, with separate JP and US files. The
+`--save` option selects an existing validated Theron BRAM image as the native
+backup RAM backing file. The game restores its selected slot through its own
+save menu. Subsequent in-game saves update the selected file. Malformed files
+and externally changed images are left untouched.
+An exclusive lock prevents concurrent native sessions using the same file.
 Stable changes are saved after one second and remaining changes are saved
 on exit.
+
+The optional `FIRESTAFF_THERON_BRAM_CLI_REFERENCE` test uses a private copy
+of an authentic save. Set `FIRESTAFF_THERON_BRAM_CLI_REGION` to `jp` or
+`us` and provide the matching media descriptor. The original is read only.
 
 The loaded-entry graphics callback now executes its nested VDC writes and
 return frames. JP and US tests verify the live callback path and published
@@ -820,6 +847,8 @@ the selected frame. Pad samples are logged separately. Native frame counts
 and emulator frame counts have different origins and cannot be equated
 without a measured alignment. These diagnostics do not establish movement
 parity.
+On a native boundary or error, the same diagnostic also records the CPU
+registers, selected memory banks and stack bytes.
 
 The backup panel follows the source's repeated pad polls and countdown.
 Its native owner preserves the regional return frames. The paired live
@@ -994,6 +1023,294 @@ separate from the ordered ZIP test of the live transfer.
 
 The stage path reaches $3BAD after $3B86/$3B90. Original JP/US ZIP tests
 check the nested caller and bank shadows. The native direction owner handles
-the $CC8C and $CC9E paths through queue updates and return. The in-range
-special case yields at the regional $5A74/$5A76 divide helper, whose body
-remains open.
+the $CC8C and $CC9E paths through queue updates and return, including the
+regional $5A74/$5A76 divide helper.
+
+The direction divide helper at regional $5A74/$5A76 now returns to the
+rendering caller. The original-track verifier checks the source instructions,
+CPU, memory, mapped banks and master ticks under controlled inputs.
+The mapped stage decoder continues to $3BF5 in the ordered ZIP test.
+
+On a native stop, --debug prints the live CPU and bank registers. When the
+stack is mapped to known main RAM, it also prints the next 16 stack bytes.
+
+The mapped stage caller continues through $3656 and $3C6E to $366F.
+The registered `theron_v1_native_zip_mapped_stream_jp` and `_us` tests
+exercise the live ordered path and its distinct stack and bank shadows.
+
+The direction caller's regional RTS hands the restored stack to the native
+IRQ epilogue. Tests check the frame and bank guards, RTS timing, and RTI.
+
+The live mapped caller continues through $36FC and $3716 to $3719.
+The JP/US ZIP probes check the saved cursor, destination and wait flag.
+The instruction verifier compares the source instructions using controlled
+register and stack inputs.
+
+The VBlank poll at $3719 proceeds through the VDC transfer and returns at
+$3672. The transfer supports memory-backed sources and rejects hardware-backed
+sources before writing. Its instruction verifier checks VDC wait cycles and
+the $6000-byte transfer length. The mapped caller then continues to $3142.
+
+The native game and System Card IRQ paths publish the restored interrupt mask
+at RTI. The stage verifier checks canonical and mapped decoder frames.
+
+During the $372E TIA, device clocks advance between source reads and VDC
+writes. A frame can finish while the instruction remains active. IRQ
+arbitration resumes after the register restore. The native timing test checks
+bus timestamps for short transfers and the original $6000-byte length.
+
+Mapped CPU VWR commits complete pending VRAM DMA before writing. An unavailable
+DMA source fails the physical bus write. The original US replay confirms a
+DMA/VWR overlap at frame 2972.
+
+The ordered JP and US ZIP checks continue from $3142 to $4101 and verify the
+live stack and bank mapping at the return handoffs.
+
+The ordered replay continues through $46B8 and the regional palette call to
+$46C7. The source verifier also checks the alternate bank-trampoline branch.
+
+VRR samples the address increment on the high-byte read. Initial MARR values
+outside mapped VRAM remain unsupported because their reference behavior is
+undefined. The `theron_v1_native_world_replay_jp` and `_us` tests check actual
+physical-pad reads for scheduled input. They do not establish dungeon movement.
+
+The `theron_v1_native_world_choice_jp` and `_us` checks follow the selected-list
+output to its nested record call using the scripted physical-pad path.
+
+The next toggle owner accepts the verified world-choice caller frame and
+continues to the item-service JSR. Controlled source comparisons cover both
+toggle values. Live execution of the nested service remains open.
+
+Sprite overflow uses the active scanline's 16-pixel SAT units at the current
+scanline timing boundary. Sprite collision and subline timing remain open.
+
+## Direction command instruction boundaries
+
+The timed game owner can execute the bounded $D395, $D3CB, $CD87, $CD8D
+and $C1FC instructions when the live mapping and source bytes agree.
+The JSR instructions leave the real return words on the stack, and TII
+copies the two source bytes using the live bus. The original-media tests
+use controlled entry states. The $D3B0 callee, far trampoline and subsequent
+instructions still need to be connected before claiming native movement.
+
+Set `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE=1` alongside the existing
+choice-output check to verify the ordered live path through the self-modified
+branch and the first item-service load at JP $53EB / US $5371. The check
+uses the original input replay and validates the nested return words.
+
+## Regional direct-pad wait
+
+The mapped native startup now follows $7554 in JP and $7552 in US through
+the wait, the $E063 joy service and the branch at $755C/$755A. The live
+ZIP probe checks the ordered caller frames and the resulting zero flag.
+The wait remains active until the source reads a nonzero $222D.
+
+## Command transfer helper
+
+The timed owner tracks the $CD87 invocation through the regional $453A/$4540
+helper and its self-modified TDD operands. The bounded transfer accepts
+1–32 bytes and requires the live $68 and $6D mappings. The $C203 continuation
+covers the source branches through $C23F or the $5332/$5337 callee. Tests use
+original bytes with constructed entry state. The remaining callees and
+native cold-start reachability still require verification.
+
+## World-choice service return
+
+Set `FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RESUME=1` alongside the choice
+service check to follow the live item return and stream caller through the
+JP $54B3 / US $5439 graphics call. The replay checks 18 ordered milestones
+and the physical pad reads. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_GRAPHICS=1` to check 22 milestones
+through the graphics pointer lookup. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_FIELDS=1` to check 28 milestones
+through the returned graphics call and the field-copy call. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_SERVICE_TAIL=1` to check 32 milestones
+through the next item-service entry. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_ITEM=1` to check 37 milestones
+through the nested item service. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_RETURN=1` to check 43 milestones
+through the return and saved-pointer restoration. Add
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_DELAY=1` to check 50 milestones
+through the nested delay helper. Native movement remains unverified.
+
+The mapped-input probe can press Button I after the first zero poll using
+`FIRESTAFF_THERON_VERIFY_MAPPED_INPUT=1` with the mapped-stream probe.
+It checks the resulting $222D edge, branch and return to $432B.
+
+The bounded command tail also covers the source-qualified $CD8F–$CDAB
+branches and $C23F/$5332/$5337 calls. Its original-media tests exercise
+constructed entry states. The called routines still require integration
+with the cold-start path.
+
+## Main-loop cold prefix
+
+The main gate authenticates and executes the JP $4210 / US $4213 transfer,
+the $5D7B/$5D7D refresh, and its $45DD/$45E3 initializer call. The timed
+owner preserves the inline $C141 descriptor and resumes at the source return.
+The bounded tests do not establish cold reachability to dungeon movement.
+
+The optional `FIRESTAFF_THERON_WORLD_TRACE_COLD_MAIN=1` probe samples
+main-gate PCs during the world replay. An earlier JP/US replay reached
+37 item milestones without observing those bank-$68 main-gate PCs.
+Sampling can miss collapsed operations, so this does not prove cold-path
+unreachability.
+
+The main initializer owns the nested $C141 helper, its TII transfers and
+the bounded $C761 visibility prefix. The sentinel branch scans the source
+slot table and executes the $C7D4 arithmetic prefix. The non-sentinel
+path reaches the regional $5136/$513B sample-preparation call and routes
+its builder to the tile helper. Original-media tests exercise constructed
+entry frames. The $C7F4/$C852 dispatch and post-builder paths now reach
+the indexed reader and bounded far-call boundaries.
+
+The main presentation gate covers the live $4077 call to $4DBD/$4DBC.
+The zero-flag branch returns to $407A. The gate owns the optional
+$45DD/$45E3 initializer calls at $407A and $4084 and the intervening
+flag test through $4089. The outline prefix at $BA4A/$BACD copies its source block and calls
+$5981/$5983. The helper restores the source pointer and tail-jumps to
+$BA56/$BAD9. The reader loads the four-byte record and calls $B8C3/$B946.
+The $FF terminator exits to $BAB4/$BB37, which copies the source block
+and jumps to $59A3/$59A5. The $B8C3/$B946 surface helper computes the
+stride and returns to $BA74/$BAF7. These branch tests use constructed
+registers and original code. The $59A3/$59A5 helper restores the saved
+pointer and jumps through the computed address. The dynamic destination
+remains an explicit boundary.
+
+The world-choice replay can additionally set
+`FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_TOGGLE=1` to check 51 ordered
+milestones through the nested list-toggle entry at $5D0E/$5C8C. The
+source-qualified caller frame is preserved. Dungeon movement remains unverified.
+
+The visibility continuation executes the $C7A6 direction scan and nested
+wrapper calls through $C7BF/$C804. The far targets and later branches
+remain unverified in a live cold start.
+
+The next outline record now runs through the horizontal and vertical drawing
+call boundaries. The visibility path also covers $C877/$C8CC and the indexed
+reader handoffs. Constructed source tests cover both list outcomes. Live
+drawing and dungeon movement remain unverified.
+
+The outline record executes the horizontal and vertical loops, surface address
+helpers and source block transfers through the drawing-call boundaries.
+The block transfers use live bus data. Timed execution budgets include the
+29-cycle transfers and 8-cycle branches.
+
+For US cold-path tests, provide the authenticated CloneCD descriptor, image
+and subchannel through `FIRESTAFF_THERON_US_CCD`,
+`FIRESTAFF_THERON_US_IMG` and `FIRESTAFF_THERON_US_SUB_RAW`.
+Without these inputs, the record and idle paths can stop at $EA31.
+
+When the authenticated JP raw Track 02 is selected alongside its original
+CUE package, the native loader can use the independently authenticated ISO
+projection to locate the CUE. The CD resolver checks the normalized data
+sectors against the selected raw track before accepting the pairing.
+
+The selector-11 nested service retains the source caller and saved item
+pointer while executing the transfer helpers. Its focused original-media
+test covers the mapped service path. Live dungeon movement remains
+unverified.
+
+An explicit `--save` may select a structurally valid empty Theron backup
+RAM directory. The game determines whether a campaign can be continued.
+Malformed directories are rejected and the supplied file is left unchanged.
+
+Native BRAM persistence uses the last closed backup-latch transaction.
+An in-progress write remains in guest memory until the latch closes, including
+across the power-on to stage-two handoff. Closing the application during a
+later open transaction retains the previous committed image.
+
+An explicit `--save` path may also be new. The guest initializes its
+physical backup RAM and the host creates the file after a committed write.
+
+A short mouse click combined with a held gamepad direction retains both
+physical pad nibbles until the guest reads them. The native geometry helpers
+also preserve the selector-11 caller frames in both regions.
+
+Mapped item dispatch identifies the original regional selector by its
+instruction bytes. The byte at $831F can change during play and cannot
+identify the region in this mapping. An unrecognized or ambiguous selector
+stops mapped dispatch. The PSG follows the reference control-bit behavior
+for DDA and noise, including DDA with channel-enable clear.
+The selector-11 source test exercises the regional geometry and row return
+through $56CE on JP code. The native live replay remains the authority for
+later boundaries.
+
+The selector-11 foreground row service retains its source caller through
+the scale helper and row return. The original-media test reaches $55AD on
+the JP path. Live dungeon movement remains unverified.
+
+The original-media selector-11 test follows the RAM callback through
+$551A. Live dungeon movement remains unverified.
+
+The selector-11 test follows the nested VDC tail and row advance through
+$5649 and rejects a corrupted callback. The live replay still stops before
+dungeon play.
+
+Native presentation projects the active raster into the PCE Fast display
+rectangle and samples the border color per scanline. Pointer coordinates
+are mapped back into the active raster and border input is rejected.
+A changing dot clock suppresses the current frame until a stable scanout is available.
+Private frame exports continue to use the unprojected active raster.
+
+The indexed host currently accepts up to 256 distinct colors per frame.
+The checked authentic reference captures contained at most 33 colors.
+A larger palette is rejected rather than quantized.
+
+With `--debug`, the native standard-pad frontend logs changes to the
+button and direction nibbles actually sampled by the guest. The log includes
+the master clock, held bits and active-low port value. Physical mouse mode
+uses the serial port instead.
+
+The selector-11 continuation also executes the first indexed pointer scan
+after the foreground callback at $58EC (US) or $5966 (JP). The
+original-media test follows the scan through its pointer increments and
+return. The next callback and dungeon movement remain unverified in a live
+cold start.
+
+The following foreground call at $5969 (JP) or $58EF (US) evaluates the
+regional marker and advances the same source pointer. Focused tests
+exercise nonempty markers and the nested increment routine.
+The next pair of calls preserves the selector caller while updating the
+indexed pair and entering the source pointer setup routine.
+The source pointer setup and its relative subroutine return are now
+executed through $5025 (JP) or $501E (US). The mapped stage bytes are
+checked in their live bank.
+The subsequent display setup at $51CE (JP) or $5198 (US) executes its
+two bounded helpers and preserves the source call frames and cycle counts
+before handing control to $51B3 or $517D. The original-media test also
+exercises this path through the native loaded-entry dispatcher.
+The selector's record test also accepts the foreground caller at $5025
+(JP) or $501E (US). The next stage copies four live display bytes and
+clears $4FD1 before entering $5D0E (JP) or $5C8C (US). Tests verify the
+original code windows, stack frames and cycle counts for both regions.
+The display countdown and toggle now execute through $5D0E (JP) or
+$5C8C (US), including both countdown branches. A chained original-media
+test follows setup, copy and countdown with the same live stack. The
+foreground record-cross routine also accepts the selector's call frame.
+The foreground record chain checks the nested $3A79 and $4670 frames.
+The display toggle executes the source graphics prefix until the nested
+scale call or graphics return. The JP/US tests verify both toggle entries,
+the mapped code and the saved call frames.
+
+Pausing the native view or opening the graphics popup freezes the host
+deadline clock. Resuming preserves the remaining frame time without
+running accumulated frames in a burst. The native audio stream pauses
+and resumes with the frame clock.
+
+## Independent track projection check
+
+The optional pcrecomp check uses its `tools/assets/bin2iso.js` converter
+against the original Track 02 BINs. The known JP and US projections retain
+224 and 225 leading pregap sectors respectively. The verifier checks the
+original BIN hashes and the canonical ISO hashes after those sectors.
+It creates temporary files and removes them after verification.
+
+```sh
+python3 scripts/verify_theron_pcrecomp_projection.py \
+  --pcrecomp /path/to/pcrecomp \
+  --jp /path/to/TQJP02.bin --us /path/to/TQUS02.bin
+```
+
+Node.js and a [pcrecomp checkout](https://github.com/yeager/pcrecomp) are
+required for this optional check. The native runtime has no pcrecomp dependency.
+The converter was checked at commit `6d55c2b293c657fb37ef3bd559e7e206ee1915b6`.

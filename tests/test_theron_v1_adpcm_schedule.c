@@ -6,6 +6,45 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Quotient/remainder reference for both short and long clock intervals. */
+static TheronV1AdpcmAdvanceResult reference_advance(
+    TheronV1AdpcmSchedule *s,uint64_t ticks)
+{
+    uint64_t denominator=THERON_V1_MASTER_HZ_NUM;
+    uint64_t numerator=(uint64_t)s->rate*THERON_V1_MASTER_HZ_DEN;
+    uint64_t whole=ticks/denominator,rem=ticks%denominator;
+    uint32_t room=THERON_V1_ADPCM_PENDING_MAX-s->pending;
+    if (whole>UINT64_MAX/numerator) return THERON_V1_ADPCM_ADVANCE_OVERFLOW;
+    uint64_t frames=whole*numerator,tail=rem*numerator+s->phase;
+    uint64_t extra=tail/denominator;
+    if (extra>UINT64_MAX-frames) return THERON_V1_ADPCM_ADVANCE_OVERFLOW;
+    if (frames>room || extra>room-frames) return THERON_V1_ADPCM_ADVANCE_QUEUE_FULL;
+    s->pending+=(uint32_t)(frames+extra);
+    s->phase=tail%denominator;
+    return THERON_V1_ADPCM_ADVANCE_OK;
+}
+
+static void check_advance_equivalence(void)
+{
+    const uint32_t rates[]={1,44100,48000,INT32_MAX};
+    const uint64_t ticks[]={0,1,3,7,23,450,THERON_V1_MASTER_HZ_NUM-1,
+        THERON_V1_MASTER_HZ_NUM,THERON_V1_MASTER_HZ_NUM+1,UINT64_MAX};
+    const uint64_t phases[]={0,123456789,THERON_V1_MASTER_HZ_NUM-1};
+    const uint32_t pending[]={0,THERON_V1_ADPCM_PENDING_MAX-1,
+        THERON_V1_ADPCM_PENDING_MAX};
+    for (unsigned r=0;r<sizeof rates/sizeof rates[0];r++)
+    for (unsigned t=0;t<sizeof ticks/sizeof ticks[0];t++)
+    for (unsigned p=0;p<sizeof phases/sizeof phases[0];p++)
+    for (unsigned q=0;q<sizeof pending/sizeof pending[0];q++) {
+        TheronV1AdpcmSchedule actual={0},expected={0};
+        assert(theron_v1_adpcm_schedule_init(&actual,rates[r]));
+        actual.phase=phases[p]; actual.pending=pending[q]; expected=actual;
+        TheronV1AdpcmAdvanceResult a=theron_v1_adpcm_schedule_advance(&actual,ticks[t]);
+        TheronV1AdpcmAdvanceResult b=reference_advance(&expected,ticks[t]);
+        assert(a==b && actual.phase==expected.phase && actual.pending==expected.pending);
+    }
+}
+
 static size_t drain(TheronV1AdpcmSchedule *s)
 {
     int16_t pcm[THERON_V1_ADPCM_MIX_MAX*2];
@@ -20,6 +59,7 @@ static size_t drain(TheronV1AdpcmSchedule *s)
 }
 static void clock_test(void)
 {
+    check_advance_equivalence();
     TheronV1AdpcmSchedule s={0};
     assert(theron_v1_adpcm_schedule_advance(&s,1)==THERON_V1_ADPCM_ADVANCE_INVALID);
     assert(!theron_v1_adpcm_schedule_init(&s,0));

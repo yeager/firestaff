@@ -413,8 +413,12 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
     memset(baseline, 0, sizeof(baseline));
     memset(rendered, 0, sizeof(rendered));
     dungeon->raw_data[square_offset] = (uint8_t)(original_square & ~0x10);
+    /* The fixture mutates source data without a game tick. Invalidate the
+     * source-frame preview before each draw so both pages are rendered. */
+    view->csbAtariStSourceViewportValid = 0;
     M11_GameView_Draw(view, baseline, 320, 200);
     dungeon->raw_data[square_offset] = (uint8_t)original_square;
+    view->csbAtariStSourceViewportValid = 0;
     M11_GameView_Draw(view, rendered, 320, 200);
     matched = f0129_crop_matches_source(
         slot->pixels, slot->width, slot->height, palette_map,
@@ -489,21 +493,42 @@ static int audit_f31_native_object_pile_raster(
             return 0;
         }
     }
-    for (size_t i = 0; i < count; ++i) {
-        if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
-            overlays[i].map_x == MAP_X && overlays[i].map_y == MAP_Y) {
-            if (overlay_count >= EXPECTED_OBJECTS ||
-                overlays[i].thing != source_things[overlay_count] ||
-                overlays[i].object_pile_index != overlay_count ||
-                overlays[i].object_placement.sprite_depth_index != 1) {
-                fprintf(stderr,
-                    "F31 pile: source order/depth mismatch at object %d (thing=%04x pile=%d depth=%d)\n",
-                    overlay_count, overlays[i].thing,
-                    overlays[i].object_pile_index,
-                    overlays[i].object_placement.sprite_depth_index);
-                return 0;
+    {
+        /* ReDMCSB DUNVIEW.C F0124 calls F0115 with 0x3421 for
+         * this D1C corridor. F0115 visits relative cells 0,1,3,2,
+         * restarting the Thing chain and pile shift for each cell.
+         * The linked list itself need not be in painter order. */
+        static const int cell_order[4] = {0, 1, 3, 2};
+        int expected_order[EXPECTED_OBJECTS];
+        int expected_pile[EXPECTED_OBJECTS];
+        int expected_count = 0;
+        for (int cell = 0; cell < 4; ++cell) {
+            int pile = 0;
+            for (int i = 0; i < source_count; ++i) {
+                int relative = ((int)THING_GET_CELL(source_things[i]) -
+                                profile->runtime.party_dir) & 3;
+                if (relative != cell_order[cell]) continue;
+                expected_order[expected_count] = i;
+                expected_pile[expected_count++] = pile++;
             }
-            ++overlay_count;
+        }
+        if (expected_count != EXPECTED_OBJECTS) return 0;
+        for (size_t i = 0; i < count; ++i) {
+            if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
+                overlays[i].map_x == MAP_X && overlays[i].map_y == MAP_Y) {
+                if (overlay_count >= EXPECTED_OBJECTS ||
+                    overlays[i].thing != source_things[expected_order[overlay_count]] ||
+                    overlays[i].object_pile_index != expected_pile[overlay_count] ||
+                    overlays[i].object_placement.sprite_depth_index != 1) {
+                    fprintf(stderr,
+                        "F31 pile: source order/depth mismatch at object %d (thing=%04x pile=%d depth=%d)\n",
+                        overlay_count, overlays[i].thing,
+                        overlays[i].object_pile_index,
+                        overlays[i].object_placement.sprite_depth_index);
+                    return 0;
+                }
+                ++overlay_count;
+            }
         }
     }
     if (overlay_count != EXPECTED_OBJECTS) {
@@ -518,8 +543,12 @@ static int audit_f31_native_object_pile_raster(
     /* This authentic pile has no visible group overlays at the selected
      * pose, so the framebuffer difference isolates the native object pass. */
     dungeon->raw_data[square_offset] = (uint8_t)(original_square & ~0x10);
+    /* The fixture mutates source data without a game tick. Invalidate the
+     * source-frame preview before each draw so both pages are rendered. */
+    view->csbAtariStSourceViewportValid = 0;
     M11_GameView_Draw(view, baseline, 320, 200);
     dungeon->raw_data[square_offset] = (uint8_t)original_square;
+    view->csbAtariStSourceViewportValid = 0;
     M11_GameView_Draw(view, rendered, 320, 200);
     memcpy(expected, baseline, sizeof(expected));
 
@@ -576,7 +605,11 @@ static int audit_f31_native_object_pile_raster(
                 overlay->object_placement.sprite_viewport_w,
                 overlay->object_placement.sprite_viewport_h,
                 (int)asset->width, (int)asset->height)) return 0;
-        scale_index = overlay->object_placement.sprite_depth_index == 0
+        /* F0115 MEDIA671 uses native dimensions and no palette change
+         * for D1 front cells, including the final object in this pile. */
+        scale_index = overlay->object_placement.sprite_depth_index == 0 ||
+            (overlay->object_placement.sprite_depth_index == 1 &&
+             overlay->object_placement.sprite_relative_cell >= 2)
             ? -1
             : (overlay->object_placement.sprite_depth_index == 1 ||
                (overlay->object_placement.sprite_depth_index == 2 &&
@@ -616,9 +649,10 @@ static int audit_f31_native_object_pile_raster(
             overlay->object_placement.sprite_relative_cell);
         transparent_color = overlay->object_placement.sprite_transparent_color;
         flip = sprite_plan.use_mirror &&
-            (native_graphic == 498 || native_graphic == 563 ||
-             native_graphic == 578 || native_graphic == 580);
-        if (!palette_map || transparent_color < 0 || transparent_color > 255 ||
+            (native_graphic == 498 || native_graphic == 562 ||
+             native_graphic == 578);
+        if ((scale_index >= 0 && !palette_map) ||
+            transparent_color < 0 || transparent_color > 255 ||
             draw_width <= 0 || draw_height <= 0 ||
             destination_x < 0 || destination_y < 0 ||
             destination_x + draw_width > 320 ||
@@ -646,9 +680,10 @@ static int audit_f31_native_object_pile_raster(
                     x_accumulator += x_step;
                     if (source_x >= asset->width || source_y >= asset->height)
                         return 0;
-                    pixel = palette_map[asset->pixels[
+                    pixel = asset->pixels[
                         (size_t)source_y * asset->width +
-                        (size_t)source_x] & 0x0fu];
+                        (size_t)source_x] & 0x0fu;
+                    if (scale_index >= 0) pixel = palette_map[pixel];
                     if (pixel != (uint8_t)transparent_color) {
                         expected[screen_y * 320 + screen_x] = pixel;
                     }
@@ -736,7 +771,18 @@ int main(void)
      * direct dungeon start: drive the exact F31 program sequence and the
      * visible C004 Prison command before asking the boot probe for the live
      * F0435 state. */
-    for (tick = 0u; tick < 630u; ++tick) {
+    /* ANIMTW.EXP owns SWSH before TITLE.ANM. The deterministic probe
+     * advances its F0710 PCM wait on source VBlanks without requiring the
+     * host audio device to drain during this tight test loop. */
+    M11_GameView_SetBootProbeMode(&view, 1);
+    check(view.csbFmtownsSwooshActive && !view.csbFmtownsTitleBound,
+          "F31 startup begins with the source-owned SWSH");
+    for (tick = 0u; tick < 250u && view.csbFmtownsSwooshActive; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    check(!view.csbFmtownsSwooshActive && view.csbFmtownsTitleBound,
+          "F31 SWSH reaches TITLE.ANM");
+    for (tick = 0u; tick < 630u && view.csbFmtownsTitleBound; ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
     }
     for (tick = 0u; tick < 80u &&
@@ -746,17 +792,58 @@ int main(void)
     check(view.csbFmtownsSwitchBound &&
               view.csbFmtownsSwitchVblanksRemaining == 0u,
           "TITLE.ANM reaches the ready source-owned SWITCHTW page");
+    M11_GameView_SetBootProbeMode(&view, 0);
     check(M11_GameView_HandlePointerButton(&view, 52, 110,
                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW &&
               view.csbFmtownsGameHandoffReceipt.valid &&
               view.csbState.startup_entrance_active,
           "SWITCHTW Game enters the selected language-owned CHTWE/CHTWJ route");
-    check(M11_GameView_HandlePointerButton(&view, 250, 50,
+    check(view.csbFmtownsGameHandoffReceipt.credits_palette_verified &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][0] == 0x33 &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][1] == 0x1b &&
+              view.csbFmtownsGameHandoffReceipt.credits_palette_rgb6[1][2] == 0x0b,
+          "F31 credits palette 27 is bound from the original executable");
+    check(M11_GameView_HandlePointerButton(&view, 248, 186,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW &&
+              view.csbState.startup_entrance_credits_active,
+          "F31 C411 opens the original credits page");
+    {
+        uint8_t original_credits[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int decoded = csb_v1_fmtowns_graphics_decode_item(
+            view.assetLoader.csbFmtownsData,
+            (size_t)view.assetLoader.csbFmtownsDataSize, 5u,
+            original_credits, sizeof(original_credits), &receipt);
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        check(decoded && receipt.valid && receipt.width == 320 &&
+                  receipt.height == 200 &&
+                  memcmp(framebuffer, original_credits, sizeof(original_credits)) == 0,
+              "F31 F0442 presents the complete original C005 raster");
+    }
+    check(M11_GameView_HandlePointerButton(&view, 0, 0,
+                                           DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+              M11_GAME_INPUT_REDRAW &&
+              !view.csbState.startup_entrance_credits_active,
+          "F31 F0442 dismisses credits with either mouse button");
+    /* C696 C407/C434 differ between CHTWE and CHTWJ. Verify the
+     * actual input boundary before entering the MINI.DAT handoff. */
+    check(M11_GameView_HandlePointerButton(&view, 244, japanese ? 41 : 44,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_IGNORED &&
+              !view.csbState.startup_entrance_opening_active,
+          "F31 C004 ignores the row above the native Enter box");
+    check(M11_GameView_HandlePointerButton(&view, 243, japanese ? 107 : 110,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_RETURN_TO_MENU &&
+              !view.csbState.startup_entrance_opening_active,
+          "F31 C004 routes the native Quit box to the launcher");
+    check(M11_GameView_HandlePointerButton(&view, 244, japanese ? 42 : 45,
                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW &&
               view.csbState.startup_entrance_opening_active,
-          "C004 Prison command starts the native F31 entrance transition");
+          "C004 native Enter edge starts the F31 entrance transition");
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);

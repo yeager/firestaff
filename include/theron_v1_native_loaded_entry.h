@@ -1,6 +1,27 @@
 #ifndef THERON_V1_NATIVE_LOADED_ENTRY_H
 #define THERON_V1_NATIVE_LOADED_ENTRY_H
 #include "theron_v1_scene_cold_host.h"
+#include "theron_v1_host_audio_clock_bridge.h"
+
+/* Resumable device-clocked $372E TIA. Zero-initialize before first use.
+ * A FRAME does not complete the instruction or permit IRQ sampling. */
+typedef struct {
+    uint16_t src;
+    unsigned len,index,ratio,phase;
+    uint64_t left;
+    TheronV1ColdCpu cpu;
+    uint8_t mpr[8],byte;
+    bool active;
+} TheronV1NativeLoadedTia;
+typedef enum {
+    THERON_NATIVE_TIA_ERROR=-1, THERON_NATIVE_TIA_STEP,
+    THERON_NATIVE_TIA_FRAME, THERON_NATIVE_TIA_DONE
+} TheronV1NativeTiaResult;
+bool theron_v1_native_loaded_tia_begin(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned master_per_cycle);
+TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
+    TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
+    TheronV1HostAudioClockBridge *,uint64_t boundary_budget);
 
 typedef enum {
     THERON_LOADED_ENTRY_INVALID=-1,

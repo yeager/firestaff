@@ -92,7 +92,7 @@ static uint32_t replica_rand(void)
 
 static uint16_t replica_rand16(uint16_t n)
 {
-    return n == 0 ? 0 : (uint16_t)(replica_rand() % n);
+    return n == 0 ? 0 : (uint16_t)((uint16_t)replica_rand() % n);
 }
 
 #define TEST_AI_GLOP 24

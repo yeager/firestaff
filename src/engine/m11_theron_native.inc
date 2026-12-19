@@ -1,6 +1,7 @@
 /* M11 host ownership for the native Theron machine. Included by
  * m11_game_view.c after the palette helper. */
 #include "m11_theron_native.h"
+#include "m11_theron_native_clock.h"
 #include "theron_v1_cd_toc.h"
 #include "theron_v1_native_zip.h"
 #include "theron_v1_native_jp_zip.h"
@@ -29,9 +30,10 @@ typedef struct {
     uint64_t backup_changed_ns, backup_attempt_ns;
     bool backup_exists, backup_ready;
     SDL_AudioStream *stream;
-    uint64_t epoch_ns,deadline_ns,native_frames;
+    M11TheronNativeClock clock;
+    uint64_t deadline_ns,native_frames;
     uint8_t open_bus;
-    bool started,frame_waiting,stopped,debug_game_started;
+    bool frame_waiting,stopped,debug_game_started,stream_paused;
 } M11_TheronNativeOwner;
 
 static bool m11_theron_native_read(void *ctx,uint32_t a,uint8_t *v)
@@ -62,12 +64,15 @@ static uint8_t *m11_theron_native_load(const char *path,size_t *size)
 static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
 {
     if (!o || !o->backup_ready || !o->backup) return;
+    uint8_t committed[THERON_NATIVE_BRAM_BYTES];
+    if (!theron_v1_native_frontend_committed_bram(o->session,committed,sizeof committed))
+        return;
     uint64_t now=SDL_GetTicksNS();
-    if (memcmp(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES)) {
-        memcpy(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
+    if (memcmp(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES)) {
+        memcpy(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES);
         o->backup_changed_ns=now;
     }
-    if (!memcmp(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES) ||
+    if (!memcmp(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES) ||
         (!closing && (now-o->backup_changed_ns<UINT64_C(1000000000) ||
          (o->backup_attempt_ns && now-o->backup_attempt_ns<UINT64_C(1000000000))))) return;
     o->backup_attempt_ns=now;
@@ -75,11 +80,11 @@ static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
     bool exists=false;
     if (!theron_v1_native_bram_load(o->save_path,disk,&exists) ||
         exists!=o->backup_exists || (exists && memcmp(disk,o->saved_backup,sizeof disk)) ||
-        !theron_v1_native_bram_store(o->save_path,o->backup)) {
+        !theron_v1_native_bram_store(o->save_path,committed)) {
         fprintf(stderr,"Theron: could not safely save backup RAM\n");
         return;
     }
-    memcpy(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
+    memcpy(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES);
     o->backup_exists=true;
 }
 static void m11_theron_native_close(M11_TheronNativeOwner *o)
@@ -97,7 +102,8 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
     free(o);
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
-    const char *path,const char *md5,const char *cue,const char *data_dir)
+    const char *path,const char *md5,const char *cue,const char *data_dir,
+    const char *save_path)
 {
     if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
     bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
@@ -197,15 +203,32 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     o->viewport=calloc(1,sizeof *o->viewport);
     if (!o->ram || !o->cd || !o->backup || !o->viewport ||
         !theron_vp_init(o->viewport)) goto fail;
-    char user_dir[FSP_PATH_MAX],save_dir[FSP_PATH_MAX];
-    if (!FSP_GetUserDataDir(user_dir,sizeof user_dir) ||
-        !FSP_JoinPath(save_dir,sizeof save_dir,user_dir,"saves/theron") ||
-        !FSP_JoinPath(o->save_path,sizeof o->save_path,save_dir,
-            jp ? "theron-native-jp.bram" : "theron-native-us.bram") ||
-        !FSP_CreateDirectoryRecursive(save_dir)) goto fail;
+    if (save_path && *save_path) {
+        int n=snprintf(o->save_path,sizeof o->save_path,"%s",save_path);
+        if (n<0 || (size_t)n>=sizeof o->save_path) goto fail;
+    } else {
+        char user_dir[FSP_PATH_MAX],save_dir[FSP_PATH_MAX];
+        if (!FSP_GetUserDataDir(user_dir,sizeof user_dir) ||
+            !FSP_JoinPath(save_dir,sizeof save_dir,user_dir,"saves/theron") ||
+            !FSP_JoinPath(o->save_path,sizeof o->save_path,save_dir,
+                jp ? "theron-native-jp.bram" : "theron-native-us.bram") ||
+            !FSP_CreateDirectoryRecursive(save_dir)) goto fail;
+    }
     o->backup_lock=theron_v1_native_bram_lock(o->save_path);
     if (!o->backup_lock ||
         !theron_v1_native_bram_load(o->save_path,o->backup,&o->backup_exists)) goto fail;
+    if (save_path && *save_path && o->backup_exists) {
+        Theron_V1PceBramReceipt receipt;
+        if (theron_v1_pce_bram_classify(o->backup,
+                THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
+            !receipt.save_record_layout_proven || !receipt.selected_slot_layout_proven ||
+            !receipt.save_body_layout_proven ||
+            (!receipt.save_body_campaign_valid && receipt.serialized_campaign_byte!=0u) ||
+            !receipt.save_slot_tail_unconsumed_padding) {
+            fprintf(stderr,"Theron: invalid native backup RAM supplied with --save\n");
+            goto fail;
+        }
+    }
     memcpy(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     memcpy(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     o->backup_ready=true;
@@ -356,17 +379,38 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
             (unsigned)s.cpu.p,(unsigned)s.cpu.sp);
         for (unsigned i=0;i<8;i++) fprintf(stderr,"%s%02x",i ? "," : "",(unsigned)s.mpr[i]);
     } else fprintf(stderr," CPU=unavailable");
+    uint8_t stack[16];
+    if (theron_v1_native_frontend_debug_stack(session,stack,sizeof stack)) {
+        fprintf(stderr," stack=");
+        for (size_t i=0;i<sizeof stack;i++) fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
+    }
     fputc('\n',stderr);
 }
 
 bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
 {
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
-    if (!o || o->stopped || v->pauseReasons || v->graphicsPopupActive) return false;
+    if (!o || o->stopped) return false;
     uint64_t now=SDL_GetTicksNS();
-    if (!o->started) { o->epoch_ns=now; o->started=true; }
+    bool paused=v->pauseReasons || v->graphicsPopupActive;
+    if (o->stream && o->stream_paused!=paused) {
+        bool ok=paused ? SDL_PauseAudioStreamDevice(o->stream) :
+            SDL_ResumeAudioStreamDevice(o->stream);
+        if (ok) {
+            o->stream_paused=paused;
+            if (v->debugMovementTraceEnabled)
+                fprintf(stderr,"firestaff: theron-native-audio paused=%d\n",(int)paused);
+        }
+        else {
+            fprintf(stderr,"Theron: audio pause state unavailable: %s\n",SDL_GetError());
+            SDL_DestroyAudioStream(o->stream);
+            o->stream=NULL;
+        }
+    }
+    if (!m11_theron_native_clock_update(&o->clock,now,paused)) return false;
+    theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
     if (o->frame_waiting) {
-        if (now-o->epoch_ns<o->deadline_ns) return false;
+        if (now-o->clock.epoch_ns<o->deadline_ns) return false;
         if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return true; }
         o->frame_waiting=false;
     }
@@ -390,7 +434,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
             if (v->debugMovementTraceEnabled && o->native_frames%120u==0) {
                 fprintf(stderr,"firestaff: theron-native-rate frames=%llu master=%llu wall-ns=%llu\n",
                     (unsigned long long)o->native_frames,(unsigned long long)master,
-                    (unsigned long long)(SDL_GetTicksNS()-o->epoch_ns));
+                    (unsigned long long)(SDL_GetTicksNS()-o->clock.epoch_ns));
             }
             o->deadline_ns=(master/THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)+
                 (master%THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)/THERON_V1_MASTER_HZ_NUM;

@@ -19,6 +19,7 @@
  */
 
 #include <stdint.h>
+#include "dm2_v1_adjust_skills_pc34_compat.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 
@@ -261,51 +262,6 @@ int32_t dm2_v1_hero_2c1d_135d(
     int hero_idx, uint16_t body_item_slot[6], uint16_t hand_item[2],
     int is_used, uint32_t body_flag,
     const DM2_V1_DefenseCallbacks *cb, void *ctx);
-
-/* ---- DM2_ADJUST_SKILLS (c_hero.cpp:1166) ----
- * Grant experience to a hero's skill (or skill-group), applying a
- * time-window halving/doubling around a global exp-scale window,
- * scaling by the current dbspec exp multiplier, adding it to both the
- * sub-skill and (if a sub-skill) the parent skill-group, then looping
- * "level up" passes while the new level exceeds the loop count: each
- * pass rolls ability/HP/stamina/MP gains (varying by skill group 0-3:
- * fighter/ninja/priest/wizard) and clamps maxHP<=999, maxStamina<=9999,
- * maxMP<=900. Returns the resulting skill level. */
-typedef struct {
-    int32_t (*get_gametick)(void *ctx);
-    int32_t (*get_exp_window_tick)(void *ctx); /* ddat.v1d26a4 */
-    int16_t (*get_exp_scale)(void *ctx);       /* ddat.v1e03c0->w_0c >> 12 */
-    int16_t (*get_skill_lv)(void *ctx, int hero_idx, int skill_group, int with_bonus);
-    int16_t (*get_skill_exp)(void *ctx, int hero_idx, int skill_id);
-    void (*add_skill_exp)(void *ctx, int hero_idx, int skill_id, int32_t amount);
-    int (*random_bit)(void *ctx);
-    /* SKProject c_random.cpp::DM2_RANDDIR: advances the shared LCG and
-     * returns the next state shifted right eight bits, masked to 0..3.
-     * Required for both wizard/priest maximum-mana and antimagic jitter. */
-    int (*random_dir)(void *ctx);
-    int16_t (*get_max_hp)(void *ctx, int hero_idx);
-    void (*set_max_hp)(void *ctx, int hero_idx, int16_t v);
-    int16_t (*get_max_stamina)(void *ctx, int hero_idx);
-    void (*set_max_stamina)(void *ctx, int hero_idx, int16_t v);
-    int16_t (*get_max_mp)(void *ctx, int hero_idx);
-    void (*set_max_mp)(void *ctx, int hero_idx, int16_t v);
-    void (*add_ability_max)(void *ctx, int hero_idx, int ability, int16_t delta);
-    void (*mark_hero_dirty)(void *ctx, int hero_idx);
-    void (*display_level_up_hint)(void *ctx, int hero_idx, int skill_group);
-    /* DM2_RAND16(max): source range is [0, max). */
-    uint16_t (*rand16)(void *ctx, uint16_t max);
-    int16_t (*get_current_stamina)(void *ctx, int hero_idx);
-} DM2_V1_AdjustSkillsCallbacks;
-
-int32_t dm2_v1_adjust_skills(
-    int hero_idx, int32_t skill_id, int32_t exp_gain,
-    const DM2_V1_AdjustSkillsCallbacks *cb, void *ctx);
-
-/* SPX v4 variant (skchamp.cpp:843): the combat-double window is 25 ticks
- * and stamina growth is based on current stamina. */
-int32_t dm2_v1_adjust_skills_spx_v4(
-    int hero_idx, int32_t skill_id, int32_t exp_gain,
-    const DM2_V1_AdjustSkillsCallbacks *cb, void *ctx);
 
 /* ---- DM2_WOUND_PLAYER (c_hero.cpp:1496) ----
  * Queue damage against a hero (does not touch curHP directly — actual

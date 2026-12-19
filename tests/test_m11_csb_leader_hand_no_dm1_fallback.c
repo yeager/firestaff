@@ -646,8 +646,8 @@ static void check_amiga_scroll_panel(void)
           "draw action-hand scroll");
     check(frame[85*320+80] == 3 && frame[85*320+81] == 0xee,
           "C023 transparent red");
-    check(frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
-          frame[110*320+161] == 0 && frame[110*320+162] == 15,
+    check(frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
+          frame[122*320+161] == 0 && frame[122*320+162] == 15,
           "C560 centered A/B glyphs use black on white, seven-pixel leading");
     /* F0168 G0255 entry 9 emits 0x7f. F0340 subtracts 96, yielding
      * native font glyph 31. The byte is not a terminator. */
@@ -655,8 +655,8 @@ static void check_amiga_scroll_panel(void)
     write_u16(raw + 42, (0u << 10) | (31u << 5));
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[103*320+161] == 0 && frame[103*320+162] == 15 &&
-          frame[110*320+161] == 0,
+          frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
+          frame[122*320+161] == 0,
           "F0168 escape 30,9 draws F0340 native glyph 31");
     write_u16(raw + 40, (28u << 5) | 1u);
     write_u16(raw + 42, 31u << 10);
@@ -667,7 +667,7 @@ static void check_amiga_scroll_panel(void)
     view->v1EyePressActive = 1;
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[103*320+161] == 0, "eye-held scroll uses native panel");
+          frame[115*320+161] == 0, "eye-held scroll uses native panel");
     view->v1EyePressActive = 0;
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = scroll;
     profile->runtime.party_dir = 1;
@@ -680,12 +680,12 @@ static void check_amiga_scroll_panel(void)
     write_u16(raw + 44, (12u << 10) | (4u << 5) | 31u);
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[107*320+140] == 0,
+          frame[119*320+140] == 0,
           "F0805 resolves the adjacent Screamer before centering");
     raw[69] &= (unsigned char)~0x10u;
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-          frame[107*320+131] == 0,
+          frame[119*320+131] == 0,
           "F0805 substitutes NO CREATURE for an empty square");
     {
         unsigned char language[512];
@@ -701,7 +701,7 @@ static void check_amiga_scroll_panel(void)
         raw[69] |= 0x10u;
         memset(frame, 0xee, sizeof(frame));
         check(m11_csb_draw_amiga_scroll_panel(view, profile, frame, 320, 200) &&
-              frame[107*320+149] == 0,
+              frame[119*320+149] == 0,
               "F0805 uses the selected Amiga C700 creature name");
     }
     {
@@ -850,7 +850,7 @@ static void check_amiga_object_description(void)
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
           frame[85*320+80] == 3 && frame[87*320+106] == 4 &&
-          frame[94*320+111] == 6 && frame[97*320+134] == 13 && frame[88*320+108] == 13,
+          frame[94*320+111] == 6 && frame[98*320+134] == 13 && frame[116*320+108] == 13,
           "F0342 native panel, circle, name and F0335 weight");
     /* F0033 selects compass icon 0..3 from the party direction.
      * F0342 prints facing before weight, each at the C556 cursor. */
@@ -860,8 +860,8 @@ static void check_amiga_object_description(void)
         strcpy(profile->runtime.object_names[dir], "COMPASS");
         memset(frame, 0xee, sizeof(frame));
         check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-              frame[88*320+108] == 13 && frame[88*320+186] == 13 &&
-              frame[95*320+108] == 13,
+              frame[116*320+108] == 13 && frame[116*320+186] == 13 &&
+              frame[123*320+108] == 13,
               "F0342 compass facing and weight rows");
     }
     /* F0342 reads the two-bit waterskin charge for four distinct
@@ -880,8 +880,8 @@ static void check_amiga_object_description(void)
             write_u16(raw+34, subtype | (charge << 14));
             memset(frame, 0xee, sizeof(frame));
             check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                  frame[88*320+108] == 13 && frame[88*320+114+second_pixel] == 13 &&
-                  frame[95*320+108] == 13, "F0342 waterskin fullness and weight");
+                  frame[116*320+108] == 13 && frame[116*320+114+second_pixel] == 13 &&
+                  frame[123*320+108] == 13, "F0342 waterskin fullness and weight");
         }
     }
     /* F0342 selects the champion by the bones' two-bit charge. */
@@ -905,7 +905,7 @@ static void check_amiga_object_description(void)
                 write_u16(raw+34, (unsigned)subtype | ((unsigned)i << 14));
                 memset(frame, 0xee, sizeof(frame));
                 check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                      frame[97*320+134+i] == 13,
+                      frame[98*320+134+i] == 13,
                       "F0342 named bones panel");
             }
             {
@@ -926,9 +926,64 @@ static void check_amiga_object_description(void)
                 write_u16(raw+34, (unsigned)subtype);
                 memset(frame, 0xee, sizeof(frame));
                 check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                      frame[97*320+136] == 13 && frame[97*320+152] == 13,
+                      frame[98*320+136] == 13 && frame[98*320+152] == 13,
                       "F0342 French puts object before champion");
             }
+        }
+    }
+    /* F0342 adds the priest power glyph except for C163 and prints
+     * F0336's consumable attribute before the F0335 weight. */
+    {
+        unsigned short potion = THING_TYPE_POTION << 10;
+        int potion_icon = -1;
+        dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+        dungeon.thing_data_bases[THING_TYPE_POTION] = 32;
+        for (unsigned subtype = 0; subtype <= 15; ++subtype) {
+            write_u16(raw + 34, 120u | (subtype << 8));
+            potion_icon = csb_v1_runtime_object_icon_index(&profile->runtime, potion);
+            if (potion_icon >= 148 && potion_icon != 163 &&
+                (csb_v1_runtime_object_allowed_slots(&profile->runtime, potion) & 1u)) break;
+            potion_icon = -1;
+        }
+        check(potion_icon >= 0, "find native consumable potion");
+        if (potion_icon >= 0) {
+            DM1_V1_ObjectIconSourceZonePc34 zone;
+            strcpy(profile->runtime.object_names[potion_icon], "ROS POTION");
+            profile->runtime.party_state_valid = 1;
+            profile->runtime.party_state.ChampionCount = 1;
+            profile->runtime.party_state.Champions[0].SkillExperienceValid = 1;
+            profile->runtime.party_state.Champions[0].SkillExperience[2] = 500;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_NECK] = THING_NONE;
+            view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+            view->world.party.championCount = 1;
+            view->world.party.champions[0].present = 1;
+            view->dm1InventoryChampionOrdinal = 1;
+            profile->runtime.party_state.LeaderHandThing = potion;
+            view->leaderHandThing = potion;
+            view->v1ObjectDescriptionThing = potion;
+            font['b'] = 0x10;
+            check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+                  "install potion power glyph");
+            if (dm1_v1_object_icon_source_zone_pc34(potion_icon, &zone)) {
+                int w = zone.x + zone.w, h = zone.y + zone.h;
+                unsigned char *atlas = malloc((size_t)w * (size_t)h);
+                if (atlas) {
+                    memset(atlas, 6, (size_t)w * (size_t)h);
+                    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                        zone.graphic_index, atlas, w, h), "install potion atlas");
+                    free(atlas);
+                }
+            }
+            memset(frame, 0xee, sizeof(frame));
+            /* C506 anchors at x=134, y=65. F0648/F0644 draw
+             * the power glyph at y=98. F0342 sets the F0335
+             * baseline to 87, giving the attribute top y=116. */
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                  frame[98*320+134] == 13 && frame[98*320+134+11*6] == 13 &&
+                  frame[116*320+108] == 13 &&
+                  frame[123*320+108] == 13,
+                  "F0342 potion power, consumable and weight use native rows");
         }
     }
     view->v1EyePressActive = 0;

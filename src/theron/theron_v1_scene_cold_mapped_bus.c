@@ -28,9 +28,27 @@ bool theron_v1_scene_cold_bus_set_mpr(TheronV1SceneColdMappedBus *bus,
     return true;
 }
 
+bool theron_v1_scene_cold_bus_track_backup(TheronV1SceneColdMappedBus *bus,
+    uint8_t *snapshot,size_t size)
+{
+    if (!bus || !bus->bound || bus->backup_enabled || bus->backup_committed ||
+        !snapshot || size<THERON_COLD_BUS_BACKUP_BYTES ||
+        snapshot==bus->storage.backup_ram) return false;
+    memcpy(snapshot,bus->storage.backup_ram,THERON_COLD_BUS_BACKUP_BYTES);
+    bus->backup_committed=snapshot;
+    bus->backup_dirty=false;
+    return true;
+}
+
 bool theron_v1_scene_cold_bus_set_backup(TheronV1SceneColdMappedBus *bus, bool enabled)
 {
     if (!bus || !bus->bound) return false;
+    if (bus->backup_enabled && !enabled && bus->backup_dirty) {
+        if (bus->backup_committed)
+            memcpy(bus->backup_committed,bus->storage.backup_ram,
+                THERON_COLD_BUS_BACKUP_BYTES);
+        bus->backup_dirty=false;
+    }
     bus->backup_enabled=enabled;
     return true;
 }
@@ -85,7 +103,11 @@ bool theron_v1_scene_cold_bus_write(TheronV1SceneColdMappedBus *bus,
         if (bus->validity) establish(bus->validity->cd_known,index);
     }
     else if (bank==0xf7u) {
-        if (bus->backup_enabled && offset<2048u) bus->storage.backup_ram[offset]=value;
+        if (bus->backup_enabled && offset<2048u &&
+            bus->storage.backup_ram[offset]!=value) {
+            bus->storage.backup_ram[offset]=value;
+            bus->backup_dirty=true;
+        }
     } else if (bank>=0xf8u && bank<=0xfbu) {
         bus->storage.main_ram[offset]=value;
         if (bus->validity) establish(bus->validity->main_known,offset);

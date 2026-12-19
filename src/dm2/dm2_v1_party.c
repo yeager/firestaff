@@ -129,16 +129,16 @@ int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value) {
  * Deterministic: caller provides RNG values. */
 int dm2_v1_hero_use_luck_raw(
     DM2_V1_Hero *hero, int16_t input,
-    int randbit, int16_t rand16_ability, int16_t rand16_luck)
+    int randbit, int16_t rand16_100,
+    int16_t rand16_luck_aura, uint32_t rand24_luck_roll)
 {
-    if (randbit) {
-        if ((rand16_ability % 100) > input)
-            return 1;
-    }
+    if (randbit && rand16_100 > input)
+        return 1;
 
     int16_t adj = dm2_v1_hero_get_adj_ability1_raw(
-        hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck);
-    int result = ((rand16_luck % (2 * adj)) > input) ? 1 : 0;
+        hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck_aura);
+    int result = ((int32_t)(rand24_luck_roll % (uint32_t)(2 * adj)) >
+                  (int32_t)input) ? 1 : 0;
 
     int16_t w2 = dm2_between_value(10, 220,
         dm2_v1_hero_get_adj_ability1_raw(hero, DM2_ABILITY_LUCK, DM2_MAX, 0));
@@ -288,14 +288,28 @@ void dm2_v1_hero_adjust_hand_cooldown(
     }
 }
 
+/* skproject c_party::get_player_weight (c_hero.cpp:186-194). */
+int16_t dm2_v1_hero_get_player_weight_raw(
+    const DM2_V1_Hero *hero, int16_t carried_weight,
+    int is_event_hero, int16_t held_item_weight)
+{
+    if (!hero || hero->curHP == 0)
+        return 0;
+    if (!is_event_hero)
+        return carried_weight;
+    return (int16_t)((uint16_t)carried_weight +
+                     (uint16_t)held_item_weight);
+}
+
 /* skproject DM2_USE_DEXTERITY_ATTRIBUTE (c_hero.cpp:2026)
  * Deterministic: caller provides RNG values (rand & 0x7 each). */
 int16_t dm2_v1_hero_use_dexterity_attribute_raw(
     DM2_V1_Hero *hero, int16_t carried_weight, int16_t max_load,
-    int sleep_flag, int16_t rand7_1, int16_t rand7_2, int16_t rand7_3)
+    int sleep_flag, int16_t rand16_ability,
+    int16_t rand7_1, int16_t rand7_2, int16_t rand7_3)
 {
     int16_t dex = dm2_v1_hero_get_adj_ability1_raw(
-        hero, DM2_ABILITY_DEXTERITY, DM2_CUR, 0);
+        hero, DM2_ABILITY_DEXTERITY, DM2_CUR, rand16_ability);
     int16_t r2 = (int16_t)(rand7_1 + dex);
     int32_t product = (int32_t)((int16_t)(r2 / 2)) * (int32_t)carried_weight;
     int32_t load = (int32_t)max_load;

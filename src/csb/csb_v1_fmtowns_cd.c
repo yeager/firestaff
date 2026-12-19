@@ -176,8 +176,18 @@ int csb_v1_fmtowns_cd_extract(const uint8_t *bin_data, size_t bin_size,
     if (!bin_data || !entry || !out_buf || out_buf_size < entry->size)
         return -1;
 
-    /* Detect raw vs cooked based on bin size vs sector count */
-    is_raw = (bin_size > entry->lba * (size_t)RAW);
+    /* The directory entry's LBA does not identify the sector format.
+     * Use the same volume descriptor signature as the directory parser. */
+    {
+        const uint8_t *pvd = sector_data(bin_data, bin_size,
+                                         CSB_FMTOWNS_CD_PVD_SECTOR, 1);
+        is_raw = pvd && pvd[0] == 1 && memcmp(pvd + 1, "CD001", 5) == 0;
+        if (!is_raw) {
+            pvd = sector_data(bin_data, bin_size, CSB_FMTOWNS_CD_PVD_SECTOR, 0);
+            if (!pvd || pvd[0] != 1 || memcmp(pvd + 1, "CD001", 5) != 0)
+                return -1;
+        }
+    }
 
     remaining = entry->size;
     lba = entry->lba;

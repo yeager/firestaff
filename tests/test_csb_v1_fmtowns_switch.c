@@ -50,6 +50,57 @@ static void test_switch_vblank_clock(void)
           "SWITCHTW completes once after sixty VBlanks");
 }
 
+static void test_switch_input_boundaries(void)
+{
+    /* ReDMCSB SWITCH.C F2279 registers inclusive bitmap bounds.
+     * The four G4169-G4173 bitmaps use the source positions and sizes. */
+    static const unsigned boxes[4][4] = {
+        {52u, 15u, 51u, 38u}, {57u, 59u, 42u, 40u},
+        {47u, 105u, 62u, 39u}, {50u, 150u, 55u, 31u}
+    };
+    CSB_V1_FmtownsSwitchReceipt receipt;
+    CSB_V1_FmtownsSwitchInputReceipt click;
+    size_t index;
+    int language;
+    memset(&receipt, 0, sizeof(receipt));
+    receipt.valid = 1;
+    for (index = 0u; index < 4u; ++index) {
+        receipt.buttons[index].x = (uint16_t)boxes[index][0];
+        receipt.buttons[index].y = (uint16_t)boxes[index][1];
+        receipt.buttons[index].width = (uint16_t)boxes[index][2];
+        receipt.buttons[index].height = (uint16_t)boxes[index][3];
+    }
+    for (language = 0; language < 2; ++language) {
+        for (index = 0u; index < 4u; ++index) {
+            int16_t x = (int16_t)boxes[index][0];
+            int16_t y = (int16_t)boxes[index][1];
+            int16_t right = (int16_t)(x + boxes[index][2] - 1u);
+            int16_t bottom = (int16_t)(y + boxes[index][3] - 1u);
+            CSB_V1_FmtownsSwitchLanguage lang =
+                (CSB_V1_FmtownsSwitchLanguage)language;
+            CHECK(csb_v1_fmtowns_switch_route_click(&receipt, lang, x, y, 1, &click) &&
+                  click.valid && click.button_index == index,
+                  "top-left source button pixel is active");
+            CHECK(csb_v1_fmtowns_switch_route_click(&receipt, lang, right, bottom, 1, &click) &&
+                  click.valid && click.button_index == index,
+                  "bottom-right source button pixel is active");
+            CHECK(click.action == (index == 3u ? CSB_FMTOWNS_SWITCH_ACTION_TOGGLE_LANGUAGE :
+                  (CSB_V1_FmtownsSwitchAction)(index + 1u)) &&
+                  click.source_exit_status == (index == 3u ? 0u :
+                      index + 1u + (lang == CSB_FMTOWNS_SWITCH_ENGLISH ? 3u : 0u)),
+                  "source button action and exit status match the language");
+            CHECK(!csb_v1_fmtowns_switch_route_click(&receipt, lang, right + 1, bottom, 1, &click) &&
+                  !csb_v1_fmtowns_switch_route_click(&receipt, lang, x, bottom + 1, 1, &click) &&
+                  !csb_v1_fmtowns_switch_route_click(&receipt, lang, x, y, 0, &click),
+                  "outside pixels and button release do not activate");
+        }
+    }
+    receipt.valid = 0;
+    CHECK(!csb_v1_fmtowns_switch_route_click(&receipt, CSB_FMTOWNS_SWITCH_ENGLISH,
+                                             52, 15, 1, &click) && !click.valid,
+          "unbound switch rejects input");
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc == 2 ? argv[1] : getenv("FIRESTAFF_CSB_FMTOWNS_SWITCH");
@@ -68,7 +119,13 @@ int main(int argc, char **argv)
     int packed_launch = 0;
 
     test_switch_vblank_clock();
+    test_switch_input_boundaries();
     if (failed) return 1;
+    if (argc == 2 && strcmp(argv[1], "--input-only") == 0) {
+        printf("csb_v1_fmtowns_switch input: %d/%d assertions passed\n",
+               passed, passed + failed);
+        return 0;
+    }
     memset(&launch, 0, sizeof(launch));
 
     /* The native CLI and M11 real-media tests already use this selected F31

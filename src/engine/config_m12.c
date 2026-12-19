@@ -283,7 +283,8 @@ void M12_Config_SetDefaults(M12_Config* config) {
     config->csbAmiga35LanguageIndex = -1;
     config->graphicsIndex = 0;
     config->rendererBackendIndex = 0;
-    config->windowModeIndex = 1;
+    /* Open new installs in desktop-resolution fullscreen. */
+    config->windowModeIndex = 2;
     config->scaleModeIndex = 4;
     config->displayAspectMode = 2; /* content-native aspect */
     config->integerScaling = 0; /* smooth FIT for full-window content */

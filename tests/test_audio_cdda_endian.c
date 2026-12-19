@@ -93,6 +93,27 @@ static void test_original_cdda_gain_if_selected(void)
     puts("PASS: original FM Towns CDDA obeys live master/music gain and preserves paused PCM");
 }
 
+static void test_source_cdda_gain(void)
+{
+    M11_AudioState audio;
+    SDL_AudioStream *stream;
+    assert(SDL_setenv_unsafe("SDL_AUDIODRIVER", "dummy", 1) == 0);
+    assert(M11_Audio_Init(&audio));
+    assert(audio.cddaStream);
+    stream = (SDL_AudioStream *)audio.cddaStream;
+    assert(M11_Audio_SetVolumes(&audio, 64, 128, 32, 128));
+    assert(M11_Audio_SetCddaSourceVolume(&audio, 50));
+    assert(SDL_GetAudioStreamGain(stream) == 0.0625f);
+    assert(M11_Audio_SetVolumes(&audio, 128, 128, 64, 128));
+    assert(SDL_GetAudioStreamGain(stream) == 0.25f);
+    assert(M11_Audio_SetCddaSourceVolume(&audio, -1));
+    assert(SDL_GetAudioStreamGain(stream) == 0.0f);
+    assert(M11_Audio_SetCddaSourceVolume(&audio, 101));
+    assert(SDL_GetAudioStreamGain(stream) == 0.5f);
+    M11_Audio_Shutdown(&audio);
+    puts("PASS: source CDDA gain composes with user volume");
+}
+
 static void test_cdda_repeat_on_dummy_device(const uint8_t *pcm,
                                              size_t pcm_size)
 {
@@ -140,6 +161,7 @@ int main(void)
     assert(M11_Audio_ConvertRedBookPcmToS16Le(red_book, s16le, 6u) == 0);
 
     puts("PASS: original FM Towns CD-DA sample bytes reach SDL S16LE intact");
+    test_source_cdda_gain();
     test_original_cdda_gain_if_selected();
     return 0;
 }

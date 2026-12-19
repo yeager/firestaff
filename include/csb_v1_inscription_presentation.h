@@ -73,6 +73,11 @@ int csb_v1_media720_f0635_amiga_entrance_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
 
+/* COORD.C F0635/F0788 for the F31 C430/C431 doors and C432 viewport. */
+int csb_v1_media720_f0635_entrance_origin(
+    const uint8_t *layout, size_t size, int big_endian, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 /* CHAMDRAW.C F0287 resolves the native C195..C206 bar zones.
  * Screen-space rectangle and bottom-up colored height, in pixels. */
 int csb_v1_media720_f0287_bar(const uint8_t *layout, size_t size, int big_endian,
@@ -460,5 +465,10 @@ typedef struct CSB_V1_F31HandNameGeometry {
 } CSB_V1_F31HandNameGeometry;
 int csb_v1_media720_f31_hand_name_geometry(const uint8_t *layout, size_t size,
     int big_endian, CSB_V1_F31HandNameGeometry *out);
+
+/* F31 C407/C434/C411 primary entrance mouse commands, resolved from native
+ * C696 layout records. Returns 200, 216 or 203 for a hit, zero otherwise. */
+int csb_v1_fmtowns_entrance_primary_command_at_point(
+    const uint8_t *layout, size_t size, int x, int y);
 
 #endif

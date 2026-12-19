@@ -38,7 +38,7 @@ static uint16_t rd16le(const uint8_t *p) {
 }
 
 static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
-                                              const char *edition)
+                                              const char *edition, int japanese)
 {
     uint8_t raw[10000];
     CSB_V1_FmtownsItemDecodeReceipt item;
@@ -48,6 +48,52 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
                data, size, 696u, raw, sizeof(raw), &item) == 1 &&
            item.valid && item.stream_byte_count == 9160u,
            edition);
+    {
+        int enter_y = japanese ? 42 : 45;
+        int enter_last_y = japanese ? 57 : 58;
+        int quit_y = japanese ? 107 : 110;
+        int quit_height = japanese ? 17 : 15;
+        ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 244, enter_y) == 200 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 298, enter_last_y) == 200 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 244, enter_y - 1) == 0 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 299, enter_y) == 0 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 244, enter_last_y + 1) == 0,
+               "F31 C407 uses the native language-specific inclusive bounds");
+        ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 243, quit_y) == 216 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 292, quit_y + quit_height - 1) == 216 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 243, quit_y - 1) == 0 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 293, quit_y) == 0 &&
+               csb_v1_fmtowns_entrance_primary_command_at_point(
+                   raw, item.stream_byte_count, 243, quit_y + quit_height) == 0,
+               "F31 C434 routes only the native quit box");
+    }
+    ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 248, 186) == 203 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 293, 199) == 203 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 248, 185) == 0 &&
+           csb_v1_fmtowns_entrance_primary_command_at_point(
+               raw, item.stream_byte_count, 294, 199) == 0,
+           "F31 C411 uses the native bottom-left credits anchor");
+    {
+        uint8_t credits[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        ASSERT(csb_v1_fmtowns_graphics_decode_item(
+                   data, size, 5u, credits, sizeof(credits), &receipt) &&
+               receipt.valid && receipt.is_image &&
+               receipt.width == 320 && receipt.height == 200,
+               "F31 C005 is the native full-screen credits image");
+    }
     ASSERT(csb_v1_media720_f0635_f31_inventory_rectangles(
                raw, item.stream_byte_count, 0, rectangles) == 1,
            "retail F31 C696 resolves all C507..C536 pointer rectangles");
@@ -232,7 +278,7 @@ static void test_real_data(void) {
     ASSERT(receipt.header_fnv1a != 0, "EN header hash non-zero");
     ASSERT(receipt.payload_fnv1a != 0, "EN payload hash non-zero");
     assert_real_f31_inventory_layout(data, size,
-                                     "EN retail C696 is a 9160-byte raw record");
+                                     "EN retail C696 is a 9160-byte raw record", 0);
 
     /* ReDMCSB TEXT.C:2019-2022 opens M653 with NOT_EXPANDED.  Exercise the
      * same raw record path M11 uses rather than accidentally covering it via
@@ -368,7 +414,7 @@ static void test_real_data(void) {
                "receipt succeeds for JP");
         ASSERT(receipt.item_count == 728, "JP has 728 items");
         assert_real_f31_inventory_layout(data, size,
-                                         "JP retail C696 is a 9160-byte raw record");
+                                         "JP retail C696 is a 9160-byte raw record", 1);
         {
             uint8_t raw_font[768];
             CSB_V1_FmtownsItemDecodeReceipt raw_receipt;

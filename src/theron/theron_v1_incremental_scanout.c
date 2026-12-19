@@ -1,5 +1,6 @@
 #include "theron_v1_incremental_scanout.h"
 #include <stdint.h>
+#include <stdlib.h>
 
 static bool overlap(const void *a,size_t an,const void *b,size_t bn)
 {
@@ -56,6 +57,7 @@ bool theron_v1_incremental_scanout_begin(TheronV1IncrementalScanout *s,
         .context=context,.frame=frame,.active=true,
         .first_line=line->master.completed_lines,.original_fb=v->fb.data,
         .original_w=v->fb.w,.original_h=v->fb.h,.original_stride=v->fb.stride};
+    result.projection_dot=(*input->vce_control & 2u) ? 2u : (*input->vce_control & 1u);
     for (unsigned i=0;i<5;++i) result.timing[i]=d->ports.registers[0x0au+i];
     *s=result;
     return true;
@@ -75,6 +77,13 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
             s->lines>=524u || s->line->master.completed_lines<s->first_line ||
             s->line->master.completed_lines-s->first_line!=s->lines+1u) ok=false;
         else ++s->lines;
+        if (s->input.project_display) {
+            unsigned dot=(*s->input.vce_control & 2u) ? 2u : (*s->input.vce_control & 1u);
+            if (dot!=s->projection_dot) s->suppressed=true;
+            if (line>=18u && line<250u)
+                s->border[line-18u]=theron_v1_vce_color_rgba(
+                    s->input.vce->colors[0x100],*s->input.vce_control);
+        }
         unsigned first=scan->display_start_counter, height=scan->display_height;
         unsigned dc=scan->display_counter;
         if (ok && dc>=first && dc-first<height) {
@@ -93,11 +102,38 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                 uint8_t control=*s->input.vce_control & 7u;
                 if (s->started && control!=s->active_control) ok=false;
                 else {
+                    if (s->input.project_display) {
+                        unsigned row=dc-first;
+                        if (row>=512u || line>=524u) ok=false;
+                        else {
+                            int origin=(int)line-18-(int)row;
+                            if (!s->started) {
+                                unsigned dot=s->projection_dot;
+                                unsigned hsr=d->ports.registers[0x0a];
+                                unsigned hdr=d->ports.registers[0x0b];
+                                unsigned hds=(hsr>>8u)&0x7fu, hsw=hsr&31u;
+                                unsigned hde=(hdr>>8u)&0x7fu, hdw=hdr&0x7fu;
+                                int start=(int)(hds+1u)*8;
+                                if (dot==1u && hds==5u && hde==6u && hdw==43u && hsw==2u) start-=8;
+                                else if (dot==0u && hds==2u && hde==3u && hdw==33u && hsw==2u) start-=4;
+                                else if (dot==1u && hds==4u && hde==4u && hdw==43u && hsw==9u) start-=4;
+                                static const int clock_width[]={341,455,682};
+                                static const int offset[]={24,38,96};
+                                int end=start+(int)(hdw+1u)*8;
+                                if (start>clock_width[dot]) start=clock_width[dot];
+                                if (end>clock_width[dot]) end=clock_width[dot];
+                                if (start==end) start=end-8;
+                                s->projection_x=start-offset[dot];
+                                s->projection_width=end-start;
+                                s->projection_y=origin;
+                            } else if (origin!=s->projection_y) ok=false;
+                        }
+                    }
                     s->started=true; s->active_control=control;
-                    if (clock->dma_burst)
+                    if (ok && clock->dma_burst)
                         ok=theron_v1_vce_scan_overscan_line(&s->frame,s->input.vce,
                             *s->input.vce_control);
-                    else
+                    else if (ok)
                         ok=theron_v1_vce_scan_line_control(&s->frame,d,s->input.vce,
                         d->ports.registers[7]&0x3ffu,*s->input.background_y,
                         *s->input.vce_control);
@@ -134,7 +170,35 @@ bool theron_v1_incremental_scanout_finish(TheronV1IncrementalScanout *s)
         *s=(TheronV1IncrementalScanout){0}; return true;
     }
     if (!theron_v1_vce_scan_finish(&s->frame)) { s->failed=true; return false; }
-    if (!theron_vp_publish_native_scanout(v,s->frame.pixels,s->frame.stride,
+    if (s->input.project_display) {
+        /* PCE Fast's default visible rectangle is physical lines 18..249.
+         * Its horizontal target offset is CalcStartEnd minus 136 and xs.
+         * Keep the active raster in staging and publish a complete image. */
+        static const unsigned widths[]={256u,341u,512u};
+        unsigned w=widths[s->projection_dot], h=232u;
+        uint32_t *display=malloc((size_t)w*h*sizeof(*display));
+        if (!display) { s->failed=true; return false; }
+        for (unsigned y=0;y<h;++y) {
+            uint32_t *out=display+(size_t)y*w;
+            for (unsigned x=0;x<w;++x) out[x]=s->border[y];
+            int row=(int)y-s->projection_y;
+            if (row<0 || (unsigned)row>=s->frame.height) continue;
+            const uint32_t *in=s->frame.pixels+(size_t)row*s->frame.stride;
+            for (unsigned x=0;x<s->frame.width && (int)x<s->projection_width;++x) {
+                int target=s->projection_x+(int)x;
+                if (target>=0 && (unsigned)target<w) out[target]=in[x];
+            }
+        }
+        bool published=theron_vp_publish_native_scanout(v,display,w,(size_t)w*h,w,h);
+        free(display);
+        if (!published) { s->failed=true; return false; }
+        v->native_projection.width=(int)w;
+        v->native_projection.height=(int)h;
+        v->native_projection.x=s->projection_x;
+        v->native_projection.y=s->projection_y;
+        v->native_projection.active_width=(int)s->frame.width;
+        v->native_projection.active_height=(int)s->frame.height;
+    } else if (!theron_vp_publish_native_scanout(v,s->frame.pixels,s->frame.stride,
             s->frame.capacity,s->frame.width,s->frame.height)) {
         s->failed=true; return false;
     }
