@@ -46,6 +46,10 @@ source five-point cost, clamped to zero. Command 4 pull success, unmodified
 retail RNG outcomes, and complete record-chain integrity remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
+The failed-lift hero-noise request now passes the source's one-tick delay,
+`0x69` priority and `0xc8` volume to the compatibility queue in its actual
+parameter order. The original-media push/pull tests cover the gameplay path,
+but do not prove sound sample playback.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the

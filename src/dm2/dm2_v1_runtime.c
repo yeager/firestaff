@@ -24915,7 +24915,7 @@ static void dm2_runtime_push_pull_failed_lift_noise(
     memset(&sound, 0, sizeof(sound));
     if (!dm2_v1_sound_queue_noise_gen2(
             &rt->sound_queue, 0x16, (int8_t)hero_index, 0x82, (int8_t)0xfe,
-            (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
+            (int16_t)x, (int16_t)y, 0x69, 0xc8, 1, &env, &sound) ||
         !sound.valid) {
         rt->sound_queue = sound_before;
         rt->timer_queue = timers_before;

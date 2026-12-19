@@ -1788,3 +1788,11 @@ mode through the owned GEN2 sound queue, then invoke its immediate playback
 path when the source sample resolves. The original-media New Game test checks
 one request per successful food or charged-water event. It does not prove
 queue acceptance, audible playback or that every edition binds this sound.
+
+## DM2 push/pull failed-lift sound timing (2026-12-19)
+
+SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's
+failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
+The runtime now passes those values in the compatibility queue's parameter
+order. The authentic DOS push/pull regressions continue to check party,
+creature and stamina outcomes. They do not prove audible sound playback.
