@@ -1498,8 +1498,10 @@ hand item in three Resume saves and rejects food held by a dead leader; it
 also confirms that the New Game party has no edible inventory item. The v5
 `DM2_HANDLE_UI_EVENT` (`uiinput.cpp:290`) gates events on movement, blocked
 state, viewport generation, and game-end state before dispatching event 70 and
-event 129 position recompute; M11 does not use this common dispatcher. French
-DOS and other platform routes still need runtime evidence. The source
+event 129 position recompute; M11 does not use this common dispatcher. The
+registered French DOS New Game input test passes the local retail food and
+charged-water mouth path, including charge exhaustion. French Resume and
+other platform routes still need runtime evidence. The source
 mouse-capture transition (`vcapture2` in v5) has no corresponding runtime
 state/route. `DM2_EXEC_EVENT` (`uiinput.cpp:574`) and `DM2_EVENT_LOOP`
 (`uiinput.cpp:919`) remain callback-only helpers without the source
@@ -1518,9 +1520,11 @@ whose DBSPEC field 0 carries the drink flag.
 The original-media test cuts that source record from its original wall-square
 chain into the in-memory hand and checks that its square owner is gone. It proves
 water gain, three charges spent, retained hand ownership,
-and exhausted-charge rejection. It does not prove natural pickup from tile
-(0,0), saved-game water availability, source noise/HUD dirty flags, or other
-edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
+and exhausted-charge rejection. The registered French DOS New Game input
+test passes the same path against the local French archive. These checks do
+not prove natural pickup from tile (0,0), saved-game water availability,
+source noise/HUD dirty flags, or non-DOS routes. New Game reaches the same
+GAME_LOAD-ready state as Resume;
 its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item

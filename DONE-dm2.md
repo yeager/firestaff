@@ -1756,8 +1756,9 @@ from its original wall-square chain into the in-memory hand and verifies the
 square no longer owns it. The test checks that the original food and water
 fixture cells are non-passable walls. It then verifies the retail mouth
 hitbox, water gain, hand retention, each charge decrement, and rejection
-after charge exhaustion.
-It does not prove a natural floor-pickup route or other editions.
+after charge exhaustion. The registered French DOS New Game input test also
+passes this path with the local French archive. These tests do not prove a
+natural floor-pickup route, French Resume or non-DOS editions.
 
 ## Wake-up viewport callback, 2026-12-19
 
