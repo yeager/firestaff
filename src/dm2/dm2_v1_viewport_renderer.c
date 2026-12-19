@@ -1786,6 +1786,13 @@ static void dm2_v1_viewport_append_source_floor_item_target(
         view_slot = 3;
     else
         return;
+    /* SKProject c_gui_vp.cpp:3943-4002 compares each record's relative
+     * direction with the 5x5 draw-slot direction, but publishes an ordinary
+     * floor zone at source cell 3 only for directions 2 and 3. The static
+     * source plan has already matched that record to its draw slot. */
+    if (item->source_static_object_cell == 3 &&
+        (((item->direction - s->party_dir) & 3) <= 1))
+        return;
     group = (view_slot == 3 ? 4 : 0) + (item->direction & 3);
 
     /* SKProject c_events.cpp:1404-1664 tests c_rwbb zones first, then

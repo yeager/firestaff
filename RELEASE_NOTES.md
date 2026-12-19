@@ -60,6 +60,7 @@
 
 - Verify DM2 DOS New Game food pickup and consumption with an original visible floor item at a test-selected pose.
 - Render and pick up an original DM2 DOS floor item from the party's own square.
+- Match DM2 floor pickup directions in the square ahead while keeping blocked items visible.
 - Mark DM2 DOS hero status for redraw after eating food or drinking charged water.
 - Request the source DM2 DOS consumption sound after successful food and charged-water mouth actions.
 - Pass the source DM2 push/pull failed-lift delay, priority and volume to the sound queue.

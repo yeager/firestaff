@@ -16,6 +16,7 @@ int main(void)
     DM2_V1_BootProfile *profile;
     DM2_V1_DungeonData *dungeon;
     DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership;
     uint8_t frame[320 * 200];
     int x = -1, y = -1;
 
@@ -41,11 +42,25 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto fail;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
-    /* Test-only pose at a real retail floor item, shared with the Mac
-     * source census. No record or resource is injected. */
+    /* No record or resource is injected. SKProject c_gui_vp.cpp:3961-4002
+     * draws the front item but suppresses its direction-0 click zone. */
     if (!dungeon || dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831)
         goto fail;
     dm2_v1_runtime_set_position(9, 1, 7, 0);
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        ownership.item_gdat_blits < 1) goto fail;
+    for (int sy = 40; sy < 176; ++sy)
+        for (int sx = 0; sx < 224; ++sx)
+            if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
+                hit.target_kind == 1 && hit.object_id == 0x2831)
+                goto fail;
+    /* SKProject c_gui_vp.cpp:5403-5416 draws source cell 0 after the
+     * distant cells, allowing the same original item to be picked up. */
+    dm2_v1_runtime_set_position(9, 1, 6, 0);
+    view.dm2State.party_x = 1;
+    view.dm2State.party_y = 6;
+    view.dm2State.party_dir = 0;
     M11_GameView_Draw(&view, frame, 320, 200);
     for (int sy = 40; sy < 176 && x < 0; ++sy)
         for (int sx = 0; sx < 224; ++sx)
@@ -61,6 +76,9 @@ int main(void)
         dm2_v1_runtime_get_leader_hand_object() != 0x2831u ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) == 0x2831)
         goto fail;
+    dm2_v1_runtime_set_position(9, 1, 7, 0);
+    view.dm2State.party_x = 1;
+    view.dm2State.party_y = 7;
     M11_GameView_Draw(&view, frame, 320, 200);
     {
         DM2_V1_BootExpandedRectReceipt scene, zone;

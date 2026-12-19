@@ -298,19 +298,23 @@ links beyond eight items. Verify exact source click-zone activation and
 before it conditionally emits a click zone: source cell 0 is eligible after
 the creature occupancy check, while source cell 3 additionally requires
 the selected direction above 1; creature-associated items use a separate
-AI-specification mask. Firestaff currently admits every rendered static
-item in its current/front square hit path. Its `view_slot` is not the
-source cell; use `source_static_object_cell` and source draw-slot direction
-when reproducing this gate. The existing original-media pickup fixtures
-prove Firestaff transactions, not this exact source click-zone admission.
+AI-specification mask. Firestaff now suppresses source-cell-3 static floor
+clicks for relative record directions 0 and 1 while retaining their draw.
+SKProject `c_gui_vp.cpp:4315-4333,3943-3954` proves that a drawn ordinary
+item's 5x5 draw-slot direction equals its relative record direction. The
+original-media DOS/Mac fixtures cover source cell 3 with both blocked and
+accepted directions, plus source-cell-0 pickup. The creature occupancy gate,
+creature-associated AI mask, other source cells and editions, and exact
+zone activation across them remain open.
 For DOS DB10 `0x2831` on map 9 `(1,6)`, a local original-dungeon probe
 found source-gate-compatible adjacent poses `(1,5)` and `(0,6)` to be
 type-0 squares. The existing `(1,7)` facing-north pickup fixture therefore
 cannot simply move to another adjacent pose. A separate original-DOS fixture
 now proves source-cell-0 rendering and pickup at `(1,6)` facing north. The
 source `skip00967` tile gate, creature occupancy gate, other orientations and
-editions, and replacement of the older front-square fixture's source-zone
-claim remain open.
+editions remain open. The older DOS/Mac front-square fixtures now explicitly
+reject their source-blocked directions and use same-square pickup or an
+admitted adjacent pose for the positive transaction.
 The original DOS SKSAVE0 passes the viewport session identity gate and its
 map-19 fixture confirms rendered items and opaque floor clicks. Its decoded
 pool and base dungeon chain differ on that nonactive map, so this test-selected
