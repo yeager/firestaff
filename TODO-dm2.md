@@ -113,6 +113,22 @@ record, CAII, item-mask, GDAT-price, and wallet callbacks to the authentic
 creature action path is still required before purchase, sale, change, or
 rejection can be called playable.
 
+Source correction for the merchant path: SKProject `c_ai.cpp::DM2_14cd_09e2`
+does not treat mode flag `0x40` as an idle/static creature. For mode index 31,
+the merchant's selected `p1d4be8` table is neither special pointer
+`u1d439d` nor `u1d4396`; with flag `0x40`, the source jumps to `L_fin`, runs
+`DM2_14cd_0684`, then enters the `DECIDE_NEXT_XACT`/`PROCEED_XACT` loop.
+Firestaff `dm2_v1_creature_strategy_select()` currently recognizes that flag
+as `is_static` and writes command zero without entering the loop. This is a
+confirmed production parity gap, and explains why adding XACT 82 alone would
+not restore merchant trading. The remaining port must connect the selected
+mode's behavior table, action-table selection, path/target callbacks, and XACT
+loop against the live creature record and CAII slot; the selected XACT opcode
+still depends on that source state and has not been proved. References:
+SKProject `c_ai.cpp` (`DM2_14cd_09e2`, `DM2_14cd_0684`,
+`DM2_DECIDE_NEXT_XACT`), `mdata.c` (`table1d607e[31]`,
+`table1d6190[31]`, `p1d4be8`, `u1d439d`, `u1d4396`).
+
 2026-12-19 DM2 merchant source trace: a read-only GDB query of authentic retail
 DOS-English `graphics.dat` resolves merchant creature type 33's GDAT word 1
 to 31. SKProject `mdata.c::table1d607e[31]` begins with `0x60`; the source
