@@ -1333,7 +1333,8 @@ int nexus_v1_vdp1_capture_decode_direct_color_runtime_frame(
         Nexus_V1_Vdp1TextureCommand command;
         uint32_t offset = sequence.command_byte_offsets[i];
 
-        if (nexus_v1_vdp1_texture_command_parse(
+        if ((read_le16(replay_vram + offset) & 0xc000U) ||
+            nexus_v1_vdp1_texture_command_parse(
                 replay_vram + offset,
                 NEXUS_V1_VDP1_COMMAND_BYTES, &command) != 0 ||
             !command.texture_command || command.colour_mode != 5U) continue;
@@ -1347,10 +1348,9 @@ int nexus_v1_vdp1_capture_decode_direct_color_runtime_frame(
         if (!sequence.command_origin_verified[i]) continue;
         input.screen_origin_x = sequence.command_origin_x[i];
         input.screen_origin_y = sequence.command_origin_y[i];
-        input.system_clip_state_verified =
-            frame.vdp1_system_clip_state_present;
-        input.system_clip_x = (int)frame.system_clip_x;
-        input.system_clip_y = (int)frame.system_clip_y;
+        input.system_clip_state_verified = sequence.command_clips[i].system_verified;
+        input.system_clip_x = sequence.command_clips[i].system_x;
+        input.system_clip_y = sequence.command_clips[i].system_y;
         if (nexus_v1_vdp1_capture_decode_direct_color(
                 framebuffer, &input, &direct)) {
             direct.command_byte_offset = offset;
@@ -1431,7 +1431,8 @@ int nexus_v1_vdp1_capture_replay_runtime_frame_mode1_material(
         uint32_t palette_offset;
         const uint8_t *command = replay_vram + offset;
 
-        if (nexus_v1_vdp1_texture_command_parse(
+        if ((read_le16(command) & 0xc000U) ||
+            nexus_v1_vdp1_texture_command_parse(
                 command, NEXUS_V1_VDP1_COMMAND_BYTES, &parsed) != 0 ||
             !parsed.texture_command || parsed.colour_mode != 1U ||
             !parsed.texture_source_range_valid ||
@@ -1453,10 +1454,14 @@ int nexus_v1_vdp1_capture_replay_runtime_frame_mode1_material(
         if (!sequence.command_origin_verified[i]) continue;
         input.screen_origin_x = sequence.command_origin_x[i];
         input.screen_origin_y = sequence.command_origin_y[i];
-        input.system_clip_state_verified =
-            frame.vdp1_system_clip_state_present;
-        input.system_clip_x = (int)frame.system_clip_x;
-        input.system_clip_y = (int)frame.system_clip_y;
+        input.system_clip_state_verified = sequence.command_clips[i].system_verified;
+        input.system_clip_x = sequence.command_clips[i].system_x;
+        input.system_clip_y = sequence.command_clips[i].system_y;
+        input.user_clip_state_verified = sequence.command_clips[i].user_verified;
+        input.user_clip_x0 = sequence.command_clips[i].user_x0;
+        input.user_clip_y0 = sequence.command_clips[i].user_y0;
+        input.user_clip_x1 = sequence.command_clips[i].user_x1;
+        input.user_clip_y1 = sequence.command_clips[i].user_y1;
         if (!nexus_v1_vdp1_capture_composite_mode1(
                 framebuffer, &input, &composite)) continue;
         if (out_frame_receipt) *out_frame_receipt = frame;
