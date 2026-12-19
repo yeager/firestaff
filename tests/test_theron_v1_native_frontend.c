@@ -3531,6 +3531,30 @@ panel_continue:
             frames++;
             if (theron_v1_native_frontend_game_started(s)) {
                 game_frames++;
+                if (game_frames==1u) {
+                    TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
+                    assert(port && port->mouse_clock);
+                    uint8_t select=port->select,index=port->read_index,v;
+                    uint8_t pending=port->mouse_pending,key_pending=port->mouse_key_pending;
+                    uint8_t held=port->held;
+                    TheronV1PceMousePort mouse=port->mouse;
+                    port->select=0; port->read_index=0;
+                    port->mouse.sel=false; port->mouse.buttons=0;
+                    port->mouse_pending=0; port->mouse_key_pending=0;
+                    assert(theron_v1_native_frontend_key_make(s,1,THERON_PAD_I));
+                    theron_v1_native_frontend_key_release(s,1);
+                    assert(theron_v1_native_frontend_key_make(s,2,THERON_PAD_II));
+                    theron_v1_native_frontend_key_release(s,2);
+                    assert(!theron_v1_native_frontend_key_make(s,3,THERON_PAD_UP));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    assert(theron_v1_native_frontend_key_make(s,1,THERON_PAD_I));
+                    assert(theron_v1_native_frontend_pad(s,0,false));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    assert(theron_v1_native_frontend_pad(s,0,true));
+                    port->select=select; port->read_index=index; port->held=held;
+                    port->mouse=mouse; port->mouse_pending=pending; port->mouse_key_pending=key_pending;
+                }
                 if (vp.native_vdc_frame_ready) {
                     assert(vp.fb.data && vp.fb.w>0 && vp.fb.h>0 &&
                         vp.fb.stride>=vp.fb.w);

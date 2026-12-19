@@ -8,7 +8,7 @@
  * Unhandled physical accesses are passed to the optional fallback. */
 typedef uint64_t (*TheronV1PadClock)(void *);
 typedef struct {
-    uint8_t held, select, read_index, mouse_pending;
+    uint8_t held, select, read_index, mouse_pending, mouse_key_pending;
     TheronColdBusReadOther read_fallback;
     TheronColdBusWriteOther write_fallback;
     void *fallback_context;
@@ -44,6 +44,9 @@ bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *,
  * Focus loss clears both the live level and pending makes. */
 bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *,
     uint8_t bit,bool down,bool focused);
+/* Keyboard button makes have keyboard focus ownership, independent of
+ * mouse focus. They are consumed by the next mouse button nibble read. */
+bool theron_v1_scene_physical_pad_mouse_key_make(TheronV1ScenePhysicalPad *,uint8_t bit);
 bool theron_v1_scene_physical_pad_read(void *,uint32_t physical,uint8_t *);
 bool theron_v1_scene_physical_pad_write(void *,uint32_t physical,uint8_t);
 #endif

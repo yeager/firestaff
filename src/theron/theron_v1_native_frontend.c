@@ -210,8 +210,10 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         s->pointer_right=false;
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         theron_v1_host_pointer_pad_release(&s->pointer);
-        if (p && p->mouse_clock)
+        if (p && p->mouse_clock) {
             (void)theron_v1_scene_physical_pad_mouse_button(p,1u,false,false);
+            p->mouse_key_pending=0;
+        }
     }
     if (p && !s->bridge && s->machine.direct_start_phase==1) {
         if (!focused) held=0;
@@ -235,6 +237,11 @@ bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
 
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)
 {
+    if (s && s->mouse && !s->failed) {
+        TheronV1ScenePhysicalPad *p=pad(s);
+        if (p && p->mouse_clock)
+            return theron_v1_scene_physical_pad_mouse_key_make(p,bits);
+    }
     if (!theron_v1_native_frontend_key_press(s,bits)) return false;
     unsigned free_slot=32;
     uint8_t held=0;

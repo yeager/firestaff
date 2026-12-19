@@ -99,6 +99,7 @@ int main(void)
     assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
     assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,true));
     assert(theron_v1_scene_physical_pad_mouse_update(&mouse,8,-9,0));
+
     assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v));
     assert(mouse.mouse_pending==3);
@@ -109,6 +110,21 @@ int main(void)
     mouse.read_index=0;
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    /* Keyboard makes survive pointer focus loss and are read only from
+     * the button nibble, independently of physical mouse makes. */
+    assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,1));
+    assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,2));
+    assert(!theron_v1_scene_physical_pad_mouse_key_make(&mouse,4));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,false,false));
+    assert(mouse.mouse_key_pending==3 && !mouse.mouse_pending);
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v));
+    assert(mouse.mouse_key_pending==3);
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
+    mouse.read_index=0;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+
     /* Held buttons remain asserted after the pending make is consumed. */
     assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3d);
