@@ -547,6 +547,13 @@ native texture uploader at each captured allocation address. The replay
 compares the generated descriptors, image bytes and indexed palettes with
 the capture. The allocator's preceding free-list history remains unverified.
 
+The New Game native bank test also retires the captured 122 allocations and
+reloads the retail source into the reconstructed free list. It checks the
+uploaded image bytes and a second retirement and reload for deterministic
+descriptors and allocator head. The reconstructed pool exposes free spans that
+were not necessarily available during the original load. Its allocation
+addresses therefore cannot establish the historical New Game allocation order.
+
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera
 with the captured camera block. At the LEV01 start cell the grid height is
